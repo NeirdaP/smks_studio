@@ -201,9 +201,13 @@ def append_blender_objects(blender_path, namespace='', destination_scene=None):
     return data_dst.objects
 
 
-def import_alembic(alembic_path, namespace):
-    collection = create_collection(namespace)
-    set_active_collection(namespace)
+def import_alembic(alembic_path, namespace=""):
+    if namespace:
+        collection = create_collection(namespace)
+        set_active_collection(collection.name)
+        bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
+    else:
+        collection = bpy.context.collection
     bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
     return collection.all_objects
 
@@ -218,6 +222,8 @@ def create_collection(collectionName, parent=None, objects=None):
     Returns:
         blender object: the collection
     """
+    if not collectionName.rsplit('.', 1)[-1].startswith('0'):
+        collectionName += '.001'
     try:
         collection = bpy.data.collections[collectionName]
     except KeyError:
@@ -263,7 +269,8 @@ def set_active_collection(colName):
         blender object: the collection or None if failed.
     """
     layer_col = find_layer_collection(colName)
-    bpy.context.view_layer.active_layer_collection = layer_col
+    if layer_col:
+        bpy.context.view_layer.active_layer_collection = layer_col
     return layer_col
 
 

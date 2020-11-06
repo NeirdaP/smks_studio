@@ -16,7 +16,8 @@ from pprint import pprint
 from . import shading
 
 
-def create_and_connect_texture(texture_path, material, shader_node, shader_attribute="Base Color", color_space='sRGB'):
+def create_and_connect_texture(texture_path, material, shader_node,
+                               shader_attribute="Base Color", color_space='sRGB', location=[250, 250]):
     if '/' in texture_path or '\\' in texture_path:
         map_basename = os.path.basename(texture_path)
         try:
@@ -33,12 +34,13 @@ def create_and_connect_texture(texture_path, material, shader_node, shader_attri
             print("Error when loading image %s: %s" % (texture_path, e))
         else:
             texture_node.image.colorspace_settings.name = color_space
+            texture_node.location = location
             shading.connect_material_nodes(material, texture_node, "Color", shader_node, shader_attribute)
             return texture_node
     return None
 
 
-def create_and_connect_normal_texture(texture_path, material, shader_node):
+def create_and_connect_normal_texture(texture_path, material, shader_node, location=[250, 250]):
     if '/' in texture_path or '\\' in texture_path:
         map_basename = os.path.basename(texture_path)
         try:
@@ -56,7 +58,9 @@ def create_and_connect_normal_texture(texture_path, material, shader_node):
             print("Error when loading image %s: %s" % (texture_path, e))
         else:
             normal_map = material.node_tree.nodes.new("ShaderNodeNormalMap")
+            normal_map.location = location
             texture_node.image.colorspace_settings.name = 'Non-Color'
+            texture_node.location = [location[0]-300, location[1]]
             shading.connect_material_nodes(material, texture_node, "Color", normal_map, "Color")
             shading.connect_material_nodes(material, normal_map, "Normal", shader_node, "Normal")
             return texture_node
@@ -90,6 +94,7 @@ def find_obj(obj_name):
             except KeyError:
                 pass
     return None
+
 
 def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
     with open(json_path) as reader:
@@ -135,9 +140,11 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
             # Traitement pour les differents types de channel a pluger dans le shader
             if texture['channel'] == "diffuseColor":
                 # RECUPERATION DU LINK DE LA MAP DIFFUSECOLOR
-                diffuse_tex = create_and_connect_texture(texture['map'], material, shader_node, "Base Color")
+                diffuse_tex = create_and_connect_texture(texture['map'], material,
+                                                         shader_node, "Base Color", location=[-400, 200])
             elif texture['channel'] == "shadingNormal":
-                normal_tex = create_and_connect_normal_texture(texture['map'], material, shader_node)
+                normal_tex = create_and_connect_normal_texture(texture['map'], material, shader_node,
+                                                               location=[-400, -200])
             elif texture['channel'] == "ambientColor":
                 # TODO:
                 pass
@@ -146,7 +153,8 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
                 # spec_tex = create_and_connect_texture(texture['map'], material, shader_node, "Specular", 'Non-Color')
                 pass
             elif texture['channel'] == "opacity":
-                opacity_tex = create_and_connect_texture(texture['map'], material, shader_node, "Alpha", 'Non-Color')
+                opacity_tex = create_and_connect_texture(texture['map'], material, shader_node, "Alpha", 'Non-Color',
+                                                         location=[-350, 0])
 
         # RECUPERATION DES ATTRIBUTS DU SHADER --> Roughness
         attributes = shader['data'].get('attributes')

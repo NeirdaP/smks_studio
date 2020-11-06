@@ -2,24 +2,132 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import contextlib
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
-
+from smks_studio.flow.muster import submit as muster_submit
 from smks_studio.flow.common.action.blender import BlenderContext
 
 from . import BlenderWork
 
 
-class SubmitBlenderRender(SmksAction):
+class RenderSettingsGroup(muster_submit.SettingsGroup):
 
-    OK = 'Submit'
-    DEFAULT_MESSAGE = "Submit render"
+    cam_names = flow.Param('')
+
+
+class SubmitBlenderRender(muster_submit.SubmitAction):
+    _work = flow.Parent(3)
+
+    render_settings = flow.Child(RenderSettingsGroup)
+    job_settings = flow.Child(muster_submit.JobSettingsGroup)
+    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+    image_settings = flow.Child(muster_submit.ImageSettingsGroup)
+    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+
+    def reset(self):
+        self.job_settings.reset()
+        self.sequence_settings.reset()
+        self.image_settings.reset()
+
+    def as_dict(self):
+        settings = self.job_settings.as_dict('job')
+        settings.update(self.sequence_settings.as_dict('sequence'))
+        settings.update(self.image_settings.as_dict('image'))
+        return settings
+
+    @contextlib.contextmanager
+    def configure_draft(self):
+        current_job = self.job_settings.values()
+        current_seq = self.sequence_settings.values()
+        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
+        self.job_settings.packet_size.set(1)
+        error = None
+        try:
+            yield
+        except Exception as e:
+            error = e
+        finally:
+            self.job_settings.set_dict(current_job)
+            self.sequence_settings.set_dict(current_seq)
+        if error:
+            raise error
+
+
+class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
+
+    _task = flow.Parent(3)
+    _work = flow.Parent(2)
+
+    submit = flow.Child(SubmitBlenderRender)
+
+    def get_settings(self):
+        return self.submit
+
+    def get_image_settings(self):
+        return self.root().project().get_settings().image
+
+    def get_settings_summary(self, settings_dict):
+        if not settings_dict.get('render.cam_names'):
+            return '<font color=red>!!! MISSING CAMERA NAME !!!</font><br>(do you even have a CAM in the casting ?!?)<br>'
+
+    def get_render_file_object(self):
+        return self._work.file
+
+    def get_render_folders(self):
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+        render = self._task.outputs.get_product_from_type(RenderProduct, create=True)
+        render.main_source.set(self._work.file)
+        return render.folders
+
+    def get_dept(self):
+        return 'Lookdev'
+
+    def get_default_extension(self):
+        return self.root().project().get_settings().rendering.extension.get()
+
+    def get_environment(self, scene_object):
+        return scene_object.maya_edit.get_environment()
+
+    def get_project_path(self):
+        return ''
+
+    def _submit_job(
+            self, muster, project_name, project_tools_path, dept,
+            scene_object, vrak_object, render_folders, project_path,
+            settings_dict, environment, muster_template_params
+    ):
+        version = settings_dict['version']
+        first = settings_dict['sequence.first']
+        last = settings_dict['sequence.last']
+        step = settings_dict['sequence.step']
+        image_extension = settings_dict['sequence.extension']
+        image_width = settings_dict['image.width']
+        image_height = settings_dict['image.height']
+        pools = settings_dict['job.pool']
+        priority = settings_dict['job.priority']
+        packet_size = settings_dict['job.packet_size']
+        paused = settings_dict['job.paused']
+        cam_names = settings_dict['render.cam_names'].split(' ')
+
+        template_id = int(environment.muster_template.get_template_id())
+
+        job_ids = muster.submit_blender_cycles_job(
+            template_id, dept, project_tools_path,
+            scene_object, render_folders, version, cam_names,
+            first=first, last=last, step=step, image_extension=image_extension,
+            image_width=image_width, image_height=image_height, environment=environment,
+            template_params=muster_template_params, pools=pools, priority=priority,
+            packet_size=packet_size, paused=paused
+        )
+        return job_ids
+
 
 
 class LookdevContext(BlenderContext):
 
-    submit_to_muster = flow.Child(SubmitBlenderRender)
+    _work = flow.Parent()
+    muster = flow.Child(LookdevMusterGroup)
 
 
 class BlenderLookdevWork(BlenderWork):
@@ -38,6 +146,7 @@ class BlenderLookdevWork(BlenderWork):
         input_path = input.file_path()
         ext = os.path.splitext(input_path)[1]
         asset_name = self._asset.name()
+        asset_type = self._asset.ASSET_SHORT_TYPE
 
         namespace = ''
         try:
@@ -46,9 +155,9 @@ class BlenderLookdevWork(BlenderWork):
             namespace = input.name()
 
         if ext == '.abc':
-            objects = blender_utils.import_alembic(input_path, namespace)
-            createLookdev.rename_root(asset_name)
-            createLookdev.clean_n_configure_meshes(objects, asset_name)
+            objects = blender_utils.import_alembic(input_path)
+            createLookdev.rename_root(asset_type, asset_name)
+            createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
             bpy.ops.file.make_paths_absolute()
             bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
         else:

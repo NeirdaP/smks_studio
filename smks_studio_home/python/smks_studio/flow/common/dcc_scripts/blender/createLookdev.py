@@ -18,19 +18,19 @@ def import_asset(abcPath):
     bpy.ops.wm.alembic_import(filepath=abcPath, relative_path=False)
 
 
-def rename_root(asset):
-    root = bpy.data.objects['{0}_MODEL'.format(asset)]
-    root.name = '{0}_ROOT'.format(asset)
+def rename_root(asset_type, asset_name):
+    root = bpy.data.objects['{0}_MODEL'.format(asset_name)]
+    root.name = '{0}_{1}_ROOT.001'.format(asset_type, asset_name)
     return root
 
 
-def rename_object(asset, obj):
-    objectTypeName = 'MSH'
+def rename_object(obj, asset_type, asset_name):
+    objectTypeName = ''
     objectDescription = ''
     objectSide = ''
 
     if obj.name == 'WORLD':
-        newObjectName = '{0}:CTRL_WORLD.001'.format(asset)
+        newObjectName = '{0}_{1}:CTRL_WORLD.001'.format(asset_type, asset_name)
         obj.name = newObjectName
         return obj.name
     elif 'tpl_world' in obj.name:
@@ -46,34 +46,24 @@ def rename_object(asset, obj):
         else:
             objectSide = '_{0}'.format(obj.name.split('_')[-1])
 
-    obj.name = '{0}:{1}_{2}{3}.001'.format(
-        asset,
-        objectTypeName,
-        objectDescription,
-        objectSide
-    )
-    try:
-        obj.data.name = '{0}:{1}_{2}{3}_data.001'.format(
-            asset,
+    if objectTypeName and objectDescription:
+        obj.name = '{0}_{1}:{2}_{3}{4}.001'.format(
+            asset_type, asset_name,
             objectTypeName,
             objectDescription,
             objectSide
         )
-    except AttributeError as e:
-        print(e)
+        try:
+            obj.data.name = '{0}_{1}:{2}_{3}{4}_data.001'.format(
+                asset_type, asset_name,
+                objectTypeName,
+                objectDescription,
+                objectSide
+                )
+        except AttributeError as e:
+            print(e)
 
     return obj.name
-
-
-def rename_object_data(obj, objectName):
-    objName, increment = objectName.split('.')
-    objDataName = '{0}.shape.{1}'.format(objName, increment)
-
-    try:
-        obj.data.name = objDataName
-        return obj.data.name
-    except AttributeError:
-        return obj.name
 
 
 def add_initial_name_attribute(obj):
@@ -89,20 +79,10 @@ def add_initial_name_attribute(obj):
         pass
 
 
-def clean_n_configure_meshes(meshes, asset_name):
+def clean_n_configure_meshes(meshes, asset_type, asset_name):
     for mesh in meshes:
         utils.set_object_as_current(mesh)
         utils.reset_transforms()
         add_initial_name_attribute(mesh)
-        print(rename_object(asset_name, mesh))
+        rename_object(mesh, asset_type, asset_name)
 
-
-if __name__ == "__main__":
-    asset = "RABBID"
-    abcPath = "M:/KABARET_PROJECTS/RRSPECIAL/[template]/[project_name]/asset/CH/RABBID/rig/OUTPUT/CH_RABBID-meshExport.v000.abc"
-    savePath = "E:/dev_workspace/TEST/CH_RABBID-lookdev.v003.blend"
-
-    collectionName = '{0}:MODEL'.format(asset)
-    meshList = utils.list_all_meshes()
-    rename_root(asset)
-    clean_n_configure_meshes(meshList, asset)
