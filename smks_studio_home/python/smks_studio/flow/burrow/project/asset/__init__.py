@@ -357,8 +357,12 @@ class IngestAssets(SmksAction):
         import time
 
         max = len(self.assets.get())
+        logger = logging.getLogger("kabaret.smks_studio")
+        root_folder = self.source_folder.get()
+
         for i, asset_name in enumerate(self.assets.get()):
-            logging.getLogger("kabaret.smks_studio").info("Asset Ingesting %d/%d \nprogress:%s" % (i+1, max, 100*i/max))
+            logger.info("Asset Ingesting %s %d/%d \nprogress:%s"
+                                                          % (asset_name, i+1, max, 100*i/max))
             asset = self._assets.get_mapped(asset_name)
             try:
                 ingest = asset.get_task("Ingest")
@@ -366,9 +370,16 @@ class IngestAssets(SmksAction):
                 pass
             else:
                 name = asset.source_name.get() or asset.name()
-                ingest.ingest_folder.source_folder.set(os.path.join(self.source_folder.get(), asset.LONG_TYPE + 'S', name))
+                if isinstance(asset, LibraryTask):
+                    source_folder = os.path.join(root_folder, PropTask.LONG_TYPE + 'S', name)
+                else:
+                    source_folder = os.path.join(root_folder, asset.LONG_TYPE + 'S', name)
+                ingest.ingest_folder.source_folder.set(source_folder)
                 ingest.ingest_folder.run(ingest.ingest_folder.OK)
+                logger.info("Asset Ingesting %s %s \nprogress:%s"
+                            % (asset_name, ingest.ingest_folder.message.get(), 100 * i / max))
                 time.sleep(5)
+        logging.getLogger("kabaret.smks_studio").info("Asset Ingesting\nprogress:100")
 
     def run(self, button):
         import threading

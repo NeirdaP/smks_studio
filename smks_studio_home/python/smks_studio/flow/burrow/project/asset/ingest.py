@@ -458,7 +458,7 @@ class IngestTask(AssetProductTask):
             if errors:
                 error_file = os.path.join(tempfile.gettempdir(), "%s_errors.md" % self._asset.name())
                 with open(error_file, 'w') as fp:
-                    fp.writelines(errors)
+                    fp.write('\n'.join(errors))
 
                 attachments.append(error_file)
 
