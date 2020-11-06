@@ -95,7 +95,12 @@ class BlenderWork(Work):
         if os.path.isfile(source_path) and source_path.endswith('.blend'):
             bpy.ops.wm.open_mainfile(filepath=source_path)
 
+        default_collection = "%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+        default_collection = blender_utils.create_collection(default_collection)
+
         for input in self._task.inputs.mapped_items():
+            blender_utils.set_active_collection(default_collection.name)
+            print(bpy.context.collection, bpy.context.collection.name)
             self._ingest_input(source_path, input)
 
         bpy.ops.file.make_paths_absolute()
