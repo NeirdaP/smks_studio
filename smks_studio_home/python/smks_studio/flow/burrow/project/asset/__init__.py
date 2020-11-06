@@ -140,6 +140,15 @@ class Asset(TasksGroupTask):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
 
 
+class LibraryTask(Asset):
+    ASSET_TYPE = 'LIB'
+    ASSET_SHORT_TYPE = 'LB'
+    FOLDER = 'LIBS'
+    LONG_TYPE = ASSET_TYPE
+
+    TYPE = ASSET_TYPE
+
+
 class PropTask(Asset):
     ASSET_TYPE = 'Prop'
     ASSET_SHORT_TYPE = 'PR'
@@ -224,6 +233,7 @@ class SyncWithProdTracker(SmksAction):
     OK = "Synchronise"
 
     PROD_TRACKER_ASSET_TYPES = {
+        "Library": LibraryTask,
         "Props": PropTask,
         "FX": PropTask,
         "Chars": CharTask,
