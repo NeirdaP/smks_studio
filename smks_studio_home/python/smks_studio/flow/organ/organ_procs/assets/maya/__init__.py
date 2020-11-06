@@ -1,21 +1,20 @@
 """
-This module contains some wrapper of maya cmds function
+This module contains some wrapper of cmds function
 """
 
-from __future__ import absolute_import  # this modules name "maya" clashes w/ "maya.cmds" from mayapy...
-
-import contextlib
+from __future__ import absolute_import  # this modules name "maya" clashes w/ "cmds" from mayapy...
 import os
 import logging
+import contextlib
 
 from six import text_type as unicode
 
 try:
     import maya.cmds as cmds
-    import maya.mel as maya_mel
+    import maya.mel as mel
 except ImportError:
-    cmds = None
-    maya_mel = None
+    from .devkit import cmds
+    from .devkit import mel
 
 
 def alembic_progress(percent_progress):
@@ -37,7 +36,7 @@ def is_mayapy(messager):
     if not cmds:
         import traceback
         trace_msg = traceback.format_exc()
-        messager('This is not mayapy!!! (see the trace below to find out why maya.cmds is not available)')
+        messager('This is not mayapy!!! (see the trace below to find out why cmds is not available)')
         messager(trace_msg)
         return False
     return True
@@ -71,40 +70,38 @@ FETCHED MAYA SETTINGS
 ---------------------
 ---------------------
     '''
-    import maya.cmds  # @UnresolvedImport outside maya
-    import maya.mel
 
     frame_rate = settings.get('frame_rate') or 25
 
     def set_frame_rate(rate):
         units = get_maya_time_unit(rate)
-        maya.cmds.currentUnit(time=units)
-        maya.cmds.optionVar(stringValue=('workingUnitTimeDefault', units))
+        cmds.currentUnit(time=units)
+        cmds.optionVar(stringValue=('workingUnitTimeDefault', units))
 
     set_frame_rate(frame_rate)
 
     w = settings.get('width', 10)
     h = settings.get('height', 10)
     if w != -1:
-        maya.cmds.setAttr("defaultResolution.width", w)
+        cmds.setAttr("defaultResolution.width", w)
     if h != -1:
-        maya.cmds.setAttr("defaultResolution.height", h)
+        cmds.setAttr("defaultResolution.height", h)
 
     padding = settings.get('padding', 4)
-    maya.cmds.setAttr("defaultRenderGlobals.extensionPadding", padding)
+    cmds.setAttr("defaultRenderGlobals.extensionPadding", padding)
 
     calculated_dar = w / (h * 1.0)
-    maya.cmds.setAttr("defaultResolution.deviceAspectRatio", calculated_dar)
+    cmds.setAttr("defaultResolution.deviceAspectRatio", calculated_dar)
 
     par = settings.get('pixel_aspect_ratio', 1.0)
-    maya.cmds.setAttr("defaultResolution.pixelAspect", par)
+    cmds.setAttr("defaultResolution.pixelAspect", par)
 
     start = settings.get('start', -1)
     if start >= 0:
-        maya.cmds.playbackOptions(min=start)
+        cmds.playbackOptions(min=start)
     end = settings.get('end', -1)
     if end >= 0:
-        maya.cmds.playbackOptions(max=end)
+        cmds.playbackOptions(max=end)
 
     proj_path = settings.get('maya_project_path')
     if proj_path is None:
@@ -114,24 +111,24 @@ FETCHED MAYA SETTINGS
             os.makedirs(proj_path)
         except OSError:
             pass
-        maya.mel.eval('setProject("%s")' % proj_path)
+        mel.eval('setProject("%s")' % proj_path)
 
     color_config = settings.get("ocio_config_file")
     if color_config and os.path.exists(color_config):
         rendering_space = settings.get("rendering_color_space")
         color_config = color_config.replace("\\", "/")
         messager('Applying color space %r' % rendering_space)
-        maya.cmds.colorManagementPrefs(e=True, configFilePath=color_config)
-        maya.cmds.colorManagementPrefs(e=True, cmEnabled=True)
-        maya.cmds.colorManagementPrefs(e=True, cmConfigFileEnabled=True)
-        maya.cmds.colorManagementPrefs(e=True, ocioRulesEnabled=True)
+        cmds.colorManagementPrefs(e=True, configFilePath=color_config)
+        cmds.colorManagementPrefs(e=True, cmEnabled=True)
+        cmds.colorManagementPrefs(e=True, cmConfigFileEnabled=True)
+        cmds.colorManagementPrefs(e=True, ocioRulesEnabled=True)
 
         monitor_space = settings.get("monitor_color_space")
         if not monitor_space.endswith("(ACES)"):
             monitor_space = monitor_space + " (ACES)"
-        maya.cmds.colorManagementPrefs(e=True, viewTransformName=monitor_space)
-        maya.cmds.colorManagementPrefs(e=True, renderingSpaceName=rendering_space)
-        maya.cmds.colorManagementFileRules('Default', edit=True, colorSpace='Utility - sRGB - Texture')
+        cmds.colorManagementPrefs(e=True, viewTransformName=monitor_space)
+        cmds.colorManagementPrefs(e=True, renderingSpaceName=rendering_space)
+        cmds.colorManagementFileRules('Default', edit=True, colorSpace='Utility - sRGB - Texture')
 
     user_away_path = settings.get('user_away_path')
     if user_away_path is None:
@@ -154,7 +151,6 @@ FETCHED MAYA SETTINGS
 ---------------------
     '''
 
-    import maya.cmds as cmds
 
     w = settings.get('width', -1)
     h = settings.get('height', -1)
@@ -174,8 +170,6 @@ FETCHED MAYA SETTINGS
 def open_new_scene(scene_path, maya_settings, messager):
     messager('Opening Empty Scene for %r' % (scene_path,))
 
-    import maya.cmds as cmds  # @UnresolvedImport
-
     try:
         os.makedirs(os.path.dirname(scene_path))
     except OSError:
@@ -193,18 +187,17 @@ def open_scene(scene_path, maya_settings, messager):
     '''
     messager('Opening Scene %r' % (scene_path,))
 
-    import maya.cmds  # @UnresolvedImport
-
+    
     try:
-        if os.path.realpath(maya.cmds.file(sn=True, q=True)) != os.path.realpath(scene_path):
-            maya.cmds.file(scene_path, open=True, force=True)
-            messager('Current Scene: %r' % maya.cmds.file(sn=True, q=True))
+        if os.path.realpath(cmds.file(sn=True, q=True)) != os.path.realpath(scene_path):
+            cmds.file(scene_path, open=True, force=True)
+            messager('Current Scene: %r' % cmds.file(sn=True, q=True))
         else:
             messager('Current Scene is already %r' % scene_path)
     except Exception:
         import traceback
         messager(traceback.format_exc())
-    maya.cmds.file(rename=scene_path)
+    cmds.file(rename=scene_path)
     if maya_settings is not None:
         apply_maya_settings(maya_settings, messager)
 
@@ -213,60 +206,54 @@ def close_current_scene(messager):
     '''
     Close the current scene and set an empty scene
     '''
-    import maya.cmds  # @UnresolvedImport
-
-    scene_path = maya.cmds.file(sn=True, q=True)
+    
+    scene_path = cmds.file(sn=True, q=True)
 
     messager('Closing Scene %r' % (scene_path,))
 
-    maya.cmds.file(force=True, new=True)
+    cmds.file(force=True, new=True)
 
 
 def rename_current_scene(scene_path, messager):
     messager('Rename scene into %r' % (scene_path,))
 
     import os
-    import maya.cmds  # @UnresolvedImport
-
+    
     try:
         os.makedirs(os.path.dirname(scene_path))
     except:
         pass
-    maya.cmds.file(rename=scene_path)
+    cmds.file(rename=scene_path)
 
 
 def save_scene_as(scene_path, messager):
-    import maya.cmds  # @UnresolvedImport
-
-    if os.path.abspath(scene_path) != os.path.abspath(maya.cmds.file(q=True, sn=True)):
-        maya.cmds.file(rename=scene_path)
+    
+    if os.path.abspath(scene_path) != os.path.abspath(cmds.file(q=True, sn=True)):
+        cmds.file(rename=scene_path)
     save_scene(messager)
 
 
 def export_scene_into(scene_path, messager):
-    import maya.cmds  # @UnresolvedImport
-
-    maya.cmds.file(rename=scene_path)
+    
+    cmds.file(rename=scene_path)
     save_scene(messager)
 
 
 def save_scene(messager):
-    import maya.cmds  # @UnresolvedImport
-
-    file_path = maya.cmds.file(q=True, sn=True)
+    
+    file_path = cmds.file(q=True, sn=True)
     messager('Saving scene %r' % file_path)
 
     try:
         if file_path.endswith('.ma'):
-            maya.cmds.file(save=True, force=True, type="mayaAscii")
+            cmds.file(save=True, force=True, type="mayaAscii")
         else:
-            maya.cmds.file(save=True, force=True, type="mayaBinary")
+            cmds.file(save=True, force=True, type="mayaBinary")
     except:
-        maya.cmds.file(save=True, force=True)
+        cmds.file(save=True, force=True)
 
 
 def export(objects, destination_scene, messager, namespace='', keep_reference=False):
-    import maya.cmds as cmds  # @UnresolvedImport
 
     messager('Export %r to %s' % (objects, destination_scene))
 
@@ -285,11 +272,10 @@ def export(objects, destination_scene, messager, namespace='', keep_reference=Fa
 def assert_selection_set_exists(selection_set_name, messager):
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
-    import maya.cmds  # @UnresolvedImport
-
+    
     try:
-        maya.cmds.select(selection_set_name)
-        selection = maya.cmds.sets(selection_set_name, q=True)
+        cmds.select(selection_set_name)
+        selection = cmds.sets(selection_set_name, q=True)
         if not selection:
             raise Exception('There is no element in %r' % selection_set_name)
     except ValueError:
@@ -299,21 +285,20 @@ def assert_selection_set_exists(selection_set_name, messager):
 def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
     messager('Getting Selection Sets content: %r' % (selection_set_patterns,))
 
-    import maya.cmds  # @UnresolvedImport
     from . import roots
 
     allowed = lambda l: l
     if skip_layout:
-        is_layout = lambda path: maya.cmds.ls(path, long=True)[0].startswith(roots.LAYOUT)
+        is_layout = lambda path: cmds.ls(path, long=True)[0].startswith(roots.LAYOUT)
         allowed = lambda l: [i for i in l if not is_layout(i)]
 
     all_export = set()
     for selection_set_pattern in selection_set_patterns:
         messager(' pattern %r' % (selection_set_pattern,))
-        for selection_set_name in maya.cmds.ls(selection_set_pattern, sets=True):
-            objects = maya.cmds.sets(selection_set_name, q=True) or []
-            to_export = maya.cmds.listRelatives(objects, allDescendents=True, path=True) or []
-            to_export = maya.cmds.ls(objects + to_export, shapes=True, transforms=True) or []
+        for selection_set_name in cmds.ls(selection_set_pattern, sets=True):
+            objects = cmds.sets(selection_set_name, q=True) or []
+            to_export = cmds.listRelatives(objects, allDescendents=True, path=True) or []
+            to_export = cmds.ls(objects + to_export, shapes=True, transforms=True) or []
             to_export = allowed(to_export)
             messager('  set %r: %r shape(s).' % (selection_set_name, len(to_export)))
             all_export.update(to_export)
@@ -322,34 +307,31 @@ def get_selection_set_shapes(selection_set_patterns, skip_layout, messager):
 
 
 def get_selection_shapes(messager=None):
-    import maya.cmds
-
-    objects = maya.cmds.ls(selection=True)
-    objects = objects + (maya.cmds.listRelatives(objects, allDescendents=True, path=True) or [])
-    to_export = maya.cmds.ls(selection=True, transforms=True, shapes=True) + (maya.cmds.ls(objects, shapes=True) or [])
+    
+    objects = cmds.ls(selection=True)
+    objects = objects + (cmds.listRelatives(objects, allDescendents=True, path=True) or [])
+    to_export = cmds.ls(selection=True, transforms=True, shapes=True) + (cmds.ls(objects, shapes=True) or [])
     if messager:
         messager('  get %r shape(s).' % (len(to_export)))
     return to_export
 
 
 def get_shapes(objects, messager=None):
-    import maya.cmds  # @UnresolvedImport
     from . import roots
 
-    objects = objects + (maya.cmds.listRelatives(objects, allDescendents=True, path=True) or [])
-    to_export = set(maya.cmds.ls(objects, shapes=True, geometry=True) or [])
+    objects = objects + (cmds.listRelatives(objects, allDescendents=True, path=True) or [])
+    to_export = set(cmds.ls(objects, shapes=True, geometry=True) or [])
     if messager:
         messager('  get %r shape(s).' % (len(to_export)))
     return to_export
 
 
 def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
-    import maya.cmds  # @UnresolvedImport
     from . import roots
 
-    objects = objects + (maya.cmds.listRelatives(objects, allDescendents=True, path=True) or [])
+    objects = objects + (cmds.listRelatives(objects, allDescendents=True, path=True) or [])
     if not selection_set_patterns:
-        to_export = maya.cmds.ls(objects, shapes=True, transforms=True) or []
+        to_export = cmds.ls(objects, shapes=True, transforms=True) or []
         messager('  get %r shape(s).' % (len(to_export)))
         return to_export
 
@@ -357,11 +339,11 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
 
     for selection_set_pattern in selection_set_patterns:
         messager(' pattern %r' % (selection_set_pattern,))
-        for selection_set_name in maya.cmds.ls(selection_set_pattern, sets=True):
-            maya.cmds.select(objects, replace=True)
-            set_objects = maya.cmds.sets(selection_set_name, q=True) or []
-            to_export = maya.cmds.listRelatives(set_objects, allDescendents=True, path=True) or []
-            to_export = maya.cmds.ls(to_export, selection=True, shapes=True, transforms=True) or []
+        for selection_set_name in cmds.ls(selection_set_pattern, sets=True):
+            cmds.select(objects, replace=True)
+            set_objects = cmds.sets(selection_set_name, q=True) or []
+            to_export = cmds.listRelatives(set_objects, allDescendents=True, path=True) or []
+            to_export = cmds.ls(to_export, selection=True, shapes=True, transforms=True) or []
             messager('  set %r: %r shape(s).' % (selection_set_name, len(to_export)))
             all_export.update(to_export)
 
@@ -369,24 +351,22 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
 
 
 def list_set_content(set_name):
-    import maya.cmds  # @UnresolvedImport
-
-    sets = maya.cmds.ls(set_name, sets=True)
+    
+    sets = cmds.ls(set_name, sets=True)
     if not sets:
         return []
     try:
-        content = maya.cmds.sets(sets, q=True)
+        content = cmds.sets(sets, q=True)
     except ValueError:
         return []
     if content:
-        return content + (maya.cmds.listRelatives(content, allDescendents=True, f=True) or [])
+        return content + (cmds.listRelatives(content, allDescendents=True, f=True) or [])
     return []
 
 
 def ensure_group_exists(group_path, messager):
     messager('Ensuring Group exists: %r' % group_path)
 
-    import maya.cmds  # @UnresolvedImport
     from . import ent
     from . import namespace
 
@@ -395,70 +375,59 @@ def ensure_group_exists(group_path, messager):
     if not group.exists():
         root = group[1]  # first one is '' (the world)
         if not root.exists():
-            maya.cmds.group(name=root, world=True, empty=True)
+            cmds.group(name=root, world=True, empty=True)
         parent = root
         path = parent
         for name in group[2:]:
             path = parent | name
             if not path.exists():
-                maya.cmds.group(name=path[-1], parent=parent, empty=True)
+                cmds.group(name=path[-1], parent=parent, empty=True)
             parent = path
         while path:
             for attr in ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'):
-                maya.cmds.setAttr(path + '.' + attr, lock=True)
+                cmds.setAttr(path + '.' + attr, lock=True)
             path = path.parent()
 
 
 def get_range(messager):
     messager('Gettings Playback and Animation Range')
 
-    import maya.cmds  # @UnresolvedImport
-
-    first = maya.cmds.playbackOptions(q=True, min=True)
-    last = maya.cmds.playbackOptions(q=True, max=True)
+    
+    first = cmds.playbackOptions(q=True, min=True)
+    last = cmds.playbackOptions(q=True, max=True)
 
     return first, last
 
 
 def set_range(first, last, messager):
     messager('Updating Playback and Animation Range to %s->%s' % (first, last))
-
-    import maya.cmds  # @UnresolvedImport
-
-    maya.cmds.playbackOptions(min=first, ast=first, max=last, aet=last)
+    cmds.playbackOptions(min=first, ast=first, max=last, aet=last)
 
 
 def has_keyframes(first, last):
-    import maya.cmds  # @UnresolvedImport
-
-    maya.cmds.select(maya.cmds.ls('*'))
-    return bool(maya.cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
+    cmds.select(cmds.ls('*'))
+    return bool(cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
 
 
 def remove_keys(first, last, messager):
     messager('Remove keys from %r to %r' % (first, last))
-
-    import maya.cmds  # @UnresolvedImport
-
-    maya.cmds.select(maya.cmds.ls("*"))
-    maya.cmds.currentTime(first - 1)
-    maya.cmds.cutKey(time=(first, last), option='keys')
+    
+    cmds.select(cmds.ls("*"))
+    cmds.currentTime(first - 1)
+    cmds.cutKey(time=(first, last), option='keys')
 
 
 def shift_keys(first, last, time_shift, messager):
     messager('Shift keys from %r to %r by %r' % (first, last, time_shift))
 
-    import maya.cmds  # @UnresolvedImport
-
-    maya.cmds.select(maya.cmds.ls("*"))
-    maya.cmds.keyframe(edit=True, relative=True, timeChange=int(time_shift),
+    
+    cmds.select(cmds.ls("*"))
+    cmds.keyframe(edit=True, relative=True, timeChange=int(time_shift),
                        time=(int(first), int(last)))
 
 
 def show(objects):
-    import maya.cmds  # @UnresolvedImport
-
-    maya.cmds.showHidden(objects)
+    cmds.showHidden(objects)
 
 
 def create_additional_bksn(messager):
@@ -468,8 +437,7 @@ def create_additional_bksn(messager):
         assert_selection_set_exists('ADDITIONAL_BKSN', messager)
     except:
 
-        import maya.cmds  # @UnresolvedImport
-        maya.cmds.sets(name='ADDITIONAL_BKSN')
+                cmds.sets(name='ADDITIONAL_BKSN')
 
 
 def create_set(name, messager):
@@ -477,50 +445,44 @@ def create_set(name, messager):
     try:
         assert_selection_set_exists(name, messager)
     except:
-        import maya.cmds  # @UnresolvedImport
-        maya.cmds.sets(name=name)
+                cmds.sets(name=name)
 
 
 def add_objects_to_set(objects, set_name, messager):
-    import maya.cmds  # @UnresolvedImport
-    maya.cmds.select(objects)
+    cmds.select(objects)
     add_selection_to_set(set_name, messager)
 
 
 def add_selection_to_set(name, messager):
-    import maya.cmds  # @UnresolvedImport
-
-    selected = maya.cmds.ls(sl=True) or []
+    
+    selected = cmds.ls(sl=True) or []
     messager('Populate %r set with %r.' % (name, selected))
     try:
         assert_selection_set_exists(name, messager)
-        maya.cmds.sets(selected, addElement=name)
+        cmds.sets(selected, addElement=name)
     except:
-        maya.cmds.sets(name=name)
+        cmds.sets(name=name)
 
 
 def remove_selection_from_set(name, messager):
-    import maya.cmds  # @UnresolvedImport
-
+    
     messager('Ensuring the %r set exists.' % name)
     try:
-        selected = maya.cmds.ls(sl=True) or []
+        selected = cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
-        maya.cmds.sets(selected, remove=name)
+        cmds.sets(selected, remove=name)
     except:
-        maya.cmds.sets(name=name)
+        cmds.sets(name=name)
 
 
 def add_reference(scene_path, namespace, messager):
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path,))
-
-    import maya.cmds  # @UnresolvedImport
-
+    
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):
         file_type = "Alembic"
 
-    new_nodes = maya.cmds.file(
+    new_nodes = cmds.file(
         scene_path,
         reference=True,
         type=file_type,
@@ -531,66 +493,60 @@ def add_reference(scene_path, namespace, messager):
 
 
 def unload_reference(ref, messager):
-    import maya.cmds  # @UnresolvedImport
-
     messager('Unloading Reference %s' % ref)
     if os.path.dirname(ref):  # is path
-        node = maya.cmds.referenceQuery(ref, referenceNode=True)
+        node = cmds.referenceQuery(ref, referenceNode=True)
         ref_scene_path = ref
     else:  # is namespace
         node = ref
         if not node.endswith('RN'):
             node += 'RN'
         try:
-            ref_scene_path = maya.cmds.referenceQuery(node, filename=True)
+            ref_scene_path = cmds.referenceQuery(node, filename=True)
         except Exception as e:
             messager("ERROR when unloading %r: %r" % (node, e))
             return
-    maya.cmds.file(ref_scene_path, unloadReference=node)
+    cmds.file(ref_scene_path, unloadReference=node)
 
 
 def ensure_reference(ref_scene_path, namespace, messager):
     messager('Ensuring Reference to (%s:)%s' % (namespace, ref_scene_path,))
 
-    import maya.cmds  # @UnresolvedImport
     try:
-        maya.cmds.file(ref_scene_path, selectAll=True)
+        cmds.file(ref_scene_path, selectAll=True)
     except RuntimeError:
         return add_reference(ref_scene_path, namespace, messager)
     else:
-        nodes = maya.cmds.ls(sl=True)
-        node = maya.cmds.referenceQuery(ref_scene_path, referenceNode=True)
-        maya.cmds.file(ref_scene_path, loadReference=node)
+        nodes = cmds.ls(sl=True)
+        node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
+        cmds.file(ref_scene_path, loadReference=node)
         return nodes
 
 
 def reload_reference(ref_scene_path, namespace, messager):
     messager('Reloading Reference to (%s:)%s' % (namespace, ref_scene_path))
 
-    import maya.cmds  # @UnresolvedImport
     try:
-        maya.cmds.file(ref_scene_path, selectAll=True)
+        cmds.file(ref_scene_path, selectAll=True)
     except RuntimeError:
         messager("Cannot find %s, going to add it !" % ref_scene_path)
         return add_reference(ref_scene_path, namespace, messager)
     else:
-        node = maya.cmds.referenceQuery(ref_scene_path, referenceNode=True)
-        maya.cmds.file(ref_scene_path, unloadReference=node)
-        maya.cmds.file(ref_scene_path, loadReference=node)
-        return maya.cmds.file(ref_scene_path, selectAll=True)
+        node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
+        cmds.file(ref_scene_path, unloadReference=node)
+        cmds.file(ref_scene_path, loadReference=node)
+        return cmds.file(ref_scene_path, selectAll=True)
 
 
 def reference_path(ref):
-    import maya.cmds
     node = ref
     if not node.endswith('RN'):
         node += 'RN'
-    return maya.cmds.referenceQuery(node, filename=True)
+    return cmds.referenceQuery(node, filename=True)
 
 
 def import_file(scene_path, namespace, messager, preserve_references=False):
-    import maya.cmds  # @UnresolvedImport
-
+    
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):
         file_type = "Alembic"
@@ -600,7 +556,7 @@ def import_file(scene_path, namespace, messager, preserve_references=False):
         raise RuntimeError("%s (%s) is not a valid file to import" % (scene_path, file_type))
 
     if namespace:
-        new_nodes = maya.cmds.file(
+        new_nodes = cmds.file(
             scene_path,
             i=True,
             type=file_type,
@@ -609,7 +565,7 @@ def import_file(scene_path, namespace, messager, preserve_references=False):
             preserveReferences=preserve_references
         )
     else:
-        new_nodes = maya.cmds.file(
+        new_nodes = cmds.file(
             scene_path,
             i=True,
             type=file_type,
@@ -620,30 +576,29 @@ def import_file(scene_path, namespace, messager, preserve_references=False):
 
 
 def filter_scene(to_keep, messager):
-    import maya.cmds  # @UnresolvedImport
-
+    
     maya_object_to_keep = set()
     for object in to_keep:
         try:
-            matching_objects = maya.cmds.ls('::' + object.rsplit(':', 1)[-1])
+            matching_objects = cmds.ls('::' + object.rsplit(':', 1)[-1])
         except:
             pass
         else:
             if not matching_objects:
                 continue
-            for match in maya.cmds.ls(matching_objects, long=True):
+            for match in cmds.ls(matching_objects, long=True):
                 object_path = ''
                 for path_part in match.split('|')[1:]:  # getting all parents
                     object_path += '|' + path_part
                     maya_object_to_keep.add(object_path)
 
     messager("To keep: %r" % maya_object_to_keep)
-    for object in maya.cmds.ls(transforms=True, geometry=True, long=True):
+    for object in cmds.ls(transforms=True, geometry=True, long=True):
         if object not in maya_object_to_keep:
             try:
-                # maya.cmds.hide(object)
+                # cmds.hide(object)
                 messager("Delete %r" % object)
-                maya.cmds.delete(object)
+                cmds.delete(object)
             except ValueError:
                 pass  # Already deleted
 
@@ -651,9 +606,8 @@ def filter_scene(to_keep, messager):
 def add_alembic_reference(ref_scene_path, namespace, messager):
     messager('Adding Reference to Alembic (%s:)%s' % (namespace, ref_scene_path,))
 
-    import maya.cmds  # @UnresolvedImport
-
-    new_nodes = maya.cmds.file(
+    
+    new_nodes = cmds.file(
         ref_scene_path,
         reference=True,
         type="Alembic",
@@ -666,25 +620,24 @@ def add_alembic_reference(ref_scene_path, namespace, messager):
 def reap_references(messager):
     messager('Reaping scene')
 
-    import maya.cmds  # @UnresolvedImport
-
+    
     messager('Importing all references.')
-    ref_paths = maya.cmds.file(query=True, reference=True)
+    ref_paths = cmds.file(query=True, reference=True)
     visited = set()
     while ref_paths:
         for path in ref_paths:
             messager("Import file %s" % path)
             visited.add(path)
             try:
-                namespace = maya.cmds.referenceQuery(path, namespace=True)
+                namespace = cmds.referenceQuery(path, namespace=True)
             except RuntimeError:
                 pass
             else:
-                maya.cmds.file(path, importReference=True)
+                cmds.file(path, importReference=True)
                 if namespace:
-                    maya.cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace[1:])
+                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace[1:])
 
-        paths = maya.cmds.file(query=True, reference=True)
+        paths = cmds.file(query=True, reference=True)
         if paths:
             ref_paths = [path for path in paths if path not in visited]
         else:
@@ -695,7 +648,7 @@ def reap_references(messager):
 
 def unlock_all(messager):
     messager("Unlock all nodes")
-    maya.cmds.lockNode(maya.cmds.ls('*'), lock=False)
+    cmds.lockNode(cmds.ls('*'), lock=False)
 
 
 def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, messager):
@@ -703,8 +656,7 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
     This bakes the static part of an asset to lighten up the shot bake.
     /!\ Returns True if there some shapes were found to bake.
     '''
-    import maya.cmds  # @UnresolvedImport
-
+    
     _ensure_alembic_loaded(messager)
 
     start, end, step = 1, 1, 1
@@ -730,22 +682,21 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
         '-attrPrefix smks_',
     ]
 
-    maya.cmds.select(shapes, replace=True)
+    cmds.select(shapes, replace=True)
 
-    maya.cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=static_cache)
+    cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=static_cache)
 
     messager('Static Bake done in %s' % (static_cache,))
 
 
 def set_smks_attribute(nodes, ref_namespace, messager):
-    import maya.cmds  # @UnresolvedImport
     messager("Set attribute smks_asset_namespace: %r on %d nodes" % (ref_namespace, len(nodes)))
 
-    for node in (maya.cmds.ls(nodes, transforms=True, geometry=True)):
-        if not maya.cmds.attributeQuery('smks_asset_namespace', node=node, exists=True):
-            maya.cmds.addAttr(node, ln='smks_asset_namespace', dt="string")
-            maya.cmds.setAttr(node + '.smks_asset_namespace', e=True, channelBox=True)
-        maya.cmds.setAttr(node + '.smks_asset_namespace', ref_namespace, type="string")
+    for node in (cmds.ls(nodes, transforms=True, geometry=True)):
+        if not cmds.attributeQuery('smks_asset_namespace', node=node, exists=True):
+            cmds.addAttr(node, ln='smks_asset_namespace', dt="string")
+            cmds.setAttr(node + '.smks_asset_namespace', e=True, channelBox=True)
+        cmds.setAttr(node + '.smks_asset_namespace', ref_namespace, type="string")
 
 
 def _add_asset_to_anim(
@@ -759,7 +710,6 @@ def _add_asset_to_anim(
     messager('Ref Index: %r' % (ref_index,))
     messager('Ref Namespace: %r' % (ref_namespace,))
 
-    import maya.cmds  # @UnresolvedImport
     from . import namespace
     from . import ent
     import os
@@ -783,7 +733,7 @@ def _add_asset_to_anim(
         new_nodes = list_objects_in_namespace(ref_namespace, messager)
     else:
         with namespace.context(':'):
-            new_nodes = maya.cmds.file(
+            new_nodes = cmds.file(
                 for_anim_scene,
                 reference=True,
                 type="mayaAscii",
@@ -798,9 +748,9 @@ def _add_asset_to_anim(
     if namespaced_group:
         group = group.set_namespace(namespaced_group)
     ensure_group_exists(group, messager)
-    for node in maya.cmds.ls(new_nodes, l=True):
-        locks[node] = maya.cmds.lockNode(node, q=True, lock=True)[0]
-        maya.cmds.lockNode(node, lock=False)
+    for node in cmds.ls(new_nodes, l=True):
+        locks[node] = cmds.lockNode(node, q=True, lock=True)[0]
+        cmds.lockNode(node, lock=False)
         if group not in node and '|' in node:
             root = node.split('|', 2)
             if len(root) > 1:
@@ -820,9 +770,9 @@ def _add_asset_to_anim(
             )
 
         for root in roots:
-            maya.cmds.lockNode(root, lock=False)
+            cmds.lockNode(root, lock=False)
             try:
-                new_roots.append(ent.Ent(maya.cmds.parent(root, group)[0]))
+                new_roots.append(ent.Ent(cmds.parent(root, group)[0]))
             except Exception as e:
                 messager("[WARNING] Cannot reparent %r : %s" % (root, e))
                 new_roots.append(root)
@@ -854,27 +804,24 @@ def create_cfx_export_sets(asset_namespaces, messager):
     shape not used by this (asset namespaced) cook.
     '''
     messager('Fetching Bake range from playbackOptions.')
-
-    import maya.cmds  # @UnresolvedImport
-
+    
     for namespace in asset_namespaces:
         set_name = 'CFX_EXPORT_' + namespace
         try:
             assert_selection_set_exists(set_name, messager)
         except:
-            object = maya.cmds.referenceQuery("%sRN" % namespace, nodes=True)[0]
+            object = cmds.referenceQuery("%sRN" % namespace, nodes=True)[0]
             messager('Creating set %r for %s' % (set_name, object))
-            maya.cmds.select(maya.cmds.ls(object, transforms=True), add=True)
-            maya.cmds.sets(name=set_name)
+            cmds.select(cmds.ls(object, transforms=True), add=True)
+            cmds.sets(name=set_name)
         else:
             messager('Set %r already exists, skipping...' % (set_name,))
 
 
 def store_smks_attributes(attributes_per_namespace, messager):
-    import maya.cmds
-
+    
     messager('Register Namespaces:')
-    namespaces = maya.cmds.namespaceInfo(listOnlyNamespaces=True)
+    namespaces = cmds.namespaceInfo(listOnlyNamespaces=True)
     for namespace in namespaces:
         objects = list_objects_in_namespace(namespace, messager)
         messager(" - Namespace %s: %d objects" % (namespace, len(objects)))
@@ -888,8 +835,6 @@ def store_smks_attributes(attributes_per_namespace, messager):
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
     messager('Baking set content to shape transforms: %r' % (set_names,))
 
-    import maya.cmds  # @UnresolvedImport
-
     POLYGON = 12
     tr_to_values = {}
     to_bake = []
@@ -900,8 +845,8 @@ def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, message
         except:
             messager('  !!! Set %r not found, skipped !!!' % (set_name,))
             continue
-        geometries = get_shapes_to_export(maya.cmds.sets(set_name, q=True), messager)
-        transforms = maya.cmds.listRelatives(geometries, p=True, path=True, f=True)
+        geometries = get_shapes_to_export(cmds.sets(set_name, q=True), messager)
+        transforms = cmds.listRelatives(geometries, p=True, path=True, f=True)
         for tr in transforms or []:
             try:
                 values = tr_to_values[tr]
@@ -912,10 +857,10 @@ def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, message
         to_bake += geometries
 
     for tr, values in tr_to_values.items():
-        if not maya.cmds.attributeQuery(attr_name, node=tr, exists=True):
-            maya.cmds.addAttr(tr, ln=attr_name, dt="string")
-            maya.cmds.setAttr(tr + '.' + attr_name, e=True, channelBox=True)
-        maya.cmds.setAttr(tr + '.' + attr_name, repr(sorted(values)), type="string")
+        if not cmds.attributeQuery(attr_name, node=tr, exists=True):
+            cmds.addAttr(tr, ln=attr_name, dt="string")
+            cmds.setAttr(tr + '.' + attr_name, e=True, channelBox=True)
+        cmds.setAttr(tr + '.' + attr_name, repr(sorted(values)), type="string")
     return to_bake
 
 
@@ -925,11 +870,10 @@ def get_bake_range(messager, start=-1, end=-1):
     '''
     messager('Fetching Bake range from playbackOptions.')
 
-    import maya.cmds  # @UnresolvedImport
-
+    
     if start - end == 0:
-        start = maya.cmds.playbackOptions(q=True, min=True)
-        end = maya.cmds.playbackOptions(q=True, max=True)
+        start = cmds.playbackOptions(q=True, min=True)
+        end = cmds.playbackOptions(q=True, max=True)
     end = max(start + 1, end)
     step = 1
     nb_frames = int(((end - start) + 1) / step)
@@ -945,16 +889,14 @@ def bake_progress(start_frame, current_frame, nb_frames):
 def _ensure_alembic_loaded(messager):
     messager('Ensuring Alembic plugins are loaded.')
 
-    import maya.cmds  # @UnresolvedImport
-
     if (
-            not maya.cmds.pluginInfo('AbcExport', loaded=True, q=True)
+            not cmds.pluginInfo('AbcExport', loaded=True, q=True)
             or
-            not maya.cmds.pluginInfo('AbcImport', loaded=True, q=True)
+            not cmds.pluginInfo('AbcImport', loaded=True, q=True)
     ):
         messager('  -> Loading them...')
-        maya.cmds.loadPlugin('AbcExport')
-        maya.cmds.loadPlugin('AbcImport')
+        cmds.loadPlugin('AbcExport')
+        cmds.loadPlugin('AbcImport')
     else:
         messager('  -> Already loaded.')
         return
@@ -963,11 +905,9 @@ def _ensure_alembic_loaded(messager):
 def _ensure_vray_loaded(messager):
     messager('Ensuring VRAY plugins is loaded.')
 
-    import maya.cmds  # @UnresolvedImport
-
-    if not maya.cmds.pluginInfo('vrayformaya', loaded=True, q=True):
+    if not cmds.pluginInfo('vrayformaya', loaded=True, q=True):
         messager('  -> Loading VRAY...')
-        maya.cmds.loadPlugin('vrayformaya')
+        cmds.loadPlugin('vrayformaya')
     else:
         messager('  -> Already loaded.')
 
@@ -975,21 +915,17 @@ def _ensure_vray_loaded(messager):
 def ensure_yeti_loaded(messager):
     messager('Ensuring Yeti plugins is loaded.')
 
-    import maya.cmds  # @UnresolvedImport
-
-    if not maya.cmds.pluginInfo('pgYetiMaya', loaded=True, q=True):
+    if not cmds.pluginInfo('pgYetiMaya', loaded=True, q=True):
         messager('  -> Loading Yeti...')
-        maya.cmds.loadPlugin('pgYetiMaya')
-        maya.cmds.pluginInfo("pgYetiMaya", edit=True, autoload=True)
+        cmds.loadPlugin('pgYetiMaya')
+        cmds.pluginInfo("pgYetiMaya", edit=True, autoload=True)
     else:
         messager('  -> Already loaded.')
 
 
 def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, samples=1, progress_visitor=None):
     messager('Baking Scene.')
-
-    import maya.cmds  # @UnresolvedImport
-
+    
     alembic_path = alembic_path.replace('//', '/')
     if (end-start) <= 0:
         start, end, step, nb_frames = get_bake_range(messager)
@@ -1002,25 +938,24 @@ def bake(alembic_path, to_bake_set_patterns, start, end, with_cams, messager, sa
 
 def set_vray_selection_attributes(nodes, asset_name, attributes, messager):
 
-    import maya.cmds  # @UnresolvedImport
-    nodes = maya.cmds.ls(nodes, transforms=True)
+    nodes = cmds.ls(nodes, transforms=True)
     messager('Setting Vray Selection Attributes %r' % asset_name)
     setted = 0
 
     attributes = ';'.join("%s=%s" % (key, value) for key, value in attributes.items())
     for node in nodes:
-        if not maya.cmds.listRelatives(node, parent=True):
+        if not cmds.listRelatives(node, parent=True):
             continue
-        if len(maya.cmds.listRelatives(node, children=True) or []) == 1:
+        if len(cmds.listRelatives(node, children=True) or []) == 1:
             continue  # set on container
 
-        if not maya.cmds.attributeQuery('vrayUserAttributes', node=node, exists=True):
+        if not cmds.attributeQuery('vrayUserAttributes', node=node, exists=True):
             try:
-                maya.cmds.vray('addAttributesFromGroup', node, "vray_user_attributes", 1)
+                cmds.vray('addAttributesFromGroup', node, "vray_user_attributes", 1)
             except AttributeError:
-                maya.cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
+                cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
             # messager("Set vray attribute on %s: %s" % (node, namespace))
-            maya.cmds.setAttr(node + '.vrayUserAttributes',
+            cmds.setAttr(node + '.vrayUserAttributes',
                               ("%s=sel;" % asset_name) + attributes,
                               type='string')
             setted = setted + 1
@@ -1031,7 +966,6 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
                          with_cams=False, start=-1, end=-1, samples=1, selection_set=[]):
     messager('Baking Scene.')
 
-    import maya.cmds  # @UnresolvedImport
     global _ALEMBIC_PROGRESS
 
     alembic_path = alembic_path.replace('\\', '/')
@@ -1067,19 +1001,19 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     ]
 
     if not objects:
-        objects = maya.cmds.ls(selection=True, long=True)
+        objects = cmds.ls(selection=True, long=True)
 
     objects = get_shapes_to_export(objects, messager, selection_set)
 
     if not objects:
         return RuntimeError("There is no bakable objects")
 
-    maya.cmds.select(objects, replace=True)
+    cmds.select(objects, replace=True)
 
     if with_cams:
-        cams = [cam for cam in maya.cmds.ls(type='camera')
+        cams = [cam for cam in cmds.ls(type='camera')
                 if cam.replace('Shape', '') not in ('front', 'persp', 'side', 'top',)]
-        maya.cmds.select(cams, add=True)
+        cmds.select(cams, add=True)
 
     try:
         os.makedirs(os.path.dirname(alembic_path))
@@ -1089,8 +1023,8 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     jobArgs.append('-file %r' % alembic_path)
     args = ' '.join(jobArgs)
     messager("Bake with options: %s" % args)
-    messager("Bake of %d objects" % len(maya.cmds.ls(sl=True)))
-    maya.cmds.AbcExport(jobArg=args, verbose=False, file=alembic_path)
+    messager("Bake of %d objects" % len(cmds.ls(sl=True)))
+    cmds.AbcExport(jobArg=args, verbose=False, file=alembic_path)
 
     messager('Bake done in %s' % (alembic_path,))
     return objects
@@ -1101,7 +1035,6 @@ def import_alembic_cache(cache_path, cache_namespace, root_path, messager):
     messager('Importing Alembic Cache: %s' % (cache_path,))
     messager('Using namespace %r' % (cache_namespace,))
 
-    import maya.cmds  # @UnresolvedImport
     from . import ent
     from . import namespace
 
@@ -1128,17 +1061,17 @@ def import_alembic_cache(cache_path, cache_namespace, root_path, messager):
 
     with context_generator(cache_namespace):
         if not root_path:
-            root_path = maya.cmds.group(n=os.path.basename(cache_path).split('.', 1)[0], em=True)
-            maya.cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import',
+            root_path = cmds.group(n=os.path.basename(cache_path).split('.', 1)[0], em=True)
+            cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import',
                                 reparent=root_path)
         else:
-            alembic_node = maya.cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import')
-            root_path = '|' + maya.cmds.ls(maya.cmds.listConnections(alembic_node), transforms=True,
+            alembic_node = cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import')
+            root_path = '|' + cmds.ls(cmds.listConnections(alembic_node), transforms=True,
                                            l=True)[0][1:].split('|', 1)[0]
-    maya.cmds.createDisplayLayer(
+    cmds.createDisplayLayer(
         name=display_layer_name, makeCurrent=False
     )
-    maya.cmds.editDisplayLayerMembers(
+    cmds.editDisplayLayerMembers(
         display_layer_name, root_path, noRecurse=False
     )
     messager("Archive loaded.")
@@ -1146,27 +1079,25 @@ def import_alembic_cache(cache_path, cache_namespace, root_path, messager):
 
 
 def list_shapes_in_namespace(namespace, messager):
-    import maya.cmds  # @UnresolvedImport
-
+    
     if namespace and namespace != ':':
         # Check the namespace exists:
-        namespace_check = maya.cmds.namespaceInfo(namespace, fn=True)
+        namespace_check = cmds.namespaceInfo(namespace, fn=True)
         if not namespace_check:
             # namespace does not exists, no shape in it...
             messager('!!!- WARNING -!!! Could not find namespace %r, no shape listed...' % (namespace,))
             return []
 
-    return maya.cmds.ls(
-        maya.cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True),
+    return cmds.ls(
+        cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True),
         type='mesh', l=True
     )
 
 
 def list_objects_in_namespace(namespace, messager):
-    import maya.cmds  # @UnresolvedImport
     try:
-        return maya.cmds.ls(
-            maya.cmds.namespaceInfo(namespace, lod=True, r=True, dp=True),
+        return cmds.ls(
+            cmds.namespaceInfo(namespace, lod=True, r=True, dp=True),
             dagObjects=True
         )
     except RuntimeError:
@@ -1208,12 +1139,11 @@ def replace_namespace(dag_path, original_namespace, new_namespace):
 
 
 def find_matching_objects(dag_path, original_namespace, target_namespace, handle_lo_to_hi=False):
-    import maya.cmds  # @UnresolvedImport
-
+    
     targets = []
 
     try:
-        if maya.cmds.listRelatives(dag_path, shapes=True):
+        if cmds.listRelatives(dag_path, shapes=True):
             dag_path = dag_path.rsplit('|', 1)[-1]
     except ValueError:
         return
@@ -1222,7 +1152,7 @@ def find_matching_objects(dag_path, original_namespace, target_namespace, handle
             targets.append(prefix + replace_namespace(dag_path.replace('_hi_', '_lo_'), original_namespace,
                                              target_namespace))
         targets.append(prefix + replace_namespace(dag_path, original_namespace, target_namespace))
-    _targets = maya.cmds.ls(targets)
+    _targets = cmds.ls(targets)
     targets = []
     dag_namespace = dag_path.split(':', 1)[0]
     for target in _targets:
@@ -1254,15 +1184,14 @@ def copy_missing_attrs(src, dst, messager):
     messager('Copying missing attributes from %r to %r' % (src, dst))
     messager('Except Maya sucks and cant do that on shape so fuck it...')
     """
-    import maya.cmds  # @UnresolvedImport
-
-    src_attrs = set(maya.cmds.listAttr(src))
-    dst_attrs = set(maya.cmds.listAttr(dst))
+    
+    src_attrs = set(cmds.listAttr(src))
+    dst_attrs = set(cmds.listAttr(dst))
     if src_attrs == dst_attrs:
         return
 
     missing = src_attrs.difference(dst_attrs)
-    maya.cmds.copyAttr(src, dst, values=True, attribute=sorted(missing))
+    cmds.copyAttr(src, dst, values=True, attribute=sorted(missing))
     """
     return
 
@@ -1270,21 +1199,17 @@ def copy_missing_attrs(src, dst, messager):
 def copy_attrs(src, dst, messager, to_skip=None):
     messager('Copying attributes from %r to %r' % (src.rsplit('|', 1)[-1], dst.rsplit('|', 1)[-1]))
 
-    import maya.cmds  # @UnresolvedImport
-
     if not to_skip:
         to_skip = {'visibility'}
 
-    src_attrs = [attr for attr in maya.cmds.listAttr(src, write=True) if attr not in to_skip]
+    src_attrs = [attr for attr in cmds.listAttr(src, write=True) if attr not in to_skip]
     try:
-        maya.cmds.copyAttr(src, dst, values=True, attribute=sorted(src_attrs))
+        cmds.copyAttr(src, dst, values=True, attribute=sorted(src_attrs))
     except RuntimeError as e:
         messager(str(e))
 
 
 def connect_shapes(src, dst, messager, basename=''):
-    import maya.cmds as cmds
-
     dst_shape = cmds.ls(dst, shapes=True) + (cmds.listRelatives(dst, shapes=True, f=True) or [])
     if dst_shape:
         dst_shape = dst_shape[0]
@@ -1330,37 +1255,30 @@ def connect_shapes(src, dst, messager, basename=''):
 
 
 def add_vray_user_attrs(dag, messager, *attrs_values):
-    import maya.cmds  # @UnresolvedImport
-
     _ensure_vray_loaded(messager)
 
-    if 'vrayUserAttributes' in maya.cmds.listAttr(dag):
-        to_set = ';'.join((maya.cmds.getAttr(dag + '.vrayUserAttributes'),) + attrs_values)
+    if 'vrayUserAttributes' in cmds.listAttr(dag):
+        to_set = ';'.join((cmds.getAttr(dag + '.vrayUserAttributes'),) + attrs_values)
     else:
-        maya.cmds.vray("addAttributesFromGroup", dag, "vray_user_attributes", 1)
+        cmds.vray("addAttributesFromGroup", dag, "vray_user_attributes", 1)
         to_set = ';'.join(attrs_values)
-    maya.cmds.setAttr(dag + ".vrayUserAttributes", to_set, type="string")
+    cmds.setAttr(dag + ".vrayUserAttributes", to_set, type="string")
 
 
 def get_shape_parent(shape):
-    import maya.cmds  # @UnresolvedImport
-    result = maya.cmds.listRelatives(shape, parent=True, fullPath=True)
+    result = cmds.listRelatives(shape, parent=True, fullPath=True)
     if result:
         return result[0]
     return ''
 
 
 def reparent_under_group(parent, group_name, to_move):
-    import maya.cmds  # @UnresolvedImport
-
-    group = maya.cmds.group(em=True, n=group_name, p=parent)
-    maya.cmds.parent(to_move, group)
+    group = cmds.group(em=True, n=group_name, p=parent)
+    cmds.parent(to_move, group)
 
 
 def reparent(to_move, parent):
-    import maya.cmds  # @UnresolvedImport
-
-    maya.cmds.parent(to_move, parent)
+    cmds.parent(to_move, parent)
 
 
 def replace_shapes_with_override_cache(override_cache, namespace, hide_only, root_namespace, messager):
@@ -1374,8 +1292,7 @@ def replace_shapes_with_override_cache(override_cache, namespace, hide_only, roo
     '''
     messager('Applying %r Override Cache: %r' % (namespace, override_cache))
 
-    import maya.cmds  # @UnresolvedImport
-
+    
     import_alembic_cache(override_cache, namespace, root_namespace, messager)
 
     shapes = list_shapes_in_namespace(namespace, messager)
@@ -1389,33 +1306,31 @@ def replace_shapes_with_override_cache(override_cache, namespace, hide_only, roo
         parent = get_shape_parent(anim_shape)
         reparent_under_group(parent, namespace, get_shape_parent(override_shape))
         if hide_only:
-            maya.cmds.hide(anim_shape)
+            cmds.hide(anim_shape)
         else:
-            maya.cmds.delete(anim_shape)
+            cmds.delete(anim_shape)
 
 
 def clean_unsed_transforms(dag_object):
-    import maya.cmds  # @UnresolvedImport
-
+    
     parent = dag_object
     while parent:
         try:
-            if maya.cmds.listRelatives(parent, allDescendents=True):
+            if cmds.listRelatives(parent, allDescendents=True):
                 break
         except ValueError:
             break
         to_delete = parent
         parent = get_shape_parent(parent)
-        maya.cmds.delete(to_delete)
+        cmds.delete(to_delete)
 
 
 def replace_object(original, new, originals, blend_with_existing, merge_hierarchy,
                    messager, connections_basename=""):
-    import maya.cmds  # @UnresolvedImport
-
+    
     messager("Replace %r by %r" % (original, new))
 
-    if maya.cmds.listRelatives(new, shapes=True):
+    if cmds.listRelatives(new, shapes=True):
         if blend_with_existing:
             connect_shapes(original, new, messager, connections_basename)
     else:
@@ -1431,7 +1346,7 @@ def replace_object(original, new, originals, blend_with_existing, merge_hierarch
                 if merge_hierarchy:
                     try:
                         messager("Parenting %r to %r" % (new, original_parent))
-                        maya.cmds.parent(new, original_parent)
+                        cmds.parent(new, original_parent)
                     except:
                         replace_object(original_parent, new_parent, originals,
                                        blend_with_existing, merge_hierarchy, messager, connections_basename)
@@ -1441,13 +1356,12 @@ def replace_object(original, new, originals, blend_with_existing, merge_hierarch
                     replace_object(original_parent, new_parent, originals,
                                    blend_with_existing, merge_hierarchy, messager, connections_basename)
 
-    originals.add(maya.cmds.ls(original)[0])
+    originals.add(cmds.ls(original)[0])
 
 
 def process_replacement(to_replace_namespace, replacer_namespace,
                         delete_existing, visited, blend_with_existing, merge_hierarchy, messager,
                         connections_basename='', handle_lo_to_hi=False):
-    import maya.cmds as cmds  # @UnresolvedImport
 
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
     replacer_list = list(get_shapes(replacer_list, messager))
@@ -1481,7 +1395,6 @@ def process_replacement(to_replace_namespace, replacer_namespace,
 
 
 def get_smks_attribute(object, max_level=3):
-    import maya.cmds as cmds  # @UnresolvedImport
 
     i = 0
     parent = object
@@ -1511,7 +1424,6 @@ def smks_attribute_match(object1, object2):
 def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
                                 delete_existing, visited, blend_with_existing, merge_hierarchy, messager,
                                 connections_basename='', handle_lo_to_hi=False):
-    import maya.cmds as cmds  # @UnresolvedImport
 
     replacer_list = list_objects_in_namespace(replacer_namespace, messager)
     shapes = list(get_shapes(replacer_list, messager))
@@ -1556,28 +1468,26 @@ def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
 
 
 def init_nucleus_initial_states(start, messager):
-    import maya.cmds  # @UnresolvedImport
-
+    
     messager("Init initial nucleus states")
-    nucleus = maya.cmds.ls(type='nucleus')
+    nucleus = cmds.ls(type='nucleus')
     for n in nucleus:
-        maya.cmds.setAttr('%s.startFrame' % (n,), start)
+        cmds.setAttr('%s.startFrame' % (n,), start)
 
 
 def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, messager):
     action = delete_others and 'Keeping only' or 'Looking for'
     messager('%s shape tranform if attr %s has one of %s)' % (action, filter_attr_name, filter_attr_values,))
 
-    import maya.cmds  # @UnresolvedImport
-
+    
     matches = []
     unmatches = []
-    geometries = maya.cmds.ls(geometry=True)
-    transforms = maya.cmds.listRelatives(geometries, p=True, path=True, f=True)
+    geometries = cmds.ls(geometry=True)
+    transforms = cmds.listRelatives(geometries, p=True, path=True, f=True)
     for transform in transforms:
         tr = transform
-        while not maya.cmds.attributeQuery(filter_attr_name, node=tr, exists=True):
-            tr = maya.cmds.listRelatives(tr, p=True, f=True)
+        while not cmds.attributeQuery(filter_attr_name, node=tr, exists=True):
+            tr = cmds.listRelatives(tr, p=True, f=True)
             if tr:
                 tr = tr[0]
             else:
@@ -1585,7 +1495,7 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
         if not tr:
             unmatches.append(transform)
             continue
-        v = maya.cmds.getAttr(tr + '.' + filter_attr_name)
+        v = cmds.getAttr(tr + '.' + filter_attr_name)
         try:
             v = eval(v)
         except NameError:
@@ -1604,8 +1514,8 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
     if delete_others:
         messager('Deleting %i other shape(s)...' % (len(unmatches),))
 
-        parents = set(maya.cmds.listRelatives(unmatches, parent=True, f=True) or [])
-        maya.cmds.delete(unmatches)
+        parents = set(cmds.listRelatives(unmatches, parent=True, f=True) or [])
+        cmds.delete(unmatches)
         for parent in parents:
             clean_unsed_transforms(parent)
 
@@ -1618,10 +1528,9 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
 
     messager('Cooking Hair for %s|%s from scalp set (%s:)%s' % (asset_name, asset_id, asset_hair_ns, scalp_set_name,))
 
-    import maya.cmds  # @UnresolvedImport
     import maya.mel
 
-    scalps = maya.cmds.sets(asset_hair_ns + ':' + scalp_set_name, q=True)
+    scalps = cmds.sets(asset_hair_ns + ':' + scalp_set_name, q=True)
     messager('# --- Blendshaping %i scalp(s) on Anim' % (len(scalps),))
 
     errors = []
@@ -1638,26 +1547,26 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
             namespace = ''
             scalp_name = scalp
         messager('\tLooking for anim source %s' % (scalp_name,))
-        candidates = maya.cmds.ls('*' + scalp_name, l=True)
+        candidates = cmds.ls('*' + scalp_name, l=True)
         messager('\t\tfound %i stuff named' % len(candidates))
         candidates = [i for i in candidates if asset_parent in i]
         if not candidates:
             errors.append((scalp, "Could not find hair scalp %s in anim asset %s" % (scalp_name, asset_parent)))
         else:
             anim_source = candidates[0]
-            source_short_name = maya.cmds.ls(anim_source)[0]
+            source_short_name = cmds.ls(anim_source)[0]
             messager('\t\t -> using anim source shape: %s' % anim_source)
             if USE_WRAP:
                 success.append((scalp, 'Wrapping %s to %s' % (source_short_name, scalp)))
-                maya.cmds.select(scalp, anim_source, r=True)
-                maya.mel.eval("CreateWrap;")
+                cmds.select(scalp, anim_source, r=True)
+                mel.eval("CreateWrap;")
             elif USE_BLENDSHAPE:
                 success.append((scalp, '\tBlendshaping %s to %s' % (source_short_name, scalp)))
-                blendshape = maya.cmds.blendShape(anim_source, scalp, en=1)
-                maya.cmds.setAttr(blendshape[0] + '.weight[0]', 1)
+                blendshape = cmds.blendShape(anim_source, scalp, en=1)
+                cmds.setAttr(blendshape[0] + '.weight[0]', 1)
             else:
                 success.append((scalp, '\tConnecting %s.outMesh to %s.inMesh' % (source_short_name, scalp)))
-                maya.cmds.connectAttr(anim_source + '.outMesh', scalp + '.inMesh', f=True)
+                cmds.connectAttr(anim_source + '.outMesh', scalp + '.inMesh', f=True)
 
     if errors:
         messager("Following error occurred:")
@@ -1672,23 +1581,21 @@ def cook_hair(asset_name, asset_id, anim_ns, asset_hair_ns, scalp_set_name, mess
 
 
 def bake_hair(namespace, first, last, export_path, name, messager):
-    import maya.mel  # @UnresolvedImport
-    import maya.cmds  # @UnresolvedImport
     messager('Exporting Hair Cache to %r' % (export_path,))
 
     samples = 3
     exported = []
 
     try:
-        nodes = maya.cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
+        nodes = cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
     except RuntimeError:
         return exported
-    yeti_nodes = maya.cmds.ls(nodes, type='pgYetiMaya')
+    yeti_nodes = cmds.ls(nodes, type='pgYetiMaya')
     for yeti_node in yeti_nodes:
         messager('  Baking Yeti Node %r' % yeti_node)
         try:
             yeti_node_tr = yeti_node.split('Shape')[0]  # Ugly shit !!!!
-            if maya.cmds.getAttr(yeti_node_tr + '.visibility') is not True:
+            if cmds.getAttr(yeti_node_tr + '.visibility') is not True:
                 continue
             short_name = name + '_' + yeti_node.split(':', 1)[-1]
             ppath = os.path.join(export_path, short_name)
@@ -1696,13 +1603,13 @@ def bake_hair(namespace, first, last, export_path, name, messager):
                 os.makedirs(ppath)
             cache_name = os.path.join(ppath, short_name + '.%04d.fur')
             cache_name = cache_name.replace('\\', '/')
-            maya.cmds.setAttr(yeti_node + '.fileMode', 0)
+            cmds.setAttr(yeti_node + '.fileMode', 0)
             messager('  Baking to cache: %r' % cache_name)
             cmd = 'pgYetiCommand -writeCache "%s" -range %i %i -samples %i -sampleTimes "-1 0 1" %s ' % (
                 cache_name, first, last, samples, yeti_node
             )
             messager('    (%s)' % (cmd,))
-            maya.mel.eval(cmd)
+            mel.eval(cmd)
         except Exception as err:
             import traceback
             traceback.print_exc()
@@ -1720,11 +1627,10 @@ def bake_hair(namespace, first, last, export_path, name, messager):
 
 
 def create_global_render_layer(layer_name, messager):
-    import maya.cmds  # @UnresolvedImport
-
+    
     messager('Creating Global Render Layer %r' % layer_name)
 
-    if int(maya.cmds.about(version=True)) > 2015:
+    if int(cmds.about(version=True)) > 2015:
         import maya.app.renderSetup.model.renderSetup as renderSetup
         import maya.app.renderSetup.model.selector as selector
 
@@ -1739,19 +1645,16 @@ def create_global_render_layer(layer_name, messager):
 
         rs.switchToLayer(rl)
     else:
-        maya.cmds.createRenderLayer(g=True, name=layer_name, makeCurrent=True)
-        maya.cmds.editRenderLayerAdjustment('defaultRenderGlobals.currentRenderer', layer=layer_name)
+        cmds.createRenderLayer(g=True, name=layer_name, makeCurrent=True)
+        cmds.editRenderLayerAdjustment('defaultRenderGlobals.currentRenderer', layer=layer_name)
 
 
 def activate_vray(messager):
-    import maya.cmds  # @UnresolvedImport
-    import maya.mel  # @UnresolvedImport
-
     messager('loading VRay')
     try:
-        maya.cmds.loadPlugin('vrayformaya.mll', quiet=True)
-        maya.cmds.setAttr('defaultRenderGlobals.currentRenderer', "vray", type="string")
-        maya.mel.eval('vrayCreateVRaySettingsNode();')
+        cmds.loadPlugin('vrayformaya.mll', quiet=True)
+        cmds.setAttr('defaultRenderGlobals.currentRenderer', "vray", type="string")
+        mel.eval('vrayCreateVRaySettingsNode();')
         messager('VRay loaded')
     except Exception as err:
         import traceback
@@ -1761,53 +1664,48 @@ def activate_vray(messager):
 
 @contextlib.contextmanager
 def tempory_context():
-    import maya.cmds
-    maya.cmds.undoInfo(openChunk=True)
+    cmds.undoInfo(openChunk=True)
     try:
         yield
     except Exception:
         import traceback
         traceback.print_exc()
     finally:
-        maya.cmds.undoInfo(closeChunk=True)
+        cmds.undoInfo(closeChunk=True)
         try:
-            maya.cmds.undo()
+            cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
             pass
 
 
 @contextlib.contextmanager
 def solo_renderable(name, type):
-    import maya.cmds  # @UnresolvedImport
-
     # Disable all cameras as renderable
     # and store the original states
-    cams = maya.cmds.ls(type=type)
+    cams = cmds.ls(type=type)
     states = {}
     for cam in cams:
-        states[cam] = maya.cmds.getAttr(cam + '.rnd')
-        maya.cmds.setAttr(cam + '.rnd', 0)
+        states[cam] = cmds.getAttr(cam + '.rnd')
+        cmds.setAttr(cam + '.rnd', 0)
 
     # Change the solo cam to renderable
-    maya.cmds.setAttr(name + '.rnd', 1)
+    cmds.setAttr(name + '.rnd', 1)
 
     try:
         yield
     finally:
         # Revert to original state
         for cam, state in states.items():
-            maya.cmds.setAttr(cam + '.rnd', state)
+            cmds.setAttr(cam + '.rnd', state)
 
 
 def render_blast(output_path, camera_name, width=1920, height=1080, compression="PNG", messager=None):
-    import maya.cmds
-
     if messager is None:
         messager = logging.getLogger('kabaret.organ.maya').debug
 
     with solo_renderable(camera_name, 'camera'):
         messager('Rendering Playblast...')
-        maya.cmds.playblast(format='image', filename=output_path, sequenceTime=0, clearCache=1, viewer=0,
+        cmds.playblast(format='image', filename=output_path, sequenceTime=0, clearCache=1, viewer=0,
                             showOrnaments=0, offScreen=True, fo=True, fp=4, percent=100, compression=compression,
                             quality=100,
                             widthHeight=[width, height])
@@ -1815,7 +1713,6 @@ def render_blast(output_path, camera_name, width=1920, height=1080, compression=
 
 
 def get_shaders_from_objects(maya_objects):
-    import maya.cmds as cmds
     if not maya_objects:
         maya_objects = cmds.ls(selection=True)
 
@@ -1837,7 +1734,6 @@ def get_shaders_from_objects(maya_objects):
 
 
 def get_assignations(maya_objects):
-    import maya.cmds as cmds
     if not maya_objects:
         maya_objects = cmds.ls(selection=True)
 
@@ -1857,7 +1753,6 @@ def get_assignations(maya_objects):
 
 
 def get_assigned_to_shader(shader):
-    import maya.cmds as cmds
 
     cmds.hyperShade(objects=shader)
     objects = cmds.ls(selection=True, long=True)
@@ -1865,7 +1760,6 @@ def get_assigned_to_shader(shader):
 
 
 def bake_assignations(shaders):
-    import maya.cmds as cmds
     for shader in cmds.ls(shaders, materials=True):
         try:
             cmds.addAttr(shader, ln="_k_assignations", dt="string")
@@ -1876,8 +1770,6 @@ def bake_assignations(shaders):
 
 
 def assign_shader(shader, objects, messager):
-    import maya.cmds as cmds
-
     for object in objects:
         messager("Assign %r to %r" % (object, shader))
         object_shd_group = cmds.listConnections(object, type='shadingEngine')
@@ -1900,7 +1792,6 @@ def assign_shader(shader, objects, messager):
 
 
 def assign_from_baked_assignations(shaders, messager):
-    import maya.cmds as cmds
     if not shaders:
         shaders = cmds.ls(materials=True)
     else:
@@ -1915,7 +1806,6 @@ def assign_from_baked_assignations(shaders, messager):
 
 
 def dependencies_of(objects, depth=-1):
-    import maya.cmds as cmds
 
     dependencies = []
     for obj in objects:
@@ -1932,7 +1822,6 @@ def dependencies_of(objects, depth=-1):
 
 
 def depending_on(objects, depth=-1):
-    import maya.cmds as cmds
 
     dependencies = set()
     for obj in objects:
@@ -1950,7 +1839,6 @@ def depending_on(objects, depth=-1):
 
 
 def ls(filter, showNamespace=False, **kwargs):
-    import maya.cmds as cmds
 
     objects = cmds.ls(filter, showNamespace=showNamespace, **kwargs)
 
@@ -1974,17 +1862,14 @@ def ls(filter, showNamespace=False, **kwargs):
 
 
 def select_all():
-    import maya.cmds as cmds
     cmds.select(cmds.ls('*'))
 
 
 def select(objects):
-    import maya.cmds as cmds
     cmds.select(objects, replace=True, ne=True)
 
 
 def select_roots(messager):
-    import maya.cmds as cmds
     objects = cmds.ls('*', geometry=True, l=True)
     roots = set()
     for object in objects:
@@ -1996,7 +1881,6 @@ def select_roots(messager):
 
 
 def repath_broken_path(new_folder_path, messager):
-    import maya.cmds as cmds
 
     file_nodes = cmds.ls(type='file')
     textures = dict()
@@ -2015,7 +1899,6 @@ def repath_broken_path(new_folder_path, messager):
 
 
 def repath_path(new_folder_path, messager):
-    import maya.cmds as cmds
 
     file_nodes = cmds.ls(type='file')
     textures = dict()
@@ -2034,12 +1917,10 @@ def repath_path(new_folder_path, messager):
 
 
 def create_transform(name, parent=''):
-    import maya.cmds as cmds
     return cmds.createNode("transform", n=name, p=parent)
 
 
 def create_template_sky():
-    import maya.cmds as cmds
 
     dome_light = cmds.shadingNode('VRayLightDomeShape', asLight=True)
     cmds.setAttr(dome_light + '.invisible', 0)
@@ -2076,7 +1957,6 @@ def create_template_sky():
 
 
 def create_render_template_scene(shader):
-    import maya.cmds as cmds
 
     _ensure_vray_loaded(lambda message: None)
 
@@ -2111,7 +1991,6 @@ def create_render_template_scene(shader):
 
 
 def render_vray(output, width, height, format='png'):
-    import maya.cmds as cmds
     vray = cmds.ls('vraySettings')[0]
     cmds.undoInfo(openChunk=True)
 
@@ -2138,7 +2017,6 @@ def create_template_camera(targets):
     :param targets: list of maya objects
     :return: camera_transform, camera_shape
     """
-    import maya.cmds as cmds
 
     cameras = cmds.camera()
     camera = cameras[0]
@@ -2150,11 +2028,13 @@ def create_template_camera(targets):
     cmds.setAttr("%s.translateZ" % camera, box[2] * 0.75)
     cmds.viewLookAt(camera, pos=((box[0] + box[3]) * 0.5, 1 + (box[1] + box[4]) * 0.5, (box[2] + box[5]) * 0.5))
     panels = cmds.getPanel(visiblePanels=True)
+    panel = None
     for model_panel in cmds.getPanel(type='modelPanel'):
         if model_panel in panels:
             panel = model_panel
             break
-    cmds.modelPanel(panel, edit=True, camera=camera)
+    if panel:
+        cmds.modelPanel(panel, edit=True, camera=camera)
     return cameras
 
 
@@ -2164,7 +2044,6 @@ def create_rigged_camera(name):
     :param name: name of the camera to create
     :return: camera_transform, camera_shape
     """
-    import maya.cmds as cmds
 
     ratio = cmds.getAttr("defaultResolution.deviceAspectRatio")
 
@@ -2186,7 +2065,6 @@ TEST_POSITIONS = [(0 + i % 2, 0.5 + i * 2, 0) for i in range(len(TEST_CUBES_NAME
 
 
 def make_mod_test_scene():
-    import maya.cmds as cmds
     cubes = []
 
     for i in range(len(TEST_CUBES_NAMES)):
@@ -2198,8 +2076,7 @@ def make_mod_test_scene():
     cmds.select(cubes)
 
 
-def make_setup_test_scene():
-    import maya.cmds as cmds
+def mak_setup_test_scene():
     joints = []
 
     joints.append(cmds.joint(name=TEST_JOINT_NAMES[0], p=TEST_POSITIONS[0]))
@@ -2219,7 +2096,6 @@ def make_setup_test_scene():
 
 
 def make_lighting_test_scene():
-    import maya.cmds as cmds
 
     _ensure_vray_loaded(lambda message: None)
 
