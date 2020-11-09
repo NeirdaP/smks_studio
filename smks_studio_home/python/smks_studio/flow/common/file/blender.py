@@ -66,6 +66,13 @@ class BlenderScene(File):
     def get_edit_action(self):
         return self.blender_edit
 
+    def get_context_node(self):
+        from smks_kabaret.utils import find_attr_in_parents
+        get_context_node = find_attr_in_parents(self, "get_context_node")
+        if get_context_node:
+            return get_context_node()
+        return None
+
     def list_dependencies(self):
         self._list_dependencies_job.submit()
         self._list_dependencies_job.wait()
@@ -82,7 +89,7 @@ class BlenderScene(File):
         """
         _replacements = []
         for replacement in replacements.values():
-            _replacements += list(replacement)
+            _replacements.append(list(replacement))
         self._replace_path_job.set_replacements(_replacements)
         self._replace_path_job.submit()
         self._replace_path_job.wait()
