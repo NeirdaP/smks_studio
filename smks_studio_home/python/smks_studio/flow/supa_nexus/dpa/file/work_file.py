@@ -144,6 +144,26 @@ class ResetMainSourceAction(SmksAction):
         self._work.touch()
 
 
+class RemoveWorkAction(SmksAction):
+
+    ICON = 'delete'
+
+    _task = flow.Parent(3)
+    _works = flow.Parent(2)
+    _work = flow.Parent()
+
+    confirm = flow.SessionParam(False).ui(editor="bool")
+
+    DEFAULT_MESSAGE = "Are you sure to remove this work ?"
+    OK = "Remove this Work"
+
+    def run(self, button):
+        if button == self.OK and self.confirm.get():
+            task = self._task
+            self._works.remove(self._work.name())
+            return self.get_result(goto=task.oid())
+
+
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     _works = flow.Parent()
@@ -158,6 +178,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         reset_main_source = flow.Child(ResetMainSourceAction)
         initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
         edit = flow.Child(EditFile)
+        remove = flow.Child(RemoveWorkAction)
 
     with flow.group("Files"):
         file = flow.Child(File).injectable(True).ui(expanded=True)

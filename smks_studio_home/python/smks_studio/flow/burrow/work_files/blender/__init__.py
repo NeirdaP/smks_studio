@@ -32,7 +32,7 @@ class BlenderWork(Work):
     def get_build_work_job_type(self):
         return BuildBlenderWorkJob
 
-    def _ingest_input(self, main_source_path, input):
+    def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.utils.file import is_image
 
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -58,8 +58,9 @@ class BlenderWork(Work):
         elif ext == '.json':
             try:
                 return assignment.make_shader_from_json(input_path, material_prefix=self._asset.name().upper()+':')
-            except:
+            except Exception as e:
                 import traceback
+                worker.warning("Error when reading %s: %s" % (os.path.basename(input_path), e))
                 traceback.print_exc()
         elif is_image(input_path):
             blender_utils.add_image(input_path)
@@ -101,7 +102,7 @@ class BlenderWork(Work):
         for input in self._task.inputs.mapped_items():
             blender_utils.set_active_collection(default_collection.name)
             print(bpy.context.collection, bpy.context.collection.name)
-            self._ingest_input(source_path, input)
+            self._ingest_input(worker, source_path, input)
 
         bpy.ops.file.make_paths_absolute()
         bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)

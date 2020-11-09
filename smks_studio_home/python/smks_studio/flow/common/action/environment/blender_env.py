@@ -241,6 +241,7 @@ class BlenderEnvironment(Environment):
 
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     smks_core_path = CustomizableParam(None)
+    muster_template = flow.Param("Blender", MusterTemplate)
     additionnal_python_path = CustomizableParam("")
     project_tools_path = flow.Computed()
     blender_project_path = flow.Computed()

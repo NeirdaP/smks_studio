@@ -11,6 +11,8 @@ from smks_studio.flow.muster import Muster
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.task.tasks import Tasks, AddTask
 from smks_studio.flow.common.product import Product
+from smks_studio.flow.common.settings import BaseSettings
+from smks_studio.flow.common.settings.image import ImageSettings, ImageExtensionValue
 
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.path import FolderMixin
@@ -18,8 +20,8 @@ from smks_studio.flow.common.file.file import Folder
 
 from .shot import Shots
 from .asset import Assets
-
 from .admin import Admin
+from .launchers import Launchers
 
 
 def register_work_files():
@@ -108,7 +110,105 @@ class CommonResources(SmksObject, FolderMixin):
         return super(CommonResources, self).path_basename().upper()
 
 
+class GlobalSettings(SmksObject):
+    """
+    * Shots Start Frame: First frame of all shots, if None (not set), shots starts at the frame defined in montage
+    * Bake Start Frame: Start frame of bake, if None (not set), the bake use the shot actual range
+    * Simulation Preroll: Frames count for the preroll, if set, the bake will take count the this number of frame before
+    the actual start frame.
+    * Bake Samples: inter frame value (e.g. 0,5 = bake one more frame between two frame (1 - 1,5 - 2 - 2,5...))
+    * Auto validate bake: If set to True/On, the Animation alembic cache will be validate after the bake.
+    """
+    ICON = "settings"
+
+    shots_start_frame = flow.Param(None)
+    bake_start_frame = flow.Param(None)
+    bake_samples = flow.Param(1)
+    simulation_preroll = flow.Param(101)
+
+    def reset(self):
+        self.shots_start_frame.set(None)
+        self.bake_start_frame.set(None)
+        self.simulation_preroll.set(101)
+
+    def as_dict(self):
+        ret = dict(
+            shots_start_frame=self.shots_start_frame.get(),
+            bake_start_frame=self.bake_start_frame.get(),
+            simulation_preroll=self.simulation_preroll.get(),
+        )
+        return ret
+
+    def set_settings(self, settings):
+        self.shots_start_frame.set(settings.shots_start_frame.get())
+        self.bake_start_frame.set(settings.bake_start_frame.get())
+        self.simulation_preroll.set(settings.simulation_preroll.get())
+
+
+class RenderingSettings(SmksObject):
+    ICON = 'settings'
+
+    extension = flow.Param('exr', ImageExtensionValue)
+
+    def reset(self):
+        self.extension.set('exr')
+
+    def as_dict(self):
+        ret = dict(
+            extension=self.extension.get(),
+        )
+        return ret
+
+    def set_settings(self, lighting_render_settings):
+        self.extension.set(lighting_render_settings.extension.get())
+
+
+class MayaSettings(SmksObject):
+    ICON = 'settings'
+
+    def __init__(self, parent, name):
+        super(MayaSettings, self).__init__(parent, name)
+        self.project_path = self.get_maya_project_path()
+        self.user_away_path = self.get_user_away_path()
+
+    def as_dict(self):
+        ret = dict(
+            maya_project_path=self.project_path,
+            user_away_path=self.user_away_path,
+        )
+        return ret
+
+    def get_maya_project_path(self):
+        return os.path.join(self.root().project().get_away_path(), 'MayaProjects').replace('\\', '/')
+
+    def get_user_away_path(self):
+        return os.path.join(self.root().project().get_away_path(), 'Users', os.environ['USERNAME'])
+
+    def set_settings(self, settings):
+        pass
+
+
+class Settings(BaseSettings):
+
+    image = flow.Child(ImageSettings)
+    maya = flow.Child(MayaSettings).ui(hidden=True)
+    global_settings = flow.Child(GlobalSettings).ui(label="Global")
+    rendering = flow.Child(RenderingSettings)
+
+    def set_settings(self, settings):
+        super(Settings, self).set_settings(settings)
+        self.global_settings.set_settings(settings.global_settings)
+        self.rendering.set_settings(settings.rendering)
+
+    def as_dict(self):
+        result_dict = super(Settings, self).as_dict()
+        result_dict.update(self.global_settings.as_dict())
+        result_dict.update(self.rendering.as_dict())
+        return result_dict
+
+
 class BurrowProject(SmksProject):
+    open = flow.Child(Launchers).ui(hidden=True)
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
     common_resources = flow.Child(CommonResources)
@@ -117,12 +217,21 @@ class BurrowProject(SmksProject):
 
     with flow.group('Tech'):
         muster = flow.Child(Muster)
+        settings = flow.Child(Settings)
         admin = flow.Child(Admin)
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)
         register_work_files()
         register_products()
+
+    def get_settings(self):
+        return self.settings
+
+    def get_launcher_actions_oid(self):
+        oid = self.open.oid()
+        return ["%s/%s" % (oid, child[1]) for child in self.root().session().cmds.Flow.ls(self.open.oid())[0]
+                if child and child[3]]
 
     def production_tracker_client(self, auto_connect=True):
         production_tracker = self.admin.production_tracker.system
