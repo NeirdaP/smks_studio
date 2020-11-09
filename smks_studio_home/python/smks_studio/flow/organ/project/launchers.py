@@ -37,6 +37,7 @@ class Launchers(SmksObject):
 
     pd_player = flow.Child(OpenEmptyPDPlayer).ui(group='2D')
     djv_player = flow.Child(OpenEmptyDJV).ui(group='2D')
+    mr_viewer = flow.Child(OpenMrViewer).ui(group='2D')
     photoshop = flow.Child(OpenPhotoshopAction).ui(group='2D', hidden=OpenPhotoshopAction.get_default_executable('') is None)
     krita = flow.Child(OpenKritaAction).ui(group='2D', hidden=OpenKritaAction.get_default_executable('') is None)
     open_toonz = flow.Child(OpenToonzAction).ui(group='2D', hidden=OpenToonzAction.get_default_executable('') is None)

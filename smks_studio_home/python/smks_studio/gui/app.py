@@ -233,6 +233,8 @@ class MessageHandlerActor(Actor):
         log = self.logger.info
         if data.get('type', 'info').lower() == 'error':
             log = self.logger.critical
+        elif data.get('type', 'info').startswith('warn'):
+            log = self.logger.warning
 
         for dst in user.split(';'):
             if current_user and ':' in dst:
