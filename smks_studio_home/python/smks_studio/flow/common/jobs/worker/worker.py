@@ -171,6 +171,10 @@ class WorkerSession(KabaretSession):
         self.logger.info('MESSAGE: %s', message)
         self.job.show_message(message)
 
+    def warning(self, message):
+        self.logger.warning('WARNING: %s', message)
+        self.job.show_warning(message)
+
     def set_progress(self, step, nb_step, message):
         self.logger.info('PROGRESS: %s/%s %s' % (step, nb_step, message))
         if self.job:

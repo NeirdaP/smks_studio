@@ -107,11 +107,13 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
             if not obj:
                 print("Cannot find %r" % obj_name)
             else:
-                smooth_value = smooth['smooth_level']
-                sub_surf_modifier = obj.modifiers.new("BaseSmooth", "SUBSURF")
+                smooth_value = smooth.get('smooth_level', 0)
                 add_smooth_value_attribute(obj, smooth_value)
-                sub_surf_modifier.levels = smooth_value
-                sub_surf_modifier.render_levels = smooth_value
+
+                if smooth_value:
+                    sub_surf_modifier = obj.modifiers.new("BaseSmooth", "SUBSURF")
+                    sub_surf_modifier.levels = smooth_value
+                    sub_surf_modifier.render_levels = smooth_value
 
     for shader_name, shader in data["shaders"].items():
         # RECUPERATION DU NOM DE LA SHAPE GEO
