@@ -15,6 +15,13 @@ class RenderSettingsGroup(muster_submit.SettingsGroup):
 
     cam_names = flow.Param('')
 
+    def as_dict(self, namespace=None):
+        if namespace is None:
+            namespace = 'render'
+        return self._with_namespace(namespace, dict(
+            cam_names=self.cam_names.get()
+        ))
+
 
 class SubmitBlenderRender(muster_submit.SubmitAction):
     _work = flow.Parent(3)
@@ -34,6 +41,8 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
         settings = self.job_settings.as_dict('job')
         settings.update(self.sequence_settings.as_dict('sequence'))
         settings.update(self.image_settings.as_dict('image'))
+        settings.update(self.render_settings.as_dict('render'))
+        settings['version'] = self.version.resolved()
         return settings
 
     @contextlib.contextmanager
@@ -56,13 +65,16 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
 
 class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
 
-    _task = flow.Parent(3)
+    _task = flow.Parent(4)
     _work = flow.Parent(2)
 
     submit = flow.Child(SubmitBlenderRender)
 
     def get_settings(self):
         return self.submit
+
+    def get_shot_settings(self):
+        return self.root().project().get_settings()
 
     def get_image_settings(self):
         return self.root().project().get_settings().image
@@ -74,11 +86,14 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
     def get_render_file_object(self):
         return self._work.file
 
+    def get_montage(self):
+        return None
+
     def get_render_folders(self):
         from smks_studio.flow.burrow.products.images.render import RenderProduct
         render = self._task.outputs.get_product_from_type(RenderProduct, create=True)
         render.main_source.set(self._work.file)
-        return render.folders
+        return render.folder
 
     def get_dept(self):
         return 'Lookdev'
@@ -87,7 +102,7 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
         return self.root().project().get_settings().rendering.extension.get()
 
     def get_environment(self, scene_object):
-        return scene_object.maya_edit.get_environment()
+        return scene_object.blender_edit.get_environment()
 
     def get_project_path(self):
         return ''
@@ -123,7 +138,6 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
         return job_ids
 
 
-
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
@@ -137,7 +151,7 @@ class BlenderLookdevWork(BlenderWork):
     def get_context_node(self):
         return self._context
 
-    def _ingest_input(self, main_source_path, input):
+    def _ingest_input(self, worker, main_source_path, input):
         import bpy
 
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -161,4 +175,4 @@ class BlenderLookdevWork(BlenderWork):
             bpy.ops.file.make_paths_absolute()
             bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
         else:
-            return super(BlenderLookdevWork, self)._ingest_input(main_source_path, input)
+            return super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input)

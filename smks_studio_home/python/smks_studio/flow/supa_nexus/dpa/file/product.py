@@ -121,7 +121,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = flow.Connection(flow.Object)
     auto_update = flow.BoolParam(False)
-    file = flow.Child(Versionable).injectable().ui(expanded=True)
+    file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
     update_action = flow.Child(UpdateProductAction).ui(label="Update...")
 
     with flow.group("Pipe Stuff"):
@@ -336,3 +336,8 @@ class Products(flow.Map, FolderMixin):
     def _fill_row_style(self, style, item, row):
          item.file._fill_ui(style)
 
+    def get_product_from_type(self, product_type, create=False):
+        for item in self.mapped_items():
+            if isinstance(item, product_type):
+                return item
+        return self.add('', product_type)

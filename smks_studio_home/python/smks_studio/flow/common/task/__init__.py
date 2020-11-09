@@ -189,6 +189,9 @@ class RemoveTask(SmksAction):
     DEFAULT_MESSAGE = "Are you sure you want to remove this task ?"
     OK = "Don't ask ! Just remove !!"
 
+    def allow_context(self, context):
+        return isinstance(self._tasks, flow.Map)
+
     def run(self, button):
         group = self._group
         self._tasks.remove(self._task.name())

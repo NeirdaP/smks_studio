@@ -21,7 +21,7 @@ class ToggleHideDoneAction(flow.Action):
 class TodoList(MapOfRefs):
     _parent = flow.Parent()
 
-    done_are_hidden = flow.Param(True).ui(editor="boolean", hidden=True)
+    done_are_hidden = flow.Param(True).ui(editor="bool", hidden=True)
     toggle_hide_done = flow.Child(ToggleHideDoneAction)
 
     @classmethod

@@ -684,3 +684,80 @@ class Muster(SmksObject):
         )
         self._log('Submited', '%i Vray Job(s) for %r' % (len(jobs_id), edited_object))
         return jobs_id
+
+    def submit_blender_cycles_job(
+            self, template_id, dept, project_tools_path,
+            scene_object, render_folders, version, cam_names,
+            first, last, step, image_extension, image_width, image_height, environment,
+            template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True
+    ):
+        from . import maya_render_vrak_hooker
+        from .worker import submit_job
+
+        logger = logging.getLogger('kabaret.smks_studio.muster')
+        messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
+
+        # Muster API in no unicode compatible :/
+        dept = str(dept)
+        pools = str(pools)
+        cam_names = [str(i) for i in cam_names]
+        image_extension = str(image_extension)
+
+        scene_oid = str(scene_object.oid())
+        self._log('Creating', 'Vray Jobs for ' + scene_oid)
+
+        project_name = str(self.root().project().name())
+        vs_system = self.root().project().versioning_system()
+
+        # Set the version on the files we render:
+        messager("Getting scene\nprogress:10")
+        scene_path = str(vs_system.get_direct_read_path(scene_object, revision_path=True, in_repo=True))
+
+        scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
+        job_folder_path = self.job_folder_path(dept, scene_object)
+
+        jobs = []
+        i = 0
+        max = len(cam_names)
+
+        job_env = environment.get_env(None, for_rendering=True)
+        job_env['SMKS_RENDER_EXT'] = image_extension
+
+        for cam_name in cam_names:
+            messager("Configure Job for %r\nprogress:%r" % (cam_name, 20 + i * 50.0 / max))
+            target = dict()
+            img_basename = scene_basename + '-Render_' + cam_name
+            output_folder = render_folders.get_folder(img_basename, True)
+            destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
+            target['job_name'] = self.get_job_name(project_name, scene_path, version, '', cam_name)
+            target['job_file'] = scene_path
+            target['frames_range'] = "%s-%sx%s" % (first, last, step)
+            target['job_output_folder'] = destination_folder
+            job_env['SMKS_RENDER_CAM'] = cam_name
+            target['env'] = job_env.copy()
+
+            jobs.append(target)
+            i += 1
+        specific_params = {
+            'MAYADIGITS': ('int', 1)
+        }
+        specific_params.update(template_params)
+        jobs_id = []
+        i = 0
+
+        while jobs[i:i+self.MAX_JOBS]:
+            messager("Submitting jobs\nprogress:%r" % (70 + i * 30 / len(jobs)))
+            jobs_id = jobs_id + self.run_mpython(
+                submit_job.__file__.replace('.pyc', '.py'),
+                template_id=template_id, project_name=project_name,
+                env=job_env, jobs=jobs[i:i+self.MAX_JOBS],
+                job_folder_path=job_folder_path, project_path='', frames=(first, last, step),
+                priority=priority, packet_size=packet_size, pools=pools,
+                dept=dept, paused=paused,
+                specific_params=specific_params,
+                notes=''
+            )
+            i += self.MAX_JOBS
+        self._log('Submited', '%i Vray Job(s) for %s' % (len(jobs_id), scene_oid))
+        messager("Submited\nprogress:100")
+        return jobs_id

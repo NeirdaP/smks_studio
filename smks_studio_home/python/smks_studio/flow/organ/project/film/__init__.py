@@ -172,6 +172,7 @@ class GlobalSettings(SmksObject):
 
 
 class FilmSettings(Settings):
+
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
