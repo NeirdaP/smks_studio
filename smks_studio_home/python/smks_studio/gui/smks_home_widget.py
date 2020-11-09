@@ -157,6 +157,8 @@ class ProjectButton(QtWidgets.QPushButton):
         self.setStyleSheet("QPushButton {border-bottom: 5px solid %s;"
                            "border-bottom-right-radius:0; border-bottom-left-radius:0;} " % color)
         self.setFixedSize(button_size, button_size)
+        self.customContextMenuRequested[QtCore.QPoint].connect(self.on_context_menu)
+
 
     def resizeEvent(self, event):
         orig_size = self.thumbnail.size()
@@ -170,10 +172,10 @@ class ProjectButton(QtWidgets.QPushButton):
         self.thumbnail_lbl.setFixedSize(self.scaled_thumbnail.size())
         super(ProjectButton, self).resizeEvent(event)
 
-    def on_context_menu(self):
+    def on_context_menu(self, pos):
         m = QtWidgets.QMenu(self)
         m.addAction('Configure', self.goto_settings)
-        m.exec_(QtGui.QCursor.pos())
+        m.exec_(self.mapToGlobal(pos))
 
     def get_settings_object(self):
         return self.home_page.get_home().projects_settings.get_project_settings(self.name)
@@ -188,10 +190,10 @@ class ProjectButton(QtWidgets.QPushButton):
 
 class SmksProjectButton(ProjectButton):
     
-    def on_context_menu(self):
+    def on_context_menu(self, pos):
         ui_config = self.home_page.session.cmds.Flow.get_object_ui(self.home_page.oid)
         if ui_config.get('editable', False):
-            return super(SmksProjectButton, self).on_context_menu()
+            return super(SmksProjectButton, self).on_context_menu(pos)
 
 
 class SmksButtonHomePage(ButtonHomePage):
