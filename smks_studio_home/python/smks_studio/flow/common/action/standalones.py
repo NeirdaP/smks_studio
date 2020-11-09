@@ -19,7 +19,7 @@ from smks_studio.flow.common.action.vrak import VrakEdit
 from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.action.natron import NatronEdit
-from smks_studio.flow.common.browsing.browser import ConvertVideoAction, PDPlayer, DJVPlayer
+from smks_studio.flow.common.browsing.browser import ConvertVideoAction, PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
 
 
@@ -128,6 +128,20 @@ class OpenEmptyNatronAction(NatronEdit):
 
 
 class OpenEmptyPDPlayer(PDPlayer):
+
+    def _get_command_args(self, button):
+        '''Overridden to not use any filename'''
+        executable = self._get_executable(button)
+        return [executable]
+
+    def _get_edited_object(self):
+        return None
+
+    def _get_edited_path(self, button):
+        return ''
+
+
+class OpenMrViewer(MrViewer):
 
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''

@@ -330,12 +330,8 @@ def reset_transforms():
 
 
 def remove_all():
-    for obj in bpy.data.objects:
-        try:
-            obj.select = True
-        except AttributeError:
-            obj.select_set(True)
-    bpy.ops.object.delete(use_global=False, confirm=False)
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj)
     for collection in list(bpy.data.collections):
         bpy.data.collections.remove(collection)
 
