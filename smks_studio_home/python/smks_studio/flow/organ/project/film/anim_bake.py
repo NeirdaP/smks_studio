@@ -392,7 +392,7 @@ class OpenCacheAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenCacheAction, self).__init__(parent, name)
-        self._mirrored = self._anim_bake_parent.archive.alembitch
+        self._mirrored = self._anim_bake_parent.archive.maya
 
 
 class SubmitBakeActionMirror(SubmitBakeAction):
