@@ -133,12 +133,13 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
         cam_names = settings_dict['render.cam_names'].split(' ')
+        render_basename = render_folders.path_basename() + ".####"
 
         template_id = int(environment.muster_template.get_template_id())
 
         job_ids = muster.submit_blender_render_job(
             template_id, dept, self._asset.name(),
-            scene_object, render_folders, version, cam_names,
+            scene_object, render_folders, render_basename, version, cam_names,
             first=first, last=last, step=step, image_extension=image_extension,
             image_width=image_width, image_height=image_height, environment=environment,
             template_params=muster_template_params, pools=pools, priority=priority,
@@ -188,7 +189,7 @@ class BlenderLookdevWork(BlenderWork):
             return super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input)
 
     def load(self):
-        """
-        function called when blender is kabaret session is loaded
-        """
-        pass
+        import bpy
+        if not bpy.app.background:
+            session = self.root().session()
+            session.create_view(bl_space_type="VIEW_3D")
