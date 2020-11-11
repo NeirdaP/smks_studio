@@ -13,6 +13,7 @@ from smks_studio.flow.common.task.tasks import Tasks, AddTask
 from smks_studio.flow.common.product import Product
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import ImageSettings, ImageExtensionValue
+from smks_studio.flow.common.jobs.batch import Batches
 
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.path import FolderMixin
@@ -216,6 +217,7 @@ class BurrowProject(SmksProject):
     shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20), default_height=400, auto_fit=False)
 
     with flow.group('Tech'):
+        batches = flow.Child(Batches)
         muster = flow.Child(Muster)
         settings = flow.Child(Settings)
         admin = flow.Child(Admin)

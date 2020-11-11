@@ -15,38 +15,17 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksMap
 
 from smks_studio.flow.common.file.file import FolderMixin
+from smks_studio.flow.common.user import UserType
+from smks_studio.utils.python import load_source_as_module
 
 from .local_job import OrganLocalJob, RunJobAction, Jobs
 
 
-def load_source_as_module(source, module_name, import_it=True):
-    import sys
-    try:
-        import importlib as imp
-        py_3 = True
-    except ImportError:
-        import imp
-        py_3 = False
-    if py_3:
-        spec = imp.util.spec_from_file_location(module_name, source)
-        module = imp.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    else:
-        module = imp.load_source(module_name, source)
-    if import_it:
-        path = os.path.dirname(source)
-        if path not in sys.path:
-            sys.path.append(path)
-        sys.modules[module_name] = module
-    return module
-
-
 class SubmitBatchJob(RunJobAction):
 
-    _batches = flow.Parent(3)
     _batch = flow.Parent()
     show_console = flow.Child(RunJobAction.show_console.related_type).ui(hidden=True)
 
@@ -56,10 +35,10 @@ class SubmitBatchJob(RunJobAction):
         return True
 
     def get_buttons(self):
-        if not self._batches.destination_folder.get():
+        if not self._batch.destination_folder.get():
             self.message.set("<font color='orange'>Please set a destination folder.</font>")
             return [self.CANCEL]
-        self.message.set("Execute script for destination %s" % (self._batches.destination_folder.get()))
+        self.message.set("Execute script for destination %s" % (self._batch.destination_folder.get()))
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -67,23 +46,18 @@ class SubmitBatchJob(RunJobAction):
             super(SubmitBatchJob, self).run(button)
 
     def _configure_job(self, job, button):
-        job.script.set(self._batches.script())
-        job.destination.set(self._batch.get_folder())
+        pass
 
 
 class BatchJob(OrganLocalJob):
 
     batch = flow.Parent(2)
-    batches = flow.Parent(5)
 
     show_console = flow.Child(OrganLocalJob.show_console.related_type).ui(hidden=True)
     current_item = flow.Connection(flow.Object)
 
-    script = flow.Param('').ui(editable=False)
-    destination = flow.Param('').ui(editable=False)
-
     def get_log_filename(self):
-        batch_path = self.get_batch_folder()
+        batch_path = self.batch.get_folder()
         log_path = os.path.normpath(
             batch_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
         return log_path
@@ -91,13 +65,10 @@ class BatchJob(OrganLocalJob):
     def run_job(self, worker):
         import shutil
 
-        items = self.get_batch_items()
-
-        NB_STEPS = len(items)+1
-
         worker.set_log_filename(self.get_log_filename())
-        destination = self.destination.get()
-        script = self.script.get()
+        destination = self.batch.get_folder()
+        script = self.batch.script.get()
+        items = self.batch.items.mapped_items()
 
         try:
             os.makedirs(destination)
@@ -105,44 +76,40 @@ class BatchJob(OrganLocalJob):
             pass
 
         errors = []
+        NB_STEPS = len(items)+1
+
         for i, item in enumerate(items, start=1):
+            if item.status.get() in (SetDoneAction.VALUE_TO_SET, SetCancelledAction.VALUE_TO_SET):
+                continue
+
             worker.set_progress(i, NB_STEPS, 'Execute script for %s' % item.flow_object.get().name())
-            output = []
+            outputs = []
             self.current_item.set(item)
+            item.status.set("WIP")
             try:
-                exec(script, globals(), {'item': item, 'flow_object': item.flow_object.get(), 'output': output})
+                exec(script, globals(), {'item': item, 'flow_object': item.flow_object.get(), 'outputs': outputs})
             except Exception as e:
                 import traceback
                 item.status.set("ERR")
                 item.message.set(traceback.format_exc())
-                errors.append(e)
+                errors.append((item, e))
                 continue
             else:
                 item.status.set("DONE")
                 item.message.set("Success")
             self.current_item.set(None)
 
-            for path in output:
+            for path in outputs:
                 if os.path.exists(path):
                     destination_path = os.path.join(destination, os.path.basename(path))
                     worker.message('Copy %s to %s' % (path, destination_path))
                     shutil.copyfile(path, destination_path)
             item.touch()
         if errors:
-            raise RuntimeError("Error occured !")
+            for error in errors:
+                worker.message("%s fail: %s" % (error[0].flow_object.get().oid(), error[1]))
+            raise RuntimeError("%d items failed" % len(errors))
         worker.set_progress(NB_STEPS, NB_STEPS, 'All item have been executed without error')
-
-    def get_batch_folder(self):
-        return self.destination.get()
-
-    def get_batch_script(self):
-        return self.script.get()
-
-    def get_batch_items(self):
-        return self.batch.items.mapped_items()
-
-    def get_maya_settings(self):
-        return self.batches.get_settings().get_maya_settings_dict()
 
 
 class BatchJobs(Jobs):
@@ -317,17 +284,21 @@ class Batch(SmksObject):
 
     ICON = 'job'
 
-    _batches = flow.Parent(2)
+    _batches = flow.Parent()
 
-    destination_name=flow.Param('')
-    creation_date = flow.Param(0).ui(editor="datetime", editable=False)
-    items = flow.Child(ItemsToBatch)
+    destination_folder = flow.Param('').ui(editor="path", mode='d')
+
+    script = flow.Param("# item=current Batch Item (item.status.set('DONE'))\n"
+                        "# flow_object=current Flow Object (print(flow_object.name()))\n"
+                        "# outputs= list of generated output (outputs.append('C:\\tmp\\yolo.ma'))\n"
+                        ).ui(editor="textarea")
+    items = flow.Child(ItemsToBatch).ui(expanded=True)
     execute = flow.Child(SubmitBatchJob)
     jobs = flow.Child(BatchJobs).ui(sort_by="Date", sort_order="desc")
     remove = flow.Child(RemoveBatchAction)
 
     def get_folder(self):
-        return os.path.join(self._batches.destination_folder.get(), self.destination_name.get())
+        return self.destination_folder.get()
 
     def accept_object(self, o):
         return self._batches.accept_object(o)
@@ -364,8 +335,9 @@ class AddNewBatchAction(flow.Action):
             return self.get_result()
 
 
-class Batches(flow.Map):
+class Batches(SmksMap):
     ICON = 'job'
+    USER_RESTRICTION = UserType.LEAD_ARTIST
 
     add_new_batch = flow.Child(AddNewBatchAction)
 
@@ -373,16 +345,13 @@ class Batches(flow.Map):
     def mapped_type(cls):
         return Batch
 
-    def columns(self):
-        return ['Destination Name']
-
-    def _fill_row_cells(self, row, item):
-        row['Destination Name'] = item.destination_name.get()
-
     def add(self, name, object_type=None):
         batch = super(Batches, self).add(name, object_type)
         batch.creation_date.set(time.time())
         return batch
+
+    def accept_object(self, o):
+        return True
 
 
 class DropFile(flow.ConnectAction):
