@@ -121,3 +121,15 @@ class OrganProject(SmksProject):
         bank.assets.create_asset.run('')
         asset = bank.assets.get_mapped("AssetTest")
         asset.unit_test()
+
+        self.films.create_film.film_name.set("FilmTest")
+        self.films.create_film.run('')
+        film = self.films.get_mapped("FilmTest")
+
+        film.sequences.create_sequence.sequence_name.set("SequenceTest")
+        film.sequences.create_sequence.run('')
+        sequence = film.sequences.get_mapped("SequenceTest")
+
+        sequence.shots.create_shot.run('')
+        shot = sequence.shots.mapped_items(page_size=1)[0]
+        shot.unit_test()
