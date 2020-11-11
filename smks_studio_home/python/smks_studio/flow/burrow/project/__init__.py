@@ -18,6 +18,7 @@ from smks_studio.flow.common.jobs.batch import Batches
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder
+from smks_studio.flow.common.file.video import ConversionPresets
 
 from .shot import Shots
 from .asset import Assets
@@ -149,10 +150,10 @@ class GlobalSettings(SmksObject):
 class RenderingSettings(SmksObject):
     ICON = 'settings'
 
-    extension = flow.Param('exr', ImageExtensionValue)
+    extension = flow.Param('png', ImageExtensionValue)
 
     def reset(self):
-        self.extension.set('exr')
+        self.extension.set('png')
 
     def as_dict(self):
         ret = dict(
@@ -219,6 +220,7 @@ class BurrowProject(SmksProject):
     with flow.group('Tech'):
         batches = flow.Child(Batches)
         muster = flow.Child(Muster)
+        conversion_presets = flow.Child(ConversionPresets)
         settings = flow.Child(Settings)
         admin = flow.Child(Admin)
 

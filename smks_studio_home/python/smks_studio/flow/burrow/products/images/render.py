@@ -7,15 +7,14 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
+from smks_kabaret.flow import SmksAction
 
-from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Versionable, File, Folder
-
-from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.file.render_folder import RenderFolder
+from smks_studio.flow.common.file.video import ConvertVideo, ConversionPreset
+from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.browsing.browser import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.browsing.browser import PDPlayer
 
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 
@@ -147,142 +146,62 @@ class OpenRenderLayer(PDPlayer):
             super(OpenRenderLayer, self).child_value_changed(child_value)
 
 
-class RenderFolders(flow.Map, FolderMixin):
-    ICON = 'folder'
+class RenderFolder(_RenderFolder):
+    product = flow.Parent()
 
-    _basename = flow.Param('')
-    render = flow.Parent()
-
-    explore = flow.Child(ExploreRenderLayersAction)
-    open_render = flow.Child(OpenRenderLayer).ui(hidden=True)
-
-    @classmethod
-    def mapped_type(cls):
-        return RenderFolder
-
-    def __init__(self, parent, name):
-        super(RenderFolders, self).__init__(parent, name)
-        
     def path_basename(self):
-        return self._basename.get() or super(RenderFolders, self).path_basename()
+        _basename = self._basename.get()
+        if _basename:
+            return _basename
+        return self.product.name()
 
-    def mapped_names(self, page_num=0, page_size=None):
-        if not self._mapped_names.len():
-            self.update_items()
-        return super(RenderFolders, self).mapped_names()
+    def get_extension(self):
+        settings = self.root().project().get_settings()
+        return settings.rendering.extension.get()
 
-    def update_items(self):
-        item_names = self._mapped_names.get()
 
-        self._mapped_names.revert_to_default()
-        self._mapped_types.set({})
+class SendToProdTracker(SmksAction):
 
-        for name in item_names:
-            try:
-                self._mng.destroy_child(name)
-            except flow.MissingChildError:
-                pass
+    _product = flow.Parent()
+    _task = flow.Parent(3)
 
-        path = self.path()
-        if not os.path.isdir(path):
+    conversion_preset = flow.Param("", ConversionPreset).watched()
+
+    OK = "Launch the rabbid !"
+    DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
+
+    def run(self, button):
+        import tempfile
+        from smks_studio.utils.file import get_sequence_pattern
+
+        if button is self.CANCEL:
             return
+        id = self._task._prod_tracker_id.get()
+        if id:
+            project = self.root().project()
+            preset = self.conversion_preset.get_preset()
+            prod_tracker = project.production_tracker_client()
 
-        prefix = self.mapped_type().get_layer_folder_prefix_for_layers(self)
-        folders = [i for i in os.listdir(path) if os.path.isdir(os.path.join(path, i))]
-        for f in folders:
-            if f.startswith(prefix):
-                self.add_folder(f)
-
-    def make_key(self, name):
-        return 'F_' + name.replace('.', '').replace('-', '_')
-
-    def add_folder(self, basename, mapped_type=None):
-        name = self.make_key(basename)
-        folder = self.add(name, mapped_type)
-        folder.basename.set(basename)
-        return folder
-
-    def get_folder(self, basename, create=False):
-        name = self.make_key(basename)
-        try:
-            return self.get_mapped(name)
-        except flow.MappedNameError:
-            if create:
-                return self.add_folder(basename)
-            raise KeyError("There is no folder with name %r" % basename)
-
-    def has_mapped_name(self, name):
-        if not name.startswith('F_'):
-            name = self.make_key(name)
-        return super(RenderFolders, self).has_mapped_name(name)
-
-    def get_mapped(self, name):
-        if not name.startswith('F_'):
-            name = self.make_key(name)
-        return super(RenderFolders, self).get_mapped(name)
-
-    def columns(self):
-        return ['Layer Name', 'Validated']
-
-    def rows(self):
-        rows = []
-        vs_system = self.root().project().versioning_system()
-        prefix = self.mapped_type().get_layer_folder_prefix_for_layers(self)
-        prefix_len = len(prefix)
-        for item in self.mapped_items():
-            row = {
-                'Layer Name': item.path_basename()[prefix_len:],
-                'Validated': not vs_system.is_validated(item) and 'X' or '',
-            }
-            style = {'icon': item.ICON}
-            row['_style'] = style
-            self._fill_row_style(style, item, row)
-            rows.append((item.oid(), row))
-        return rows
-
-    def get_all_layers(self):
-        return [self.get_mapped(name) for name in self.mapped_names()]
-
-    def object_from_path(self, path):
-        for child in self.mapped_items():
-            try:
-                result = child.object_from_path(path)
-            except (AttributeError, TypeError):
-                pass
+            frame_rate = project.get_settings().image.frame_rate
+            format = 'mp4'
+            if preset:
+                parameters = preset.get_parameters()
+                if parameters.get('frame_rate'):
+                    frame_rate = parameters['frame_rate']
+                    del parameters['frame_rate']
+                if parameters.get('output_video_format'):
+                    format = parameters['output_video_format']
+                    del parameters['output_video_format']
             else:
-                if result:
-                    return result
-        return None
+                parameters = dict()
+            product = self._product.folder.default_product()
+            source_path = get_sequence_pattern(product[1])
+            start = product[2]
+            duration = product[3] - product[2]
 
-    def default_product(self, direct_path=False):
-        """
-        :return: [layer_name, first_frame_path, start, end, oid]
-        """
-        if self.has_mapped_name('Render_RGB'):
-            return self.get_mapped('Render_RGB').default_product(direct_path)
-        if self.has_mapped_name('Out'):
-            return self.get_mapped('Out').default_product(direct_path)
-        return self.mapped_items()[0].default_product(direct_path)
-
-    def products(self, direct_path=False, update=False):
-        """
-        :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
-        """
-        products = dict()
-        for layer in self.mapped_items():
-            for key, product in layer.products(direct_path, update).items():
-                products[layer.name() + '.' + key] = product
-        return products
-
-    def products_names(self):
-        """
-        :return: dict of (layer_name, [layer_name, first_frame_path, start, end, oid])
-        """
-        products = []
-        for layer in self.mapped_items():
-            for key in layer.products().keys():
-                products.append(layer.name() + '.' + key)
-        return products
+            preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+            ConvertVideo.convert_sequence(source_path, start, duration, frame_rate, preview, format, **parameters)
+            prod_tracker.add_preview(id, preview)
 
 
 class RenderProduct(FolderProduct):
@@ -290,8 +209,9 @@ class RenderProduct(FolderProduct):
 
     update_action = copy_child(FolderProduct.update_action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
+    send_to_prod_tracker = flow.Child(SendToProdTracker)
 
     def _injection_provider(self, slot_name, default_type):
-        if default_type == Versionable:
-            return RenderFolders
-        return super(FolderProduct, self)._injection_provider(slot_name, default_type)
+        if default_type is Versionable:
+            return RenderFolder
+        return super(RenderProduct, self)._injection_provider(slot_name, default_type)

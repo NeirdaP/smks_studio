@@ -472,6 +472,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 
 
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
+    USER_RESTRICTION = None
 
     with flow.group("Tech"):
         monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
@@ -562,6 +563,17 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             last = first + page_size
             return self._mapped_names.get_range(first, last)
         return self._mapped_names.get()
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+
+        ui['icon'] = self.ICON
+        if self.USER_RESTRICTION and not ui.get("hidden"):
+            try:
+                current_user = self.root().session().cmds.Flow.current_user()
+            except AttributeError:
+                return False
+            ui["hidden"] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(self.USER_RESTRICTION)
 
 
 class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):
