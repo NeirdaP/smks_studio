@@ -23,7 +23,8 @@ def install_python_environment(job=None):
     if not os.path.isdir(virtual_env_path):
         virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
-    exec(open(activate_this).read(), {'__file__': activate_this})
+    if virtual_env_path.replace('\\', '/') not in os.getenv("PATH").replace('\\', '/').split(';'):
+        exec(open(activate_this).read(), {'__file__': activate_this})
 
     smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):

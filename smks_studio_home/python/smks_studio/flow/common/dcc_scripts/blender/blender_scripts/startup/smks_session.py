@@ -100,7 +100,7 @@ def install_kabaret_client():
 
         @classmethod
         def get_context_oid(cls):
-            return os.environ.get('KABARET_CONTEXT_OID')
+            return os.environ.get('KABARET_CONTEXT_OID', '')
 
         def __init__(self, session_name='Kabaret'):
             import kabaret
@@ -122,9 +122,8 @@ def install_kabaret_client():
             logger.info("Context %r loading" % context_oid)
             try:
                 self.cmds.Flow.call(context_oid, "load", [], dict())
-            except Exception:
-                import traceback
-                logger.info("Context %r loading failed:\n%s" % (context_oid, traceback.format_exc()))
+            except Exception as e:
+                logger.info("Context %r loading failed:\n%s" % (context_oid, e))
             else:
                 logger.info("Context %r loaded" % context_oid)
 
@@ -176,14 +175,14 @@ def register():
         sys.path.append(path)
         print(path)
 
-    from smks_studio.utils.python.install_env import install_python_environment
+    from smks_studio.utils.python.install_env import install_blender_environment
 
     logger = logging.getLogger('kabaret.smks_studio.blender')
     logger.addHandler(logging.StreamHandler(sys.stdout))
     logger.setLevel(logging.DEBUG)
 
     logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
-    install_python_environment()
+    install_blender_environment()
 
     install_kabaret_client()
 

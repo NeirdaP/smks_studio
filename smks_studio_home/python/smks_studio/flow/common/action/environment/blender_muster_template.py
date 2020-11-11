@@ -94,15 +94,16 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                 else:
                     job_name = "Server"
                 now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-                log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job_name, platform.node())
+                log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job_name.strip(), platform.node())
                 try:
                     os.makedirs(log_folder)
-                except OSError:
-                    pass
+                except OSError as e:
+                    print(e)
                 log_file = os.path.join(log_folder, now + '.log')
                 with open(log_file, 'a') as fp:
                     fp.write("%s: OS: %s" % (sys.executable, platform.platform()))
                     if message:
+                        fp.write('\n')
                         fp.write(message)
                         fp.write('\n')
 
@@ -162,6 +163,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         ''' items mapping to Muster default tags '''
         self.addMapping("BLENDERFRAMES", "frames_range")
         self.addMapping("BLENDERFILE", "job_file")
+        self.addMapping("BLENDEROUTPUT", "output_folder")
 
         ''' Additional flags '''
         customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS","Custom flags","Specify additional flags to concatenate to the command line","",1,0,0)
@@ -259,12 +261,18 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
     ''' virtual functions overrides '''
     def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
+        if not self.session:
+            self.session = self.WorkerSession(job)
+
         blenderFile = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDERFILE"))
         renderCmd = "-b \"" + blenderFile + "\""
-        renderOutpath = job.attributeGetString("BLENDEROUTPUT")
+
+        renderOutpath = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUT"))
         if renderOutpath.find("#") == -1:
             sceneFile = os.path.basename(blenderFile)
+            self.session.muster_log(renderOutpath)
             renderOutpath = os.path.join(renderOutpath, os.path.splitext(sceneFile)[0] + "####")
+            self.session.muster_log(renderOutpath)
         renderCmd += " -o \"" + renderOutpath + "\""
         renderCmd += " " + job.attributeGetString("ADD_FLAGS")
         renderCmd += " -s " + '%.0f' % chunk.getStartFrame()
@@ -279,16 +287,6 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         if (attributes.isEnabled("CUSTOM_FLAGS")):
             renderCmd += attributes.getString("CUSTOM_FLAGS")
         return renderCmd
-
-    def onGetApplicationPath(self, job, chunk, clientTemplatePreferences, pathOut):
-        platform = MClientAPI.GetPlatform()
-        if platform == MClientAPI.kPlatformWindows:
-            pathOut.setString(clientTemplatePreferences['BLENDERHOME'] + "\\Blender.exe")
-        elif platform == MClientAPI.kPlatformOSX:
-            pathOut.setString(clientTemplatePreferences['BLENDERHOME'] + "/blender")
-        elif platform == MClientAPI.kPlatformLinux:
-            pathOut.setString(clientTemplatePreferences['BLENDERHOME'] + "/blender")
-        return MTemplateAPI.MTemplateError()
 
     def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
         pathOut.setString(clientTemplatePreferences['BLENDERHOME'])

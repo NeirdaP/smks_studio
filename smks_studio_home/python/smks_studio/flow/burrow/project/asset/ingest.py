@@ -292,7 +292,7 @@ class IngestTask(AssetProductTask):
 
         return assignment_file
 
-    def ingest(self, source_folder=''):
+    def ingest(self, source_folder='', wait_jobs=False):
         import tempfile
         import shutil
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
@@ -404,11 +404,6 @@ class IngestTask(AssetProductTask):
                 lookdev_work = lookdev_task.works.add_work_from(input, BlenderLookdevWork)
                 lookdev_work.main_source.set(input)
 
-            setup_work.initialize(force=True,
-                                  do_publish=True,
-                                  publish_message="Ingest from %s" % ani_input,
-                                  do_validate=True)
-
         prod_id = self._prod_tracker_id.get()
         if prod_id:
             logger.info("Update Kitsu\nprogress:95")
@@ -472,4 +467,16 @@ class IngestTask(AssetProductTask):
                 "Supervisor review",
                 attachments
             )
+
         self._asset.touch()
+        job = setup_work.initialize(force=True,
+                              do_publish=True,
+                              publish_message="Ingest from %s" % ani_input,
+                              do_validate=True)
+        if wait_jobs:
+            job.wait()
+            job = lookdev_work.initialize(force=True,
+                                  do_publish=True,
+                                  publish_message="Ingest from %s" % os.path.basename(source_folder),
+                                  do_validate=False)
+            job.wait()
