@@ -1662,17 +1662,7 @@ class Folder(Versionable, FolderMixin):
         return True
 
     def summary(self):
-        if not os.path.exists(self.path()):
-            sum_up = '<table><tr>' \
-                     '<td><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'dead_file')
-            sum_up += "<td valign=\"middle\"><font color='#C42'> Not initialized</font></td>" \
-                      "</tr></table>"
-        else:
-            sum_up = '<table><tr>'
-            sum_up += "<td valign=\"middle\"></td>"
-            sum_up += "<td valign=\"middle\"><font color='#9BA'> Available</font></td>"
-            sum_up += "</tr></table>"
-        return sum_up
+        return self.file_sum_up()
 
     def add_to_versioning(self):
         path = self.path()

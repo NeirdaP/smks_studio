@@ -186,3 +186,9 @@ class BlenderLookdevWork(BlenderWork):
             bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
         else:
             return super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input)
+
+    def load(self):
+        """
+        function called when blender is kabaret session is loaded
+        """
+        pass

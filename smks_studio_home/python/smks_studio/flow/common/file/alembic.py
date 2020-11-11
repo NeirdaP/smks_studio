@@ -56,8 +56,6 @@ class AlembicArchive(File):
 
     ICON = 'alembic'
 
-    alembitch = flow.Child(AlembitchEdit).ui(label='Play in Alembitch', hidden=True)
-    
     maya = flow.Child(MayaAlembicEdit).ui(label='Open with Maya')
     _maya_context = flow.Child(AlembicMayaContext)
     

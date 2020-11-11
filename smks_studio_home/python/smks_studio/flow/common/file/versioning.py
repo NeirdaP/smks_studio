@@ -327,6 +327,8 @@ class VersionExploreAction(ExploreEditAction):
 
 class ValidateAction(SmksAction):
 
+    ICON = 'validate'
+
     _entry = flow.Parent()
     _history = flow.Parent(2)
 

@@ -346,6 +346,11 @@ class Shot(GenericShot):
             return result
         return super(Shot, self).object_from_path(path)
 
+    def unit_test(self):
+        print(self.anim.scene.path())
+        print(self.bake.archive.path())
+        print(self.lighting.scene.path())
+
 
 class PrintShot(GenericShot):
     montage = flow.Child(Montage)

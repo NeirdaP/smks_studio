@@ -367,20 +367,6 @@ class OpenSceneAction(ActionMirror):
         self._mirrored = self._shad_anim_parent.for_anim_scene.maya_edit
 
 
-class OpenArchiveAction(ActionMirror):
-    ICON = "alembic"
-    SHOW_IN_PARENT_INLINE = True
-
-    _shad_anim_parent = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(OpenArchiveAction, self).__init__(parent, name)
-        self._mirrored = self._shad_anim_parent.static_cache.alembitch
-
-    def allow_context(self, context):
-        return super(OpenArchiveAction, self).allow_context(context) and self._shad_anim_parent.use_static_cache.get()
-
-
 class SubmitShortcut(ActionMirror):
     ICON = 'init-file'
 
@@ -406,7 +392,6 @@ class ShadAnim(AssetTask):
 
     build_actor_action = flow.Child(SubmitShortcut).ui(hidden=True, label="Build Actor")
     open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
-    open_cache = flow.Child(OpenArchiveAction)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
     

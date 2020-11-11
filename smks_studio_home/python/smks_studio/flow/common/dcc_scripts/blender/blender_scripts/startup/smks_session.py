@@ -105,15 +105,18 @@ def install_kabaret_client():
         def __init__(self, session_name='Kabaret'):
             import kabaret
 
-            super(SmksBlenderSession, self).__init__(self.get_context_oid(), session_name)
+            if bpy.app.background:
+                super(SmksBlenderSession, self).__init__(self.get_context_oid(), session_name, debug=True)
+            else:
+                super(SmksBlenderSession, self).__init__(self.get_context_oid(), session_name)
+
+                smks_logger = logging.getLogger('kabaret.smks_studio')
+                smks_logger.setLevel(logging.DEBUG)
+                handler = MessageBoxLogger(self)
+                handler.setLevel(logging.INFO)
+                smks_logger.addHandler(handler)
+
             kabaret.session = self
-
-            smks_logger = logging.getLogger('kabaret.smks_studio')
-            smks_logger.setLevel(logging.DEBUG)
-            handler = MessageBoxLogger(self)
-            handler.setLevel(logging.INFO)
-            smks_logger.addHandler(handler)
-
             print("Kabaret session registered with Context %s" % self.home_oid)
 
         def _context_load(self):
@@ -128,8 +131,11 @@ def install_kabaret_client():
                 logger.info("Context %r loaded" % context_oid)
 
         def start(self):
-            super(SmksBlenderSession, self).start()
-            bpy.app.timers.register(self._context_load, first_interval=1.0, persistent=True)
+            if bpy.app.background:
+                self._context_load()
+            else:
+                super(SmksBlenderSession, self).start()
+                bpy.app.timers.register(self._context_load, first_interval=1.0, persistent=True)
 
         def create_view(self, **kwargs):
             from blender_session.session.flow_view import FlowView

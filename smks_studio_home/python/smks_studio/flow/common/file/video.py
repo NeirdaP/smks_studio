@@ -250,6 +250,34 @@ class ConversionParameters(flow.Object):
         )
 
 
+class AddExportPresetAction(flow.Action):
+
+    _presets = flow.Parent()
+
+    preset_name = flow.SessionParam("")
+
+    CANCEL, OK = "Cancel", "Add"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("New preset:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        preset = self._presets.add(self.preset_name.get())
+        return self.get_result(goto=preset.oid())
+
+
+class ConversionPresets(flow.Map):
+
+    add_preset = flow.Child(AddExportPresetAction)
+
+    def mapped_type(cls):
+        return ConversionParameters
+
+
 class ConvertVideo(object):
 
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
@@ -536,6 +564,24 @@ class ConvertVideo(object):
         subprocess.check_call(command_args, env=environ)
 
     @classmethod
+    def convert_sequence(cls, pattern, start, duration, frame_rate, destination_path, output_video_format,
+                         resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
+                         output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+                         audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
+        command_args = ConvertVideo.build_sequence_conversion_command_args(
+            pattern, start, destination_path,
+            output_video_format, frame_rate, duration,
+            resolution, sound_file, input_decode_mode,
+            output_video_codec, output_pixel_format,
+            output_encode_mode, video_bits_rate, output_audio_codec,
+            audio_sampling_frequency, audio_bits_rate, double_audio
+        )
+        logging.getLogger('kabaret.organ.file').debug(repr(command_args))
+
+        environ = os.environ.copy()
+        subprocess.check_call(command_args, env=environ)
+
+    @classmethod
     def available_formats(cls):
         """
         :return: all formats which can be read and exported by ffmpeg ('DE' = Demuxing/Muxing)
@@ -654,10 +700,13 @@ class ConversionPreset(flow.values.ChoiceValue):
     def choices(self):
         try:
             admin = self.root().project().admin
-        except AttributeError:
-            return []
-        else:
             return admin.conversion_presets.mapped_names()
+        except AttributeError:
+            try:
+                return self.root().project().conversion_presets.mapped_names()
+            except AttributeError:
+                pass
+        return []
 
     def get_preset(self):
         if not self.get():

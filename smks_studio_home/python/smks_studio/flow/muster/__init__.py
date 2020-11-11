@@ -732,7 +732,7 @@ class Muster(SmksObject):
         target['job_name'] = self.get_job_name(project_name, scene_path, version, '', cam_name)
         target['job_file'] = scene_path
         target['frames_range'] = "%s-%sx%s" % (first, last, step)
-        target['job_output_folder'] = destination_folder
+        target['job_output_folder'] = os.path.join(destination_folder, "%s.####" % render_folders.name())
         job_env['SMKS_RENDER_CAM'] = cam_name
         target['env'] = job_env.copy()
 

@@ -164,6 +164,15 @@ class RemoveWorkAction(SmksAction):
             return self.get_result(goto=task.oid())
 
 
+class PublishWork(ActionMirror):
+
+    work = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(PublishWork, self).__init__(parent, name)
+        self.set_mirrored_action(self.work.file.publish)
+
+
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     _works = flow.Parent()
@@ -174,14 +183,15 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     _maya_context = flow.Child(MayaContext)
 
+    with flow.group("Files"):
+        file = flow.Child(File).injectable(True).ui(expanded=True)
+
     with flow.group("Actions"):
         reset_main_source = flow.Child(ResetMainSourceAction)
         initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
         edit = flow.Child(EditFile)
+        publish = flow.Child(PublishWork)
         remove = flow.Child(RemoveWorkAction)
-
-    with flow.group("Files"):
-        file = flow.Child(File).injectable(True).ui(expanded=True)
 
     with flow.group("Pipe Stuff"):
         build_work_jobs = flow.Child(InitWorkJobs)
