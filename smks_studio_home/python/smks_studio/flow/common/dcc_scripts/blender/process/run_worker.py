@@ -21,5 +21,3 @@ if __name__ == '__main__':
     spec.loader.exec_module(startup)
     startup.main()
     logging.getLogger("kabaret.blender").info("Kabaret Loaded")
-
-

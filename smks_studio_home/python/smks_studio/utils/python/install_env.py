@@ -3,14 +3,14 @@ from __future__ import print_function
 
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonKBR"
-DEFAULT_PYTHON3_DIR = r"I:\bin\Python37KBR"
+DEFAULT_PYTHON3_DIR = r"I:\bin\Python3KBR"
 
 
 def install_python_environment():
     import os
     import sys
 
-    system_python_dir = os.getenv("PYTHONDIR", DEFAULT_PYTHON_DIR)
+    system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON3_DIR)
     virtual_env_path = os.path.join(system_python_dir, "smks_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
         print("=" * 20 + "\n\n\tWARNING: Cannot find any python environment\n\n" + "=" * 20)
