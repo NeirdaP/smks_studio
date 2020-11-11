@@ -25,50 +25,59 @@ class RenderSettingsGroup(muster_submit.SettingsGroup):
 
 class SubmitBlenderRender(muster_submit.SubmitAction):
     _work = flow.Parent(3)
+    _muster_group = flow.Parent()
 
-    render_settings = flow.Child(RenderSettingsGroup)
-    job_settings = flow.Child(muster_submit.JobSettingsGroup)
-    sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
-    image_settings = flow.Child(muster_submit.ImageSettingsGroup)
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    def needs_dialog(self):
+        return False
 
     def reset(self):
-        self.job_settings.reset()
-        self.sequence_settings.reset()
-        self.image_settings.reset()
+        self._muster_group.job_settings.reset()
+        self._muster_group.sequence_settings.reset()
+        self._muster_group.image_settings.reset()
 
     def as_dict(self):
-        settings = self.job_settings.as_dict('job')
-        settings.update(self.sequence_settings.as_dict('sequence'))
-        settings.update(self.image_settings.as_dict('image'))
-        settings.update(self.render_settings.as_dict('render'))
-        settings['version'] = self.version.resolved()
+        settings = self._muster_group.job_settings.as_dict('job')
+        settings.update(self._muster_group.sequence_settings.as_dict('sequence'))
+        settings.update(self._muster_group.image_settings.as_dict('image'))
+        settings.update(self._muster_group.render_settings.as_dict('render'))
+        settings['version'] = self._muster_group.version.resolved()
         return settings
 
     @contextlib.contextmanager
     def configure_draft(self):
-        current_job = self.job_settings.values()
-        current_seq = self.sequence_settings.values()
-        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
-        self.job_settings.packet_size.set(1)
+        current_job = self._muster_group.job_settings.values()
+        current_seq = self._muster_group.sequence_settings.values()
+        self._muster_group.sequence_settings.step.set(int(self._muster_group.sequence_settings.duration() * 0.1))
+        self._muster_group.job_settings.packet_size.set(1)
         error = None
         try:
             yield
         except Exception as e:
             error = e
         finally:
-            self.job_settings.set_dict(current_job)
-            self.sequence_settings.set_dict(current_seq)
+            self._muster_group.job_settings.set_dict(current_job)
+            self._muster_group.sequence_settings.set_dict(current_seq)
         if error:
             raise error
 
 
 class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
 
-    _task = flow.Parent(4)
-    _work = flow.Parent(2)
+    _asset = flow.Parent(5)
+    _task = flow.Parent(3)
+    _work = flow.Parent()
+
+    with flow.group("Settings"):
+        render_settings = flow.Child(RenderSettingsGroup)
+        job_settings = flow.Child(muster_submit.JobSettingsGroup)
+        sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+        image_settings = flow.Child(muster_submit.ImageSettingsGroup)
+    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
 
     submit = flow.Child(SubmitBlenderRender)
+
+    def get_muster_group(self):
+        return self
 
     def get_settings(self):
         return self.submit
@@ -127,8 +136,8 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
 
         template_id = int(environment.muster_template.get_template_id())
 
-        job_ids = muster.submit_blender_cycles_job(
-            template_id, dept, project_tools_path,
+        job_ids = muster.submit_blender_render_job(
+            template_id, dept, self._asset.name(),
             scene_object, render_folders, version, cam_names,
             first=first, last=last, step=step, image_extension=image_extension,
             image_width=image_width, image_height=image_height, environment=environment,
@@ -146,10 +155,11 @@ class LookdevContext(BlenderContext):
 
 class BlenderLookdevWork(BlenderWork):
 
-    _context = flow.Child(LookdevContext)
+    # _context = flow.Child(LookdevContext)
+    muster = flow.Child(LookdevMusterGroup)
 
     def get_context_node(self):
-        return self._context
+        return self
 
     def _ingest_input(self, worker, main_source_path, input):
         import bpy
