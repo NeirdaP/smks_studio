@@ -241,8 +241,10 @@ class LookdevContext(BlenderContext):
 
     def load(self):
         import bpy
-        
         super(LookdevContext, self).load()
+        
+        if not os.getenv("SMKS_BLENDER_USE_SCENE_SETTINGS", True):
+            self._work.apply_blender_settings()
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
@@ -287,10 +289,9 @@ class BlenderLookdevWork(BlenderWork):
 
     def configure_scene(self, worker, source_path):
         import bpy
-
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import adjust_camera_frame
 
+        super(BlenderLookdevWork, self).configure_scene(worker, source_path)
         collection = bpy.data.collections[self.default_collection_name()+".001"]
         adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
 
