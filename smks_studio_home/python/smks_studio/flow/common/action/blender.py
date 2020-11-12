@@ -11,16 +11,94 @@ from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
 class BlenderContext(SmksObject):
 
+    _task = flow.Parent(4)
     _blender_edit = flow.Parent()
 
-    def apply_settings_from_env(self):
+    def apply_settings(self):
         import os
+        import bpy
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+        try:
+            settings = self._task.get_settings().as_dict()
+        except AttributeError:
+            logger.warning("Cannot find settings !")
+            return
+
+        if os.getenv("SMKS_BLENDER_USE_SCENE_SETTINGS", False):
+            return
+
+        for scene in bpy.data.scenes:
+            engine = os.getenv("SMKS_BLENDER_RENDER_ENGINE")
+            if engine:
+                scene.render.engine = engine
+            else:
+                scene.render.engine = settings.get("render_engine", "CYCLES")
+
+            frame_rate = os.getenv("SMKS_BLENDER_RENDER_FPS")
+            if frame_rate:
+                scene.render.fps = int(frame_rate)
+            else:
+                scene.render.fps = settings.get("frame_rate", 24)
+
+            width = os.getenv("SMKS_BLENDER_RENDER_WIDTH")
+            if width:
+                scene.render.resolution_x = int(width)
+            else:
+                scene.render.resolution_x = settings.get("width", 1920)
+
+            height = os.getenv("SMKS_BLENDER_RENDER_HEIGHT")
+            if height:
+                scene.render.resolution_y = int(height)
+            else:
+                scene.render.resolution_x = settings.get("height", 1080)
+
+            cam = os.getenv("SMKS_BLENDER_RENDER_CAM")
+            if cam:
+                try:
+                    scene.camera = bpy.data.objects[cam]
+                except KeyError:
+                    logger.warning("Cannot find camera %s" % cam)
+
+            format = os.getenv("SMKS_BLENDER_RENDER_FORMAT")
+
+            if not format:
+                format = settings.get("render_format", "png")
+
+            format = format.upper()
+            scene.render.image_settings.file_format = format
+            if format == "PNG":
+                scene.render.image_settings.compression = 0
+                scene.render.image_settings.color_depth = '8'
+
+            if scene.render.engine == "CYCLES":
+                scene.cycles.device = settings.get("render_device", "CPU")
+
+                scene.cycles.adaptive_threshold = settings.get("render_adaptive_threshold", 0.0001)
+                scene.cycles.use_adaptive_sampling = True
+                scene.cycles.samples = settings.get("render_samples", 1024)
+                scene.cycles.preview_samples = 32
+
+                scene.render.tile_x = settings.get("render_tiles_size", 32)
+                scene.render.tile_y = settings.get("render_tiles_size", 32)
+                scene.cycles.caustics_refractive = False
+                scene.cycles.caustics_reflective = False
+                scene.cycles.volume_bounces = 0
+                scene.cycles.transmission_bounces = 4
+                scene.cycles.transparent_max_bounces = 4
+                scene.cycles.transmission_bounces = 4
+                scene.cycles.use_animated_seed = True
+                scene.cycles.use_denoising = True
+                scene.cycles.denoiser = 'OPTIX'
+                scene.cycles.use_preview_denoising = True
+
+            scene.render.use_placeholder = True
 
     def load(self):
         """
         function called when blender is kabaret session is loaded
         """
-        self.apply_settings_from_env()
+        self.apply_settings()
         # if not self._blender_edit.is_batch_mode(''):
         #     session = self.root().session()
         #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
