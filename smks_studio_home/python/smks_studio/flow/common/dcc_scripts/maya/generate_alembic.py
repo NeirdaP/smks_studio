@@ -126,12 +126,20 @@ def list_all_msh():
     return assetList
 
 
-def move_geo(parentGroup):
+def move_geo(geos, parentGroup, freeze_transforms=True):
     """
     move all geo from listAllMsh() into the input parentGroup
     """
-    for asset in list_all_msh():
+    for asset in geos:
         cmds.parent(asset, parentGroup)
+        if freeze_transforms:
+            cmds.makeIdentity(
+                asset,
+                apply=True,
+                translate=True,
+                rotate=True,
+                scale=True
+            )
 
 
 def get_frame_range_from_playback_options():
@@ -182,6 +190,7 @@ def export_alembic_to_path(path, assetGroup, animated=False):
 def generateAlembic(asset_name, objects, path):
     """
     call this function with the alembic full path (directory + file_name) arg to execute the tool.
+    :param objects: list of objects or set name
     """
     if isinstance(objects, list):
         meshList = objects
@@ -195,7 +204,7 @@ def generateAlembic(asset_name, objects, path):
 
     assetGroup = create_asset_group(asset_name)
     #worldGroup = create_new_hierarchy(assetGroup)
-    move_geo(assetGroup)
+    move_geo(meshList, assetGroup)
     export_alembic_to_path(path, assetGroup)
 
 

@@ -248,7 +248,7 @@ class SyncWithProdTracker(SmksAction):
         "Setup": SetupTask,
         "Rig_body": SetupTask,
         "Surfacing": SurfacingTask,
-        "Lookdev": SurfacingTask,
+        "Lookdev": LookdevTask,
     }
 
     def __init__(self, parent, name):

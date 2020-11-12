@@ -8,6 +8,7 @@ import logging
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksAction
+from smks_kabaret.utils import find_attr_in_parents
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
@@ -74,7 +75,10 @@ class RenderLayerPlayer(PDPlayer):
             path = self.layer.get_folder_path()
             path = path.replace('/', '\\')
             return path
-        return super(RenderLayerPlayer, self)._get_edited_path(button)
+        path = self._render_layer.path()
+        if len(os.listdir(path)) > 1:
+            return path
+        return self._render_layer.get_direct_read_path()
 
 
 class BlenderAction(flow.Action):
@@ -205,10 +209,13 @@ class OpenRenderWith(SmksAction):
         return "Open images sequence chosen player"
 
     def get_settings_dict(self):
-        return self._shot_task.get_settings().as_dict()
+        return self.get_settings().as_dict()
 
     def get_settings(self):
-        return self._shot_task.get_settings()
+        try:
+            return self._shot_task.get_settings()
+        except AttributeError:
+            return find_attr_in_parents(self._shot_task, "get_settings")()
 
     def get_images(self):
         products = self._layer.products(direct_path=True, update=True)

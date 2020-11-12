@@ -179,6 +179,10 @@ def targeted_search_n_replace(path, replacements, result_buffer, progress_visito
     process = False
     with codecs.open(path, "rb", "latin1") as fp:
         while 1:
+            if not next_replacement:
+                data = fp.read()
+                current_buffer.append(data)
+                break
             data = fp.read(1)
             if not data:
                 break

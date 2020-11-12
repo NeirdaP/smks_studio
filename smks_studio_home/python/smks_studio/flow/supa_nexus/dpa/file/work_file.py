@@ -10,6 +10,8 @@ from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.jobs.local_job import LocalJob, RunJobAction, SingleRunningJobs
 
+from smks_studio.flow.common.file.versioning import PublishAll
+
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 
@@ -164,15 +166,6 @@ class RemoveWorkAction(SmksAction):
             return self.get_result(goto=task.oid())
 
 
-class PublishWork(ActionMirror):
-
-    work = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(PublishWork, self).__init__(parent, name)
-        self.set_mirrored_action(self.work.file.publish)
-
-
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     _works = flow.Parent()
@@ -190,7 +183,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         reset_main_source = flow.Child(ResetMainSourceAction)
         initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
         edit = flow.Child(EditFile)
-        publish = flow.Child(PublishWork)
+        publish = flow.Child(PublishAll)
         remove = flow.Child(RemoveWorkAction)
 
     with flow.group("Pipe Stuff"):

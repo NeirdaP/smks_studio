@@ -304,12 +304,15 @@ def list_all_meshes():
     return meshList
 
 
-def save_scene(filePath):
+def save_scene(filePath=None):
     """
     save scene as new version.
     save as .v000 if does not exists
     """
-    bpy.ops.wm.save_as_mainfile(filepath=filePath)
+    if filePath:
+        bpy.ops.wm.save_as_mainfile(filepath=filePath)
+    else:
+        bpy.ops.wm.save_mainfile()
 
 
 def set_object_as_current(obj):
