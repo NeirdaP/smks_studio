@@ -1,6 +1,8 @@
 import bpy
 from mathutils import Vector
 
+from . import utils
+
 MINUS_X_LIMIT = -18
 X_LIMIT = 18
 
@@ -22,19 +24,6 @@ def get_object_from_name(objectName):
     obj = bpy.data.objects[objectName]
 
     return obj
-
-
-def get_collection_from_name(name):
-    """
-    Get blender collection from name
-
-    :param name: Name of the object we want to use
-    :type name: String
-    :return: Blender collection
-    :rtype: BlendDataObjects
-    """
-    col = bpy.data.collections[name]
-    return col
 
 
 def select_meshes_from_collection(col):
@@ -61,7 +50,8 @@ def get_coordinates_from_selection():
     coordinates = []
 
     for obj in bpy.context.selected_objects:
-        coordinates += [vertex.co for vertex in obj.data.vertices]
+        if obj.data and obj.data.vertices:
+            coordinates += [vertex.co for vertex in obj.data.vertices]
 
     return coordinates
 
@@ -223,16 +213,18 @@ def move_ref_into_frame(bbox):
     move_object_to_position(rabbidRef, [(bbox[0] - (ref_size / 2)), 0, 0])
 
 
-def execute(asset, additive_scale=0.3):
+def adjust_turn_camera_to_meshes(meshes, additive_scale=0.3):
+    """
+    expect "TRN:CTRL_camCircle" controller and RN:CTRL_camTarget transform
+    :param asset: asset to get in the camera view
+    """
     camCircle = get_object_from_name('TRN:CTRL_camCircle')
     scale_cam_circle(camCircle, 1)
     deselect_all()
 
     camObject = get_object_from_name('TRN:CTRL_camTarget')
 
-    col = get_collection_from_name(asset)
-    select_meshes_from_collection(col)
-
+    utils.select(meshes)
     coordinates = get_coordinates_from_selection()
     origin = location(coordinates)
 
@@ -248,7 +240,3 @@ def execute(asset, additive_scale=0.3):
     scale_cam_circle(camCircle, scale_value)
 
     move_ref_into_frame(bbox_frame)
-
-
-if __name__ == '__main__':
-    execute()
