@@ -164,6 +164,7 @@ class SendToProdTracker(SmksAction):
 
     _product = flow.Parent()
     _task = flow.Parent(3)
+    _tasks = flow.Parent(4)
 
     conversion_preset = flow.Param("", ConversionPreset).watched()
 
@@ -182,7 +183,7 @@ class SendToProdTracker(SmksAction):
             preset = self.conversion_preset.get_preset()
             prod_tracker = project.production_tracker_client()
 
-            frame_rate = project.get_settings().image.frame_rate
+            frame_rate = project.get_settings().image.frame_rate.get()
             format = 'mp4'
             if preset:
                 parameters = preset.get_parameters()
@@ -201,7 +202,12 @@ class SendToProdTracker(SmksAction):
 
             preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
             ConvertVideo.convert_sequence(source_path, start, duration, frame_rate, preview, format, **parameters)
-            prod_tracker.add_preview(id, preview)
+            try:
+                prod_tracker.add_preview(id, preview)
+            except:
+                asset_status = self._tasks.get_mapped("Asset_status")
+                if asset_status._prod_tracker_id.get():
+                    prod_tracker.add_preview(asset_status._prod_tracker_id.get(), preview)
 
 
 class RenderProduct(FolderProduct):
