@@ -60,7 +60,8 @@ class DiskReference(flow.ThumbnailInfo):
         return None
 
     def is_image(self):
-        return os.path.isfile(self.image_path.get())
+        from smks_studio.utils.file import is_image
+        return os.path.isfile(self.image_path.get()) and is_image(self.image_path.get())
 
     def is_sequence(self):
         return False
@@ -135,6 +136,18 @@ class References(flow.Map, FolderMixin):
 
     def path_basename(self):
         return 'REFS'
+
+    def _fill_row_cells(self, row, item):
+        pass
+
+    def rows(self):
+        page_num = self.current_page_num()
+        page_size = self.page_size()
+        rows = []
+        for item in self.mapped_items(page_num, page_size):
+            if item.is_image():
+                rows.append(self.row(item))
+        return rows
 
     def update_prod_tracker_references(self):
         prod_id = self._task._prod_tracker_id.get()

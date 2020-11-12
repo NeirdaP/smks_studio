@@ -5,6 +5,9 @@ from kabaret import flow
 from smks_kabaret.flow import VirtualChild
 from smks_kabaret.flow import SmksAction
 
+from smks_studio.utils.flow_utils import ActionMirror
+
+from smks_studio.flow.common.action.edit_action import ExploreEditAction, EditAction
 from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.jobs.local_job import LocalJob, RunJobAction, SingleRunningJobs
@@ -121,7 +124,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = flow.Connection(flow.Object)
     auto_update = flow.BoolParam(False)
-    file = flow.Child(Versionable).injectable().ui(expanded=True)
+    file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
     update_action = flow.Child(UpdateProductAction).ui(label="Update...")
 
     with flow.group("Pipe Stuff"):
@@ -213,8 +216,26 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
                 except Exception as e:
                     print("Cannot update ", oid, e)
 
+    def summary(self):
+        return self.file.summary()
+
+
+class OpenProductAction(ActionMirror):
+
+    _product = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenProductAction, self).__init__(parent, name)
+        for relation in reversed(self._product.file._mng.relations()):
+            attribute = getattr(self._product.file, relation.name)
+            if isinstance(attribute, EditAction):
+                self._mirrored = attribute
+                break
+
 
 class Product(BaseProduct):
+
+    open = flow.Child(OpenProductAction)
 
     def _injection_provider(self, slot_name, default_type):
         if default_type == Versionable:
@@ -222,9 +243,18 @@ class Product(BaseProduct):
         return super(Product, self)._injection_provider(slot_name, default_type)
 
 
+class ExploreProductAction(ExploreEditAction):
+
+    _product = flow.Parent()
+
+    def _get_edited_path(self, button):
+        return self._product.folder.path()
+
+
 class FolderProduct(BaseProduct):
 
     ICON = 'folder'
+    open = flow.Child(ExploreProductAction)
 
     def __init__(self, parent, name):
         super(FolderProduct, self).__init__(parent, name)
@@ -336,3 +366,8 @@ class Products(flow.Map, FolderMixin):
     def _fill_row_style(self, style, item, row):
          item.file._fill_ui(style)
 
+    def get_product_from_type(self, product_type, create=False):
+        for item in self.mapped_items():
+            if isinstance(item, product_type):
+                return item
+        return self.add('', product_type)

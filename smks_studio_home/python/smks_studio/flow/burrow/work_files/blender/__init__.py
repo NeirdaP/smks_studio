@@ -32,9 +32,7 @@ class BlenderWork(Work):
     def get_build_work_job_type(self):
         return BuildBlenderWorkJob
 
-    def _ingest_input(self, main_source_path, input):
-        import bpy
-
+    def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.utils.file import is_image
 
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -45,16 +43,24 @@ class BlenderWork(Work):
 
         input_path = input.file_path()
         ext = os.path.splitext(input_path)[1]
+        asset_name = self._asset.name()
+
+        namespace = ''
+        try:
+            namespace = input.namespace.get()
+        except AttributeError as e:
+            print(e)
 
         if ext == '.abc':
-            bpy.ops.wm.alembic_import(filepath=input_path)
+            blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(main_source_path):
-            blender_utils.append_blender_objects(input_path)
+            blender_utils.append_blender_objects(input_path, namespace)
         elif ext == '.json':
             try:
-                assignment.make_shader_from_json(input_path, material_prefix=self._asset.name().upper()+':')
-            except:
+                return assignment.make_shader_from_json(input_path, material_prefix=self._asset.name().upper()+':')
+            except Exception as e:
                 import traceback
+                worker.warning("Error when reading %s: %s" % (os.path.basename(input_path), e))
                 traceback.print_exc()
         elif is_image(input_path):
             blender_utils.add_image(input_path)
@@ -90,8 +96,13 @@ class BlenderWork(Work):
         if os.path.isfile(source_path) and source_path.endswith('.blend'):
             bpy.ops.wm.open_mainfile(filepath=source_path)
 
+        default_collection = "%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+        default_collection = blender_utils.create_collection(default_collection)
+
         for input in self._task.inputs.mapped_items():
-            self._ingest_input(source_path, input)
+            blender_utils.set_active_collection(default_collection.name)
+            print(bpy.context.collection, bpy.context.collection.name)
+            self._ingest_input(worker, source_path, input)
 
         bpy.ops.file.make_paths_absolute()
         bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)

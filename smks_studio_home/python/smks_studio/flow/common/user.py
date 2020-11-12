@@ -436,7 +436,7 @@ class ClearTasksAction(SmksAction):
 
 class AssignedTasks(flow.DynamicMap):
 
-    done_are_hidden = flow.Param(True).ui(editor="boolean", hidden=True)
+    done_are_hidden = flow.Param(True).ui(editor="bool", hidden=True)
     toggle_hide_done = flow.Child(ToggleHideDoneAction)
     clear_tasks = flow.Child(ClearTasksAction)
 

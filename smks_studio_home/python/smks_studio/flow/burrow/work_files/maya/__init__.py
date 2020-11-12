@@ -72,7 +72,7 @@ class MayaWork(Work):
             elif ext in ('.mb', '.ma') and input_path != source_path:
                 maya_utils.import_file(input_path, preserve_references=False)
 
-        maya_utils.add_objects_to_set(generate_alembic.listAllMsh(), get_bksn_name(self._asset.name()), worker.message)
+        maya_utils.add_objects_to_set(generate_alembic.list_all_msh(), get_bksn_name(self._asset.name()), worker.message)
         maya_utils.save_scene(product_file, worker.message)
 
         worker.set_progress(2, 2, 'Publishing Scene.')

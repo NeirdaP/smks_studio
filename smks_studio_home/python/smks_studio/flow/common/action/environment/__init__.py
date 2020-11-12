@@ -196,6 +196,7 @@ class MusterTemplate(flow.values.ChoiceValue):
         'Maya VRay': 2048,
         'Maya 2018 VRay': 2048,
         'Nuke': 4096,
+        "Blender": 2045,
         'Bash': 42
     }
 
@@ -430,6 +431,11 @@ class Environment(flow.Object):
         self.setup_editor_variable(for_rendering)
         if not for_rendering:  # set by the SMKS Template
             self._env['KABARET_ENVIRONMENT_OID'] = str(self.oid())
+        else:
+            try:
+                del self._env["KABARET_ENVIRONMENT_OID"]
+            except KeyError:
+                pass
 
     def status(self):
         try:

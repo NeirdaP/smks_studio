@@ -419,9 +419,12 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     def get_environment(self, scene_object):
         return scene_object.nuke_edit.get_environment()
 
+    def get_project_path(self):
+        return ''
+
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
-            script_object, vrak_object, render_folders, Nuke_project_path,
+            script_object, vrak_object, render_folders, project_path,
             settings_dict, environment, muster_template_params
         ):
         version = settings_dict['version']

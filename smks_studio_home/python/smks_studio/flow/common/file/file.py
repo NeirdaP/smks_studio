@@ -1496,6 +1496,9 @@ class File(Versionable, FileMixin):
         end = len(dependencies)
         for i, dependency in enumerate(dependencies):
             progress_visitor((100*i)/end, "Copying %r into %r" % (dependency.full_path.get(), destination_path))
+            if not os.path.exists(dependency.full_path.get()):
+                progress_visitor((100 * (i+0.5)) / end, "Skipped.")
+                continue
             if not checker or checker(dependency):
                 new_path = self.copy_dependency(destination_path, dependency, force)
                 progress_visitor((100 * (i+0.5)) / end, "%r copied" % dependency.full_path.get())
@@ -1662,17 +1665,7 @@ class Folder(Versionable, FolderMixin):
         return True
 
     def summary(self):
-        if not os.path.exists(self.path()):
-            sum_up = '<table><tr>' \
-                     '<td><img src="%s" height="20"/></td>' % resources.get('icons.flow', 'dead_file')
-            sum_up += "<td valign=\"middle\"><font color='#C42'> Not initialized</font></td>" \
-                      "</tr></table>"
-        else:
-            sum_up = '<table><tr>'
-            sum_up += "<td valign=\"middle\"></td>"
-            sum_up += "<td valign=\"middle\"><font color='#9BA'> Available</font></td>"
-            sum_up += "</tr></table>"
-        return sum_up
+        return self.file_sum_up()
 
     def add_to_versioning(self):
         path = self.path()

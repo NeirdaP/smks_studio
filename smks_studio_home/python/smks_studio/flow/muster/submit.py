@@ -235,7 +235,10 @@ class FirstFrameValue(MontageValue):
         first_frame = self.get_shot_settings().global_settings.shots_start_frame.get()
         if first_frame:
             return first_frame
-        return montage.first.get()
+        try:
+            return montage.first.get()
+        except:
+            return 1
 
 
 class LastFrameValue(MontageValue):
@@ -244,8 +247,10 @@ class LastFrameValue(MontageValue):
         first_frame = self.get_shot_settings().global_settings.shots_start_frame.get()
         if first_frame:
             return first_frame + montage.last.get() - montage.first.get()
-        return montage.last.get()
-
+        try:
+            return montage.last.get()
+        except:
+            return 100
 
 class StepFrameValue(MontageValue):
     
@@ -801,6 +806,8 @@ class OpenMuster(flow.Action):
 
 class SubmitAction(SmksAction):
 
+    ICON = 'muster'
+
     _muster_group = flow.Parent()
     _open_muster = flow.Child(OpenMuster)
 
@@ -1026,6 +1033,9 @@ class MusterSubmitGroup(flow.Object):
                 parent = parent._mng.parent
         return self.root().project().get_default_settings().maya
 
+    def get_project_path(self):
+        return self.get_maya_settings().get_maya_project_path()
+
     def do_submit(self):
         import json
 
@@ -1037,7 +1047,7 @@ class MusterSubmitGroup(flow.Object):
         scene_object = self.get_render_file_object()
         vrak_object = self.get_vrak_object()
         render_folders = self.get_render_folders()
-        maya_project_path = self.get_maya_settings().get_maya_project_path()
+        project_path = self.get_project_path()
         settings = self.get_settings().as_dict()
         environment = self.get_environment(scene_object)
 
@@ -1050,7 +1060,7 @@ class MusterSubmitGroup(flow.Object):
 
         job_ids = self._submit_job(
             muster, project_name, project_tools_path, dept, 
-            scene_object, vrak_object, render_folders, maya_project_path,
+            scene_object, vrak_object, render_folders, project_path,
             settings, environment, template_params
         )
         
@@ -1067,7 +1077,7 @@ class MusterSubmitGroup(flow.Object):
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
-            scene_object, vrak_object, render_folders, maya_project_path,
+            scene_object, vrak_object, render_folders, project_path,
             settings_dict, environment, muster_template_params
         ):
         '''

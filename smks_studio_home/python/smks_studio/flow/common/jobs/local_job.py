@@ -139,6 +139,7 @@ class LocalJob(SmksObject):
     status = flow.Param(WAIT_STATUS).ui(editable=False)
     progress = flow.Param(0).ui(editor='percent').ui(editable=False)
     message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
+    warnings = flow.OrderedStringSetParam()
     host = flow.Param('').ui(editable=False)
     pid = flow.Param(0).ui(editable=False)
 
@@ -248,7 +249,19 @@ class LocalJob(SmksObject):
         if self.should_stop():
             raise self.AbortedError(self)
         self.message.set(message)
-        
+
+    def show_warning(self, message):
+        '''
+        This will be called by the worker to show a warning here
+        '''
+        import getpass
+        import json
+
+        if self.should_stop():
+            raise self.AbortedError(self)
+        self.warnings.add(message, 0)
+        self.message.set(message)
+
     def set_progress(self, step, nb_step, message):
         '''
         This will be called by the worker to show the progression.
@@ -289,7 +302,12 @@ class LocalJob(SmksObject):
         '''
         self.status.set(self.DONE_STATUS)
         self.progress.set(100)
-        self.message.set('Job Finished without error.')
+        warnings = self.warnings.get()
+        if warnings:
+            self.message.set("Job Finished with %d warning(s):\n\t-%s"
+                             % (len(warnings), "\n\t-".join(warnings)))
+        else:
+            self.message.set('Job Finished without error.')
 
     def cancel(self):
         '''

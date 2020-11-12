@@ -184,16 +184,32 @@ def add_image(file_path):
     texture.use_fake_user = True
 
 
-def append_blender_objects(blender_path, destination_scene=None):
+def append_blender_objects(blender_path, namespace='', destination_scene=None):
     with bpy.data.libraries.load(blender_path, link=False) as (data_src, data_dst):
         data_dst.objects = data_src.objects
 
     if not destination_scene:
         destination_scene = bpy.data.scenes[0]
+    if namespace:
+        collection = create_collection(namespace)
+    else:
+        collection = destination_scene.collection
+    print(collection, collection.name)
     for obj in data_dst.objects:
-        destination_scene.collection.objects.link(obj)
+        collection.objects.link(obj)
 
     return data_dst.objects
+
+
+def import_alembic(alembic_path, namespace=""):
+    if namespace:
+        collection = create_collection(namespace)
+        set_active_collection(collection.name)
+        bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
+    else:
+        collection = bpy.context.collection
+    bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
+    return collection.all_objects
 
 
 def create_collection(collectionName, parent=None, objects=None):
@@ -206,6 +222,8 @@ def create_collection(collectionName, parent=None, objects=None):
     Returns:
         blender object: the collection
     """
+    if not collectionName.rsplit('.', 1)[-1].startswith('0'):
+        collectionName += '.001'
     try:
         collection = bpy.data.collections[collectionName]
     except KeyError:
@@ -251,7 +269,8 @@ def set_active_collection(colName):
         blender object: the collection or None if failed.
     """
     layer_col = find_layer_collection(colName)
-    bpy.context.view_layer.active_layer_collection = layer_col
+    if layer_col:
+        bpy.context.view_layer.active_layer_collection = layer_col
     return layer_col
 
 
@@ -285,12 +304,15 @@ def list_all_meshes():
     return meshList
 
 
-def save_scene(filePath):
+def save_scene(filePath=None):
     """
     save scene as new version.
     save as .v000 if does not exists
     """
-    bpy.ops.wm.save_as_mainfile(filepath=filePath)
+    if filePath:
+        bpy.ops.wm.save_as_mainfile(filepath=filePath)
+    else:
+        bpy.ops.wm.save_mainfile()
 
 
 def set_object_as_current(obj):
@@ -311,12 +333,10 @@ def reset_transforms():
 
 
 def remove_all():
-    for obj in bpy.data.objects:
-        try:
-            obj.select = True
-        except AttributeError:
-            obj.select_set(True)
-    bpy.ops.object.delete(use_global=False, confirm=False)
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj)
+    for collection in list(bpy.data.collections):
+        bpy.data.collections.remove(collection)
 
 
 def get_root_object():

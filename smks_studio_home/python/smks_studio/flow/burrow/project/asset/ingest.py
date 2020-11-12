@@ -292,7 +292,8 @@ class IngestTask(AssetProductTask):
 
         return assignment_file
 
-    def ingest(self, source_folder=''):
+    def ingest(self, source_folder='', wait_jobs=False):
+        import tempfile
         import shutil
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 
@@ -392,6 +393,7 @@ class IngestTask(AssetProductTask):
             baked_product.main_source.set(setup_work.file)
             setup_product.main_source.set(setup_work.file)
             input = lookdev_task.inputs.add_input_from_product(baked_product)
+            input.namespace.set("%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name()))
 
             works = lookdev_task.works.mapped_items()
             for work in works:
@@ -401,11 +403,6 @@ class IngestTask(AssetProductTask):
             if not lookdev_work:
                 lookdev_work = lookdev_task.works.add_work_from(input, BlenderLookdevWork)
                 lookdev_work.main_source.set(input)
-
-            setup_work.initialize(force=True,
-                                  do_publish=True,
-                                  publish_message="Ingest from %s" % ani_input,
-                                  do_validate=True)
 
         prod_id = self._prod_tracker_id.get()
         if prod_id:
@@ -448,6 +445,18 @@ class IngestTask(AssetProductTask):
                 ))
                 handled_list.append(handled_files)
 
+            errors = []
+            attachments = []
+            for info in handled_list:
+                if '#ef5566' in info:
+                    errors.append(info)
+            if errors:
+                error_file = os.path.join(tempfile.gettempdir(), "%s_errors.md" % self._asset.name())
+                with open(error_file, 'w') as fp:
+                    fp.write('\n'.join(errors))
+
+                attachments.append(error_file)
+
             prod_tracker.post_task_comment(
                 prod_id,
                 "Ingest processed with folder %s into %s\n\nfile handled:\n\n%s" % (
@@ -455,6 +464,19 @@ class IngestTask(AssetProductTask):
                         self._asset.path(),
                         '\n'.join(handled_list)
                 ),
-                "Supervisor review"
+                "Supervisor review",
+                attachments
             )
+
         self._asset.touch()
+        job = setup_work.initialize(force=True,
+                              do_publish=True,
+                              publish_message="Ingest from %s" % ani_input,
+                              do_validate=True)
+        if wait_jobs:
+            job.wait()
+            job = lookdev_work.initialize(force=True,
+                                  do_publish=True,
+                                  publish_message="Ingest from %s" % os.path.basename(source_folder),
+                                  do_validate=False)
+            job.wait()

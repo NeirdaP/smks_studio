@@ -6,6 +6,7 @@ smks_studio.organ blender Startup Stuff
 
 import os
 import logging
+import bpy
 from threading import Timer, Thread
 
 _MWW = None
@@ -22,6 +23,66 @@ bl_info = {
 }
 
 
+class SMKS_OT_Report(bpy.types.Operator):
+    """Quick jump to Item"""
+
+    bl_idname = "smks.report"
+    bl_label = "smks.report"
+
+    message: bpy.props.StringProperty()
+    icon: bpy.props.StringProperty()
+
+    def execute(self, context):
+        self.report({self.icon}, self.message)
+        return {"FINISHED"}
+
+
+class MessageBoxLogger(logging.Handler):
+
+    LEVEL_TO_ICON = {
+        logging.NOTSET: "NONE",
+        logging.DEBUG: "DEBUG",
+        logging.INFO: "INFO",
+        logging.WARN: "INFO",
+        logging.ERROR: "ERROR",
+        logging.CRITICAL: "ERROR",
+    }
+
+    def __init__(self, session):
+        super(MessageBoxLogger, self).__init__()
+        bpy.utils.register_class(SMKS_OT_Report)
+        self.session = session
+
+    @classmethod
+    def message_box(cls, message="", title="Message Box", info_level=logging.INFO):
+        import bpy
+
+        def draw(self, context):
+            self.layout.label(text=message)
+
+        bpy.ops.smks.report(icon=cls.LEVEL_TO_ICON[info_level], message=message)
+        bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
+
+    def emit(self, record):
+        """
+        Emit a record.
+        """
+        try:
+            try:
+                msg = record.message % record.args
+            except:
+                try:
+                    msg = record.message
+                except:
+                    msg = self.format(record)
+            self.message_box(msg, "Kabaret INFO", record.levelno)
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except:
+            self.handleError(record)
+            raise
+
+
 def install_kabaret_client():
     import bpy
     import third_party
@@ -30,23 +91,106 @@ def install_kabaret_client():
     third_party.activate_kabaret_blender_session()
 
     from blender_session.session import BlenderEmbeddedSession
+    from blender_session.session.flow_view import FlowView, KABARET_PT_flow_page
 
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
     global _SESSION
+    
+    class SmksFlowView(FlowView):
+
+        @classmethod
+        def view_type_name(cls):
+            return FlowView.__name__
+        
+        def __init__(self, *args, **kwargs):
+            self.panels = []
+            super(SmksFlowView, self).__init__(*args, **kwargs)
+
+        def show(self, bl_space_type="VIEW_3D", **kwargs):
+            base_panel_class = KABARET_PT_flow_page.__name__
+            panel_class_name = "%s%s" % (base_panel_class, self.view_id().replace(' ', '').replace('-', ''))
+            exec("class %s(%s): pass" % (panel_class_name, base_panel_class), globals(), locals())
+
+            panel_class = eval(panel_class_name)
+            panel_class.VIEW = self
+            panel_class.bl_idname = panel_class_name
+            panel_class.bl_space_type = bl_space_type
+
+            for key, value in kwargs.items():
+                setattr(panel_class, key, value)
+
+            self.panels.append(panel_class)
+            bpy.utils.register_class(panel_class)
+
+        def update_views(self, *args):
+            space_types = set()
+
+            for panel in self.panels:
+                space_types.add(panel.bl_space_type)
+
+            for screen in bpy.data.screens:
+                for area in screen.areas:
+                    for space in area.spaces:
+                        if space.type in space_types:
+                            area.tag_redraw()
+                            break
+
+        def receive_event(self, event, data):
+            logger = logging.getLogger("kabaret.blender")
+            logger.debug("Event: %s %s" % (event, data))
+            if event == "flow_touched":
+                oid = data["oid"]
+
+                current_oid = bpy.context.window_manager.flow_page.current_oid + "/"
+                if not oid.startswith(current_oid):
+                    logger.debug("\ttouched oid not under current page oid")
+                    logger.debug("\t\ttouched: %s\n\t\tcurrent: %s" % (oid, current_oid))
+                    return
+
+                touched = False
+                for field in bpy.context.window_manager.flow_page.fields:
+                    if field.oid == oid:
+                        field.touch_value()
+                        touched = True
+
+                if touched:
+                    self.update_views()
+
+        def delete_view(self):
+            for panel in self.panels:
+                bpy.utils.unregister_class(panel)
+            super(SmksFlowView, self).delete_view()
+
 
     class SmksBlenderSession(BlenderEmbeddedSession):
 
         @classmethod
         def get_context_oid(cls):
-            return os.environ.get('KABARET_CONTEXT_OID')
+            return os.environ.get('KABARET_CONTEXT_OID', '')
 
         def __init__(self, session_name='Kabaret'):
             import kabaret
 
-            super(SmksBlenderSession, self).__init__(self.get_context_oid(), session_name)
+            if bpy.app.background:
+                super(SmksBlenderSession, self).__init__(self.get_context_oid(), session_name, debug=True)
+            else:
+                super(SmksBlenderSession, self).__init__(self.get_context_oid(), session_name)
+
+                smks_logger = logging.getLogger('kabaret.smks_studio')
+                smks_logger.setLevel(logging.DEBUG)
+                handler = MessageBoxLogger(self)
+                handler.setLevel(logging.INFO)
+                smks_logger.addHandler(handler)
+
             kabaret.session = self
             print("Kabaret session registered with Context %s" % self.home_oid)
+
+        def register_view_types(self):
+            super(BlenderEmbeddedSession, self).register_view_types()
+
+            type_name = self.register_view_type(SmksFlowView)
+            self.add_view(type_name)
 
         def _context_load(self):
             logger = logging.getLogger("kabaret.smks_studio.blender")
@@ -54,18 +198,19 @@ def install_kabaret_client():
             logger.info("Context %r loading" % context_oid)
             try:
                 self.cmds.Flow.call(context_oid, "load", [], dict())
-            except Exception:
-                import traceback
-                logger.info("Context %r loading failed:\n%s" % (context_oid, traceback.format_exc()))
+            except Exception as e:
+                logger.info("Context %r loading failed:\n%s" % (context_oid, e))
             else:
                 logger.info("Context %r loaded" % context_oid)
 
         def start(self):
-            super(SmksBlenderSession, self).start()
-            bpy.app.timers.register(self._context_load, first_interval=1.0, persistent=True)
+            if bpy.app.background:
+                self._context_load()
+            else:
+                super(SmksBlenderSession, self).start()
+                bpy.app.timers.register(self._context_load, first_interval=1.0, persistent=True)
 
         def create_view(self, **kwargs):
-            from blender_session.session.flow_view import FlowView
             view = self.find_view(FlowView.view_type_name())
             view.show(**kwargs)
 
@@ -108,14 +253,14 @@ def register():
         sys.path.append(path)
         print(path)
 
-    from smks_studio.utils.python.install_env import install_python_environment
+    from smks_studio.utils.python.install_env import install_blender_environment
 
     logger = logging.getLogger('kabaret.smks_studio.blender')
     logger.addHandler(logging.StreamHandler(sys.stdout))
     logger.setLevel(logging.DEBUG)
 
     logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
-    install_python_environment()
+    install_blender_environment()
 
     install_kabaret_client()
 

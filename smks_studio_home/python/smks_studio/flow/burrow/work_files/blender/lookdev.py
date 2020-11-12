@@ -2,45 +2,249 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import contextlib
+from kabaret import flow
+from smks_studio.utils.flow_utils import ActionMirror
+
+from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.common.action.blender import BlenderContext
 
 from . import BlenderWork
 
 
+class RenderSettingsGroup(muster_submit.SettingsGroup):
+
+    cam_names = flow.Param('')
+
+    def as_dict(self, namespace=None):
+        if namespace is None:
+            namespace = 'render'
+        return self._with_namespace(namespace, dict(
+            cam_names=self.cam_names.get()
+        ))
+
+
+class SubmitBlenderRender(muster_submit.SubmitAction):
+    _work = flow.Parent(3)
+    _muster_group = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def allow_context(self, context):
+        return True
+
+    def reset(self):
+        self._muster_group.job_settings.reset()
+        self._muster_group.sequence_settings.reset()
+        self._muster_group.image_settings.reset()
+
+    def as_dict(self):
+        settings = self._muster_group.job_settings.as_dict('job')
+        settings.update(self._muster_group.sequence_settings.as_dict('sequence'))
+        settings.update(self._muster_group.image_settings.as_dict('image'))
+        settings.update(self._muster_group.render_settings.as_dict('render'))
+        settings['version'] = self._muster_group.version.resolved()
+        return settings
+
+    @contextlib.contextmanager
+    def configure_draft(self):
+        current_job = self._muster_group.job_settings.values()
+        current_seq = self._muster_group.sequence_settings.values()
+        self._muster_group.sequence_settings.step.set(int(self._muster_group.sequence_settings.duration() * 0.1))
+        self._muster_group.job_settings.packet_size.set(1)
+        error = None
+        try:
+            yield
+        except Exception as e:
+            error = e
+        finally:
+            self._muster_group.job_settings.set_dict(current_job)
+            self._muster_group.sequence_settings.set_dict(current_seq)
+        if error:
+            raise error
+
+
+class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
+
+    _asset = flow.Parent(5)
+    _task = flow.Parent(3)
+    _work = flow.Parent()
+
+    with flow.group("Settings"):
+        render_settings = flow.Child(RenderSettingsGroup)
+        job_settings = flow.Child(muster_submit.JobSettingsGroup)
+        sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+        image_settings = flow.Child(muster_submit.ImageSettingsGroup)
+
+    with flow.group("Submit"):
+        version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+        submit = flow.Child(SubmitBlenderRender)
+
+    def get_muster_group(self):
+        return self
+
+    def get_settings(self):
+        return self.submit
+
+    def get_shot_settings(self):
+        return self.root().project().get_settings()
+
+    def get_image_settings(self):
+        return self.root().project().get_settings().image
+
+    def get_settings_summary(self, settings_dict):
+        if not settings_dict.get('render.cam_names'):
+            return '<font color=red>!!! MISSING CAMERA NAME !!!</font><br>(do you even have a CAM in the casting ?!?)<br>'
+
+    def get_render_file_object(self):
+        try:
+            self._work.file.get_direct_read_path()
+        except:
+            raise RuntimeError("Cannot find valid version of %s" % self._work.file.path_basename())
+        return self._work.file
+
+    def get_montage(self):
+        return None
+
+    def get_render_folders(self):
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+        render = self._task.outputs.get_product_from_type(RenderProduct, create=True)
+        render.main_source.set(self._work.file)
+        return render.folder
+
+    def get_dept(self):
+        return 'Lookdev'
+
+    def get_default_extension(self):
+        return self.root().project().get_settings().rendering.extension.get()
+
+    def get_environment(self, scene_object):
+        return scene_object.blender_edit.get_environment()
+
+    def get_project_path(self):
+        return ''
+
+    def _submit_job(
+            self, muster, project_name, project_tools_path, dept,
+            scene_object, vrak_object, render_folders, project_path,
+            settings_dict, environment, muster_template_params
+    ):
+        version = settings_dict['version']
+        first = settings_dict['sequence.first']
+        last = settings_dict['sequence.last']
+        step = settings_dict['sequence.step']
+        image_extension = settings_dict['sequence.extension']
+        image_width = settings_dict['image.width']
+        image_height = settings_dict['image.height']
+        pools = settings_dict['job.pool']
+        priority = settings_dict['job.priority']
+        packet_size = settings_dict['job.packet_size']
+        paused = settings_dict['job.paused']
+        cam_names = settings_dict['render.cam_names'].split(' ')
+        render_basename = render_folders.path_basename() + ".####"
+
+        template_id = int(environment.muster_template.get_template_id())
+
+        job_ids = muster.submit_blender_render_job(
+            template_id, dept, self._asset.name(),
+            scene_object, render_folders, render_basename, version, cam_names,
+            first=first, last=last, step=step, image_extension=image_extension,
+            image_width=image_width, image_height=image_height, environment=environment,
+            template_params=muster_template_params, pools=pools, priority=priority,
+            packet_size=packet_size, paused=paused
+        )
+        return job_ids
+
+
+class SubmitBlenderRenderMirror(ActionMirror):
+
+    _work = flow.Parent()
+    publish_n_validate = flow.BoolParam(True)
+
+    def __init__(self, parent, name):
+        super(SubmitBlenderRenderMirror, self).__init__(parent, name)
+        self._mirrored = self._work.muster.submit
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self._mirrored.CANCEL:
+            return
+        try:
+            from smks_studio.flow.common.dcc_scripts.blender import utils
+        except ImportError:  # not blender
+            pass
+        else:
+            utils.save_scene()
+
+        self._work.file.do_publish("Publish before submitting muster", True)
+        return super(SubmitBlenderRenderMirror, self).run(button)
+
+
+class LookdevContextMusterGroup(LookdevMusterGroup):
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+
+class LookdevContext(BlenderContext):
+
+    _work = flow.Parent()
+    muster = flow.Child(LookdevContextMusterGroup)
+    submit_muster = flow.Child(SubmitBlenderRenderMirror)
+
+    def __init__(self, parent, name):
+        super(LookdevContext, self).__init__(parent, name)
+        self.file = self._work.file
+
+    def load(self):
+        import bpy
+        if not bpy.app.background:
+            session = self.root().session()
+            session.create_view(bl_space_type="VIEW_3D")
+
+
 class BlenderLookdevWork(BlenderWork):
 
-    def build_work(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        from smks_studio.flow.common.dcc_scripts.blender import createLookdev
+    _context = flow.Child(LookdevContext)
+    muster = flow.Child(LookdevMusterGroup)
+
+    with flow.group("Actions"):
+        muster_submit = flow.Child(SubmitBlenderRenderMirror)
+
+    def get_context_node(self):
+        return self._context
+
+    def _ingest_input(self, worker, main_source_path, input):
         import bpy
 
-        self.file.add_to_versioning()
-        main_source = self.main_source.get()
-        source_path = ''
-        if main_source:
-            source_path = main_source.file_path()
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender import createLookdev
 
-        job.set_progress(0, 100, "Initialize")
-        blender_utils.remove_all()
-        self._init_blender_settings()
-
-        if os.path.isfile(source_path) and source_path.endswith('.blend'):
-            bpy.ops.wm.open_mainfile(filepath=source_path)
-
-        for input in self._task.inputs.mapped_items():
-            self._ingest_input(source_path, input)
-
+        input_path = input.file_path()
+        ext = os.path.splitext(input_path)[1]
         asset_name = self._asset.name()
-        root = createLookdev.rename_root(asset_name)
+        asset_type = self._asset.ASSET_SHORT_TYPE
 
-        model_collections = '{0}:MODEL'.format(asset_name)
-        meshList = blender_utils.list_all_meshes()
-        meshList = [msh for msh in meshList if msh.parent == root]
-        createLookdev.clean_n_configure_meshes(meshList, asset_name)
-        blender_utils.create_collection(model_collections, objects=meshList)
+        namespace = ''
+        try:
+            namespace = input.namespace.get()
+        except AttributeError as e:
+            namespace = input.name()
 
-        bpy.ops.file.make_paths_absolute()
-        bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
+        if ext == '.abc':
+            objects = blender_utils.import_alembic(input_path)
+            createLookdev.rename_root(asset_type, asset_name)
+            createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
+            bpy.ops.file.make_paths_absolute()
+            bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
+        else:
+            return super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input)
 
-        job.set_progress(80, 100, "Publishing")
-        if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+    def load(self):
+        import bpy
+        if not bpy.app.background:
+            session = self.root().session()
+            session.create_view(bl_space_type="VIEW_3D")

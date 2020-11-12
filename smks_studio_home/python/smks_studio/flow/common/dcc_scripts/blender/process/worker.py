@@ -19,6 +19,52 @@ bl_info = {
 }
 
 
+class MessageBoxLogger(logging.Handler):
+
+    LEVEL_TO_ICON = {
+        logging.NOTSET: "NONE",
+        logging.DEBUG: "DEBUG",
+        logging.INFO: "INFO",
+        logging.WARN: "WARN",
+        logging.ERROR: "WARN",
+        logging.CRITICAL: "WARN",
+    }
+
+    def __init__(self, session):
+        import re
+
+        super(MessageBoxLogger, self).__init__()
+        self.session = session
+        self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
+
+    @classmethod
+    def message_box(cls, message="", title="Message Box", info_level=logging.INFO):
+
+        def draw(self, context):
+            self.layout.label(message)
+
+        bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
+
+    def emit(self, record):
+        """
+        Emit a record.
+        """
+        try:
+            try:
+                msg = record.message % record.args
+            except:
+                try:
+                    msg = record.message
+                except:
+                    msg = self.format(record)
+            self.message_box(msg, "Kabaret INFO", record.levelno)
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except:
+            self.handleError(record)
+            raise
+
+
 def install_kabaret_client():
     from blender_session.session import BlenderEmbeddedSession
 
@@ -33,6 +79,7 @@ def install_kabaret_client():
 
             super(SmksBlenderSession, self).__init__(self.get_context_oid(), session_name)
             kabaret.session = self
+
             print("Kabaret session registered with Context %s" % self.home_oid)
 
         def _context_load(self):

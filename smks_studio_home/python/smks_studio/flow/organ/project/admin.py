@@ -15,7 +15,7 @@ from smks_kabaret.flow import SmksObject
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.file.video import ConversionParameters
+from smks_studio.flow.common.file.video import ConversionPresets
 
 
 def map_linux_path(path):
@@ -293,34 +293,6 @@ class ProjectMonkeyPatch(File):
         except:
             import traceback
             traceback.print_exc()
-
-
-class AddExportPresetAction(flow.Action):
-
-    _presets = flow.Parent()
-
-    preset_name = flow.SessionParam("")
-
-    CANCEL, OK = "Cancel", "Add"
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("New preset:")
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        preset = self._presets.add(self.preset_name.get())
-        return self.get_result(goto=preset.oid())
-
-
-class ConversionPresets(flow.Map):
-
-    add_preset = flow.Child(AddExportPresetAction)
-
-    def mapped_type(cls):
-        return ConversionParameters
 
 
 class InitializeProject(flow.Action):

@@ -27,6 +27,7 @@ class LookdevTask(AssetProductTask):
             project = self.root().project()
             lookdev_set = self.inputs.add_input_from_file(project.common_resources.lookdev_render_set,
                                                           self.LOOKDEV_INPUT)
+            lookdev_set.namespace.set("Lookdev Set")
         if not len(self.works.mapped_names()):
             work = self.works.add('', BlenderLookdevWork)
             work.main_source.set(lookdev_set)

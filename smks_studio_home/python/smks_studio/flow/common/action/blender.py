@@ -31,7 +31,6 @@ class BlenderEdit(EditAction):
     ACCEPT_PULL = True
 
     _scene = flow.Parent()
-    _blender_context = flow.Child(BlenderContext)
 
     @classmethod
     def get_default_executable(cls, button):
@@ -83,6 +82,13 @@ class BlenderEdit(EditAction):
             env["BLENDER_USER_SCRIPTS"] = os.path.dirname(blender_scripts.__file__)
 
         return env
+
+    def _get_context_node(self, button):
+        try:
+            object = self._get_edited_object()
+            return object.get_context_node()
+        except:
+            return None
 
     def _get_command_args(self, button):
         from smks_studio.flow.common.dcc_scripts.blender.process import run_worker

@@ -214,11 +214,8 @@ class EditAction(SmksAction):
         if button == self.FORCE:
             return self.execute(button)
 
-        force_pull = False
-        if button == self.FORCE_PULL:
-            force_pull = True
-
-        if self.ACCEPT_PULL and self.root().project().push_pull_mode.get():
+        force_pull = self.ACCEPT_PULL and self.FORCE_PULL and self.root().project().push_pull_mode.get()
+        if force_pull:
             try:
                 file_object = self._get_edited_object()
             except (AttributeError, NotImplementedError) as e:

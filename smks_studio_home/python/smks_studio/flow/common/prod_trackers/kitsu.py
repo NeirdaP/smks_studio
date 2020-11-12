@@ -189,13 +189,13 @@ class KitsuClient(ProdTrackerClient):
                 gazu.task.set_main_preview(preview)
                 is_main_preview = False
 
-    def post_task_comment(self, task, comment, status=None):
+    def post_task_comment(self, task, comment, status=None, attachments=[]):
         if status:
             task_status = self.get_status_by_name(status)
         else:
             task_status = task['task_status_id']
 
-        gazu.task.add_comment(task, task_status, comment, self._current_user)
+        gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=attachments)
 
     def update_shot_range(self, shot_id, frame_in, frame_out):
         gazu.shot.update_shot_data(shot_id, dict(frame_in=frame_in, frame_out=frame_out))
