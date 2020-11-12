@@ -7,8 +7,11 @@ Add the "initial_name" a "smooth" extra attribute on every obj and obj.data
 Save the scene
 """
 import bpy
+import re
 
 from . import utils
+
+NUMBER_REGEX = re.compile(r"_0\d+")
 
 
 def import_asset(abcPath):
@@ -39,12 +42,8 @@ def rename_object(obj, asset_type, asset_name):
         objectSide = ''
     elif obj.name.startswith('msh_') or '_msh_' in obj.name:
         objectTypeName = 'MSH'
-        objectDescription = obj.name.split('_')[1]
-
-        if obj.name.split('_')[-1] == objectDescription:
-            objectSide = ''
-        else:
-            objectSide = '_{0}'.format(obj.name.split('_')[-1])
+        objectDescription = obj.name.replace('msh_', '')
+        objectDescription = NUMBER_REGEX.sub('', objectDescription)
 
     if objectTypeName and objectDescription:
         obj.name = '{0}_{1}:{2}_{3}{4}.001'.format(
