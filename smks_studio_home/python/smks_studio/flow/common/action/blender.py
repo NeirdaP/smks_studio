@@ -13,11 +13,14 @@ class BlenderContext(SmksObject):
 
     _blender_edit = flow.Parent()
 
+    def apply_settings_from_env(self):
+        import os
+
     def load(self):
         """
         function called when blender is kabaret session is loaded
         """
-        pass
+        self.apply_settings_from_env()
         # if not self._blender_edit.is_batch_mode(''):
         #     session = self.root().session()
         #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
