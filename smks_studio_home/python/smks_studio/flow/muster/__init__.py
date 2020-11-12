@@ -722,13 +722,13 @@ class Muster(SmksObject):
 
         jobs = []
         job_env = environment.get_env(None, for_rendering=True)
-        job_env['SMKS_BLENDER_RENDER_FORMAT'] = format
-        job_env['SMKS_BLENDER_RENDER_WIDTH'] = image_width
-        job_env['SMKS_BLENDER_RENDER_HEIGHT'] = image_height
-        job_env['SMKS_BLENDER_RENDER_FPS'] = fps
+        job_env['SMKS_BLENDER_RENDER_FORMAT'] = str(format)
+        job_env['SMKS_BLENDER_RENDER_WIDTH'] = str(image_width)
+        job_env['SMKS_BLENDER_RENDER_HEIGHT'] = str(image_height)
+        job_env['SMKS_BLENDER_RENDER_FPS'] = str(fps)
         job_env['SMKS_BLENDER_RENDER_ENGINE'] = engine
         job_env['SMKS_BLENDER_RENDER_CAM'] = cam_name
-        job_env['SMKS_BLENDER_USE_SCENE_SETTINGS'] = use_scene_settings
+        job_env['SMKS_BLENDER_USE_SCENE_SETTINGS'] = str(use_scene_settings)
 
         messager("Configure Job for %r\nprogress:%r" % (cam_name, 20))
         target = dict()

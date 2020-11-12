@@ -105,7 +105,10 @@ class BlenderWork(Work):
                 scene.cycles.transmission_bounces = 4
                 scene.cycles.use_animated_seed = True
                 scene.cycles.use_denoising = True
-                scene.cycles.denoiser = 'OPTIX'
+                try:
+                    scene.cycles.denoiser = 'OPTIX'
+                except:
+                    pass
                 scene.cycles.use_preview_denoising = True
 
             scene.render.use_placeholder = True

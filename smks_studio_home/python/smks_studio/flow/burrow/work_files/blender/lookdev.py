@@ -61,6 +61,7 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
         settings.update(self._muster_group.image_settings.as_dict('image'))
         settings.update(self._muster_group.render_settings.as_dict('render'))
         settings['version'] = self._muster_group.version.resolved()
+        settings['use_scene_settings'] = self._muster_group.use_scene_settings.get()
         return settings
 
     @contextlib.contextmanager

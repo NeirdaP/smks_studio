@@ -643,16 +643,12 @@ class ImageSettingsGroup(SettingsGroup):
 
     width = flow.Param('', WidthValue).ui(placeholder='Film resolution by default')
     height = flow.Param('', HeightValue).ui(placeholder='Film resolution by default')
-    padding = flow.Param('', PaddingValue).ui(placeholder='Film image padding by default')
-    pixel_aspect_ratio = flow.Param('', PixelAspectRatioValue).ui(placeholder='Film ratio by default')
     frame_rate = flow.Param('', FrameRateValue).ui(placeholder='Film fps by default')
     color_space = flow.Param('', ColorSpaceValue).ui(placeholder='Film color space by default')
 
     def reset(self):
         self.width.reset()
         self.height.reset()
-        self.padding.reset()
-        self.pixel_aspect_ratio.reset()
         self.frame_rate.reset()
         self.color_space.reset()
 
@@ -660,8 +656,6 @@ class ImageSettingsGroup(SettingsGroup):
         return self._with_namespace(namespace, dict(
             width=self.width.resolved(),
             height=self.height.resolved(),
-            padding=self.padding.resolved(),
-            pixel_aspect_ratio=self.pixel_aspect_ratio.resolved(),
             frame_rate=self.frame_rate.resolved(),
             color_space=self.color_space.resolved()
         ))
