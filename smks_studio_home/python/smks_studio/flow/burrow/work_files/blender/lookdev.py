@@ -199,6 +199,12 @@ class LookdevContext(BlenderContext):
         super(LookdevContext, self).__init__(parent, name)
         self.file = self._work.file
 
+    def load(self):
+        import bpy
+        if not bpy.app.background:
+            session = self.root().session()
+            session.create_view(bl_space_type="VIEW_3D")
+
 
 class BlenderLookdevWork(BlenderWork):
 
