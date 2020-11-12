@@ -323,6 +323,11 @@ def set_object_as_current(obj):
     activeObject.select_set(state=True)
 
 
+def select(objects):
+    for object in objects:
+        object.select_set(state=True)
+
+
 def reset_transforms():
     """
     reset selected object translate, rotate and scale transforms

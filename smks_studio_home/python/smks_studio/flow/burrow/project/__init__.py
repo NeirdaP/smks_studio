@@ -101,11 +101,18 @@ class Library(SmksObject, FolderMixin):
     textures_lib = flow.Child(TexturesLib)
 
 
+class LookdevRenderSet(BlenderScene):
+
+    def path_dirname(self):
+        return os.path.join(super(LookdevRenderSet, self).path_dirname(), "lookdev")
+
+
 class CommonResources(SmksObject, FolderMixin):
 
     ICON = 'bank'
 
-    lookdev_render_set = flow.Child(BlenderScene)
+    with flow.group("Lookdev"):
+        lookdev_render_set = flow.Child(BlenderScene)
     library = flow.Child(Library)
 
     def path_basename(self):

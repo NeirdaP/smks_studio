@@ -1496,6 +1496,9 @@ class File(Versionable, FileMixin):
         end = len(dependencies)
         for i, dependency in enumerate(dependencies):
             progress_visitor((100*i)/end, "Copying %r into %r" % (dependency.full_path.get(), destination_path))
+            if not os.path.exists(dependency.full_path.get()):
+                progress_visitor((100 * (i+0.5)) / end, "Skipped.")
+                continue
             if not checker or checker(dependency):
                 new_path = self.copy_dependency(destination_path, dependency, force)
                 progress_visitor((100 * (i+0.5)) / end, "%r copied" % dependency.full_path.get())

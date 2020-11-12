@@ -1,5 +1,7 @@
 import os
 
+from six import string_types as basestring
+
 from kabaret import flow
 
 from smks_kabaret.flow import VirtualChild
@@ -196,8 +198,11 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     def generate(self, **kwargs):
         return self.run_make_product_job(**kwargs)
 
-    def update_from_source(self):
-        self.generate()
+    def update_from_source(self, source):
+        if not isinstance(source, basestring):
+            source = source.file_path()
+        self.generate(do_publish=True, publish_message="Update from %s" % os.path.basename(source),
+                      do_validate=True)
 
     def on_validate(self, file):
         refs = file._mng.refs() + self._mng.refs()
@@ -212,7 +217,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
                 to_remove.append(oid)
             else:
                 try:
-                    session.cmds.Flow.call(parent_oid, "update_from_source", [], dict())
+                    session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
                     print("Cannot update ", oid, e)
 

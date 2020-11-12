@@ -79,6 +79,12 @@ class BlenderWork(Work):
         bpy.context.preferences.filepaths.use_relative_paths = False
         bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
 
+    def configure_scene(self, worker, source_path):
+        pass
+
+    def default_collection_name(self):
+        return "%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+
     def build_work(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
@@ -96,13 +102,14 @@ class BlenderWork(Work):
         if os.path.isfile(source_path) and source_path.endswith('.blend'):
             bpy.ops.wm.open_mainfile(filepath=source_path)
 
-        default_collection = "%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
-        default_collection = blender_utils.create_collection(default_collection)
+        default_collection = blender_utils.create_collection(self.default_collection_name())
 
         for input in self._task.inputs.mapped_items():
             blender_utils.set_active_collection(default_collection.name)
             print(bpy.context.collection, bpy.context.collection.name)
             self._ingest_input(worker, source_path, input)
+
+        self.configure_scene(worker, source_path)
 
         bpy.ops.file.make_paths_absolute()
         bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)

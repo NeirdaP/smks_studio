@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import time
 import logging
 
 from kabaret import flow
@@ -48,7 +49,7 @@ class IngestAction(SmksAction):
         if not os.path.isdir(folder):
             self.set_error_message("%s is not a valid folder" % self.source_folder.get())
             return self.get_result(close=False)
-        self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder])
+        self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder, True])
         self._ingest_process.start()
 
 
@@ -475,6 +476,7 @@ class IngestTask(AssetProductTask):
                               do_validate=True)
         if wait_jobs:
             job.wait()
+            time.sleep(10)
             job = lookdev_work.initialize(force=True,
                                   do_publish=True,
                                   publish_message="Ingest from %s" % os.path.basename(source_folder),

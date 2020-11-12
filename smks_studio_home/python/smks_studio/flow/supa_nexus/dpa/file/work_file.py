@@ -242,7 +242,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     def initialize(self, **kwargs):
         return self.run_build_work_job(**kwargs)
 
-    def update_from_source(self):
+    def update_from_source(self, source):
         if not os.path.exists(self.file.path()):
             return self.initialize(do_publish=True)
 
@@ -259,7 +259,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
                 to_remove.append(oid)
             else:
                 try:
-                    session.cmds.Flow.call(parent_oid, "update_from_source", [], dict())
+                    session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
                     print("Cannot update ", oid, e)
 
