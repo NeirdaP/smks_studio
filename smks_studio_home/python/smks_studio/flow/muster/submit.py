@@ -806,6 +806,8 @@ class OpenMuster(flow.Action):
 
 class SubmitAction(SmksAction):
 
+    ICON = 'muster'
+
     _muster_group = flow.Parent()
     _open_muster = flow.Child(OpenMuster)
 

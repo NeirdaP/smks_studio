@@ -179,6 +179,10 @@ class OpenProdTracker(SmksAction):
         prod_tracker = self.root().project().production_tracker_client()
         os.startfile(prod_tracker.get_task_link(id))
 
+    def _fill_ui(self, ui):
+        super(OpenProdTracker, self)._fill_ui(ui)
+        ui['icon'] = self.root().project().production_tracker_client().ICON
+
 
 class RemoveTask(SmksAction):
 
@@ -211,6 +215,8 @@ class Task(SmksObject, FolderMixin):
     TYPE = "Standard"
 
     _thumbnail = flow.Child(TaskThumbnail)
+
+    open_prod_tracker = flow.Child(OpenProdTracker)
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     head = flow.Computed().ui(editor='label', label="")
@@ -220,7 +226,6 @@ class Task(SmksObject, FolderMixin):
     remove_task = flow.Child(RemoveTask).ui(hidden=True)
 
     with flow.group("production"):
-        open_prod_tracker = flow.Child(OpenProdTracker)
         planning = flow.Child(Planning)
         _prod_tracker_id = flow.Param(0)
 
