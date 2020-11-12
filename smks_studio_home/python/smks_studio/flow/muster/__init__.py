@@ -690,7 +690,7 @@ class Muster(SmksObject):
 
     def submit_blender_render_job(
             self, template_id, dept, asset_name,
-            scene_object, render_folders, version, cam_names,
+            scene_object, render_folders, render_basename, version, cam_names,
             first, last, step, image_extension, image_width, image_height, environment,
             template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True
     ):
@@ -732,7 +732,7 @@ class Muster(SmksObject):
         target['job_name'] = self.get_job_name(project_name, scene_path, version, '', cam_name)
         target['job_file'] = scene_path
         target['frames_range'] = "%s-%sx%s" % (first, last, step)
-        target['job_output_folder'] = os.path.join(destination_folder, "%s.####" % render_folders.name())
+        target['job_output_folder'] = os.path.join(destination_folder, render_basename)
         job_env['SMKS_RENDER_CAM'] = cam_name
         target['env'] = job_env.copy()
 
