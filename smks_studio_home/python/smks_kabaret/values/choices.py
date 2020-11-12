@@ -57,6 +57,9 @@ class SmksMultiChoice(flow.values.MultiChoiceValue):
         else:
             return choices
 
+    def clear(self):
+        self.set([])
+
     def set(self, value):
         if self.STRICT_CHOICES:
             choices = self.unfiltered_choices()
