@@ -280,6 +280,8 @@ class AddTaskConnectAction(flow.ConnectAction):
 
 class Inputs(flow.Map, FolderMixin):
 
+    ICON = "input"
+
     import_files = flow.Child(ImportFilesAction)
     import_directory = flow.Child(ImportDirectory)
     import_products = flow.Child(ImportProductsAction)

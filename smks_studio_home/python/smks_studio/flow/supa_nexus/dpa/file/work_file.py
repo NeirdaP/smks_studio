@@ -168,6 +168,8 @@ class RemoveWorkAction(SmksAction):
 
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
+    ICON = 'work'
+
     _works = flow.Parent()
     _task = flow.Parent(2)
     _asset = flow.Parent(4)
@@ -305,6 +307,8 @@ class CopyInputsIntoWorks(SmksAction):
 
 
 class Works(flow.Map, FolderMixin):
+
+    ICON = 'work'
 
     _task = flow.Parent()
 

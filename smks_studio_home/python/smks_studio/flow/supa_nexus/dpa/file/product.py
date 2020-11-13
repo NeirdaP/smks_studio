@@ -253,7 +253,7 @@ class ExploreProductAction(ExploreEditAction):
     _product = flow.Parent()
 
     def _get_edited_path(self, button):
-        return self._product.folder.path()
+        return self._product.folder.get_version_path("HEAD")
 
 
 class FolderProduct(BaseProduct):
@@ -308,6 +308,9 @@ class AddProductAction(SmksAction):
 
 
 class Products(flow.Map, FolderMixin):
+
+    ICON = "output"
+
     _task = flow.Parent()
     _asset = flow.Parent(3)
 

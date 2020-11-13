@@ -253,3 +253,8 @@ class KitsuClient(ProdTrackerClient):
             task = gazu.task.get_task(task)
         task['project_id'] = self.project['id']
         return gazu.task.get_task_url(task)
+
+    def get_asset_casting(self, asset):
+        if not isinstance(asset, dict):
+            asset = gazu.asset.get_asset(asset)
+        return gazu.casting.get_asset_casting(asset)
