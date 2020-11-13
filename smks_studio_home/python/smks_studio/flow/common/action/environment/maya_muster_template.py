@@ -23,8 +23,11 @@ def install_python_environment(job=None):
     if not os.path.isdir(virtual_env_path):
         virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
-    if virtual_env_path.replace('\\', '/') not in os.getenv("PATH").replace('\\', '/').split(';'):
-        exec(open(activate_this).read(), {'__file__': activate_this})
+
+    PATH = [path for path in os.getenv("PATH").split(';') if path.replace('/', '\\') != virtual_env_path]
+    os.environ["PATH"] = ';'.join(PATH)
+
+    exec(open(activate_this).read(), {'__file__': activate_this})
 
     smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
@@ -572,11 +575,14 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         userSetup_path = os.path.dirname(maya_startup.__file__)
         PYTHONPATH.append(SMKS_PYTHON_PATH)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
+        PATH = [path for path in os.environ.get("PATH", '').split(';') if 'python' not in path.lower()]
+        os.environ["PATH"] = ';'.join(PATH)
+
+        environment.setValue('PATH', os.environ["PATH"])
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
         environment.setValue('SMKS_STUDIO_HOME', SMKS_PYTHON_PATH.replace('\\', '/'))
         environment.setValue('KABARET_ENVIRONMENT_OID', job.attributeGetString("ENV_OID"))
-        self.session.muster_log("JOB ENV ATTRIBUTE: " + job.attributeGetString("ENV_OID"))
-        self.session.muster_log("ENV: " + environment.getValue('KABARET_ENVIRONMENT_OID'))
+        self.session.muster_log("JOB ENV: %s" % os.environ["PATH"])
 
         return environment
 
