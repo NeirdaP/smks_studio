@@ -94,7 +94,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                 else:
                     job_name = "Server"
                 now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-                log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job_name.strip(), platform.node())
+                log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job_name.strip().replace(':',''), platform.node())
                 try:
                     os.makedirs(log_folder)
                 except OSError as e:
@@ -256,6 +256,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         environment.setValue('KABARET_ENVIRONMENT_OID', job.attributeGetString("ENV_OID"))
 
         environment.setValue("BLENDER_USER_SCRIPTS", os.path.dirname(blender_scripts.__file__))
+        self.session.muster_log(os.path.dirname(blender_scripts.__file__), job)
 
         return environment
 

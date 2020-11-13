@@ -242,10 +242,18 @@ class LookdevContext(BlenderContext):
 
     def load(self):
         import bpy
+        from bpy.app.handlers import persistent
         super(LookdevContext, self).load()
-        
-        if not os.getenv("SMKS_BLENDER_USE_SCENE_SETTINGS", True):
-            self._work.apply_blender_settings()
+
+        if not os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
+            if not bpy.app.background:
+                self._work.apply_blender_settings()
+            else:
+                @persistent
+                def load_handler(scene):
+                    self._work.apply_blender_settings(scene)
+                bpy.app.handlers.render_init.append(load_handler)
+
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
