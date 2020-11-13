@@ -487,7 +487,7 @@ class IngestTask(AssetProductTask):
                 handled_list.append('\n\n * Assignment json dependencies:')
                 handled_files = "\n\t * " + "\n\t * ".join((
                     "%s = %s" % (key, map) if exists
-                    else "<span style=\"color:#ef5566\">%s = %s</span>" % (key, map)
+                    else "<span style=\"color:#ef5566\">%s = %s</span>" % (key, map.replace('<', '').replace('>', ''))
                     for key, map, exists in handled_files
                 ))
                 handled_list.append(handled_files)

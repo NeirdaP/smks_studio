@@ -131,7 +131,7 @@ def move_geo(geos, parentGroup, freeze_transforms=True):
     move all geo from listAllMsh() into the input parentGroup
     """
     for asset in geos:
-        cmds.parent(asset, parentGroup)
+        asset = cmds.parent(asset, parentGroup)
         if freeze_transforms:
             cmds.makeIdentity(
                 asset,
