@@ -83,6 +83,7 @@ class IngestTask(AssetProductTask):
     TYPE = 'Ingest'
 
     _asset = flow.Parent(2)
+    _assets = flow.Parent(3)
 
     source_folder = flow.Param("").ui(editable=False)
     ingest_folder = flow.Child(IngestAction)
@@ -297,9 +298,55 @@ class IngestTask(AssetProductTask):
         import tempfile
         import shutil
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
+        from smks_studio.flow.burrow.project.asset.surfacing import TexturesFolderProduct
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+
+        asset_prod_id = self._asset._prod_tracker_id.get()
+        prod_id = self._prod_tracker_id.get()
+        prod_tracker = self.root().project().production_tracker_client()
+
+        if prod_id:
+            try:
+                status = prod_tracker.get_task_status(prod_id)
+            except:
+                pass
+            else:
+                if status != "TODO":
+                    return
+
+        if asset_prod_id:
+            casting = prod_tracker.get_asset_casting(asset_prod_id)
+            casted = []
+            for asset in casting:
+                asset_name = asset.get("asset_name")
+                if not asset_name:
+                    continue
+                try:
+                    asset_object = self._assets.get_mapped(asset_name)
+                except flow.MappedNameError:
+                    pass
+                else:
+                    casted.append(asset_object)
+                    asset_object.get_task("Ingest").ingest(wait_jobs=True)
+                    mod_product = None
+                    for output in asset_object.get_task("Setup").outputs.mapped_items():
+                        if isinstance(output, MayaModAlembic):
+                            mod_product = output
+                    if mod_product:
+                        self._asset.get_task("Lookdev").inputs.add_input_from_product(mod_product)
+                    textures_product = None
+                    for output in asset_object.get_task("Surfacing").outputs.mapped_items():
+                        if isinstance(output, TexturesFolderProduct):
+                            textures_product = output
+                    if textures_product:
+                        self._asset.get_task("Lookdev").inputs.add_input_from_product(textures_product)
+            if casted:
+                return
 
         if not source_folder:
             source_folder = self.source_folder.get()
+            if not source_folder:
+                source_folder = self._assets.ingest.get_ingest_folder_for_asset(self._asset)
         else:
             self.source_folder.set(source_folder)
 
@@ -406,10 +453,8 @@ class IngestTask(AssetProductTask):
                 lookdev_work = lookdev_task.works.add_work_from(input, BlenderLookdevWork)
                 lookdev_work.main_source.set(input)
 
-        prod_id = self._prod_tracker_id.get()
         if prod_id:
             logger.info("Update Kitsu\nprogress:95")
-            prod_tracker = self.root().project().production_tracker_client()
             handled_list = []
             for key, values in found_files.items():
                 if values:

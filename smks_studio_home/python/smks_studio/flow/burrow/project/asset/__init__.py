@@ -355,12 +355,24 @@ class IngestAssets(SmksAction):
     DEFAULT_MESSAGE = "Update Asset from receptions"
     OK = 'Ingest'
 
+    def get_ingest_folder_for_asset(self, asset):
+        root_folder = self.source_folder.get()
+        name = asset.source_name.get() or asset.name()
+        if isinstance(asset, LibraryTask):
+            source_folder = os.path.join(root_folder, PropTask.LONG_TYPE + 'S', name)
+            if not os.path.exists(source_folder):
+                source_folder = os.path.join(root_folder, CharTask.LONG_TYPE + 'S', name)
+                if not os.path.exists(source_folder):
+                    source_folder = os.path.join(root_folder, SetTask.LONG_TYPE + 'S', name)
+        else:
+            source_folder = os.path.join(root_folder, asset.LONG_TYPE + 'S', name)
+        return source_folder
+
     def process(self):
         import time
 
         max = len(self.assets.get())
         logger = logging.getLogger("kabaret.smks_studio")
-        root_folder = self.source_folder.get()
 
         for i, asset_name in enumerate(self.assets.get()):
             logger.info("Asset Ingesting %s %d/%d \nprogress:%s"
@@ -371,15 +383,7 @@ class IngestAssets(SmksAction):
             except flow.MappedNameError:
                 pass
             else:
-                name = asset.source_name.get() or asset.name()
-                if isinstance(asset, LibraryTask):
-                    source_folder = os.path.join(root_folder, PropTask.LONG_TYPE + 'S', name)
-                    if not os.path.exists(source_folder):
-                        source_folder = os.path.join(root_folder, CharTask.LONG_TYPE + 'S', name)
-                        if not os.path.exists(source_folder):
-                            source_folder = os.path.join(root_folder, SetTask.LONG_TYPE + 'S', name)
-                else:
-                    source_folder = os.path.join(root_folder, asset.LONG_TYPE + 'S', name)
+                source_folder = self.get_ingest_folder_for_asset(asset)
                 ingest.ingest_folder.source_folder.set(source_folder)
                 ingest.ingest_folder.run(ingest.ingest_folder.OK)
                 logger.info("Asset Ingesting %s %s \nprogress:%s"
