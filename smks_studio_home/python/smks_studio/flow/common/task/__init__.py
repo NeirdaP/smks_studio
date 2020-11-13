@@ -170,6 +170,13 @@ class TaskThumbnail(flow.ThumbnailInfo):
 class OpenProdTracker(SmksAction):
 
     _task = flow.Parent()
+    
+    def allow_context(self, context):
+        try:
+            self.root().project().production_tracker_client()
+        except:
+            return False
+        return super(OpenProdTracker, self).allow_context(context)
 
     def run(self, button):
         id = self._task._prod_tracker_id.get()
