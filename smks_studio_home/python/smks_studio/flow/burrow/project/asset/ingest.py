@@ -316,6 +316,7 @@ class IngestTask(AssetProductTask):
         ani_input = ''
 
         try:
+            self._asset.tasks.change_type("Lookdev", LookdevTask)
             lookdev_task = self._asset.get_task("Lookdev")
         except flow.MappedNameError:
             lookdev_task = self._asset.add_task("Lookdev", LookdevTask)
@@ -470,15 +471,16 @@ class IngestTask(AssetProductTask):
             )
 
         self._asset.touch()
-        job = setup_work.initialize(force=True,
-                              do_publish=True,
-                              publish_message="Ingest from %s" % ani_input,
-                              do_validate=True)
-        if wait_jobs:
-            job.wait()
-            time.sleep(10)
-            job = lookdev_work.initialize(force=True,
+        if setup_work:
+            job = setup_work.initialize(force=True,
                                   do_publish=True,
-                                  publish_message="Ingest from %s" % os.path.basename(source_folder),
-                                  do_validate=False)
-            job.wait()
+                                  publish_message="Ingest from %s" % ani_input,
+                                  do_validate=True)
+            if wait_jobs:
+                job.wait()
+                time.sleep(10)
+                job = lookdev_work.initialize(force=True,
+                                      do_publish=True,
+                                      publish_message="Ingest from %s" % os.path.basename(source_folder),
+                                      do_validate=False)
+                job.wait()

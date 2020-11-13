@@ -171,6 +171,7 @@ class SetTask(Asset):
     ASSET_TYPE = 'Background'
     ASSET_SHORT_TYPE = 'BG'
     FOLDER = 'BGS'
+    LONG_TYPE = 'sets'
 
     TYPE = ASSET_TYPE
 
@@ -373,6 +374,10 @@ class IngestAssets(SmksAction):
                 name = asset.source_name.get() or asset.name()
                 if isinstance(asset, LibraryTask):
                     source_folder = os.path.join(root_folder, PropTask.LONG_TYPE + 'S', name)
+                    if not os.path.exists(source_folder):
+                        source_folder = os.path.join(root_folder, CharTask.LONG_TYPE + 'S', name)
+                        if not os.path.exists(source_folder):
+                            source_folder = os.path.join(root_folder, SetTask.LONG_TYPE + 'S', name)
                 else:
                     source_folder = os.path.join(root_folder, asset.LONG_TYPE + 'S', name)
                 ingest.ingest_folder.source_folder.set(source_folder)

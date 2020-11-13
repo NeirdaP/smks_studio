@@ -3,6 +3,7 @@
 # """
 import os
 import getpass
+import logging
 
 from six import string_types as basestring
 
@@ -32,6 +33,7 @@ class KitsuClient(ProdTrackerClient):
         self._status = dict()
         self._asset_type = dict()
         self._current_user = None
+        self.logger = logging.getLogger("kabaret.smks_studio.kitsu")
 
     def connect(self):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
@@ -194,8 +196,15 @@ class KitsuClient(ProdTrackerClient):
             task_status = self.get_status_by_name(status)
         else:
             task_status = task['task_status_id']
-
-        gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=attachments)
+        try:
+            gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=attachments)
+        except Exception as e:
+            import traceback
+            self.logger.debug(traceback.format_exc())
+            if attachments:
+                gazu.task.add_comment(task, task_status, comment, self._current_user)
+            else:
+                self.logger.warning("Cannot post comment to Kitsu: %s" % e)
 
     def update_shot_range(self, shot_id, frame_in, frame_out):
         gazu.shot.update_shot_data(shot_id, dict(frame_in=frame_in, frame_out=frame_out))
