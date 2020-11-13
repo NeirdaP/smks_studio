@@ -690,9 +690,9 @@ class Muster(SmksObject):
 
     def submit_blender_render_job(
             self, template_id, dept, asset_name,
-            scene_object, render_folders, render_basename, version, cam_names,
-            first, last, step, image_extension, image_width, image_height, environment,
-            template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True
+            scene_object, render_folders, render_basename, version, engine, cam_name,
+            first, last, step, fps, image_width, image_height, format, use_scene_settings,
+            environment, template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
@@ -703,8 +703,8 @@ class Muster(SmksObject):
         # Muster API in no unicode compatible :/
         dept = str(dept)
         pools = str(pools)
-        cam_names = [str(i) for i in cam_names]
-        image_extension = str(image_extension)
+        cam_name = str(cam_name)
+        format = str(format)
 
         scene_oid = str(scene_object.oid())
         self._log('Creating', 'Vray Jobs for ' + scene_oid)
@@ -722,9 +722,14 @@ class Muster(SmksObject):
 
         jobs = []
         job_env = environment.get_env(None, for_rendering=True)
-        job_env['SMKS_RENDER_EXT'] = image_extension
+        job_env['SMKS_BLENDER_RENDER_FORMAT'] = str(format)
+        job_env['SMKS_BLENDER_RENDER_WIDTH'] = str(image_width)
+        job_env['SMKS_BLENDER_RENDER_HEIGHT'] = str(image_height)
+        job_env['SMKS_BLENDER_RENDER_FPS'] = str(fps)
+        job_env['SMKS_BLENDER_RENDER_ENGINE'] = engine
+        job_env['SMKS_BLENDER_RENDER_CAM'] = cam_name
+        job_env['SMKS_BLENDER_USE_SCENE_SETTINGS'] = str(use_scene_settings)
 
-        cam_name = cam_names[0]
         messager("Configure Job for %r\nprogress:%r" % (cam_name, 20))
         target = dict()
 

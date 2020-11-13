@@ -12,15 +12,31 @@ from smks_studio.flow.common.action.blender import BlenderContext
 from . import BlenderWork
 
 
+class EngineValue(muster_submit.SettingValue):
+
+    def get_default_value(self):
+        return self.root().project().settings.rendering.engine.get()
+
+
+class FormatValue(muster_submit.SettingValue):
+
+    def get_default_value(self):
+        return self.root().project().settings.rendering.format.get()
+
+
 class RenderSettingsGroup(muster_submit.SettingsGroup):
 
-    cam_names = flow.Param('')
+    cam_name = flow.Param('')
+    engine = flow.Param('', EngineValue)
+    format = flow.Param('', FormatValue)
 
     def as_dict(self, namespace=None):
         if namespace is None:
             namespace = 'render'
         return self._with_namespace(namespace, dict(
-            cam_names=self.cam_names.get()
+            cam_name=self.cam_name.get(),
+            engine=self.engine.resolved(),
+            format=self.format.resolved(),
         ))
 
 
@@ -45,6 +61,7 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
         settings.update(self._muster_group.image_settings.as_dict('image'))
         settings.update(self._muster_group.render_settings.as_dict('render'))
         settings['version'] = self._muster_group.version.resolved()
+        settings['use_scene_settings'] = self._muster_group.use_scene_settings.get()
         return settings
 
     @contextlib.contextmanager
@@ -65,6 +82,25 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
             raise error
 
 
+class SequenceSettingsGroup(muster_submit.SettingsGroup):
+
+    ICON = 'sequence'
+
+    first = flow.Param(0, muster_submit.FirstFrameValue)
+    last = flow.Param(100, muster_submit.LastFrameValue)
+    step = flow.Param(1, muster_submit.StepFrameValue)
+
+    def parameters(self):
+        return dict([
+            (self.first.name(), self.first),
+            (self.last.name(), self.last),
+            (self.step.name(), self.step),
+        ])
+
+    def duration(self):
+        return int(self.last.resolved()) - int(self.first.resolved())
+
+
 class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
 
     _asset = flow.Parent(5)
@@ -74,11 +110,12 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
     with flow.group("Settings"):
         render_settings = flow.Child(RenderSettingsGroup)
         job_settings = flow.Child(muster_submit.JobSettingsGroup)
-        sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
+        sequence_settings = flow.Child(SequenceSettingsGroup)
         image_settings = flow.Child(muster_submit.ImageSettingsGroup)
 
     with flow.group("Submit"):
         version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+        use_scene_settings = flow.BoolParam(False)
         submit = flow.Child(SubmitBlenderRender)
 
     def get_muster_group(self):
@@ -131,27 +168,30 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
             settings_dict, environment, muster_template_params
     ):
         version = settings_dict['version']
+        use_scene_settings = settings_dict['use_scene_settings']
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
-        image_extension = settings_dict['sequence.extension']
         image_width = settings_dict['image.width']
         image_height = settings_dict['image.height']
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
-        cam_names = settings_dict['render.cam_names'].split(' ')
+        cam_name = settings_dict['render.cam_name']
+        engine = settings_dict['render.engine']
+        frame_rate = settings_dict['image.frame_rate']
+        format = settings_dict['render.format']
+
         render_basename = render_folders.path_basename() + ".####"
 
         template_id = int(environment.muster_template.get_template_id())
 
         job_ids = muster.submit_blender_render_job(
             template_id, dept, self._asset.name(),
-            scene_object, render_folders, render_basename, version, cam_names,
-            first=first, last=last, step=step, image_extension=image_extension,
-            image_width=image_width, image_height=image_height, environment=environment,
-            template_params=muster_template_params, pools=pools, priority=priority,
+            scene_object, render_folders, render_basename, version, engine, cam_name,
+            first, last, step, frame_rate, image_width, image_height, format, use_scene_settings,
+            environment, muster_template_params, pools=pools, priority=priority,
             packet_size=packet_size, paused=paused
         )
         return job_ids
@@ -173,6 +213,7 @@ class SubmitBlenderRenderMirror(ActionMirror):
         if button == self._mirrored.CANCEL:
             return
         try:
+            import bpy
             from smks_studio.flow.common.dcc_scripts.blender import utils
         except ImportError:  # not blender
             pass
@@ -201,8 +242,10 @@ class LookdevContext(BlenderContext):
 
     def load(self):
         import bpy
-        
         super(LookdevContext, self).load()
+        
+        if not os.getenv("SMKS_BLENDER_USE_SCENE_SETTINGS", True):
+            self._work.apply_blender_settings()
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
@@ -247,10 +290,9 @@ class BlenderLookdevWork(BlenderWork):
 
     def configure_scene(self, worker, source_path):
         import bpy
-
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import adjust_camera_frame
 
+        super(BlenderLookdevWork, self).configure_scene(worker, source_path)
         collection = bpy.data.collections[self.default_collection_name()+".001"]
         adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
 

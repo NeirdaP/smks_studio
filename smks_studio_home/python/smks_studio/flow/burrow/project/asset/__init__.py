@@ -210,7 +210,8 @@ class AssetsSettings(Settings):
         self.global_settings.set_settings(settings.global_settings)
 
     def as_dict(self):
-        result_dict = super(AssetsSettings, self).as_dict()
+        result_dict = self.root().project().settings.as_dict()
+        result_dict.update(super(AssetsSettings, self).as_dict())
         result_dict.update(self.global_settings.as_dict())
         return result_dict
 

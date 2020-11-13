@@ -287,9 +287,6 @@ class GoToRenderSettingsAction(flow.Action):
 
 
 class ImageSettingsGroup(muster_submit.ImageSettingsGroup):
-
-    padding = flow.Param('', muster_submit.ImageSettingsGroup.padding.related_type).ui(hidden=True)
-    pixel_aspect_ratio = flow.Param('', muster_submit.ImageSettingsGroup.pixel_aspect_ratio.related_type).ui(hidden=True)
     frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(hidden=True)
 
 

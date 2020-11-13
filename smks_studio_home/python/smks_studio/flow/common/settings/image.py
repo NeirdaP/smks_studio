@@ -99,6 +99,29 @@ class ColorspaceSettings(flow.Object):
         )
 
 
+class BlenderEngineValue(flow.values.ChoiceValue):
+    CHOICES = [
+        'CYCLES',
+        'BLENDER_EEVEE',
+        'BLENDER_WORKBENCH'
+    ]
+
+    @classmethod
+    def default_value(cls):
+        return cls.CHOICES[0]
+
+
+class RenderDeviceValue(flow.values.ChoiceValue):
+    CHOICES = [
+        'CPU',
+        'GPU'
+    ]
+
+    @classmethod
+    def default_value(cls):
+        return cls.CHOICES[0]
+
+
 class ImageSettings(BaseSettings):
 
     ICON = 'settings'
@@ -106,24 +129,18 @@ class ImageSettings(BaseSettings):
     frame_rate = flow.Param(25)
     width = flow.Param(1920)
     height = flow.Param(1080)
-    padding = flow.Param(4)
-    pixel_aspect_ratio = flow.Param(1.0)
     color_space = flow.Child(ColorspaceSettings)
 
     def reset(self):
         self.frame_rate.set(25)
         self.width.set(1920)
         self.height.set(1080)
-        self.padding.set(4)
-        self.pixel_aspect_ratio.set(1.0)
 
     def as_dict(self):
         ret = dict(
             frame_rate=self.frame_rate.get(),
             width=self.width.get(),
             height=self.height.get(),
-            padding=self.padding.get(),
-            pixel_aspect_ratio=self.pixel_aspect_ratio.get(),
         )
         ret.update(self.color_space.as_dict())
         return ret
@@ -132,6 +149,4 @@ class ImageSettings(BaseSettings):
         self.frame_rate.set(image_settings.frame_rate.get())
         self.width.set(image_settings.width.get())
         self.height.set(image_settings.height.get())
-        self.padding.set(image_settings.padding.get())
-        self.pixel_aspect_ratio.set(image_settings.pixel_aspect_ratio.get())
 

@@ -12,7 +12,9 @@ from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.task.tasks import Tasks, AddTask
 from smks_studio.flow.common.product import Product
 from smks_studio.flow.common.settings import BaseSettings
-from smks_studio.flow.common.settings.image import ImageSettings, ImageExtensionValue
+from smks_studio.flow.common.settings.image import (
+    ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
+)
 from smks_studio.flow.common.jobs.batch import Batches
 
 from smks_studio.flow.common.file.blender import BlenderScene
@@ -157,14 +159,26 @@ class GlobalSettings(SmksObject):
 class RenderingSettings(SmksObject):
     ICON = 'settings'
 
-    extension = flow.Param('png', ImageExtensionValue)
+    format = flow.Param('png', ImageExtensionValue)
+
+    with flow.group("Blender"):
+        engine = flow.Param(BlenderEngineValue.default_value(), BlenderEngineValue)
+        samples = flow.Param(1024)
+        tiles_size = flow.Param(32)
+        adaptive_threshold = flow.Param(0.0001)
+        device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
 
     def reset(self):
         self.extension.set('png')
 
     def as_dict(self):
         ret = dict(
-            extension=self.extension.get(),
+            render_engine=self.engine.get(),
+            render_format=self.format.get(),
+            render_samples=self.samples.get(),
+            render_tiles_size=self.tiles_size.get(),
+            render_adaptive_threshold=self.adaptive_threshold.get(),
+            render_device=self.device.get(),
         )
         return ret
 
@@ -195,6 +209,10 @@ class MayaSettings(SmksObject):
 
     def set_settings(self, settings):
         pass
+
+
+class BurrowImageSettings(ImageSettings):
+    pass
 
 
 class Settings(BaseSettings):

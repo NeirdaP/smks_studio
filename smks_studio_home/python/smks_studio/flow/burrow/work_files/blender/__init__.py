@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 
 from kabaret import flow
 
@@ -31,6 +32,86 @@ class BlenderWork(Work):
 
     def get_build_work_job_type(self):
         return BuildBlenderWorkJob
+
+    def apply_blender_settings(self):
+        import os
+        import bpy
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+        try:
+            settings = self._task.get_settings().as_dict()
+        except AttributeError:
+            logger.warning("Cannot find settings !")
+            return
+
+        for scene in bpy.data.scenes:
+            engine = os.getenv("SMKS_BLENDER_RENDER_ENGINE")
+            if engine:
+                scene.render.engine = engine
+            else:
+                scene.render.engine = settings.get("render_engine", "CYCLES")
+
+            frame_rate = os.getenv("SMKS_BLENDER_RENDER_FPS")
+            if frame_rate:
+                scene.render.fps = int(frame_rate)
+            else:
+                scene.render.fps = settings.get("frame_rate", 24)
+
+            width = os.getenv("SMKS_BLENDER_RENDER_WIDTH")
+            if width:
+                scene.render.resolution_x = int(width)
+            else:
+                scene.render.resolution_x = settings.get("width", 1920)
+
+            height = os.getenv("SMKS_BLENDER_RENDER_HEIGHT")
+            if height:
+                scene.render.resolution_y = int(height)
+            else:
+                scene.render.resolution_y = settings.get("height", 1080)
+
+            cam = os.getenv("SMKS_BLENDER_RENDER_CAM")
+            if cam:
+                try:
+                    scene.camera = bpy.data.objects[cam]
+                except KeyError:
+                    logger.warning("Cannot find camera %s" % cam)
+
+            format = os.getenv("SMKS_BLENDER_RENDER_FORMAT")
+
+            if not format:
+                format = settings.get("render_format", "png")
+
+            format = format.upper()
+            scene.render.image_settings.file_format = format
+            if format == "PNG":
+                scene.render.image_settings.compression = 0
+                scene.render.image_settings.color_depth = '8'
+
+            if scene.render.engine == "CYCLES":
+                scene.cycles.device = settings.get("render_device", "CPU")
+
+                scene.cycles.adaptive_threshold = settings.get("render_adaptive_threshold", 0.0001)
+                scene.cycles.use_adaptive_sampling = True
+                scene.cycles.samples = settings.get("render_samples", 1024)
+                scene.cycles.preview_samples = 32
+
+                scene.render.tile_x = settings.get("render_tiles_size", 32)
+                scene.render.tile_y = settings.get("render_tiles_size", 32)
+                scene.cycles.caustics_refractive = False
+                scene.cycles.caustics_reflective = False
+                scene.cycles.volume_bounces = 0
+                scene.cycles.transmission_bounces = 4
+                scene.cycles.transparent_max_bounces = 4
+                scene.cycles.transmission_bounces = 4
+                scene.cycles.use_animated_seed = True
+                scene.cycles.use_denoising = True
+                try:
+                    scene.cycles.denoiser = 'OPTIX'
+                except:
+                    pass
+                scene.cycles.use_preview_denoising = True
+
+            scene.render.use_placeholder = True
 
     def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.utils.file import is_image
@@ -80,7 +161,7 @@ class BlenderWork(Work):
         bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
 
     def configure_scene(self, worker, source_path):
-        pass
+        self.apply_blender_settings()
 
     def default_collection_name(self):
         return "%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
