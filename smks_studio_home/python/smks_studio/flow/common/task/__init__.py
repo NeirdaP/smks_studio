@@ -173,7 +173,7 @@ class OpenProdTracker(SmksAction):
     
     def allow_context(self, context):
         try:
-            self.root().project().production_tracker_client()
+            self.root().project().production_tracker_client().ICON
         except:
             return False
         return super(OpenProdTracker, self).allow_context(context)
@@ -188,7 +188,10 @@ class OpenProdTracker(SmksAction):
 
     def _fill_ui(self, ui):
         super(OpenProdTracker, self)._fill_ui(ui)
-        ui['icon'] = self.root().project().production_tracker_client().ICON
+        try:
+            ui['icon'] = self.root().project().production_tracker_client().ICON
+        except AttributeError:
+            pass
 
 
 class RemoveTask(SmksAction):
