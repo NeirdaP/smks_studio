@@ -184,8 +184,8 @@ def add_image(file_path):
     texture.use_fake_user = True
 
 
-def append_blender_objects(blender_path, namespace='', destination_scene=None):
-    with bpy.data.libraries.load(blender_path, link=False) as (data_src, data_dst):
+def reference_blender_objects(blender_path, namespace='', destination_scene=None):
+    with bpy.data.libraries.load(blender_path, link=True) as (data_src, data_dst):
         data_dst.objects = data_src.objects
 
     if not destination_scene:
@@ -197,7 +197,12 @@ def append_blender_objects(blender_path, namespace='', destination_scene=None):
     print(collection, collection.name)
     for obj in data_dst.objects:
         collection.objects.link(obj)
-
+    set_active_collection(collection.name)
+    # collection.select_set(state=True)
+    try:
+        bpy.ops.object.make_override_library()
+    except RuntimeError as e:
+        logging.getLogger("kabaret.smks_studio.blender").warning("Cannot make override: %s" % e)
     return data_dst.objects
 
 

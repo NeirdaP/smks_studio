@@ -131,13 +131,13 @@ class BlenderWork(Work):
         try:
             namespace = input.namespace.get()
         except AttributeError as e:
-            print(e)
+            pass
 
         prefix = "%s_%s:" % (self._asset.ASSET_SHORT_TYPE.upper(), self._asset.name().upper())
         if ext == '.abc':
             blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(main_source_path):
-            blender_utils.append_blender_objects(input_path, namespace)
+            blender_utils.reference_blender_objects(input_path, namespace)
         elif ext == '.json':
             try:
                 return assignment.make_shader_from_json(input_path, material_prefix=prefix)
