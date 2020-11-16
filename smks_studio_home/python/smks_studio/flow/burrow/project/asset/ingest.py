@@ -88,7 +88,6 @@ class IngestTask(AssetProductTask):
     source_folder = flow.Param("").ui(editable=False)
     ingest_folder = flow.Child(IngestAction)
     explore_source = flow.Child(ExploreIngestSource)
-    status = flow.Param("").ui(editable=False, editor="textarea")
 
     inputs = copy_child(AssetProductTask.inputs).ui(hidden=True)
     works = copy_child(AssetProductTask.works).ui(hidden=True)
@@ -304,6 +303,7 @@ class IngestTask(AssetProductTask):
         asset_prod_id = self._asset._prod_tracker_id.get()
         prod_id = self._prod_tracker_id.get()
         prod_tracker = self.root().project().production_tracker_client()
+        logger = logging.getLogger("kabaret.smks_studio.ingest")
 
         if prod_id:
             try:
@@ -311,7 +311,8 @@ class IngestTask(AssetProductTask):
             except:
                 pass
             else:
-                if status != "TODO":
+                if status not in ("TODO", "RTK TECH"):
+                    logger.info("%s ingest skipped: status is %s" % (self._asset.name(), status))
                     return
 
         if asset_prod_id:
@@ -374,7 +375,6 @@ class IngestTask(AssetProductTask):
             raise RuntimeError("This directory is not valid")
 
         i = 0
-        logger = logging.getLogger("kabaret.smks_studio.ingest")
         coef = 70 / max_step
 
         for root, folders, files in os.walk(source_folder):
