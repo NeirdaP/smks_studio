@@ -509,7 +509,8 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         for name in mapped_names:
             if name in self._mng.children:
                 del self._mng.children[name]
-            self._mapped_types.set_key(name, qualified_type_name)
+            if self._mapped_types.get_key(name) != qualified_type_name:
+                self._mapped_types.set_key(name, qualified_type_name)
             
     def get_mapped_type(self, mapped_name):
         return self._mng.qualified_type_name_to_type(self._mapped_types.get_key(mapped_name.replace(' ', '_')))
