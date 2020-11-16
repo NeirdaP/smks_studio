@@ -6,7 +6,21 @@ import os
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
+from smks_kabaret.flow import SmksAction
+
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
+
+
+class GenerateMultiResolutions(SmksAction):
+    _product = flow.Parent()
+
+    OK = "Generate"
+    DEFAULT_MESSAGE = "Generate low and middle resolutions from high ?"
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._product.generate_multi_resolutions()
 
 
 class TexturesFolderProduct(FolderProduct):
@@ -16,7 +30,8 @@ class TexturesFolderProduct(FolderProduct):
     MIDDLE_DIR = "md"
     HIGH_DIR = "hi"
 
-    update_action = copy_child(FolderProduct.update_action).ui(hidden=True)
+    update_action = flow.Child(flow.Action).ui(hidden=True)
+    generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
     files_list = flow.HashParam().ui(hidden=True)
 
     def add_texture(self, texture_basename, quality_dir=HIGH_DIR):
@@ -32,6 +47,7 @@ class TexturesFolderProduct(FolderProduct):
 
     def on_validate(self, file):
         super(TexturesFolderProduct, self).on_validate(file)
+        self.generate_multi_resolutions()
         self.files_list.set(dict())
         for root, folders, files in os.walk(self.path()):
             ok = True
@@ -45,3 +61,13 @@ class TexturesFolderProduct(FolderProduct):
                 if file.startswith('.'):
                     continue
                 self.files_list.set_key(file, os.path.join(root, file))
+
+    def generate_multi_resolutions(self):
+        from smks_studio.utils.image import resize_images_from_folder
+        src_path = self.folder.get_version_path("VALID")
+        resize_images_from_folder(os.path.join(src_path, self.HIGH_DIR),
+                                  os.path.join(src_path, self.MIDDLE_DIR),
+                                  2048)
+        resize_images_from_folder(os.path.join(src_path, self.HIGH_DIR),
+                                  os.path.join(src_path, self.LOW_DIR),
+                                  512)
