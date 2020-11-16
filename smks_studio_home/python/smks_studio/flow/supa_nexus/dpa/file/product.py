@@ -113,6 +113,25 @@ class AvailableProductType(flow.values.ChoiceValue):
             return self._work.get_default_product_type()
 
 
+class CopyReadPath(SmksAction):
+
+    _product = flow.Parent()
+
+    def allow_context(self, context):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            return False
+        return True
+
+    def run(self, button):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            raise RuntimeError("Copy/Paste is not available without GUI")
+        QtWidgets.QApplication.clipboard().setText(self._product.get_direct_read_path())
+
+
 class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     FAMILY = 'Product'
 
@@ -125,6 +144,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     auto_update = flow.BoolParam(False)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
     update_action = flow.Child(UpdateProductAction).ui(label="Update...")
+    copy_read_path = flow.Child(CopyReadPath)
 
     with flow.group("Pipe Stuff"):
         make_product_jobs = flow.Child(MakeProductJobs).ui(hidden=True)
