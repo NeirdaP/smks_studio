@@ -82,6 +82,8 @@ class IngestOutputs(Products):
 class IngestTask(AssetProductTask):
     TYPE = 'Ingest'
 
+    SKIPPED_STATUS = ("TODO", "RTK TECH", )
+
     _asset = flow.Parent(2)
     _assets = flow.Parent(3)
 
@@ -116,11 +118,12 @@ class IngestTask(AssetProductTask):
                     try:
                         references.append(file_path)
                     except ValueError:
-                        pass
-                    else:
-                        handled[file_path] = ["Update Kitsu"]
+                        handled[file_path] = []
             if references:
-                reference_task.references.add_references_from_file(references, True, True, status="Supervisor review")
+                sent = reference_task.references.add_references_from_file(references, True,
+                                                                          True, status="Supervisor review")
+                for path in sent:
+                    handled[path] = ["Update Kitsu"]
                 return reference_task
         return None
 
@@ -304,15 +307,16 @@ class IngestTask(AssetProductTask):
         prod_id = self._prod_tracker_id.get()
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger("kabaret.smks_studio.ingest")
+        asset_name = self._asset.name()
 
         if prod_id:
             try:
-                status = prod_tracker.get_task_status(prod_id)
+                status = self.status.get()
             except:
                 pass
             else:
-                if status not in ("TODO", "RTK TECH"):
-                    logger.info("%s ingest skipped: status is %s" % (self._asset.name(), status))
+                if status not in self.SKIPPED_STATUS:
+                    logger.info("%s ingest skipped: status is %s" % (asset_name, status))
                     return
 
         if asset_prod_id:
@@ -341,8 +345,6 @@ class IngestTask(AssetProductTask):
                             textures_product = output
                     if textures_product:
                         self._asset.get_task("Lookdev").inputs.add_input_from_product(textures_product)
-            if casted:
-                return
 
         if not source_folder:
             source_folder = self.source_folder.get()
@@ -517,15 +519,17 @@ class IngestTask(AssetProductTask):
 
         self._asset.touch()
         if setup_work:
-            job = setup_work.initialize(force=True,
-                                  do_publish=True,
-                                  publish_message="Ingest from %s" % ani_input,
-                                  do_validate=True)
-            if wait_jobs:
-                job.wait()
-                time.sleep(10)
-                job = lookdev_work.initialize(force=True,
+            if setup_task.status.get() not in self.SKIPPED_STATUS:
+                job = setup_work.initialize(force=True,
                                       do_publish=True,
-                                      publish_message="Ingest from %s" % os.path.basename(source_folder),
-                                      do_validate=False)
-                job.wait()
+                                      publish_message="Ingest from %s" % ani_input,
+                                      do_validate=True)
+                if wait_jobs:
+                    job.wait()
+                    if lookdev_task and lookdev_task.status.get() not in self.SKIPPED_STATUS:
+                        time.sleep(10)
+                        job = lookdev_work.initialize(force=True,
+                                              do_publish=True,
+                                              publish_message="Ingest from %s" % os.path.basename(source_folder),
+                                              do_validate=False)
+                        job.wait()
