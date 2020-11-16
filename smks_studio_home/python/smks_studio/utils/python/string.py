@@ -4,7 +4,7 @@
 
 import re
 
-CAP_MATCHER = re.compile(r'[A-Z][a-z]*|[0-9][a-z0-9]*')
+WORD_MATCHER = re.compile(r'[A-Z][a-z]+|[0-9][a-z0-9]*|[A-Z]+|[a-z]+')
 
 
 def titlelized(sentence):
@@ -13,7 +13,7 @@ def titlelized(sentence):
     :return: titled string with space between each caps
     """
     title = sentence.replace('.', ' ').replace('_', ' ')
-    titles = CAP_MATCHER.findall(title)
+    titles = WORD_MATCHER.findall(title)
     if titles:
         title = ' '.join(titles)
     return title.title()

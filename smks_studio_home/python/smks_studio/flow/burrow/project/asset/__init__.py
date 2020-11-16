@@ -107,6 +107,14 @@ class AssetAssignedUser(AssignedUser):
 
 class Asset(TasksGroupTask):
 
+    TASK_TYPES = {
+        "Ingest": IngestTask,
+        "Setup": SetupTask,
+        "Rig_body": SetupTask,
+        "Surfacing": SurfacingTask,
+        "Lookdev": LookdevTask,
+    }
+
     ASSET_TYPE = 'Asset'
     ASSET_SHORT_TYPE = ''
     FOLDER = 'assets'
@@ -119,10 +127,12 @@ class Asset(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
+        # self.reset_tasks_types()  # temporary patch
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
-            self.tasks.change_type(name, AssetProductTask)
+            type = self.TASK_TYPES.get(name, AssetProductTask)
+            self.tasks.change_type(name, type)
 
     def path_dirname(self):
         return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
@@ -245,14 +255,6 @@ class SyncWithProdTracker(SmksAction):
         "Cams": CamTask,
     }
 
-    PROD_TRACKER_TASK_TYPES = {
-        "Ingest": IngestTask,
-        "Setup": SetupTask,
-        "Rig_body": SetupTask,
-        "Surfacing": SurfacingTask,
-        "Lookdev": LookdevTask,
-    }
-
     def __init__(self, parent, name):
         super(SyncWithProdTracker, self).__init__(parent, name)
         self._sync_process = None
@@ -287,11 +289,9 @@ class SyncWithProdTracker(SmksAction):
             for task in tasks:
                 task_name = task['type']['name']
                 if not asset_object.tasks.has_mapped_name(task_name):
-                    task_object = asset_object.tasks.add(task_name,
-                                                         self.PROD_TRACKER_TASK_TYPES.get(task_name, AssetProductTask))
+                    task_object = asset_object.tasks.add(task_name, Asset.TASK_TYPES.get(task_name, AssetProductTask))
                 else:
-                    asset_object.tasks.change_type(task_name,
-                                                   self.PROD_TRACKER_TASK_TYPES.get(task_name, AssetProductTask))
+                    asset_object.tasks.change_type(task_name, Asset.TASK_TYPES.get(task_name, AssetProductTask))
                     task_object = asset_object.tasks.get_mapped(task_name)
                 task_object._prod_tracker_id.set(task['id'])
                 asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])

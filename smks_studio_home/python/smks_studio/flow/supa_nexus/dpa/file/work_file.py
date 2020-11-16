@@ -72,6 +72,8 @@ class AddWorkAction(SmksAction):
 
 class InitializeAction(SmksAction):
 
+    ICON = 'build'
+
     _work = flow.Parent()
 
     publish = flow.BoolParam(True)
@@ -195,6 +197,11 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         super(Work, self).__init__(parent, name)
         if self.file._basename.get() != self.basename.get():
             self.file._basename.set(self.basename.get())
+
+    @classmethod
+    def type_name(cls):
+        from smks_studio.utils.python.string import titlelized
+        return titlelized(cls.__name__)
 
     def child_value_changed(self, child_value):
         if child_value is self.basename:
