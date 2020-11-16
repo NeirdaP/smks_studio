@@ -82,7 +82,7 @@ class IngestOutputs(Products):
 class IngestTask(AssetProductTask):
     TYPE = 'Ingest'
 
-    SKIPPED_STATUS = ("TODO", "RTK TECH", )
+    TO_HANDLE_STATUS = ("TODO", "RTK TECH",)
 
     _asset = flow.Parent(2)
     _assets = flow.Parent(3)
@@ -315,7 +315,7 @@ class IngestTask(AssetProductTask):
             except:
                 pass
             else:
-                if status not in self.SKIPPED_STATUS:
+                if status not in self.TO_HANDLE_STATUS:
                     logger.info("%s ingest skipped: status is %s" % (asset_name, status))
                     return
 
@@ -419,7 +419,7 @@ class IngestTask(AssetProductTask):
             shutil.copyfile(source, destination)
 
         if textures_product:
-            logger.info("Make Textures Product %s\nprogress:70" % textures_product.path())
+            logger.info("Make Textures Product %s\nprogress:90" % textures_product.path())
             textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
             if setup_task:
                 setup_task.inputs.add_input_from_product(textures_product)
@@ -434,7 +434,7 @@ class IngestTask(AssetProductTask):
                 else:
                     lookdev_task.inputs.add_input_from_product(dependency)
             try:
-                lookdev_task.inputs.add_input_from_file(assignment_file, priority=20, copy=True)
+                lookdev_task.inputs.add_input_from_file(assignment_file, priority=100, copy=True)
             except ValueError:
                 pass
 
@@ -461,7 +461,11 @@ class IngestTask(AssetProductTask):
             for key, values in found_files.items():
                 if values:
                     handled_files = "\n\t * " + "\n\t * ".join((os.path.basename(v) for v in values))
-                    handled_list.append(" * %s -> %s" % (os.path.relpath(key, source_folder), handled_files))
+                    try:
+                        rel_path = os.path.relpath(key, source_folder)
+                    except ValueError:
+                        rel_path = os.path.basename(source_folder)
+                    handled_list.append(" * %s -> %s" % (rel_path, handled_files))
                 else:
                     handled_list.append(" * <span style=\"color:orange\">%s</span>" % os.path.relpath(key, source_folder))
 
@@ -519,17 +523,19 @@ class IngestTask(AssetProductTask):
 
         self._asset.touch()
         if setup_work:
-            if setup_task.status.get() not in self.SKIPPED_STATUS:
+            if setup_task.status.get() in self.TO_HANDLE_STATUS:
                 job = setup_work.initialize(force=True,
                                       do_publish=True,
                                       publish_message="Ingest from %s" % ani_input,
                                       do_validate=True)
                 if wait_jobs:
                     job.wait()
-                    if lookdev_task and lookdev_task.status.get() not in self.SKIPPED_STATUS:
+                    if lookdev_task and lookdev_task.status.get() == "TODO":
                         time.sleep(10)
                         job = lookdev_work.initialize(force=True,
                                               do_publish=True,
                                               publish_message="Ingest from %s" % os.path.basename(source_folder),
                                               do_validate=False)
                         job.wait()
+        logger.info("Ingest Ended\nprogress:100")
+        logger.info("Ingest of %s Ended !" % asset_name)
