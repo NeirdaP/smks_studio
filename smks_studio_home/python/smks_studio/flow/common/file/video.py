@@ -538,7 +538,7 @@ class ConvertVideo(object):
         if double_audio:
             args += ['-ac', '2']
 
-        args += ['-threads', '0']
+        args += ['-threads', '0', '-y']
         if not destination_path.endswith(output_video_format):
             destination_path += '.' + output_video_format
         args.append(destination_path)
