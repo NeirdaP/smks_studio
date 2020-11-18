@@ -3,6 +3,8 @@ import json
 import os
 
 
+
+
 def get_rig_add_in_scene():
     """
     Check if the ctl c_rigAdd exists in scene
@@ -26,6 +28,16 @@ def get_asset_visibility(asset):
     return visibilityAttr
 
 
+def list_asset_attr_to_save(asset, attributeList=None):
+
+    if attributeList is None:
+        attributeList = [('{0}.visibility'.format(asset))]
+        if cmds.listAttr(asset, userDefined=True):
+            attributeList += cmds.listAttr(asset, userDefined=True)
+
+    return attributeList
+
+
 def get_all_keyframes_from_attribute(asset, attrib):
     """
     list all keyframe from the given asset attribute.
@@ -43,6 +55,7 @@ def get_all_keyframes_from_attribute(asset, attrib):
     return keyframeList
 
 
+'''
 def list_extra_attr_from_asset(meshList, jsonPath, rigAdd=True, writeVisibility=True):
     """
     We list all extra attributes from the input list and parse into a json file
@@ -68,8 +81,19 @@ def list_extra_attr_from_asset(meshList, jsonPath, rigAdd=True, writeVisibility=
             for attrib in cmds.listAttr(ass, userDefined=True):
                 frameList = get_all_keyframes_from_attribute(ass, attrib)
                 attribLongName = '{0}.{1}'.format(ass, attrib)
-                dataUpdate = {ass: [{attribLongName: cmds.getAttr(attribLongName), 'frames': frameList}]}
-                data.update(dataUpdate)
+
+                for frame in frameList:
+                    dataUpdate = {
+                        ass: [
+                            {
+                                'frame': frame,
+                                'attribute': attribLongName,
+                                'attribute_value': cmds.getAttr(attribLongName),
+                            }
+                        ]
+                    }
+                    cmds.currentTime(frame)
+                    data.update(dataUpdate)
 
                 write_json(data, jsonPath)
 
@@ -78,14 +102,26 @@ def list_extra_attr_from_asset(meshList, jsonPath, rigAdd=True, writeVisibility=
             data = json.load(f)
             for ass in meshList:
                 for attrib in cmds.listAttr(ass):
+                    data.update(dataUpdate)
                     if attrib != 'visibility':
                         continue
                     frameList = get_all_keyframes_from_attribute(ass, attrib)
                     attribLongName = '{0}.{1}'.format(ass, attrib)
-                    dataUpdate = {ass: [{attribLongName: cmds.getAttr(attribLongName), 'frames': frameList}]}
-                    data.update(dataUpdate)
+                    for frame in frameList:
+                        cmds.currentTime(frame)
+                        dataUpdate = {
+                            ass: [
+                                {
+                                    'attribute': attribLongName,
+                                    'attribute_value': cmds.getAttr(attribLongName),
+                                    'frame': frame
+                                }
+                            ]
+                        }
 
-                    write_json(data, jsonPath)
+                        write_json(data, jsonPath)
+'''
+def
 
 
 def write_json(data, path):
