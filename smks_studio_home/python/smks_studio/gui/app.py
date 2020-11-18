@@ -369,6 +369,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         StylesManager.get().apply_style(SmksStyle.STYLE_NAME)
         style.apply(mw)
         self.main_window_manager.install()
+        mw.setWindowTitle("Smks Studio")
 
         desktop_geometry = app.desktop().availableGeometry()
 

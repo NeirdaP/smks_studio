@@ -49,7 +49,7 @@ class IngestAction(SmksAction):
         if not os.path.isdir(folder):
             self.set_error_message("%s is not a valid folder" % self.source_folder.get())
             return self.get_result(close=False)
-        self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder, True])
+        self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder, False])
         self._ingest_process.start()
 
 
