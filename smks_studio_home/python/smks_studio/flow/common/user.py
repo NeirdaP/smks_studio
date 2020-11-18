@@ -777,6 +777,8 @@ class AssignedUser(User.ref_type()):
 
     def update_from_prod_tracker(self):
         prod_tracker = self.root().project().production_tracker_client()
+        if prod_tracker is None:
+            return
         task_id = self._task._prod_tracker_id.get()
         if not task_id:
             return
