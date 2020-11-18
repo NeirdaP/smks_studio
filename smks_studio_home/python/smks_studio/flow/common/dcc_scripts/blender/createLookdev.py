@@ -23,7 +23,7 @@ def import_asset(abcPath):
 
 def rename_root(asset_type, asset_name):
     root = bpy.data.objects['{0}_MODEL'.format(asset_name)]
-    root.name = '{0}_{1}_ROOT.001'.format(asset_type, asset_name)
+    root.name = '{0}_{1}:ROOT.001'.format(asset_type, asset_name)
     return root
 
 
