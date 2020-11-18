@@ -196,6 +196,11 @@ class SendToProdTracker(SmksAction):
             else:
                 parameters = dict()
             product = self._product.folder.default_product()
+            if not product:
+                product = self._product.folder.products(True, True)
+                if not product:
+                    raise RuntimeError("Cannot find images !")
+                product = product[0]
             source_path = get_sequence_pattern(product[1])
             start = product[2]
             duration = product[3] - product[2]
@@ -221,3 +226,7 @@ class RenderProduct(FolderProduct):
         if default_type is Versionable:
             return RenderFolder
         return super(RenderProduct, self)._injection_provider(slot_name, default_type)
+
+    def on_validate(self, file):
+        self.send_to_prod_tracker.run('')
+        super(RenderProduct, self).on_validate()

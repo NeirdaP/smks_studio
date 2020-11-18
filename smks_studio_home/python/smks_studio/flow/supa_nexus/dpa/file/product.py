@@ -132,6 +132,22 @@ class CopyReadPath(SmksAction):
         QtWidgets.QApplication.clipboard().setText(self._product.get_direct_read_path())
 
 
+class ValidateLastVersionMirror(ActionMirror):
+
+    _product = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(ValidateLastVersionMirror, self).__init__(parent, name)
+        self._mirrored = self._product.file.validate_last_version
+
+    def run(self, button):
+        if button != self._mirrored.CANCEL:
+            if self._product.file.can_publish()[0]:
+                self._product.file.do_publish("Publish n Validate", True)
+            else:
+                super(ValidateLastVersionMirror, self).run(button)
+
+
 class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     FAMILY = 'Product'
 
@@ -143,6 +159,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     main_source = flow.Connection(flow.Object)
     auto_update = flow.BoolParam(False)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
+    validate_last_version = flow.Child(ValidateLastVersionMirror)
     update_action = flow.Child(UpdateProductAction).ui(label="Update...")
     copy_read_path = flow.Child(CopyReadPath)
 

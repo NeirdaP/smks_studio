@@ -120,6 +120,7 @@ class Asset(TasksGroupTask):
     FOLDER = 'assets'
     TYPE = ASSET_TYPE
 
+    assigned = copy_child(TasksGroupTask.assigned, AssetAssignedUser)
     source_name = flow.Param('').ui(hidden=True)
     status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)

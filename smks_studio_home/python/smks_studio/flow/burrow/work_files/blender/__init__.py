@@ -150,7 +150,7 @@ class BlenderWork(Work):
         elif isinstance(input, ProductRefInput):
             product = input.product.get()
             if isinstance(product, TexturesFolderProduct):
-                texture_path = product.folder.path()
+                texture_path = product.folder.get_direct_read_path()
                 blender_utils.add_images(texture_path)
 
     def _init_blender_settings(self):

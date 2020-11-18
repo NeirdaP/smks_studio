@@ -17,6 +17,12 @@ class GenerateMultiResolutions(SmksAction):
     OK = "Generate"
     DEFAULT_MESSAGE = "Generate low and middle resolutions from high ?"
 
+    def get_buttons(self):
+        if os.path.join(self.folder, self.HIGH_DIR):
+            self.message.set("Cannot find %s" % os.path.join(self.folder.get_direct_read_path(), self.HIGH_DIR))
+            return [self.CANCEL]
+        return super(GenerateMultiResolutions, self).get_buttons()
+
     def run(self, button):
         if button is self.CANCEL:
             return
@@ -47,7 +53,8 @@ class TexturesFolderProduct(FolderProduct):
 
     def on_validate(self, file):
         super(TexturesFolderProduct, self).on_validate(file)
-        self.generate_multi_resolutions()
+        if os.path.join(self.folder.get_direct_read_path(), self.HIGH_DIR):
+            self.generate_multi_resolutions()
         self.files_list.set(dict())
         for root, folders, files in os.walk(self.path()):
             ok = True
