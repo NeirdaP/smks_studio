@@ -194,6 +194,31 @@ class OpenProdTracker(SmksAction):
             pass
 
 
+class UpdateFromProdTracker(SmksAction):
+    _task = flow.Parent()
+
+    def allow_context(self, context):
+        try:
+            self.root().project().production_tracker_client().ICON
+        except:
+            return False
+        return super(UpdateFromProdTracker, self).allow_context(context)
+
+    def run(self, button):
+        id = self._task._prod_tracker_id.get()
+        if not id:
+            return
+        self._task.update_from_prod_tracker()
+        self._task.touch()
+
+    def _fill_ui(self, ui):
+        super(UpdateFromProdTracker, self)._fill_ui(ui)
+        try:
+            ui['icon'] = self.root().project().production_tracker_client().ICON
+        except AttributeError:
+            pass
+
+
 class RemoveTask(SmksAction):
 
     _group = flow.Parent(3)
@@ -227,6 +252,7 @@ class Task(SmksObject, FolderMixin):
     _thumbnail = flow.Child(TaskThumbnail)
 
     open_prod_tracker = flow.Child(OpenProdTracker)
+    sync_with_prod_tracker = flow.Child(UpdateFromProdTracker)
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     head = flow.Computed().ui(editor='label', label="")
@@ -238,6 +264,10 @@ class Task(SmksObject, FolderMixin):
     with flow.group("production"):
         planning = flow.Child(Planning)
         _prod_tracker_id = flow.Param(0)
+
+    def update_from_prod_tracker(self):
+        self.status.update_from_prod_tracker()
+        self.assigned.update_from_prod_tracker()
 
     def compute_child_value(self, child_value):
         if child_value is self.head:

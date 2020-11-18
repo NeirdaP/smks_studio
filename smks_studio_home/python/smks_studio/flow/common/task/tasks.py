@@ -89,17 +89,35 @@ class ToggleShowDoneAction(flow.Action):
         ui['icon'] = "show" if not self._tasks._show_done else "hide"
 
 
+class ToggleShowAssignedAction(flow.Action):
+
+    _tasks = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._tasks._show_assigned = not self._tasks._show_assigned
+        self._tasks.touch()
+
+    def _fill_ui(self, ui):
+        ui['label'] = "Show Assigned" if not self._tasks._show_assigned else "Hide Assigned"
+        ui['icon'] = "show" if not self._tasks._show_assigned else "hide"
+
+
 class Tasks(SmksMap, FolderMixin):
 
     _parent = flow.Parent()
     _tasks_group = flow.Parent(2)
 
     toggle_show_done = flow.Child(ToggleShowDoneAction)
+    toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
     add_task = flow.Child(AddTask)
 
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)
         self._show_done = False
+        self._show_assigned = False
 
     @classmethod
     def mapped_type(cls):
@@ -139,7 +157,10 @@ class Tasks(SmksMap, FolderMixin):
         return rows
 
     def columns(self):
-        return ['Title', 'Type', 'Status', 'Assigned', 'Date']
+        columns = ['Title', 'Type', 'Status']
+        if self._show_assigned:
+            columns.append("Assigned")
+        return columns
 
     def _fill_row_cells(self, row, task):
         from time import strftime, gmtime, time
@@ -153,9 +174,9 @@ class Tasks(SmksMap, FolderMixin):
             Title=task.title(),
             Type=task.TYPE,
             Status=task.status.get(),
-            Assigned=task.assigned.summary(),
-            Date=date
         ))
+        if self._show_assigned:
+            row["Assigned"] = task.assigned.summary()
 
     def _fill_row_style(self, style, task, row):
         style['icon'] = task.get_icon_ref()
@@ -214,3 +235,8 @@ class TasksGroupTask(Task):
         for task in self.tasks.mapped_items():
             _max = max(_max, task.start.get() + task.get_duration())
         return _max
+
+    def update_from_prod_tracker(self):
+        super(TasksGroupTask, self).update_from_prod_tracker()
+        for task in self.tasks.mapped_items():
+            task.update_from_prod_tracker()

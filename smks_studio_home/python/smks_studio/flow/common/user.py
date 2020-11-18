@@ -3,6 +3,7 @@ import hashlib
 import logging
 import getpass
 import collections
+import random
 from six import string_types as basestring
 
 from kabaret import flow
@@ -738,13 +739,17 @@ class AssignedUser(User.ref_type()):
             'This is not a %s' % (self.SOURCE_TYPE.__name__,))
 
     def set(self, new_source_object):
-        source_object = self.get()
+        source_object = self.get(False)
         if source_object:
+            if source_object == new_source_object:
+                return
             source_object._mng.remove_ref(self)
         super(flow.values.Ref, self).set(None)
         super(AssignedUser, self).set(new_source_object)
 
-    def get(self):
+    def get(self, update=True):
+        if update and random.randint(0, 100) % 7 == 0:
+            self.update_from_prod_tracker()
         if self.source_object is None:
             source_oid = self.get_source_oid()
             if source_oid is None:
@@ -758,14 +763,14 @@ class AssignedUser(User.ref_type()):
         self.touch()
 
     def reset(self):
-        if not self.get():
+        if not self.get(False):
             return
-        self.get().remove_task(self._task)
+        self.get(False).remove_task(self._task)
         self.set(None)
         self.touch()
 
     def summary(self):
-        user = self.get()
+        user = self.get(True)
         if user:
             return "<h4>%s</h4>" % user.name()
         return "Nobody"

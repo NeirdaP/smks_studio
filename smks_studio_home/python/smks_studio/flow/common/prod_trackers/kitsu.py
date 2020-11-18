@@ -32,6 +32,7 @@ class KitsuClient(ProdTrackerClient):
         self._task_types = dict()
         self._status = dict()
         self._asset_type = dict()
+        self._persons = dict()
         self._current_user = None
         self.logger = logging.getLogger("kabaret.smks_studio.kitsu")
 
@@ -114,7 +115,7 @@ class KitsuClient(ProdTrackerClient):
         except gazu.exception.RouteNotFoundException:
             return []
 
-        all_previews = []
+        all_previews = dict()
         i = 0
         for comment in comments:
             previews = comment['previews']
@@ -124,9 +125,10 @@ class KitsuClient(ProdTrackerClient):
                 if attachments and len(attachments) == len(previews):
                     for preview, attachment in zip(previews, attachments):
                         preview['file'] = attachment
+                        all_previews[attachment['name']] = preview
                 if i >= max_comments:
                     break
-        return all_previews
+        return all_previews.values()
 
     def download_preview(self, preview):
         import tempfile
@@ -247,15 +249,16 @@ class KitsuClient(ProdTrackerClient):
                 task = gazu.task.get_task(task)
             except gazu.exception.RouteNotFoundException:
                 return None
-        assigned = task.get("assigner")
-        if not assigned:
-            assigned = task.get("assigner_id")
-            if assigned:
-                assigned = gazu.person.get_person(assigned)
-            else:
-                return None
-        user = self.root().session().cmds.Flow.find_user(email=assigned['email'], full_name=assigned['full_name'])
-        return user
+        assigned = task.get("assignees")
+        if assigned:
+            assigned = assigned[0]
+            if not isinstance(assigned, dict):
+                if assigned not in self._persons:
+                    self._persons[assigned] = gazu.person.get_person(assigned)
+                assigned = self._persons[assigned]
+            user = self.root().session().cmds.Flow.find_user(email=assigned['email'], full_name=assigned['full_name'])
+            return user
+        return None
 
     def get_task_link(self, task):
         if not isinstance(task, dict):

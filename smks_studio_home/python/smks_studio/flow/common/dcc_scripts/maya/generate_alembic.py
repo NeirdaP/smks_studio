@@ -78,6 +78,21 @@ def create_new_hierarchy(assetGroup):
     return cmds.ls(newWorldGroup, long=True)[0]
 
 
+def delete_history(asset):
+    cmds.delete(asset, constructionHistory=True)
+
+
+def reset_transforms(asset):
+    cmds.makeIdentity(
+        asset,
+        apply=True,
+        translate=True,
+        rotate=True,
+        scale=True
+    )
+    cmds.xform(asset, pivots=[0, 0, 0], worldSpace=True)
+
+
 def clean_asset_from_list(assetList):
     """
     CLeaning process on every asset from the input list.
@@ -89,19 +104,13 @@ def clean_asset_from_list(assetList):
     """
     for asset in assetList:
         utils.unlock_transforms(asset)
-        cmds.delete(asset, constructionHistory=True)
-        cmds.xform(asset, pivots=[0, 0, 0], worldSpace=True)
-
-        for att in ['translate', 'rotate', 'scale']:
-            for axe in ['X', 'Y', 'Z']:
-                cmds.delete('{0}.{1}{2}'.format(asset, att, axe), inputConnectionsAndNodes=True)
-        cmds.makeIdentity(
-            asset,
-            apply=True,
-            translate=True,
-            rotate=True,
-            scale=True
-        )
+        try:
+            reset_transforms(asset)
+        except:
+            for att in ['translate', 'rotate', 'scale']:
+                for axe in ['X', 'Y', 'Z']:
+                    cmds.evalDeferred("cmds.delete('{0}.{1}{2}', inputConnectionsAndNodes=True)".format(asset, att, axe))
+            reset_transforms(asset)
 
 
 def list_all_msh():
