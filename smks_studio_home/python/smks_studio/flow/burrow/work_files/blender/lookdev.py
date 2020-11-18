@@ -101,6 +101,17 @@ class SequenceSettingsGroup(muster_submit.SettingsGroup):
         return int(self.last.resolved()) - int(self.first.resolved())
 
 
+class PausedValue(muster_submit.SettingValue):
+
+    def get_unset_value(self):
+        return False
+
+
+class JobSettingsGroup(muster_submit.JobSettingsGroup):
+
+    paused = flow.Param(False, PausedValue).ui(editor='bool')
+
+
 class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
 
     _asset = flow.Parent(5)
@@ -109,7 +120,7 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
 
     with flow.group("Settings"):
         render_settings = flow.Child(RenderSettingsGroup)
-        job_settings = flow.Child(muster_submit.JobSettingsGroup)
+        job_settings = flow.Child(JobSettingsGroup)
         sequence_settings = flow.Child(SequenceSettingsGroup)
         image_settings = flow.Child(muster_submit.ImageSettingsGroup)
 

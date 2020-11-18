@@ -82,13 +82,14 @@ class IngestOutputs(Products):
 class IngestTask(AssetProductTask):
     TYPE = 'Ingest'
 
+    TO_HANDLE_STATUS = ("TODO", "RTK TECH",)
+
     _asset = flow.Parent(2)
     _assets = flow.Parent(3)
 
     source_folder = flow.Param("").ui(editable=False)
     ingest_folder = flow.Child(IngestAction)
     explore_source = flow.Child(ExploreIngestSource)
-    status = flow.Param("").ui(editable=False, editor="textarea")
 
     inputs = copy_child(AssetProductTask.inputs).ui(hidden=True)
     works = copy_child(AssetProductTask.works).ui(hidden=True)
@@ -117,11 +118,12 @@ class IngestTask(AssetProductTask):
                     try:
                         references.append(file_path)
                     except ValueError:
-                        pass
-                    else:
-                        handled[file_path] = ["Update Kitsu"]
+                        handled[file_path] = []
             if references:
-                reference_task.references.add_references_from_file(references, True, True, status="Supervisor review")
+                sent = reference_task.references.add_references_from_file(references, True,
+                                                                          True, status="Supervisor review")
+                for path in sent:
+                    handled[path] = ["Update Kitsu"]
                 return reference_task
         return None
 
@@ -304,14 +306,17 @@ class IngestTask(AssetProductTask):
         asset_prod_id = self._asset._prod_tracker_id.get()
         prod_id = self._prod_tracker_id.get()
         prod_tracker = self.root().project().production_tracker_client()
+        logger = logging.getLogger("kabaret.smks_studio.ingest")
+        asset_name = self._asset.name()
 
         if prod_id:
             try:
-                status = prod_tracker.get_task_status(prod_id)
+                status = self.status.get()
             except:
                 pass
             else:
-                if status != "TODO":
+                if status not in self.TO_HANDLE_STATUS:
+                    logger.info("%s ingest skipped: status is %s" % (asset_name, status))
                     return
 
         if asset_prod_id:
@@ -340,8 +345,6 @@ class IngestTask(AssetProductTask):
                             textures_product = output
                     if textures_product:
                         self._asset.get_task("Lookdev").inputs.add_input_from_product(textures_product)
-            if casted:
-                return
 
         if not source_folder:
             source_folder = self.source_folder.get()
@@ -374,7 +377,6 @@ class IngestTask(AssetProductTask):
             raise RuntimeError("This directory is not valid")
 
         i = 0
-        logger = logging.getLogger("kabaret.smks_studio.ingest")
         coef = 70 / max_step
 
         for root, folders, files in os.walk(source_folder):
@@ -417,7 +419,7 @@ class IngestTask(AssetProductTask):
             shutil.copyfile(source, destination)
 
         if textures_product:
-            logger.info("Make Textures Product %s\nprogress:70" % textures_product.path())
+            logger.info("Make Textures Product %s\nprogress:90" % textures_product.path())
             textures_product.folder.do_publish("Ingest from %r" % source_folder, True)
             if setup_task:
                 setup_task.inputs.add_input_from_product(textures_product)
@@ -432,7 +434,7 @@ class IngestTask(AssetProductTask):
                 else:
                     lookdev_task.inputs.add_input_from_product(dependency)
             try:
-                lookdev_task.inputs.add_input_from_file(assignment_file, priority=20, copy=True)
+                lookdev_task.inputs.add_input_from_file(assignment_file, priority=100, copy=True)
             except ValueError:
                 pass
 
@@ -459,7 +461,11 @@ class IngestTask(AssetProductTask):
             for key, values in found_files.items():
                 if values:
                     handled_files = "\n\t * " + "\n\t * ".join((os.path.basename(v) for v in values))
-                    handled_list.append(" * %s -> %s" % (os.path.relpath(key, source_folder), handled_files))
+                    try:
+                        rel_path = os.path.relpath(key, source_folder)
+                    except ValueError:
+                        rel_path = os.path.basename(source_folder)
+                    handled_list.append(" * %s -> %s" % (rel_path, handled_files))
                 else:
                     handled_list.append(" * <span style=\"color:orange\">%s</span>" % os.path.relpath(key, source_folder))
 
@@ -517,15 +523,19 @@ class IngestTask(AssetProductTask):
 
         self._asset.touch()
         if setup_work:
-            job = setup_work.initialize(force=True,
-                                  do_publish=True,
-                                  publish_message="Ingest from %s" % ani_input,
-                                  do_validate=True)
-            if wait_jobs:
-                job.wait()
-                time.sleep(10)
-                job = lookdev_work.initialize(force=True,
+            if setup_task.status.get() in self.TO_HANDLE_STATUS:
+                job = setup_work.initialize(force=True,
                                       do_publish=True,
-                                      publish_message="Ingest from %s" % os.path.basename(source_folder),
-                                      do_validate=False)
-                job.wait()
+                                      publish_message="Ingest from %s" % ani_input,
+                                      do_validate=True)
+                if wait_jobs:
+                    job.wait()
+                    if lookdev_task and lookdev_task.status.get() == "TODO":
+                        time.sleep(10)
+                        job = lookdev_work.initialize(force=True,
+                                              do_publish=True,
+                                              publish_message="Ingest from %s" % os.path.basename(source_folder),
+                                              do_validate=False)
+                        job.wait()
+        logger.info("Ingest Ended\nprogress:100")
+        logger.info("Ingest of %s Ended !" % asset_name)

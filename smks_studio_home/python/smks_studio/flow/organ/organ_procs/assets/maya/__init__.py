@@ -550,6 +550,10 @@ def import_file(scene_path, namespace, messager, preserve_references=False):
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):
         file_type = "Alembic"
+        _ensure_alembic_loaded(messager)
+    elif scene_path.endswith('.fbx'):
+        file_type = "FBX"
+        _ensure_fbx_loaded(messager)
 
     messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
     if not os.path.isfile(scene_path):
@@ -908,6 +912,16 @@ def _ensure_vray_loaded(messager):
     if not cmds.pluginInfo('vrayformaya', loaded=True, q=True):
         messager('  -> Loading VRAY...')
         cmds.loadPlugin('vrayformaya')
+    else:
+        messager('  -> Already loaded.')
+
+
+def _ensure_fbx_loaded(messager):
+    messager('Ensuring FBX plugins is loaded.')
+
+    if not cmds.pluginInfo('fbxmaya', loaded=True, q=True):
+        messager('  -> Loading VRAY...')
+        cmds.loadPlugin('fbxmaya')
     else:
         messager('  -> Already loaded.')
 

@@ -61,6 +61,9 @@ class MakeProductJobs(SingleRunningJobs):
 
 
 class UpdateProductAction(SmksAction):
+
+    ICON = 'build'
+
     _product = flow.Parent()
     publish = flow.BoolParam(True)
     validate = flow.BoolParam(False)
@@ -91,13 +94,11 @@ class AvailableProductType(flow.values.ChoiceValue):
         self.choices_dict = dict()
 
     def choices(self):
-        from smks_studio.utils.python.string import titlelized
-
         if not self.choices_dict:
-            self.choices_dict = dict((titlelized(type.__name__), type) for type in self._work.available_product_types())
+            self.choices_dict = dict((type.type_name(), type) for type in self._work.available_product_types())
             default = self._work.get_default_product_type()
             if default:
-                self.set(titlelized(default.__name__))
+                self.set(default.type_name())
             elif not self.get():
                 try:
                     self.set(next(iter(self.choices_dict.keys())))
@@ -106,14 +107,29 @@ class AvailableProductType(flow.values.ChoiceValue):
         return self.choices_dict.keys()
 
     def get_type(self):
-        from smks_studio.utils.python.string import titlelized
-
-        if not self.choices_dict:
-            self.choices_dict = dict((titlelized(type.__name__), type) for type in self._work.available_product_types())
         try:
             return self.choices_dict[self.get()]
         except KeyError:
-            return None
+            return self._work.get_default_product_type()
+
+
+class CopyReadPath(SmksAction):
+
+    _product = flow.Parent()
+
+    def allow_context(self, context):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            return False
+        return True
+
+    def run(self, button):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            raise RuntimeError("Copy/Paste is not available without GUI")
+        QtWidgets.QApplication.clipboard().setText(self._product.get_direct_read_path())
 
 
 class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
@@ -128,6 +144,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     auto_update = flow.BoolParam(False)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
     update_action = flow.Child(UpdateProductAction).ui(label="Update...")
+    copy_read_path = flow.Child(CopyReadPath)
 
     with flow.group("Pipe Stuff"):
         make_product_jobs = flow.Child(MakeProductJobs).ui(hidden=True)
@@ -136,8 +153,16 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         super(BaseProduct, self).__init__(parent, name)
         if not self.basename.get():
             self.basename.set(self.name())
-        if self.file._basename.get() != self.basename.get():
-            self.file._basename.set(self.basename.get())
+        try:
+            if self.file._basename.get() != self.basename.get():
+                self.file._basename.set(self.basename.get())
+        except AttributeError:
+            pass
+
+    @classmethod
+    def type_name(cls):
+        from smks_studio.utils.python.string import titlelized
+        return titlelized(cls.__name__)
 
     def path(self):
         return self._products.path()

@@ -216,9 +216,9 @@ class References(flow.Map, FolderMixin):
             prod_tracker = self.root().project().production_tracker_client()
             task_id = self._task._prod_tracker_id.get()
             if task_id:
-                prod_tracker.add_previews(task_id, paths, status=status)
+                sent = prod_tracker.add_previews(task_id, paths, status=status)
                 self.update_prod_tracker_references()
-                return
+                return sent
 
         for path in paths:
             basename = os.path.basename(path)
@@ -237,6 +237,7 @@ class References(flow.Map, FolderMixin):
             except OSError:
                 pass
             shutil.copyfile(path, ref_path)
+        return []
 
 
 class ProductTask(Task):

@@ -28,7 +28,7 @@ from .versioning import (
     Versionable
 )
 
-from ..action.edit_action import ExploreEditAction
+from ..action.edit_action import ExploreEditAction, EditAction
 from ..jobs.local_job import RunJobAction, SingleRunningJobs, OrganLocalJob
 from ..browsing.browser import BrowserItem
 
@@ -1140,6 +1140,10 @@ class File(Versionable, FileMixin):
         return result
 
     def get_edit_action(self):
+        for relation in reversed(self._mng.relations()):
+            attribute = getattr(self, relation.name)
+            if isinstance(attribute, EditAction):
+                return attribute
         return None
 
     def list_dependencies(self):
@@ -1733,10 +1737,7 @@ class Folder(Versionable, FolderMixin):
 
         versioned_path = ''
         for version in versions:
-            try:
-                vs_system.add_version_to_revision(self, version, head_rev)
-            except:
-                vs_system.add_version_to_revision(self, version, work_rev)
+            vs_system.add_version_to_revision(self, version, work_rev)
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
             self.ensure_folder_usable(versioned_path)
 

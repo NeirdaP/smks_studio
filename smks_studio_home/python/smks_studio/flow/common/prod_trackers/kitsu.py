@@ -108,21 +108,25 @@ class KitsuClient(ProdTrackerClient):
             tasks.append(task)
         return sorted(tasks, key=lambda x: int(x['type']['priority']))
 
-    def get_previews(self, task):
+    def get_previews(self, task, max_comments=3):
         try:
             comments = gazu.task.all_comments_for_task(task)
         except gazu.exception.RouteNotFoundException:
             return []
 
+        all_previews = []
+        i = 0
         for comment in comments:
             previews = comment['previews']
             if previews:
+                i += 1
                 attachments = comment["attachment_files"]
                 if attachments and len(attachments) == len(previews):
                     for preview, attachment in zip(previews, attachments):
                         preview['file'] = attachment
-                return previews
-        return []
+                if i >= max_comments:
+                    break
+        return all_previews
 
     def download_preview(self, preview):
         import tempfile
@@ -158,6 +162,7 @@ class KitsuClient(ProdTrackerClient):
         previews = self.get_previews(task)
         existing_files = [preview['file']['name'] for preview in previews if 'file' in preview]
         filtered_files = []
+        handled = []
 
         for preview_file in preview_files:
             if is_video(preview_file):
@@ -166,14 +171,16 @@ class KitsuClient(ProdTrackerClient):
                 if os.path.basename(dst_file) not in existing_files:
                     ConvertVideo.convert(preview_file, dst_file, 'mp4')
                     filtered_files.append(dst_file)
+                    handled.append(preview_file)
             elif os.path.basename(preview_file) not in existing_files:
                 filtered_files.append(preview_file)
+                handled.append(preview_file)
 
         if not is_main_preview:
             is_main_preview = len(existing_files) == 0
 
         if not filtered_files:
-            return
+            return handled
 
         if not isinstance(task, dict):
             task = gazu.task.get_task(task)
@@ -183,13 +190,15 @@ class KitsuClient(ProdTrackerClient):
         else:
             task_status = task['task_status_id']
         comment = "Post new previews from files:\n%s" % "\n * ".join([''] + filtered_files)
-        comment = gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=list(filtered_files))
+        comment = gazu.task.add_comment(task, task_status, comment, self._current_user,
+                                        attachments=list(filtered_files))
 
         for preview_file in filtered_files:
             preview = gazu.task.add_preview(task, comment, preview_file)
             if is_main_preview:
                 gazu.task.set_main_preview(preview)
                 is_main_preview = False
+        return handled
 
     def post_task_comment(self, task, comment, status=None, attachments=[]):
         if status:

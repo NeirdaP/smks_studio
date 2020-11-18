@@ -1,4 +1,6 @@
 import os
+import sys
+import logging
 
 from kabaret import flow
 
@@ -72,6 +74,8 @@ class AddWorkAction(SmksAction):
 
 class InitializeAction(SmksAction):
 
+    ICON = 'build'
+
     _work = flow.Parent()
 
     publish = flow.BoolParam(True)
@@ -108,7 +112,30 @@ class InitWorkJob(LocalJob):
     _work = flow.Parent(2)
 
     def run_job(self, worker):
-        self._work.build_work()
+        self._work.build_work(self, worker)
+
+    def submit(self):
+        import subprocess
+        import smks_studio
+        import smks_studio.flow.common.jobs.worker.organ_worker as organ_worker
+
+        command_args = [sys.executable, '-m', organ_worker.__name__, self.oid()]
+        env_dict = os.environ.copy()
+        env_dict['PYTHONPATH'] = ';'.join((
+            os.path.dirname(os.path.dirname(smks_studio.__file__)),
+            os.path.dirname(organ_worker.__file__)
+        ))
+
+        shell = False
+        if self.show_console.get():
+            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            shell = True
+
+        logging.getLogger('kabaret.smks_studio.maya').debug('### LocalJob Command Line ###\n' +
+                                                            subprocess.list2cmdline(command_args))
+        env_dict = dict([(str(key), str(value)) for key, value in env_dict.items()])
+
+        return subprocess.Popen(command_args, shell=shell, env=env_dict, stdout=sys.stdout)
 
 
 class InitWorkJobs(SingleRunningJobs):
@@ -166,6 +193,25 @@ class RemoveWorkAction(SmksAction):
             return self.get_result(goto=task.oid())
 
 
+class CopyWritePath(SmksAction):
+
+    _product = flow.Parent()
+
+    def allow_context(self, context):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            return False
+        return True
+
+    def run(self, button):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            raise RuntimeError("Copy/Paste is not available without GUI")
+        QtWidgets.QApplication.clipboard().setText(self._product.file.working_path())
+
+
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     ICON = 'work'
@@ -184,6 +230,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     with flow.group("Actions"):
         reset_main_source = flow.Child(ResetMainSourceAction)
         initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
+        copy_write_path = flow.Child(CopyWritePath)
         edit = flow.Child(EditFile)
         publish = flow.Child(PublishAll)
         remove = flow.Child(RemoveWorkAction)
@@ -195,6 +242,11 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         super(Work, self).__init__(parent, name)
         if self.file._basename.get() != self.basename.get():
             self.file._basename.set(self.basename.get())
+
+    @classmethod
+    def type_name(cls):
+        from smks_studio.utils.python.string import titlelized
+        return titlelized(cls.__name__)
 
     def child_value_changed(self, child_value):
         if child_value is self.basename:

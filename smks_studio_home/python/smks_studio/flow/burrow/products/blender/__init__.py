@@ -12,6 +12,8 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 class MakeBlenderProductJob(BlenderJob):
 
     _product = flow.Parent(2)
+    do_publish = flow.BoolParam(True)
+    do_validate = flow.BoolParam(True)
 
     def run_job(self, worker):
         self._product.make_product(self, worker)
