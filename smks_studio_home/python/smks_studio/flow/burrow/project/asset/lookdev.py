@@ -45,7 +45,7 @@ class BlenderFBXforSubstance(BlenderProduct):
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
         job.set_progress(25, 100, "Export")
-        utils.select(utils.list_all_meshes())
+        utils.select(utils.list_all_meshes("*%s*:MODEL*" % self._asset.name()))
         bpy.ops.export_scene.fbx(filepath=self.file.working_path(), use_selection=True)
 
         job.set_progress(90, 100, "Publish")
