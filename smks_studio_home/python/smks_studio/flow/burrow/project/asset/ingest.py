@@ -14,7 +14,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Products, FolderProduct
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
-from smks_studio.utils.file import is_image, is_video
+from smks_studio.utils.file import is_image, is_video, file_size
 
 from .asset_task import AssetProductTask
 from .lookdev import LookdevTask
@@ -484,18 +484,19 @@ class IngestTask(AssetProductTask):
                 handled_files = []
                 for key, map in assignment_maps.items():
                     if ('/' in map or '\\' in map) and os.path.isfile(map):
-                        handled_files.append((key, map, True))
+                        if file_size(map) > 50:
+                            handled_files.append("%s = %s" % (key, map))
+                        else:
+                            handled_files.append("<span style=\"color:orange\">%s = %s</span>" %
+                                                 (key, map.replace('<', '').replace('>', '')))
                     else:
-                        handled_files.append((key, map, False))
+                        handled_files.append("<span style=\"color:#ef5566\">%s = %s</span>" %
+                                             (key, map.replace('<', '').replace('>', '')))
 
-                handled_files = sorted(handled_files, key=lambda x:x[2])
+                handled_files = sorted(handled_files, key=lambda x: x[2])
 
                 handled_list.append('\n\n * Assignment json dependencies:')
-                handled_files = "\n\t * " + "\n\t * ".join((
-                    "%s = %s" % (key, map) if exists
-                    else "<span style=\"color:#ef5566\">%s = %s</span>" % (key, map.replace('<', '').replace('>', ''))
-                    for key, map, exists in handled_files
-                ))
+                handled_files = "\n\t * " + "\n\t * ".join(handled_files)
                 handled_list.append(handled_files)
 
             errors = []
