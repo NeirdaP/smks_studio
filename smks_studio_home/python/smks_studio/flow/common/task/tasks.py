@@ -153,8 +153,7 @@ class Tasks(SmksMap, FolderMixin):
         rows = []
         for item in self.mapped_items(page_num, page_size):
             if self._show_done or item.status.get() != STATUS_DONE:
-                rows.append(self.row(item))
-        return rows
+                yield self.row(item)
 
     def columns(self):
         columns = ['Title', 'Type', 'Status']
