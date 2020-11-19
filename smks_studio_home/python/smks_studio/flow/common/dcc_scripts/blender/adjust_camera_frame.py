@@ -50,8 +50,9 @@ def get_coordinates_from_selection():
     coordinates = []
 
     for obj in bpy.context.selected_objects:
-        if obj.data and obj.data.vertices:
-            coordinates += [vertex.co for vertex in obj.data.vertices]
+        if obj.type == "MESH":
+            if obj.data and obj.data.vertices:
+                coordinates += [vertex.co for vertex in obj.data.vertices]
 
     return coordinates
 
@@ -73,8 +74,9 @@ def location(coordinates, returnSum=True):
 
     if returnSum is False:
         return x, y, z
-
     else:
+        if not x or not y or not z:
+            return 0, 0, 0
         bbox_location = sum(bounds(x, y, z), Vector()) / len(bounds(x, y, z))
 
     return bbox_location
@@ -232,6 +234,9 @@ def adjust_turn_camera_to_meshes(meshes, additive_scale=0.3):
 
     x, y, z = location(coordinates, returnSum=False)
 
+    if not x or not y or not z:
+        print("The coordinates of %r are not valid" % meshes)
+        return
     bbox_frame = get_bbox_min_and_max(x, y, z)
 
     scale_value = get_circle_scale_value(bbox_frame)
