@@ -301,22 +301,25 @@ def link_obj_to_collection(objName, collectionName):
     collectionName.objects.link(objName)
 
 
-def list_all_meshes():
+def list_all_meshes(collection_pattern='*'):
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene
     """
+    import fnmatch
     meshList = []
 
-    for asset in bpy.context.scene.objects:
-        if asset.type == 'MESH':
-            if 'CAM_LOOKDEV_TURN' in str(asset):
-                continue
+    for collection in bpy.data.collections:
+        if not fnmatch.fnmatch(collection.name, collection_pattern):
+            continue
+        print("Get MESHES of:", collection.name)
+        for object in collection.objects:
+            if object.type == 'MESH':
+                if 'CAM_LOOKDEV_TURN' in str(object):
+                    continue
+                meshList.append(object)
 
-            meshList.append(asset)
-
-        if asset.name == 'WORLD':
-            meshList.append(asset)
-
+            if object.name == 'WORLD':
+                meshList.append(object)
     return meshList
 
 
