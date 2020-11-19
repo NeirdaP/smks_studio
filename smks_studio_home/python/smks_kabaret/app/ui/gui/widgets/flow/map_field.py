@@ -350,6 +350,9 @@ class SmksMapField(MapField):
         self._build_timer = QtCore.QTimer()
         self._build_timer.setSingleShot(True)
         super(SmksMapField, self).__init__(parent, session, oid, ui_config)
+        
+    def __del__(self):
+        self._children_builder = None
 
     def build(self):
         # self.setTextAlignment(0, QtCore.Qt.AlignCenter|QtCore.Qt.AlignRight)
@@ -391,13 +394,15 @@ class SmksMapField(MapField):
         if self._children_builder:
             try:
                 next(self._children_builder)
-            except StopIteration:
+            except (StopIteration, RuntimeError):
                 self._children_builder = None
             else:
                 self._build_timer.start(5)
 
     def ensure_children_built(self):
         if not self._children_built:
+            if self._build_timer.isActive():
+                self._build_timer.stop()
             self._clear_preload_child()
             self._children_builder = self.build_children()
             if self._children_builder:
