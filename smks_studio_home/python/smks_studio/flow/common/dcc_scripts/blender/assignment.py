@@ -28,6 +28,8 @@ def create_and_connect_texture(texture_path, material, shader_node,
                 image = bpy.data.images[map_basename]
             except KeyError:
                 image = texture_path
+
+        print("\t create texture %s" % texture_path)
         try:
             texture_node = shading.create_texture_node_from_image(material, image)
         except RuntimeError as e:
@@ -52,6 +54,7 @@ def create_and_connect_normal_texture(texture_path, material, shader_node, locat
             except KeyError:
                 image = texture_path
 
+        print("\t create normal %s" % texture_path)
         try:
             texture_node = shading.create_texture_node_from_image(material, image)
         except RuntimeError as e:
@@ -96,6 +99,28 @@ def find_obj(obj_name):
     return None
 
 
+def create_textures(material, shader_node, textures):
+    for texture in textures:
+        # Traitement pour les differents types de channel a pluger dans le shader
+        if texture['channel'] == "diffuseColor":
+            # RECUPERATION DU LINK DE LA MAP DIFFUSECOLOR
+            diffuse_tex = create_and_connect_texture(texture['map'], material,
+                                                     shader_node, "Base Color", location=[-400, 200])
+        elif texture['channel'] == "shadingNormal":
+            normal_tex = create_and_connect_normal_texture(texture['map'], material, shader_node,
+                                                           location=[-400, -200])
+        elif texture['channel'] == "ambientColor":
+            # TODO:
+            pass
+        elif texture['channel'] == "specularColor":
+            # NOTE: do not use spec
+            # spec_tex = create_and_connect_texture(texture['map'], material, shader_node, "Specular", 'Non-Color')
+            pass
+        elif texture['channel'] == "opacity":
+            opacity_tex = create_and_connect_texture(texture['map'], material, shader_node, "Alpha", 'Non-Color',
+                                                     location=[-350, 0])
+
+
 def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
     with open(json_path) as reader:
         data = json.load(reader)
@@ -120,6 +145,7 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
         # RECUPERATION DU 'material_name'
         material_name = shader['material_name'].replace('shd_', 'MAT_')
         material = bpy.data.materials.new("%s%s%s" % (material_prefix, material_name, material_suffix))
+        print("CREATE %s:" % material.name)
         material.use_fake_user = True
         output, shader_nodes = shading.find_material_output_node(material)
         shader_node = shader_nodes[0]
@@ -138,25 +164,25 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
                 obj.active_material = material
 
         # VERIFICATION DE LA PRESENCE DE LA DIFFUSE COLOR DANS LE SHADER
-        for texture in shader['data'].get('textures', []):
-            # Traitement pour les differents types de channel a pluger dans le shader
-            if texture['channel'] == "diffuseColor":
-                # RECUPERATION DU LINK DE LA MAP DIFFUSECOLOR
-                diffuse_tex = create_and_connect_texture(texture['map'], material,
-                                                         shader_node, "Base Color", location=[-400, 200])
-            elif texture['channel'] == "shadingNormal":
-                normal_tex = create_and_connect_normal_texture(texture['map'], material, shader_node,
-                                                               location=[-400, -200])
-            elif texture['channel'] == "ambientColor":
-                # TODO:
-                pass
-            elif texture['channel'] == "specularColor":
-                # NOTE: do not use spec
-                # spec_tex = create_and_connect_texture(texture['map'], material, shader_node, "Specular", 'Non-Color')
-                pass
-            elif texture['channel'] == "opacity":
-                opacity_tex = create_and_connect_texture(texture['map'], material, shader_node, "Alpha", 'Non-Color',
-                                                         location=[-350, 0])
+        textures = shader['data'].get('textures')
+        if textures is None:
+            sub_shaders = shader['data'].values()
+            material.node_tree.nodes.remove(shader_node)
+            i = 0
+            for sub_shader in sub_shaders:
+                if not isinstance(sub_shader, dict):
+                    continue
+                textures = sub_shader.get('textures')
+                if textures:
+                    shader_node = material.node_tree.nodes.new("ShaderNodeBsdfPrincipled")
+                    shader_node.location = [0, 600*i]
+                    create_textures(material, shader_node, textures)
+                    i += 1
+            if shader_node:
+                shading.connect_material_nodes(material, shader_node, "BSDF", output, "Surface")
+        else:
+            create_textures(material, shader_node, textures)
+
 
         # RECUPERATION DES ATTRIBUTS DU SHADER --> Roughness
         attributes = shader['data'].get('attributes')

@@ -15,7 +15,7 @@ from . import BlenderWork
 class EngineValue(muster_submit.SettingValue):
 
     def get_default_value(self):
-        return self.root().project().settings.rendering.engine.get()
+        return self.root().project().settings.rendering.blender_farm.engine.get()
 
 
 class FormatValue(muster_submit.SettingValue):

@@ -69,7 +69,7 @@ class LookdevTask(AssetProductTask):
         lookdev_set.namespace.set("Lookdev Set")
         if not len(self.works.mapped_names()):
             work = self.works.add('', BlenderLookdevWork)
-            work.main_source.set(lookdev_set)
+            # work.main_source.set(lookdev_set)
 
     def available_work_types(self):
         return [BlenderLookdevWork]
