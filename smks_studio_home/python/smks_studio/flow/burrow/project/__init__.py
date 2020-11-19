@@ -21,6 +21,7 @@ from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.video import ConversionPresets
+from smks_studio.flow.common.file.substance import SubstanceProject
 
 from .shot import Shots
 from .asset import Assets
@@ -115,6 +116,8 @@ class CommonResources(SmksObject, FolderMixin):
 
     with flow.group("Lookdev"):
         lookdev_render_set = flow.Child(BlenderScene)
+    with flow.group("Lookdev"):
+        surfacing_base_file = flow.Child(SubstanceProject)
     library = flow.Child(Library)
 
     def path_basename(self):

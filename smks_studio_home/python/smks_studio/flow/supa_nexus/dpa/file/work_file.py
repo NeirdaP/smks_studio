@@ -111,6 +111,9 @@ class InitWorkJob(LocalJob):
 
     _work = flow.Parent(2)
 
+    do_publish = flow.Param(False)
+    do_validate = flow.Param(False)
+
     def run_job(self, worker):
         self._work.build_work(self, worker)
 
