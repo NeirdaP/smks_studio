@@ -1,9 +1,8 @@
 """
 The Asset Module list all steps for asset creation
 """
-
-
 import os
+import logging
 
 import kabaret.flow as flow
 
@@ -34,11 +33,11 @@ class RemoveAssetAction(SmksAction):
     ICON = 'delete'
 
     SHOW_IN_PARENT_INLINE = False # to avoid it on the "Go back to Asset" buttons...
-    
+
     _asset = flow.Parent()
-    
+
     password = flow.Param().ui(editor='password')
-    
+
     def get_buttons(self):
         self.message.set('')
         self.password.set('')
@@ -46,14 +45,14 @@ class RemoveAssetAction(SmksAction):
 
     def needs_dialog(self):
         return True
-    
+
     def run(self, button):
         if button != 'Remove this Asset':
             return
         if self.password.get() != 'FUCKIT':
             self.message.set('Sorry, wrong password.')
             return
-        
+
         self.message.set('Removing Asset.')
         asset_name = self._asset.name()
         bank = self._asset.bank
@@ -62,7 +61,7 @@ class RemoveAssetAction(SmksAction):
 
 
 class AssetSourcesFolder(Browser):
-    
+
     asset = flow.Parent()
 
     def get_root_path(self):
@@ -383,11 +382,11 @@ class Asset(SmksObject, FolderMixin):
     """
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
-    
+
     ICON = 'asset'
-    
+
     bank = flow.Parent(2)
-    
+
     thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
     usable = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')
@@ -405,22 +404,22 @@ class Asset(SmksObject, FolderMixin):
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
-    
+
     asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
             self.thumbnail.set(self._get_thumbnail_path())
             return
-        
+
         return super(Asset, self).compute_child_value(child_value)
-    
+
     def _get_thumbnail_path(self):
         return os.path.join(self.path(), 'thumbnails', self.name()+'_thumbnail.png')
-    
+
     def asset_type_name(self):
         return self.__class__.__name__.upper()
-    
+
     def path_dirname(self):
         dirname = super(Asset, self).path_dirname()
         return os.path.join(dirname, self.asset_type_name()+'S')
@@ -514,7 +513,10 @@ class _CrossProjectAssetRef_(Asset.ref_type()):
             source_oid = self.get_source_oid()
             if source_oid is None:
                 return None
-            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+            try:
+                self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+            except (AttributeError, KeyError) as e:
+                logging.getLogger("kabaret.smks_studio").debug("Error when getting %s: %s" % (source_oid, e))
         return self.source_object
 
 
@@ -558,10 +560,10 @@ class AssetConfig(SmksObject):
 
     def get_static_bksn_set_name(self):
         return None
-    
+
     def get_hair_set_name(self):
         return self.hair_set_name.get()
-    
+
     def get_render_camera_name(self):
         return None
 
@@ -581,7 +583,7 @@ class BakableAssetConfig(AssetConfig):
             self._update_bksn_static_set_name()
         else:
             return super(BakableAssetConfig, self).compute_child_value(child_value)
-    
+
     def _update_bksn_set_name(self):
         self.bksn_set_name.set(
             '%s_BKSN' % (self.asset.name(),)
@@ -610,17 +612,17 @@ class SetAssetConfig(BakableAssetConfig):
 
 
 class Char(Asset):
-    
+
     asset_config = flow.Child(CharAssetConfig)
 
 
 class Prop(Asset):
-    
+
     asset_config = flow.Child(BakableAssetConfig)
 
 
 class Set(Asset):
-    
+
     asset_config = flow.Child(SetAssetConfig)
 
 
@@ -631,14 +633,14 @@ class NoHairAssetConfig(AssetConfig):
 
 
 class LightSet(Asset):
-    
+
     asset_config = flow.Child(NoHairAssetConfig)
-        
+
 
 class ResetRenderCamName(flow.Action):
-    
+
     SHOW_IN_PARENT_INLINE = False
-    
+
     HELP = '''
 This will reset the render cam name.
 This name must match the name of the camera inside the maya scene (with the namespace!!!).
@@ -649,7 +651,7 @@ You can use some special tokens:
     
 '''
     _cam = flow.Parent()
-    
+
     def get_buttons(self):
         self.message.set(self.HELP.strip())
         return ['Reset']
