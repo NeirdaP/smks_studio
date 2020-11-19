@@ -58,7 +58,7 @@ class TexturesFolderProduct(FolderProduct):
 
     def on_validate(self, file):
         super(TexturesFolderProduct, self).on_validate(file)
-        if os.path.join(self.folder.get_direct_read_path(), self.HIGH_DIR):
+        if os.path.isdir(os.path.join(self.folder.get_direct_read_path(), self.HIGH_DIR)):
             self.generate_multi_resolutions()
         self.files_list.set(dict())
         for root, folders, files in os.walk(self.path()):
