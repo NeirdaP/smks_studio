@@ -900,7 +900,6 @@ class ValidateLastVersionAction(VersioningAction):
             return [self.CANCEL, self.OK, self.PUBLISH]
         return buttons
 
-
     def run(self, button):
         if button == self.CANCEL:
             return
