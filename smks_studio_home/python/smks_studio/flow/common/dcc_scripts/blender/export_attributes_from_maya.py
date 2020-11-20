@@ -31,7 +31,7 @@ def get_asset_visibility(asset):
 def list_asset_attr_to_save(asset, attributeList=None):
 
     if attributeList is None:
-        attributeList = [('{0}.visibility'.format(asset))]
+        attributeList = ['visibility']
         if cmds.listAttr(asset, userDefined=True):
             attributeList += cmds.listAttr(asset, userDefined=True)
 
@@ -48,80 +48,51 @@ def get_all_keyframes_from_attribute(asset, attrib):
     :return: list of all keyframe on the given attribute
     :rtype: list
     """
+    keyframeListValues = {}
     keyframeList = cmds.keyframe(asset, attribute=attrib, query=True)
+
     if not keyframeList:
-        keyframeList = [1]
+        keyframeListValues['1'] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
 
-    return keyframeList
+    else:
+        for key in keyframeList:
+
+            keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
+            cmds.currentTime(key)
+
+    return keyframeListValues
 
 
-'''
-def list_extra_attr_from_asset(meshList, jsonPath, rigAdd=True, writeVisibility=True):
-    """
-    We list all extra attributes from the input list and parse into a json file
-    :param meshList: list of every object we need to write the attributes
-    :type meshList: list
-    :param jsonPath: path we will write the .json at
-    :type jsonPath: string
-    :param rigAdd: if we want to export the attributes of the c_rigAdd ctl. defaults to True
-    :type rigAdd: bool
-    :param writeVisibility: if we want to export the visibility attributes for meshList objects. defaults to True
-    :type writeVisibility: bool
-    """
+def get_json_file(jsonPath):
     if not os.path.exists(jsonPath):
         data = {}
         write_json(data, jsonPath)
 
-    # Could be upgraded. The c_rigAdd and the objects from meshList are treated separately, c_rigAdd causing a breaking
-    # error in the meshList loop due to some extra attributes values.
-    if rigAdd:
+    else:
         with open(jsonPath) as f:
             data = json.load(f)
-            ass = get_rig_add_in_scene()
-            for attrib in cmds.listAttr(ass, userDefined=True):
-                frameList = get_all_keyframes_from_attribute(ass, attrib)
-                attribLongName = '{0}.{1}'.format(ass, attrib)
 
-                for frame in frameList:
-                    dataUpdate = {
-                        ass: [
-                            {
-                                'frame': frame,
-                                'attribute': attribLongName,
-                                'attribute_value': cmds.getAttr(attribLongName),
-                            }
-                        ]
-                    }
-                    cmds.currentTime(frame)
-                    data.update(dataUpdate)
+    return data
 
-                write_json(data, jsonPath)
 
-    if writeVisibility:
-        with open(jsonPath) as f:
-            data = json.load(f)
-            for ass in meshList:
-                for attrib in cmds.listAttr(ass):
-                    data.update(dataUpdate)
-                    if attrib != 'visibility':
-                        continue
-                    frameList = get_all_keyframes_from_attribute(ass, attrib)
-                    attribLongName = '{0}.{1}'.format(ass, attrib)
-                    for frame in frameList:
-                        cmds.currentTime(frame)
-                        dataUpdate = {
-                            ass: [
-                                {
-                                    'attribute': attribLongName,
-                                    'attribute_value': cmds.getAttr(attribLongName),
-                                    'frame': frame
-                                }
-                            ]
-                        }
+def parse_attributes_for_json(asset, attribut, keyframeListValues, jsonPath):
 
-                        write_json(data, jsonPath)
-'''
-def
+    data = get_json_file(jsonPath)
+
+    if asset not in data:
+        dataUpdate = {asset: [{attribut: keyframeListValues}]}
+        data.update(dataUpdate)
+
+    """
+    else:
+        print 'data[asset] : ', data[asset]
+        data[asset] = data[asset].append({attribut: keyframeListValues})
+        dataUpdate = {asset: data[asset]}
+        data.update(dataUpdate)
+    """
+    write_json(data, jsonPath)
+
+    return data
 
 
 def write_json(data, path):
@@ -132,8 +103,8 @@ def write_json(data, path):
     :param path: the path we want to write the json at
     :type path: string
     """
-    with open(path, 'w') as outfile:
-        json.dump(data, outfile, indent=4)
+    with open(path, 'w+') as outfile:
+        json.dump(data, outfile, indent=4, sort_keys=True)
 
 
 def execute_in_maya(meshList, jsonPath):
@@ -144,7 +115,15 @@ def execute_in_maya(meshList, jsonPath):
     :param jsonPath: the path we want to write the json at
     :type jsonPath: string
     """
-    list_extra_attr_from_asset(meshList, jsonPath)
+    for asset in meshList:
+        attributes = list_asset_attr_to_save(asset)
+        for attrib in attributes:
+            keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
+
+            data = get_json_file(jsonPath)
+            data = parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
+
+    write_json(data, jsonPath)
 
 
 if __name__ == '__main__':
