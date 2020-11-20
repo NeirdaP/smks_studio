@@ -275,7 +275,7 @@ class BlenderLookdevWork(BlenderWork):
     _context = flow.Child(LookdevContext)
     muster = flow.Child(LookdevMusterGroup)
 
-    with flow.group("Actions"):
+    with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitBlenderRenderMirror)
 
     def get_context_node(self):

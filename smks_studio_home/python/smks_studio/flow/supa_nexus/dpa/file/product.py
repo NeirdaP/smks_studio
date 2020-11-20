@@ -140,13 +140,6 @@ class ValidateLastVersionMirror(ActionMirror):
         super(ValidateLastVersionMirror, self).__init__(parent, name)
         self._mirrored = self._product.file.validate_last_version
 
-    def run(self, button):
-        if button != self._mirrored.CANCEL:
-            if self._product.file.can_publish()[0]:
-                self._product.file.do_publish("Publish n Validate", True)
-            else:
-                super(ValidateLastVersionMirror, self).run(button)
-
 
 class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     FAMILY = 'Product'

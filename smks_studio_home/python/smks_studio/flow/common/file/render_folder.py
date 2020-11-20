@@ -78,6 +78,11 @@ class RenderLayerPlayer(PDPlayer):
         path = self._render_layer.path()
         if len(os.listdir(path)) > 1:
             return path
+        vs_system = self.root().project().versioning_system()
+        rev_name = vs_system.get_head_revision(self._render_layer)
+        head_path = vs_system.get_revision_path(self._render_layer, rev_name)
+        if os.path.isdir(head_path) and os.listdir(head_path):
+            return head_path
         return self._render_layer.get_direct_read_path()
 
 

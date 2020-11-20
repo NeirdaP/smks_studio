@@ -399,20 +399,6 @@ class SmksMapField(MapField):
             else:
                 self._build_timer.start(5)
 
-    def ensure_children_built(self):
-        if not self._children_built:
-            if self._build_timer.isActive():
-                self._build_timer.stop()
-            self._clear_preload_child()
-            self._children_builder = self.build_children()
-            if self._children_builder:
-                try:
-                    next(self._children_builder)
-                except StopIteration:
-                    pass
-                else:
-                    self._build_timer.start(15)
-
     def apply_filter(self, filter):
         if self._map_tree:
             self._map_tree.apply_filter(filter)
@@ -466,17 +452,23 @@ class SmksMapField(MapField):
         self.addChild(SmksSpaceField(self, 15))
         if self._filter_edit:
             self._filter_edit.show()
-        for _ in self.update_content():
-            yield
-        self._children_built = True
+        self.update_content()
 
     def update_content(self):
         if self._map_tree:
             self._map_tree.clear()
 
             self._map_tree.set_columns(self.session.cmds.Flow.get_mapped_columns(self.oid))
-            for item in self._map_tree.set_items(self.session.cmds.Flow.get_mapped_rows(self.oid)):
-                yield
+            if self._build_timer.isActive():
+                self._build_timer.stop()
+            self._children_builder = self._map_tree.set_items(self.session.cmds.Flow.get_mapped_rows(self.oid))
+            if self._children_builder:
+                try:
+                    next(self._children_builder)
+                except StopIteration:
+                    pass
+                else:
+                    self._build_timer.start(15)
         self._summary.load_summary(self.oid)
 
     def _on_mapped_context_menu(self, point):
