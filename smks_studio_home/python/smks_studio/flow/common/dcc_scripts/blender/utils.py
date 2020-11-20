@@ -235,7 +235,16 @@ def load_external_scene_markers(blender_path, destination_scene=None):
     for scene in data_dst.scenes:
         for marker in scene.timeline_markers:
             new_marker = destination_scene.timeline_markers.new(marker.name, frame=marker.frame)
-            print(new_marker, new_marker.name, new_marker.frame, new_marker.camera)
+            if not marker.camera:
+                for camera in bpy.data.cameras:
+                    if new_marker.name in camera:
+                        new_marker.camera = camera
+                        break
+            else:
+                try:
+                    new_marker.camera = bpy.data.objects[marker.camera.name]
+                except KeyError as e:
+                    print(e)
 
 
 def import_alembic(alembic_path, namespace=""):
