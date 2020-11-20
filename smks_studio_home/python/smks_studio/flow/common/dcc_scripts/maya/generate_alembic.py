@@ -83,17 +83,27 @@ def delete_history(asset):
 
 
 def reset_transforms(asset):
-    cmds.makeIdentity(
-        asset,
-        apply=True,
-        translate=True,
-        rotate=True,
-        scale=True
-    )
+    """
+    Freeze transforms and force pivots to 0.
+    For some reasons it works with the mel FreezeTransformations; but not with the python makeIdentity
+    :param asset: asset name
+    :type asset: string
+    """
+    # cmds.makeIdentity(
+    #     asset,
+    #     apply=True,
+    #     translate=True,
+    #     rotate=True,
+    #     scale=True,
+    #     normal=True,
+    #     preserveNormals=True
+    # )
+    mel.eval("FreezeTransformations;")
+
     cmds.xform(asset, pivots=[0, 0, 0], worldSpace=True)
 
 
-def clean_asset_from_list(assetList):
+def unlock_assets_from_list(assetList):
     """
     CLeaning process on every asset from the input list.
     (the input as to be a list)
@@ -104,13 +114,11 @@ def clean_asset_from_list(assetList):
     """
     for asset in assetList:
         utils.unlock_transforms(asset)
-        try:
-            reset_transforms(asset)
-        except:
-            for att in ['translate', 'rotate', 'scale']:
-                for axe in ['X', 'Y', 'Z']:
-                    cmds.evalDeferred("cmds.delete('{0}.{1}{2}', inputConnectionsAndNodes=True)".format(asset, att, axe))
-            reset_transforms(asset)
+        for att in cmds.listAttr(asset):
+            try:
+                cmds.delete('{0}.{1}'.format(asset, att), inputConnectionsAndNodes=True)
+            except ValueError:
+                continue
 
 
 def list_all_msh():
@@ -129,26 +137,18 @@ def list_all_msh():
             if '_shape' in rel:
                 continue
 
-            if not rel in assetList:
+            if rel not in assetList:
                 assetList.append(rel)
 
     return assetList
 
 
-def move_geo(geos, parentGroup, freeze_transforms=True):
+def move_geo(geos, parentGroup):
     """
     move all geo from listAllMsh() into the input parentGroup
     """
     for asset in geos:
-        asset = cmds.parent(asset, parentGroup)
-        if freeze_transforms:
-            cmds.makeIdentity(
-                asset,
-                apply=True,
-                translate=True,
-                rotate=True,
-                scale=True
-            )
+        cmds.parent(asset, parentGroup)
 
 
 def get_frame_range_from_playback_options():
@@ -196,6 +196,16 @@ def export_alembic_to_path(path, assetGroup, animated=False):
     mel.eval(command)
 
 
+def get_group_children(groupName='GEO', allDescendents=True):
+    if allDescendents is True:
+        geoChildrenList = cmds.listRelatives(groupName, allDescendents=True, type='transform')
+
+    else:
+        geoChildrenList = cmds.listRelatives(groupName, children=True, type='transform')
+
+    return geoChildrenList
+
+
 def generateAlembic(asset_name, objects, path):
     """
     call this function with the alembic full path (directory + file_name) arg to execute the tool.
@@ -209,11 +219,16 @@ def generateAlembic(asset_name, objects, path):
     if not meshList:  # if empty:
         meshList = list_all_msh()
 
-    clean_asset_from_list(meshList)
+    unlock_assets_from_list(get_group_children())
 
     assetGroup = create_asset_group(asset_name)
-    #worldGroup = create_new_hierarchy(assetGroup)
+    # unlock_assets_from_list(meshList)
     move_geo(meshList, assetGroup)
+
+    for mesh in get_group_children(assetGroup, allDescendents=False):
+        utils.unlock_transforms(mesh)
+        reset_transforms(mesh)
+
     export_alembic_to_path(path, assetGroup)
 
 
