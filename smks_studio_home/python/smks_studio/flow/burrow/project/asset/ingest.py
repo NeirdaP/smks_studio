@@ -46,9 +46,6 @@ class IngestAction(SmksAction):
         if button is self.CANCEL:
             return
         folder = self.source_folder.get()
-        if not os.path.isdir(folder):
-            self.set_error_message("%s is not a valid folder" % self.source_folder.get())
-            return self.get_result(close=False)
         self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder, False])
         self._ingest_process.start()
 
@@ -352,6 +349,17 @@ class IngestTask(AssetProductTask):
                 source_folder = self._assets.ingest.get_ingest_folder_for_asset(self._asset)
         else:
             self.source_folder.set(source_folder)
+
+        if not os.path.isdir(source_folder):
+            if asset_prod_id:
+                prod_tracker.post_task_comment(
+                    prod_id,
+                    " <span style=\"color:#ef5566\">Cannot find source folder %s</span>"
+                    % source_folder.replace('/', '\\'),
+                    "Supervisor review",
+                )
+            logger.warning("%s is not a valid folder" % source_folder)
+            return
 
         found_files = dict()
         textures_product = None
