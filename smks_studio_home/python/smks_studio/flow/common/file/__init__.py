@@ -62,6 +62,23 @@ def file_modification_date(path):
         return stat.st_mtime
 
 
+def file_modifier(path):
+    """
+    http://stackoverflow.com/a/39501288/1709587
+    """
+
+    import os
+    import platform
+
+    if not os.path.exists(path):
+        return 0
+    if platform.system() == 'Windows':
+        return os.path.get(path)
+    else:
+        stat = os.stat(path)
+        return stat.st_mtime
+
+
 def copy_file(source, destination_folder, destination_name='',
               if_exists_behavior=REPLACE_IF_EXISTS, logger=None):
     import shutil
