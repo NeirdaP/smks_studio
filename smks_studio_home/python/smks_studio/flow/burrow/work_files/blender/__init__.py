@@ -221,7 +221,6 @@ class BlenderWork(Work):
 
         work_path = self.file.working_path()
         main_source = self.main_source.get()
-        default_collection = blender_utils.create_collection(self.default_collection_name())
         source_path = ''
         if main_source:
             source_path = main_source.file_path()
@@ -230,12 +229,13 @@ class BlenderWork(Work):
 
         if not is_update or not os.path.isfile(work_path):
             blender_utils.remove_all()
-            self._init_blender_settings()
             if os.path.isfile(source_path) and source_path.endswith('.blend'):
                 bpy.ops.wm.open_mainfile(filepath=source_path)
+            self._init_blender_settings()
         else:
             bpy.ops.wm.open_mainfile(filepath=work_path)
 
+        default_collection = blender_utils.create_collection(self.default_collection_name())
         for input in self._task.inputs.mapped_items():
             blender_utils.set_active_collection(default_collection.name)
             self._ingest_input(worker, source_path, input, is_update)
