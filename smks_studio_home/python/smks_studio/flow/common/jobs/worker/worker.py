@@ -186,6 +186,79 @@ class WorkerSession(KabaretSession):
             self.job.on_error(message)
 
 
+class FakeWorker(object):
+
+    def __init__(self):
+        super(FakeWorker, self).__init__()
+        self.debug_mode = True
+        self._orig_stdout = None
+        self._stdout = None
+        self._orig_stderr = None
+        self._stderr = None
+        self._log_filename = None
+        self._log_fh = None
+
+        self.logger = logging.getLogger("kabaret.smks_studio.worker")
+
+    def cancel(self):
+        pass
+
+    def execute_job(self):
+        print("This is fake worker, it does not execute any job")
+
+    def set_log_filename(self, filename):
+        import sys
+        if self._log_fh is not None:
+            if self._log_filename == filename:
+                return
+            self.close_log()
+
+        dir = os.path.dirname(filename)
+        if not os.path.exists(dir):
+            os.makedirs(dir)
+
+        self._log_filename = filename
+        self._log_fh = open(self._log_filename, 'w')
+
+        self._orig_stdout = sys.stdout
+        self._stdout = WriteTee(self._log_fh, self._orig_stdout)
+        sys.stdout = self._stdout
+
+        self._orig_stderr = sys.stderr
+        self._stderr = WriteTee(self._log_fh, self._orig_stderr, 'ERROR: ')
+        sys.stderr = self._stderr
+
+        handler = logging.StreamHandler(self._log_fh)
+        handler.setLevel(logging.INFO)
+        self.logger.addHandler(handler)
+        sys.stdout.write("Start LOGGING\n")
+        self.message("Start LOGGING %r\n" % self._log_filename)
+
+    def close_log(self):
+        import sys
+
+        if not self._log_fh:
+            return
+        self.logger.debug("End LOGGING %r\n" % self._log_filename)
+        sys.stdout.write("End LOGGING\n")
+        sys.stdout = self._orig_stdout
+        self._log_fh.close()
+        self._log_fh = None
+        self._stdout = None
+
+    def message(self, message):
+        self.logger.info('MESSAGE: %s', message)
+
+    def warning(self, message):
+        self.logger.warning('WARNING: %s', message)
+
+    def set_progress(self, step, nb_step, message):
+        self.logger.info('PROGRESS: %s/%s %s' % (step, nb_step, message))
+
+    def log_error(self, message, *args, **kwargs):
+        self.logger.error('ERROR:', message)
+
+
 def execute_job(job_oid, name='OrganWorker'):
     return_code = 0
     logger = logging.getLogger('kabaret.worker')

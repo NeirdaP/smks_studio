@@ -215,6 +215,37 @@ class CopyWritePath(SmksAction):
         QtWidgets.QApplication.clipboard().setText(self._product.file.working_path())
 
 
+class UpdateWorkAction(SmksAction):
+
+    ICON = 'update'
+
+    _work = flow.Parent()
+
+    publish = flow.BoolParam(True)
+    validate = flow.BoolParam(False)
+
+    DEFAULT_MESSAGE = 'Update inputs:'
+    OK = 'Update'
+
+    def allow_context(self, context):
+        if not self._work.update_is_available():
+            return False
+        if not super(UpdateWorkAction, self).allow_context(context):
+            return False
+        path = self._work.file.path()
+        return os.path.isfile(path)
+
+    def get_buttons(self):
+        path = self._work.file.path()
+        self.message.set("Update inputs in Work file %r" % path)
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._work.update(do_publish=self.publish.get(), do_validate=self.validate.get())
+
+
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     ICON = 'work'
@@ -235,6 +266,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         file = flow.Child(File).injectable(True).ui(expanded=True)
 
     with flow.group("More Actions"):
+        update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
         reset_main_source = flow.Child(ResetMainSourceAction)
         copy_write_path = flow.Child(CopyWritePath)
         remove = flow.Child(RemoveWorkAction)
@@ -290,6 +322,12 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
             pass
 
     def run_build_work_job(self, **kwargs):
+        """
+        Run a building job
+        :param kwargs: values which configure the job flow.Parameters. The job type should have "do_publish" and
+        "do_validate" parameters
+        :return: the creating job, you can use job.wait() to wait for the job process ending
+        """
         job = self.build_work_jobs.create_job(force=kwargs.get("force", False))
         self.configure_work_job(job, **kwargs)
         job.submit()
@@ -299,6 +337,19 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     def initialize(self, **kwargs):
         return self.run_build_work_job(**kwargs)
+
+    def update_is_available(self):
+        """
+        :return: True if update() function can be called
+        """
+        return False
+
+    def update(self, **kwargs):
+        """
+        Override this function to update inputs without removing current works
+        By default, this function call the build job (run_build_work_job) with the "update" parameter to True
+        """
+        return self.run_build_work_job(update=True, **kwargs)
 
     def update_from_source(self, source):
         if not os.path.exists(self.file.path()):
