@@ -1691,6 +1691,17 @@ def tempory_context():
         except RuntimeError:  # There are no more commands to undo.
             pass
 
+@contextlib.contextmanager
+def undo_context():
+    cmds.undoInfo(openChunk=True)
+    try:
+        yield
+    except Exception:
+        import traceback
+        traceback.print_exc()
+    finally:
+        cmds.undoInfo(closeChunk=True)
+
 
 @contextlib.contextmanager
 def solo_renderable(name, type):
