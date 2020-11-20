@@ -21,6 +21,7 @@ from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.video import ConversionPresets
+from smks_studio.flow.common.file.substance import SubstanceProject
 
 from .shot import Shots
 from .asset import Assets
@@ -115,6 +116,8 @@ class CommonResources(SmksObject, FolderMixin):
 
     with flow.group("Lookdev"):
         lookdev_render_set = flow.Child(BlenderScene)
+    with flow.group("Lookdev"):
+        surfacing_base_file = flow.Child(SubstanceProject)
     library = flow.Child(Library)
 
     def path_basename(self):
@@ -156,34 +159,43 @@ class GlobalSettings(SmksObject):
         self.simulation_preroll.set(settings.simulation_preroll.get())
 
 
+class BlenderRenderingSettings(SmksObject):
+    engine = flow.Param(BlenderEngineValue.default_value(), BlenderEngineValue)
+    samples = flow.Param(1024)
+    tiles_size = flow.Param(32)
+    adaptive_threshold = flow.Param(0.0001)
+    device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
+
+
 class RenderingSettings(SmksObject):
     ICON = 'settings'
 
     format = flow.Param('png', ImageExtensionValue)
 
-    with flow.group("Blender"):
-        engine = flow.Param(BlenderEngineValue.default_value(), BlenderEngineValue)
-        samples = flow.Param(1024)
-        tiles_size = flow.Param(32)
-        adaptive_threshold = flow.Param(0.0001)
-        device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
+    blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
+    blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
 
     def reset(self):
-        self.extension.set('png')
+        self.format.set('png')
 
     def as_dict(self):
+        from smks_studio.flow.common.action.environment import Environment
+        if os.getenv(Environment.SMKS_RENDER_ENV):
+            blender_settings = self.blender_farm
+        else:
+            blender_settings = self.blender_local
         ret = dict(
-            render_engine=self.engine.get(),
+            render_engine=blender_settings.engine.get(),
             render_format=self.format.get(),
-            render_samples=self.samples.get(),
-            render_tiles_size=self.tiles_size.get(),
-            render_adaptive_threshold=self.adaptive_threshold.get(),
-            render_device=self.device.get(),
+            render_samples=blender_settings.samples.get(),
+            render_tiles_size=blender_settings.tiles_size.get(),
+            render_adaptive_threshold=blender_settings.adaptive_threshold.get(),
+            render_device=blender_settings.device.get(),
         )
         return ret
 
     def set_settings(self, lighting_render_settings):
-        self.extension.set(lighting_render_settings.extension.get())
+        self.format.set(lighting_render_settings.extension.get())
 
 
 class MayaSettings(SmksObject):
@@ -217,7 +229,7 @@ class BurrowImageSettings(ImageSettings):
 
 class Settings(BaseSettings):
 
-    image = flow.Child(ImageSettings)
+    image = flow.Child(BurrowImageSettings)
     maya = flow.Child(MayaSettings).ui(hidden=True)
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     rendering = flow.Child(RenderingSettings)

@@ -229,4 +229,4 @@ class RenderProduct(FolderProduct):
 
     def on_validate(self, file):
         self.send_to_prod_tracker.run('')
-        super(RenderProduct, self).on_validate()
+        super(RenderProduct, self).on_validate(file)

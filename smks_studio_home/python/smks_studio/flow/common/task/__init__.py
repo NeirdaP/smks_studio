@@ -175,7 +175,7 @@ class OpenProdTracker(SmksAction):
         try:
             self.root().project().production_tracker_client().ICON
         except:
-            return False
+            return bool(self._task._prod_tracker_id.get())
         return super(OpenProdTracker, self).allow_context(context)
 
     def run(self, button):

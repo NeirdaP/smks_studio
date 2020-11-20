@@ -884,6 +884,7 @@ class ValidateLastVersionAction(VersioningAction):
     ICON = 'validate'
 
     OK = 'Validate'
+    PUBLISH = "Publish n Validate"
     DEFAULT_MESSAGE = 'Validate the last available version ?'
 
     def allow_context(self, context):
@@ -892,9 +893,20 @@ class ValidateLastVersionAction(VersioningAction):
         vs_system = self.get_versioning_system()
         return vs_system.is_versioned(self._file) and not vs_system.get_locker(self._file)[0]
 
+    def get_buttons(self):
+        buttons = super(ValidateLastVersionAction, self).get_buttons()
+        if self._file.can_publish()[0]:
+            self.message.set(self.DEFAULT_MESSAGE + "\nSome works can be published, want you publish it ?")
+            return [self.CANCEL, self.OK, self.PUBLISH]
+        return buttons
+
+
     def run(self, button):
         if button == self.CANCEL:
             return
+
+        if button == self.PUBLISH:
+            self._file.do_publish("Publish n Validate", True)
         vs_system = self.get_versioning_system()
         revision_name = vs_system.get_head_revision(self._file)
         try:

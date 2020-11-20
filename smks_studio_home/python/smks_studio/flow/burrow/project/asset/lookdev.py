@@ -45,7 +45,7 @@ class BlenderFBXforSubstance(BlenderProduct):
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
         job.set_progress(25, 100, "Export")
-        utils.select(utils.list_all_meshes())
+        utils.select(utils.list_all_meshes("*%s*:MODEL*" % self._asset.name()))
         bpy.ops.export_scene.fbx(filepath=self.file.working_path(), use_selection=True)
 
         job.set_progress(90, 100, "Publish")
@@ -69,7 +69,7 @@ class LookdevTask(AssetProductTask):
         lookdev_set.namespace.set("Lookdev Set")
         if not len(self.works.mapped_names()):
             work = self.works.add('', BlenderLookdevWork)
-            work.main_source.set(lookdev_set)
+            # work.main_source.set(lookdev_set)
 
     def available_work_types(self):
         return [BlenderLookdevWork]

@@ -107,9 +107,12 @@ class BlenderWork(Work):
             scene.cycles.use_animated_seed = True
             scene.cycles.use_denoising = True
             try:
-                scene.cycles.denoiser = 'OPENIMAGEDENOISE'
-            except:
-                pass
+                if scene.cycles.device == "CPU":
+                    scene.cycles.denoiser = 'OPENIMAGEDENOISE'
+                else:
+                    scene.cycles.denoiser = 'OPTIX'
+            except Exception as e:
+                print(e)
             scene.cycles.use_preview_denoising = True
 
         scene.render.use_placeholder = True

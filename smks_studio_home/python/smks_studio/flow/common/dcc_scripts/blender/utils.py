@@ -184,25 +184,36 @@ def add_image(file_path):
     texture.use_fake_user = True
 
 
+def get_collection_parent(collection, data=None):
+    if not data:
+        data = bpy.data
+    for parent in data.collections:
+        if collection.name in parent.children.keys():
+            return parent
+    return None
+
+
 def reference_blender_objects(blender_path, namespace='', destination_scene=None):
+    print("Import %s" % blender_path)
     with bpy.data.libraries.load(blender_path, link=True) as (data_src, data_dst):
-        data_dst.objects = data_src.objects
+        data_dst.collections = data_src.collections
 
     if not destination_scene:
         destination_scene = bpy.data.scenes[0]
-    if namespace:
-        collection = create_collection(namespace)
-    else:
-        collection = destination_scene.collection
-    print(collection, collection.name)
-    for obj in data_dst.objects:
-        collection.objects.link(obj)
-    set_active_collection(collection.name)
-    # collection.select_set(state=True)
-    try:
+
+    for col in data_dst.collections:
+        if get_collection_parent(col, data_dst):
+            continue
+        set_active_collection(col.name)
+
+        instance = bpy.data.objects.new(col.name, None)
+        instance.instance_type = "COLLECTION"
+        instance.instance_collection = col
+        destination_scene.collection.objects.link(instance)
+
+        set_object_as_current(instance)
         bpy.ops.object.make_override_library()
-    except RuntimeError as e:
-        logging.getLogger("kabaret.smks_studio.blender").warning("Cannot make override: %s" % e)
+
     return data_dst.objects
 
 
@@ -290,22 +301,25 @@ def link_obj_to_collection(objName, collectionName):
     collectionName.objects.link(objName)
 
 
-def list_all_meshes():
+def list_all_meshes(collection_pattern='*'):
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene
     """
+    import fnmatch
     meshList = []
 
-    for asset in bpy.context.scene.objects:
-        if asset.type == 'MESH':
-            if 'CAM_LOOKDEV_TURN' in str(asset):
-                continue
+    for collection in bpy.data.collections:
+        if not fnmatch.fnmatch(collection.name, collection_pattern):
+            continue
+        print("Get MESHES of:", collection.name)
+        for object in collection.objects:
+            if object.type == 'MESH':
+                if 'CAM_LOOKDEV_TURN' in str(object):
+                    continue
+                meshList.append(object)
 
-            meshList.append(asset)
-
-        if asset.name == 'WORLD':
-            meshList.append(asset)
-
+            if object.name == 'WORLD':
+                meshList.append(object)
     return meshList
 
 

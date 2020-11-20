@@ -111,6 +111,9 @@ class InitWorkJob(LocalJob):
 
     _work = flow.Parent(2)
 
+    do_publish = flow.Param(False)
+    do_validate = flow.Param(False)
+
     def run_job(self, worker):
         self._work.build_work(self, worker)
 
@@ -224,15 +227,16 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     _maya_context = flow.Child(MayaContext)
 
+    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
+    edit = flow.Child(EditFile)
+    publish = flow.Child(PublishAll)
+
     with flow.group("Files"):
         file = flow.Child(File).injectable(True).ui(expanded=True)
 
-    with flow.group("Actions"):
+    with flow.group("More Actions"):
         reset_main_source = flow.Child(ResetMainSourceAction)
-        initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
         copy_write_path = flow.Child(CopyWritePath)
-        edit = flow.Child(EditFile)
-        publish = flow.Child(PublishAll)
         remove = flow.Child(RemoveWorkAction)
 
     with flow.group("Pipe Stuff"):

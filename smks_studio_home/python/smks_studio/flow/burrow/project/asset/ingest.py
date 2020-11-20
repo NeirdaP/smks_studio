@@ -14,7 +14,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Products, FolderProduct
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
-from smks_studio.utils.file import is_image, is_video
+from smks_studio.utils.file import is_image, is_video, file_size
 
 from .asset_task import AssetProductTask
 from .lookdev import LookdevTask
@@ -46,9 +46,6 @@ class IngestAction(SmksAction):
         if button is self.CANCEL:
             return
         folder = self.source_folder.get()
-        if not os.path.isdir(folder):
-            self.set_error_message("%s is not a valid folder" % self.source_folder.get())
-            return self.get_result(close=False)
         self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder, False])
         self._ingest_process.start()
 
@@ -353,6 +350,17 @@ class IngestTask(AssetProductTask):
         else:
             self.source_folder.set(source_folder)
 
+        if not os.path.isdir(source_folder):
+            if asset_prod_id:
+                prod_tracker.post_task_comment(
+                    prod_id,
+                    " <span style=\"color:#ef5566\">Cannot find source folder %s</span>"
+                    % source_folder.replace('/', '\\'),
+                    "Supervisor review",
+                )
+            logger.warning("%s is not a valid folder" % source_folder)
+            return
+
         found_files = dict()
         textures_product = None
         setup_task = None
@@ -484,18 +492,19 @@ class IngestTask(AssetProductTask):
                 handled_files = []
                 for key, map in assignment_maps.items():
                     if ('/' in map or '\\' in map) and os.path.isfile(map):
-                        handled_files.append((key, map, True))
+                        if file_size(map) > 50:
+                            handled_files.append("%s = %s" % (key, map))
+                        else:
+                            handled_files.append("<span style=\"color:orange\">%s = %s</span>" %
+                                                 (key, map.replace('<', '').replace('>', '')))
                     else:
-                        handled_files.append((key, map, False))
+                        handled_files.append("<span style=\"color:#ef5566\">%s = %s</span>" %
+                                             (key, map.replace('<', '').replace('>', '')))
 
-                handled_files = sorted(handled_files, key=lambda x:x[2])
+                handled_files = sorted(handled_files, key=lambda x: x[2])
 
                 handled_list.append('\n\n * Assignment json dependencies:')
-                handled_files = "\n\t * " + "\n\t * ".join((
-                    "%s = %s" % (key, map) if exists
-                    else "<span style=\"color:#ef5566\">%s = %s</span>" % (key, map.replace('<', '').replace('>', ''))
-                    for key, map, exists in handled_files
-                ))
+                handled_files = "\n\t * " + "\n\t * ".join(handled_files)
                 handled_list.append(handled_files)
 
             errors = []

@@ -6,7 +6,7 @@ from six import string_types as basestring
 
 from qtpy import QtWidgets, QtGui, QtCore
 
-from kabaret.app.ui.gui.widgets.flow.map_field import MapField, MapFieldFilterLineEdit, MapFieldTree
+from kabaret.app.ui.gui.widgets.flow.map_field import MapField, MapFieldFilterLineEdit, MapFieldTree, MapFieldTreeItem
 from kabaret.app.ui.gui.widgets.flow.flow_field import FormField, ObjectSummary
 from kabaret.app.ui.gui.widgets import event_filters
 
@@ -87,8 +87,16 @@ class SmksMapFieldTree(MapFieldTree):
             else super(SmksMapFieldTree, self).sizeHint()
 
     def set_items(self, items):
-        self._items = set([oid for (oid, row) in items])
-        super(SmksMapFieldTree, self).set_items(items)
+        for oid, row in items:
+            self._items.add(oid)
+            yield MapFieldTreeItem(self, oid, row)
+
+        self.update_column_width()
+
+        if isinstance(self.sort_by, int):
+            self.sortItems(self.sort_by, self.sort_order)
+        elif isinstance(self.sort_by, str):
+            self.sortItems(self.column_id(self.sort_by), self.sort_order)
 
 
 class SmksMapInlineItem(QtWidgets.QPushButton):
@@ -281,6 +289,7 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
 
             self._main_layout.addWidget(button)
             self._items[oid] = button
+            yield button
 
         self._main_widget.setMinimumSize(len(self._items) * (button_size+2*self._main_layout.spacing()), button_size)
 
@@ -337,10 +346,17 @@ class SmksMapField(MapField):
         self._summary = None
         self._item_menu = None
         self._filter_edit = None
+        self._children_builder = None
+        self._build_timer = QtCore.QTimer()
+        self._build_timer.setSingleShot(True)
         super(SmksMapField, self).__init__(parent, session, oid, ui_config)
+        
+    def __del__(self):
+        self._children_builder = None
 
     def build(self):
         # self.setTextAlignment(0, QtCore.Qt.AlignCenter|QtCore.Qt.AlignRight)
+        self._build_timer.timeout.connect(self._build_children_step)
         self.setFlags(QtCore.Qt.ItemIsEnabled)
 
         tree = self.treeWidget()
@@ -373,6 +389,15 @@ class SmksMapField(MapField):
         self.setText(0, self._label)
         self.setItemWidget(1, top_w)
         self.show_may_have_children()
+
+    def _build_children_step(self):
+        if self._children_builder:
+            try:
+                next(self._children_builder)
+            except (StopIteration, RuntimeError):
+                self._children_builder = None
+            else:
+                self._build_timer.start(5)
 
     def apply_filter(self, filter):
         if self._map_tree:
@@ -428,6 +453,23 @@ class SmksMapField(MapField):
         if self._filter_edit:
             self._filter_edit.show()
         self.update_content()
+
+    def update_content(self):
+        if self._map_tree:
+            self._map_tree.clear()
+
+            self._map_tree.set_columns(self.session.cmds.Flow.get_mapped_columns(self.oid))
+            if self._build_timer.isActive():
+                self._build_timer.stop()
+            self._children_builder = self._map_tree.set_items(self.session.cmds.Flow.get_mapped_rows(self.oid))
+            if self._children_builder:
+                try:
+                    next(self._children_builder)
+                except StopIteration:
+                    pass
+                else:
+                    self._build_timer.start(15)
+        self._summary.load_summary(self.oid)
 
     def _on_mapped_context_menu(self, point):
         if self._map_tree:

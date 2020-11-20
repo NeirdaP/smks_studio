@@ -178,7 +178,10 @@ class CrossProjectRef(flow.values.Ref):
             source_oid = self.get_source_oid()
             if source_oid is None:
                 return None
-            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+            try:
+                self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+            except (AttributeError, KeyError) as e:
+                logging.getLogger("kabaret.smks_studio").debug("Error when getting %s: %s" % (source_oid, e))
         return self.source_object
 
 
@@ -754,7 +757,10 @@ class AssignedUser(User.ref_type()):
             source_oid = self.get_source_oid()
             if source_oid is None:
                 return None
-            self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+            try:
+                self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
+            except (AttributeError, KeyError) as e:
+                logging.getLogger("kabaret.smks_studio").debug("Error when getting %s: %s" % (source_oid, e))
         return self.source_object
 
     def assign(self, user):

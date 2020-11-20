@@ -40,6 +40,11 @@ class TexturesFolderProduct(FolderProduct):
     generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
     files_list = flow.HashParam().ui(hidden=True)
 
+    def get_direct_read_path(self, folder=HIGH_DIR):
+        if not folder:
+            return super(TexturesFolderProduct, self).get_direct_read_path()
+        return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(), folder)
+
     def add_texture(self, texture_basename, quality_dir=HIGH_DIR):
         originals_dir = os.path.join(self.file.path(), quality_dir)
         if not os.path.isdir(originals_dir):
@@ -53,7 +58,7 @@ class TexturesFolderProduct(FolderProduct):
 
     def on_validate(self, file):
         super(TexturesFolderProduct, self).on_validate(file)
-        if os.path.join(self.folder.get_direct_read_path(), self.HIGH_DIR):
+        if os.path.isdir(os.path.join(self.folder.get_direct_read_path(), self.HIGH_DIR)):
             self.generate_multi_resolutions()
         self.files_list.set(dict())
         for root, folders, files in os.walk(self.path()):
