@@ -89,9 +89,6 @@ def reset_transforms(asset):
     :param asset: asset name
     :type asset: string
     """
-    cmds.xform(asset, zeroTransformPivots=True)
-    cmds.xform(asset, zeroTransformPivots=True, worldSpace=True)
-
     cmds.makeIdentity(
         asset,
         apply=True,
@@ -101,6 +98,10 @@ def reset_transforms(asset):
         normal=True,
         preserveNormals=True
     )
+
+    cmds.xform(asset, zeroTransformPivots=True)
+    cmds.xform(asset, zeroTransformPivots=True, worldSpace=True)
+
     # cmds.select(asset, replace=True)
     # mel.eval("FreezeTransformations;")
 
@@ -215,11 +216,6 @@ def remove_rig():
         cmds.delete(asset)
 
 
-def import_alembic(path):
-    command = 'AbcImport -mode import "E:/system/profiles/boris/Desktop/test.abc";'
-    mel.eval(command)
-
-
 def generateAlembic(asset_name, objects, path):
     """
     call this function with the alembic full path (directory + file_name) arg to execute the tool.
@@ -227,15 +223,6 @@ def generateAlembic(asset_name, objects, path):
     """
     for mesh in get_group_children('ALL', allDescendents=True):
         if 'msh_specu' in str(mesh):
-            longMesh = cmds.ls(mesh, long=True)[0]
-            export_alembic_to_path(
-                r'E:\system\profiles\boris\Documents\maya\projects\default\cache\alembic\specu.abc',
-                longMesh,
-                animated=False
-            )
-            cmds.delete(longMesh)
-            import_alembic(r'E:/system/profiles/boris/Desktop/test.abc')
-
             delete_history(mesh)
             unlock_assets_from_list([mesh])
             reset_transforms(mesh)
