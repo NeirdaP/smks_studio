@@ -228,5 +228,5 @@ class RenderProduct(FolderProduct):
         return super(RenderProduct, self)._injection_provider(slot_name, default_type)
 
     def on_validate(self, file):
-        self.send_to_prod_tracker.run('')
         super(RenderProduct, self).on_validate(file)
+        self.send_to_prod_tracker.run('')

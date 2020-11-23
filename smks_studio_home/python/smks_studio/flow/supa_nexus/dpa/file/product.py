@@ -11,6 +11,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction, EditAction
 from smks_studio.flow.common.file.file import Versionable, File, Folder
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.jobs.local_job import LocalJob, RunJobAction, SingleRunningJobs
 
@@ -303,8 +304,12 @@ class FolderProduct(BaseProduct):
 
     def _injection_provider(self, slot_name, default_type):
         if default_type == Versionable:
-            return Folder
+            return ReviewableFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
+
+    def on_validate(self, file):
+        self.folder.update_products_list()
+        super(FolderProduct, self).on_validate(file)
 
 
 class AddProductAction(SmksAction):

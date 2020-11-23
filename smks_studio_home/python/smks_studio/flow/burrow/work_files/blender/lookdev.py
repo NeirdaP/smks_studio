@@ -82,13 +82,31 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
             raise error
 
 
+class LastFrameValue(muster_submit.MontageValue):
+    _work = flow.Parent(3)
+
+    def get_montage(self):
+        return None
+
+    def get_montage_value(self, montage):
+        from smks_studio.flow.burrow.project.asset import CharTask
+        if isinstance(self._work._asset, CharTask):
+            return 125
+        return 100
+
+
 class SequenceSettingsGroup(muster_submit.SettingsGroup):
 
     ICON = 'sequence'
 
-    first = flow.Param(0, muster_submit.FirstFrameValue)
-    last = flow.Param(100, muster_submit.LastFrameValue)
+    first = flow.Param(1, muster_submit.FirstFrameValue)
+    last = flow.Param(None, LastFrameValue)
     step = flow.Param(1, muster_submit.StepFrameValue)
+
+    def __init__(self, parent, name):
+        super(SequenceSettingsGroup, self).__init__(parent, name)
+        if not self.last.get():
+            self.last.set(self.last.get_default_value())
 
     def parameters(self):
         return dict([
