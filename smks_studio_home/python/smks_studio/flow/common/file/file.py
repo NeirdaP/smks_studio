@@ -1050,6 +1050,8 @@ class File(Versionable, FileMixin):
 
     ICON = 'file'
 
+    IS_TEXT_FILE = False
+
     filename = flow.Computed()
     _basename = flow.Param("")
     _overridden_path = flow.Param("")
@@ -1155,7 +1157,7 @@ class File(Versionable, FileMixin):
         import sys
         import logging
         path = self.original_path()
-        if not os.path.isfile(path):
+        if not os.path.isfile(path) or not self.IS_TEXT_FILE:
             return []
 
         dependencies = dict()
@@ -1409,6 +1411,9 @@ class File(Versionable, FileMixin):
         """
         from . import targeted_search_n_replace
         import codecs
+
+        if not self.IS_TEXT_FILE:
+            return
 
         result = []
         path = self.working_path()

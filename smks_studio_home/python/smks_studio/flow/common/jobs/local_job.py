@@ -460,7 +460,8 @@ class OrganLocalJob(LocalJob):
                                                             subprocess.list2cmdline(command_args))
         env_dict = dict([(str(key), str(value)) for key, value in env_dict.items()])
 
-        return subprocess.Popen(command_args, shell=shell, env=env_dict, stdout=sys.stdout)
+        self._process = subprocess.Popen(command_args, shell=shell, env=env_dict, stdout=sys.stdout)
+        return self._process
 
 
 class MayaLocalJob(LocalJob):

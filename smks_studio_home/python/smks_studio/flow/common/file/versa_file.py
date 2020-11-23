@@ -79,12 +79,13 @@ class VersaFileWatcher(Thread):
         while self._continue and self.process.poll() is None:
             time.sleep(3)
             file_date = file_modification_date(file_path)
-            if (file_date - last_modification) > 60 and self.file.can_publish():
-                self.vs_system.lock(self.file)
-                if (file_date - last_backup) > 720:
-                    self.backup()
-                    last_backup = file_date
-                last_modification = file_date
+            if (file_date - last_modification) > 60:
+                if self.file.can_publish():
+                    self.vs_system.lock(self.file)
+                    if (file_date - last_backup) > 720:
+                        self.backup()
+                        last_backup = file_date
+                    last_modification = file_date
 
         logger.debug("Stop watching %r" % file_path)
 
@@ -216,12 +217,11 @@ class VersaSystem(VersioningSystem):
         :param file: smks_studio.flow.common.file.file.File object
         """
         file = file.path()
-        self.send_command('steal "%s" %s' % (file, getpass.getuser()))
+        return self.send_command('steal "%s" %s' % (file, getpass.getuser()))
 
     def can_publish(self, file):
         file = file.path()
-        ok, why = self.send_command('can_publish "%s"' % file)
-        return ok, why
+        return self.send_command('can_publish "%s"' % file)
 
     def publish(self, file, message, also_validate):
         from subprocess import list2cmdline

@@ -91,7 +91,7 @@ class LastFrameValue(muster_submit.MontageValue):
     def get_montage_value(self, montage):
         from smks_studio.flow.burrow.project.asset import CharTask
         if isinstance(self._work._asset, CharTask):
-            return 125
+            return 126
         return 100
 
 

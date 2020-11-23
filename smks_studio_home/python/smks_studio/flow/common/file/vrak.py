@@ -40,6 +40,7 @@ class VrakStage(File):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/vrak/accueil"
     ICON = 'vrak'
+    IS_TEXT_FILE = True
 
     initialize = flow.Child(InitializeVrakAction)
     vrak_edit = flow.Child(VrakEdit).ui(label='Open in VRak', hidden=True)

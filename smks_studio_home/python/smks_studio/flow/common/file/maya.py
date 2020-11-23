@@ -18,6 +18,7 @@ from smks_studio.flow.common.file.file import File
 class MayaScene(File):
 
     ICON = 'maya'
+    IS_TEXT_FILE = True
 
     binary = flow.BoolParam(False).ui(hidden=True)
     maya_edit = flow.Child(MayaEdit).ui(label='Open in Maya')

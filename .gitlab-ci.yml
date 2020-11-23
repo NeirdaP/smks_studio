@@ -7,7 +7,7 @@ image: python:3.8.6
 # only cache local items.
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
-  SMKS_KABARET_DIR: "$CI_PROJECT_DIR/_third_party/kabaret"  
+  SMKS_KABARET_DIR: "$CI_PROJECT_DIR/_third_party/kabaret"
   PYTHONPATH: ":$CI_PROJECT_DIR/_third_party/kabaret/python:$CI_PROJECT_DIR/smks_studio_home/python"
 
 # Pip's cache doesn't store the python packages
@@ -29,28 +29,28 @@ before_script:
   - pip install kabaret
   - pip install PyOpenGL
   - git clone https://supamonks:supamonk09,@gitlab.com/smks/kabaret.git $SMKS_KABARET_DIR
-
-test:
-  services:
-    - redis:latest
-  script:
-    - python -c "import sys;print(sys.path)"
-    - python -m smks_studio.tests.kabaret_test_session smks_studio.tests.organ_test
-
-pages:
-  script:
-    - pip install -U sphinx
-    - pip install -U sphinx-rtd-theme
-    - pip install sphinx_hand_theme
-    - cd $CI_PROJECT_DIR/smks_studio_home/docs
-    - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_studio
-    - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_kabaret
-    - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/sfr
-    - python -m smks_autodoc smks_autodoc
-    - make html
-    - mv $CI_PROJECT_DIR/smks_studio_home/docs/build/html/ $CI_PROJECT_DIR/public/
-  artifacts:
-    paths:
-      - $CI_PROJECT_DIR/public/
-  only:
-    - master
+#
+#test:
+#  services:
+#    - redis:latest
+#  script:
+#    - python -c "import sys;print(sys.path)"
+#    - python -m smks_studio.tests.kabaret_test_session smks_studio.tests.organ_test
+#
+#pages:
+#  script:
+#    - pip install -U sphinx
+#    - pip install -U sphinx-rtd-theme
+#    - pip install sphinx_hand_theme
+#    - cd $CI_PROJECT_DIR/smks_studio_home/docs
+#    - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_studio
+#    - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/smks_kabaret
+#    - python -m smks_autodoc $CI_PROJECT_DIR/smks_studio_home/python/sfr
+#    - python -m smks_autodoc smks_autodoc
+#    - make html
+#    - mv $CI_PROJECT_DIR/smks_studio_home/docs/build/html/ $CI_PROJECT_DIR/public/
+#  artifacts:
+#    paths:
+#      - $CI_PROJECT_DIR/public/
+#  only:
+#    - master
