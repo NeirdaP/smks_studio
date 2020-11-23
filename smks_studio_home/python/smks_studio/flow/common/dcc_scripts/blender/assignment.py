@@ -171,6 +171,7 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
             sub_shaders = shader['data'].values()
             material.node_tree.nodes.remove(shader_node)
             i = 0
+            shader_node = None
             for sub_shader in sub_shaders:
                 if not isinstance(sub_shader, dict):
                     continue
