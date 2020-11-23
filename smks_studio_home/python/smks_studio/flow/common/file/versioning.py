@@ -385,7 +385,13 @@ class UseThisVersionAsWorkAction(SmksAction):
         file = self._history._file
         shutil.copyfile(self._entry.get_filename(), file.path())
         if self.publish.get():
-            file.do_publish("Reset to %s" % self._entry._revision.get(), False)
+            versions = self._entry.versions.get()
+            if versions:
+                message = "Reset to %s" % versions[0]
+            else:
+                timestamp = self._entry.timestamp.get()
+                message = "Reset to %s" % time.strftime("%d %b %H:%M", time.localtime(timestamp))
+            file.do_publish(message, False)
         file.touch()
         return self.get_result(goto=file.oid())
 

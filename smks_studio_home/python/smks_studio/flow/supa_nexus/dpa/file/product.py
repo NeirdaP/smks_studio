@@ -67,6 +67,7 @@ class UpdateProductAction(SmksAction):
     _product = flow.Parent()
     publish = flow.BoolParam(True)
     validate = flow.BoolParam(False)
+    force = flow.BoolParam(False).ui(hidden=True)
 
     DEFAULT_MESSAGE = 'Initialize:'
     OK, FORCE = 'Initialize', 'Override'
@@ -82,7 +83,7 @@ class UpdateProductAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._product.generate(do_publish=self.publish.get(), do_validate=self.validate.get())
+        self._product.generate(force=self.force.get(), do_publish=self.publish.get(), do_validate=self.validate.get())
 
 
 class AvailableProductType(flow.values.ChoiceValue):
@@ -219,24 +220,24 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
             source = sources[0].file
         self.main_source.set(source)
 
-    def run_make_product_job(self, **kwargs):
+    def run_make_product_job(self, force=False, **kwargs):
         if not self.main_source.get():
             self._update_main_source()
 
-        job = self.make_product_jobs.create_job()
+        job = self.make_product_jobs.create_job(force=force)
         self.configure_product_job(job, **kwargs)
         job.submit()
         self.make_product_jobs.touch()
         self.touch()
         return job
 
-    def generate(self, **kwargs):
-        return self.run_make_product_job(**kwargs)
+    def generate(self, force=False, **kwargs):
+        return self.run_make_product_job(force=force, **kwargs)
 
     def update_from_source(self, source):
         if not isinstance(source, basestring):
             source = source.file_path()
-        self.generate(do_publish=True, publish_message="Update from %s" % os.path.basename(source),
+        self.generate(force=True, do_publish=True, publish_message="Update from %s" % os.path.basename(source),
                       do_validate=True)
 
     def on_validate(self, file):
