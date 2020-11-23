@@ -73,7 +73,6 @@ class BlenderWork(Work):
         else:
             super(BlenderWork, self).update(**kwargs)
 
-
     def apply_blender_settings(self, scene=None):
         import os
         import bpy
@@ -155,6 +154,19 @@ class BlenderWork(Work):
             except Exception as e:
                 print(e)
             scene.cycles.use_preview_denoising = True
+
+        scene.render.use_stamp_date = True
+        scene.render.use_stamp_time = True
+        scene.render.use_stamp_render_time = True
+        scene.render.use_stamp_frame = True
+        scene.render.use_stamp_frame_range = True
+        scene.render.use_stamp_memory = True
+        scene.render.use_stamp_hostname = True
+        scene.render.use_stamp_camera = True
+        scene.render.use_stamp_lens = True
+        scene.render.use_stamp_scene = True
+        scene.render.use_stamp_marker = True
+        scene.render.use_stamp_filename = True
 
         scene.render.use_placeholder = True
 
