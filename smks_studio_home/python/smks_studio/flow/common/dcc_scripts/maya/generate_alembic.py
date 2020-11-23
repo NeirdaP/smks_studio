@@ -89,18 +89,22 @@ def reset_transforms(asset):
     :param asset: asset name
     :type asset: string
     """
-    # cmds.makeIdentity(
-    #     asset,
-    #     apply=True,
-    #     translate=True,
-    #     rotate=True,
-    #     scale=True,
-    #     normal=True,
-    #     preserveNormals=True
-    # )
-    mel.eval("FreezeTransformations;")
+    cmds.xform(asset, zeroTransformPivots=True)
+    cmds.xform(asset, zeroTransformPivots=True, worldSpace=True)
 
-    cmds.xform(asset, pivots=[0, 0, 0], worldSpace=True)
+    cmds.makeIdentity(
+        asset,
+        apply=True,
+        translate=True,
+        rotate=True,
+        scale=True,
+        normal=True,
+        preserveNormals=True
+    )
+    # cmds.select(asset, replace=True)
+    # mel.eval("FreezeTransformations;")
+
+    # delete_history(asset)
 
 
 def unlock_assets_from_list(assetList):
@@ -185,25 +189,35 @@ def export_alembic_to_path(path, assetGroup, animated=False):
     else:
         rangeMin = rangeMax = 1
 
-    command = 'AbcExport -j "-frameRange {0} {1} -uvWrite -wholeFrameGeo -writeVisibility -autoSubd -writeUVSets -dataFormat ogawa -root |{2} -file {3}";'.format(
+    command = 'AbcExport -j "-frameRange {0} {1} -worldSpace -uvWrite -wholeFrameGeo -writeVisibility -autoSubd -writeUVSets -dataFormat ogawa -root |{2} -file {3}";'.format(
         rangeMin,
         rangeMax,
         assetGroup,
         path.replace('\\', '/')
         )
 
-    print(command)
     mel.eval(command)
 
 
 def get_group_children(groupName='GEO', allDescendents=True):
-    if allDescendents is True:
-        geoChildrenList = cmds.listRelatives(groupName, allDescendents=True, type='transform')
+    for asset in cmds.ls(groupName):
+        if allDescendents is True:
+            geoChildrenList = cmds.listRelatives(asset, allDescendents=True, type='transform')
 
-    else:
-        geoChildrenList = cmds.listRelatives(groupName, children=True, type='transform')
+        else:
+            geoChildrenList = cmds.listRelatives(asset, children=True, type='transform')
 
     return geoChildrenList
+
+
+def remove_rig():
+    for asset in cmds.ls('RIG'):
+        cmds.delete(asset)
+
+
+def import_alembic(path):
+    command = 'AbcImport -mode import "E:/system/profiles/boris/Desktop/test.abc";'
+    mel.eval(command)
 
 
 def generateAlembic(asset_name, objects, path):
@@ -211,6 +225,24 @@ def generateAlembic(asset_name, objects, path):
     call this function with the alembic full path (directory + file_name) arg to execute the tool.
     :param objects: list of objects or set name
     """
+    for mesh in get_group_children('ALL', allDescendents=True):
+        if 'msh_specu' in str(mesh):
+            longMesh = cmds.ls(mesh, long=True)[0]
+            export_alembic_to_path(
+                r'E:\system\profiles\boris\Documents\maya\projects\default\cache\alembic\specu.abc',
+                longMesh,
+                animated=False
+            )
+            cmds.delete(longMesh)
+            import_alembic(r'E:/system/profiles/boris/Desktop/test.abc')
+
+            delete_history(mesh)
+            unlock_assets_from_list([mesh])
+            reset_transforms(mesh)
+
+    remove_rig()
+
+    unlock_assets_from_list(get_group_children())
     if isinstance(objects, list):
         meshList = objects
     else:
@@ -219,16 +251,31 @@ def generateAlembic(asset_name, objects, path):
     if not meshList:  # if empty:
         meshList = list_all_msh()
 
-    unlock_assets_from_list(get_group_children())
-
     assetGroup = create_asset_group(asset_name)
     # unlock_assets_from_list(meshList)
     move_geo(meshList, assetGroup)
 
     for mesh in get_group_children(assetGroup, allDescendents=False):
+        if 'specu' in str(mesh):
+            delete_history(mesh)
+            reset_transforms(mesh)
         utils.unlock_transforms(mesh)
         reset_transforms(mesh)
 
     export_alembic_to_path(path, assetGroup)
+    """
+    # unlock_assets_from_list(get_group_children())
+
+    assetGroup = create_asset_group(asset_name)
+    # unlock_assets_from_list(meshList)
+
+    move_geo(meshList, assetGroup)
+
+    for mesh in get_group_children(assetGroup, allDescendents=False):
+        # utils.unlock_transforms(mesh)
+        reset_transforms(mesh)
+
+    export_alembic_to_path(path, assetGroup)
+    """
 
 
