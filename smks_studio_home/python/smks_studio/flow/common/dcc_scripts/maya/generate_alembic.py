@@ -201,14 +201,13 @@ def export_alembic_to_path(path, assetGroup, animated=False):
 
 
 def get_group_children(groupName='GEO', allDescendents=True):
+    lists = []
     for asset in cmds.ls(groupName):
         if allDescendents is True:
-            geoChildrenList = cmds.listRelatives(asset, allDescendents=True, type='transform')
-
+            lists += (cmds.listRelatives(asset, fullPath=True, allDescendents=True, type='transform') or [])
         else:
-            geoChildrenList = cmds.listRelatives(asset, children=True, type='transform')
-
-    return geoChildrenList
+            lists += (cmds.listRelatives(asset, fullPath=True, children=True, type='transform') or [])
+    return lists
 
 
 def remove_rig():
