@@ -251,19 +251,23 @@ class Task(SmksObject, FolderMixin):
 
     _thumbnail = flow.Child(TaskThumbnail)
 
-    open_prod_tracker = flow.Child(OpenProdTracker)
-    sync_with_prod_tracker = flow.Child(UpdateFromProdTracker)
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     head = flow.Computed().ui(editor='label', label="")
     assigned = flow.Child(AssignedUser)
 
     _comment = flow.Param("").ui(editor="textarea")
-    remove_task = flow.Child(RemoveTask).ui(hidden=True)
+
+    with flow.group("Prod Tracker"):
+        open_prod_tracker = flow.Child(OpenProdTracker)
+        sync_with_prod_tracker = flow.Child(UpdateFromProdTracker)
 
     with flow.group("production"):
         planning = flow.Child(Planning)
         _prod_tracker_id = flow.Param(0)
+
+    with flow.group("Actions"):
+        remove_task = flow.Child(RemoveTask).ui(hidden=True)
 
     def update_from_prod_tracker(self):
         self.status.update_from_prod_tracker()

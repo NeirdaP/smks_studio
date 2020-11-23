@@ -107,6 +107,9 @@ class ProductRefInput(BaseInput):
                 return product.get_version_path(version)
         return ''
 
+    def get_direct_read_path(self):
+        return self.path()
+
     def _fill_ui(self, ui):
         product = self.product.get()
         if product:
