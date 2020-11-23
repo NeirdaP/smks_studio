@@ -9,12 +9,15 @@ from kabaret import flow
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.file.blender import BlenderScene
 
+from smks_studio.flow.common.jobs.worker.worker import FakeWorker
+
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 
 class BuildBlenderWorkJob(BlenderJob):
     _work = flow.Parent(2)
 
+    update = flow.BoolParam()
     do_publish = flow.BoolParam()
     do_validate = flow.BoolParam()
     publish_message = flow.Param()
@@ -25,6 +28,18 @@ class BuildBlenderWorkJob(BlenderJob):
         self._work.build_work(self, worker)
 
 
+class FakeBlenderWorker(FakeWorker):
+
+    def warning(self, message):
+        import bpy
+
+        def draw(self, context):
+            self.layout.label(text=message)
+
+        bpy.ops.smks.report(icon="INFO", message=message)
+        bpy.context.window_manager.popup_menu(draw, title="Warning !", icon="INFO")
+
+
 class BlenderWork(Work):
 
     def _injection_provider(self, slot_name, default_type):
@@ -32,6 +47,32 @@ class BlenderWork(Work):
 
     def get_build_work_job_type(self):
         return BuildBlenderWorkJob
+
+    def update_is_available(self):
+        return True
+
+    def update(self, **kwargs):
+        try:
+            import bpy
+        except:
+            in_blender_gui = False
+        else:
+            in_blender_gui = not bpy.app.background
+
+        if in_blender_gui:
+            from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+            main_source = self.main_source.get()
+            default_collection = blender_utils.create_collection(self.default_collection_name())
+            source_path = ''
+            if main_source:
+                source_path = main_source.file_path()
+            for input in self._task.inputs.mapped_items():
+                blender_utils.set_active_collection(default_collection.name)
+                self._ingest_input(FakeBlenderWorker(), source_path, input, True)
+        else:
+            super(BlenderWork, self).update(**kwargs)
+
 
     def apply_blender_settings(self, scene=None):
         import os
@@ -117,7 +158,7 @@ class BlenderWork(Work):
 
         scene.render.use_placeholder = True
 
-    def _ingest_input(self, worker, main_source_path, input):
+    def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import is_image
 
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -138,9 +179,15 @@ class BlenderWork(Work):
 
         prefix = "%s_%s:" % (self._asset.ASSET_SHORT_TYPE.upper(), self._asset.name().upper())
         if ext == '.abc':
+            if namespace and is_update:
+                collection = blender_utils.find_collection(namespace)
+                if collection and len(collection.all_objects):
+                    return
             blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(main_source_path):
-            blender_utils.reference_blender_objects(input_path, namespace)
+            if not is_update or not (os.path.abspath(input_path) in blender_utils.libraries_path()):
+                blender_utils.reference_blender_objects(input_path, namespace)
+            blender_utils.load_external_scene_markers(input_path)
         elif ext == '.json':
             try:
                 return assignment.make_shader_from_json(input_path, material_prefix=prefix)
@@ -175,31 +222,36 @@ class BlenderWork(Work):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
 
+        is_update = job.update.get()
         self.file.add_to_versioning()
+
+        work_path = self.file.working_path()
         main_source = self.main_source.get()
         source_path = ''
         if main_source:
             source_path = main_source.file_path()
 
         job.set_progress(0, 100, "Initialize")
-        blender_utils.remove_all()
-        self._init_blender_settings()
 
-        if os.path.isfile(source_path) and source_path.endswith('.blend'):
-            bpy.ops.wm.open_mainfile(filepath=source_path)
+        if not is_update or not os.path.isfile(work_path):
+            blender_utils.remove_all()
+            if os.path.isfile(source_path) and source_path.endswith('.blend'):
+                bpy.ops.wm.open_mainfile(filepath=source_path)
+            self._init_blender_settings()
+        else:
+            bpy.ops.wm.open_mainfile(filepath=work_path)
 
         default_collection = blender_utils.create_collection(self.default_collection_name())
-
         for input in self._task.inputs.mapped_items():
             blender_utils.set_active_collection(default_collection.name)
-            print(bpy.context.collection, bpy.context.collection.name)
-            self._ingest_input(worker, source_path, input)
+            self._ingest_input(worker, source_path, input, is_update)
 
-        self.configure_scene(worker, source_path)
+        if not is_update:
+            self.configure_scene(worker, source_path)
 
         bpy.ops.file.make_paths_absolute()
-        bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
+        bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
 
-        job.set_progress(80, 100, "Publishing")
         if job.do_publish.get():
+            job.set_progress(80, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())

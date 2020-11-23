@@ -43,7 +43,7 @@ class MessageBoxLogger(logging.Handler):
         logging.NOTSET: "NONE",
         logging.DEBUG: "DEBUG",
         logging.INFO: "INFO",
-        logging.WARN: "INFO",
+        logging.WARN: "WARNING",
         logging.ERROR: "ERROR",
         logging.CRITICAL: "ERROR",
     }

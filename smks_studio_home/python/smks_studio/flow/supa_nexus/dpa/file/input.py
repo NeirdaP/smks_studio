@@ -298,7 +298,9 @@ class Inputs(flow.Map, FolderMixin):
         return ["Filename"]
 
     def _fill_row_cells(self, row, item):
-        row['Filename'] = os.path.basename(item.path())
+        path = item.path()
+        dirname = os.path.basename(os.path.dirname(path))
+        row['Filename'] = os.path.join(dirname, os.path.basename(path))
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)

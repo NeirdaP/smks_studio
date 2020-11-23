@@ -241,9 +241,21 @@ class LookdevContextMusterGroup(LookdevMusterGroup):
     _work = flow.Parent(2)
 
 
+class UpdateInputsAction(flow.Action):
+    _work = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._work.update()
+
+
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
+
+    update_inputs = flow.Child(UpdateInputsAction)
     muster = flow.Child(LookdevContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
@@ -281,7 +293,7 @@ class BlenderLookdevWork(BlenderWork):
     def get_context_node(self):
         return self._context
 
-    def _ingest_input(self, worker, main_source_path, input):
+    def _ingest_input(self, worker, main_source_path, input, is_update):
         import bpy
 
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -299,13 +311,14 @@ class BlenderLookdevWork(BlenderWork):
             namespace = input.name()
 
         if ext == '.abc':
-            objects = blender_utils.import_alembic(input_path)
-            createLookdev.rename_root(asset_type, asset_name)
-            createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
-            bpy.ops.file.make_paths_absolute()
-            bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
+            if not is_update:
+                objects = blender_utils.import_alembic(input_path)
+                createLookdev.rename_root(asset_type, asset_name)
+                createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
+                bpy.ops.file.make_paths_absolute()
+                bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
         else:
-            return super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input)
+            return super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
         import bpy

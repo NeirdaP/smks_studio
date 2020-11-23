@@ -135,7 +135,7 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
                 smooth_value = smooth.get('smooth_level', 0)
                 add_smooth_value_attribute(obj, smooth_value)
 
-                if smooth_value:
+                if smooth_value and not [modifier for modifier in obj.modifiers if modifier.type == "SUBSURF"]:
                     sub_surf_modifier = obj.modifiers.new("BaseSmooth", "SUBSURF")
                     sub_surf_modifier.levels = smooth_value
                     sub_surf_modifier.render_levels = smooth_value
@@ -144,16 +144,18 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
         # RECUPERATION DU NOM DE LA SHAPE GEO
         # RECUPERATION DU 'material_name'
         material_name = shader['material_name'].replace('shd_', 'MAT_')
-        material = bpy.data.materials.new("%s%s%s" % (material_prefix, material_name, material_suffix))
-        print("CREATE %s:" % material.name)
+        material_name = "%s%s%s" % (material_prefix, material_name, material_suffix)
+        try:
+            bpy.data.materials[material_name]
+        except KeyError:
+            material = bpy.data.materials.new(material_name)
+            print("CREATE %s:" % material.name)
+        else:
+            return
+
         material.use_fake_user = True
         output, shader_nodes = shading.find_material_output_node(material)
         shader_node = shader_nodes[0]
-
-        diffuse_tex = None
-        normal_tex = None
-        spec_tex = None
-        opacity_tex = None
 
         for mesh in shader['shapes']:
             obj_name = mesh.rsplit('|', 1)[-1]
@@ -175,14 +177,13 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
                 textures = sub_shader.get('textures')
                 if textures:
                     shader_node = material.node_tree.nodes.new("ShaderNodeBsdfPrincipled")
-                    shader_node.location = [0, 600*i]
+                    shader_node.location = [0, 600 * i]
                     create_textures(material, shader_node, textures)
                     i += 1
             if shader_node:
                 shading.connect_material_nodes(material, shader_node, "BSDF", output, "Surface")
         else:
             create_textures(material, shader_node, textures)
-
 
         # RECUPERATION DES ATTRIBUTS DU SHADER --> Roughness
         attributes = shader['data'].get('attributes')

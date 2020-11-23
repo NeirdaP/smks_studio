@@ -167,14 +167,17 @@ def add_images(texture_folder):
             if is_image(file):
                 file_path = os.path.join(root, file).replace('\\', '/')
                 name = file.split('.')[0]
-                texture = bpy.data.textures.new(name, 'IMAGE')
+                try:
+                    texture = bpy.data.textures[name]
+                except KeyError:
+                    texture = bpy.data.textures.new(name, 'IMAGE')
                 texture.image = bpy.data.images.load(file_path)
                 texture.image.filepath = os.path.abspath(file_path)
                 texture.use_fake_user = True
 
 
 def add_image(file_path):
-    name = file_path.split('.')[0]
+    name = os.path.basename(file_path).split('.')[0]
     try:
         texture = bpy.data.textures[name]
     except KeyError:
@@ -182,6 +185,10 @@ def add_image(file_path):
     texture.image = bpy.data.images.load(file_path)
     texture.image.filepath = os.path.abspath(file_path)
     texture.use_fake_user = True
+
+
+def libraries_path():
+    return [os.path.abspath(lib.filepath) for lib in bpy.data.libraries if any(obj.users > 1 for obj in lib.users_id)]
 
 
 def get_collection_parent(collection, data=None):
@@ -215,6 +222,29 @@ def reference_blender_objects(blender_path, namespace='', destination_scene=None
         bpy.ops.object.make_override_library()
 
     return data_dst.objects
+
+
+def load_external_scene_markers(blender_path, destination_scene=None):
+    with bpy.data.libraries.load(blender_path, link=True) as (data_src, data_dst):
+        data_dst.cameras = data_src.cameras
+        data_dst.scenes = data_src.scenes
+
+    if not destination_scene:
+        destination_scene = bpy.data.scenes[0]
+
+    for scene in data_dst.scenes:
+        for marker in scene.timeline_markers:
+            new_marker = destination_scene.timeline_markers.new(marker.name, frame=marker.frame)
+            if not marker.camera:
+                for camera in bpy.data.cameras:
+                    if new_marker.name in camera:
+                        new_marker.camera = camera
+                        break
+            else:
+                try:
+                    new_marker.camera = bpy.data.objects[marker.camera.name]
+                except KeyError as e:
+                    print(e)
 
 
 def import_alembic(alembic_path, namespace=""):
@@ -252,6 +282,17 @@ def create_collection(collectionName, parent=None, objects=None):
         for object in objects:
             collection.objects.link(object)
     return collection
+
+
+def find_collection(collection_pattern, data=None):
+    import fnmatch
+
+    if not data:
+        data = bpy.data
+    for collection in data.collections:
+        if fnmatch.fnmatch(collection.name, collection_pattern):
+            return collection
+    return None
 
 
 def find_layer_collection(col_name, layer_col=None):
