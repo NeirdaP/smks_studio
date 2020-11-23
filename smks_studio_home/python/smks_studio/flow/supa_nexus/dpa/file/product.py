@@ -212,14 +212,20 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
 
     def _update_main_source(self):
         source = None
-        sources = self._task.works.mapped_items()
-        if not sources:
+        source = self._task.default_work()
+        if not source:
             sources = self._task.inputs.mapped_items()
             if sources:
                 source = sources[0]
         else:
-            source = sources[0].file
+            source = source.file
         self.main_source.set(source)
+
+    def pre_make_product(self):
+        """
+        Callback called before running product generation job
+        """
+        pass
 
     def run_make_product_job(self, force=False, **kwargs):
         if not self.main_source.get():
@@ -233,6 +239,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         return job
 
     def generate(self, force=False, **kwargs):
+        self.pre_make_product()
         return self.run_make_product_job(force=force, **kwargs)
 
     def update_from_source(self, source):
@@ -329,6 +336,7 @@ class AddProductAction(SmksAction):
         self.filename.set('')
 
     def allow_context(self, context):
+        self.type.choices()
         self.child_value_changed(self.type)
         return super(AddProductAction, self).allow_context(context)
 
@@ -336,7 +344,7 @@ class AddProductAction(SmksAction):
         object_type = self.type.get_type()
         if object_type:
             basename = self._task.get_default_product_name()
-            default = "%s_%s" % (basename, object_type.FAMILY)
+            default = "%s-%s" % (basename, object_type.FAMILY)
             self.filename.set_default_value(default)
             self.filename.set(default)
 
@@ -381,10 +389,10 @@ class Products(flow.Map, FolderMixin):
         if not object_type:
             object_type = self._task.get_default_product_type()
 
-        current_files = self.mapped_items()
+        current_files = [product.file for product in self.mapped_items()]
 
         if object_type and not basename.endswith(object_type.FAMILY):
-            basename = "%s_%s" % (basename, object_type.FAMILY)
+            basename = "%s-%s" % (basename, object_type.FAMILY)
         try:
             new_entry = super(Products, self).add(basename.replace('-', '_'), object_type)
         except (ValueError, TypeError):

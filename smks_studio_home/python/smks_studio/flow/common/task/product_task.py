@@ -259,6 +259,32 @@ class ProductTask(Task):
         super(ProductTask, self).__init__(parent, name)
         self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPE, self.title()))
 
+    def default_product(self):
+        default_product_type = self.get_default_product_type()
+        if not default_product_type:
+            try:
+                return self.outputs.mapped_items(1, 0)[0]
+            except IndexError:
+                return None
+        for name in self.outputs.mapped_names():
+            product = self.outputs.get_mapped(name)
+            if isinstance(product, default_product_type):
+                return product
+        return None
+
+    def default_work(self):
+        default_work_type = self.get_default_work_type()
+        if not default_work_type:
+            try:
+                return self.works.mapped_items(1, 0)[0]
+            except IndexError:
+                return None
+        for name in self.works.mapped_names():
+            work = self.works.get_mapped(name)
+            if isinstance(work, default_work_type):
+                return work
+        return None
+
     @classmethod
     def register_work_file_class(cls, work_file_class):
         cls.AVAILABLE_FILE_TYPES.add(work_file_class)
