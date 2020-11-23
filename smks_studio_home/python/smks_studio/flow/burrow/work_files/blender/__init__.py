@@ -55,8 +55,11 @@ class BlenderWork(Work):
         try:
             import bpy
         except:
-            super(BlenderWork, self).update(**kwargs)
-        else:  # already in Blender
+            in_blender_gui = False
+        else:
+            in_blender_gui = not bpy.app.background
+
+        if in_blender_gui:
             from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
             main_source = self.main_source.get()
@@ -67,6 +70,9 @@ class BlenderWork(Work):
             for input in self._task.inputs.mapped_items():
                 blender_utils.set_active_collection(default_collection.name)
                 self._ingest_input(FakeBlenderWorker(), source_path, input, True)
+        else:
+            super(BlenderWork, self).update(**kwargs)
+
 
     def apply_blender_settings(self, scene=None):
         import os
