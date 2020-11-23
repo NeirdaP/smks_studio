@@ -19,6 +19,8 @@ class SubstanceEdit(EditAction):
     ICON = 'substance'
     EDITOR_NAME = 'Substance'
 
+    ACCEPT_PULL = True
+
     _document = flow.Parent()
 
     def _get_edited_object(self):
