@@ -15,7 +15,6 @@ def apply_settings(settings):
     
     w = settings.get('Width', 10)
     h = settings.get('Height', 10)
-    par = settings.get('PixelAspectRatio', 1.0)
     fn = settings.get('Nuke_Format_Name', 'SUPA_DEFAULT')
     if -1 not in (w, h):
         proj_format = None
@@ -24,8 +23,7 @@ def apply_settings(settings):
                 proj_format = format
                 break
         if proj_format is None:
-            proj_format = nuke.addFormat('%s %s %s %s' % (w, h , par, fn))
-        proj_format.setPixelAspect(par)
+            proj_format = nuke.addFormat('%s %s %s %s' % (w, h, 1.0, fn))
         proj_format.setWidth(w)
         proj_format.setHeight(h)
         

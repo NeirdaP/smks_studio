@@ -35,7 +35,6 @@ class InitializeScriptAction(flow.Action):
             width=image_settings.width.get(),
             height=image_settings.height.get(),
             frame_rate=image_settings.frame_rate.get(),
-            pixel_aspect_ratio=image_settings.pixel_aspect_ratio.get(),
             color_space=color_space,
             use_beep=False
         )

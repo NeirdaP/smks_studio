@@ -238,7 +238,6 @@ class InitCompJob(OrganLocalJob):
             height=image_settings.height.get(),
             frame_rate=image_settings.frame_rate.get(),
             background_color=self.background_color.get(),
-            pixel_aspect_ratio=image_settings.pixel_aspect_ratio.get(),
         )
 
 
