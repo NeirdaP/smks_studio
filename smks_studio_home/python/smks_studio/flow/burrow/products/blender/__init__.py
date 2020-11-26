@@ -21,6 +21,8 @@ class MakeBlenderProductJob(BlenderJob):
 
 class BlenderProduct(Product):
 
+    FAMILY = 'Blender'
+
     def _injection_provider(self, slot_name, default_type):
         return BlenderScene
 
@@ -37,13 +39,7 @@ class BlenderProduct(Product):
 
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
-
-        bpy.context.scene.sequence_editor.use_cache_final = False
-        bpy.context.scene.sequence_editor.use_cache_raw = True
-        bpy.context.preferences.system.memory_cache_limit = 12288
-
-        bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
         bpy.ops.wm.save_as_mainfile(filepath=self.file.path())
 
-        job.set_progress(80, 100, "Publishing Surfacing")
+        job.set_progress(80, 100, "Publishing Product")
         self.file.do_publish("Initialize BAB", True)

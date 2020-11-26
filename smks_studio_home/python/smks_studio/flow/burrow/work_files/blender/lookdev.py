@@ -269,11 +269,42 @@ class UpdateInputsAction(flow.Action):
         self._work.update()
 
 
+class OpenSubstanceAction(flow.Action):
+    _work = flow.Parent(2)
+    _task = flow.Parent(4)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+
+        from smks_studio.utils import clipboard
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        from ...products.blender.surfacing import BlenderFBXforSubstance
+
+        asset = self._work._asset
+
+        fbx = self._task.get_product_of_type(BlenderFBXforSubstance, create=True)
+        fbx_path = fbx.file.path()
+
+        utils.select(utils.list_all_meshes("*%s*:MODEL*" % asset.name()))
+        bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True)
+        clipboard.copy(fbx_path)
+
+        surfacing = asset.get_task("Surfacing")
+        work = surfacing.default_work()
+        if not os.path.isfile(work.file.path()):
+            work.initialize()
+        work.edit.run('')
+
+
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
 
     update_inputs = flow.Child(UpdateInputsAction)
+    open_substance = flow.Child(OpenSubstanceAction)
     muster = flow.Child(LookdevContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
 

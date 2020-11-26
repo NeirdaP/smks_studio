@@ -285,6 +285,15 @@ class ProductTask(Task):
                 return work
         return None
 
+    def get_product_of_type(self, product_type, create=False):
+        products = self.outputs.mapped_items()
+        for product in products:
+            if isinstance(product, product_type):
+                return product
+        if create:
+            return self.products.add('', product_type)
+        return None
+
     @classmethod
     def register_work_file_class(cls, work_file_class):
         cls.AVAILABLE_FILE_TYPES.add(work_file_class)
