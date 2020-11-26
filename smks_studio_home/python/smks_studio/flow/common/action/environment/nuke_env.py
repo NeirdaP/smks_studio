@@ -74,7 +74,7 @@ class NukeEnvironment(Environment):
             self.project_tools_path.set(project.get_tools_path().replace('\\', '/'))
         elif child_value is self.nuke_project_tools_path:
             project = self.root().project()
-            self.nuke_project_tools_path.set(project.get_nuke_project_tools_path().replace('\\', '/'))
+            self.nuke_project_tools_path.set(os.path.join(project.get_tools_path(), "NUKE").replace('\\', '/'))
         elif child_value is self.user_away_path:
             project = self.root().project()
             self.user_away_path.set(project.get_user_away_path().replace('\\', '/'))

@@ -215,7 +215,7 @@ class SmksProject(SmksObject, FolderMixin):
         return os.path.join(self.path_dirname(), 'PROD')
 
     def get_tools_path(self):
-        return os.path.join(self.get_system_path(), 'TOOLS')
+        return os.path.join(self.path_dirname(), 'TOOLS')
 
     def get_team(self):
         return self.team
