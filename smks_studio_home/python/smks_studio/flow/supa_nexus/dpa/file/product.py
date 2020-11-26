@@ -5,7 +5,8 @@ from six import string_types as basestring
 from kabaret import flow
 
 from smks_kabaret.flow import VirtualChild
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksConnection
+
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -151,7 +152,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     _asset = flow.Parent(4)
 
     basename = flow.Param("").ui(hidden=True).watched()
-    main_source = flow.Connection(flow.Object)
+    main_source = SmksConnection(flow.Object)
     auto_update = flow.BoolParam(False)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
     validate_last_version = flow.Child(ValidateLastVersionMirror)

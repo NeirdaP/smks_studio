@@ -209,9 +209,6 @@ class Appz(SmksProject):
     def get_tools_path(self):
         return os.path.join(self.get_system_path(), 'TOOLS')
 
-    def get_nuke_project_tools_path(self):
-        return os.path.join(self.get_tools_path(), 'NUKE')
-
     def get_away_path(self):
         return self.path_dirname()
 

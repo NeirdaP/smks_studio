@@ -235,6 +235,7 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
         self._main_widget = QtWidgets.QWidget(self)
         self._main_layout = QtWidgets.QHBoxLayout(self._main_widget)
         self._main_layout.setContentsMargins(0, 0, 0, 0)
+        self._main_layout.setSpacing(2)
         self._main_widget.setLayout(self._main_layout)
         self.setWidget(self._main_widget)
 

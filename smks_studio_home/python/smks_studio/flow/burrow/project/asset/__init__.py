@@ -21,7 +21,7 @@ from .ingest import IngestTask
 from .setup import SetupTask
 from .surfacing import SurfacingTask
 from .lookdev import LookdevTask
-
+from .actors import ActorizationTask
 
 class IngestAction(ActionMirror):
 
@@ -113,6 +113,7 @@ class Asset(TasksGroupTask):
         "Rig_body": SetupTask,
         "Surfacing": SurfacingTask,
         "Lookdev": LookdevTask,
+        "Actors": ActorizationTask,
     }
 
     ASSET_TYPE = 'Asset'
@@ -124,7 +125,7 @@ class Asset(TasksGroupTask):
     source_name = flow.Param('').ui(hidden=True)
     status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
-    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=150, expanded=True)
+    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=125, expanded=True)
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
@@ -139,13 +140,7 @@ class Asset(TasksGroupTask):
         return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
 
     def available_task_types(self):
-        return {
-            AssetProductTask.TYPE: AssetProductTask,
-            SurfacingTask.TYPE: SurfacingTask,
-            SetupTask.TYPE: SetupTask,
-            LookdevTask.TYPE: LookdevTask,
-            IngestTask.TYPE: IngestTask
-        }
+        return dict((task.TYPE, task) for task in self.TASK_TYPES.values())
 
     def files_prefix(self):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())

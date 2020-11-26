@@ -38,10 +38,6 @@ class NukeEdit(EditAction):
             )))
             context_node = script_parent
         return context_node
-    
-    def _get_project_tools_path(self):
-        project = self.root().project()
-        return project.get_nuke_project_tools_path()
 
     def _get_edited_object(self):
         return self._script
@@ -144,6 +140,3 @@ class NukeEditor(AbstractEditor):
             )))
         return self._action._no_context
 
-    def _get_project_tools_path(self, edited_object):
-        project = edited_object.root().project()
-        return project.get_nuke_project_tools_path()

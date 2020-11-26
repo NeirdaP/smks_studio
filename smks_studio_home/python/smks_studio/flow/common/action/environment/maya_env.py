@@ -561,6 +561,7 @@ class MayaEnvironment(Environment):
     DEFAULT_VERSION = "2018"
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
+    users_scripts_path = flow.Param("")
     smks_core_path = CustomizableParam(None)
     muster_template = flow.Param("Maya VRay", MusterTemplate)
     additionnal_python_path = CustomizableParam("")
@@ -681,6 +682,8 @@ class MayaEnvironment(Environment):
 
         self._env['SMKS_PROJECT_TOOLS_PATH'] = os.path.abspath(str(self.project_tools_path.get()))
         self._env['SMKS_MAYA_PROJECT_PATH'] = os.path.abspath(str(self.maya_project_path.get()))
+        if self.users_scripts_path.get():
+            self._env['SMKS_SCRIPTS_PATH'] = os.path.abspath(str(self.users_scripts_path.get()))
 
         bank = self.root().project().get_default_bank()
         if bank:

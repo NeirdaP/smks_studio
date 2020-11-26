@@ -4,7 +4,7 @@ import logging
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksConnection
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
@@ -254,7 +254,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     _task = flow.Parent(2)
     _asset = flow.Parent(4)
 
-    main_source = flow.Connection(flow.Object)
+    main_source = SmksConnection(flow.Object)
     basename = flow.Param("").ui(hidden=True).watched()
     _maya_context = flow.Child(MayaContext)
 

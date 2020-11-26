@@ -243,7 +243,6 @@ class BlenderEnvironment(Environment):
     smks_core_path = CustomizableParam(None)
     muster_template = flow.Param("Blender", MusterTemplate)
     additionnal_python_path = CustomizableParam("")
-    project_tools_path = flow.Computed()
     blender_project_path = flow.Computed()
     user_away_path = flow.Computed()
 
@@ -253,10 +252,7 @@ class BlenderEnvironment(Environment):
         super(BlenderEnvironment, self).__init__(parent, name)
 
     def compute_child_value(self, child_value):
-        if child_value is self.project_tools_path:
-            project = self.root().project()
-            self.project_tools_path.set(project.get_tools_path().replace('\\', '/'))
-        elif child_value is self.blender_project_path:
+        if child_value is self.blender_project_path:
             project = self.root().project()
             self.blender_project_path.set(os.path.join(project.get_away_path(), 'BlenderProjects').replace('\\', '/'))
         elif child_value is self.user_away_path:
@@ -317,13 +313,6 @@ class BlenderEnvironment(Environment):
 
     def setup(self, context, for_rendering):
         self.setup_python_path()
-
-        self._env['SMKS_PROJECT_TOOLS_PATH'] = os.path.abspath(str(self.project_tools_path.get()))
-        self._env['SMKS_MAYA_PROJECT_PATH'] = os.path.abspath(str(self.blender_project_path.get()))
-
-        bank = self.root().project().get_default_bank()
-        if bank:
-            self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(True)
         super(BlenderEnvironment, self).setup(context, for_rendering)
 
     def install_supa_tools(self, tools=None):

@@ -41,12 +41,10 @@ def register_work_files():
 def register_products():
     from smks_studio.flow.common.task.product_task import ProductTask
     from ..products.blender.surfacing import BlenderSurfacing
-    from ..products.maya.actor_anim import MayaActorAnim
     from ..products.alembic.baked import AlembicBaked
     from ..products.images import TexturesFolderProduct
 
     ProductTask.register_product_file_class(BlenderSurfacing)
-    ProductTask.register_product_file_class(MayaActorAnim)
     ProductTask.register_product_file_class(AlembicBaked)
     ProductTask.register_product_file_class(TexturesFolderProduct)
 

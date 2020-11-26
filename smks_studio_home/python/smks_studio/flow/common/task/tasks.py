@@ -56,21 +56,22 @@ class AddTask(flow.Action):
         task_names = self.task_name.get()
         if task_names:
             task_names = task_names.replace(';', ' ').replace('\n', ' ').split(' ')
-            task = self
-            for task_name in task_names:
-                if tasks.has_mapped_name(task_name):
-                    self.message.set("<font color='orange'>%r already exists</font>" % task_name)
-                    return self.get_result(close=False)
-                else:
-                    task = tasks.add(self.task_name.get(), self.task_type.get_task_type())
-                tasks.touch()
-            if button is self.OK:
-                return self.get_result(close=True, goto=task.oid())
-            else:
-                return self.get_result(close=False)
         else:
-            self.message.set("<font color='red'>Please set a name</font>")
+            task_names = [self.task_type.get()]
+
+        for task_name in task_names:
+            if tasks.has_mapped_name(task_name):
+                self.message.set("<font color='orange'>%r already exists</font>" % task_name)
+                return self.get_result(close=False)
+            else:
+                task = tasks.add(task_name, self.task_type.get_task_type())
+            tasks.touch()
+
+        if button is self.OK:
+            return self.get_result(close=True, goto=task.oid())
+        else:
             return self.get_result(close=False)
+
 
 
 class ToggleShowDoneAction(flow.Action):

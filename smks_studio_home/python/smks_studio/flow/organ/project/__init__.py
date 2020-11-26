@@ -68,9 +68,6 @@ class OrganProject(SmksProject):
         return ["%s/%s" % (oid, child[1]) for child in self.root().session().cmds.Flow.ls(self.open.oid())[0]
                 if child and child[3]]
 
-    def get_nuke_project_tools_path(self):
-        return os.path.join(self.get_tools_path(), 'NUKE')
-
     def get_maya_project_path(self):
         return os.path.join(self.get_away_path(), 'MayaProjects')
 
