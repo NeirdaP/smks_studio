@@ -20,8 +20,9 @@ class GenerateMultiResolutions(SmksAction):
     DEFAULT_MESSAGE = "Generate low and middle resolutions from high ?"
 
     def get_buttons(self):
-        if os.path.join(self.folder, self.HIGH_DIR):
-            self.message.set("Cannot find %s" % os.path.join(self.folder.get_direct_read_path(), self.HIGH_DIR))
+        path = self._product.folder.get_direct_read_path()
+        if not os.path.isdir(os.path.join(path, self._product.HIGH_DIR)):
+            self.message.set("Cannot find %s" % os.path.join(path, self._product.HIGH_DIR))
             return [self.CANCEL]
         return super(GenerateMultiResolutions, self).get_buttons()
 
@@ -95,3 +96,4 @@ class TexturesFolderProduct(FolderProduct):
         resize_images_from_folder(os.path.join(src_path, self.HIGH_DIR),
                                   os.path.join(src_path, self.LOW_DIR),
                                   512, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50+progress * 50)))
+        logger.info("Multi resolution textures created\nprogress:100")
