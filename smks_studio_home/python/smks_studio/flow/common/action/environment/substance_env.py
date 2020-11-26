@@ -124,6 +124,10 @@ class SubstanceEnvironment(Environment):
             try:
                 shutil.copytree(plugin, dst_path, dirs_exist_ok=True)
             except TypeError:  # python < 3.8
+                try:
+                    shutil.rmtree(dst_path, ignore_errors=True)
+                except OSError:
+                    pass
                 shutil.copytree(plugin, dst_path)
 
     def setup_editor_variable(self, for_rendering):
