@@ -121,7 +121,10 @@ class SubstanceEnvironment(Environment):
         for plugin in self.plugins.get_folders():
             dst_path = os.path.join(os.path.expanduser('~'), "Documents", "Allegorithmic",
                                     "Substance Painter", "plugins", os.path.basename(plugin))
-            shutil.copytree(plugin, dst_path, dirs_exist_ok=True)
+            try:
+                shutil.copytree(plugin, dst_path, dirs_exist_ok=True)
+            except TypeError:  # python < 3.8
+                shutil.copytree(plugin, dst_path)
 
     def setup_editor_variable(self, for_rendering):
         try:
