@@ -587,3 +587,43 @@ class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDoc
 
     def unit_test(self):
         raise NotImplementedError()
+
+
+def _smks_ref(ref_type):
+
+    class SmksRef(flow.values.Ref):
+
+        def __init__(self, parent, name):
+            super(SmksRef, self).__init__(parent, name)
+            self._ref_type = ref_type
+
+        def get(self):
+            source_oid = self.get_source_oid()
+            if self.source_object is None or self.source_object.oid() != source_oid:
+                if source_oid is None:
+                    return None
+                try:
+                    self.source_object = self._mng.get_object(source_oid)
+                except (flow.MissingChildError, flow.MissingRelationError):
+                    logging.getLogger("kabaret.smks_studio.flow").warning("The reference %s does not exist anymore" %
+                                                                          source_oid)
+                    self.set(None)
+
+            return self.source_object
+
+        def _assert_source_compatible(self, object):
+            return True
+
+        def _validate_source_object(self, source_object):
+            if source_object is not None:
+                if self._ref_type is not None and not isinstance(source_object, self._ref_type):
+                    raise flow.RefSourceTypeError('This is not a %s' % self._ref_type.__name__)
+            return source_object
+    return SmksRef
+
+
+class SmksConnection(flow.Connection):
+
+    def __init__(self, related_type=None, ref_type=None):
+        super(SmksConnection, self).__init__(ref_type=ref_type or _smks_ref(related_type))
+
