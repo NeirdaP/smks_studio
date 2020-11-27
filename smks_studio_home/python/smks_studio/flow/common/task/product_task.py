@@ -291,7 +291,7 @@ class ProductTask(Task):
             if isinstance(product, product_type):
                 return product
         if create:
-            return self.products.add('', product_type)
+            return self.outputs.add('', product_type)
         return None
 
     @classmethod
