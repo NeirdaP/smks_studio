@@ -687,7 +687,7 @@ class MayaEnvironment(Environment):
 
         bank = self.root().project().get_default_bank()
         if bank:
-            self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(True)
+            self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(create=True)
 
         # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.maya.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.get_value(self.script_root_path)
