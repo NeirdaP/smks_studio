@@ -126,7 +126,7 @@ class CommonResources(SmksObject, FolderMixin):
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
 
-    def get_anim_bank_folder_path(self):
+    def get_anim_bank_folder_path(self, create=True):
         path = self.library.anim.path()
         if create:
             try:
