@@ -295,7 +295,7 @@ class OpenSubstanceAction(flow.Action):
         surfacing = asset.get_task("Surfacing")
         work = surfacing.default_work()
         if not os.path.isfile(work.file.path()):
-            work.initialize()
+            work.initialize().wait()
         work.edit.run('')
 
 
@@ -349,6 +349,7 @@ class BlenderLookdevWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
 
         input_path = input.file_path()
+
         ext = os.path.splitext(input_path)[1]
         asset_name = self._asset.name()
         asset_type = self._asset.ASSET_SHORT_TYPE
@@ -364,8 +365,6 @@ class BlenderLookdevWork(BlenderWork):
                 objects = blender_utils.import_alembic(input_path)
                 createLookdev.rename_root(asset_type, asset_name)
                 createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
-                bpy.ops.file.make_paths_absolute()
-                bpy.ops.wm.save_as_mainfile(filepath=self.file.path(), relative_remap=False)
         else:
             return super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
