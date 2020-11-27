@@ -97,9 +97,14 @@ class TexturesLib(Folder):
         return destination
 
 
+class AnimLib(Folder):
+    pass
+
+
 class Library(SmksObject, FolderMixin):
     ICON = 'folder'
     textures_lib = flow.Child(TexturesLib)
+    anim = flow.Child(AnimLib)
 
 
 class LookdevRenderSet(BlenderScene):
@@ -120,6 +125,15 @@ class CommonResources(SmksObject, FolderMixin):
 
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
+
+    def get_anim_bank_folder_path(self, create=True):
+        path = self.library.anim.path()
+        if create:
+            try:
+                os.makedirs(path)
+            except OSError:
+                pass
+        return path
 
 
 class GlobalSettings(SmksObject):
@@ -264,6 +278,9 @@ class BurrowProject(SmksProject):
         register_work_files()
         register_products()
 
+    def get_default_bank(self):
+        return self.common_resources
+
     def get_settings(self):
         return self.settings
 
@@ -283,6 +300,9 @@ class BurrowProject(SmksProject):
         return client
 
     def versioning_system(self):
+        """
+        :rtype: smks_studio.flow.common.file.versioning.VersioningSystem
+        """
         system_choice = self.admin.versioning_system.system
         if system_choice.get() == system_choice.VERSA:
             return self.admin.versioning_system.versa_system
