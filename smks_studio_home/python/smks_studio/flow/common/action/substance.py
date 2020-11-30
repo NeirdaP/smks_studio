@@ -15,6 +15,36 @@ import kabaret.flow as flow
 from .edit_action import EditAction
 
 
+class SubstanceContext(flow.Object):
+
+    def install_context(self, env):
+        logging.getLogger("kabaret.smks_studio.substance").debug("Nothing to install")
+
+    def install_plugin(self, plugin_folder, parameters=None):
+        """
+        :type plugin_folder: str
+        :type parameters: dict
+        :param parameters: parameters to send to the plugin
+        :param plugin_folder: plugin folder path
+        """
+        import shutil
+        dst_path = os.path.join(os.path.expanduser('~'), "Documents", "Allegorithmic",
+                                "Substance Painter", "plugins", os.path.basename(plugin_folder))
+        try:
+            shutil.copytree(plugin_folder, dst_path, dirs_exist_ok=True)
+        except TypeError:  # python < 3.8
+            try:
+                shutil.rmtree(dst_path, ignore_errors=True)
+            except OSError:
+                pass
+            shutil.copytree(plugin_folder, dst_path)
+
+        if parameters:
+            with open(os.path.join(dst_path, "parameters.js"), 'w') as fp:
+                for key, value in parameters.items():
+                    fp.write("var %s=%r;\n" % (key, value))
+
+
 class SubstanceEdit(EditAction):
     ICON = 'substance'
     EDITOR_NAME = 'Substance'
@@ -25,3 +55,15 @@ class SubstanceEdit(EditAction):
 
     def _get_edited_object(self):
         return self._document
+
+    def _get_context_node(self, button):
+        try:
+            context = self._document.get_context_node()
+        except AttributeError:
+            return None
+        if isinstance(context, SubstanceContext):
+            env = self.get_environment()
+            context.install_context(env)
+        return context
+
+
