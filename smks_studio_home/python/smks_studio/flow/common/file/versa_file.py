@@ -241,6 +241,10 @@ class VersaSystem(VersioningSystem):
         file = file.path()
         return self.send_command("version_revision \"%s\" \"%s\"" % (file, version_id))
 
+    def get_revision_versions(self, file, revision_id):
+        versions = dict(self.send_command("revision_versions %s" % revision_id))
+        return versions
+
     def add_version_to_revision(self, file, new_version, revision_name):
         return self.send_command("add_version \"%s\" \"%s\"" % (revision_name, new_version))
 

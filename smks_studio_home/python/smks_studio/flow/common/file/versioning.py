@@ -138,6 +138,15 @@ class VersioningSystem(SmksObject):
         """
         raise NotImplementedError()
 
+    def get_revision_versions(self, file, revision_id):
+        """
+        Return the revision corresponding to the given version
+        :type file: smks_studio.flow.common.file.versioning.Versionable
+        :param version_id: requested version
+        :return: the id of the revision assigned to the given version, if no revision is found, return an empty string
+        """
+        raise NotImplementedError()
+
     def get_history(self, file, **kwargs):
         """
         Return the revisions list
