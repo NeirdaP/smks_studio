@@ -447,7 +447,10 @@ class OpenEmptyVrakAction(VrakEdit):
 class OpenVideoConverter(ConvertVideoAction):
     ICON = 'vide_convert'
 
-    source = flow.Param('').ui(editor='path', multi=True, mode='r')
+    source = flow.Param('').ui(editor='path', multi=True, mode='r', placeholder="Video File or Images Folder")
+    source_sound = flow.Param("").ui(editor='path', mode='r', filters="*.mp3; *.wav; *.m4a; *.flac; *.aac",
+                                     placeholder="Sound File")
+
     conversion_preset = ConvertVideoAction.conversion_preset
     export_path = ConvertVideoAction.export_path
     export_name = ConvertVideoAction.export_name
@@ -457,4 +460,7 @@ class OpenVideoConverter(ConvertVideoAction):
 
     def source_path(self):
         return self.source.get()
+
+    def sound_path(self):
+        return self.source_sound.get()
 
