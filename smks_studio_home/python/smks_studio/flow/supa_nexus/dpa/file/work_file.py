@@ -7,7 +7,6 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksConnection
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.jobs.local_job import LocalJob, RunJobAction, SingleRunningJobs
@@ -256,7 +255,6 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     main_source = SmksConnection(flow.Object)
     basename = flow.Param("").ui(hidden=True).watched()
-    _maya_context = flow.Child(MayaContext)
 
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
     edit = flow.Child(EditFile)
@@ -288,8 +286,8 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         if child_value is self.basename:
             self.file._basename.set(self.basename.get())
 
-    def get_maya_context(self):
-        return self._maya_context
+    def get_context_node(self):
+        return None
 
     def _injection_provider(self, slot_name, default_type):
         return None

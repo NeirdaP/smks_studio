@@ -223,7 +223,10 @@ def reference_blender_objects(blender_path, collection_pattern='*', destination_
 
         set_object_as_current(instance)
         bpy.ops.object.make_override_library()
-        imported += instance.instance_collection.all_objects
+        try:
+            imported += col.all_objects
+        except ReferenceError:
+            pass
 
     return imported
 
@@ -388,15 +391,18 @@ def list_all_meshes(collection_pattern='*'):
     return meshList
 
 
-def save_scene(filePath=None):
+def save_scene(filepath=None):
     """
     save scene as new version.
     save as .v000 if does not exists
     """
-    if filePath:
-        bpy.ops.wm.save_as_mainfile(filepath=filePath)
+    bpy.context.preferences.filepaths.use_relative_paths = False
+    bpy.ops.file.make_paths_absolute()
+
+    if filepath:
+        bpy.ops.wm.save_as_mainfile(filepath=filepath, relative_remap=False)
     else:
-        bpy.ops.wm.save_mainfile()
+        bpy.ops.wm.save_mainfile(relative_remap=False)
 
 
 def set_object_as_current(obj):

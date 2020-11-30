@@ -70,19 +70,6 @@ class OpenShelfAction(ExploreEditAction):
         return path
 
 
-class SmksSubstancePlugins(flow.values.MultiChoiceValue):
-
-    def choices(self):
-        from smks_studio.flow.common.dcc_scripts.substance_painter import plugins
-        plugins_dir = os.path.dirname(plugins.__file__)
-        return [plugin for plugin in os.listdir(plugins_dir) if os.path.isdir(os.path.join(plugins_dir, plugin))]
-
-    def get_folders(self):
-        from smks_studio.flow.common.dcc_scripts.substance_painter import plugins
-        plugins_dir = os.path.dirname(plugins.__file__)
-        return [os.path.join(plugins_dir, plugin) for plugin in self.get()]
-
-
 class SubstanceEnvironment(Environment):
 
     DEFAULT_VERSION = "6.1.1"
@@ -90,7 +77,6 @@ class SubstanceEnvironment(Environment):
     shelf_name = flow.Param("SupaShelf")
     shelf_path = flow.Computed()
     open_shelf = flow.Child(OpenShelfAction)
-    plugins = flow.Param([], SmksSubstancePlugins)
 
     def __init__(self, parent, name):
         super(SubstanceEnvironment, self).__init__(parent, name)
@@ -116,20 +102,6 @@ class SubstanceEnvironment(Environment):
     def install(self):
         logging.getLogger('kabaret.organ.substance').debug("Nothing to install")
 
-    def setup_plugins(self):
-        import shutil
-        for plugin in self.plugins.get_folders():
-            dst_path = os.path.join(os.path.expanduser('~'), "Documents", "Allegorithmic",
-                                    "Substance Painter", "plugins", os.path.basename(plugin))
-            try:
-                shutil.copytree(plugin, dst_path, dirs_exist_ok=True)
-            except TypeError:  # python < 3.8
-                try:
-                    shutil.rmtree(dst_path, ignore_errors=True)
-                except OSError:
-                    pass
-                shutil.copytree(plugin, dst_path)
-
     def setup_editor_variable(self, for_rendering):
         try:
             import _winreg as winreg
@@ -140,7 +112,6 @@ class SubstanceEnvironment(Environment):
                 raise NotImplementedError("setup_editor_variable: Only implemented for Windows")
 
         super(SubstanceEnvironment, self).setup_editor_variable(for_rendering)
-        self.setup_plugins()
         # Use this to run a startup script
         # self._env["SUBSTANCE_PAINTER_PLUGINS_PATH"] = r"E:\system\profiles\firegreen\Desktop\tmp\substance_script"
         self._env["PYTHONPATH"] = ''  # remove python path because substance does not like P: in PythonPath

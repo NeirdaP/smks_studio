@@ -47,7 +47,7 @@ PainterPlugin
 
 			var asset_name = sourceWithoutExt.split('-');// Erase 'Tech-surfacing_textures'
 		    asset_name = asset_name[0];
-			asset_name = asset_name.replace("CH_", "");
+			asset_name = asset_name.slice(3, asset_name.length);
 			alg.log.info("Nom Asset : " + asset_name);
 
 			var destinationExport = sourceRoot + '/' + asset_name +"/Surfacing/OUTPUTS/" + asset_name + "_Textures/hi";
