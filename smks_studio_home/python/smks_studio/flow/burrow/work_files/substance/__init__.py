@@ -26,7 +26,7 @@ class SubstanceWorkContext(SubstanceContext):
     def install_context(self, env):
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         textures_product = self._task.get_product_of_type(TexturesFolderProduct, create=True)
-        textures_path = textures_product.file.path()
+        textures_path = textures_product.get_direct_write_path()
         if not os.path.isdir(textures_path):
             textures_product.file.add_to_versioning()
         self.install_plugin(os.path.join(os.path.dirname(__file__), "rr_maps_export"), dict(export_path=textures_path))
