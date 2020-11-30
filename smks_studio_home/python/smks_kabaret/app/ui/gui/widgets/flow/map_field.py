@@ -348,6 +348,7 @@ class SmksMapField(MapField):
         self._item_menu = None
         self._filter_edit = None
         self._children_builder = None
+        self._filter = ''
         self._build_timer = QtCore.QTimer()
         self._build_timer.setSingleShot(True)
         super(SmksMapField, self).__init__(parent, session, oid, ui_config)
@@ -401,8 +402,8 @@ class SmksMapField(MapField):
                 self._build_timer.start(5)
 
     def apply_filter(self, filter):
-        if self._map_tree:
-            self._map_tree.apply_filter(filter)
+        self._filter = filter
+        self.update_content()
 
     def build_children(self):
         tree = self.treeWidget()
@@ -457,12 +458,15 @@ class SmksMapField(MapField):
 
     def update_content(self):
         if self._map_tree:
-            self._map_tree.clear()
-
-            self._map_tree.set_columns(self.session.cmds.Flow.get_mapped_columns(self.oid))
+            self._children_builder = None
             if self._build_timer.isActive():
                 self._build_timer.stop()
-            self._children_builder = self._map_tree.set_items(self.session.cmds.Flow.get_mapped_rows(self.oid))
+
+            self._map_tree.clear()
+            self._map_tree.set_columns(self.session.cmds.Flow.get_mapped_columns(self.oid))
+
+            rows = self.session.cmds.Flow.get_mapped_rows(self.oid, filter=self._filter)
+            self._children_builder = self._map_tree.set_items(rows)
             if self._children_builder:
                 try:
                     next(self._children_builder)

@@ -226,6 +226,30 @@ class Get_Object_Info(Cmd):
             )
 
 
+@SmksFlowCmds.cmd
+class Get_Mapped_Rows(Cmd):
+    '''
+    Returns all the rows shown inline for the given map.
+    '''
+
+    def _decode(self, map_oid, filter=""):
+        self.map_oid = map_oid
+        self._filter = filter
+
+    def _execute(self):
+        try:
+            map = self.actor().get_object(self.map_oid)
+        except (flow.MissingChildError, flow.MissingRelationError):
+            raise
+        else:
+            if self._filter:
+                try:
+                    return map.rows(filter=self._filter)
+                except TypeError:
+                    pass
+            return map.rows()
+
+
 class UsersRoot(Root):
     users = flow.Child(Users)
 
