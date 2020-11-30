@@ -1225,7 +1225,7 @@ class File(Versionable, FileMixin):
     def local_file_is_outadated(self):
         local_date = File.file_modification_date(self.local_file.get())
         remote_date = File.file_modification_date(self.original_path())
-        return remote_date - local_date > 60
+        return int(remote_date) - int(local_date) > 25
 
     def is_local(self):
         if os.path.exists(self.local_file.get()):
@@ -1240,7 +1240,9 @@ class File(Versionable, FileMixin):
         if self.is_local():
             locker, is_you = vs_system.get_locker(self)
             if not locker or is_you:
-                if not self.local_file_is_outadated():
+                local_date = File.file_modification_date(self.local_file.get())
+                remote_date = File.file_modification_date(self.original_path())
+                if int(local_date) - int(remote_date) > 25:
                     return True, ""
                 else:
                     return False, "Your file version is outdated or not modified"
