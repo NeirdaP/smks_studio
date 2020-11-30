@@ -356,6 +356,9 @@ class ConvertVideo(object):
         result["pattern"] = source_path
         result["start"] = start_frame
         result["duration"] = None
+        result["minutes"] = "0"
+        result["seconds"] = "0"
+
         process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate), '-i', source_path],
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         output = process.communicate()
