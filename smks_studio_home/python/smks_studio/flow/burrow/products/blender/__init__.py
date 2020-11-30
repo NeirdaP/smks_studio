@@ -14,6 +14,7 @@ class MakeBlenderProductJob(BlenderJob):
     _product = flow.Parent(2)
     do_publish = flow.BoolParam(True)
     do_validate = flow.BoolParam(True)
+    publish_message = flow.Param("")
 
     def run_job(self, worker):
         self._product.make_product(self, worker)
@@ -31,6 +32,7 @@ class BlenderProduct(Product):
 
     def make_product(self, job, worker):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
 
         super(BlenderProduct, self).make_product(job, worker)
         main_source = self.main_source.get()
@@ -39,7 +41,12 @@ class BlenderProduct(Product):
 
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
-        bpy.ops.wm.save_as_mainfile(filepath=self.file.path())
+        utils.save_scene(filepath=self.file.path())
 
-        job.set_progress(80, 100, "Publishing Product")
-        self.file.do_publish("Initialize BAB", True)
+        try:
+            message = job.publish_message.get()
+        except AttributeError:
+            message = ""
+        if not message:
+            message = "Initialize Product"
+        self.file.do_publish(message, True)

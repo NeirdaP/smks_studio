@@ -278,6 +278,7 @@ class OpenSubstanceAction(flow.Action):
 
     def run(self, button):
         import bpy
+        import logging
 
         from smks_studio.utils import clipboard
         from smks_studio.flow.common.dcc_scripts.blender import utils
@@ -288,14 +289,19 @@ class OpenSubstanceAction(flow.Action):
         fbx = self._task.get_product_of_type(BlenderFBXforSubstance, create=True)
         fbx_path = fbx.file.path()
 
+        surfacing = asset.get_task("Surfacing")
+        work = surfacing.default_work()
+
+        print(work.file.path())
+        logging.getLogger("kabaret.smks_studio").info(work.file.path())
+
+        if not os.path.isfile(work.file.path()):
+            work.initialize().wait(timeout=5)
+
         utils.select(utils.list_all_meshes("*%s*:MODEL*" % asset.name()))
         bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True)
         clipboard.copy(fbx_path)
 
-        surfacing = asset.get_task("Surfacing")
-        work = surfacing.default_work()
-        if not os.path.isfile(work.file.path()):
-            work.initialize().wait()
         work.edit.run('')
 
 

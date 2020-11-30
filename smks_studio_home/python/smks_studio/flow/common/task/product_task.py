@@ -245,7 +245,7 @@ class ProductTask(Task):
     AVAILABLE_FILE_TYPES = set()
     AVAILABLE_PRODUCT_TYPES = set()
 
-    TYPE = "Product Creation"
+    TYPENAME = "Product Creation"
 
     _tasks = flow.Parent()
     _group = flow.Parent(2)
@@ -257,7 +257,7 @@ class ProductTask(Task):
 
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
-        self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPE, self.title()))
+        self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPENAME, self.title()))
 
     def default_product(self):
         default_product_type = self.get_default_product_type()

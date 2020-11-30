@@ -50,6 +50,11 @@ class TexturesFolderProduct(FolderProduct):
             return super(TexturesFolderProduct, self).get_direct_read_path()
         return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(), folder)
 
+    def get_direct_write_path(self, folder=HIGH_DIR):
+        if not folder:
+            return self.file.get_direct_write_path()
+        return os.path.join(self.file.get_direct_write_path(), folder)
+
     def add_texture(self, texture_basename, quality_dir=HIGH_DIR):
         originals_dir = os.path.join(self.file.path(), quality_dir)
         if not os.path.isdir(originals_dir):
@@ -90,10 +95,12 @@ class TexturesFolderProduct(FolderProduct):
         src_path = self.folder.get_version_path("VALID")
         logger = logging.getLogger("kabaret.smks_studio.image")
 
-        resize_images_from_folder(os.path.join(src_path, self.HIGH_DIR),
-                                  os.path.join(src_path, self.MIDDLE_DIR),
+        sources_path = os.path.join(src_path, self.HIGH_DIR)
+        if not os.path.exists(sources_path):
+            sources_path = src_path
+
+        resize_images_from_folder(sources_path, os.path.join(src_path, self.MIDDLE_DIR),
                                   2048, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
-        resize_images_from_folder(os.path.join(src_path, self.HIGH_DIR),
-                                  os.path.join(src_path, self.LOW_DIR),
+        resize_images_from_folder(sources_path, os.path.join(src_path, self.LOW_DIR),
                                   512, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50+progress * 50)))
         logger.info("Multi resolution textures created\nprogress:100")

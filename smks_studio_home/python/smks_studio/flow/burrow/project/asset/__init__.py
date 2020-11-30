@@ -57,13 +57,20 @@ class AssetTasks(Tasks):
             Title=task.name()
         ))
 
-    def mapped_items(self, page_num=0, page_size=None):
-        names = self.mapped_names(page_num, page_size)
-        ret = []
-        for name in names:
-            if name.lower() != 'asset_status':
-                ret.append(self.get_mapped(name))
-        return ret
+    def rows(self, filter=''):
+        from smks_studio.flow.common.task import STATUS_DONE
+        page_num = self.current_page_num()
+        page_size = self.page_size()
+        filter = filter.lower()
+        result = []
+        for name in self.mapped_names(page_num, page_size):
+            if name.lower() == 'asset_status':
+                continue
+            if not filter or filter in name.lower():
+                item = self.get_mapped(name)
+                if self._show_done or item.status.get() != STATUS_DONE:
+                    result.append(self.row(item))
+        return result
 
 
 class AssetStatus(TaskStatusValue):
@@ -119,7 +126,7 @@ class Asset(TasksGroupTask):
     ASSET_TYPE = 'Asset'
     ASSET_SHORT_TYPE = ''
     FOLDER = 'assets'
-    TYPE = ASSET_TYPE
+    TYPENAME = ASSET_TYPE
 
     assigned = copy_child(TasksGroupTask.assigned, AssetAssignedUser)
     source_name = flow.Param('').ui(hidden=True)
@@ -129,6 +136,7 @@ class Asset(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
+        actorize_task = self.get_task_of_type(ActorizationTask, create=True)
         # self.reset_tasks_types()  # temporary patch
 
     def reset_tasks_types(self):
@@ -140,7 +148,7 @@ class Asset(TasksGroupTask):
         return os.path.join(super(Asset, self).path_dirname(), self.FOLDER)
 
     def available_task_types(self):
-        return dict((task.TYPE, task) for task in self.TASK_TYPES.values())
+        return dict((task.TYPENAME, task) for task in self.TASK_TYPES.values())
 
     def files_prefix(self):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
@@ -152,7 +160,7 @@ class LibraryTask(Asset):
     FOLDER = 'LIBS'
     LONG_TYPE = ASSET_TYPE
 
-    TYPE = ASSET_TYPE
+    TYPENAME = ASSET_TYPE
 
 
 class PropTask(Asset):
@@ -161,7 +169,7 @@ class PropTask(Asset):
     FOLDER = 'PROPS'
     LONG_TYPE = ASSET_TYPE
 
-    TYPE = ASSET_TYPE
+    TYPENAME = ASSET_TYPE
 
 
 class CharTask(Asset):
@@ -170,7 +178,7 @@ class CharTask(Asset):
     FOLDER = 'CHARS'
     LONG_TYPE = 'Character'
 
-    TYPE = ASSET_TYPE
+    TYPENAME = ASSET_TYPE
 
 
 class SetTask(Asset):
@@ -179,7 +187,7 @@ class SetTask(Asset):
     FOLDER = 'BGS'
     LONG_TYPE = 'sets'
 
-    TYPE = ASSET_TYPE
+    TYPENAME = ASSET_TYPE
 
 
 class CamTask(Asset):
@@ -188,7 +196,7 @@ class CamTask(Asset):
     FOLDER = 'CAMS'
     LONG_TYPE = 'Camera'
 
-    TYPE = ASSET_TYPE
+    TYPENAME = ASSET_TYPE
 
 
 class GlobalSettings(SmksObject):
@@ -394,7 +402,7 @@ class IngestAssets(SmksAction):
 
 class Assets(Tasks):
     ICON = 'bank'
-    TYPE = "Bank Production"
+    TYPENAME = "Bank Production"
 
     settings = flow.Child(AssetsSettings)
     edit_settings = flow.Child(GoToSettings)
@@ -404,10 +412,10 @@ class Assets(Tasks):
 
     def available_task_types(self):
         return {
-            PropTask.TYPE: PropTask,
-            CharTask.TYPE: CharTask,
-            SetTask.TYPE: SetTask,
-            CamTask.TYPE: CamTask,
+            PropTask.TYPENAME: PropTask,
+            CharTask.TYPENAME: CharTask,
+            SetTask.TYPENAME: SetTask,
+            CamTask.TYPENAME: CamTask,
         }
 
     def get_settings(self):

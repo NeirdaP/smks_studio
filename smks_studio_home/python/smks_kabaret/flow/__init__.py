@@ -496,11 +496,13 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def unit_test(self):
         raise NotImplementedError()
 
-    def rows(self):
+    def rows(self, filter=''):
         page_num = self.current_page_num()
         page_size = self.page_size()
-        for item in self.mapped_items(page_num, page_size):
-            yield self.row(item)
+        filter = filter.lower()
+        for name in self.mapped_names(page_num, page_size):
+            if not filter or filter in name.lower():
+                yield self.row(self.get_mapped(name))
 
     def change_type(self, mapped_name, object_type):
         mapped_names = []
@@ -584,6 +586,14 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
 
 class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):
+
+    def rows(self, filter=''):
+        page_num = self.current_page_num()
+        page_size = self.page_size()
+        filter = filter.lower()
+        for name in self.mapped_names(page_num, page_size):
+            if not filter or filter in name.lower():
+                yield self.row(self.get_mapped(name))
 
     def unit_test(self):
         raise NotImplementedError()

@@ -30,7 +30,8 @@ class SetupProduct(MayaProduct):
 
 
 class SetupTask(AssetProductTask):
-    TYPE = 'Setup'
+    TYPENAME = 'Setup'
+    ICON = 'setup'
 
     _asset = flow.Parent()
 

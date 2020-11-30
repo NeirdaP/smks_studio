@@ -244,9 +244,20 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         return self.run_make_product_job(force=force, **kwargs)
 
     def update_from_source(self, source):
+        from .input import ProductRefInput
+        version = None
         if not isinstance(source, basestring):
+            if isinstance(source, ProductRefInput):
+                source = source.product
+            vs_system = self.root().project().versioning_system()
+            valid_version = vs_system.get_valid_version()
+            valid_revision = vs_system.get_version_revision(source.file, valid_version)
+            version = [ver for ver in vs_system.get_revision_versions(source.file, valid_revision) if ver != valid_version]
             source = source.file_path()
-        self.generate(force=True, do_publish=True, publish_message="Update from %s" % os.path.basename(source),
+        message = "Update from %s" % os.path.basename(source)
+        if version:
+            message = "Update from %s:[%s]" % (os.path.basename(source), ", ".join(version))
+        self.generate(force=True, do_publish=True, publish_message=message,
                       do_validate=True)
 
     def on_validate(self, file):

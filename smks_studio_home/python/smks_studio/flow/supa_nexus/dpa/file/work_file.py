@@ -9,7 +9,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
-from smks_studio.flow.common.jobs.local_job import LocalJob, RunJobAction, SingleRunningJobs
+from smks_studio.flow.common.jobs.local_job import OrganLocalJob, LocalJob, SingleRunningJobs
 
 from smks_studio.flow.common.file.versioning import PublishAll
 
@@ -106,7 +106,7 @@ class EditFile(ActionMirror):
         self.set_mirrored_action(self._work.file.get_edit_action())
 
 
-class InitWorkJob(LocalJob):
+class InitWorkJob(OrganLocalJob):
 
     _work = flow.Parent(2)
 
@@ -115,29 +115,6 @@ class InitWorkJob(LocalJob):
 
     def run_job(self, worker):
         self._work.build_work(self, worker)
-
-    def submit(self):
-        import subprocess
-        import smks_studio
-        import smks_studio.flow.common.jobs.worker.organ_worker as organ_worker
-
-        command_args = [sys.executable, '-m', organ_worker.__name__, self.oid()]
-        env_dict = os.environ.copy()
-        env_dict['PYTHONPATH'] = ';'.join((
-            os.path.dirname(os.path.dirname(smks_studio.__file__)),
-            os.path.dirname(organ_worker.__file__)
-        ))
-
-        shell = False
-        if self.show_console.get():
-            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
-            shell = True
-
-        logging.getLogger('kabaret.smks_studio.maya').debug('### LocalJob Command Line ###\n' +
-                                                            subprocess.list2cmdline(command_args))
-        env_dict = dict([(str(key), str(value)) for key, value in env_dict.items()])
-
-        return subprocess.Popen(command_args, shell=shell, env=env_dict, stdout=sys.stdout)
 
 
 class InitWorkJobs(SingleRunningJobs):

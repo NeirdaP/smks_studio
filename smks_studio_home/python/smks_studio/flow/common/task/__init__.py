@@ -247,7 +247,7 @@ class ExploreTaskAction(ExploreEditAction):
 
 class Task(SmksObject, FolderMixin):
 
-    TYPE = "Standard"
+    TYPENAME = "Standard"
 
     _thumbnail = flow.Child(TaskThumbnail)
 
@@ -325,16 +325,12 @@ class Task(SmksObject, FolderMixin):
 
     def get_icon_ref(self):
         status_to_icon = {
-            STATUS_TODO: 'INV',
-            STATUS_WIP: 'WIP',
-            STATUS_WIP: 'WIP',
-            STATUS_DONE: 'DONE',
-            STATUS_CANCELLED: 'OOP'
+            STATUS_TODO: self.ICON,
+            STATUS_WIP: self.ICON,
+            STATUS_DONE: ("icons.status", "DONE"),
+            STATUS_CANCELLED: ("icons.status", "OOP"),
         }
-        icon = status_to_icon.get(self.status.get())
-        if icon is None:
-            return None
-        return 'icons.status', icon
+        return status_to_icon.get(self.status.get())
 
     def is_ready(self):
         return self.status.get() == STATUS_TODO

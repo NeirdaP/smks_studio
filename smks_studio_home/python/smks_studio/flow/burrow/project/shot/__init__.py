@@ -89,7 +89,7 @@ class Shot(TasksGroupTask):
     SHOT_TYPE = 'Shot'
     SHOT_SHORT_TYPE = ''
     FOLDER = 'shots'
-    TYPE = 'Shot'
+    TYPENAME = 'Shot'
 
     _shots = flow.Parent()
 
@@ -111,7 +111,7 @@ class Shot(TasksGroupTask):
 
     def available_task_types(self):
         return {
-            ProductTask.TYPE: ProductTask,
+            ProductTask.TYPENAME: ProductTask,
         }
 
     def files_prefix(self):
@@ -327,7 +327,7 @@ class ImportTimelineFile(SmksAction):
 
 class Shots(Tasks):
     ICON = 'sequence'
-    TYPE = "Bank Production"
+    TYPENAME = "Bank Production"
 
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
@@ -340,7 +340,7 @@ class Shots(Tasks):
 
     def available_task_types(self):
         return {
-            Shot.TYPE: Shot,
+            Shot.TYPENAME: Shot,
         }
 
     def get_settings(self):
