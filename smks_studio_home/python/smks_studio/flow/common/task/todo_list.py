@@ -40,7 +40,7 @@ class TodoList(MapOfRefs):
         if isinstance(object, Task):
             row.update(dict(
                 Title=object.title.get(),
-                Type=object.TYPE,
+                Type=object.TYPENAME,
                 Status=object.status.get(),
             ))
         else:

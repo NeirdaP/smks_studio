@@ -13,7 +13,8 @@ from .asset_task import AssetProductTask
 
 
 class SurfacingTask(AssetProductTask):
-    TYPE = 'Surfacing'
+    TYPENAME = 'Surfacing'
+    ICON = 'shad'
 
     _asset = flow.Parent(2)
 

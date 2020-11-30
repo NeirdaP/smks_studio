@@ -60,7 +60,7 @@ class Productions(Tasks):
         from smks_studio.flow.supa_nexus.project.production import Production
 
         return {
-            Production.TYPE: Production,
+            Production.TYPENAME: Production,
         }
 
     def available_user_names(self):

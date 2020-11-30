@@ -124,6 +124,15 @@ class Tasks(SmksMap, FolderMixin):
     def mapped_type(cls):
         return Task
 
+    def get_task_of_type(self, type, create=False):
+        for name in self.mapped_names():
+            item = self.get_mapped(name)
+            if isinstance(item, type):
+                return item
+        if create:
+            self.add(type.TYPENAME, type)
+        return None
+
     def path_basename(self):
         return super(Tasks, self).path_basename().upper()
 
@@ -147,14 +156,16 @@ class Tasks(SmksMap, FolderMixin):
             object_type = mapped_type
         return object_type
 
-    def rows(self):
+    def rows(self, filter=''):
         from smks_studio.flow.common.task import STATUS_DONE
         page_num = self.current_page_num()
         page_size = self.page_size()
-        rows = []
-        for item in self.mapped_items(page_num, page_size):
-            if self._show_done or item.status.get() != STATUS_DONE:
-                yield self.row(item)
+        filter = filter.lower()
+        for name in self.mapped_names(page_num, page_size):
+            if not filter or filter in name.lower():
+                item = self.get_mapped(name)
+                if self._show_done or item.status.get() != STATUS_DONE:
+                    yield self.row(item)
 
     def columns(self):
         columns = ['Title', 'Type', 'Status']
@@ -172,7 +183,7 @@ class Tasks(SmksMap, FolderMixin):
             date = "%s --> %s" % (strftime("%d-%m-%y", gmtime(start)), strftime("%d-%m-%y", gmtime(end)))
         row.update(dict(
             Title=task.title(),
-            Type=task.TYPE,
+            Type=task.TYPENAME,
             Status=task.status.get(),
         ))
         if self._show_assigned:
@@ -207,7 +218,7 @@ class Tasks(SmksMap, FolderMixin):
 
 class TasksGroupTask(Task):
 
-    TYPE = "Group"
+    TYPENAME = "Group"
 
     tasks = flow.Child(Tasks).ui(expanded=True,
                                  columns_width=(20, 20, 10, 20),
@@ -219,6 +230,9 @@ class TasksGroupTask(Task):
     def get_task(self, task_name):
         return self.tasks.get_mapped(task_name)
 
+    def get_task_of_type(self, type, create=False):
+        return self.tasks.get_task_of_type(type, create=create)
+
     def add_task(self, task_name, task_type=None):
         return self.tasks.add(task_name, task_type)
 
@@ -226,8 +240,8 @@ class TasksGroupTask(Task):
         from .product_task import ProductTask
 
         return {
-            ProductTask.TYPE: ProductTask,
-            TasksGroupTask.TYPE: TasksGroupTask,
+            ProductTask.TYPENAME: ProductTask,
+            TasksGroupTask.TYPENAME: TasksGroupTask,
         }
 
     def get_task_duration(self):

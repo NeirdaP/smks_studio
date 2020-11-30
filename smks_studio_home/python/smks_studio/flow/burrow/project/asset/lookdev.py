@@ -29,13 +29,22 @@ class LookdevBlenderProduct(BlenderProduct):
         if main_source:
             utils.append_blender_objects(main_source.get_direct_read_path(),
                                          collection_pattern="*%s*:MODEL*" % self._asset.name())
-        bpy.ops.wm.save_as_mainfile(filepath=self.file.path())
+        utils.save_scene(filepath=self.file.path())
 
         job.set_progress(80, 100, "Publishing Product")
-        self.file.do_publish("Initialize BAB", True)
+        try:
+            message = job.publish_message.get()
+        except AttributeError:
+            message = ""
+        if not message:
+            message = "Initialize Product"
+        self.file.do_publish(message, True)
 
 
 class LookdevTask(AssetProductTask):
+
+    ICON = "lookdev"
+
     _asset = flow.Parent()
 
     LOOKDEV_INPUT = "LookdevSet"
