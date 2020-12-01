@@ -30,6 +30,9 @@ class SetupProduct(MayaProduct):
 
 
 class SetupTask(AssetProductTask):
+    TYPENAME = 'Setup'
+    ICON = 'setup'
+
     _asset = flow.Parent()
 
     def available_work_types(self):

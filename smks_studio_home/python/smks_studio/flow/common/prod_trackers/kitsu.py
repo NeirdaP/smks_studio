@@ -262,7 +262,10 @@ class KitsuClient(ProdTrackerClient):
 
     def get_task_link(self, task):
         if not isinstance(task, dict):
-            task = gazu.task.get_task(task)
+            try:
+                task = gazu.task.get_task(task)
+            except gazu.exception.RouteNotFoundException:
+                raise RuntimeError("Cannot find this task(%s) in Kitsu" % task)
         task['project_id'] = self.project['id']
         return gazu.task.get_task_url(task)
 

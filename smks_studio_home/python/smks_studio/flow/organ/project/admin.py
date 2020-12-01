@@ -169,6 +169,7 @@ class ReversionAdmin(SmksObject):
             
         return '\n'.join(commands)
 
+
 class CreateFoldersAction(flow.Action):
     
     _CREATE_ALL = '<-Create All->'
@@ -183,7 +184,8 @@ class CreateFoldersAction(flow.Action):
             'SYSTEM': project.get_system_path(),
             'RVS REPO': project.admin.reversion.get_repo_path(linux=False),
             'TOOLS': project.get_tools_path(),
-            'TOOLS/NUKE': project.get_nuke_project_tools_path(),
+            'NUKE_TOOLS': os.path.join(project.get_tools_path(), "NUKE", "SCRIPTS"),
+            'MAYA_TOOLS': os.path.join(project.get_tools_path(), "MAYA", "SCRIPTS"),
             'AWAY': project.get_away_path(),
             'REFS': project.get_refs_path(),
             'PROD': project.get_prod_path(),
@@ -324,7 +326,8 @@ class InitializeProject(flow.Action):
             'SYSTEM': project.get_system_path(),
             'RVS REPO': project.admin.reversion.get_repo_path(linux=False),
             'TOOLS': project.get_tools_path(),
-            'TOOLS/NUKE': project.get_nuke_project_tools_path(),
+            'NUKE_TOOLS': os.path.join(project.get_tools_path(), "NUKE", "SCRIPTS"),
+            'MAYA_TOOLS': os.path.join(project.get_tools_path(), "MAYA", "SCRIPTS"),
             'AWAY': project.get_away_path(),
             'REFS': project.get_refs_path(),
             'PROD': project.get_prod_path(),

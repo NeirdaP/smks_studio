@@ -5,7 +5,8 @@ from six import string_types as basestring
 from kabaret import flow
 
 from smks_kabaret.flow import VirtualChild
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksConnection
+
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -151,7 +152,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     _asset = flow.Parent(4)
 
     basename = flow.Param("").ui(hidden=True).watched()
-    main_source = flow.Connection(flow.Object)
+    main_source = SmksConnection(flow.Object)
     auto_update = flow.BoolParam(False)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
     validate_last_version = flow.Child(ValidateLastVersionMirror)
@@ -243,9 +244,20 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         return self.run_make_product_job(force=force, **kwargs)
 
     def update_from_source(self, source):
+        from .input import ProductRefInput
+        version = None
         if not isinstance(source, basestring):
+            if isinstance(source, ProductRefInput):
+                source = source.product
+            vs_system = self.root().project().versioning_system()
+            valid_version = vs_system.get_valid_version()
+            valid_revision = vs_system.get_version_revision(source.file, valid_version)
+            version = [ver for ver in vs_system.get_revision_versions(source.file, valid_revision) if ver != valid_version]
             source = source.file_path()
-        self.generate(force=True, do_publish=True, publish_message="Update from %s" % os.path.basename(source),
+        message = "Update from %s" % os.path.basename(source)
+        if version:
+            message = "Update from %s:[%s]" % (os.path.basename(source), ", ".join(version))
+        self.generate(force=True, do_publish=True, publish_message=message,
                       do_validate=True)
 
     def on_validate(self, file):

@@ -505,7 +505,7 @@ class AssignedTasks(flow.DynamicMap):
         if isinstance(item, Task):
             row.update(dict(
                 Title=item.title(),
-                Type=item.TYPE,
+                Type=item.TYPENAME,
                 Status=item.status.get(),
             ))
         else:

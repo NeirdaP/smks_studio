@@ -356,6 +356,9 @@ class ConvertVideo(object):
         result["pattern"] = source_path
         result["start"] = start_frame
         result["duration"] = None
+        result["minutes"] = "0"
+        result["seconds"] = "0"
+
         process = subprocess.Popen([cls.executable(), '-f', 'image2', '-r', str(frame_rate), '-i', source_path],
                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         output = process.communicate()
@@ -735,6 +738,9 @@ class ConvertVideoAction(EditAction):
     def source_path(self):
         raise NotImplementedError()
 
+    def sound_path(self):
+        return ""
+
     def get_sequence_info(self):
         path = self.source_path()
         preset = self.conversion_preset.get_preset()
@@ -839,11 +845,15 @@ class ConvertVideoAction(EditAction):
                                    self.export_name.get())
         preset = self.conversion_preset.get_preset()
         source = self._get_edited_path(button)
+        sound_file = self.sound_path()
 
         if preset:
             parameters = preset.get_parameters()
         else:
             parameters = dict()
+
+        if sound_file:
+            parameters["sound_file"] = sound_file
 
         for key, value in self.parameters.get_parameters().items():
             if value:

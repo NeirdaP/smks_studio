@@ -51,7 +51,6 @@ class BlenderJob(LocalJob):
         if template:
             command_args += ["--app-template", template]
         command_args = command_args + ["--python", blender_worker.__file__.replace(".pyc", ".py"), "--",  self.oid()]
-
         return self._create_process(command_args)
 
 

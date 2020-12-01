@@ -198,7 +198,7 @@ class BlenderWork(Work):
             blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(main_source_path):
             if not is_update or not (os.path.abspath(input_path) in blender_utils.libraries_path()):
-                blender_utils.reference_blender_objects(input_path, namespace)
+                blender_utils.reference_blender_objects(input_path)
             blender_utils.load_external_scene_markers(input_path)
         elif ext == '.json':
             try:

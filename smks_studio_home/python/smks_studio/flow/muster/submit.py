@@ -202,11 +202,6 @@ class PaddingValue(ImageSettingsValue):
     def get_image_setting(self, image_settings):
         return image_settings.padding.get()
 
-class PixelAspectRatioValue(ImageSettingsValue):
-    
-    def get_image_setting(self, image_settings):
-        return image_settings.pixel_aspect_ratio.get()
-
 #
 #         MONTAGE VALUE
 #

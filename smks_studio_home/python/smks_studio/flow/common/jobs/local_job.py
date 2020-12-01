@@ -444,7 +444,11 @@ class OrganLocalJob(LocalJob):
         import smks_studio
         import smks_studio.flow.common.jobs.worker.organ_worker as organ_worker
 
-        command_args = [sys.executable, '-m', organ_worker.__name__, self.oid()]
+        python = sys.executable
+        if "python" not in python:
+            python = os.path.join(os.getenv("PYTHONDIR", "I:/bin/Python3KBR"), "python")
+
+        command_args = [python, '-m', organ_worker.__name__, self.oid()]
         env_dict = os.environ.copy()
         env_dict['PYTHONPATH'] = ';'.join((
             os.path.dirname(os.path.dirname(smks_studio.__file__)),

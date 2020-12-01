@@ -134,6 +134,9 @@ class SmksProject(SmksObject, FolderMixin):
         return None
 
     def versioning_system(self):
+        """
+        :rtype: smks_studio.flow.common.file.versioning.VersioningSystem
+        """
         raise NotImplementedError()
 
     def get_launcher_actions_oid(self):
@@ -215,7 +218,7 @@ class SmksProject(SmksObject, FolderMixin):
         return os.path.join(self.path_dirname(), 'PROD')
 
     def get_tools_path(self):
-        return os.path.join(self.get_system_path(), 'TOOLS')
+        return os.path.join(self.path_dirname(), 'TOOLS')
 
     def get_team(self):
         return self.team

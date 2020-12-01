@@ -200,13 +200,16 @@ def get_collection_parent(collection, data=None):
     return None
 
 
-def reference_blender_objects(blender_path, namespace='', destination_scene=None):
-    print("Import %s" % blender_path)
-    with bpy.data.libraries.load(blender_path, link=True) as (data_src, data_dst):
-        data_dst.collections = data_src.collections
+def reference_blender_objects(blender_path, collection_pattern='*', destination_scene=None):
+    import fnmatch
+
+    with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
+        data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
     if not destination_scene:
         destination_scene = bpy.data.scenes[0]
+
+    imported = []
 
     for col in data_dst.collections:
         if get_collection_parent(col, data_dst):
@@ -220,8 +223,32 @@ def reference_blender_objects(blender_path, namespace='', destination_scene=None
 
         set_object_as_current(instance)
         bpy.ops.object.make_override_library()
+        try:
+            imported += col.all_objects
+        except ReferenceError:
+            pass
 
-    return data_dst.objects
+    return imported
+
+
+def append_blender_objects(blender_path, collection_pattern='*', destination_scene=None):
+    import fnmatch
+
+    with bpy.data.libraries.load(filepath=blender_path, link=False) as (data_src, data_dst):
+        data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
+
+    if not destination_scene:
+        destination_scene = bpy.data.scenes[0]
+
+    imported = []
+
+    for col in data_dst.collections:
+        if get_collection_parent(col, data_dst):
+            continue
+        destination_scene.collection.children.link(col)
+        imported += col.all_objects
+
+    return imported
 
 
 def load_external_scene_markers(blender_path, destination_scene=None):
@@ -364,15 +391,18 @@ def list_all_meshes(collection_pattern='*'):
     return meshList
 
 
-def save_scene(filePath=None):
+def save_scene(filepath=None):
     """
     save scene as new version.
     save as .v000 if does not exists
     """
-    if filePath:
-        bpy.ops.wm.save_as_mainfile(filepath=filePath)
+    bpy.context.preferences.filepaths.use_relative_paths = False
+    bpy.ops.file.make_paths_absolute()
+
+    if filepath:
+        bpy.ops.wm.save_as_mainfile(filepath=filepath, relative_remap=False)
     else:
-        bpy.ops.wm.save_mainfile()
+        bpy.ops.wm.save_mainfile(relative_remap=False)
 
 
 def set_object_as_current(obj):

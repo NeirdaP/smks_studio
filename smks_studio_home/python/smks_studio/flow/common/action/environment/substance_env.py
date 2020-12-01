@@ -7,7 +7,8 @@ import logging
 
 from kabaret import flow
 
-from smks_studio.flow.common.action.environment import EditorEnvironments, Environment, PluginEnvironment, PluginEnvironments
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.action.environment import EditorEnvironments, Environment
 
 
 class AddSubstanceEnvironment(flow.Action):
@@ -54,29 +55,41 @@ class SubstanceEnvironments(EditorEnvironments):
         return SubstanceEnvironment
 
 
+class OpenShelfAction(ExploreEditAction):
+
+    ICON = 'folder'
+
+    _env = flow.Parent()
+
+    def _get_edited_path(self, button):
+        path = self._env.shelf_path.get()
+        try:
+            os.makedirs(path)
+        except:
+            pass
+        return path
+
+
 class SubstanceEnvironment(Environment):
 
     DEFAULT_VERSION = "6.1.1"
 
     shelf_name = flow.Param("SupaShelf")
     shelf_path = flow.Computed()
+    open_shelf = flow.Child(OpenShelfAction)
 
     def __init__(self, parent, name):
         super(SubstanceEnvironment, self).__init__(parent, name)
-        if not self.shelf_path.get():
-            substance_path = os.path.join(self.root().project().get_away_path(), 'Substance', 'Shelf')
-            self.shelf_path.set(substance_path)
 
     def compute_child_value(self, child_value):
         if child_value is self.shelf_path:
             try:
                 default_bank = self.root().project().banks.get_default_bank()
             except AttributeError:
-                default_bank = None
-            if default_bank:
-                self.shelf_path.set(default_bank.sources.path())
+                substance_path = os.path.join(self.root().project().get_tools_path(), 'Substance', 'Shelf')
+                self.shelf_path.set(substance_path)
             else:
-                self.shelf_path.set('')
+                self.shelf_path.set(default_bank.sources.path())
         else:
             return super(SubstanceEnvironment, self).compute_child_value(child_value)
 
@@ -99,7 +112,6 @@ class SubstanceEnvironment(Environment):
                 raise NotImplementedError("setup_editor_variable: Only implemented for Windows")
 
         super(SubstanceEnvironment, self).setup_editor_variable(for_rendering)
-
         # Use this to run a startup script
         # self._env["SUBSTANCE_PAINTER_PLUGINS_PATH"] = r"E:\system\profiles\firegreen\Desktop\tmp\substance_script"
         self._env["PYTHONPATH"] = ''  # remove python path because substance does not like P: in PythonPath

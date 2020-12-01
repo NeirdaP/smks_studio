@@ -77,7 +77,7 @@ class IngestOutputs(Products):
 
 
 class IngestTask(AssetProductTask):
-    TYPE = 'Ingest'
+    TYPENAME = 'Ingest'
 
     TO_HANDLE_STATUS = ("TODO", "RTK TECH",)
 
@@ -128,19 +128,12 @@ class IngestTask(AssetProductTask):
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
 
-        textures_product = None
         try:
             surfacing_task = self._asset.get_task("Surfacing")
         except flow.MappedNameError:
             surfacing_task = self._asset.add_task("Surfacing", SurfacingTask)
-        products = surfacing_task.outputs.mapped_items()
-        for product in products:
-            if isinstance(product, TexturesFolderProduct):
-                textures_product = product
-                break
 
-        if not textures_product:
-            textures_product = surfacing_task.outputs.add('', TexturesFolderProduct)
+        textures_product = surfacing_task.get_product_of_type(TexturesFolderProduct, create=True)
         textures_product.folder.create_new_version('', False)
         return textures_product
 

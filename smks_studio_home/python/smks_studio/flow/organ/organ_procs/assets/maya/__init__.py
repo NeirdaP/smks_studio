@@ -59,7 +59,6 @@ def apply_maya_settings(settings, messager):
 ---------------------
 FETCHED MAYA SETTINGS
   padding=4
-  pixel_aspect_ratio=1.0
   height=1080
   frame_rate=25
   start=-1 # do not set range start
@@ -92,9 +91,6 @@ FETCHED MAYA SETTINGS
 
     calculated_dar = w / (h * 1.0)
     cmds.setAttr("defaultResolution.deviceAspectRatio", calculated_dar)
-
-    par = settings.get('pixel_aspect_ratio', 1.0)
-    cmds.setAttr("defaultResolution.pixelAspect", par)
 
     start = settings.get('start', -1)
     if start >= 0:

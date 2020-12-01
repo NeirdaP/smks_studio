@@ -156,14 +156,15 @@ class ImportProductsAction(SmksAction):
     pass
 
 
-class ImportFilesAction(SmksAction):
+class AddFileInputsAction(SmksAction):
 
     _inputs = flow.Parent()
 
     path = flow.Param('').ui(editor='path', multi=True, mode='r')
+    copy = flow.BoolParam(False).ui(label="Copy/Import")
 
-    DEFAULT_MESSAGE = 'Import server files'
-    CANCEL, OK = 'Cancel', 'Import'
+    DEFAULT_MESSAGE = 'Add new inputs'
+    CANCEL, OK = 'Cancel', 'Add'
 
     def run(self, button):
         if button is self.CANCEL:
@@ -171,7 +172,7 @@ class ImportFilesAction(SmksAction):
 
         for path in self.path.get().split(';'):
             try:
-                self._inputs.add_input_from_file(path)
+                self._inputs.add_input_from_file(path, copy=self.copy.get())
             except flow.MappedNameError:
                 pass
         self._inputs.touch()
@@ -285,7 +286,7 @@ class Inputs(flow.Map, FolderMixin):
 
     ICON = "input"
 
-    import_files = flow.Child(ImportFilesAction)
+    add_files = flow.Child(AddFileInputsAction)
     import_directory = flow.Child(ImportDirectory)
     import_products = flow.Child(ImportProductsAction)
 

@@ -247,6 +247,22 @@ class ReversionSystem(VersioningSystem):
         rvs = self.get_client(file)
         return rvs.get_version_revision(version_id)
 
+    def get_revision_versions(self, file, revision_id):
+        rvs = self.get_client(file)
+        revision = rvs._get_revision_entry(revision_id)
+        result = []
+
+        # get all the versions and associate each one to the revision is points to
+        try:
+            vers = os.listdir(rvs.vers_path)
+        except OSError:
+            return result
+        for ver in vers:
+            rev = self.get_version_revision(file, ver)
+            if rev == revision:
+                result.append(ver)
+        return result
+
     def add_version_to_revision(self, file, new_version, revision_name):
         rvs = self.get_client(file)
         msg, ok = rvs.set_version(new_version, revision_name)
