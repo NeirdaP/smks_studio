@@ -3,8 +3,6 @@ import json
 import os
 
 
-
-
 def get_rig_add_in_scene():
     """
     Check if the ctl c_rigAdd exists in scene
@@ -28,6 +26,31 @@ def get_asset_visibility(asset):
     return visibilityAttr
 
 
+def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
+    data = get_json_file(jsonPath)
+
+    attrList = []
+
+    for attrib in cmds.listAttr(asset, userDefined=True):
+        if cmds.attributeQuery(attrib, node=asset, hidden=True):
+            continue
+
+        if cmds.getAttr('{0}.{1}'.format(asset, attrib), type=True) == 'enum':
+            attribDict = unfold_enum_attrib(asset, attrib)
+            attrList.append(attribDict)
+        else:
+            attributes = list_asset_attr_to_save(asset)
+            """
+            for attr in attributes:
+                if attr.startswith('ubi_'):
+                    keyframeListValues = get_all_keyframes_from_attribute(asset, attr)
+                    parse_attributes_for_json(asset, attr, keyframeListValues, jsonPath)
+            """
+
+    data[asset] = attrList
+    write_json(data, jsonPath)
+
+
 def list_asset_attr_to_save(asset, attributeList=None):
 
     if attributeList is None:
@@ -36,6 +59,26 @@ def list_asset_attr_to_save(asset, attributeList=None):
             attributeList += cmds.listAttr(asset, userDefined=True)
 
     return attributeList
+
+
+def unfold_enum_attrib(asset, attrib):
+
+    attribBoolNameDict = {}
+
+    enumAttribList = cmds.attributeQuery(attrib, node=asset, listEnum=True)[0].split(':')
+
+    activeValue = cmds.getAttr('{0}.{1}'.format(asset, attrib))
+    for i, enumValue in enumerate(enumAttribList):
+        if i == activeValue:
+            value = True
+        else:
+            value = False
+
+        attribBoolName = '{0}__{1}'.format(attrib, enumValue)
+
+        attribBoolNameDict[attribBoolName] = value
+
+    return attribBoolNameDict
 
 
 def get_all_keyframes_from_attribute(asset, attrib):
@@ -52,13 +95,16 @@ def get_all_keyframes_from_attribute(asset, attrib):
     keyframeList = cmds.keyframe(asset, attribute=attrib, query=True)
 
     if not keyframeList:
-        keyframeListValues['1'] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
+        if cmds.attributeQuery(attrib, node=asset, hidden=True) is False:
+            print(asset, attrib)
+            keyframeListValues['1'] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
 
     else:
         for key in keyframeList:
-
-            keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
             cmds.currentTime(key)
+            if cmds.attributeQuery(attrib, node=asset, hidden=True):
+                continue
+            keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
 
     return keyframeListValues
 
@@ -79,17 +125,20 @@ def parse_attributes_for_json(asset, attribut, keyframeListValues, jsonPath):
 
     data = get_json_file(jsonPath)
 
-    if asset not in data:
-        dataUpdate = {asset: [{attribut: keyframeListValues}]}
-        data.update(dataUpdate)
+    if data is None or data == {}:
+        data = {asset: [{attribut: keyframeListValues}]}
 
-    """
     else:
-        print 'data[asset] : ', data[asset]
-        data[asset] = data[asset].append({attribut: keyframeListValues})
-        dataUpdate = {asset: data[asset]}
-        data.update(dataUpdate)
-    """
+        if asset in data:
+            for attr in data[asset]:
+                for keyframeDict in attr.keys():
+                    if str(keyframeDict) == str(attribut):
+                        continue
+                    data[asset].append({attribut: keyframeListValues})
+
+        else:
+            data[asset] = [{attribut: keyframeListValues}]
+
     write_json(data, jsonPath)
 
     return data
@@ -107,6 +156,11 @@ def write_json(data, path):
         json.dump(data, outfile, indent=4, sort_keys=True)
 
 
+def delete_json(jsonPath):
+    if os.path.exists(jsonPath):
+        os.remove(jsonPath)
+
+
 def execute_in_maya(meshList, jsonPath):
     """
     this is what will be executed in maya scene (could be skipped directly for the list_extra_attr_from_asset)
@@ -115,15 +169,16 @@ def execute_in_maya(meshList, jsonPath):
     :param jsonPath: the path we want to write the json at
     :type jsonPath: string
     """
+    delete_json(jsonPath)
+
     for asset in meshList:
         attributes = list_asset_attr_to_save(asset)
         for attrib in attributes:
             keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
 
-            data = get_json_file(jsonPath)
-            data = parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
+            parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
 
-    write_json(data, jsonPath)
+    parse_additive_rig_attributes(jsonPath, asset='c_rigAdd')
 
 
 if __name__ == '__main__':
@@ -135,8 +190,14 @@ if __name__ == '__main__':
     for obj in mList:
         if 'msh' not in obj:
             continue
+        if obj.endswith('_shapes'):
+            continue
         ast = cmds.listRelatives(obj, parent=True)
-        assetList.append(ast[0])
+        if str(ast[0]) not in assetList:
+            assetList.append(ast[0])
+
+    # if cmds.ls('c_rigAdd'):
+    #     assetList.append('c_rigAdd')
 
     jsp = r'E:\dev_workspace\TEST\test_json.json'
 
