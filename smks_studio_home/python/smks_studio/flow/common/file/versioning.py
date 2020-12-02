@@ -1240,6 +1240,8 @@ class Versionable(SmksObject):
         return self.versioning_system().get_path(self, version=version, revision=revision, in_repo=in_repo)
 
     def get_direct_write_path(self, revision_path=True, in_repo=False):
+        if not os.path.exists(self.path()):
+            self.add_to_versioning()
         return self.root().project().versioning_system().get_direct_write_path(self,
                                                                                revision_path=revision_path,
                                                                                in_repo=in_repo)

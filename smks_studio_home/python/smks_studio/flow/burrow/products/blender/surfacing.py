@@ -1,6 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+
 from smks_studio.flow.common.file.fbx import FBXScene
 from . import BlenderProduct
 
@@ -42,6 +44,11 @@ class BlenderFBXforSubstance(BlenderProduct):
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
         job.set_progress(25, 100, "Export")
         utils.select(utils.list_all_meshes("*%s*:MODEL*" % self._asset.name()))
+
+        try:
+            os.makedirs(os.path.dirname(self.file.working_path()))
+        except OSError:
+            pass
         bpy.ops.export_scene.fbx(filepath=self.file.working_path(), use_selection=True)
 
         job.set_progress(90, 100, "Publish")

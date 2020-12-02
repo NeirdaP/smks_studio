@@ -287,7 +287,7 @@ class OpenSubstanceAction(flow.Action):
         asset = self._work._asset
 
         fbx = self._task.get_product_of_type(BlenderFBXforSubstance, create=True)
-        fbx_path = fbx.file.path()
+        fbx_path = fbx.file.get_direct_write_path()
 
         surfacing = asset.get_task("Surfacing")
         work = surfacing.default_work()
