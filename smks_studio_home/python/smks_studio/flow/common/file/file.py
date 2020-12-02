@@ -357,7 +357,11 @@ class StaticDependencyBrowser(flow.Map):
     def get_item(self, path):
         path = os.path.realpath(path)
         for key, entry in self._files.get():
-            if path == os.path.realpath(entry):
+            try:
+                entry_path = os.path.realpath(entry)
+            except OSError:
+                continue
+            if path == entry_path:
                 return self.get_mapped(key)
         return None
 
