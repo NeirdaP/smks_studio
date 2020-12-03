@@ -114,6 +114,8 @@ class AssetAssignedUser(AssignedUser):
 
 class Asset(TasksGroupTask):
 
+    ICON = "asset"
+
     TASK_TYPES = {
         "Ingest": IngestTask,
         "Setup": SetupTask,
@@ -137,6 +139,7 @@ class Asset(TasksGroupTask):
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
         actorize_task = self.get_task_of_type(ActorizationTask, create=True)
+        actorize_task.inputs.add_input_from_asset(self)
         # self.reset_tasks_types()  # temporary patch
 
     def reset_tasks_types(self):
@@ -155,6 +158,8 @@ class Asset(TasksGroupTask):
 
 
 class LibraryTask(Asset):
+    ICON = "prop"
+
     ASSET_TYPE = 'LIB'
     ASSET_SHORT_TYPE = 'LB'
     FOLDER = 'LIBS'
@@ -164,6 +169,8 @@ class LibraryTask(Asset):
 
 
 class PropTask(Asset):
+    ICON = "prop"
+
     ASSET_TYPE = 'Prop'
     ASSET_SHORT_TYPE = 'PR'
     FOLDER = 'PROPS'
@@ -173,6 +180,8 @@ class PropTask(Asset):
 
 
 class CharTask(Asset):
+    ICON = "actor"
+
     ASSET_TYPE = 'Char'
     ASSET_SHORT_TYPE = 'CH'
     FOLDER = 'CHARS'
@@ -182,6 +191,8 @@ class CharTask(Asset):
 
 
 class SetTask(Asset):
+    ICON = "set"
+
     ASSET_TYPE = 'Background'
     ASSET_SHORT_TYPE = 'BG'
     FOLDER = 'BGS'
