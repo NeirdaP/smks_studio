@@ -677,6 +677,7 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
         '-frameRange %i %i -step %f' % (start, end, step),
         '-selection',
         '-writeVisibility',
+        '-autoSubd',
         '-uv',
         '-attr vrayUserAttributes',
         '-attrPrefix smks_',
@@ -979,13 +980,13 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     global _ALEMBIC_PROGRESS
 
     alembic_path = alembic_path.replace('\\', '/')
-    alembic_path = alembic_path.replace('//', '/')
+    alembic_path = str(alembic_path.replace('//', '/'))
 
     _ensure_alembic_loaded(messager)
 
     start, end, step, nb_frames = get_bake_range(messager, start, end)
 
-    messager('Generating Cache %r' % (alembic_path,))
+    messager('Generating Cache %r' % alembic_path)
     messager('In range %i -> %i (step %.2f)' % (start, end, step))
 
     if progress_visitor:
@@ -1005,6 +1006,7 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
         '-pythonPerFrameCallback %s' % (cb_script,),
         '-selection',
         '-writeVisibility',
+        '-autoSubd',
         '-uv',
         '-attr vrayUserAttributes',
         '-attrPrefix smks_',
@@ -1030,7 +1032,7 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     except OSError:
         pass
 
-    jobArgs.append('-file %r' % alembic_path)
+    jobArgs.append('-file "%s"' % alembic_path)
     args = ' '.join(jobArgs)
     messager("Bake with options: %s" % args)
     messager("Bake of %d objects" % len(cmds.ls(sl=True)))

@@ -134,6 +134,7 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
         '-selection',
         '-writeVisibility',
         '-uv',
+        '-autoSubd'
         '-attr vrayUserAttributes',
         '-attrPrefix smks_',
     ]
