@@ -698,7 +698,7 @@ class MakeCamJob(MayaLocalJob):
 
         setup_scene = self._cam.setup.scene
         maya_settings = self.get_maya_settings()
-        cam_name = self._cam.asset_config.get_render_camera_name().rsplit(':', 1)[-1]
+        cam_name = "camera"
 
         setup_scene.add_to_versioning()
         assets_module.open_new_scene(setup_scene.path(), maya_settings)
