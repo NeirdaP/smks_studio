@@ -12,6 +12,7 @@ from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput, Inputs
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 from smks_studio.flow.common.file.maya import MayaBinaryScene
+from smks_studio.flow.common.file.file import File
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
@@ -114,6 +115,41 @@ class SetupInputs(Inputs):
     add_for_setup_input = flow.Child(AddForSetupInput)
 
 
+class JsonFile(File):
+
+    def path_extension(self):
+        return "json"
+
+
+class AttributesJsonProduct(MayaProduct):
+
+    FAMILY = 'Attributes'
+
+    def _injection_provider(self, slot_name, default_type):
+        return JsonFile
+
+    @classmethod
+    def type_name(cls):
+        return "Attributes Json"
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+
+        source = self.main_source.get()
+        product_file = self.file.path()
+
+        maya_utils.open_scene(source.get_direct_read_path())
+
+        meshes = maya_utils.list_set_content(get_bksn_name(self._asset.name()))
+        execute_in_maya(meshes, product_file)
+
+        worker.set_progress(2, 2, 'Publishing Scene.')
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
+
+
 class SetupTask(AssetProductTask):
     TYPENAME = 'Setup'
     ICON = 'setup'
@@ -128,7 +164,7 @@ class SetupTask(AssetProductTask):
         return MayaSetupWork
 
     def available_product_types(self):
-        return [SetupProduct, MayaModAlembic]
+        return [SetupProduct, MayaModAlembic, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return SetupProduct

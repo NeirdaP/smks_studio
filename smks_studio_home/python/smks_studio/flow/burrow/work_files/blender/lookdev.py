@@ -351,8 +351,11 @@ class BlenderLookdevWork(BlenderWork):
         return self._context
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        from smks_studio.flow.burrow.project.asset.setup import AttributesJsonProduct
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
+        from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
 
         input_path = input.file_path()
 
@@ -366,6 +369,9 @@ class BlenderLookdevWork(BlenderWork):
         except AttributeError as e:
             namespace = input.name()
 
+        if isinstance(input, ProductRefInput):
+            if isinstance(input.product.get(), AttributesJsonProduct):
+                import_attributes_in_blender.execute_in_blender(input_path)
         if ext == '.abc':
             if not is_update:
                 objects = blender_utils.import_alembic(input_path)
