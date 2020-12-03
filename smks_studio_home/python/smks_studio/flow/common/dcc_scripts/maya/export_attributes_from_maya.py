@@ -189,7 +189,8 @@ def execute_in_maya(meshList, jsonPath):
 
             parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
 
-    parse_additive_rig_attributes(jsonPath, asset='c_rigAdd')
+    if cmds.objExists('c_rigAdd'):
+        parse_additive_rig_attributes(jsonPath, asset='c_rigAdd')
 
 
 if __name__ == '__main__':
