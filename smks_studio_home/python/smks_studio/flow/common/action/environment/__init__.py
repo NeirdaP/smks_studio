@@ -515,7 +515,6 @@ class Environments(flow.Map):
             type = self._parent.environment_type() or type
         return type
 
-
     def columns(self):
         return ['Name', 'Status']
 
@@ -654,6 +653,7 @@ class EditorEnvironments(flow.Object):
 
     def add_default_environment(self):
         env = self.add("Default")
+        env.is_default.set(True)
         env.version.set(self.environment_type().DEFAULT_VERSION)
         self.touch()
 
