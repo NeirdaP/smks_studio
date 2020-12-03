@@ -182,7 +182,7 @@ def export_alembic_to_path(path, assetGroup, animated=False):
 
     Used the mel.eval instead of cmds.AbcExport() only because I find it easier to read.
     """
-    from .bake import _ensure_alembic_loaded
+    from .utils import _ensure_alembic_loaded
 
     _ensure_alembic_loaded()
     if animated is True:
