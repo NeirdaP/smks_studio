@@ -130,7 +130,7 @@ class Tasks(SmksMap, FolderMixin):
             if isinstance(item, type):
                 return item
         if create:
-            self.add(type.TYPENAME, type)
+            return self.add(type.TYPENAME, type)
         return None
 
     def path_basename(self):

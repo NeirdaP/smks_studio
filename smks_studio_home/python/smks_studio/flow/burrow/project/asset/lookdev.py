@@ -10,17 +10,17 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 
 from .asset_task import AssetProductTask
 from ...products.blender.surfacing import BlenderFBXforSubstance
+from ...products.blender.modelling import BlenderModellingFBX
 
 
 class LookdevBlenderProduct(BlenderProduct):
     FAMILY = 'LookdevProduct'
 
-    def make_product(self, job, worker):
+    def build(self, job, worker):
         import bpy
-
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
-        super(BlenderProduct, self).make_product(job, worker)
+        super(BlenderProduct, self).build(job, worker)
         main_source = self.main_source.get()
 
         job.set_progress(0, 100, "Initialize")
@@ -30,6 +30,12 @@ class LookdevBlenderProduct(BlenderProduct):
             utils.append_blender_objects(main_source.get_direct_read_path(),
                                          collection_pattern="*%s*:MODEL*" % self._asset.name())
         utils.save_scene(filepath=self.file.path())
+
+        vs_system = self.root().project().versioning_system()
+        version = vs_system.get_next_version(self.file)
+        for object in bpy.data.objects:
+            if ("%s:ROOT" % self._asset.name()) in object.name:
+                object.name["Lookdev_Version"] = version
 
         job.set_progress(80, 100, "Publishing Product")
         try:
@@ -72,4 +78,4 @@ class LookdevTask(AssetProductTask):
         return LookdevBlenderProduct
 
     def available_product_types(self):
-        return [BlenderFBXforSubstance, RenderProduct, LookdevBlenderProduct]
+        return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, LookdevBlenderProduct]
