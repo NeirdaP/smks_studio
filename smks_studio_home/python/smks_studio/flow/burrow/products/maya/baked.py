@@ -15,7 +15,7 @@ class MayaAlembicBaked(MayaProduct):
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive
 
-    def make_product(self, job, worker):
+    def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

@@ -17,7 +17,7 @@ class MakeBlenderProductJob(BlenderJob):
     publish_message = flow.Param("")
 
     def run_job(self, worker):
-        self._product.make_product(self, worker)
+        self._product.build(self, worker)
 
 
 class BlenderProduct(Product):
@@ -30,11 +30,11 @@ class BlenderProduct(Product):
     def get_make_product_job_type(self):
         return MakeBlenderProductJob
 
-    def make_product(self, job, worker):
+    def build(self, job, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
-        super(BlenderProduct, self).make_product(job, worker)
+        super(BlenderProduct, self).build(job, worker)
         main_source = self.main_source.get()
 
         job.set_progress(0, 100, "Initialize")

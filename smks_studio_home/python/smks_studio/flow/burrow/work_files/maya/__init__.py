@@ -15,13 +15,14 @@ class BuildMayaWorkJob(MayaLocalJob):
 
     _work = flow.Parent(2)
 
+    update = flow.BoolParam()
     do_publish = flow.BoolParam()
     do_validate = flow.BoolParam()
     publish_message = flow.Param()
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
-        self._work.build_work(self, worker)
+        self._work.build(self, worker)
 
 
 class MayaWork(Work):
@@ -32,21 +33,42 @@ class MayaWork(Work):
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
 
-    def build_work(self, job, worker):
-        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-
+    def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        super(MayaWork, self).build_work(job, worker)
+        input_path = input.get_direct_read_path()
+        worker.message("Input %r:%s" % (input, input_path))
 
+        ext = os.path.splitext(input_path)[1]
+
+        if isinstance(input, ProductRefInput) or isinstance(input, VersionableInput):
+            if isinstance(input, ProductRefInput):
+                if isinstance(input.product.get(), TexturesFolderProduct):
+                    maya_utils.repath_texture(input_path, worker.message)
+                    return
+            if os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
+                if os.path.abspath(input_path) != os.path.abspath(main_source_path):
+                    maya_utils.add_reference(input_path)
+        elif ext in ('.mb', '.ma', '.fbx') and input_path != main_source_path:
+            maya_utils.import_file(input_path, preserve_references=False)
+
+    def configure_scene(self, job, worker):
+        pass
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        super(MayaWork, self).build(job, worker)
+
+        is_update = job.update.get()
         source = self.main_source.get()
         source_path = ''
+
         if source:
-            source_path = source.file_path()
-            print("Source", source_path)
+            source_path = source.get_direct_read_path()
         product_file = self.file.path()
 
         worker.set_progress(1, 2, 'Initializing Scene.')
@@ -56,25 +78,10 @@ class MayaWork(Work):
             maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
         for input in self._task.inputs.mapped_items():
-            input_path = input.file_path()
-            ext = os.path.splitext(input_path)[1]
+            self._ingest_input(worker, source_path, input, is_update)
+        self.configure_scene(job, worker)
 
-            if isinstance(input, ProductRefInput):
-                product = input.product.get()
-                if isinstance(product, TexturesFolderProduct):
-                    texture_path = product.folder.path()
-                    maya_utils.repath_texture(texture_path, worker.message)
-                else:
-                    input_path = input.file_path()
-                    if os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
-                        if os.path.abspath(input_path) != os.path.abspath(source_path):
-                            maya_utils.add_reference(input_path)
-            elif ext in ('.mb', '.ma') and input_path != source_path:
-                maya_utils.import_file(input_path, preserve_references=False)
-
-        maya_utils.add_objects_to_set(generate_alembic.list_all_msh(), get_bksn_name(self._asset.name()), worker.message)
         maya_utils.save_scene(product_file, worker.message)
-
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
