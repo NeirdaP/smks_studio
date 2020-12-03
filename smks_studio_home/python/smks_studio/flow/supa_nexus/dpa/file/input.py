@@ -2,11 +2,13 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksConnection
 
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.file.versioning import Versionable
+from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.jobs.local_job import OrganLocalJob, LocalJob, SingleRunningJobs
 
 
 class SetPriorityAction(SmksAction):
@@ -48,7 +50,9 @@ class RemoveInputAction(SmksAction):
         return self.get_result(goto=_group.oid())
 
 
-class BaseInput(flow.Object, FileMixin):
+class BaseInput(flow.Object):
+    _inputs = flow.Parent()
+    _task = flow.Parent(2)
 
     priority = flow.Param(0)
     namespace = flow.Param('')
@@ -57,6 +61,9 @@ class BaseInput(flow.Object, FileMixin):
 
     def path(self):
         raise NotImplementedError()
+
+    def get_direct_read_path(self):
+        return self.path()
 
     def file_path(self):
         return self.path()
@@ -91,7 +98,7 @@ class DiskInput(BaseInput):
 
 class ProductRefInput(BaseInput):
 
-    product = flow.Connection(flow.Object)
+    product = SmksConnection(flow.Object)
     version = flow.Param("VALID")
 
     def path(self):
@@ -106,9 +113,6 @@ class ProductRefInput(BaseInput):
             else:
                 return product.get_version_path(version)
         return ''
-
-    def get_direct_read_path(self):
-        return self.path()
 
     def _fill_ui(self, ui):
         product = self.product.get()
@@ -130,6 +134,130 @@ class ProductRefInput(BaseInput):
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
                     print("Cannot update ", oid, e)
+
+
+class InitInputJob(OrganLocalJob):
+
+    _input = flow.Parent(2)
+
+    do_publish = flow.Param(False)
+    do_validate = flow.Param(False)
+
+    def run_job(self, worker):
+        self._input.build(self, worker)
+
+
+class InitInputJobs(SingleRunningJobs):
+    _product = flow.Parent()
+
+    def mapped_type(cls):
+        return LocalJob
+
+    def add(self, name, object_type=None):
+        if not object_type:
+            try:
+                object_type = self._product.get_build_input_job_type()
+            except (NotImplementedError, AttributeError):
+                object_type = InitInputJob
+        return super(InitInputJobs, self).add(name, object_type)
+
+
+class InitializeAction(SmksAction):
+
+    ICON = 'build'
+
+    _input = flow.Parent()
+
+    publish = flow.BoolParam(True)
+    validate = flow.BoolParam(False)
+
+    DEFAULT_MESSAGE = 'Initialize:'
+    OK, FORCE = 'Initialize', 'Override'
+
+    def get_buttons(self):
+        path = self._input.file.path()
+        if os.path.isfile(path):
+            self.set_warning_message("The file %s already exists" % path, "Override it ?")
+            return [self.CANCEL, self.FORCE]
+        self.message.set("Initialize %r" % path)
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._input.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
+
+
+class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
+    basename = flow.Param("").ui(hidden=True).watched()
+    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
+
+    with flow.group("Files"):
+        file = flow.Child(File).injectable(True).ui(expanded=True)
+
+    with flow.group("Pipe Stuff"):
+        build_input_jobs = flow.Child(InitInputJobs)
+
+    def __init__(self, parent, name):
+        super(VersionableInput, self).__init__(parent, name)
+        if not self.basename.get():
+            self.basename.set(self.path_basename())
+        if self.file._basename.get() != self.basename.get():
+            self.file._basename.set(self.basename.get())
+
+    def child_value_changed(self, child_value):
+        if child_value is self.basename:
+            self.file._basename.set(self.basename.get())
+
+    def path(self):
+        return self._inputs.path()
+
+    def file_path(self):
+        return self.file.path()
+
+    def get_direct_read_path(self):
+        path = self.file.get_direct_read_path()
+        if os.path.exists(path):
+            return path
+        return self.file.path()
+
+    def _fill_ui(self, ui):
+        file = self.file
+        if file:
+            ui['icon'] = file.ICON
+            file._fill_ui(ui)
+
+    def configure_input_job(self, job, **kwargs):
+        for key, value in kwargs.items():
+            try:
+                getattr(job, key).set(value)
+            except AttributeError:
+                pass
+
+    def get_build_input_job_type(self):
+        raise NotImplementedError()
+
+    def build(self, job, worker):
+        self.file.add_to_versioning()
+        with open(self.file.working_path(), 'w'):
+            pass
+
+    def run_build_input_job(self, **kwargs):
+        """
+        Run a building job
+        :param kwargs: values which configure the job flow.Parameters. The job type should have "do_publish" and
+        "do_validate" parameters
+        :return: the creating job, you can use job.wait() to wait for the job process ending
+        """
+        job = self.build_input_jobs.create_job(force=kwargs.get("force", False))
+        self.configure_input_job(job, **kwargs)
+        job.submit()
+        self.build_input_jobs.touch()
+        self.touch()
+        return job
+
+    def initialize(self, **kwargs):
+        return self.run_build_input_job(**kwargs)
 
 
 class VersionableRefInput(BaseInput):
@@ -156,7 +284,7 @@ class ImportProductsAction(SmksAction):
     pass
 
 
-class AddFileInputsAction(SmksAction):
+class AddFileAsInputsAction(SmksAction):
 
     _inputs = flow.Parent()
 
@@ -176,6 +304,10 @@ class AddFileInputsAction(SmksAction):
             except flow.MappedNameError:
                 pass
         self._inputs.touch()
+
+
+class AddFileInputAction(SmksAction):
+    pass
 
 
 class ImportDirectory(SmksAction):
@@ -254,19 +386,23 @@ class AddTaskConnectAction(flow.ConnectAction):
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
+        import logging
         from smks_studio.flow.common.task import Task
 
-        tasks = []
+        outputs = []
+        logger = logging.getLogger("kabaret.smks_studio")
         for o in objects:
             if isinstance(o, Task) or isinstance(o, Task.ref_type()):
-                tasks.append(o)
-        if tasks:
-            return "Add tasks products"
+                try:
+                    outputs += o.get_outputs()
+                except (NotImplementedError, AttributeError):
+                    logger.debug("Cannot use %s as Input" % o.name())
+        if outputs:
+            return "Add tasks outputs"
         return None
 
     def run(self, objects, urls):
         import logging
-
         from smks_studio.flow.common.task import Task
 
         for task in objects:
@@ -286,9 +422,9 @@ class Inputs(flow.Map, FolderMixin):
 
     ICON = "input"
 
-    add_files = flow.Child(AddFileInputsAction)
+    add_files_as_input = flow.Child(AddFileAsInputsAction)
     import_directory = flow.Child(ImportDirectory)
-    import_products = flow.Child(ImportProductsAction)
+    # import_products = flow.Child(ImportProductsAction)
 
     _add_file_connect_action = flow.Child(AddFileConnectAction)
     _add_product_connect_action = flow.Child(AddProductConnectAction)
@@ -302,7 +438,7 @@ class Inputs(flow.Map, FolderMixin):
         return ["Filename"]
 
     def _fill_row_cells(self, row, item):
-        path = item.path()
+        path = item.file_path()
         dirname = os.path.basename(os.path.dirname(path))
         row['Filename'] = os.path.join(dirname, os.path.basename(path))
 
@@ -326,6 +462,9 @@ class Inputs(flow.Map, FolderMixin):
         else:
             path = file
             input_type = DiskInput
+
+        if copy:
+            input_type = VersionableInput
 
         basename = os.path.basename(path)
 

@@ -138,7 +138,7 @@ class IngestTask(AssetProductTask):
         return textures_product
 
     def _ingest_setup(self, root, files, handled, progress_visitor):
-        from smks_studio.flow.burrow.work_files.maya.setup import MayaSetupWork
+        from ...work_files.maya.setup import MayaSetupWork
         from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
         from smks_studio.flow.burrow.products.maya import MayaProduct
 

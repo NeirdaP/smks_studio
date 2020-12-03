@@ -20,7 +20,7 @@ class EditAction(SmksAction):
     ACCEPT_PULL = False
     EDITOR_NAME = 'Editor'
 
-    CANCEL, OK, FORCE, FORCE_PULL = 'Cancel', 'Open as it', 'Open Anyway', 'Pull N Edit'
+    CANCEL, OK, FORCE, FORCE_LOCAL, FORCE_PULL = 'Cancel', 'Open as it', 'Open Anyway', 'Open Local', 'Pull N Edit'
 
     def __init__(self, parent, name):
         super(EditAction, self).__init__(parent, name)
@@ -160,9 +160,12 @@ class EditAction(SmksAction):
             except (AttributeError, NotImplementedError) as e:
                 pass
             else:
-                if isinstance(file_object, File) and file_object.local_file_is_outadated():
+                if isinstance(file_object, File) and file_object.local_file_is_outdated():
                     self.set_warning_message("Your local version is outdated, pull before editing ?")
-                    return [self.CANCEL, self.OK, self.FORCE_PULL]
+                    buttons = [self.CANCEL, self.OK, self.FORCE_PULL]
+                    if os.path.exists(file_object.local_path()):
+                        buttons.append(self.FORCE_LOCAL)
+                    return buttons
 
         if self._ask_wait:
             return [self.CANCEL, self.FORCE]
@@ -181,7 +184,7 @@ class EditAction(SmksAction):
                 pass
             else:
                 if isinstance(file_object, File):
-                    if file_object.local_file_is_outadated():
+                    if file_object.local_file_is_outdated():
                         return True
                     if file_object.pull_jobs.locked():
                         self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
@@ -214,15 +217,18 @@ class EditAction(SmksAction):
         if button == self.FORCE:
             return self.execute(button)
 
-        force_pull = self.ACCEPT_PULL and button == self.FORCE_PULL and self.root().project().push_pull_mode.get()
-        if force_pull:
-            try:
-                file_object = self._get_edited_object()
-            except (AttributeError, NotImplementedError) as e:
-                file_object = None
+        try:
+            file_object = self._get_edited_object()
+        except (AttributeError, NotImplementedError) as e:
+            file_object = None
+
+        if self.ACCEPT_PULL:
             if isinstance(file_object, File):
-                threading.Thread(target=self.pull_n_edit, args=[file_object, button, force_pull]).start()
-                return
+                force_pull = button == self.FORCE_PULL and self.root().project().push_pull_mode.get()
+                if force_pull:
+                    threading.Thread(target=self.pull_n_edit, args=[file_object, button, force_pull]).start()
+                    return
+                file_object.force_local.set(button is self.FORCE_LOCAL)
 
         return self.execute(button)
 
@@ -262,7 +268,6 @@ class EditAction(SmksAction):
 
         if self.TRACK_PROCESS:
             self.popen = popen
-
 
 
 class AbstractEditor(object):

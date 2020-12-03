@@ -6,6 +6,7 @@ import datetime
 import logging
 import contextlib
 
+
 try:
     import maya.cmds as cmds
     import maya.mel as mel
@@ -344,16 +345,20 @@ def get_smks_attribute(object, max_level=3):
     return smks_namespace
 
 
+def set_string_attribute(node, attr, value):
+    if not cmds.attributeQuery(attr, node=node, exists=True):
+        cmds.addAttr(node, ln=attr, dt="string")
+        cmds.setAttr('%s.%s' % (node, attr), e=True, channelBox=True)
+    cmds.setAttr('%s.%s' % (node, attr), value, type="string")
+
+
 def set_smks_attribute(nodes, ref_namespace, messager=None):
     messager = messager or print_message
 
     messager("Set attribute smks_asset_namespace: %r on %d nodes" % (ref_namespace, len(nodes)))
 
     for node in (cmds.ls(nodes, transforms=True, geometry=True)):
-        if not cmds.attributeQuery(SMKS_ATTRIBUTE, node=node, exists=True):
-            cmds.addAttr(node, ln=SMKS_ATTRIBUTE, dt="string")
-            cmds.setAttr('%s.%s' % (node, SMKS_ATTRIBUTE), e=True, channelBox=True)
-        cmds.setAttr('%s.%s' % (node, SMKS_ATTRIBUTE), ref_namespace, type="string")
+        set_string_attribute(node, SMKS_ATTRIBUTE, ref_namespace)
 
 
 def check_smks_attribute(object, value):
@@ -606,7 +611,13 @@ def import_file(scene_path, namespace='', preserve_references=True, messager=Non
 
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):
+        _ensure_alembic_loaded()
         file_type = "Alembic"
+    elif scene_path.endswith('.fbx'):
+        cmds.loadPlugin('fbxmaya.mll')
+        file_type = "FBX"
+    elif scene_path.endswith('.mb'):
+        file_type = "mayaBinary"
 
     messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
     if not os.path.isfile(scene_path):
@@ -666,3 +677,54 @@ def repath_texture(new_texture_folder_path, messager):
         if new_path:
             messager("Repath from %s to %s" % (old_path, new_path))
             cmds.setAttr(node + '.fileTextureName', new_path, type='string')
+
+
+def _ensure_alembic_loaded(messager=None):
+    messager = messager or print_message
+    messager('Ensuring Alembic plugins are loaded.')
+    if (
+            not cmds.pluginInfo('AbcExport', loaded=True, q=True)
+            or
+            not cmds.pluginInfo('AbcImport', loaded=True, q=True)
+    ):
+        messager('  -> Loading them...')
+        cmds.loadPlugin('AbcExport')
+        cmds.loadPlugin('AbcImport')
+    else:
+        messager('  -> Already loaded.')
+        return
+
+
+def conform_object_name(name):
+    dst_name = name
+
+    if 'CTRL_WORLD' in name:
+        dst_name = "WORLD"
+    else:
+        if name.startswith('MSH_') or ":MSH_" in name:
+            dst_name = name.replace('MSH_', 'msh_')
+        if name.startswith('CTRL_') or ":CTRL_" in name:
+            dst_name = name.replace('CTRL_', 'C_')
+        if name.startswith('GRP_') or ":GRP_" in name:
+            dst_name = name.replace('GRP_', 'grp_')
+    return dst_name
+
+
+def conform_objects_names(messager=None):
+    if not messager:
+        messager = print_message
+    for obj in cmds.ls("*", "*:*", transforms=True, geometry=True):
+        try:
+            dst_name = cmds.getAttr(obj + '.initial_name')
+        except:
+            dst_name = conform_object_name(obj)
+        print(obj, dst_name)
+        if dst_name != obj:
+            try:
+                messager("Rename %r to %r" % (obj, dst_name))
+                obj = cmds.rename(obj, dst_name)
+            except RuntimeError as e:
+                messager("Cannot rename %s: %s" % (obj, e))
+            else:
+                set_string_attribute(obj, "initial_name", obj)
+                set_string_attribute(obj, "maya_name", obj)

@@ -28,7 +28,7 @@ class MakeMayaProductJob(MayaLocalJob):
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
-        self._product.make_product(self, worker)
+        self._product.build(self, worker)
 
 
 class MayaProduct(Product):
@@ -41,10 +41,10 @@ class MayaProduct(Product):
     def get_make_product_job_type(self):
         return MakeMayaProductJob
 
-    def make_product(self, job, worker):
+    def build(self, job, worker):
         from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
         
-        super(MayaProduct, self).make_product(job, worker)
+        super(MayaProduct, self).build(job, worker)
 
         source = self.main_source.get()
         product_file = self.file.path()

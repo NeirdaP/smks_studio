@@ -102,7 +102,7 @@ class BakeJob(MayaLocalJob):
 
         maya.store_smks_attributes(attributes, worker.message)
         assets_module.bake_anim(
-            alembic_write_path,
+            os.path.abspath(alembic_write_path).replace('\\', '/'),
             ["*:*_BKSN", "ADDITIONAL_BKSN"],
             ["*:*_BKSN_STATIC", "REMOVAL_BKSN"],
             first, last,

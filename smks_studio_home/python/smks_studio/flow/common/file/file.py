@@ -922,7 +922,7 @@ class PullJob(OrganLocalJob):
         only_dependencies = self.only_dependencies.get()
 
         if not only_dependencies and not self.force.get():
-            if not self._file.local_file_is_outadated():
+            if not self._file.local_file_is_outdated():
                 only_dependencies = True
 
         if only_dependencies:
@@ -1226,7 +1226,7 @@ class File(Versionable, FileMixin):
     def summary(self):
         return self.file_sum_up()
 
-    def local_file_is_outadated(self):
+    def local_file_is_outdated(self):
         local_date = File.file_modification_date(self.local_file.get())
         remote_date = File.file_modification_date(self.original_path())
         return int(remote_date) - int(local_date) > 25
@@ -1235,7 +1235,7 @@ class File(Versionable, FileMixin):
         if os.path.exists(self.local_file.get()):
             if self.force_local.get():
                 return True
-            if not self.local_file_is_outadated():
+            if not self.local_file_is_outdated():
                 return True
         return False
 
@@ -1332,7 +1332,7 @@ class File(Versionable, FileMixin):
 
         local_path = self.local_file.get()
         if self.is_versioned():
-            original_path = self.get_version_path(version=self.versioning_system().get_head_version(), in_repo=True)
+            original_path = self.get_version_path(version=self.versioning_system().get_work_version(), in_repo=True)
         else:
             original_path = self.original_path()
 
@@ -1391,13 +1391,14 @@ class File(Versionable, FileMixin):
         except OSError:
             pass
 
-        progress_visitor(5, "Pull valid file")
+        progress_visitor(1, "Pull valid file %s" % original_path)
         local_date = file_modification_date(local_path)
         original_date = file_modification_date(original_path)
         if local_date - original_date > 10:
-            raise RuntimeError("The local version is more recent than the remote one")
+            progress_visitor(5, "The local version is more recent than the remote one")
         if local_date - original_date < -1:
             shutil.copy2(original_path, local_path)
+            progress_visitor(5, "\t Pulled")
 
         if force_local:
             self.force_local.set(True)
@@ -1512,13 +1513,13 @@ class File(Versionable, FileMixin):
         for i, dependency in enumerate(dependencies):
             progress_visitor((100*i)/end, "Copying %r into %r" % (dependency.full_path.get(), destination_path))
             if not os.path.exists(dependency.full_path.get()):
-                progress_visitor((100 * (i+0.5)) / end, "Skipped.")
+                progress_visitor((100 * (i+0.5)) / end, "\tSkipped.")
                 continue
             if not checker or checker(dependency):
                 new_path = self.copy_dependency(destination_path, dependency, force)
                 progress_visitor((100 * (i+0.5)) / end, "%r copied" % dependency.full_path.get())
             else:
-                progress_visitor((100 * (i+0.5)) / end, "Skipped.")
+                progress_visitor((100 * (i+0.5)) / end, "\tSkipped.")
                 new_path = dependency.pattern.get()
             if os.path.exists(os.path.dirname(new_path)):
                 replacements.add((dependency.pattern.get(), new_path))
@@ -1567,7 +1568,7 @@ class File(Versionable, FileMixin):
         local_path = self.local_path()
         original_path = self.original_path()
 
-        if self.local_file_is_outadated():
+        if self.local_file_is_outdated():
             raise RuntimeError("You local version is outdated !")
 
         changements = dict({0: set()})

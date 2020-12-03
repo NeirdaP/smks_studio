@@ -1,13 +1,34 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import os
-import logging
-
-from kabaret import flow
-
-from . import MayaWork
+from smks_studio.flow.burrow.work_files.maya import MayaWork
 
 
 class MayaSetupWork(MayaWork):
-    pass
+
+    def configure_scene(self, job, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+
+        meshes = generate_alembic.list_all_msh()
+        maya_utils.add_objects_to_set(meshes, get_bksn_name(self._asset.name()),
+                                      worker.message)
+
+        all = cmds.ls("|ALL")
+        if not all:
+            all = cmds.group(empty=True, n='ALL')
+        else:
+            all = all[0]
+
+        geo = cmds.ls("|ALL|GEO")
+        if not all:
+            geo = cmds.group(empty=True, n='GEO', parent=all)
+        else:
+            geo = geo[0]
+
+        for mesh in meshes:
+            if not cmds.listRelatives(mesh, p=True):
+                cmds.parent(mesh, geo)
+

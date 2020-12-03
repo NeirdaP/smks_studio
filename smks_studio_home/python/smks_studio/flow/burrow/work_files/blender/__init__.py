@@ -25,7 +25,7 @@ class BuildBlenderWorkJob(BlenderJob):
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
         print(worker._log_filename)
-        self._work.build_work(self, worker)
+        self._work.build(self, worker)
 
 
 class FakeBlenderWorker(FakeWorker):
@@ -200,7 +200,7 @@ class BlenderWork(Work):
             if not is_update or not (os.path.abspath(input_path) in blender_utils.libraries_path()):
                 blender_utils.reference_blender_objects(input_path)
             blender_utils.load_external_scene_markers(input_path)
-        elif ext == '.json':
+        elif ext == '.json' and not isinstance(input, ProductRefInput):
             try:
                 return assignment.make_shader_from_json(input_path, material_prefix=prefix)
             except Exception as e:
@@ -230,7 +230,7 @@ class BlenderWork(Work):
     def default_collection_name(self):
         return "%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
 
-    def build_work(self, job, worker):
+    def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
 

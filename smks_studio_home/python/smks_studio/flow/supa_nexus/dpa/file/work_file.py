@@ -114,7 +114,7 @@ class InitWorkJob(OrganLocalJob):
     do_validate = flow.Param(False)
 
     def run_job(self, worker):
-        self._work.build_work(self, worker)
+        self._work.build(self, worker)
 
 
 class InitWorkJobs(SingleRunningJobs):
@@ -130,14 +130,6 @@ class InitWorkJobs(SingleRunningJobs):
             except (NotImplementedError, AttributeError):
                 object_type = InitWorkJob
         return super(InitWorkJobs, self).add(name, object_type)
-
-
-class InitWorkAction(SmksAction):
-    _product = flow.Parent()
-    OK = 'Update'
-
-    def run(self, button):
-        self._product.update()
 
 
 class ResetMainSourceAction(SmksAction):
@@ -291,7 +283,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     def get_build_work_job_type(self):
         raise NotImplementedError()
 
-    def build_work(self, job, worker):
+    def build(self, job, worker):
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
             pass

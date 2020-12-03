@@ -89,6 +89,8 @@ def reset_transforms(asset):
     :param asset: asset name
     :type asset: string
     """
+    # delete_history(asset)
+
     cmds.makeIdentity(
         asset,
         apply=True,
@@ -105,7 +107,6 @@ def reset_transforms(asset):
     # cmds.select(asset, replace=True)
     # mel.eval("FreezeTransformations;")
 
-    # delete_history(asset)
 
 
 def unlock_assets_from_list(assetList):
@@ -182,7 +183,7 @@ def export_alembic_to_path(path, assetGroup, animated=False):
 
     Used the mel.eval instead of cmds.AbcExport() only because I find it easier to read.
     """
-    from .bake import _ensure_alembic_loaded
+    from .utils import _ensure_alembic_loaded
 
     _ensure_alembic_loaded()
     if animated is True:
@@ -226,7 +227,7 @@ def generateAlembic(asset_name, objects, path):
             unlock_assets_from_list([mesh])
             reset_transforms(mesh)
 
-    remove_rig()
+    # remove_rig()
 
     unlock_assets_from_list(get_group_children())
     if isinstance(objects, list):

@@ -43,7 +43,7 @@ class MakeProductJob(LocalJob):
     _product = flow.Parent(2)
 
     def run_job(self, worker):
-        self._product.make_product()
+        self._product.build()
 
 
 class MakeProductJobs(SingleRunningJobs):
@@ -206,9 +206,13 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     def get_make_product_job_type(self):
         raise NotImplementedError()
 
-    def make_product(self, job, worker):
+    def build(self, job, worker):
+        try:
+            os.makedirs(os.path.dirname(self.file.working_path()))
+        except OSError:
+            pass
         self.file.add_to_versioning()
-        with open(self.file.path(), 'w'):
+        with open(self.file.working_path(), 'w'):
             pass
 
     def _update_main_source(self):

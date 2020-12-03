@@ -42,10 +42,10 @@ class SubstanceWork(Work):
     def get_context_node(self):
         return self._substance_context
 
-    def build_work(self, job, worker):
+    def build(self, job, worker):
         import shutil
 
-        super(SubstanceWork, self).build_work(job, worker)
+        super(SubstanceWork, self).build(job, worker)
         project = self.root().project()
         base_file = project.common_resources.surfacing_base_file.get_direct_read_path()
         shutil.copyfile(base_file, self.file.working_path())

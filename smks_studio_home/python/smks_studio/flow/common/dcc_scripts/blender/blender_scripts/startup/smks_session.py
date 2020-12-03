@@ -192,13 +192,16 @@ def install_kabaret_client():
         def _context_load(self):
             logger = logging.getLogger("kabaret.smks_studio.blender")
             context_oid = self.get_context_oid()
-            logger.info("Context %r loading" % context_oid)
-            try:
-                self.cmds.Flow.call(context_oid, "load", [], dict())
-            except Exception as e:
-                logger.info("Context %r loading failed:\n%s" % (context_oid, e))
+            if context_oid:
+                logger.info("Context %r loading" % context_oid)
+                try:
+                    self.cmds.Flow.call(context_oid, "load", [], dict())
+                except Exception as e:
+                    logger.info("Context %r loading failed:\n%s" % (context_oid, e))
+                else:
+                    logger.info("Context %r loaded" % context_oid)
             else:
-                logger.info("Context %r loaded" % context_oid)
+                logger.info("No Context to load")
 
         def start(self):
             if bpy.app.background:

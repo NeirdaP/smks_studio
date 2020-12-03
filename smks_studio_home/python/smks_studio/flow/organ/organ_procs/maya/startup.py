@@ -180,7 +180,10 @@ def install_kabaret_ui_client():
             view = show_kabaret_context()
             if self.kabaret_context:
                 print("CONTEXT LOADING %r" % self.kabaret_context.oid())
-                self.kabaret_context.on_maya_load()
+                try:
+                    self.kabaret_context.on_maya_load()
+                except (AttributeError, NotImplementedError):
+                    print(" -- No custom loading")
                 print("-----------------------------------------------")
             timer = QtCore.QTimer(view)
             timer.timeout.connect(self.tick)
