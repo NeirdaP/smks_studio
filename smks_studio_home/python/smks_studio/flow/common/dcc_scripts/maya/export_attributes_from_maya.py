@@ -36,8 +36,10 @@ def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
             continue
 
         if cmds.getAttr('{0}.{1}'.format(asset, attrib), type=True) == 'enum':
-            attribDict = unfold_enum_attrib(asset, attrib)
+            attribDict = unfold_enum_attrib(asset, attrib, data, jsonPath)
             attrList.append(attribDict)
+            continue
+
         else:
             attributes = list_asset_attr_to_save(asset)
             """
@@ -61,22 +63,28 @@ def list_asset_attr_to_save(asset, attributeList=None):
     return attributeList
 
 
-def unfold_enum_attrib(asset, attrib):
+def unfold_enum_attrib(asset, attrib, data, jsonPath):
 
     attribBoolNameDict = {}
-
     enumAttribList = cmds.attributeQuery(attrib, node=asset, listEnum=True)[0].split(':')
+    keyframeDict = get_all_keyframes_from_attribute(asset, attrib)
 
-    activeValue = cmds.getAttr('{0}.{1}'.format(asset, attrib))
-    for i, enumValue in enumerate(enumAttribList):
-        if i == activeValue:
-            value = True
-        else:
-            value = False
+    for frame in keyframeDict.keys():
+        cmds.currentTime(frame)
+        activeValue = cmds.getAttr('{0}.{1}'.format(asset, attrib))
 
-        attribBoolName = '{0}__{1}'.format(attrib, enumValue)
+        for i, enumValue in enumerate(enumAttribList):
+            if i == activeValue:
+                value = True
+            else:
+                value = False
 
-        attribBoolNameDict[attribBoolName] = value
+            attribBoolName = '{0}__{1}'.format(attrib, enumValue)
+
+            if attribBoolName in attribBoolNameDict:
+                attribBoolNameDict[attribBoolName].update({frame: value})
+            else:
+                attribBoolNameDict[attribBoolName] = {frame: value}
 
     return attribBoolNameDict
 
@@ -95,16 +103,19 @@ def get_all_keyframes_from_attribute(asset, attrib):
     keyframeList = cmds.keyframe(asset, attribute=attrib, query=True)
 
     if not keyframeList:
-        if cmds.attributeQuery(attrib, node=asset, hidden=True) is False:
-            print(asset, attrib)
-            keyframeListValues['1'] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
-
+        if cmds.attributeQuery(attrib, node=asset, exists=True):
+            if cmds.attributeQuery(attrib, node=asset, hidden=True) is False:
+                try:
+                    keyframeListValues['1'] = cmds.getAttr('{0}.{1}'.format(str(asset), str(attrib)))
+                except RuntimeError:
+                    print('RuntimeError : ', asset, attrib)
     else:
         for key in keyframeList:
             cmds.currentTime(key)
-            if cmds.attributeQuery(attrib, node=asset, hidden=True):
-                continue
-            keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
+            if cmds.attributeQuery(attrib, node=asset, exists=True):
+                if cmds.attributeQuery(attrib, node=asset, hidden=True):
+                    continue
+                keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
 
     return keyframeListValues
 

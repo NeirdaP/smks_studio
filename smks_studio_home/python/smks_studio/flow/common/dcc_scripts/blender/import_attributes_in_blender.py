@@ -34,14 +34,14 @@ def insert_keyframe(asset, attribute, extraAttribute=False):
         try:
             asset.keyframe_insert(data_path='["{0}"]'.format(attribute))
         except TypeError:
-            print('TypeError')
+            print('TypeError, is extra attribute', asset.name, attribute)
             return
 
     else:
         try:
             asset.keyframe_insert(data_path=attribute)
         except TypeError:
-            print('TypeError')
+            print('TypeError, is not extra attribute', asset.name, attribute)
             return
 
 
@@ -62,6 +62,9 @@ def transfer_data_from_json(jsonData):
         else:
             mayaName = asset["initial_name"]
 
+        if 'rigAdd' in asset.name:
+            mayaName = 'c_rigAdd'
+
         if mayaName not in jsonData:
             continue
 
@@ -78,24 +81,20 @@ def transfer_data_from_json(jsonData):
                         if attributeValue is True:
                             attributeValue = float(1)
                             asset[attr] = attributeValue
-                            print('attr : ', attr)
-                            insert_keyframe(asset, "{0}".format(attr))
-                            asset.hide_render = True
-                            asset.hide_viewport = True
-                            for a in ["hide_render", "hide_viewport"]:
-                                insert_keyframe(asset, a)
-                                # asset.keyframe_insert(a)
-
-                        elif attributeValue is False:
-                            attributeValue = float(0)
-                            asset[attr] = attributeValue
-                            print('attr : ', attr)
                             insert_keyframe(asset, "{0}".format(attr))
                             asset.hide_render = False
                             asset.hide_viewport = False
                             for a in ["hide_render", "hide_viewport"]:
                                 insert_keyframe(asset, a)
-                                # asset.keyframe_insert(a)
+
+                        elif attributeValue is False:
+                            attributeValue = float(0)
+                            asset[attr] = attributeValue
+                            insert_keyframe(asset, "{0}".format(attr))
+                            asset.hide_render = True
+                            asset.hide_viewport = True
+                            for a in ["hide_render", "hide_viewport"]:
+                                insert_keyframe(asset, a)
 
                     else:
                         asset[attr] = attributeValue
