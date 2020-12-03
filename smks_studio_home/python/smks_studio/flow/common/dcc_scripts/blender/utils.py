@@ -371,7 +371,7 @@ def link_obj_to_collection(objName, collectionName):
     collectionName.objects.link(objName)
 
 
-def list_meshes(collection_pattern='*'):
+def list_meshes(collection_pattern='*', get_hierarchy=False):
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene
     """
@@ -390,6 +390,11 @@ def list_meshes(collection_pattern='*'):
 
             if object.name == 'WORLD':
                 meshList.append(object)
+
+    if get_hierarchy:
+        for o in meshList:
+            if o.parent and o.parent not in meshList:
+                meshList.append(o.parent)
     return meshList
 
 
@@ -443,8 +448,13 @@ def get_root_object():
     return root
 
 
-def export_fbx(destination_file, objects_to_export):
-    for object in objects_to_export:
+def export_fbx(destination_file, objects_to_export, export_hierarchy=True):
+    if export_hierarchy:
+        for o in objects_to_export:
+            if o.parent and o.parent not in objects_to_export:
+                objects_to_export.append(o.parent)
+
+    for object in set(objects_to_export):
         object.name = object.name.rsplit(':', 1)[-1]
         if object.name.endswith(".001"):
             object.name = object.name[:-4]
@@ -461,7 +471,7 @@ def export_fbx(destination_file, objects_to_export):
                              use_custom_props=True)
 
 
-def list_controllers(collection_pattern='*'):
+def list_controllers(collection_pattern='*', get_hierarchy=False):
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene
     """
@@ -474,6 +484,12 @@ def list_controllers(collection_pattern='*'):
         for object in collection.all_objects:
             if object.type in ('CURVE', 'ARMATURE', 'EMPTY') and 'CTRL' in object.name:
                 controllers.append(object)
+
+    if get_hierarchy:
+        for o in controllers:
+            if o.parent and o.parent not in controllers:
+                controllers.append(o.parent)
+
     return controllers
 
 
