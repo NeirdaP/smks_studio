@@ -4,7 +4,7 @@
 import bpy
 
 
-def find_material_output_node(material):
+def find_material_output_node(material, name=None):
     """
     Find the material Output and shaders connected to its "Surface" input
     """
@@ -14,13 +14,59 @@ def find_material_output_node(material):
     if not node_tree:
         return None, []
 
+    if name:
+        name = str(name).lower()
+
     for node in node_tree.nodes:
         if 'OUTPUT' in node.bl_static_type:
-            if node.is_active_output:
-                input = node.inputs["Surface"]
-                return node, [link.from_node for link in input.links]
+            if name:
+                if name not in (node.label.lower(), node.name.lower()):
+                    continue
+            else:
+                if not node.is_active_output:
+                    continue
+            input = node.inputs["Surface"]
+            return node, [link.from_node for link in input.links]
 
     raise RuntimeError("Cannot find material shader node")
+
+
+def set_active_output_node(material, name):
+    """
+    Find the material Output and shaders connected to its "Surface" input
+    """
+    material.use_nodes = True
+    node_tree = material.node_tree
+
+    if not node_tree:
+        return
+
+    if name:
+        name = str(name).lower()
+
+    for node in node_tree.nodes:
+        if 'OUTPUT' in node.bl_static_type:
+            if name in (node.label.lower(), node.name.lower()):
+                node.is_active_output = True
+                return
+    raise RuntimeError("Cannot find material shader node with name %r" % name)
+
+
+def find_material_outputs_nodes(material):
+    """
+    Find the material Output and shaders connected to its "Surface" input
+    """
+    material.use_nodes = True
+    node_tree = material.node_tree
+
+    if not node_tree:
+        return []
+
+    outputs = []
+    for node in node_tree.nodes:
+        if 'OUTPUT' in node.bl_static_type:
+            outputs.append(node)
+    return outputs
 
 
 def create_texture_node_from_image(material, image):

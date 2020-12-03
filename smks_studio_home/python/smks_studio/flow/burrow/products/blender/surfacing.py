@@ -1,6 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+
 from smks_studio.flow.common.file.fbx import FBXScene
 from . import BlenderProduct
 
@@ -30,10 +32,10 @@ class BlenderFBXforSubstance(BlenderProduct):
     def _injection_provider(self, slot_name, default_type):
         return FBXScene
 
-    def make_product(self, job, worker):
+    def build(self, job, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        super(BlenderProduct, self).make_product(job, worker)
+        super(BlenderProduct, self).build(job, worker)
         main_source = self.main_source.get()
 
         job.set_progress(0, 100, "Open Scene")
@@ -41,7 +43,12 @@ class BlenderFBXforSubstance(BlenderProduct):
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
         job.set_progress(25, 100, "Export")
-        utils.select(utils.list_all_meshes("*%s*:MODEL*" % self._asset.name()))
+        utils.select(utils.list_meshes("*%s*:MODEL*" % self._asset.name()))
+
+        try:
+            os.makedirs(os.path.dirname(self.file.working_path()))
+        except OSError:
+            pass
         bpy.ops.export_scene.fbx(filepath=self.file.working_path(), use_selection=True)
 
         job.set_progress(90, 100, "Publish")

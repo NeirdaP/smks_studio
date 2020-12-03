@@ -4,9 +4,6 @@
 import os
 import logging
 
-from . import utils
-
-
 try:
     import maya.cmds as cmds
     import maya.mel as mel
@@ -102,24 +99,10 @@ def bake_progress(start_frame, current_frame, nb_frames):
     print('Bake progress: %.2f%%' % (((current_frame - start_frame) * 100) / nb_frames * 1.0,))
 
 
-def _ensure_alembic_loaded(messager=None):
-    messager = messager or utils.print_message
-    messager('Ensuring Alembic plugins are loaded.')
-    if (
-            not cmds.pluginInfo('AbcExport', loaded=True, q=True)
-            or
-            not cmds.pluginInfo('AbcImport', loaded=True, q=True)
-    ):
-        messager('  -> Loading them...')
-        cmds.loadPlugin('AbcExport')
-        cmds.loadPlugin('AbcImport')
-    else:
-        messager('  -> Already loaded.')
-        return
-
-
 def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
                          with_cams=False, start=-1, end=-1, samples=1, selection_set=[]):
+    from .utils import _ensure_alembic_loaded
+
     messager('Baking Scene.')
     global _ALEMBIC_PROGRESS
 
@@ -151,6 +134,7 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
         '-selection',
         '-writeVisibility',
         '-uv',
+        '-autoSubd'
         '-attr vrayUserAttributes',
         '-attrPrefix smks_',
     ]

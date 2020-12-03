@@ -361,4 +361,4 @@ class Task(SmksObject, FolderMixin):
         :return: Returns list of smks_studio.flow.supa_nexus.dpa.file.product.BaseProduct or
         smks_studio.flow.common.file.versioning.Versionable
         """
-        raise RuntimeError()
+        raise NotImplementedError()

@@ -543,6 +543,7 @@ class MayaEnvironments(EditorEnvironments):
         env.add_plugin("BCS", BCSEnvironment)
         env.add_plugin("Yeti", YetiEnvironment)
         env.add_plugin("Vray", VrayEnvironment)
+        env.is_default.set(True)
 
         env = self.add("Anim")
         env.add_plugin("BCS", BCSEnvironment)

@@ -721,7 +721,7 @@ class Muster(SmksObject):
         job_folder_path = self.job_folder_path2(dept, asset_name)
 
         jobs = []
-        job_env = environment.get_env(None, for_rendering=True)
+        job_env = environment.get_env(scene_object.get_context_node(), for_rendering=True)
         job_env['SMKS_BLENDER_RENDER_FORMAT'] = str(format)
         job_env['SMKS_BLENDER_RENDER_WIDTH'] = str(image_width)
         job_env['SMKS_BLENDER_RENDER_HEIGHT'] = str(image_height)

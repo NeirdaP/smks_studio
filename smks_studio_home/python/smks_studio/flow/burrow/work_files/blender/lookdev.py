@@ -283,13 +283,15 @@ class OpenSubstanceAction(flow.Action):
         from smks_studio.utils import clipboard
         from smks_studio.flow.common.dcc_scripts.blender import utils
         from ...products.blender.surfacing import BlenderFBXforSubstance
+        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        # TODO: transfer this action/context to lookdev task
 
         asset = self._work._asset
 
         fbx = self._task.get_product_of_type(BlenderFBXforSubstance, create=True)
-        fbx_path = fbx.file.path()
+        fbx_path = fbx.file.get_direct_write_path()
 
-        surfacing = asset.get_task("Surfacing")
+        surfacing = asset.get_task_of_type(SurfacingTask, create=True)
         work = surfacing.default_work()
 
         print(work.file.path())
@@ -298,7 +300,7 @@ class OpenSubstanceAction(flow.Action):
         if not os.path.isfile(work.file.path()):
             work.initialize().wait(timeout=5)
 
-        utils.select(utils.list_all_meshes("*%s*:MODEL*" % asset.name()))
+        utils.select(utils.list_meshes("*%s*:MODEL*" % asset.name()))
         bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True)
         clipboard.copy(fbx_path)
 
@@ -349,8 +351,6 @@ class BlenderLookdevWork(BlenderWork):
         return self._context
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
-        import bpy
-
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
 

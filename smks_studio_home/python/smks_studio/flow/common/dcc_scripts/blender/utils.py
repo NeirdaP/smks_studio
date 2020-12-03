@@ -1,5 +1,6 @@
 import os
 import logging
+import re
 
 try:
     import bpy
@@ -9,6 +10,7 @@ except ImportError:
 
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
+blender_id_suffix_regex = re.compile(r"\.(\d{3})$")
 
 
 def get_pattern_from_sequence_directory(source_path):
@@ -369,7 +371,7 @@ def link_obj_to_collection(objName, collectionName):
     collectionName.objects.link(objName)
 
 
-def list_all_meshes(collection_pattern='*'):
+def list_meshes(collection_pattern='*'):
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene
     """
@@ -380,7 +382,7 @@ def list_all_meshes(collection_pattern='*'):
         if not fnmatch.fnmatch(collection.name, collection_pattern):
             continue
         print("Get MESHES of:", collection.name)
-        for object in collection.objects:
+        for object in collection.all_objects:
             if object.type == 'MESH':
                 if 'CAM_LOOKDEV_TURN' in str(object):
                     continue
@@ -439,3 +441,46 @@ def get_root_object():
     while root.parent and root.parent.name:
         root = root.parent
     return root
+
+
+def export_fbx(destination_file, objects_to_export):
+    for object in objects_to_export:
+        object.name = object.name.rsplit(':', 1)[-1]
+        if object.name.endswith(".001"):
+            object.name = object.name[:-4]
+        match = blender_id_suffix_regex.match(object.name)
+        if match is not None:
+            id = int(match.group(1))
+            object.name = "%s_%02d" % (object[:-4], id)
+        object.name = object.name.replace('.', '_')
+
+    select(objects_to_export)
+    bpy.ops.export_scene.fbx(filepath=destination_file,
+                             global_scale=0.01,
+                             use_selection=True,
+                             use_custom_props=True)
+
+
+def list_controllers(collection_pattern='*'):
+    """
+    List all meshes in scene to meshList, except the ones from the lookdev base scene
+    """
+    import fnmatch
+    controllers = []
+
+    for collection in bpy.data.collections:
+        if not fnmatch.fnmatch(collection.name, collection_pattern):
+            continue
+        for object in collection.all_objects:
+            if object.type in ('CURVE', 'ARMATURE', 'EMPTY') and 'CTRL' in object.name:
+                controllers.append(object)
+    return controllers
+
+
+def set_maya_name_attribute(meshes):
+    from ..maya.utils import conform_object_name
+    for mesh in meshes:
+        maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
+        if "initial_name" not in mesh:
+            mesh["initial_name"] = maya_name
+        mesh["maya_name"] = mesh["initial_name"]

@@ -660,7 +660,7 @@ class CreateBankAction(SmksAction):
     
     _banks = flow.Parent()
     bank_name = flow.Param('Bank')
-    create_camera = flow.Param(False).ui(editor='bool')
+    create_camera = flow.Param(True).ui(editor='bool')
     image = flow.Child(ImageSettings).ui(label="Image Settings")
     global_settings = flow.Child(GlobalSettings)
 

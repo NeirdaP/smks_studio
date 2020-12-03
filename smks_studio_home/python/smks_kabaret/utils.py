@@ -8,6 +8,7 @@ def copy_child(relation, override_type=None):
         override_type = relation.related_type
     clone = flow.Child(override_type).ui(**relation._ui)
     clone.id = relation.id
+    clone.index = relation.index
     return clone
 
 
