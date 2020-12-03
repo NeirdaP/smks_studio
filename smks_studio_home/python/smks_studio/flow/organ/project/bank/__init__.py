@@ -6,7 +6,7 @@ The Bank Module
 import kabaret.flow as flow
 
 from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.user import UserDepartments
@@ -756,8 +756,8 @@ class Banks(SmksMap, FolderMixin):
     ICON = 'bank'
 
     project = flow.Parent()
-    default_bank = flow.Connection(Bank)
-    default_cam = flow.Connection(Cam)
+    default_bank = SmksConnection(Bank)
+    default_cam = SmksConnection(Cam)
     
     create_bank = flow.Child(CreateBankAction)
     remove_bank = flow.Child(RemoveBankAction)
