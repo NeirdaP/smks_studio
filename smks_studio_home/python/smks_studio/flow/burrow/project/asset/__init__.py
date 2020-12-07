@@ -15,6 +15,7 @@ from smks_studio.flow.organ.project.settings import Settings
 
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
+from smks_studio.flow.common.action.stax import StaxEdit
 
 from .asset_task import AssetProductTask
 from .ingest import IngestTask
@@ -129,7 +130,8 @@ class Asset(TasksGroupTask):
     ASSET_SHORT_TYPE = ''
     FOLDER = 'assets'
     TYPENAME = ASSET_TYPE
-
+    
+    review = flow.Child(StaxEdit).ui(hidden=False)
     assigned = copy_child(TasksGroupTask.assigned, AssetAssignedUser)
     source_name = flow.Param('').ui(hidden=True)
     status = copy_child(TasksGroupTask.status, AssetStatus)
