@@ -200,7 +200,7 @@ class BlenderWork(Work):
             if not is_update or not (os.path.abspath(input_path) in blender_utils.libraries_path()):
                 blender_utils.reference_blender_objects(input_path)
             blender_utils.load_external_scene_markers(input_path)
-        elif ext == '.json':
+        elif ext == '.json' and not isinstance(input, ProductRefInput):
             try:
                 return assignment.make_shader_from_json(input_path, material_prefix=prefix)
             except Exception as e:

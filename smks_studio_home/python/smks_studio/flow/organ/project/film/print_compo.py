@@ -260,7 +260,7 @@ class OpenPSDocument(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenPSDocument, self).__init__(parent, name)
-        self._mirrored = self._comp_parent.document.edit
+        self.set_mirrored_action(self._comp_parent.document.edit)
 
 
 class OpenRenderShortcut(ActionMirror):
@@ -274,7 +274,7 @@ class OpenRenderShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenRenderShortcut, self).__init__(parent, name)
-        # self._mirrored = self._comp.layers.open_render
+        # self.set_mirrored_action(self._comp.layers.open_render)
 
     def child_value_changed(self, child_value):
         if child_value is self.folder:

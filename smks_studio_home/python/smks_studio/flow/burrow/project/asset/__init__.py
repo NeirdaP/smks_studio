@@ -16,12 +16,15 @@ from smks_studio.flow.organ.project.settings import Settings
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 
+from ..casting import Casting
+
 from .asset_task import AssetProductTask
 from .ingest import IngestTask
 from .setup import SetupTask
 from .surfacing import SurfacingTask
 from .lookdev import LookdevTask
 from .actors import ActorizationTask
+
 
 class IngestAction(ActionMirror):
 
@@ -31,7 +34,7 @@ class IngestAction(ActionMirror):
     def __init__(self, parent, name):
         super(IngestAction, self).__init__(parent, name)
         try:
-            self._mirrored = self._asset.get_task("Ingest").ingest_folder
+            self.set_mirrored_action(self._asset.get_task("Ingest").ingest_folder)
         except:
             pass
         
@@ -134,7 +137,7 @@ class Asset(TasksGroupTask):
     source_name = flow.Param('').ui(hidden=True)
     status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
-    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=125, expanded=True)
+    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
@@ -199,6 +202,8 @@ class SetTask(Asset):
     LONG_TYPE = 'sets'
 
     TYPENAME = ASSET_TYPE
+
+    casting = flow.Child(Casting)
 
 
 class CamTask(Asset):

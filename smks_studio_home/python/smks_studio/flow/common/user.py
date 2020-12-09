@@ -8,7 +8,7 @@ from six import string_types as basestring
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksMap
+from smks_kabaret.flow import SmksAction, SmksMap, SmksDynamicMap
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -405,7 +405,7 @@ class AddProjectsProjectMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(AddProjectsProjectMirror, self).__init__(parent, name)
-        self._mirrored = self._user.working_projects.assign_project
+        self.set_mirrored_action(self._user.working_projects.assign_project)
 
     def run(self, button):
         self._mirrored.new_projects.set(self.new_projects.get())
@@ -438,7 +438,7 @@ class ClearTasksAction(SmksAction):
         self.touch()
 
 
-class AssignedTasks(flow.DynamicMap):
+class AssignedTasks(SmksDynamicMap):
 
     done_are_hidden = flow.Param(True).ui(editor="bool", hidden=True)
     toggle_hide_done = flow.Child(ToggleHideDoneAction)

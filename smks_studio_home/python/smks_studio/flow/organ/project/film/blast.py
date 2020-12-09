@@ -721,7 +721,7 @@ class OpenReviewMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenReviewMirror, self).__init__(parent, name)
-        self._mirrored = self._blast.folder.review.open
+        self.set_mirrored_action(self._blast.folder.review.open)
 
 
 class PlayBlastGroup(SmksObject, FolderMixin):

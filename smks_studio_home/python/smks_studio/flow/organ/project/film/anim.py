@@ -974,7 +974,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._anim_parent.scene.maya_edit
+        self.set_mirrored_action(self._anim_parent.scene.maya_edit)
 
 
 class OpenBlastAction(flow.Action):
@@ -1000,7 +1000,7 @@ class InitializeAnimAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(InitializeAnimAction, self).__init__(parent, name)
-        self._mirrored = self._anim.initialize
+        self.set_mirrored_action(self._anim.initialize)
 
     def run(self, button):
         super(InitializeAnimAction, self).run(button)

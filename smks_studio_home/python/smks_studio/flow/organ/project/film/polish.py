@@ -239,7 +239,7 @@ class OpenAEScriptAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenAEScriptAction, self).__init__(parent, name)
-        self._mirrored = self._polish_parent.script.edit
+        self.set_mirrored_action(self._polish_parent.script.edit)
 
 
 class Polish(ShotTask):

@@ -19,6 +19,7 @@ from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 
 from .asset_task import AssetProductTask
+from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
 
 
@@ -27,7 +28,30 @@ class MayaModAlembic(MayaAlembicBaked):
 
 
 class SetupProduct(MayaProduct):
-    pass
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        super(MayaProduct, self).build(job, worker)
+        main_source = self.main_source.get()
+
+        job.set_progress(0, 100, "Initialize")
+        if main_source:
+            utils.import_file(main_source.get_direct_read_path())
+        else:
+            raise RuntimeError("No setup source found")
+
+        utils.reap_references(worker.message)
+        utils.save_scene(self.file.path())
+        if job.do_publish.get():
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product"
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
 
 
 class ForSetupInput(VersionableInput):
@@ -59,6 +83,23 @@ class ForSetupInput(VersionableInput):
     def configure_scene(self, job, worker):
         pass
 
+    def _ingest_input(self, worker, main_source_path, input):
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
+        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        input_path = input.get_direct_read_path()
+
+        if isinstance(input, ProductRefInput) or isinstance(input, VersionableInput):
+            if isinstance(input, ProductRefInput):
+                product = input.product.get()
+                if isinstance(product, TexturesFolderProduct):
+                    input_path = product.get_direct_read_path(product.LOW_DIR)
+                    worker.message("Input %r:%s" % (product, input_path))
+                    maya_utils.repath_texture(input_path, worker.message)
+                    return
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -70,6 +111,9 @@ class ForSetupInput(VersionableInput):
             raise RuntimeError("No source found for building this input !")
 
         self._ingest_source(worker, source, is_update)
+        for input in self._task.inputs.mapped_items():
+            self._ingest_input(worker, source.get_direct_read_path(), input)
+
         self.configure_scene(job, worker)
 
         maya_utils.save_scene(self.file.working_path(), worker.message)
@@ -128,7 +172,7 @@ class SetupTask(AssetProductTask):
         return MayaSetupWork
 
     def available_product_types(self):
-        return [SetupProduct, MayaModAlembic]
+        return [SetupProduct, MayaModAlembic, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return SetupProduct

@@ -175,7 +175,7 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
 
     def get_render_folders(self):
         from smks_studio.flow.burrow.products.images.render import RenderProduct
-        render = self._task.outputs.get_product_from_type(RenderProduct, create=True)
+        render = self._task.get_product_of_type(RenderProduct, create=True)
         render.main_source.set(self._work.file)
         return render.folder
 
@@ -233,7 +233,7 @@ class SubmitBlenderRenderMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitBlenderRenderMirror, self).__init__(parent, name)
-        self._mirrored = self._work.muster.submit
+        self.set_mirrored_action(self._work.muster.submit)
 
     def needs_dialog(self):
         return True
@@ -289,7 +289,6 @@ class OpenSubstanceAction(flow.Action):
         asset = self._work._asset
 
         fbx = self._task.get_product_of_type(BlenderFBXforSubstance, create=True)
-        fbx_path = fbx.file.get_direct_write_path()
 
         surfacing = asset.get_task_of_type(SurfacingTask, create=True)
         work = surfacing.default_work()
@@ -300,11 +299,12 @@ class OpenSubstanceAction(flow.Action):
         if not os.path.isfile(work.file.path()):
             work.initialize().wait(timeout=5)
 
+        fbx_path = fbx.file.get_direct_write_path()
         utils.select(utils.list_meshes("*%s*:MODEL*" % asset.name()))
         bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True)
-        clipboard.copy(fbx_path)
+        clipboard.copy(fbx.file.path())
 
-        work.edit.run('')
+        work.edit.run(work.edit.OK)
 
 
 class LookdevContext(BlenderContext):
@@ -351,8 +351,11 @@ class BlenderLookdevWork(BlenderWork):
         return self._context
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        from ...products.maya.attributes_json import AttributesJsonProduct
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
+        from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
 
         input_path = input.file_path()
 
@@ -366,6 +369,9 @@ class BlenderLookdevWork(BlenderWork):
         except AttributeError as e:
             namespace = input.name()
 
+        if isinstance(input, ProductRefInput):
+            if isinstance(input.product.get(), AttributesJsonProduct):
+                import_attributes_in_blender.execute_in_blender(input_path)
         if ext == '.abc':
             if not is_update:
                 objects = blender_utils.import_alembic(input_path)

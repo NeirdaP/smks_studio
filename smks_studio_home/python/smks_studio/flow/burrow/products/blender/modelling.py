@@ -33,10 +33,10 @@ class BlenderModellingFBX(BlenderProduct):
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
         job.set_progress(25, 100, "Export")
-        meshes = utils.list_meshes("*%s*:MODEL*" % self._asset.name())
+        meshes = utils.list_meshes("*%s*:MODEL*" % self._asset.name(), get_hierarchy=True)
         if not meshes:
             raise RuntimeError("Cannot find meshes from *%s*:MODEL*" % self._asset.name())
-        controllers = utils.list_controllers("*%s*:MODEL*" % self._asset.name())
+        controllers = utils.list_controllers("*%s*:MODEL*" % self._asset.name(), get_hierarchy=True)
         meshes += controllers
         worker.message("Exporting %d meshes" % len(meshes))
         utils.set_maya_name_attribute(meshes)

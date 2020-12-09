@@ -364,7 +364,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._shad_anim_parent.for_anim_scene.maya_edit
+        self.set_mirrored_action(self._shad_anim_parent.for_anim_scene.maya_edit)
 
 
 class SubmitShortcut(ActionMirror):
@@ -374,7 +374,7 @@ class SubmitShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitShortcut, self).__init__(parent, name)
-        self._mirrored = self._task.build_actor_group.submit
+        self.set_mirrored_action(self._task.build_actor_group.submit)
 
 
 class GoToLastUpdateJobAction(GoToLastJobAction):
