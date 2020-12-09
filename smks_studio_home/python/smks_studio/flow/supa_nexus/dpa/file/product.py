@@ -144,6 +144,23 @@ class ValidateLastVersionMirror(ActionMirror):
         self._mirrored = self._product.file.validate_last_version
 
 
+class RemoveProductAction(SmksAction):
+
+    _task = flow.Parent(3)
+    _products = flow.Parent(2)
+    _product = flow.Parent()
+
+    OK = "Remove !"
+    DEFAULT_MESSAGE = "Remove this product from the list ? (It does not remove files)"
+
+    def run(self, button):
+        task = self._task
+        products = self._products
+        products.remove(self._product.name())
+        products.touch()
+        return self.get_result(goto=task.oid())
+
+
 class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     FAMILY = 'Product'
 
@@ -158,6 +175,9 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     validate_last_version = flow.Child(ValidateLastVersionMirror)
     update_action = flow.Child(UpdateProductAction).ui(label="Update...")
     copy_read_path = flow.Child(CopyReadPath)
+
+    with flow.group("More Actions"):
+        remove_product = flow.Child(RemoveProductAction)
 
     with flow.group("Pipe Stuff"):
         make_product_jobs = flow.Child(MakeProductJobs).ui(hidden=True)
@@ -252,7 +272,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         version = None
         if not isinstance(source, basestring):
             if isinstance(source, ProductRefInput):
-                source = source.product
+                source = source.product.get()
             vs_system = self.root().project().versioning_system()
             valid_version = vs_system.get_valid_version()
             valid_revision = vs_system.get_version_revision(source.file, valid_version)
@@ -268,7 +288,6 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         refs = file._mng.refs() + self._mng.refs()
         session = self.root().session()
         to_remove = []
-        print("ON VALIDATE ", file.oid())
         for oid in refs:
             print("ON VALIDATE UPDATE REF", oid)
             try:
@@ -433,14 +452,16 @@ class Products(flow.Map, FolderMixin):
             row['Name'] = os.path.relpath(item.file.path(), self.path())
         except:
             row['Name'] = os.path.relpath(item.path(), self.path())
-        row['Type'] = titlelized(item.__class__.__name__)
+        row['Type'] = item.type_name()
         row['Summary'] = item.summary()
 
     def _fill_row_style(self, style, item, row):
          item.file._fill_ui(style)
 
-    def get_product_from_type(self, product_type, create=False):
+    def get_product_of_type(self, product_type, create=False):
         for item in self.mapped_items():
             if isinstance(item, product_type):
                 return item
-        return self.add('', product_type)
+        if create:
+            return self.add('', product_type)
+        return None
