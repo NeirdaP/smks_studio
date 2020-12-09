@@ -289,6 +289,7 @@ class OpenSubstanceAction(flow.Action):
         asset = self._work._asset
 
         fbx = self._task.get_product_of_type(BlenderFBXforSubstance, create=True)
+        fbx.basename.set(asset.name())
 
         surfacing = asset.get_task_of_type(SurfacingTask, create=True)
         work = surfacing.default_work()
@@ -296,13 +297,18 @@ class OpenSubstanceAction(flow.Action):
         print(work.file.path())
         logging.getLogger("kabaret.smks_studio").info(work.file.path())
 
+        init_substance = None
         if not os.path.isfile(work.file.path()):
-            work.initialize().wait(timeout=5)
+            init_substance = work.initialize(do_publish=True, do_validate=True)
 
         fbx_path = fbx.file.get_direct_write_path()
         utils.select(utils.list_meshes("*%s*:MODEL*" % asset.name()))
         bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True)
+        fbx.file.do_publish("Export from Blender", True)
         clipboard.copy(fbx.file.path())
+
+        if init_substance:
+            init_substance.wait(timeout=8)
 
         work.edit.run(work.edit.OK)
 

@@ -422,7 +422,8 @@ def set_object_as_current(obj):
 
 def select(objects):
     for object in objects:
-        object.select_set(state=True)
+        if object.name in bpy.context.view_layer.objects:
+            object.select_set(state=True)
 
 
 def reset_transforms():
