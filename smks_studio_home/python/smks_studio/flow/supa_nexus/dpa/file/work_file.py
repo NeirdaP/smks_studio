@@ -251,6 +251,9 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
 
+    def env_namespace(self):
+        return self._task.env_namespace()
+
     def child_value_changed(self, child_value):
         if child_value is self.basename:
             self.file._basename.set(self.basename.get())
