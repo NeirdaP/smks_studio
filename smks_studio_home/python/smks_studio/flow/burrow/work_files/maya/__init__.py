@@ -72,10 +72,9 @@ class MayaWork(Work):
         product_file = self.file.path()
 
         worker.set_progress(1, 2, 'Initializing Scene.')
+        maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
         if source_path and os.path.isfile(source_path):
-            maya_utils.open_scene(source.path(), self.get_maya_settings(), worker.message)
-        else:
-            maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+            maya_utils.import_file(source.path())
 
         for input in self._task.inputs.mapped_items():
             self._ingest_input(worker, source_path, input, is_update)
