@@ -1,0 +1,371 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+from kabaret import flow
+from smks_kabaret.flow import SmksObject, SmksAction
+
+from smks_kabaret.flow import SmksMap
+
+
+class DuplicateCastingItemAction(SmksAction):
+
+    ICON = 'add'
+
+    _casting_item = flow.Parent()
+    count = flow.Param(1)
+
+    OK = 'Duplicate'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Duplicate %r:" % self._casting_item.name())
+        return super(DuplicateCastingItemAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        try:
+            count = int(self.count.get())
+        except:
+            self.message.set("Please set a number")
+            return self.get_result(close=False)
+
+        casting = self._casting_item._casting
+        casting.add_assets(self._casting_item.asset.get(), count)
+        casting.touch()
+
+
+class RemoveCastingItemAction(SmksAction):
+
+    ICON = 'delete'
+
+    _casting_item = flow.Parent()
+
+    DEFAULT_MESSAGE = 'Remove it from casting ?'
+
+    def __init__(self, parent, name):
+        super(RemoveCastingItemAction, self).__init__(parent, name)
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        casting = self._casting_item._casting
+        casting.remove(self._casting_item.name())
+        casting.touch()
+
+
+class CastingItem(SmksObject):
+    ICON = 'asset'
+
+    _casting = flow.Parent()
+
+    asset = flow.Connection(flow.Object).ui(editable=False)
+    enabled = flow.BoolParam(True).ui(hidden=True)
+
+    cast_id = flow.Param(0).ui(editable=False, hidden=True)
+    namespace = flow.Param('').ui(editable=False)
+    comment = flow.Param('').ui(hidden=True)
+
+    duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
+    remove_this_asset = flow.Child(RemoveCastingItemAction).ui(hidden=True)
+
+    _is_static_override = flow.Param(None)
+    _use_shading_scene_override = flow.Param(None)
+
+    def get_namespace(self, suffix=''):
+        return self.namespace.get() + suffix
+
+
+
+class AddAssetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from ..asset import Asset
+        dropable_objects = [o for o in objects
+                            if isinstance(o, (Asset, CastingItem)) and not o.oid().startswith(self._casting.oid())]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s to %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        from ..asset import Asset
+
+        for o in objects:
+            asset = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                if asset:
+                    self._casting.add_asset(asset, cast_id=cast_id)
+        self._casting.touch()
+
+
+class AddMissingAssetToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from ..asset import Asset
+
+        dropable_objects = []
+        existing_assets = {item.asset.get().name() for item in self._casting.mapped_items() if item.asset.get()}
+        for o in objects:
+            if not o.oid().startswith(self._casting.oid()):
+                asset = None
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                if asset and not asset.name() in existing_assets:
+                    dropable_objects.append(o)
+
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add missing (%s) to %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        from ..asset import Asset
+
+        existing_assets = {item.asset.get().name() for item in self._casting.mapped_items() if item.asset.get()}
+        for o in objects:
+            asset = None
+            cast_id = None
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, CastingItem):
+                    asset = o.asset.get()
+                    cast_id = o.cast_id.get()
+                elif isinstance(o, Asset):
+                    asset = o
+                if asset and not asset.name() in existing_assets:
+                    self._casting.add_asset(asset, cast_id=cast_id)
+        self._casting.touch()
+
+
+class RemoveAssetFromCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from ..asset import Asset
+
+        removable_objects = [o for o in objects if isinstance(o, Asset) and self._casting.has_asset(o)]
+        if not removable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in removable_objects]
+        return 'Remove %s from %s' % (', '.join(labels), self._casting.shot.name())
+
+    def run(self, objects, urls):
+        from ..asset import Asset
+
+        for o in objects:
+            if isinstance(o, Asset) and self._casting.has_asset(o):
+                self._casting.remove_asset(o)
+        self._casting.touch()
+
+
+class CastingChoice(flow.values.MultiChoiceValue):
+
+    _casting = flow.Parent(2)
+
+    STRICT_CHOICES = True
+
+    def __init__(self, parent, name):
+        super(CastingChoice, self).__init__(parent, name)
+        self._choices = {}
+
+    def choices(self):
+        try:
+            self._choices = {i.namespace.get(): i.name() for i in self._casting.mapped_items()}
+        except:
+            return ['Error in choice list !']
+        return self._choices.keys()
+
+    def get_items_names(self):
+        return [self._choices[namespace] for namespace in self.get()]
+
+
+class RemoveAssetsAction(flow.Action):
+
+    ICON = 'delete'
+
+    _casting = flow.Parent()
+
+    assets_to_delete = flow.Param([], CastingChoice)
+
+    confirm_label = flow.Label("Are you sure ?")
+    confirm_param = flow.SessionParam(False).ui(editor='bool', label="I know what i'm doing !")
+
+    CANCEL, OK = 'Cancel', 'Remove Them Moda Fucka !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.assets_to_delete.set([])
+        self.confirm_param.set(False)
+        self.message.set("Select the assets to remove from casting:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if not self.confirm_param.get():
+                self.message.set("<font color='orange'>Please confirm the removing.</font>")
+                return self.get_result(close=False)
+            self._casting.remove_assets(self.assets_to_delete.get_items_names())
+            return self.get_result()
+
+
+class ClearCastingAction(flow.Action):
+
+    ICON = 'delete'
+
+    _casting = flow.Parent()
+
+    def get_buttons(self):
+        if self._casting.mapped_names():
+            self.message.set('BEWARE: NO UNDO!!!')
+            return ['Confirm']
+        else:
+            self.message.set('The Casting is already empty...')
+            return ['I know...']
+
+    def run(self, button):
+        if button != 'Confirm':
+            return
+        self._casting.clear()
+        self._casting.touch()
+
+
+class Casting(SmksMap):
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/casting"
+    ICON = 'casting'
+
+    shot = flow.Parent()
+
+    _add_asset = flow.Child(AddAssetToCasting)
+    _remove_asset = flow.Child(RemoveAssetFromCasting)
+    _add_missing = flow.Child(AddMissingAssetToCasting)
+
+    remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
+    clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
+    force_usable = flow.Param(False).ui(editor='bool')
+
+    @classmethod
+    def mapped_type(cls):
+        return CastingItem
+
+    def __init__(self, *args, **kwargs):
+        super(Casting, self).__init__(*args, **kwargs)
+        self._extended_infos = False
+
+    def do_toggle_more_infos(self):
+        self._extended_infos = not self._extended_infos
+
+    def remove_assets(self, names):
+        for name in names:
+            self.remove(name)
+        self.touch()
+
+    def _fill_row_cells(self, row, item):
+        asset = item.asset.get()
+        row.update(dict(
+            Name=asset.name(),
+        ))
+
+    def _fill_row_style(self, style, item, row):
+        if not item.enabled.get():
+            style['foreground-color'] = (80, 80, 80)
+            style['Bank_foreground-color'] = (80, 80, 80)
+
+    def add(self, asset_name, cast_id=None):
+        if cast_id is None:
+            cast_id = self.get_next_id(asset_name)
+        namespace = self.make_namespace(asset_name, cast_id)
+        casting_item = super(Casting, self).add(namespace)
+
+        casting_item.cast_id.set(cast_id)
+        casting_item.namespace.set(namespace)
+
+        return casting_item
+
+    def multi_add(self, asset_name, count):
+        cast_id = self.get_next_id(asset_name)
+        casting_items = []
+        for i in range(count):
+            casting_items.append(self.add(asset_name, cast_id + i))
+        return casting_items
+
+    def accepts_asset(self, asset):
+        return True
+
+    def add_asset(self, asset, cast_id=None):
+        if not self.accepts_asset(asset):
+            raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
+        casting_item = self.add(asset.name(), cast_id)
+        casting_item.asset.set(asset)
+
+    def add_assets(self, asset, count):
+        if not self.accepts_asset(asset):
+            raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
+        casting_items = self.multi_add(asset.name(), count)
+        for item in casting_items:
+            item.asset.set(asset)
+
+    def remove_asset(self, asset):
+        next_id = self.get_next_id(asset.name())
+        last_id = next_id - 1
+        namespace = self.make_namespace(asset.name(), last_id)
+        casting_item = self.get_mapped(namespace)
+        casting_item.asset.set(None)
+        self.remove(namespace)
+
+    def add_casting(self, casting):
+        errors = []
+        for casted in casting.mapped_items():
+            try:
+                self.add_asset(casted.asset.get(), casted.cast_id.get())
+            except Exception as e:
+                errors.append("%s: %s" % (casted.cast_id.get(), e))
+        if errors:
+            raise RuntimeError('\n'.join(errors))
+
+    def clear(self):
+        for namespace in self.mapped_names():
+            casting_item = self.get_mapped(namespace)
+            casting_item.asset.set(None)
+            self.remove(namespace)
+
+    def make_namespace(self, asset_name, cast_id):
+        return '%s_id%s' % (asset_name, cast_id)
+
+    def get_next_id(self, asset_name):
+        names = self.mapped_names()
+        max_index = -1
+        for name in names:
+            if name.startswith(asset_name + '_id'):
+                name, index = name.split('_id')
+                index = int(index)
+                max_index = max(max_index, index)
+        return max_index + 1
+
+    def has_asset(self, asset):
+        for name in self.mapped_names():
+            if name.startswith(asset.name() + '_id'):
+                return True
+        return False
