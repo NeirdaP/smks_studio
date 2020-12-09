@@ -141,7 +141,7 @@ class ValidateLastVersionMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(ValidateLastVersionMirror, self).__init__(parent, name)
-        self._mirrored = self._product.file.validate_last_version
+        self.set_mirrored_action(self._product.file.validate_last_version)
 
 
 class RemoveProductAction(SmksAction):

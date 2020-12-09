@@ -123,7 +123,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._hair_parent.scene.maya_edit
+        self.set_mirrored_action(self._hair_parent.scene.maya_edit)
 
 
 class HairMayaScene(MayaTaskScene):
@@ -138,7 +138,7 @@ class InitializeShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(InitializeShortcut, self).__init__(parent, name)
-        self._mirrored = self._mod.scene.initialize
+        self.set_mirrored_action(self._mod.scene.initialize)
 
 
 class Hair(AssetTask):

@@ -218,7 +218,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._cfx_parent.scene.maya_edit
+        self.set_mirrored_action(self._cfx_parent.scene.maya_edit)
 
 
 class CFXMayaScene(MayaTaskScene):
@@ -234,7 +234,7 @@ class InitializeShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(InitializeShortcut, self).__init__(parent, name)
-        self._mirrored = self._cfx.scene.initialize
+        self.set_mirrored_action(self._cfx.scene.initialize)
 
     def run(self, button):
         self._mirrored.source.set(self.source.get())

@@ -67,7 +67,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._hair.scene.maya_edit
+        self.set_mirrored_action(self._hair.scene.maya_edit)
 
 
 class HairFX(FXTask):

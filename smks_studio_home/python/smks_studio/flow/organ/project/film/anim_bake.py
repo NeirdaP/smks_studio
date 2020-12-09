@@ -380,7 +380,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._anim_bake_parent.scene.maya_edit
+        self.set_mirrored_action(self._anim_bake_parent.scene.maya_edit)
 
 
 class OpenCacheAction(ActionMirror):
@@ -392,7 +392,7 @@ class OpenCacheAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenCacheAction, self).__init__(parent, name)
-        self._mirrored = self._anim_bake_parent.archive.maya
+        self.set_mirrored_action(self._anim_bake_parent.archive.maya)
 
 
 class SubmitBakeActionMirror(SubmitBakeAction):
@@ -414,7 +414,7 @@ class SubmitCookActionMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitCookActionMirror, self).__init__(parent, name)
-        self._mirrored = self._anim_bake.update_scene.submit
+        self.set_mirrored_action(self._anim_bake.update_scene.submit)
 
 
 class GoToLastAnimBakeJobAction(GoToLastJobAction):

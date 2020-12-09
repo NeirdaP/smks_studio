@@ -253,7 +253,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._cfx_parent.cfx.maya_edit
+        self.set_mirrored_action(self._cfx_parent.cfx.maya_edit)
 
 
 class ClothFX(FXTask):

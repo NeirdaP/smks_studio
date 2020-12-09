@@ -138,6 +138,9 @@ class ActionMirror(flow.Action):
 
     def set_mirrored_action(self, action):
         self._mirrored = action
+        for attr in dir(self._mirrored.__class__):
+            if attr.isupper():
+                setattr(self.__class__, attr, getattr(self._mirrored.__class__, attr))
 
     def needs_dialog(self):
         return self._mirrored.needs_dialog()
