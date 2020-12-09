@@ -165,6 +165,9 @@ class SetupTask(AssetProductTask):
     _asset = flow.Parent()
     inputs = copy_child(AssetProductTask.inputs, SetupInputs)
 
+    def env_namespace(self):
+        return "Anim"
+
     def available_work_types(self):
         return [MayaSetupWork]
 

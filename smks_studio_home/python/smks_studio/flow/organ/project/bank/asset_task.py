@@ -58,9 +58,6 @@ class MayaTaskScene(MayaScene):
         asset_name = self._asset_task.asset.name()
         return asset_name+'_'+task_name+ext
 
-    def get_environment_namespace(self):
-        return self._asset_task.env_namespace()
-
     def get_on_validate_options(self):
         return self._asset_task.on_validate_options
 

@@ -1056,6 +1056,8 @@ class File(Versionable, FileMixin):
 
     IS_TEXT_FILE = False
 
+    _parent = flow.Parent()
+
     filename = flow.Computed()
     _basename = flow.Param("")
     _overridden_path = flow.Param("")
@@ -1101,6 +1103,12 @@ class File(Versionable, FileMixin):
             ext = ext and ('.' + ext) or ''
             return basename + ext
         return super(File, self).path_basename()
+
+    def get_environment_namespace(self):
+        try:
+            return self._parent.env_namespace()
+        except AttributeError:
+            return None
 
     def is_folder(self):
         return False
