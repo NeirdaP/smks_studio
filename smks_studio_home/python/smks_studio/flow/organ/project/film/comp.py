@@ -859,7 +859,7 @@ class OpenRenderShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenRenderShortcut, self).__init__(parent, name)
-        self._mirrored = self._comp.layers.open_render
+        self.set_mirrored_action(self._comp.layers.open_render)
 
     def get_buttons(self):
         buttons = super(OpenRenderShortcut, self).get_buttons()
@@ -891,7 +891,7 @@ class SubmitMusterShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitMusterShortcut, self).__init__(parent, name)
-        self._mirrored = self._comp.muster_render_jobs.submit
+        self.set_mirrored_action(self._comp.muster_render_jobs.submit)
 
 
 class ChoicesMirror(flow.values.MultiChoiceValue):
@@ -901,7 +901,7 @@ class ChoicesMirror(flow.values.MultiChoiceValue):
 
     def __init__(self, parent, name):
         super(ChoicesMirror, self).__init__(parent, name)
-        self._mirrored = self._comp.script.initialize.inputs
+        self.set_mirrored_action(self._comp.script.initialize.inputs)
         self.set(self._mirrored.get())
 
     def choices(self):
@@ -918,7 +918,7 @@ class InitNukeScriptShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(InitNukeScriptShortcut, self).__init__(parent, name)
-        self._mirrored = self._comp.script.initialize
+        self.set_mirrored_action(self._comp.script.initialize)
 
 
 class Comp(ShotTask):

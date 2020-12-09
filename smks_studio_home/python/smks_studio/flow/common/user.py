@@ -405,7 +405,7 @@ class AddProjectsProjectMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(AddProjectsProjectMirror, self).__init__(parent, name)
-        self._mirrored = self._user.working_projects.assign_project
+        self.set_mirrored_action(self._user.working_projects.assign_project)
 
     def run(self, button):
         self._mirrored.new_projects.set(self.new_projects.get())

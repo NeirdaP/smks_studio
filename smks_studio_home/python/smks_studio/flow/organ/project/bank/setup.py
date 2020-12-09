@@ -284,7 +284,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._setup_parent.scene.maya_edit
+        self.set_mirrored_action(self._setup_parent.scene.maya_edit)
 
 
 
@@ -414,7 +414,7 @@ class InitializeShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(InitializeShortcut, self).__init__(parent, name)
-        self._mirrored = self._task.scene.initialize    
+        self.set_mirrored_action(self._task.scene.initialize)
 
     def child_value_changed(self, child_value):
         if child_value is self.source:

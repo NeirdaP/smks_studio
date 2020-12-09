@@ -1022,7 +1022,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self._mirrored = self._lighting_parent.scene.maya_edit
+        self.set_mirrored_action(self._lighting_parent.scene.maya_edit)
 
 
 class ExportVrayAttributesJob(MayaLocalJob):
@@ -1109,7 +1109,7 @@ class InitializeLightingScene(ActionMirror):
 
     def __init__(self, parent, name):
         super(InitializeLightingScene, self).__init__(parent, name)
-        # self._mirrored = self._lighting.initialize
+        # self.set_mirrored_action(self._lighting.initialize)
 
 
 class LightingMayaShotTaskScene(MayaShotTaskScene):
@@ -1133,7 +1133,7 @@ class OpenRenderShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenRenderShortcut, self).__init__(parent, name)
-        self._mirrored = self._lighting.layers.open_render
+        self.set_mirrored_action(self._lighting.layers.open_render)
 
     def child_value_changed(self, child_value):
         if child_value is self.folder:
@@ -1158,7 +1158,7 @@ class SubmitMusterShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitMusterShortcut, self).__init__(parent, name)
-        self._mirrored = self._lighting.render.submit
+        self.set_mirrored_action(self._lighting.render.submit)
 
 
 class LightingUnitTest(MayaLocalJob):

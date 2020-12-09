@@ -34,7 +34,7 @@ class IngestAction(ActionMirror):
     def __init__(self, parent, name):
         super(IngestAction, self).__init__(parent, name)
         try:
-            self._mirrored = self._asset.get_task("Ingest").ingest_folder
+            self.set_mirrored_action(self._asset.get_task("Ingest").ingest_folder)
         except:
             pass
         
