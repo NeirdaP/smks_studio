@@ -216,19 +216,24 @@ def remove_rig():
         cmds.delete(asset)
 
 
+def unlockChildrenOf(root, filters=None):
+    for mesh in get_group_children(root, allDescendents=True):
+        if filters:
+            if not any(filter in mesh for filter in filters):
+                continue
+        delete_history(mesh)
+        unlock_assets_from_list([mesh])
+        reset_transforms(mesh)
+
+
 def generateAlembic(asset_name, objects, path):
     """
     call this function with the alembic full path (directory + file_name) arg to execute the tool.
     :param objects: list of objects or set name
     """
-    for mesh in get_group_children('ALL', allDescendents=True):
-        if 'msh_specu' in str(mesh):
-            delete_history(mesh)
-            unlock_assets_from_list([mesh])
-            reset_transforms(mesh)
+    unlockChildrenOf("ALL", ["msh_specu"])
 
     # remove_rig()
-
     unlock_assets_from_list(get_group_children())
     if isinstance(objects, list):
         meshList = objects

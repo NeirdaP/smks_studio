@@ -23,7 +23,7 @@ class MayaSetupWork(MayaWork):
             all = all[0]
 
         geo = cmds.ls("|ALL|GEO")
-        if not all:
+        if not geo:
             geo = cmds.group(empty=True, n='GEO', parent=all)
         else:
             geo = geo[0]

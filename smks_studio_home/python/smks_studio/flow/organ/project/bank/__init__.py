@@ -331,7 +331,7 @@ class RemoveAssetsAction(SmksAction):
             self._assets.touch()
 
             
-class Assets(flow.Map, FolderMixin):
+class Assets(SmksMap, FolderMixin):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
 
     ICON = 'asset'

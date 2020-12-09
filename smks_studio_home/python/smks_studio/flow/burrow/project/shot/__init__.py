@@ -7,10 +7,11 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction
+from smks_studio.flow.burrow.project.casting import Casting
 from smks_studio.flow.organ.project.settings import Settings
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
+from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import Tasks
 
@@ -83,6 +84,21 @@ class ShotTasks(Tasks):
             Title=task.name()
         ))
 
+    def rows(self, filter=''):
+        from smks_studio.flow.common.task import STATUS_DONE
+        page_num = self.current_page_num()
+        page_size = self.page_size()
+        filter = filter.lower()
+        result = []
+        for name in self.mapped_names(page_num, page_size):
+            if name.lower() in ('shot_status', 'shot_statut'):
+                continue
+            if not filter or filter in name.lower():
+                item = self.get_mapped(name)
+                if self._show_done or item.status.get() != STATUS_DONE:
+                    result.append(self.row(item))
+        return result
+
 
 class Shot(TasksGroupTask):
 
@@ -98,7 +114,8 @@ class Shot(TasksGroupTask):
 
     explore = flow.Child(ExploreEditAction)
     montage = flow.Child(Montage)
-    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=150, expanded=True)
+    casting = flow.Child(Casting)
+    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
@@ -172,10 +189,17 @@ class SyncWithProdTracker(SmksAction):
             for i, shot in enumerate(prod_tracker_shots):
                 if not shot['name']:
                     continue
-                name = "%s_%s" % (shot['sequence']['name'], shot['name'])
+                seq_name = shot['sequence']['name']
+                if seq_name.startswith("00"):
+                    seq_name = seq_name[3:]
+                name = "%s_%s" % (seq_name, shot['name'])
                 logger.info("Synchronize %r\nprogress:%s" % (name, 100*(i+1)/max))
                 if not self._shots.has_mapped_name(name):
-                    shot_object = self._shots.add(name, Shot)
+                    try:
+                        shot_object = self._shots.add(name, Shot)
+                    except Exception as e:
+                        logger.error("Cannot add %s as shot: %s" % (name, e))
+                        continue
                 else:
                     shot_object = self._shots.get_mapped(name)
 

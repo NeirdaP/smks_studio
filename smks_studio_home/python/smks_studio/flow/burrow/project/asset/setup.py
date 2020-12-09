@@ -12,7 +12,6 @@ from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput, Inputs
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 from smks_studio.flow.common.file.maya import MayaBinaryScene
-from smks_studio.flow.common.file.file import File
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
@@ -20,6 +19,7 @@ from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 
 from .asset_task import AssetProductTask
+from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
 
 
@@ -28,7 +28,30 @@ class MayaModAlembic(MayaAlembicBaked):
 
 
 class SetupProduct(MayaProduct):
-    pass
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        super(MayaProduct, self).build(job, worker)
+        main_source = self.main_source.get()
+
+        job.set_progress(0, 100, "Initialize")
+        if main_source:
+            utils.import_file(main_source.get_direct_read_path())
+        else:
+            raise RuntimeError("No setup source found")
+
+        utils.reap_references(worker.message)
+        utils.save_scene(self.file.path())
+        if job.do_publish.get():
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product"
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
 
 
 class ForSetupInput(VersionableInput):
@@ -60,6 +83,23 @@ class ForSetupInput(VersionableInput):
     def configure_scene(self, job, worker):
         pass
 
+    def _ingest_input(self, worker, main_source_path, input):
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
+        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        input_path = input.get_direct_read_path()
+
+        if isinstance(input, ProductRefInput) or isinstance(input, VersionableInput):
+            if isinstance(input, ProductRefInput):
+                product = input.product.get()
+                if isinstance(product, TexturesFolderProduct):
+                    input_path = product.get_direct_read_path(product.LOW_DIR)
+                    worker.message("Input %r:%s" % (product, input_path))
+                    maya_utils.repath_texture(input_path, worker.message)
+                    return
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -71,6 +111,9 @@ class ForSetupInput(VersionableInput):
             raise RuntimeError("No source found for building this input !")
 
         self._ingest_source(worker, source, is_update)
+        for input in self._task.inputs.mapped_items():
+            self._ingest_input(worker, source.get_direct_read_path(), input)
+
         self.configure_scene(job, worker)
 
         maya_utils.save_scene(self.file.working_path(), worker.message)
@@ -113,41 +156,6 @@ class AddForSetupInput(SmksAction):
 
 class SetupInputs(Inputs):
     add_for_setup_input = flow.Child(AddForSetupInput)
-
-
-class JsonFile(File):
-
-    def path_extension(self):
-        return "json"
-
-
-class AttributesJsonProduct(MayaProduct):
-
-    FAMILY = 'Attributes'
-
-    def _injection_provider(self, slot_name, default_type):
-        return JsonFile
-
-    @classmethod
-    def type_name(cls):
-        return "Attributes Json"
-
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-
-        source = self.main_source.get()
-        product_file = self.file.path()
-
-        maya_utils.open_scene(source.get_direct_read_path())
-
-        meshes = maya_utils.list_set_content(get_bksn_name(self._asset.name()))
-        execute_in_maya(meshes, product_file)
-
-        worker.set_progress(2, 2, 'Publishing Scene.')
-        if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
 
 
 class SetupTask(AssetProductTask):

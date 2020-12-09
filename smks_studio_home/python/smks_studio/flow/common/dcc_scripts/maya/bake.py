@@ -25,9 +25,9 @@ def get_bksn_name(asset_name):
 
 
 def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
-    objects = objects + (cmds.listRelatives(objects, allDescendents=True, path=True) or [])
+    objects = objects + (cmds.listRelatives(objects, allDescendents=True, path=True, fullPath=True) or [])
     if not selection_set_patterns:
-        to_export = cmds.ls(objects, shapes=True, transforms=True) or []
+        to_export = cmds.ls(objects, shapes=True, transforms=True, l=True) or []
         messager('  get %r shape(s).' % (len(to_export)))
         return to_export
 
@@ -38,8 +38,8 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
         for selection_set_name in cmds.ls(selection_set_pattern, sets=True):
             cmds.select(objects, replace=True)
             set_objects = cmds.sets(selection_set_name, q=True) or []
-            to_export = cmds.listRelatives(set_objects, allDescendents=True, path=True) or []
-            to_export = cmds.ls(to_export, selection=True, shapes=True, transforms=True) or []
+            to_export = cmds.listRelatives(set_objects, allDescendents=True, path=True, fullPath=True) or []
+            to_export = cmds.ls(to_export, selection=True, shapes=True, transforms=True, l=True) or []
             messager('  set %r: %r shape(s).' % (selection_set_name, len(to_export)))
             all_export.update(to_export)
 
@@ -47,6 +47,7 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
 
 
 def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
+    from .utils import assert_selection_set_exists
     messager('Baking set content to shape transforms: %r' % (set_names,))
 
     POLYGON = 12
@@ -55,7 +56,7 @@ def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, message
     for set_name, value_to_store in zip(set_names, values_to_store):
         messager(' -> %s' % (set_name,))
         try:
-            utils.assert_selection_set_exists(set_name, messager)
+            assert_selection_set_exists(set_name, messager)
         except:
             messager('  !!! Set %r not found, skipped !!!' % (set_name,))
             continue

@@ -8,7 +8,7 @@ from six import string_types as basestring
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksMap
+from smks_kabaret.flow import SmksAction, SmksMap, SmksDynamicMap
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -438,7 +438,7 @@ class ClearTasksAction(SmksAction):
         self.touch()
 
 
-class AssignedTasks(flow.DynamicMap):
+class AssignedTasks(SmksDynamicMap):
 
     done_are_hidden = flow.Param(True).ui(editor="bool", hidden=True)
     toggle_hide_done = flow.Child(ToggleHideDoneAction)
