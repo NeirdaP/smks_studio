@@ -2,8 +2,16 @@ from maya import cmds
 from maya import mel
 
 
-def export_temp_alembic(tempAbcPath):
-    cmds.AbcExport()
+def export_alembic(abcPath, temp=False):
+    rootList = ''
+    for asset in cmds.ls(sl=True):
+        rootList = '-root {0} {1}'.format(asset, rootList)
+    if temp:
+        command = '-frameRange {0} {1} -uvWrite -worldSpace {2} -file {3}'.format(1, 1, rootList, abcPath)
+    else:
+        command = '-frameRange {0} {1} -uvWrite -worldSpace {2} -file {3}'.format(1, 8, rootList, abcPath)
+
+    cmds.AbcExport(jobArg=command)
 
 
 def import_abc_from_path(abcPath):
@@ -57,9 +65,9 @@ def export_cache(cacheDir, cacheName, startFrame=1, endFrame=100, useTimeline=Fa
     mel.eval(command)
 
 
-def select_assets(asset):
+def select_assets(ns, asset):
     selectionList = []
-    for obj in cmds.sets('{0}_BKSN'.format(asset), query=True):
+    for obj in cmds.sets('{0}:{1}_BKSN'.format(ns, asset), query=True):
         selectionList.append(obj)
 
     cmds.select(selectionList, replace=True)
@@ -69,18 +77,51 @@ def reset_scene():
     cmds.file(newFile=True, force=True)
 
 
-def execute_in_maya(asset, cacheDir, cacheName, abcPath, shotIn, shotOut):
-    select_assets(asset)
+def select_export_assets(ns, asset, useBKSN=True):
+    selectionList = []
+    if useBKSN:
+        for ass in cmds.listRelatives('{0}:{1}_MODEL'.format(ns, asset), children=True, type='transform'):
+            selectionList.append(ass)
+    else:
+        for ass in cmds.ls('{0}:*'.format(ns)):
+            selectionList.append(ass)
+
+    cmds.select(selectionList, replace=True)
+
+
+def import_anim_cache(cachePath):
+    for asset in cmds.ls(type='transform'):
+        if asset.startswith('msh_'):
+            command = 'doImportCacheFile "' + cachePath + '" "" {"' + asset + '"} {}'
+            mel.eval(command)
+
+
+def freeze_and_reset_transforms():
+    for asset in cmds.ls(type='transform'):
+        if asset.startswith('msh_'):
+            cmds.makeIdentity(asset, apply=True, translate=True, rotate=True, scale=True)
+            cmds.xform(asset, zeroTransformPivots=True, worldSpace=True)
+
+
+def execute_in_maya(ns, asset, cacheDir, cacheName, abcPath, shotIn, shotOut, tempAbcPath, animAbcPath):
+    select_assets(ns, asset)
+    export_alembic(tempAbcPath, temp=True)
     export_cache(cacheDir, cacheName, shotIn, shotOut)
     reset_scene()
-    import_abc_from_path(abcPath)
-    select_assets(asset)
-    ## TO DO ; EXPORT CACHE
+    import_abc_from_path(tempAbcPath)
+
+    select_export_assets(ns, asset, useBKSN=False)
+    import_anim_cache('{0}/{1}'.format(cacheDir, cacheName))
+    freeze_and_reset_transforms()
+    export_alembic(animAbcPath)
 
 
 if __name__ == '__main__':
+    ns = 'CH_Character_Tech_Setup'
     asset = 'Character_Tech'
     abcPath = 'Q:/RRSpecial/ASSETS/CHARS/Character_Tech/Setup/OUTPUTS/CH_Character_Tech_MeshExport02.abc'
+    tempAbcPath = 'E:/dev_workspace/TEST/ANIM/temp_test.abc'
+    animAbcPath = 'E:/dev_workspace/TEST/ANIM/anim_test.abc'
     cacheDir = 'E:/dev_workspace/TEST/ANIM'
     cacheName = 'test_cache.mcx'
-    execute_in_maya(asset, cacheDir, cacheName, abcPath, 1, 8)
+    execute_in_maya(ns, asset, cacheDir, cacheName, abcPath, 1, 8, tempAbcPath, animAbcPath)

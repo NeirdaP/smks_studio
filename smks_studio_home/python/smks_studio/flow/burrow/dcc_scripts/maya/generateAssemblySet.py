@@ -54,7 +54,7 @@ def parent_asset_to_root(asset, root):
 
 
 def reset_asset_transforms(asset):
-    cmds.xform(asset, matrix=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], worldSpace=True)
+    cmds.xform(asset, matrix=[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], worldSpace=True)
 
 
 def export_asset_to_abc(asset, asset_short_name):
@@ -127,17 +127,18 @@ def execute_in_maya():
             if name not in exportList:
                 reset_asset_transforms(asset)
                 export_asset_to_abc(asset, name)
-                #export_asset_to_mb(asset, name)
+                export_asset_to_mb(asset, name)
                 exportList.append(name)
                 move_asset_to_position(asset, asset_matrix)
 
-            assetAD = cmds.assembly(name='%s_AD' % asset, type='assemblyDefinition')
-            abcPath = get_abc_path(name)
-            # mbPath = get_mb_path(name)
-            set_assembly_definition(assetAD, abcPath)
-            pathToAD = export_asset_to_mb(assetAD, name, isAD=True)
+                assetAD = cmds.assembly(name='%s_AD' % asset, type='assemblyDefinition')
+                abcPath = get_abc_path(name)
+                mbPath = get_mb_path(name)
+                set_assembly_definition(assetAD, abcPath, mbPath)
 
-            cmds.delete(assetAD)
+                pathToAD = export_asset_to_mb(assetAD, name, isAD=True)
+
+                cmds.delete(assetAD)
 
             assRef = create_assembly_reference(assetAD, pathToAD)
             move_asset_to_position(assRef, asset_matrix)
@@ -148,6 +149,19 @@ def execute_in_maya():
 
     cmds.file(rename=r'E:\dev_workspace\TEST\AD\test_assemblies.mb')
     cmds.file(save=True, type='mayaBinary', force=True)
+
+
+def execute_in_maya_py():
+    cmds.file(r'E:\dev_workspace\TEST\AD\EP478_SH142_ANI_remapped_LIGHT.mb', open=True)
+
+    cmds.loadPlugin('AbcExport.mll')
+    cmds.loadPlugin('AbcImport.mll')
+    cmds.loadPlugin('sceneAssembly.mll')
+
+    cmds.select([u'CAVE_PREHISTORY_EXT_1:ALL', u'CS_CAVE_PREHISTORY_VEGETATION_1:ALL',
+                 u'CS_CAVE_PREHISTORY_VEGETATION_BACKGROUND_1:ALL'], replace=True)
+
+    execute_in_maya()
 
 
 if __name__ is "__main__":
