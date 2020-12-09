@@ -175,7 +175,7 @@ class LookdevMusterGroup(muster_submit.MusterSubmitGroup):
 
     def get_render_folders(self):
         from smks_studio.flow.burrow.products.images.render import RenderProduct
-        render = self._task.outputs.get_product_from_type(RenderProduct, create=True)
+        render = self._task.get_product_of_type(RenderProduct, create=True)
         render.main_source.set(self._work.file)
         return render.folder
 
@@ -352,7 +352,7 @@ class BlenderLookdevWork(BlenderWork):
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from smks_studio.flow.burrow.project.asset.setup import AttributesJsonProduct
+        from ...products.maya.attributes_json import AttributesJsonProduct
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
         from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
