@@ -53,6 +53,8 @@ def tempory_context():
 
 def unlock_transforms(object):
     for attr in TRANSFORM_ATTRS:
+        if not cmds.attributeQuery(attr, node=object, exists=True):
+            continue
         cmds.setAttr("%s.%s" % (object, attr), lock=False)
 
 
@@ -243,12 +245,23 @@ def save_scene(scene_filename='', messager=None):
     file_path = scene_filename or cmds.file(q=True, sn=True)
     messager('Saving scene %r' % file_path)
 
-    try:
-        if file_path.endswith('.ma'):
-            cmds.file(save=True, force=True, type="mayaAscii")
+    attempt = 0
+    while attempt < 3:
+        try:
+            if file_path.endswith('.ma'):
+                cmds.file(save=True, force=True, type="mayaAscii")
+            else:
+                cmds.file(save=True, force=True, type="mayaBinary")
+        except Exception as e:
+            print("Error when saving %r" % e)
+            for node in cmds.ls(type="unknown"):
+                if cmds.objExists(node):
+                    cmds.lockNode(node, l=False)
+                    cmds.delete(node)
         else:
-            cmds.file(save=True, force=True, type="mayaBinary")
-    except:
+            break
+        attempt = attempt + 1
+    if attempt >= 3:
         cmds.file(save=True, force=True)
 
 
@@ -314,9 +327,65 @@ def get_shape_parent(shape):
     return ''
 
 
-def clean_unsed_transforms(dag_object):
+def get_shapes_transforms(shapes):
+    parents = set()
+    for shape in shapes:
+        parent = cmds.listRelatives(shape, parent=True, fullPath=True)
+        while parent:
+            parent = parent[0]
+            if cmds.objectType(parent):
+                parents.add(parent)
+                break
+    parents = sorted(list(parents), key=lambda x: len(x))
+    result = []
+    for parent in parents:
+        ok = True
+        for existing in result:
+            if existing in parent:
+                ok = False
+                break
+        if ok:
+            result.append(parent)
+    return result
+
+
+def delete_all_leaves(to_keep=None, clean_transforms=True):
+    if not to_keep:
+        to_keep = []
+
+    deleted = set()
+    while 1:
+        to_delete = set()
+        parents = set()
+        for object in cmds.ls(leaf=True, transforms=True, geometry=True, long=True):
+            if cmds.objExists(object) and object not in to_keep:
+                if cmds.objectType(object) != "transform":
+                    object = cmds.listRelatives(object, p=True, f=True)[0]
+                parent = cmds.listRelatives(object, p=True, f=True)
+                if parent:
+                    parents.add(parent[0])
+                to_delete.add(object)
+        if not to_delete and to_delete != deleted:
+            break
+        for object in to_delete:
+            try:
+                cmds.delete(object)
+            except Exception as e:
+                print(e)
+        deleted = to_delete
+        if clean_transforms:
+            for parent in parents:
+                clean_unsed_transforms(parent, to_keep)
+
+
+
+def clean_unsed_transforms(dag_object, to_keep=None):
     parent = dag_object
+    if not to_keep:
+        to_keep = []
     while parent:
+        if parent in to_keep:
+            break
         try:
             if cmds.listRelatives(parent, allDescendents=True):
                 break
@@ -387,15 +456,15 @@ def assert_selection_set_exists(selection_set_name, messager):
 
 
 def list_set_content(set_name):
-    sets = cmds.ls(set_name, sets=True)
+    sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
         return []
     try:
-        content = cmds.sets(sets, q=True)
+        content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
         return []
     if content:
-        return content + (cmds.listRelatives(content, allDescendents=True, f=True) or [])
+        return content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
     return []
 
 
@@ -668,12 +737,12 @@ def repath_texture(new_texture_folder_path, messager):
 
     for root, folders, files in os.walk(new_texture_folder_path):
         for file in files:
-            textures[file] = os.path.join(root, file).replace('\\', '/')
+            textures[os.path.splitext(file)[0]] = os.path.join(root, file).replace('\\', '/')
 
     for node in file_nodes:
         old_path = cmds.getAttr(node + '.fileTextureName')
         basename = os.path.basename(old_path)
-        new_path = textures.get(basename)
+        new_path = textures.get(os.path.splitext(basename)[0])
         if new_path:
             messager("Repath from %s to %s" % (old_path, new_path))
             cmds.setAttr(node + '.fileTextureName', new_path, type='string')
@@ -728,3 +797,9 @@ def conform_objects_names(messager=None):
             else:
                 set_string_attribute(obj, "initial_name", obj)
                 set_string_attribute(obj, "maya_name", obj)
+
+
+def get_relatives(o):
+    return (cmds.listRelatives(o, p=True, f=True) or []) +\
+            (cmds.listRelatives(o, allDescendents=True, f=True) or []) +\
+             (cmds.listRelatives(o, shapes=True, f=True) or [])
