@@ -233,7 +233,7 @@ class SubmitBlenderRenderMirror(ActionMirror):
 
     def __init__(self, parent, name):
         super(SubmitBlenderRenderMirror, self).__init__(parent, name)
-        self._mirrored = self._work.muster.submit
+        self.set_mirrored_action(self._work.muster.submit)
 
     def needs_dialog(self):
         return True
@@ -289,7 +289,6 @@ class OpenSubstanceAction(flow.Action):
         asset = self._work._asset
 
         fbx = self._task.get_product_of_type(BlenderFBXforSubstance, create=True)
-        fbx_path = fbx.file.get_direct_write_path()
 
         surfacing = asset.get_task_of_type(SurfacingTask, create=True)
         work = surfacing.default_work()
@@ -300,11 +299,12 @@ class OpenSubstanceAction(flow.Action):
         if not os.path.isfile(work.file.path()):
             work.initialize().wait(timeout=5)
 
+        fbx_path = fbx.file.get_direct_write_path()
         utils.select(utils.list_meshes("*%s*:MODEL*" % asset.name()))
         bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True)
-        clipboard.copy(fbx_path)
+        clipboard.copy(fbx.file.path())
 
-        work.edit.run('')
+        work.edit.run(work.edit.OK)
 
 
 class LookdevContext(BlenderContext):
