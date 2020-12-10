@@ -53,7 +53,10 @@ class MayaWork(Work):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     maya_utils.add_reference(input_path)
         elif ext in ('.mb', '.ma', '.fbx') and input_path != main_source_path:
-            maya_utils.import_file(input_path, preserve_references=False)
+            try:
+                maya_utils.import_file(input_path, preserve_references=False)
+            except Exception as e:
+                worker.message(str(e))
 
     def configure_scene(self, job, worker):
         pass
@@ -74,7 +77,10 @@ class MayaWork(Work):
         worker.set_progress(1, 2, 'Initializing Scene.')
         maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
         if source_path and os.path.isfile(source_path):
-            maya_utils.import_file(source.path())
+            try:
+                maya_utils.import_file(source.path(), preserve_references=False)
+            except Exception as e:
+                worker.message(str(e))
 
         for input in self._task.inputs.mapped_items():
             self._ingest_input(worker, source_path, input, is_update)

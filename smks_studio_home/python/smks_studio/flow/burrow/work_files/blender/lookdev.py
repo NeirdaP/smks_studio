@@ -244,12 +244,19 @@ class SubmitBlenderRenderMirror(ActionMirror):
         try:
             import bpy
             from smks_studio.flow.common.dcc_scripts.blender import utils
+            if bpy.app.background is None:
+                raise ImportError("Cannot import bpy")
         except ImportError:  # not blender
             pass
         else:
             utils.save_scene()
+        vs_system = self.root().project().versioning_system()
+        if self.publish_n_validate.get():
+            if self._work.file.can_publish()[0]:
+                self._work.file.do_publish("Publish before submitting muster", True)
+            elif not vs_system.is_validated(self._work.file):
+                self._work.file.validate_last_version.run('')
 
-        self._work.file.do_publish("Publish before submitting muster", True)
         return super(SubmitBlenderRenderMirror, self).run(button)
 
 
@@ -303,7 +310,7 @@ class OpenSubstanceAction(flow.Action):
 
         fbx_path = fbx.file.get_direct_write_path()
         utils.select(utils.list_meshes("*%s*:MODEL*" % asset.name()))
-        bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True)
+        bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True, bake_anim=False)
         fbx.file.do_publish("Export from Blender", True)
         clipboard.copy(fbx.file.path())
 

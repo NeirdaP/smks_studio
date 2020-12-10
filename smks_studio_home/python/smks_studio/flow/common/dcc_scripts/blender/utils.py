@@ -469,7 +469,9 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True):
     bpy.ops.export_scene.fbx(filepath=destination_file,
                              global_scale=0.01,
                              use_selection=True,
-                             use_custom_props=True)
+                             use_custom_props=True,
+                             bake_anim=False,
+                             bake_space_transform=True)
 
 
 def list_controllers(collection_pattern='*', get_hierarchy=False):
@@ -501,3 +503,9 @@ def set_maya_name_attribute(meshes):
         if "initial_name" not in mesh:
             mesh["initial_name"] = maya_name
         mesh["maya_name"] = mesh["initial_name"]
+
+
+def remove_all_modifiers(meshes):
+    for mesh in meshes:
+        for modifier in list(mesh.modifiers):
+            mesh.modifiers.remove(modifier)
