@@ -251,6 +251,7 @@ def generateAlembic(asset_name, objects, path):
         if 'specu' in str(mesh):
             delete_history(mesh)
             reset_transforms(mesh)
+        unlock_assets_from_list([mesh])
         utils.unlock_transforms(mesh)
         reset_transforms(mesh)
 
