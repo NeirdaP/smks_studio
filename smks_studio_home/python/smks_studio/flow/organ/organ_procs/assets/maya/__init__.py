@@ -1323,18 +1323,18 @@ def replace_shapes_with_override_cache(override_cache, namespace, hide_only, roo
             cmds.delete(anim_shape)
 
 
-def clean_unsed_transforms(dag_object):
-    
-    parent = dag_object
-    while parent:
-        try:
-            if cmds.listRelatives(parent, allDescendents=True):
+def clean_unsed_transforms(transforms):
+    for transform in transforms:
+        parent = transform
+        while parent:
+            try:
+                if cmds.listRelatives(parent, allDescendents=True):
+                    break
+            except ValueError:
                 break
-        except ValueError:
-            break
-        to_delete = parent
-        parent = get_shape_parent(parent)
-        cmds.delete(to_delete)
+            to_delete = parent
+            parent = get_shape_parent(parent)
+            cmds.delete(to_delete)
 
 
 def replace_object(original, new, originals, blend_with_existing, merge_hierarchy,
@@ -1363,7 +1363,7 @@ def replace_object(original, new, originals, blend_with_existing, merge_hierarch
                         replace_object(original_parent, new_parent, originals,
                                        blend_with_existing, merge_hierarchy, messager, connections_basename)
                     else:
-                        clean_unsed_transforms(new_parent)
+                        clean_unsed_transforms([new_parent])
                 else:
                     replace_object(original_parent, new_parent, originals,
                                    blend_with_existing, merge_hierarchy, messager, connections_basename)
@@ -1528,8 +1528,7 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
 
         parents = set(cmds.listRelatives(unmatches, parent=True, f=True) or [])
         cmds.delete(unmatches)
-        for parent in parents:
-            clean_unsed_transforms(parent)
+        clean_unsed_transforms(parents)
 
     return matches
 

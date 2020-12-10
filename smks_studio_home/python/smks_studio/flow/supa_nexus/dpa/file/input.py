@@ -2,7 +2,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksConnection
+from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap
 
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.file.versioning import Versionable
@@ -67,6 +67,14 @@ class BaseInput(flow.Object):
 
     def file_path(self):
         return self.path()
+
+    def summary(self):
+        try:
+            path = self.file_path()
+        except NotImplementedError:
+            return "NYI"
+        else:
+            return "%s" % os.path.basename(path)
 
 
 class DiskInput(BaseInput):
@@ -418,7 +426,7 @@ class AddTaskConnectAction(flow.ConnectAction):
         self._inputs.touch()
 
 
-class Inputs(flow.Map, FolderMixin):
+class Inputs(SmksMap, FolderMixin):
 
     ICON = "input"
 
@@ -435,12 +443,14 @@ class Inputs(flow.Map, FolderMixin):
         return BaseInput
 
     def columns(self):
-        return ["Filename"]
+        return ["Input", "Path"]
 
     def _fill_row_cells(self, row, item):
-        path = item.file_path()
-        dirname = os.path.basename(os.path.dirname(path))
-        row['Filename'] = os.path.join(dirname, os.path.basename(path))
+        row['Input'] = item.summary()
+        try:
+            row['Path'] = item.file_path()
+        except NotImplementedError:
+            pass
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)

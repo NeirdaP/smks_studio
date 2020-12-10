@@ -9,9 +9,21 @@ from six import string_types as basestring
 
 from kabaret import flow
 
-import gazu
+try:
+    import gazu
+except ImportError:
+    logging.getLogger("kabaret.smks_studio.prod_tracker").debug("Cannot import gazu !")
 
-from . import ProdTrackerClient
+from . import ProdTrackerClient, InvalidIDError
+
+
+def handle_route_error(function):
+    def handled_function(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except gazu.exception.RouteNotFoundException as e:
+            raise InvalidIDError(str(e))
+    return handled_function
 
 
 class KitsuClient(ProdTrackerClient):
@@ -89,6 +101,7 @@ class KitsuClient(ProdTrackerClient):
             shots.append(shot)
         return shots
 
+    @handle_route_error
     def get_asset_tasks(self, asset):
         tasks = []
         for task in gazu.task.all_tasks_for_asset(asset):
@@ -99,6 +112,7 @@ class KitsuClient(ProdTrackerClient):
             tasks.append(task)
         return sorted(tasks, key=lambda x: int(x['type']['priority']))
 
+    @handle_route_error
     def get_shot_tasks(self, shot):
         tasks = []
         for task in gazu.task.all_tasks_for_shot(shot):
@@ -109,6 +123,7 @@ class KitsuClient(ProdTrackerClient):
             tasks.append(task)
         return sorted(tasks, key=lambda x: int(x['type']['priority']))
 
+    @handle_route_error
     def get_previews(self, task, max_comments=3):
         try:
             comments = gazu.task.all_comments_for_task(task)
@@ -117,18 +132,23 @@ class KitsuClient(ProdTrackerClient):
 
         all_previews = dict()
         i = 0
-        for comment in comments:
-            previews = comment['previews']
-            if previews:
-                i += 1
-                attachments = comment["attachment_files"]
-                if attachments and len(attachments) == len(previews):
-                    for preview, attachment in zip(previews, attachments):
-                        preview['file'] = attachment
-                        all_previews[attachment['name']] = preview
-                if i >= max_comments:
-                    break
-        return all_previews.values()
+        if len(comments) > 30:
+            for comment in comments[30:]:
+                gazu.task.remove_comment(comment)
+            return []
+        else:
+            for comment in comments:
+                previews = comment['previews']
+                if previews:
+                    i += 1
+                    attachments = comment["attachment_files"]
+                    if attachments and len(attachments) == len(previews):
+                        for preview, attachment in zip(previews, attachments):
+                            preview['file'] = attachment
+                            all_previews[attachment['name']] = preview
+                    if i >= max_comments:
+                        break
+            return all_previews.values()
 
     def download_preview(self, preview):
         import tempfile
@@ -144,6 +164,7 @@ class KitsuClient(ProdTrackerClient):
                 return ''
         return path
 
+    @handle_route_error
     def add_preview(self, task, preview_file, is_main_preview=False):
         if not is_main_preview:
             is_main_preview = len(self.get_previews(task)) == 0
@@ -156,6 +177,7 @@ class KitsuClient(ProdTrackerClient):
         if is_main_preview:
             gazu.task.set_main_preview(preview_file)
 
+    @handle_route_error
     def add_previews(self, task, preview_files, is_main_preview=False, status=None):
         import tempfile
         from smks_studio.utils.file import is_video
@@ -202,6 +224,7 @@ class KitsuClient(ProdTrackerClient):
                 is_main_preview = False
         return handled
 
+    @handle_route_error
     def post_task_comment(self, task, comment, status=None, attachments=[]):
         if status:
             task_status = self.get_status_by_name(status)
@@ -224,6 +247,7 @@ class KitsuClient(ProdTrackerClient):
         for status in gazu.task.all_task_statuses():
             self._status[status['id']] = status
 
+    @handle_route_error
     def set_task_status(self, task_id, status):
         status = gazu.task.get_task_status_by_short_name(status.lower())
         gazu.task.add_comment(task_id, status, "%s change the status" % getpass.getuser())
@@ -236,6 +260,7 @@ class KitsuClient(ProdTrackerClient):
                 return status
         return None
 
+    @handle_route_error
     def get_task_status(self, task):
         if isinstance(task, basestring):
             task = gazu.task.get_task(task)
@@ -243,6 +268,7 @@ class KitsuClient(ProdTrackerClient):
             self._update_status()
         return self._status[task['task_status_id']]['short_name'].upper()
 
+    @handle_route_error
     def get_task_assigned_user(self, task):
         if isinstance(task, basestring):
             try:
@@ -260,6 +286,7 @@ class KitsuClient(ProdTrackerClient):
             return user
         return None
 
+    @handle_route_error
     def get_task_link(self, task):
         if not isinstance(task, dict):
             try:
@@ -269,7 +296,18 @@ class KitsuClient(ProdTrackerClient):
         task['project_id'] = self.project['id']
         return gazu.task.get_task_url(task)
 
+    @handle_route_error
     def get_asset_casting(self, asset):
         if not isinstance(asset, dict):
             asset = gazu.asset.get_asset(asset)
-        return gazu.casting.get_asset_casting(asset)
+        casting = []
+        for casted in gazu.casting.get_asset_casting(asset):
+            for i in range(casted.get("nb_occurences", 1)):
+                casting.append((casted["asset_name"], casted["asset_id"]))
+        return casting
+
+    @handle_route_error
+    def get_shot_casting(self, shot):
+        if not isinstance(shot, dict):
+            shot = gazu.shot.get_shot(shot)
+        return gazu.casting.get_shot_casting(shot)

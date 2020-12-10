@@ -159,11 +159,17 @@ class SetupInputs(Inputs):
 
 
 class SetupTask(AssetProductTask):
+    USE_ASSET_CASTING = True
     TYPENAME = 'Setup'
     ICON = 'setup'
 
     _asset = flow.Parent()
     inputs = copy_child(AssetProductTask.inputs, SetupInputs)
+
+    def __init__(self, parent, name):
+        super(SetupTask, self).__init__(parent, name)
+        if len(self.outputs.mapped_names) < 1:
+            self.get_product_of_type(SetupProduct, create=True)
 
     def env_namespace(self):
         return "Anim"

@@ -5,7 +5,7 @@ from six import string_types as basestring
 from kabaret import flow
 
 from smks_kabaret.flow import VirtualChild
-from smks_kabaret.flow import SmksAction, SmksConnection
+from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap
 
 
 from smks_studio.utils.flow_utils import ActionMirror
@@ -391,7 +391,7 @@ class AddProductAction(SmksAction):
         self._task.touch()
 
 
-class Products(flow.Map, FolderMixin):
+class Products(SmksMap, FolderMixin):
 
     ICON = "output"
 
@@ -446,8 +446,6 @@ class Products(flow.Map, FolderMixin):
         return ['Name', 'Type', 'Summary']
 
     def _fill_row_cells(self, row, item):
-        from smks_studio.utils.python.string import titlelized
-
         try:
             row['Name'] = os.path.relpath(item.file.path(), self.path())
         except:

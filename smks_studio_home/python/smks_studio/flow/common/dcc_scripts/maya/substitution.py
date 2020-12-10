@@ -88,7 +88,7 @@ def replace_object(original, new, originals, blend_with_existing, merge_hierarch
                         replace_object(original_parent, new_parent, originals,
                                        blend_with_existing, merge_hierarchy, messager, connections_basename)
                     else:
-                        utils.clean_unsed_transforms(new_parent)
+                        utils.clean_unsed_transforms([new_parent])
                 else:
                     replace_object(original_parent, new_parent, originals,
                                    blend_with_existing, merge_hierarchy, messager, connections_basename)

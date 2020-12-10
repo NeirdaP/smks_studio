@@ -457,9 +457,13 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._animation_timer.setFrameRange(0, self.ANIM_DURATION / self.ANIM_DELAY)
         self._animation_timer.valueChanged.connect(self._update_media_pixmap)
 
-        self._text_animation = QtWidgets.QGraphicsItemAnimation(self._scene)
-        self._text_animation.setTimeLine(self._animation_timer)
-        self._text_animation.setItem(self._information_item)
+        try:
+            self._text_animation = QtWidgets.QGraphicsItemAnimation(self._scene)
+        except AttributeError:
+            self._text_animation = None
+        else:
+            self._text_animation.setTimeLine(self._animation_timer)
+            self._text_animation.setItem(self._information_item)
 
         self._scene.addItem(self._information_item)
 
@@ -640,8 +644,9 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
         self._text_document.clear()
         QtGui.QTextCursor(self._text_document).insertText(message, self._text_format)
 
-        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.6, self.height()*-0.3))
-        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width(), self.height()*-0.3))
+        if self._text_animation:
+            self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.6, self.height()*-0.3))
+            self._text_animation.setPosAt(1, QtCore.QPoint(-self.width(), self.height()*-0.3))
         self.start()
 
     def current_link(self):
@@ -681,8 +686,9 @@ class SmksNewsFeed(ViewMixin, QtWidgets.QWidget):
                             (scroll_bar.pageStep() / -2))
         self.adjust_media_size()
 
-        self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.6, self.height()*-0.3))
-        self._text_animation.setPosAt(1, QtCore.QPoint(-self.width(), self.height()*-0.3))
+        if self._text_animation:
+            self._text_animation.setPosAt(0, QtCore.QPoint(self.width()*0.6, self.height()*-0.3))
+            self._text_animation.setPosAt(1, QtCore.QPoint(-self.width(), self.height()*-0.3))
 
     def sizeHint(self):
         return self.parentWidget().size()
