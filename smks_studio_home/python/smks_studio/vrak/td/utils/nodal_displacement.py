@@ -89,7 +89,7 @@ class Nodal_DisplacementMesh(GeomWithTargets):
                 value = value.to_vray()
             except:
                 pass
-            if param_name is not 'uvw_channel':
+            if param_name != 'uvw_channel':
                 ssm.set(param_name, value)
 
         if self.smooth_uv in (True, False):
