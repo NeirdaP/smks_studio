@@ -35,7 +35,7 @@ class LookdevBlenderProduct(BlenderProduct):
         version = vs_system.get_next_version(self.file)
         for object in bpy.data.objects:
             if ("%s:ROOT" % self._asset.name()) in object.name:
-                object.name["Lookdev_Version"] = version
+                object["Lookdev_Version"] = version
 
         job.set_progress(80, 100, "Publishing Product")
         try:
@@ -56,7 +56,7 @@ class LookdevTask(AssetProductTask):
     LOOKDEV_INPUT = "LookdevSet"
 
     def __init__(self, parent, name):
-        super(AssetProductTask, self).__init__(parent, name)
+        super(LookdevTask, self).__init__(parent, name)
         try:
             lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
         except flow.MappedNameError:
@@ -67,6 +67,20 @@ class LookdevTask(AssetProductTask):
         if not len(self.works.mapped_names()):
             work = self.works.add('', BlenderLookdevWork)
             # work.main_source.set(lookdev_set)
+        if len(self.outputs.mapped_names) <=1:
+            self.get_product_of_type(LookdevBlenderProduct, create=True)
+            self.get_product_of_type(BlenderModellingFBX, create=True)
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        from .actors import (
+            BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
+            BlenderActorRenderProxy, BlenderActorRenderUHI
+        )
+        return [
+            BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
+            BlenderActorRenderProxy, BlenderActorRenderUHI
+        ]
 
     def available_work_types(self):
         return [BlenderLookdevWork]
