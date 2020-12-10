@@ -80,7 +80,7 @@ class VersaFileWatcher(Thread):
             time.sleep(3)
             file_date = file_modification_date(file_path)
             if (file_date - last_modification) > 60:
-                if self.file.can_publish():
+                if self.file.can_publish()[0]:
                     self.vs_system.lock(self.file)
                     if (file_date - last_backup) > 720:
                         self.backup()

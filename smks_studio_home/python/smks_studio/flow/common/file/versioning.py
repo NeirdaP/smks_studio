@@ -918,20 +918,20 @@ class ValidateLastVersionAction(VersioningAction):
     def run(self, button):
         if button == self.CANCEL:
             return
+        vs_system = self.get_versioning_system()
 
         if button == self.PUBLISH:
-            self._file.do_publish("Publish n Validate", True)
-        vs_system = self.get_versioning_system()
-        revision_name = vs_system.get_head_revision(self._file)
-        try:
-            vs_system.validate_revision(self._file, revision_name)
-        except Exception as err:
-            self.set_error_message('ERROR: '+str(err))
-            return self.get_result(close=True)
+            return self._file.do_publish("Publish n Validate", True)
         else:
-            self._file.touch()
-            self._file._mng.parent.touch()
-            return self._file.trigger_on_validate()
+            try:
+                result = self._file.do_validate_last_version()
+            except Exception as err:
+                self.set_error_message('ERROR: '+str(err))
+                return self.get_result(close=False)
+            else:
+                self._file.touch()
+                self._file._mng.parent.touch()
+                return result
 
 
 class PublishFilesAction(flow.Action):
@@ -1190,7 +1190,14 @@ class Versionable(SmksObject):
         revision_name = vs_system.get_version_revision(self, version)
         if revision_name is None:
             raise ValueError('Could not validate version %r (version not found).' % (version,))
-        return vs_system.validate_revision(revision_name)
+        vs_system.validate_revision(revision_name)
+        return self.trigger_on_validate()
+
+    def do_validate_last_version(self):
+        vs_system = self.root().project().versioning_system()
+        revision_name = vs_system.get_head_revision(self)
+        vs_system.validate_revision(self, revision_name)
+        return self.trigger_on_validate()
 
     def do_add_version_to_version(self, new_version, target_version):
         vs_system = self.root().project().versioning_system()
