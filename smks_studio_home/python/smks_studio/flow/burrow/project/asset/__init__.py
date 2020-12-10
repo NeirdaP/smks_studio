@@ -133,17 +133,19 @@ class Asset(TasksGroupTask):
     FOLDER = 'assets'
     TYPENAME = ASSET_TYPE
 
+    _assets = flow.Parent()
+
     assigned = copy_child(TasksGroupTask.assigned, AssetAssignedUser)
     source_name = flow.Param('').ui(hidden=True)
     status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
+
+    casting = flow.Child(Casting)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
-        actorize_task = self.get_task_of_type(ActorizationTask, create=True)
-        actorize_task.inputs.add_input_from_asset(self)
-        # self.reset_tasks_types()  # temporary patch
+        self.get_task_of_type(ActorizationTask, create=True)
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
@@ -158,6 +160,35 @@ class Asset(TasksGroupTask):
 
     def files_prefix(self):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
+
+    def update_casting_from_prod_tracker(self):
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+        id = self._prod_tracker_id.get()
+
+        if not id:
+            return
+
+        try:
+            prod_tracker = self.root().project().production_tracker_client()
+        except Exception:
+            return
+
+        try:
+            casting = prod_tracker.get_asset_casting(id)
+        except InvalidIDError:
+            self._prod_tracker_id.set(0)
+            return
+        logger = logging.getLogger("kabaret.smks_studio.burrow")
+
+        if casting:
+            self.casting.clear()
+            for asset_name, asset_id in casting:
+                try:
+                    asset = self._assets.get_mapped(asset_name)
+                except flow.MappedNameError:
+                    logger.warning("Cannot find asset %s" % asset_name)
+                else:
+                    self.casting.add_asset(asset)
 
 
 class LibraryTask(Asset):
@@ -202,8 +233,6 @@ class SetTask(Asset):
     LONG_TYPE = 'sets'
 
     TYPENAME = ASSET_TYPE
-
-    casting = flow.Child(Casting)
 
 
 class CamTask(Asset):
@@ -329,6 +358,9 @@ class SyncWithProdTracker(SmksAction):
             asset_object.status.update_from_prod_tracker()
             asset_object.assigned.update_from_prod_tracker()
 
+        for asset in self._assets.mapped_items():
+            asset.update_casting_from_prod_tracker()
+
         logger.info("Synchronizing Ended !")
 
         self.running.set(False)
@@ -342,7 +374,6 @@ class SyncWithProdTracker(SmksAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker_assets = prod_tracker.get_assets()
-        burrow_assets = self._assets.mapped_items()
 
         self.running.set(True)
 

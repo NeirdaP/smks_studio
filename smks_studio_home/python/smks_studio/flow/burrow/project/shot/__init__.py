@@ -338,7 +338,7 @@ class ImportTimelineFile(SmksAction):
                     try:
                         shot = self._shots.get_mapped(name)
                     except flow.MappedNameError:
-                        pass
+                        shot = self._shots.get_mapped(name)
                     else:
                         range = tl.range_of_child(item)
                         shot.montage.first.set(range.start_time.value)

@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 from kabaret import flow
+from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, BaseInput
@@ -13,27 +14,46 @@ class ActorProductChoice(flow.values.ChoiceValue):
 
     STRICT_CHOICES = False
 
+    _task = flow.Parent(3)
     _input = flow.Parent()
 
-    def choices(self):
+    def __init__(self, parent, name):
+        super(ActorProductChoice, self).__init__(parent, name)
+        self._choices = dict()
+
+    def get(self):
+        if not self._choices:
+            self.compute_choices()
+        return super(ActorProductChoice, self).get()
+
+    def compute_choices(self):
         from .actors import ActorizationTask
         asset = self._input.asset.get()
         task = asset.get_task_of_type(ActorizationTask)
-        choices = list(task.products.mapped_names())
-        value = self.get()
-        if not value or value not in choices:
-            self.set_default_value(choices[0])
-            self.set(choices[0])
-        return choices
+        available = set(output.type_name() for output in task.outputs.mapped_items())
+        choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
+        choices = [type for type in choices if type[0] in available]
+
+        if choices:
+            value = super(ActorProductChoice, self).get()
+            if not value or value not in choices:
+                self.set_default_value(choices[0][0])
+                self.set(choices[0][0])
+        self._choices = dict(choices)
+        return self._choices
+
+    def choices(self):
+        self.compute_choices()
+        return self._choices.keys()
 
     def get_actor(self):
         from .actors import ActorizationTask
         value = self.get()
-        if not value:
+        if not value or value not in self._choices:
             return None
         asset = self._input.asset.get()
         task = asset.get_task_of_type(ActorizationTask)
-        return task.product.get_mapped(value)
+        return task.get_product_of_type(self._choices[value])
 
 
 class AssetActorInput(BaseInput):
@@ -49,16 +69,22 @@ class AssetActorInput(BaseInput):
             return ""
         actor = self.actor.get_actor()
         if actor:
-            return actor.get_direct_read_path()
-        return self.asset.get().oid()
+            return actor.file.get_direct_read_path()
+        return ""
 
     def path(self):
         if not self.asset.get():
             return ""
         actor = self.actor.get_actor()
         if actor:
-            return actor.path()
-        return self.asset.get().oid()
+            return actor.file.path()
+        return ""
+
+    def summary(self):
+        if not self.asset.get():
+            return "UNKNOWN"
+        else:
+            return "%s:%s" % (self.asset.get().name(), self.actor.get())
 
     def _fill_ui(self, ui):
         asset = self.asset.get()
@@ -73,9 +99,11 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
 
     def accept_label(self, objects, urls):
         from . import Asset
+        from ..casting import CastingItem
+
         files = []
         for o in objects:
-            if isinstance(o, Asset):
+            if isinstance(o, Asset) or isinstance(o, CastingItem):
                 files.append(o)
         if files:
             return "Add %i assets" % len(files)
@@ -83,18 +111,45 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
 
     def run(self, objects, urls):
         from . import Asset
+        from ..casting import CastingItem
 
         for asset in objects:
+            if isinstance(asset, CastingItem):
+                asset = asset.asset.get()
             if not isinstance(asset, Asset):
                 continue
             self._inputs.add_input_from_asset(asset)
         self._inputs.touch()
 
 
-class AssetInputs(Inputs):
-    _asset = flow.Parent()
+class UpdateInputsFromCastingAction(SmksAction):
 
-    _add_asset_as_input = flow.Child(AddAssetAsInputConnectAction)
+    _inputs = flow.Parent()
+    _task = flow.Parent(2)
+    _asset = flow.Parent(4)
+
+    def allow_context(self, context):
+        return self._task.enabled_casting_actor_types() and self._asset.casting.mapped_names()
+
+    def run(self, button):
+        if self._task.enabled_casting_actor_types():
+            for item in self._asset.casting.mapped_items():
+                self._inputs.add_input_from_asset(item.asset.get())
+            self._inputs.touch()
+
+
+class AssetInputs(Inputs):
+    _task = flow.Parent()
+    _asset = flow.Parent(3)
+
+    _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
+    update_from_casting = flow.Child(UpdateInputsFromCastingAction)
+
+    def __init__(self, parent, name):
+        super(AssetInputs, self).__init__(parent, name)
+        if self._task.enabled_casting_actor_types():
+            for item in self._asset.casting.mapped_items():
+                self.add_input_from_asset(item.asset.get())
 
     def add_input_from_asset(self, asset, namespace=None):
         for input in self.mapped_items():
@@ -109,15 +164,8 @@ class AssetInputs(Inputs):
         input.asset.set(asset)
         return input
 
-    def mapped_names(self, page_num=0, page_size=None):
-        if self._asset.USE_ASSET_CASTING:
-            casted = self._asset.casting.mapped_items()
-        return super(AssetInputs, self).mapped_names(page_num, page_size)
-
 
 class AssetProductTask(ProductTask):
-
-    USE_ASSET_CASTING = False
 
     _asset = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, AssetInputs)
@@ -132,6 +180,10 @@ class AssetProductTask(ProductTask):
             product_type = self.get_default_product_type()
             if product_type:
                 self.outputs.add('', product_type)
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        return []
 
     def env_namespace(self):
         return 'Default'

@@ -256,7 +256,7 @@ class Casting(SmksMap):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/casting"
     ICON = 'casting'
 
-    shot = flow.Parent()
+    _group = flow.Parent()
 
     _add_asset = flow.Child(AddAssetToCasting)
     _remove_asset = flow.Child(RemoveAssetFromCasting)
@@ -282,16 +282,28 @@ class Casting(SmksMap):
             self.remove(name)
         self.touch()
 
+    def columns(self):
+        return ["Namespace"]
+
     def _fill_row_cells(self, row, item):
-        asset = item.asset.get()
         row.update(dict(
-            Name=asset.name(),
+            Namespace=item.namespace.get(),
         ))
 
     def _fill_row_style(self, style, item, row):
         if not item.enabled.get():
             style['foreground-color'] = (80, 80, 80)
             style['Bank_foreground-color'] = (80, 80, 80)
+
+    def get_next_id(self, asset_name):
+        names = self.mapped_names()
+        max_index = -1
+        for name in names:
+            if name.startswith(asset_name + '_id'):
+                name, index = name.split('_id')
+                index = int(index)
+                max_index = max(max_index, index)
+        return max_index + 1
 
     def add(self, asset_name, cast_id=None):
         if cast_id is None:
@@ -353,16 +365,6 @@ class Casting(SmksMap):
 
     def make_namespace(self, asset_name, cast_id):
         return '%s_id%s' % (asset_name, cast_id)
-
-    def get_next_id(self, asset_name):
-        names = self.mapped_names()
-        max_index = -1
-        for name in names:
-            if name.startswith(asset_name + '_id'):
-                name, index = name.split('_id')
-                index = int(index)
-                max_index = max(max_index, index)
-        return max_index + 1
 
     def has_asset(self, asset):
         for name in self.mapped_names():
