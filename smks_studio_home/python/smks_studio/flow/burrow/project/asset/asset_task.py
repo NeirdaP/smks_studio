@@ -34,12 +34,12 @@ class ActorProductChoice(flow.values.ChoiceValue):
         choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
         choices = [type for type in choices if type[0] in available]
 
+        self._choices = dict(choices)
         if choices:
             value = super(ActorProductChoice, self).get()
-            if not value or value not in choices:
+            if not value or value not in self._choices:
                 self.set_default_value(choices[0][0])
                 self.set(choices[0][0])
-        self._choices = dict(choices)
         return self._choices
 
     def choices(self):
