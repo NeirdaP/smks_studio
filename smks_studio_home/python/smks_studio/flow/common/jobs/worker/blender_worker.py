@@ -1,7 +1,7 @@
 if __name__ == '__main__':
     import sys
-    import os
     import logging
+    import os
 
     logger = logging.getLogger('kabaret.worker.blender')
 
@@ -21,4 +21,4 @@ if __name__ == '__main__':
     client_action_oid = argv[0]
     return_code = execute_job(client_action_oid, "BlenderWorker")
 
-
+    exit(return_code)

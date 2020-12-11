@@ -251,6 +251,9 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
 
+    def get_direct_read_path(self):
+        return self.file.get_direct_read_path()
+
     def env_namespace(self):
         return self._task.env_namespace()
 
@@ -327,11 +330,11 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     def on_validate(self, file):
         refs = file._mng.refs()
+        refs += self._mng.refs()
         session = self.root().session()
         to_remove = []
-        print("ON VALIDATE ", file.oid())
         for oid in refs:
-            print("ON VALIDATE UPDATE REF", oid)
+            print("WORK: ON VALIDATE UPDATE REF", oid)
             try:
                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
             except:
@@ -340,7 +343,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
                 try:
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
-                    print("Cannot update ", oid, e)
+                    print("Cannot update ", parent_oid, e)
 
 
 class CopyInputsIntoWorks(SmksAction):

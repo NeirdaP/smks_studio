@@ -234,6 +234,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         self.file.add_to_versioning()
         with open(self.file.working_path(), 'w'):
             pass
+        self.file.pull_empty()
 
     def _update_main_source(self):
         source = None
@@ -289,7 +290,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         session = self.root().session()
         to_remove = []
         for oid in refs:
-            print("ON VALIDATE UPDATE REF", oid)
+            print("PRODUCT: ON VALIDATE UPDATE REF", oid)
             try:
                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
             except:
@@ -320,6 +321,12 @@ class OpenProductAction(ActionMirror):
 class Product(BaseProduct):
 
     open = flow.Child(OpenProductAction)
+
+    def __init__(self, parent, name):
+        super(Product, self).__init__(parent, name)
+        work = self._task.default_work()
+        if work:
+            self.main_source.set(self._task.default_work())
 
     def _injection_provider(self, slot_name, default_type):
         if default_type == Versionable:

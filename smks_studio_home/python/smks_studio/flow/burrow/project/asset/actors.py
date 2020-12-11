@@ -168,9 +168,8 @@ class MayaActor(MayaProduct):
         product = self._asset.get_task_of_type(SetupTask).default_product()
         if product:
             input = self._task.inputs.add_input_from_product(product)
-            self.main_source.set(input)
-        else:
-            self.main_source.set(None)
+            if not self.main_source.get():
+                self.main_source.set(input)
 
     def configure_scene(self, job, worker):
         pass
@@ -247,11 +246,9 @@ class MayaGPUActor(MayaActor):
         from .setup import SetupTask
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         product = self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaAlembicBaked)
-        if product:
+        if product and not self.main_source.get():
             input = self._task.inputs.add_input_from_product(product)
             self.main_source.set(input)
-        else:
-            self.main_source.set(None)
 
 
 class MayaGeoActor(MayaActor):
@@ -355,7 +352,10 @@ class ActorsChoices(flow.values.MultiChoiceValue):
 
     @classmethod
     def default(cls):
-        return cls.CHOICES.keys()
+        return list(cls.CHOICES.keys())
+
+    def choices(self):
+        return list(self.CHOICES.keys())
 
     def get_actors_type(self):
         return [self.CHOICES[key] for key in self.get()]
@@ -364,49 +364,68 @@ class ActorsChoices(flow.values.MultiChoiceValue):
 class AddActorsAction(SmksAction):
     ICON = "actor"
 
-    _products = flow.Parent()
+    _task = flow.Parent()
 
     actors = flow.Param(ActorsChoices.default(), ActorsChoices)
 
     DEFAULT_MESSAGE = "Add Actors:"
     OK = "Add"
 
+    def __init__(self, parent, name):
+        super(AddActorsAction, self).__init__(parent, name)
+        self._thread = None
+
+    def process(self, actors):
+        import time
+        for actor in actors:
+            time.sleep(1)
+            if not self._thread:
+                break
+            actor.generate(do_publish=True, do_validate=True).wait()
+
     def run(self, button):
+        import threading
         if button is self.CANCEL:
             return
+        actors = []
         for type in self.actors.get_actors_type():
-            if not self._products.get_product_of_type(type):
-                self._products.add("", type)
-        self._products.touch()
+            actor = self._task.outputs.get_product_of_type(type)
+            if not actor:
+                actor = self._task.outputs.add("", type)
+            actors.append(actor)
+        self._thread = threading.Thread(target=self.process, args=[actors])
+        self._thread.start()
+        self._task.outputs.touch()
 
 
 class ExistingActorsChoices(flow.values.MultiChoiceValue):
 
-    _products = flow.Parent(2)
+    STRICT_CHOICES = False
+    _task = flow.Parent(2)
 
     def __init__(self, parent, name):
         super(ExistingActorsChoices, self).__init__(parent, name)
 
     def choices(self):
-        choices = self._products.mapped_names()
+        choices = self._task.outputs.mapped_names()
         self.set_default_value(choices)
         if choices and not self.get():
             self.set(choices)
         return choices
 
     def get_actors(self):
-        return [self._products.get_mapped(name) for name in self.get()]
+        return [self._task.outputs.get_mapped(name) for name in self.get()]
 
 
 class BuildActorsAction(SmksAction):
     ICON = "actor"
 
-    _products = flow.Parent()
+    _task = flow.Parent()
 
     actors = flow.Param([], ExistingActorsChoices)
 
-    DEFAULT_MESSAGE = "Add Actors:"
-    OK = "Add"
+    DEFAULT_MESSAGE = "Build Actors:"
+    OK = "Build"
 
     def __init__(self, parent, name):
         super(BuildActorsAction, self).__init__(parent, name)
@@ -433,8 +452,7 @@ class BuildActorsAction(SmksAction):
 
 
 class ActorOutputs(Products):
-    add_actors = flow.Child(AddActorsAction)
-    build_actors = flow.Child(BuildActorsAction)
+    pass
 
 
 class ActorizationTask(AssetProductTask):
@@ -443,6 +461,9 @@ class ActorizationTask(AssetProductTask):
 
     works = copy_child(AssetProductTask.works).ui(expanded=False, hidden=True)
     outputs = copy_child(AssetProductTask.outputs, ActorOutputs).ui(expanded=True)
+
+    add_actors = flow.Child(AddActorsAction)
+    build_actors = flow.Child(BuildActorsAction)
 
     def available_work_types(self):
         return []

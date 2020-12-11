@@ -57,7 +57,7 @@ class BlenderWork(Work):
         except:
             in_blender_gui = False
         else:
-            in_blender_gui = not bpy.app.background
+            in_blender_gui = (bpy.app.background is not None) and not bpy.app.background
 
         if in_blender_gui:
             from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -198,7 +198,7 @@ class BlenderWork(Work):
             blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(main_source_path):
             if not is_update or not (os.path.abspath(input_path) in blender_utils.libraries_path()):
-                blender_utils.reference_blender_objects(input_path)
+                blender_utils.reference_external_scene(input_path, library_override=True)
             blender_utils.load_external_scene_markers(input_path)
         elif ext == '.json' and not isinstance(input, ProductRefInput):
             try:
