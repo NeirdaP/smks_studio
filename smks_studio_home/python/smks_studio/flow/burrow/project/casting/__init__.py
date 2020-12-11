@@ -84,7 +84,6 @@ class CastingItem(SmksObject):
         return self.namespace.get() + suffix
 
 
-
 class AddAssetToCasting(flow.ConnectAction):
 
     _casting = flow.Parent()
@@ -96,7 +95,7 @@ class AddAssetToCasting(flow.ConnectAction):
         if not dropable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
-        return 'Add %s to %s' % (', '.join(labels), self._casting.shot.name())
+        return 'Add %s to %s' % (', '.join(labels), self._casting._mng.parent.name())
 
     def run(self, objects, urls):
         from ..asset import Asset
@@ -137,7 +136,7 @@ class AddMissingAssetToCasting(flow.ConnectAction):
         if not dropable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
-        return 'Add missing (%s) to %s' % (', '.join(labels), self._casting.shot.name())
+        return 'Add missing (%s) to %s' % (', '.join(labels), self._casting._mng.parent.name())
 
     def run(self, objects, urls):
         from ..asset import Asset
@@ -168,7 +167,7 @@ class RemoveAssetFromCasting(flow.ConnectAction):
         if not removable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in removable_objects]
-        return 'Remove %s from %s' % (', '.join(labels), self._casting.shot.name())
+        return 'Remove %s from %s' % (', '.join(labels), self._casting._mng.parent.name())
 
     def run(self, objects, urls):
         from ..asset import Asset

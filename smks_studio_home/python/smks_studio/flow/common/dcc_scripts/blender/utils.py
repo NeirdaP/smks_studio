@@ -8,6 +8,12 @@ except ImportError:
     logging.getLogger("kabaret.smks_studio.blender").warning("Cannot import bpy ! You should use this module in Blender")
     bpy = None
 
+logger = logging.getLogger('kabaret.smks_studio.blender')
+
+
+def print_message(text, *args):
+    logger.info(text, *args)
+
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 blender_id_suffix_regex = re.compile(r"\.(\d{3})$")
@@ -202,9 +208,13 @@ def get_collection_parent(collection, data=None):
     return None
 
 
-def link_external_scene(blender_path, collection_pattern='*', destination_scene=None):
+def link_external_scene(blender_path, collection_pattern='*', destination_scene=None, messager=None):
     import fnmatch
 
+    if not messager:
+        messager = print_message
+
+    messager("Reference %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
@@ -228,9 +238,12 @@ def link_external_scene(blender_path, collection_pattern='*', destination_scene=
 
 
 def reference_external_scene(blender_path, library_override=False,
-                             collection_pattern='*', id=None, destination_scene=None):
+                             collection_pattern='*', id=None, destination_scene=None, messager=None):
     import fnmatch
+    if not messager:
+        messager = print_message
 
+    messager("Reference %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
         data_dst.scenes = data_src.scenes
@@ -245,30 +258,38 @@ def reference_external_scene(blender_path, library_override=False,
         if get_collection_parent(col, data_dst):
             continue
         unselect_all()
+        instance = None
 
         if not id:
             id = col.name
 
-        instance = None
-        try:
-            instance = bpy.data.objects[id]
-        except KeyError:
-            pass
+        for object in bpy.data.objects:
+            if object.instance_type != "COLLECTION":
+                continue
+            try:
+                if object["reference_id"] == id:
+                    instance = object
+            except KeyError:
+                pass
+
+        if not instance:
+            try:
+                instance = bpy.data.objects[col.name]
+            except KeyError:
+                pass
 
         if not instance or instance.instance_type != "COLLECTION":
-            instance = bpy.data.objects.new(id, None)
+            instance = bpy.data.objects.new(col.name, None)
             instance.instance_type = "COLLECTION"
         else:
             print("Update !")
 
         instance.instance_collection = col
-        if id:
-            instance["reference_id"] = id
+        instance["reference_id"] = id
         try:
             destination_scene.collection.objects.link(instance)
         except RuntimeError:
             pass
-        instance.name = id
         cols.add(instance)
 
     for col in cols:
@@ -285,9 +306,13 @@ def reference_external_scene(blender_path, library_override=False,
     return imported
 
 
-def append_blender_objects(blender_path, collection_pattern='*', destination_scene=None):
+def append_blender_objects(blender_path, collection_pattern='*', destination_scene=None,
+                           messager=None):
     import fnmatch
+    if not messager:
+        messager = print_message
 
+    messager("Import %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=False) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
@@ -457,11 +482,13 @@ def list_meshes(collection_pattern='*', get_hierarchy=False):
     return meshList
 
 
-def save_scene(filepath=None):
+def save_scene(filepath=None, messager=None):
     """
     save scene as new version.
     save as .v000 if does not exists
     """
+    if messager:
+        messager("Save %s" % (filepath or bpy.data.libraries[0].filepath))
     bpy.context.preferences.filepaths.use_relative_paths = False
     bpy.ops.file.make_paths_absolute()
 
