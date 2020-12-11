@@ -76,10 +76,8 @@ def install_kabaret_client():
 
         def __init__(self, session_name='Kabaret'):
             import kabaret
-
             super(SmksBlenderSession, self).__init__(self.get_context_oid(), session_name)
             kabaret.session = self
-
             print("Kabaret session registered with Context %s" % self.home_oid)
 
         def _context_load(self):

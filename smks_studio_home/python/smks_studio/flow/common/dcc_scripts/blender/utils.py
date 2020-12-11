@@ -202,7 +202,7 @@ def get_collection_parent(collection, data=None):
     return None
 
 
-def reference_blender_objects(blender_path, collection_pattern='*', destination_scene=None):
+def link_external_scene(blender_path, collection_pattern='*', destination_scene=None):
     import fnmatch
 
     with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
@@ -218,15 +218,67 @@ def reference_blender_objects(blender_path, collection_pattern='*', destination_
             continue
         set_active_collection(col.name)
 
-        instance = bpy.data.objects.new(col.name, None)
-        instance.instance_type = "COLLECTION"
-        instance.instance_collection = col
-        destination_scene.collection.objects.link(instance)
-
-        set_object_as_current(instance)
-        bpy.ops.object.make_override_library()
+        destination_scene.collection.children.link(col)
         try:
             imported += col.all_objects
+        except ReferenceError:
+            pass
+
+    return imported
+
+
+def reference_external_scene(blender_path, library_override=False,
+                             collection_pattern='*', id=None, destination_scene=None):
+    import fnmatch
+
+    with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
+        data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
+        data_dst.scenes = data_src.scenes
+
+    if not destination_scene:
+        destination_scene = bpy.data.scenes[0]
+
+    imported = []
+
+    cols = set()
+    for col in data_dst.collections:
+        if get_collection_parent(col, data_dst):
+            continue
+        unselect_all()
+
+        if not id:
+            id = col.name
+
+        instance = None
+        try:
+            instance = bpy.data.objects[id]
+        except KeyError:
+            pass
+
+        if not instance or instance.instance_type != "COLLECTION":
+            instance = bpy.data.objects.new(id, None)
+            instance.instance_type = "COLLECTION"
+        else:
+            print("Update !")
+
+        instance.instance_collection = col
+        if id:
+            instance["reference_id"] = id
+        try:
+            destination_scene.collection.objects.link(instance)
+        except RuntimeError:
+            pass
+        instance.name = id
+        cols.add(instance)
+
+    for col in cols:
+        if library_override:
+            unselect_all()
+            col.select_set(state=True)
+            bpy.context.view_layer.objects.active = col
+            bpy.ops.object.make_override_library()
+        try:
+            imported += col.instance_collection.all_objects
         except ReferenceError:
             pass
 
@@ -335,8 +387,14 @@ def find_layer_collection(col_name, layer_col=None):
         layerCollection: the layer collection found
     """
     if not layer_col:
-        layer_col = bpy.context.view_layer.layer_collection
+        for scene in bpy.data.scenes:
+            for view_layer in scene.view_layers:
+                layer_col = find_layer_collection(col_name, view_layer.layer_collection)
+                if layer_col:
+                    return layer_col
+        return None
 
+    print(layer_col, col_name)
     if layer_col.name == col_name:
         return layer_col
 
@@ -344,9 +402,10 @@ def find_layer_collection(col_name, layer_col=None):
         col = find_layer_collection(col_name, layer_col=layer)
         if col:
             return col
+    return None
 
 
-def set_active_collection(colName):
+def set_active_collection(colName, layer_col=None):
     """Set active collection
 
     Args:
@@ -354,7 +413,7 @@ def set_active_collection(colName):
     Returns:
         blender object: the collection or None if failed.
     """
-    layer_col = find_layer_collection(colName)
+    layer_col = find_layer_collection(colName, layer_col)
     if layer_col:
         bpy.context.view_layer.active_layer_collection = layer_col
     return layer_col
@@ -416,14 +475,32 @@ def set_object_as_current(obj):
     """
     set current object as active and force its selection
     """
-    activeObject = bpy.context.view_layer.objects.active = obj
-    activeObject.select_set(state=True)
+    if bpy.context.view_layer.objects.active:
+        bpy.context.view_layer.objects.active.select_set(state=False)
+    if obj.name in bpy.context.view_layer.objects:
+        activeObject = bpy.context.view_layer.objects.active = obj
+        activeObject.select_set(state=True)
 
 
-def select(objects):
+def select(objects, replace=True):
+    object = None
+    if replace:
+        unselect_all()
     for object in objects:
         if object.name in bpy.context.view_layer.objects:
             object.select_set(state=True)
+    if object:
+        set_object_as_current(object)
+
+
+def unselect_all():
+    bpy.context.view_layer.objects.active = None
+    for object in bpy.data.objects:
+        object.select_set(state=False)
+
+
+def selected_objects():
+    return [object for object in bpy.data.objects if object.select_get()]
 
 
 def reset_transforms():

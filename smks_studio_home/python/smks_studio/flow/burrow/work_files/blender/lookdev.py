@@ -365,10 +365,13 @@ class BlenderLookdevWork(BlenderWork):
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from ...products.maya.attributes_json import AttributesJsonProduct
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
         from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
+        from smks_studio.flow.burrow.project.asset.asset_task import AssetActorInput
+        from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
+
+        # TODO: should be in project.asset.looked
 
         input_path = input.file_path()
 
@@ -382,16 +385,20 @@ class BlenderLookdevWork(BlenderWork):
         except AttributeError as e:
             namespace = input.name()
 
-        if isinstance(input, ProductRefInput):
+        if isinstance(input, AssetActorInput):
+            if ext == ".blend":
+                blender_utils.reference_external_scene(input_path, id=namespace,
+                                                       library_override=input.overridable.get())
+        elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 import_attributes_in_blender.execute_in_blender(input_path)
-        if ext == '.abc':
+        elif ext == '.abc':
             if not is_update:
                 objects = blender_utils.import_alembic(input_path)
                 createLookdev.rename_root(asset_type, asset_name)
                 createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
         else:
-            return super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
+            super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
         import bpy

@@ -312,8 +312,7 @@ class IngestTask(AssetProductTask):
         if asset_prod_id:
             casting = prod_tracker.get_asset_casting(asset_prod_id)
             casted = []
-            for asset in casting:
-                asset_name = asset.get("asset_name")
+            for asset_name, asset_id in casting:
                 if not asset_name:
                     continue
                 try:
@@ -330,9 +329,14 @@ class IngestTask(AssetProductTask):
                     if mod_product:
                         self._asset.get_task("Lookdev").inputs.add_input_from_product(mod_product)
                     textures_product = None
-                    for output in asset_object.get_task("Surfacing").outputs.mapped_items():
-                        if isinstance(output, TexturesFolderProduct):
-                            textures_product = output
+                    try:
+                        surfacing = asset_object.get_task("Surfacing")
+                    except flow.MappedNameError:
+                        pass
+                    else:
+                        for output in surfacing.outputs.mapped_items():
+                            if isinstance(output, TexturesFolderProduct):
+                                textures_product = output
                     if textures_product:
                         self._asset.get_task("Lookdev").inputs.add_input_from_product(textures_product)
 

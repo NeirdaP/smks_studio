@@ -133,6 +133,7 @@ class ProductRefInput(BaseInput):
         to_remove = []
         refs = self._mng.refs() + self.product._mng.refs()
         for oid in refs:
+            print("INPUT: ON VALIDATE UPDATE REF", oid)
             try:
                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
             except:
@@ -426,12 +427,27 @@ class AddTaskConnectAction(flow.ConnectAction):
         self._inputs.touch()
 
 
+class ClearInputs(SmksAction):
+
+    _inputs = flow.Parent()
+
+    DEFAULT_MESSAGE = "Are you sure to clear all inputs"
+    OK = "Clear"
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._inputs.clear()
+        self._inputs.touch()
+
+
 class Inputs(SmksMap, FolderMixin):
 
     ICON = "input"
 
     add_files_as_input = flow.Child(AddFileAsInputsAction)
     import_directory = flow.Child(ImportDirectory)
+    clear_inputs = flow.Child(ClearInputs)
     # import_products = flow.Child(ImportProductsAction)
 
     _add_file_connect_action = flow.Child(AddFileConnectAction)

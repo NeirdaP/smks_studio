@@ -125,8 +125,10 @@ class Asset(TasksGroupTask):
         "Rig_body": SetupTask,
         "Surfacing": SurfacingTask,
         "Lookdev": LookdevTask,
-        "Actors": ActorizationTask,
+        "Actorize": ActorizationTask,
     }
+
+    PREDEFINED_TASKS = ["Actors"]
 
     ASSET_TYPE = 'Asset'
     ASSET_SHORT_TYPE = ''
@@ -145,6 +147,12 @@ class Asset(TasksGroupTask):
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
+        try:
+            self.tasks.get_mapped("Product_Creation")
+        except flow.MappedNameError:
+            pass
+        else:
+            self.tasks.remove("Product_Creation")
         self.get_task_of_type(ActorizationTask, create=True)
 
     def reset_tasks_types(self):

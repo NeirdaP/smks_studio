@@ -66,10 +66,9 @@ class LookdevTask(AssetProductTask):
         lookdev_set.namespace.set("Lookdev Set")
         if not len(self.works.mapped_names()):
             work = self.works.add('', BlenderLookdevWork)
-            # work.main_source.set(lookdev_set)
-        if len(self.outputs.mapped_names()) <=1:
-            self.get_product_of_type(LookdevBlenderProduct, create=True)
-            self.get_product_of_type(BlenderModellingFBX, create=True)
+
+        self.get_product_of_type(LookdevBlenderProduct, create=True)
+        self.get_product_of_type(BlenderModellingFBX, create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):

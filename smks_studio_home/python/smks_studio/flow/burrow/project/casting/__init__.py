@@ -70,7 +70,7 @@ class CastingItem(SmksObject):
     asset = flow.Connection(flow.Object).ui(editable=False)
     enabled = flow.BoolParam(True).ui(hidden=True)
 
-    cast_id = flow.Param(0).ui(editable=False, hidden=True)
+    cast_id = flow.Param(1).ui(editable=False, hidden=True)
     namespace = flow.Param('').ui(editable=False)
     comment = flow.Param('').ui(hidden=True)
 
@@ -297,12 +297,18 @@ class Casting(SmksMap):
 
     def get_next_id(self, asset_name):
         names = self.mapped_names()
-        max_index = -1
+        max_index = 0
         for name in names:
-            if name.startswith(asset_name + '_id'):
+            item = self.get_mapped(name)
+            if not item.asset.get() or item.asset.get().name() != asset_name:
+                continue
+            index = 0
+            if item.cast_id.get():
+                index = item.cast_id.get()
+            elif name.startswith(asset_name + '_id'):
                 name, index = name.split('_id')
                 index = int(index)
-                max_index = max(max_index, index)
+            max_index = max(max_index, index)
         return max_index + 1
 
     def add(self, asset_name, cast_id=None):
