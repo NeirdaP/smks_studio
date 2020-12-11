@@ -209,7 +209,7 @@ class BatchItem(SmksObject):
     flow_object = flow.Connection(SmksObject)
     status = flow.Param(BatchStatus.default(), BatchStatus)
     progress = flow.Param(0).ui(editor="percent", editable=False)
-    message = flow.Param('')
+    message = flow.Param('').ui(editor="textarea")
 
     remove = flow.Child(RemoveFromBatch).ui(hidden=True)
 
@@ -347,7 +347,6 @@ class Batches(SmksMap):
 
     def add(self, name, object_type=None):
         batch = super(Batches, self).add(name, object_type)
-        batch.creation_date.set(time.time())
         return batch
 
     def accept_object(self, o):

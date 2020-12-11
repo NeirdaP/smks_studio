@@ -234,7 +234,6 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         self.file.add_to_versioning()
         with open(self.file.working_path(), 'w'):
             pass
-        self.file.pull_empty()
 
     def _update_main_source(self):
         source = None

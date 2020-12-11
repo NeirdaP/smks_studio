@@ -21,6 +21,7 @@ class LookdevBlenderProduct(BlenderProduct):
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
         super(BlenderProduct, self).build(job, worker)
+        self.file.pull_empty()
         main_source = self.main_source.get()
 
         job.set_progress(0, 100, "Initialize")
@@ -28,8 +29,9 @@ class LookdevBlenderProduct(BlenderProduct):
 
         if main_source:
             utils.append_blender_objects(main_source.get_direct_read_path(),
-                                         collection_pattern="*%s*:MODEL*" % self._asset.name())
-        utils.save_scene(filepath=self.file.path())
+                                         collection_pattern="*%s*:MODEL*" % self._asset.name(),
+                                         messager=worker.message)
+        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -44,7 +46,9 @@ class LookdevBlenderProduct(BlenderProduct):
             message = ""
         if not message:
             message = "Initialize Product"
-        self.file.do_publish(message, True)
+
+        if job.do_publish.get():
+            self.file.do_publish(message, job.do_validate.get())
 
 
 class LookdevTask(AssetProductTask):

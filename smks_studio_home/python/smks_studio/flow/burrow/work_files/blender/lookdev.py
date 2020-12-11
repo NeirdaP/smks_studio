@@ -364,6 +364,7 @@ class BlenderLookdevWork(BlenderWork):
         return self._context
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        import logging
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
@@ -387,8 +388,15 @@ class BlenderLookdevWork(BlenderWork):
 
         if isinstance(input, AssetActorInput):
             if ext == ".blend":
-                blender_utils.reference_external_scene(input_path, id=namespace,
-                                                       library_override=input.overridable.get())
+                try:
+                    blender_utils.reference_external_scene(input_path, id=namespace,
+                                                           library_override=input.overridable.get(),
+                                                           messager=worker.message)
+                except Exception as e:
+                    logging.getLogger("kabaret.smks_studio.lookdev").info(
+                        "Error when importing %s: %s" % (input_path, str(e))
+                    )
+
         elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 import_attributes_in_blender.execute_in_blender(input_path)
