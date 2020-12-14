@@ -1,7 +1,5 @@
 QtPy
 Pillow==8.0.1
-six
-redis<=3.0.0
 kabaret
 kabaret.flow_button_pages
 kabaret.ingrid
