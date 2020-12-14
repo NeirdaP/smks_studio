@@ -72,14 +72,14 @@ class ForSetupInput(VersionableInput):
 
     def _ingest_source(self, worker, source, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya.utils import clean_transforms
 
         input_path = source.get_direct_read_path()
         ext = os.path.splitext(input_path)[1]
 
         if ext in ('.mb', '.ma', '.fbx', '.abc'):
             nodes = maya_utils.import_file(input_path, preserve_references=False)
-            clean_transforms(nodes)
+            maya_utils.remove_transforms(maya_utils.ls("*"))
+            maya_utils.clean_transforms(maya_utils.ls("*"))
         maya_utils.conform_objects_names(messager=worker.message)
 
     def _ingest_input(self, worker, main_source_path, input):
