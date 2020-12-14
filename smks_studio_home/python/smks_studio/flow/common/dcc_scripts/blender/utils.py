@@ -574,8 +574,7 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True):
                              global_scale=0.01,
                              use_selection=True,
                              use_custom_props=True,
-                             bake_anim=False,
-                             bake_space_transform=True)
+                             bake_anim=False)
 
 
 def list_controllers(collection_pattern='*', get_hierarchy=False):

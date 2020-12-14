@@ -72,16 +72,15 @@ class ForSetupInput(VersionableInput):
 
     def _ingest_source(self, worker, source, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.utils import clean_transforms
 
         input_path = source.get_direct_read_path()
         ext = os.path.splitext(input_path)[1]
 
         if ext in ('.mb', '.ma', '.fbx', '.abc'):
-            maya_utils.import_file(input_path, preserve_references=False)
+            nodes = maya_utils.import_file(input_path, preserve_references=False)
+            clean_transforms(nodes)
         maya_utils.conform_objects_names(messager=worker.message)
-
-    def configure_scene(self, job, worker):
-        pass
 
     def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
@@ -99,6 +98,9 @@ class ForSetupInput(VersionableInput):
                     worker.message("Input %r:%s" % (product, input_path))
                     maya_utils.repath_texture(input_path, worker.message)
                     return
+
+    def configure_scene(self, job, worker):
+        pass
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

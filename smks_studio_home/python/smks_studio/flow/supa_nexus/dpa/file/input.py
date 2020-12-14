@@ -308,10 +308,12 @@ class AddFileAsInputsAction(SmksAction):
             return
 
         for path in self.path.get().split(';'):
-            try:
-                self._inputs.add_input_from_file(path, copy=self.copy.get())
-            except flow.MappedNameError:
-                pass
+            path = path.strip()
+            if path and os.path.exists(path):
+                try:
+                    self._inputs.add_input_from_file(path, copy=self.copy.get())
+                except flow.MappedNameError:
+                    pass
         self._inputs.touch()
 
 

@@ -14,7 +14,7 @@ try:
 except ImportError:
     logging.getLogger("kabaret.smks_studio.prod_tracker").debug("Cannot import gazu !")
 
-from . import ProdTrackerClient, InvalidIDError
+from . import ProdTrackerClient, InvalidIDError, ProdTrackerError
 
 
 def handle_route_error(function):
@@ -239,6 +239,20 @@ class KitsuClient(ProdTrackerClient):
                 gazu.task.add_comment(task, task_status, comment, self._current_user)
             else:
                 self.logger.warning("Cannot post comment to Kitsu: %s" % e)
+
+    def add_shot(self, seq_name, shot_name, frame_in=None, frame_out=None):
+        sequence = gazu.shot.get_sequence_by_name(self.project, seq_name)
+        if not sequence:
+            sequence = gazu.shot.new_sequence(self.project, seq_name)
+
+        existing = gazu.shot.get_shot_by_name(sequence, shot_name)
+        if existing:
+            return existing["id"]
+        shot = gazu.shot.new_shot(self.project, sequence, shot_name,
+                                  frame_in=frame_in, frame_out=frame_out)
+        for task in [task for task in gazu.task.all_task_types() if task.get("for_shots")]:
+            gazu.task.new_task(shot, task)
+        return shot["id"]
 
     def update_shot_range(self, shot_id, frame_in, frame_out):
         gazu.shot.update_shot_data(shot_id, dict(frame_in=frame_in, frame_out=frame_out))
