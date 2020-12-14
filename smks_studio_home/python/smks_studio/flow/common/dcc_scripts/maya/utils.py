@@ -58,6 +58,16 @@ def unlock_transforms(object):
         cmds.setAttr("%s.%s" % (object, attr), lock=False)
 
 
+def clean_transforms(objects):
+    for object in objects:
+        unlock_transforms(object)
+        cmds.makeIdentity(
+            object, apply=True,
+            translate=True, rotate=True, scale=True,
+            normal=True, preserveNormals=True
+        )
+
+
 def ls(filter):
     return cmds.ls(filter)
 
