@@ -54,7 +54,7 @@ class MayaWork(Work):
                     maya_utils.add_reference(input_path)
         elif ext in ('.mb', '.ma', '.fbx') and input_path != main_source_path:
             try:
-                maya_utils.import_file(input_path, preserve_references=False)
+                maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
             except Exception as e:
                 worker.message(str(e))
 
@@ -78,7 +78,7 @@ class MayaWork(Work):
         maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
         if source_path and os.path.isfile(source_path):
             try:
-                maya_utils.import_file(source.path(), preserve_references=False)
+                maya_utils.import_file(source.path(), preserve_references=False, messager=worker.message)
             except Exception as e:
                 worker.message(str(e))
 

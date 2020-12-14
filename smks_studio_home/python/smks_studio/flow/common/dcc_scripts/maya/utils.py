@@ -51,6 +51,21 @@ def tempory_context():
             pass
 
 
+def remove_transforms(objects):
+    for object in objects:
+        for attr in TRANSFORM_ATTRS:
+            if not cmds.attributeQuery(attr, node=object, exists=True):
+                continue
+            cmds.setAttr("%s.%s" % (object, attr), lock=False)
+            try:
+                if attr.startswith('s'):
+                    cmds.setAttr("%s.%s" % (object, attr), 1)
+                else:
+                    cmds.setAttr("%s.%s" % (object, attr), 0)
+            except RuntimeError:
+                pass
+
+
 def unlock_transforms(object):
     for attr in TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
