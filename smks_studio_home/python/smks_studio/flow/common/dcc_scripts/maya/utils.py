@@ -813,7 +813,7 @@ def conform_objects_names(messager=None):
         try:
             dst_name = cmds.getAttr(obj + '.initial_name')
         except:
-            dst_name = conform_object_name(obj)
+            messager("WARN: Cannot find initial name")
         print(obj, dst_name)
         if dst_name != obj:
             try:
@@ -821,9 +821,6 @@ def conform_objects_names(messager=None):
                 obj = cmds.rename(obj, dst_name)
             except RuntimeError as e:
                 messager("Cannot rename %s: %s" % (obj, e))
-            else:
-                set_string_attribute(obj, "initial_name", obj)
-                set_string_attribute(obj, "maya_name", obj)
 
 
 def get_relatives(o):

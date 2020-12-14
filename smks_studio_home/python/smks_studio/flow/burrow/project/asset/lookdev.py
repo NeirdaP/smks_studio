@@ -38,6 +38,7 @@ class LookdevBlenderProduct(BlenderProduct):
         for object in bpy.data.objects:
             if ("%s:ROOT" % self._asset.name()) in object.name:
                 object["Lookdev_Version"] = version
+                utils.set_maya_name_attribute([object])
 
         job.set_progress(80, 100, "Publishing Product")
         try:
