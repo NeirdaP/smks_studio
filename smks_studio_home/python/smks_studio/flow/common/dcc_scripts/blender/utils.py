@@ -603,8 +603,7 @@ def set_maya_name_attribute(meshes):
     from ..maya.utils import conform_object_name
     for mesh in meshes:
         maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
-        if "initial_name" not in mesh:
-            mesh["initial_name"] = maya_name
+        mesh["initial_name"] = maya_name
         mesh["maya_name"] = mesh["initial_name"]
 
 
