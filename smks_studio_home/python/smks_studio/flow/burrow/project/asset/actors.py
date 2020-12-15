@@ -86,7 +86,7 @@ class BlenderActor(BlenderProduct):
         self.switch_material_quality()
         self.configure_actor()
 
-        utils.save_scene(self.file.path())
+        utils.save_scene(self.file.working_path())
         if job.do_publish.get():
             try:
                 message = job.publish_message.get()
