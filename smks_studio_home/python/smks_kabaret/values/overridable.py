@@ -12,10 +12,6 @@ class _CopyCatValue(SessionValue):
 
 
 class OverrideValueAction(flow.Action):
-    # does this action shows in parent's inline GUI ?
-    SHOW_IN_PARENT_INLINE = False
-    # does this action shows in parent's detailed GUI ?
-    SHOW_IN_PARENT_DETAILS = False
 
     _parent = flow.Parent(2)
     _value = flow.Parent()
