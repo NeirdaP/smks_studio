@@ -86,7 +86,7 @@ class AssetActorInput(BaseInput):
         if not self.asset.get():
             return "UNKNOWN"
         else:
-            name = self.namespace.get() or self.asset.name().get()
+            name = self.namespace.get() or self.asset.name()
             return "%s:%s" % (name, self.actor.get())
 
     def _fill_ui(self, ui):
