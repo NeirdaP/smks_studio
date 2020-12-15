@@ -67,9 +67,17 @@ class BlenderWork(Work):
             source_path = ''
             if main_source:
                 source_path = main_source.file_path()
+
+            errors = []
             for input in self._task.inputs.mapped_items():
                 blender_utils.set_active_collection(default_collection.name)
-                self._ingest_input(FakeBlenderWorker(), source_path, input, True)
+                try:
+                    self._ingest_input(FakeBlenderWorker(), source_path, input, True)
+                except Exception as e:
+                    errors.append(str(e))
+            if errors:
+                logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
+                                                                       "\n-".join(errors))
         else:
             super(BlenderWork, self).update(**kwargs)
 

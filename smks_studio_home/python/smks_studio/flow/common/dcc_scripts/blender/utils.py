@@ -281,8 +281,17 @@ def reference_external_scene(blender_path, library_override=False,
         if not instance or instance.instance_type != "COLLECTION":
             instance = bpy.data.objects.new(col.name, None)
             instance.instance_type = "COLLECTION"
+
+        try:
+            existing_collection = bpy.data.collections[col.name]
+        except KeyError:
+            pass
         else:
-            print("Update !")
+            print(existing_collection)
+            root = [object for object in existing_collection.objects if "ROOT" in object.name]
+            if root:
+                instance.location = root[0].location
+                print(root, instance.location)
 
         instance.instance_collection = col
         instance["reference_id"] = id
@@ -419,7 +428,6 @@ def find_layer_collection(col_name, layer_col=None):
                     return layer_col
         return None
 
-    print(layer_col, col_name)
     if layer_col.name == col_name:
         return layer_col
 
@@ -465,7 +473,6 @@ def list_meshes(collection_pattern='*', get_hierarchy=False):
     for collection in bpy.data.collections:
         if not fnmatch.fnmatch(collection.name, collection_pattern):
             continue
-        print("Get MESHES of:", collection.name)
         for object in collection.all_objects:
             if object.type == 'MESH':
                 if 'CAM_LOOKDEV_TURN' in str(object):
