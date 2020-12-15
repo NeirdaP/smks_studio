@@ -291,7 +291,7 @@ def reference_external_scene(blender_path, library_override=False,
             root = [object for object in existing_collection.objects if "ROOT" in object.name]
             if root:
                 instance.location = root[0].location
-                print(root, instance.location)
+                instance.rotation_quaternion = root[0].rotation_quaternion
 
         instance.instance_collection = col
         instance["reference_id"] = id
