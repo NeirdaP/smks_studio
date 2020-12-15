@@ -386,12 +386,15 @@ class BlenderLookdevWork(BlenderWork):
         except AttributeError as e:
             namespace = input.name()
 
+        handled = False
+
         if isinstance(input, AssetActorInput):
             if ext == ".blend":
                 try:
                     blender_utils.reference_external_scene(input_path, id=namespace,
                                                            library_override=input.overridable.get(),
                                                            messager=worker.message)
+                    handled = True
                 except Exception as e:
                     logging.getLogger("kabaret.smks_studio.lookdev").info(
                         "Error when importing %s: %s" % (input_path, str(e))
@@ -400,13 +403,15 @@ class BlenderLookdevWork(BlenderWork):
         elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 import_attributes_in_blender.execute_in_blender(input_path)
-        elif ext == '.abc':
-            if not is_update:
-                objects = blender_utils.import_alembic(input_path)
-                createLookdev.rename_root(asset_type, asset_name)
-                createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
-        else:
-            super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
+                handled = True
+        if not handled:
+            if ext == ".abc":
+                if not is_update:
+                    objects = blender_utils.import_alembic(input_path)
+                    createLookdev.rename_root(asset_type, asset_name)
+                    createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
+            else:
+                super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
         import bpy
