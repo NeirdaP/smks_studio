@@ -46,7 +46,7 @@ class IngestAction(SmksAction):
         if button is self.CANCEL:
             return
         folder = self.source_folder.get()
-        self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder, False])
+        self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder, True])
         self._ingest_process.start()
 
 
