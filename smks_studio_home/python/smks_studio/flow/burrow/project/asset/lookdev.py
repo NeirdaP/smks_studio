@@ -7,10 +7,12 @@ from smks_studio.flow.burrow.products.blender import BlenderProduct
 
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.products.images.render import RenderProduct
+from smks_studio.flow.burrow.products.blender.scene_description import SceneDescriptionJson
+from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
+from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 
 from .asset_task import AssetProductTask
-from ...products.blender.surfacing import BlenderFBXforSubstance
-from ...products.blender.modelling import BlenderModellingFBX
+
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -96,4 +98,4 @@ class LookdevTask(AssetProductTask):
         return LookdevBlenderProduct
 
     def available_product_types(self):
-        return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, LookdevBlenderProduct]
+        return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, LookdevBlenderProduct, SceneDescriptionJson]
