@@ -240,7 +240,7 @@ class KitsuClient(ProdTrackerClient):
             else:
                 self.logger.warning("Cannot post comment to Kitsu: %s" % e)
 
-    def add_shot(self, seq_name, shot_name, frame_in=None, frame_out=None):
+    def add_shot(self, seq_name, shot_name, tasks=None, frame_in=None, frame_out=None, **metadata):
         sequence = gazu.shot.get_sequence_by_name(self.project, seq_name)
         if not sequence:
             sequence = gazu.shot.new_sequence(self.project, seq_name)
@@ -249,13 +249,27 @@ class KitsuClient(ProdTrackerClient):
         if existing:
             return existing["id"]
         shot = gazu.shot.new_shot(self.project, sequence, shot_name,
-                                  frame_in=frame_in, frame_out=frame_out)
-        for task in [task for task in gazu.task.all_task_types() if task.get("for_shots")]:
-            gazu.task.new_task(shot, task)
+                                  frame_in=frame_in, frame_out=frame_out, data=metadata)
+
+        if tasks is None:
+            tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
+            for task_type in [gazu.task.get_task(task_id) for task_id in tasks_ids]:
+                if task_type.get("for_shots"):
+                    gazu.task.new_task(shot, task_type)
+        else:
+            for task in tasks:
+                task_type = gazu.task.get_task_type_by_name(task)
+                if not task_type:
+                    self.logger.debug("Cannot find \"%s\" task type" % task)
+                else:
+                    gazu.task.new_task(shot, task_type)
         return shot["id"]
 
-    def update_shot_range(self, shot_id, frame_in, frame_out):
-        gazu.shot.update_shot_data(shot_id, dict(frame_in=frame_in, frame_out=frame_out))
+    def update_shot_range(self, shot, frame_in, frame_out):
+        gazu.shot.update_shot_data(shot, dict(frame_in=frame_in, frame_out=frame_out))
+
+    def update_shot_metada(self, shot, **metadata):
+        gazu.shot.update_shot_data(shot, metadata)
 
     def _update_status(self):
         for status in gazu.task.all_task_statuses():
