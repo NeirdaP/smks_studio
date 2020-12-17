@@ -305,10 +305,14 @@ class Browser(smks_flow.SmksDynamicMap):
         return destination_file
 
     def copy_file_here(self, path, subfolder=''):
-        shutil.copyfile(path, self.prepare_destination_path(path, subfolder))
+        dst_path = os.path.join(self.prepare_destination_path(path, subfolder), os.path.basename(path))
+        shutil.copyfile(path, dst_path)
+        return dst_path
 
-    def move_file_here(self, path):
-        shutil.move(path, self.prepare_destination_path(path))
+    def move_file_here(self, path, subfolder=''):
+        dst_path = os.path.join(self.prepare_destination_path(path, subfolder), os.path.basename(path))
+        shutil.move(path, dst_path)
+        return dst_path
 
     def clear(self):
         item_names = self._entry_cache.keys()
