@@ -154,7 +154,9 @@ class AssetInputs(Inputs):
         super(AssetInputs, self).__init__(parent, name)
         if self._task.enabled_casting_actor_types():
             for item in self._asset.casting.mapped_items():
-                self.add_input_from_asset(item.asset.get(), item.cast_id.get())
+                asset = item.asset.get()
+                if asset:
+                    self.add_input_from_asset(item.asset.get(), item.cast_id.get())
 
     def get_next_id(self, asset):
         names = self.mapped_names()

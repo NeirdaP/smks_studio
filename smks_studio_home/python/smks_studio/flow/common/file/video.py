@@ -409,11 +409,12 @@ class ConvertVideo(object):
 
     @classmethod
     def build_command_args(cls, source_path, destination_path, output_video_format,
-                           frame_rate, resolution=(0, 0),
+                           frame_rate, range=(-1, -1), resolution=(0, 0),
                            sound_file="", input_decode_mode="", output_video_codec="",
                            output_pixel_format="",
                            output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                           audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
+                           audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True,
+                           crop_width=0, crop_height=0):
         import subprocess
 
         args = [cls.executable(), '-hide_banner']
@@ -430,9 +431,17 @@ class ConvertVideo(object):
             args += ['-start_number', str(start_frame)]
 
         args += ['-i', source_path]
+        if range:
+            if range[0] >= 0:
+                args += ['-ss', str(range[0] / frame_rate)]
+            if range[1] >= 0:
+                args += ['-to', str(range[1] / frame_rate)]
         if input_decode_mode:
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
+        if crop_width or crop_height:
+            args += ["-filter:v", "crop=%s:%s" % (crop_width or "iw", crop_height or "ih")]
+
         if sound_file:
             args += ['-i', sound_file, '-map', '1:a']
             if double_audio:
@@ -552,15 +561,16 @@ class ConvertVideo(object):
         return args
 
     @classmethod
-    def convert(cls, source_path, destination_path, output_video_format, frame_rate=None, resolution=(0, 0),
-                sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
+    def convert(cls, source_path, destination_path, output_video_format, frame_rate=None, range=(-1, -1),
+                resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
                 output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True):
+                audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, crop_width=0, crop_height=0):
         command_args = ConvertVideo.build_command_args(source_path, destination_path, output_video_format, frame_rate,
-                                                       resolution, sound_file, input_decode_mode,
+                                                       range, resolution, sound_file, input_decode_mode,
                                                        output_video_codec, output_pixel_format,
                                                        output_encode_mode, video_bits_rate, output_audio_codec,
-                                                       audio_sampling_frequency, audio_bits_rate, double_audio)
+                                                       audio_sampling_frequency, audio_bits_rate, double_audio,
+                                                       crop_width, crop_height)
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
 
         environ = os.environ.copy()

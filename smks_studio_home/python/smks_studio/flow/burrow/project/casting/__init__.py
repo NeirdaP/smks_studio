@@ -67,7 +67,7 @@ class CastingItem(SmksObject):
 
     _casting = flow.Parent()
 
-    asset = flow.Connection(flow.Object).ui(editable=False)
+    casted = flow.Connection(flow.Object).ui(editable=False)
     enabled = flow.BoolParam(True).ui(hidden=True)
 
     cast_id = flow.Param(1).ui(editable=False, hidden=True)
@@ -79,6 +79,10 @@ class CastingItem(SmksObject):
 
     _is_static_override = flow.Param(None)
     _use_shading_scene_override = flow.Param(None)
+
+    def __init__(self, parent, name):
+        super(CastingItem, self).__init__(parent, name)
+        self.asset = self.casted  # compatibility
 
     def get_namespace(self, suffix=''):
         return self.namespace.get() + suffix
