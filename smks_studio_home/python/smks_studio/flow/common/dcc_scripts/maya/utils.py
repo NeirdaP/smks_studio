@@ -828,8 +828,8 @@ def conform_objects_names(messager=None):
         try:
             dst_name = cmds.getAttr(obj + '.initial_name')
         except:
-            messager("WARN: Cannot find initial name")
-        print(obj, dst_name)
+            messager("WARN: Cannot find initial name of %s" % obj)
+            continue
         if dst_name != obj:
             try:
                 messager("Rename %r to %r" % (obj, dst_name))
