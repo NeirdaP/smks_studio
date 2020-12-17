@@ -231,7 +231,12 @@ class RemoveTask(SmksAction):
     def allow_context(self, context):
         return isinstance(self._tasks, flow.Map)
 
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
+        if button is self.CANCEL:
+            return
         group = self._group
         self._tasks.remove(self._task.name())
         return self.get_result(goto=group.oid())
