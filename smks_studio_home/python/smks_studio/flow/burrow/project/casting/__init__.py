@@ -71,7 +71,7 @@ class CastingItem(SmksObject):
     enabled = flow.BoolParam(True).ui(hidden=True)
 
     cast_id = flow.Param(1).ui(editable=False, hidden=True)
-    namespace = flow.Param('').ui(editable=False)
+    reference_id = flow.Param('').ui(editable=False)
     comment = flow.Param('').ui(hidden=True)
 
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
@@ -83,6 +83,9 @@ class CastingItem(SmksObject):
     def __init__(self, parent, name):
         super(CastingItem, self).__init__(parent, name)
         self.asset = self.casted  # compatibility
+        self.namespace = self.reference_id
+        if not self.reference_id.get():
+            self.reference_id.set("%s_id%s" % (self.casted.get().name(), self.cast_id.get()))
 
     def get_namespace(self, suffix=''):
         return self.namespace.get() + suffix

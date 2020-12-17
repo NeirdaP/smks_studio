@@ -9,6 +9,7 @@ from kabaret import flow
 
 class SceneDescriptionJson(BlenderProduct):
 
+    INGEST_PRIORITY = 150
     FAMILY = 'SceneDescription'
     asset = flow.Parent(4)
     task = flow.Parent(2)
@@ -44,19 +45,21 @@ class SceneDescriptionJson(BlenderProduct):
 
         for item in asset.casting.mapped_items():
             casted = item.casted.get()
-            foundObjects = utils.find_objects("*%s*:MODEL*" % self._asset.name())
+            foundObjects = utils.find_objects("*%s*:MODEL*" % casted.name())
 
             for obj in foundObjects:
                 if obj.instance_type != "COLLECTION":
                     continue
 
-                if obj['reference_id'] != item.reference_id.get():
+                try:
+                    if obj['reference_id'] != item.reference_id.get():
+                        continue
+                except KeyError:
                     continue
 
-                loc = obj.location()
-                btranslation = list(obj.matrix_world.translation)
-                brotation = list(obj.matrix_world.rotation)
-                bscale = list(obj.matrix_world.scale)
+                btranslation = list(obj.matrix_world.to_translation())
+                brotation = list(obj.matrix_world.to_euler('XYZ'))
+                bscale = list(obj.matrix_world.to_scale())
 
                 sceneDescription['casting'][item.reference_id.get()] = {
                     'translation': [btranslation[0], btranslation[2], btranslation[1]],

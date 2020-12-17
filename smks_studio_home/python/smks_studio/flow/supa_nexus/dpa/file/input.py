@@ -51,6 +51,9 @@ class RemoveInputAction(SmksAction):
 
 
 class BaseInput(flow.Object):
+
+    INGEST_PRIORITY = 150
+
     _inputs = flow.Parent()
     _task = flow.Parent(2)
 
@@ -58,6 +61,9 @@ class BaseInput(flow.Object):
     namespace = flow.Param('')
     set_priority = flow.Child(SetPriorityAction)
     remove_input = flow.Child(RemoveInputAction)
+
+    def get_priority(self):
+        return self.INGEST_PRIORITY, self.priority.get()
 
     def path(self):
         raise NotImplementedError()
@@ -108,6 +114,11 @@ class ProductRefInput(BaseInput):
 
     product = SmksConnection(flow.Object)
     version = flow.Param("VALID")
+
+    def get_priority(self):
+        if self.product.get():
+            return self.product.get().INGEST_PRIORITY, self.priority.get()
+        return super(ProductRefInput, self).get_priority()
 
     def path(self):
         product = self.product.get()
@@ -475,7 +486,7 @@ class Inputs(SmksMap, FolderMixin):
 
     def mapped_items(self, page_num=0, page_size=None):
         items = super(Inputs, self).mapped_items(page_num, page_size)
-        return sorted(items, key=lambda x: x.priority.get())
+        return sorted(items, key=lambda x: x.get_priority(), reverse=True)
 
     def add(self, name, object_type=None):
         input = super(Inputs, self).add(name, object_type)

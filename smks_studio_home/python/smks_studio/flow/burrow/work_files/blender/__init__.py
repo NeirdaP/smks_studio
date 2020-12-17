@@ -262,13 +262,16 @@ class BlenderWork(Work):
             bpy.ops.wm.open_mainfile(filepath=work_path)
 
         default_collection = blender_utils.create_collection(self.default_collection_name())
-        for input in self._task.inputs.mapped_items():
+        max_inputs = len(self._task.inputs)
+        for i, input in enumerate(self._task.inputs.mapped_items()):
+            job.set_progress(10 + (i/max_inputs) * 75, 100, "Saving")
             blender_utils.set_active_collection(default_collection.name)
             self._ingest_input(worker, source_path, input, is_update)
 
         if not is_update:
             self.configure_scene(worker, source_path)
 
+        job.set_progress(75, 100, "Saving")
         bpy.ops.file.make_paths_absolute()
         bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
 
