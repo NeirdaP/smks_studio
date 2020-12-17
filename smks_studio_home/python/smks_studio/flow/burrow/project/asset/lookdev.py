@@ -21,6 +21,7 @@ class LookdevBlenderProduct(BlenderProduct):
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
         super(BlenderProduct, self).build(job, worker)
+        self.file.pull_empty()
         main_source = self.main_source.get()
 
         job.set_progress(0, 100, "Initialize")
@@ -28,14 +29,16 @@ class LookdevBlenderProduct(BlenderProduct):
 
         if main_source:
             utils.append_blender_objects(main_source.get_direct_read_path(),
-                                         collection_pattern="*%s*:MODEL*" % self._asset.name())
-        utils.save_scene(filepath=self.file.path())
+                                         collection_pattern="*%s*:MODEL*" % self._asset.name(),
+                                         messager=worker.message)
+        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
         for object in bpy.data.objects:
             if ("%s:ROOT" % self._asset.name()) in object.name:
-                object.name["Lookdev_Version"] = version
+                object["Lookdev_Version"] = version
+                utils.set_maya_name_attribute([object])
 
         job.set_progress(80, 100, "Publishing Product")
         try:
@@ -44,7 +47,9 @@ class LookdevBlenderProduct(BlenderProduct):
             message = ""
         if not message:
             message = "Initialize Product"
-        self.file.do_publish(message, True)
+
+        if job.do_publish.get():
+            self.file.do_publish(message, job.do_validate.get())
 
 
 class LookdevTask(AssetProductTask):
@@ -56,7 +61,7 @@ class LookdevTask(AssetProductTask):
     LOOKDEV_INPUT = "LookdevSet"
 
     def __init__(self, parent, name):
-        super(AssetProductTask, self).__init__(parent, name)
+        super(LookdevTask, self).__init__(parent, name)
         try:
             lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
         except flow.MappedNameError:
@@ -66,7 +71,20 @@ class LookdevTask(AssetProductTask):
         lookdev_set.namespace.set("Lookdev Set")
         if not len(self.works.mapped_names()):
             work = self.works.add('', BlenderLookdevWork)
-            # work.main_source.set(lookdev_set)
+
+        self.get_product_of_type(LookdevBlenderProduct, create=True)
+        self.get_product_of_type(BlenderModellingFBX, create=True)
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        from .actors import (
+            BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
+            BlenderActorRenderProxy, BlenderActorRenderUHI
+        )
+        return [
+            BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
+            BlenderActorRenderProxy, BlenderActorRenderUHI
+        ]
 
     def available_work_types(self):
         return [BlenderLookdevWork]

@@ -4,6 +4,14 @@
 from kabaret import flow
 
 
+class ProdTrackerError(RuntimeError):
+    pass
+
+
+class InvalidIDError(ProdTrackerError):
+    pass
+
+
 class ProdTrackerClient(flow.Object):
 
     def __init__(self, parent, name):

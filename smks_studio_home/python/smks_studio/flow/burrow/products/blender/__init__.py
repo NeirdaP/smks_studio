@@ -41,7 +41,7 @@ class BlenderProduct(Product):
 
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
-        utils.save_scene(filepath=self.file.path())
+        utils.save_scene(filepath=self.file.working_path())
 
         try:
             message = job.publish_message.get()

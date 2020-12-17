@@ -49,7 +49,7 @@ class BlenderFBXforSubstance(BlenderProduct):
             os.makedirs(os.path.dirname(self.file.working_path()))
         except OSError:
             pass
-        bpy.ops.export_scene.fbx(filepath=self.file.working_path(), use_selection=True)
+        bpy.ops.export_scene.fbx(filepath=self.file.working_path(), use_selection=True, bake_anim=False)
 
         job.set_progress(90, 100, "Publish")
         if job.do_publish.get():

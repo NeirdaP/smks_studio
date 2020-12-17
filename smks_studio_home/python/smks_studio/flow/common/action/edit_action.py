@@ -197,15 +197,14 @@ class EditAction(SmksAction):
         :type file_object: smks_studio.flow.common.file.file.File
         :type button: str
         """
-        if force or not file_object.is_local():
-            logging.getLogger('kabaret.smks_studio.file').info("Downloading file before editing...\n"
-                                                               "progress:0")
-            time.sleep(1)
-            job = file_object.pull_jobs.create_job()
-            job.force.set(force)
-            job.notify_end.set(False)
-            job.submit()
-            job.wait()
+        logging.getLogger('kabaret.smks_studio.file').info("Downloading file before editing...\n"
+                                                           "progress:0")
+        time.sleep(1)
+        job = file_object.pull_jobs.create_job()
+        job.force.set(force)
+        job.notify_end.set(False)
+        job.submit()
+        job.wait()
         self.execute(button)
 
     def run(self, button):
@@ -225,10 +224,13 @@ class EditAction(SmksAction):
         if self.ACCEPT_PULL:
             if isinstance(file_object, File):
                 force_pull = button == self.FORCE_PULL and self.root().project().push_pull_mode.get()
+                file_object.force_local.set(button is self.FORCE_LOCAL)
                 if force_pull:
                     threading.Thread(target=self.pull_n_edit, args=[file_object, button, force_pull]).start()
                     return
-                file_object.force_local.set(button is self.FORCE_LOCAL)
+                elif file_object.is_local():
+                    threading.Thread(target=self.pull_n_edit, args=[file_object, button, False]).start()
+                    return
 
         return self.execute(button)
 

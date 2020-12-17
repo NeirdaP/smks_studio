@@ -285,8 +285,10 @@ class Browser(smks_flow.SmksDynamicMap):
     def get_import_path(self):
         return self.path.get()
 
-    def prepare_destination_path(self, path):
+    def prepare_destination_path(self, path, subfolder=''):
         dst = self.get_import_path()
+        if subfolder:
+            dst = os.path.join(dst, subfolder)
         try:
             os.makedirs(dst)
         except OSError:
@@ -302,11 +304,15 @@ class Browser(smks_flow.SmksDynamicMap):
             shutil.copyfile(destination_file, backup)
         return destination_file
 
-    def copy_file_here(self, path):
-        shutil.copyfile(path, self.prepare_destination_path(path))
+    def copy_file_here(self, path, subfolder=''):
+        dst_path = os.path.join(self.prepare_destination_path(path, subfolder), os.path.basename(path))
+        shutil.copyfile(path, dst_path)
+        return dst_path
 
-    def move_file_here(self, path):
-        shutil.move(path, self.prepare_destination_path(path))
+    def move_file_here(self, path, subfolder=''):
+        dst_path = os.path.join(self.prepare_destination_path(path, subfolder), os.path.basename(path))
+        shutil.move(path, dst_path)
+        return dst_path
 
     def clear(self):
         item_names = self._entry_cache.keys()

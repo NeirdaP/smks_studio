@@ -51,7 +51,8 @@ class OCIOConvertUi(QtWidgets.QDialog):
         ("sRGB Gamma2.2", "Utility - sRGB - Texture"),
         ("sRGB Linear", "Utility - Linear - sRGB"),
         ("Raw", "Utility - Raw"),
-        ("Rec.709", "Output - Rec.709")
+        ("Rec.709", "Output - Rec.709"),
+        ("No Color Conversion", ''),
     ])
 
     COLORS = dict({

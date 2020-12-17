@@ -2,7 +2,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksConnection
+from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap
 
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.file.versioning import Versionable
@@ -68,6 +68,14 @@ class BaseInput(flow.Object):
     def file_path(self):
         return self.path()
 
+    def summary(self):
+        try:
+            path = self.file_path()
+        except NotImplementedError:
+            return "NYI"
+        else:
+            return "%s" % os.path.basename(path)
+
 
 class DiskInput(BaseInput):
 
@@ -125,6 +133,7 @@ class ProductRefInput(BaseInput):
         to_remove = []
         refs = self._mng.refs() + self.product._mng.refs()
         for oid in refs:
+            print("INPUT: ON VALIDATE UPDATE REF", oid)
             try:
                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
             except:
@@ -299,10 +308,12 @@ class AddFileAsInputsAction(SmksAction):
             return
 
         for path in self.path.get().split(';'):
-            try:
-                self._inputs.add_input_from_file(path, copy=self.copy.get())
-            except flow.MappedNameError:
-                pass
+            path = path.strip()
+            if path and os.path.exists(path):
+                try:
+                    self._inputs.add_input_from_file(path, copy=self.copy.get())
+                except flow.MappedNameError:
+                    pass
         self._inputs.touch()
 
 
@@ -418,12 +429,27 @@ class AddTaskConnectAction(flow.ConnectAction):
         self._inputs.touch()
 
 
-class Inputs(flow.Map, FolderMixin):
+class ClearInputs(SmksAction):
+
+    _inputs = flow.Parent()
+
+    DEFAULT_MESSAGE = "Are you sure to clear all inputs"
+    OK = "Clear"
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._inputs.clear()
+        self._inputs.touch()
+
+
+class Inputs(SmksMap, FolderMixin):
 
     ICON = "input"
 
     add_files_as_input = flow.Child(AddFileAsInputsAction)
     import_directory = flow.Child(ImportDirectory)
+    clear_inputs = flow.Child(ClearInputs)
     # import_products = flow.Child(ImportProductsAction)
 
     _add_file_connect_action = flow.Child(AddFileConnectAction)
@@ -435,12 +461,14 @@ class Inputs(flow.Map, FolderMixin):
         return BaseInput
 
     def columns(self):
-        return ["Filename"]
+        return ["Input", "Path"]
 
     def _fill_row_cells(self, row, item):
-        path = item.file_path()
-        dirname = os.path.basename(os.path.dirname(path))
-        row['Filename'] = os.path.join(dirname, os.path.basename(path))
+        row['Input'] = item.summary()
+        try:
+            row['Path'] = item.file_path()
+        except NotImplementedError:
+            pass
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)

@@ -267,7 +267,7 @@ class MakeTXUIAction(SmksAction):
     ICON = 'maketx'
 
     EXE = r"I:\bin\OpenImageIO\bin\maketx.exe"
-    EXT = ('.jpg', '.png', '.bmp', '.raw', '.exr')
+    EXT = ('.jpg', '.png', '.bmp', '.raw', '.exr', '.tif', '.tiff', '.tx')
     DEFAULT_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
 
     source = flow.Param('').ui(editor='path', mode='d', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')

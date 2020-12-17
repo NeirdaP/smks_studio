@@ -77,11 +77,11 @@ class ForSetupInput(VersionableInput):
         ext = os.path.splitext(input_path)[1]
 
         if ext in ('.mb', '.ma', '.fbx', '.abc'):
-            maya_utils.import_file(input_path, preserve_references=False)
+            nodes = maya_utils.import_file(input_path, preserve_references=False)
+            maya_utils.clean_transforms(maya_utils.ls("|*"))
+            maya_utils.remove_transforms(maya_utils.ls("*"))
+            maya_utils.clean_transforms(maya_utils.ls("*"))
         maya_utils.conform_objects_names(messager=worker.message)
-
-    def configure_scene(self, job, worker):
-        pass
 
     def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
@@ -99,6 +99,9 @@ class ForSetupInput(VersionableInput):
                     worker.message("Input %r:%s" % (product, input_path))
                     maya_utils.repath_texture(input_path, worker.message)
                     return
+
+    def configure_scene(self, job, worker):
+        pass
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -159,11 +162,20 @@ class SetupInputs(Inputs):
 
 
 class SetupTask(AssetProductTask):
+    USE_ASSET_CASTING = True
     TYPENAME = 'Setup'
     ICON = 'setup'
 
     _asset = flow.Parent()
     inputs = copy_child(AssetProductTask.inputs, SetupInputs)
+
+    def __init__(self, parent, name):
+        super(SetupTask, self).__init__(parent, name)
+        if len(self.outputs.mapped_names()) < 1:
+            self.get_product_of_type(SetupProduct, create=True)
+
+    def env_namespace(self):
+        return "Anim"
 
     def available_work_types(self):
         return [MayaSetupWork]

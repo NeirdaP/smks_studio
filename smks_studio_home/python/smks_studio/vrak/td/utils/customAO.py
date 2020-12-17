@@ -27,6 +27,7 @@ class customAmbientOcclusion(VrayShadingNetwork, EntityWithTargets):
     
     quality = ChoiceParam(_QUALITY_NAMES, _QUALITY_NAMES[3])
     radius = ChoiceParam(_RADIUS_NAMES, _RADIUS_NAMES[2])
+    custom_radius = Param()
     targets = Param()
     ignore_for_gi = BoolParam(True)
     consider_same_object_only = BoolParam(False)
@@ -77,6 +78,8 @@ class customAmbientOcclusion(VrayShadingNetwork, EntityWithTargets):
         return dict(zip(self._QUALITY_NAMES, self._QUALITY_VALUES))[q_name]
         
     def _get_radius(self):
+        if self.custom_radius:
+            return self.custom_radius
         r_name = self.radius
         return dict(zip(self._RADIUS_NAMES, self._RADIUS_VALUES))[r_name]
     

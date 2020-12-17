@@ -40,6 +40,7 @@ class BlenderModellingFBX(BlenderProduct):
         meshes += controllers
         worker.message("Exporting %d meshes" % len(meshes))
         utils.set_maya_name_attribute(meshes)
+        utils.remove_all_modifiers(meshes)
         utils.export_fbx(self.file.working_path(), meshes)
 
         job.set_progress(90, 100, "Publish")

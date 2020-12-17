@@ -46,7 +46,7 @@ class IngestAction(SmksAction):
         if button is self.CANCEL:
             return
         folder = self.source_folder.get()
-        self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder, False])
+        self._ingest_process = threading.Thread(target=self._task.ingest, args=[folder, True])
         self._ingest_process.start()
 
 
@@ -289,9 +289,10 @@ class IngestTask(AssetProductTask):
     def ingest(self, source_folder='', wait_jobs=False):
         import tempfile
         import shutil
+        from . import CharTask
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
         from smks_studio.flow.burrow.project.asset.surfacing import TexturesFolderProduct
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic, MayaProduct
 
         asset_prod_id = self._asset._prod_tracker_id.get()
         prod_id = self._prod_tracker_id.get()
@@ -312,8 +313,7 @@ class IngestTask(AssetProductTask):
         if asset_prod_id:
             casting = prod_tracker.get_asset_casting(asset_prod_id)
             casted = []
-            for asset in casting:
-                asset_name = asset.get("asset_name")
+            for asset_name, asset_id in casting:
                 if not asset_name:
                     continue
                 try:
@@ -324,15 +324,25 @@ class IngestTask(AssetProductTask):
                     casted.append(asset_object)
                     asset_object.get_task("Ingest").ingest(wait_jobs=True)
                     mod_product = None
+                    setup_product = None
                     for output in asset_object.get_task("Setup").outputs.mapped_items():
                         if isinstance(output, MayaModAlembic):
                             mod_product = output
+                        elif isinstance(output, MayaProduct):
+                            setup_product = output
+                    if setup_product and isinstance(asset_object, CharTask):
+                        self._asset.get_task("Setup").inputs.add_input_from_product(setup_product)
                     if mod_product:
                         self._asset.get_task("Lookdev").inputs.add_input_from_product(mod_product)
                     textures_product = None
-                    for output in asset_object.get_task("Surfacing").outputs.mapped_items():
-                        if isinstance(output, TexturesFolderProduct):
-                            textures_product = output
+                    try:
+                        surfacing = asset_object.get_task("Surfacing")
+                    except flow.MappedNameError:
+                        pass
+                    else:
+                        for output in surfacing.outputs.mapped_items():
+                            if isinstance(output, TexturesFolderProduct):
+                                textures_product = output
                     if textures_product:
                         self._asset.get_task("Lookdev").inputs.add_input_from_product(textures_product)
 

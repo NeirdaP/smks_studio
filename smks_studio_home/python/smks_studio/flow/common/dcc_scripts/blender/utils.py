@@ -8,6 +8,12 @@ except ImportError:
     logging.getLogger("kabaret.smks_studio.blender").warning("Cannot import bpy ! You should use this module in Blender")
     bpy = None
 
+logger = logging.getLogger('kabaret.smks_studio.blender')
+
+
+def print_message(text, *args):
+    logger.info(text, *args)
+
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 blender_id_suffix_regex = re.compile(r"\.(\d{3})$")
@@ -202,9 +208,13 @@ def get_collection_parent(collection, data=None):
     return None
 
 
-def reference_blender_objects(blender_path, collection_pattern='*', destination_scene=None):
+def link_external_scene(blender_path, collection_pattern='*', destination_scene=None, messager=None):
     import fnmatch
 
+    if not messager:
+        messager = print_message
+
+    messager("Reference %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
@@ -218,13 +228,7 @@ def reference_blender_objects(blender_path, collection_pattern='*', destination_
             continue
         set_active_collection(col.name)
 
-        instance = bpy.data.objects.new(col.name, None)
-        instance.instance_type = "COLLECTION"
-        instance.instance_collection = col
-        destination_scene.collection.objects.link(instance)
-
-        set_object_as_current(instance)
-        bpy.ops.object.make_override_library()
+        destination_scene.collection.children.link(col)
         try:
             imported += col.all_objects
         except ReferenceError:
@@ -233,9 +237,91 @@ def reference_blender_objects(blender_path, collection_pattern='*', destination_
     return imported
 
 
-def append_blender_objects(blender_path, collection_pattern='*', destination_scene=None):
+def reference_external_scene(blender_path, library_override=False,
+                             collection_pattern='*', id=None, destination_scene=None, messager=None):
     import fnmatch
+    if not messager:
+        messager = print_message
 
+    messager("Reference %s" % blender_path)
+    with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
+        data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
+        data_dst.scenes = data_src.scenes
+
+    if not destination_scene:
+        destination_scene = bpy.data.scenes[0]
+
+    imported = []
+
+    cols = set()
+    for col in data_dst.collections:
+        if get_collection_parent(col, data_dst):
+            continue
+        unselect_all()
+        instance = None
+
+        if not id:
+            id = col.name
+
+        for object in bpy.data.objects:
+            if object.instance_type != "COLLECTION":
+                continue
+            try:
+                if object["reference_id"] == id:
+                    instance = object
+            except KeyError:
+                pass
+
+        if not instance:
+            try:
+                instance = bpy.data.objects[col.name]
+            except KeyError:
+                pass
+
+        if not instance or instance.instance_type != "COLLECTION":
+            instance = bpy.data.objects.new(col.name, None)
+            instance.instance_type = "COLLECTION"
+
+        try:
+            existing_collection = bpy.data.collections[col.name]
+        except KeyError:
+            pass
+        else:
+            if existing_collection.library is None:
+                root = [object for object in existing_collection.objects if "ROOT" in object.name]
+                if root and root[0].location.length() > 1:
+                    instance.location = root[0].location
+                    instance.rotation_quaternion = root[0].rotation_quaternion
+
+        instance.instance_collection = col
+        instance["reference_id"] = id
+        try:
+            destination_scene.collection.objects.link(instance)
+        except RuntimeError:
+            pass
+        cols.add(instance)
+
+    for col in cols:
+        if library_override:
+            unselect_all()
+            col.select_set(state=True)
+            bpy.context.view_layer.objects.active = col
+            bpy.ops.object.make_override_library()
+        try:
+            imported += col.instance_collection.all_objects
+        except ReferenceError:
+            pass
+
+    return imported
+
+
+def append_blender_objects(blender_path, collection_pattern='*', destination_scene=None,
+                           messager=None):
+    import fnmatch
+    if not messager:
+        messager = print_message
+
+    messager("Import %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=False) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
@@ -335,7 +421,12 @@ def find_layer_collection(col_name, layer_col=None):
         layerCollection: the layer collection found
     """
     if not layer_col:
-        layer_col = bpy.context.view_layer.layer_collection
+        for scene in bpy.data.scenes:
+            for view_layer in scene.view_layers:
+                layer_col = find_layer_collection(col_name, view_layer.layer_collection)
+                if layer_col:
+                    return layer_col
+        return None
 
     if layer_col.name == col_name:
         return layer_col
@@ -344,9 +435,10 @@ def find_layer_collection(col_name, layer_col=None):
         col = find_layer_collection(col_name, layer_col=layer)
         if col:
             return col
+    return None
 
 
-def set_active_collection(colName):
+def set_active_collection(colName, layer_col=None):
     """Set active collection
 
     Args:
@@ -354,7 +446,7 @@ def set_active_collection(colName):
     Returns:
         blender object: the collection or None if failed.
     """
-    layer_col = find_layer_collection(colName)
+    layer_col = find_layer_collection(colName, layer_col)
     if layer_col:
         bpy.context.view_layer.active_layer_collection = layer_col
     return layer_col
@@ -381,7 +473,6 @@ def list_meshes(collection_pattern='*', get_hierarchy=False):
     for collection in bpy.data.collections:
         if not fnmatch.fnmatch(collection.name, collection_pattern):
             continue
-        print("Get MESHES of:", collection.name)
         for object in collection.all_objects:
             if object.type == 'MESH':
                 if 'CAM_LOOKDEV_TURN' in str(object):
@@ -398,11 +489,13 @@ def list_meshes(collection_pattern='*', get_hierarchy=False):
     return meshList
 
 
-def save_scene(filepath=None):
+def save_scene(filepath=None, messager=None):
     """
     save scene as new version.
     save as .v000 if does not exists
     """
+    if messager:
+        messager("Save %s" % (filepath or bpy.data.libraries[0].filepath))
     bpy.context.preferences.filepaths.use_relative_paths = False
     bpy.ops.file.make_paths_absolute()
 
@@ -416,13 +509,32 @@ def set_object_as_current(obj):
     """
     set current object as active and force its selection
     """
-    activeObject = bpy.context.view_layer.objects.active = obj
-    activeObject.select_set(state=True)
+    if bpy.context.view_layer.objects.active:
+        bpy.context.view_layer.objects.active.select_set(state=False)
+    if obj.name in bpy.context.view_layer.objects:
+        activeObject = bpy.context.view_layer.objects.active = obj
+        activeObject.select_set(state=True)
 
 
-def select(objects):
+def select(objects, replace=True):
+    object = None
+    if replace:
+        unselect_all()
     for object in objects:
-        object.select_set(state=True)
+        if object.name in bpy.context.view_layer.objects:
+            object.select_set(state=True)
+    if object:
+        set_object_as_current(object)
+
+
+def unselect_all():
+    bpy.context.view_layer.objects.active = None
+    for object in bpy.data.objects:
+        object.select_set(state=False)
+
+
+def selected_objects():
+    return [object for object in bpy.data.objects if object.select_get()]
 
 
 def reset_transforms():
@@ -468,7 +580,8 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True):
     bpy.ops.export_scene.fbx(filepath=destination_file,
                              global_scale=0.01,
                              use_selection=True,
-                             use_custom_props=True)
+                             use_custom_props=True,
+                             bake_anim=False)
 
 
 def list_controllers(collection_pattern='*', get_hierarchy=False):
@@ -497,6 +610,11 @@ def set_maya_name_attribute(meshes):
     from ..maya.utils import conform_object_name
     for mesh in meshes:
         maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
-        if "initial_name" not in mesh:
-            mesh["initial_name"] = maya_name
+        mesh["initial_name"] = maya_name
         mesh["maya_name"] = mesh["initial_name"]
+
+
+def remove_all_modifiers(meshes):
+    for mesh in meshes:
+        for modifier in list(mesh.modifiers):
+            mesh.modifiers.remove(modifier)

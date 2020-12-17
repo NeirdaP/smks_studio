@@ -218,7 +218,7 @@ class SendToProdTracker(SmksAction):
 class RenderProduct(FolderProduct):
     FAMILY = 'Rendered'
 
-    update_action = copy_child(FolderProduct.update_action).ui(hidden=True)
+    update_action = flow.Child(flow.Action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendToProdTracker)
 

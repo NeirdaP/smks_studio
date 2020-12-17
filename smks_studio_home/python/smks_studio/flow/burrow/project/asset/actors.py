@@ -86,7 +86,7 @@ class BlenderActor(BlenderProduct):
         self.switch_material_quality()
         self.configure_actor()
 
-        utils.save_scene(self.file.path())
+        utils.save_scene(self.file.working_path())
         if job.do_publish.get():
             try:
                 message = job.publish_message.get()
@@ -168,9 +168,8 @@ class MayaActor(MayaProduct):
         product = self._asset.get_task_of_type(SetupTask).default_product()
         if product:
             input = self._task.inputs.add_input_from_product(product)
-            self.main_source.set(input)
-        else:
-            self.main_source.set(None)
+            if not self.main_source.get():
+                self.main_source.set(input)
 
     def configure_scene(self, job, worker):
         pass
@@ -214,19 +213,22 @@ class MayaLayoutActor(MayaActor):
         unlock_assets_from_list(meshes)
         unlockChildrenOf("ALL", ["msh_specu"])
 
-        world_ctrl = cmds.ls("WORLD", l=True) + cmds.ls("c_WALK", l=True)
+        world_ctrl = cmds.ls("WORLD", l=True) + cmds.ls("*WALK", l=True)
         to_keep = set()
 
         if world_ctrl:
+            for ctrl in world_ctrl:
+                cmds.delete([child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
+                             if child not in world_ctrl and child not in meshes])
             parents = utils.get_shapes_transforms(meshes)
-            to_keep.update(cmds.parent(list(parents), world_ctrl[-1]))
+            to_keep.update(cmds.parent(list(parents), cmds.ls("c_WALK") or world_ctrl[-1]))
         to_keep.update(world_ctrl)
 
         for o in list(to_keep):
             to_keep.update(utils.get_relatives(o))
 
-        cmds.delete([root for root in cmds.ls("|All|*") if "WORLD" not in root.upper()])
         utils.delete_all_leaves(to_keep=to_keep)
+        utils.clean_unsed_transforms(to_keep=to_keep)
 
 
 class MayaAnimActor(MayaActor):
@@ -244,11 +246,37 @@ class MayaGPUActor(MayaActor):
         from .setup import SetupTask
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
         product = self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaAlembicBaked)
-        if product:
+        if product and not self.main_source.get():
             input = self._task.inputs.add_input_from_product(product)
             self.main_source.set(input)
-        else:
-            self.main_source.set(None)
+
+
+class MayaGeoActor(MayaActor):
+    FAMILY = 'ActorGEO'
+
+    @classmethod
+    def type_name(cls):
+        return "Maya GEO Actor"
+
+    def configure_scene(self, job, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import unlockChildrenOf, unlock_assets_from_list
+
+        meshes = utils.list_set_content(get_bksn_name(self._asset.name()))
+        unlock_assets_from_list(meshes)
+        unlockChildrenOf("ALL", ["msh_specu"])
+
+        to_keep = set()
+        for mesh in cmds.ls(meshes, transforms=True):
+            to_keep.update(cmds.parent(mesh, world=True))
+
+        for o in list(to_keep):
+            to_keep.update(utils.get_relatives(o))
+
+        utils.delete_all_leaves(to_keep=to_keep)
+        utils.clean_unsed_transforms(to_keep=to_keep)
 
 
 class MayaAssemblyActor(MayaActor):
@@ -283,14 +311,17 @@ class MayaAssemblyActor(MayaActor):
 
         for product in products:
             print(product, product.name())
-            if isinstance(product, MayaGPUActor):
+            if isinstance(product, MayaGeoActor):
                 cmds.assembly(assembly, edit=True, createRepresentation='Scene',
-                              repName='Layout', label='Layout',
-                              input=product.get_direct_read_path())
+                              repName=product.name(), input=product.get_direct_read_path())
+                cmds.assembly(assembly, edit=True, repLabel=product.name(),
+                              newRepLabel='Layout')
             elif isinstance(product, MayaAlembicBaked):
                 cmds.assembly(assembly, edit=True, createRepresentation='Cache',
-                              repName=product.name(), label=product.name(),
+                              repName=product.name(), repLabel="GPU",
                               input=product.get_direct_read_path())
+                cmds.assembly(assembly, edit=True, repLabel=product.name(),
+                              newRepLabel='GPU')
 
         utils.save_scene(self.file.path())
         if job.do_publish.get():
@@ -304,79 +335,27 @@ class MayaAssemblyActor(MayaActor):
             self.file.touch()
 
 
-class AssetInput(BaseInput):
-
-    ICON = "asset"
-
-    asset = flow.Connection(flow.Object)
-    version = flow.Param("VALID")
-
-    def path(self):
-        if not self.asset.get():
-            return ""
-        return self.asset.get().oid()
-
-    def _fill_ui(self, ui):
-        asset = self.asset.get()
-        if asset:
-            ui["icon"] = asset.ICON
-            asset._fill_ui(ui)
-
-
-class AddAssetAsInputConnectAction(flow.ConnectAction):
-
-    _inputs = flow.Parent()
-
-    def accept_label(self, objects, urls):
-        from . import Asset
-        files = []
-        for o in objects:
-            if isinstance(o, Asset):
-                files.append(o)
-        if files:
-            return "Add %i assets" % len(files)
-        return None
-
-    def run(self, objects, urls):
-        from . import Asset
-
-        for asset in objects:
-            if not isinstance(asset, Asset):
-                continue
-            self._inputs.add_input_from_asset(asset)
-        self._inputs.touch()
-
-
-class ActorInputs(Inputs):
-    _add_asset_as_input = flow.Child(AddAssetAsInputConnectAction)
-
-    def add_input_from_asset(self, asset):
-        for input in self.mapped_items():
-            if isinstance(input, AssetInput) and input.asset.get() == asset:
-                return input
-        input_name = asset.name()
-        input = self.add(input_name, AssetInput)
-        input.asset.set(asset)
-        return input
-
-
 class ActorsChoices(flow.values.MultiChoiceValue):
 
-    CHOICES = OrderedDict({
-        BlenderActorRenderUHI.type_name(): BlenderActorRenderUHI,
-        BlenderActorRenderHI.type_name(): BlenderActorRenderHI,
-        BlenderActorRenderMD.type_name(): BlenderActorRenderMD,
-        BlenderActorRenderLO.type_name(): BlenderActorRenderLO,
-        BlenderActorRenderProxy.type_name(): BlenderActorRenderProxy,
-        MayaAnimActor.type_name(): MayaAnimActor,
-        MayaLayoutActor.type_name(): MayaLayoutActor,
-        MayaAssemblyActor.type_name(): MayaAssemblyActor,
-        MayaGPUActor.type_name(): MayaGPUActor,
-    })
+    CHOICES = OrderedDict([
+        (BlenderActorRenderUHI.type_name(), BlenderActorRenderUHI),
+        (BlenderActorRenderHI.type_name(), BlenderActorRenderHI),
+        (BlenderActorRenderMD.type_name(), BlenderActorRenderMD),
+        (BlenderActorRenderLO.type_name(), BlenderActorRenderLO),
+        (BlenderActorRenderProxy.type_name(), BlenderActorRenderProxy),
+        (MayaAnimActor.type_name(), MayaAnimActor),
+        (MayaLayoutActor.type_name(), MayaLayoutActor),
+        (MayaGPUActor.type_name(), MayaGPUActor),
+        (MayaGeoActor.type_name(), MayaGeoActor),
+        (MayaAssemblyActor.type_name(), MayaAssemblyActor),
+    ])
 
     @classmethod
     def default(cls):
-        return cls.CHOICES.keys()
+        return list(cls.CHOICES.keys())
+
+    def choices(self):
+        return list(self.CHOICES.keys())
 
     def get_actors_type(self):
         return [self.CHOICES[key] for key in self.get()]
@@ -385,49 +364,68 @@ class ActorsChoices(flow.values.MultiChoiceValue):
 class AddActorsAction(SmksAction):
     ICON = "actor"
 
-    _products = flow.Parent()
+    _task = flow.Parent()
 
     actors = flow.Param(ActorsChoices.default(), ActorsChoices)
 
     DEFAULT_MESSAGE = "Add Actors:"
     OK = "Add"
 
+    def __init__(self, parent, name):
+        super(AddActorsAction, self).__init__(parent, name)
+        self._thread = None
+
+    def process(self, actors):
+        import time
+        for actor in actors:
+            time.sleep(1)
+            if not self._thread:
+                break
+            actor.generate(do_publish=True, do_validate=True).wait()
+
     def run(self, button):
+        import threading
         if button is self.CANCEL:
             return
+        actors = []
         for type in self.actors.get_actors_type():
-            if not self._products.get_product_of_type(type):
-                self._products.add("", type)
-        self._products.touch()
+            actor = self._task.outputs.get_product_of_type(type)
+            if not actor:
+                actor = self._task.outputs.add("", type)
+            actors.append(actor)
+        self._thread = threading.Thread(target=self.process, args=[actors])
+        self._thread.start()
+        self._task.outputs.touch()
 
 
 class ExistingActorsChoices(flow.values.MultiChoiceValue):
 
-    _products = flow.Parent(2)
+    STRICT_CHOICES = False
+    _task = flow.Parent(2)
 
     def __init__(self, parent, name):
         super(ExistingActorsChoices, self).__init__(parent, name)
 
     def choices(self):
-        choices = self._products.mapped_names()
+        choices = self._task.outputs.mapped_names()
         self.set_default_value(choices)
-        if not self.get():
+        if choices and not self.get():
             self.set(choices)
         return choices
 
     def get_actors(self):
-        return [self._products.get_mapped(name) for name in self.get()]
+        return [self._task.outputs.get_mapped(name) for name in self.get()]
 
 
 class BuildActorsAction(SmksAction):
     ICON = "actor"
 
-    _products = flow.Parent()
+    _task = flow.Parent()
 
     actors = flow.Param([], ExistingActorsChoices)
 
-    DEFAULT_MESSAGE = "Add Actors:"
-    OK = "Add"
+    DEFAULT_MESSAGE = "Build Actors:"
+    OK = "Build"
 
     def __init__(self, parent, name):
         super(BuildActorsAction, self).__init__(parent, name)
@@ -454,17 +452,18 @@ class BuildActorsAction(SmksAction):
 
 
 class ActorOutputs(Products):
-    add_actors = flow.Child(AddActorsAction)
-    build_actors = flow.Child(BuildActorsAction)
+    pass
 
 
 class ActorizationTask(AssetProductTask):
     TYPENAME = 'Actorize'
     ICON = "actor"
 
-    inputs = copy_child(AssetProductTask.inputs, ActorInputs).ui(expanded=True)
     works = copy_child(AssetProductTask.works).ui(expanded=False, hidden=True)
     outputs = copy_child(AssetProductTask.outputs, ActorOutputs).ui(expanded=True)
+
+    add_actors = flow.Child(AddActorsAction)
+    build_actors = flow.Child(BuildActorsAction)
 
     def available_work_types(self):
         return []

@@ -133,9 +133,6 @@ class Task(_Task):
         else:
             super(Task, self).compute_child_value(child_value)
 
-    def env_namespace(self):
-        return 'Default'
-
     def summary(self):
         return self.status.get()
 

@@ -348,6 +348,17 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
                     import traceback
                     traceback.print_exc()
 
+    def _destroy(self):
+        for rel in self._mng.relations():
+            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+                continue
+            logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
+            child = getattr(self, rel.name)
+            if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
+                child._destroy()
+            elif isinstance(child, flow.values.Value):
+                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+
     def unit_test(self):
         """
         Should be implemented in subclasses to check the efficiency of the object
@@ -433,6 +444,17 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
 
         return True
 
+    def _destroy(self):
+        for rel in self._mng.relations():
+            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+                continue
+            logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
+            child = getattr(self, rel.name)
+            if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
+                child._destroy()
+            elif isinstance(child, flow.values.Value):
+                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+
     def needs_dialog(self):
         return bool(self.DEFAULT_MESSAGE)
 
@@ -495,6 +517,43 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
     def unit_test(self):
         raise NotImplementedError()
+
+    def _destroy(self):
+        self.clear()
+        for rel in self._mng.relations():
+            if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
+                continue
+            logging.getLogger("kabaret.smks_studio").debug("DEL %s" % rel.name)
+            child = getattr(self, rel.name)
+            if isinstance(child, SmksObject) or isinstance(child, SmksAction) or isinstance(child, SmksMap):
+                child._destroy()
+            elif isinstance(child, flow.values.Value):
+                child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
+
+    def remove(self, name):
+        object = self.get_mapped(name)
+        try:
+            object._destroy()
+        except AttributeError:
+            pass
+        super(SmksMap, self).remove(name)
+
+    def clear(self):
+        '''
+        Remove all Objects from the Map.
+        '''
+        items = self.mapped_items()
+
+        self._mapped_names.revert_to_default()
+        self._mapped_types.set({})
+
+        for item in items:
+            if isinstance(item, SmksObject) or isinstance(item, SmksAction) or isinstance(item, SmksMap):
+                item._destroy()
+            try:
+                self._mng.destroy_child(item.name())
+            except flow.MissingChildError:
+                pass
 
     def rows(self, filter=''):
         page_num = self.current_page_num()

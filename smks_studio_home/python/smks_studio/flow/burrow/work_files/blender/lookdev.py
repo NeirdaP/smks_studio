@@ -244,12 +244,19 @@ class SubmitBlenderRenderMirror(ActionMirror):
         try:
             import bpy
             from smks_studio.flow.common.dcc_scripts.blender import utils
+            if bpy.app.background is None:
+                raise ImportError("Cannot import bpy")
         except ImportError:  # not blender
             pass
         else:
             utils.save_scene()
+        vs_system = self.root().project().versioning_system()
+        if self.publish_n_validate.get():
+            if self._work.file.can_publish()[0]:
+                self._work.file.do_publish("Publish before submitting muster", True)
+            elif not vs_system.is_validated(self._work.file):
+                self._work.file.validate_last_version.run('')
 
-        self._work.file.do_publish("Publish before submitting muster", True)
         return super(SubmitBlenderRenderMirror, self).run(button)
 
 
@@ -289,6 +296,7 @@ class OpenSubstanceAction(flow.Action):
         asset = self._work._asset
 
         fbx = self._task.get_product_of_type(BlenderFBXforSubstance, create=True)
+        fbx.basename.set(asset.name())
 
         surfacing = asset.get_task_of_type(SurfacingTask, create=True)
         work = surfacing.default_work()
@@ -296,13 +304,18 @@ class OpenSubstanceAction(flow.Action):
         print(work.file.path())
         logging.getLogger("kabaret.smks_studio").info(work.file.path())
 
+        init_substance = None
         if not os.path.isfile(work.file.path()):
-            work.initialize().wait(timeout=5)
+            init_substance = work.initialize(do_publish=True, do_validate=True)
 
         fbx_path = fbx.file.get_direct_write_path()
         utils.select(utils.list_meshes("*%s*:MODEL*" % asset.name()))
-        bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True)
+        bpy.ops.export_scene.fbx(filepath=fbx_path, use_selection=True, bake_anim=False)
+        fbx.file.do_publish("Export from Blender", True)
         clipboard.copy(fbx.file.path())
+
+        if init_substance:
+            init_substance.wait(timeout=8)
 
         work.edit.run(work.edit.OK)
 
@@ -351,11 +364,15 @@ class BlenderLookdevWork(BlenderWork):
         return self._context
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        import logging
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from ...products.maya.attributes_json import AttributesJsonProduct
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
         from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
+        from smks_studio.flow.burrow.project.asset.asset_task import AssetActorInput
+        from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
+
+        # TODO: should be in project.asset.looked
 
         input_path = input.file_path()
 
@@ -369,16 +386,32 @@ class BlenderLookdevWork(BlenderWork):
         except AttributeError as e:
             namespace = input.name()
 
-        if isinstance(input, ProductRefInput):
+        handled = False
+
+        if isinstance(input, AssetActorInput):
+            if ext == ".blend":
+                try:
+                    blender_utils.reference_external_scene(input_path, id=namespace,
+                                                           library_override=input.overridable.get(),
+                                                           messager=worker.message)
+                    handled = True
+                except Exception as e:
+                    logging.getLogger("kabaret.smks_studio.lookdev").info(
+                        "Error when importing %s: %s" % (input_path, str(e))
+                    )
+
+        elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 import_attributes_in_blender.execute_in_blender(input_path)
-        if ext == '.abc':
-            if not is_update:
-                objects = blender_utils.import_alembic(input_path)
-                createLookdev.rename_root(asset_type, asset_name)
-                createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
-        else:
-            return super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
+                handled = True
+        if not handled:
+            if ext == ".abc":
+                if not is_update:
+                    objects = blender_utils.import_alembic(input_path)
+                    createLookdev.rename_root(asset_type, asset_name)
+                    createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
+            else:
+                super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
         import bpy

@@ -67,10 +67,10 @@ class CastingItem(SmksObject):
 
     _casting = flow.Parent()
 
-    asset = flow.Connection(flow.Object).ui(editable=False)
+    casted = flow.Connection(flow.Object).ui(editable=False)
     enabled = flow.BoolParam(True).ui(hidden=True)
 
-    cast_id = flow.Param(0).ui(editable=False, hidden=True)
+    cast_id = flow.Param(1).ui(editable=False, hidden=True)
     namespace = flow.Param('').ui(editable=False)
     comment = flow.Param('').ui(hidden=True)
 
@@ -80,9 +80,12 @@ class CastingItem(SmksObject):
     _is_static_override = flow.Param(None)
     _use_shading_scene_override = flow.Param(None)
 
+    def __init__(self, parent, name):
+        super(CastingItem, self).__init__(parent, name)
+        self.asset = self.casted  # compatibility
+
     def get_namespace(self, suffix=''):
         return self.namespace.get() + suffix
-
 
 
 class AddAssetToCasting(flow.ConnectAction):
@@ -96,7 +99,7 @@ class AddAssetToCasting(flow.ConnectAction):
         if not dropable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
-        return 'Add %s to %s' % (', '.join(labels), self._casting.shot.name())
+        return 'Add %s to %s' % (', '.join(labels), self._casting._mng.parent.name())
 
     def run(self, objects, urls):
         from ..asset import Asset
@@ -137,7 +140,7 @@ class AddMissingAssetToCasting(flow.ConnectAction):
         if not dropable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
-        return 'Add missing (%s) to %s' % (', '.join(labels), self._casting.shot.name())
+        return 'Add missing (%s) to %s' % (', '.join(labels), self._casting._mng.parent.name())
 
     def run(self, objects, urls):
         from ..asset import Asset
@@ -168,7 +171,7 @@ class RemoveAssetFromCasting(flow.ConnectAction):
         if not removable_objects:
             return None
         labels = [o.name().rsplit('_', 1)[0] for o in removable_objects]
-        return 'Remove %s from %s' % (', '.join(labels), self._casting.shot.name())
+        return 'Remove %s from %s' % (', '.join(labels), self._casting._mng.parent.name())
 
     def run(self, objects, urls):
         from ..asset import Asset
@@ -256,7 +259,7 @@ class Casting(SmksMap):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/casting"
     ICON = 'casting'
 
-    shot = flow.Parent()
+    _group = flow.Parent()
 
     _add_asset = flow.Child(AddAssetToCasting)
     _remove_asset = flow.Child(RemoveAssetFromCasting)
@@ -282,16 +285,34 @@ class Casting(SmksMap):
             self.remove(name)
         self.touch()
 
+    def columns(self):
+        return ["Namespace"]
+
     def _fill_row_cells(self, row, item):
-        asset = item.asset.get()
         row.update(dict(
-            Name=asset.name(),
+            Namespace=item.namespace.get(),
         ))
 
     def _fill_row_style(self, style, item, row):
         if not item.enabled.get():
             style['foreground-color'] = (80, 80, 80)
             style['Bank_foreground-color'] = (80, 80, 80)
+
+    def get_next_id(self, asset_name):
+        names = self.mapped_names()
+        max_index = 0
+        for name in names:
+            item = self.get_mapped(name)
+            if not item.asset.get() or item.asset.get().name() != asset_name:
+                continue
+            index = 0
+            if item.cast_id.get():
+                index = item.cast_id.get()
+            elif name.startswith(asset_name + '_id'):
+                name, index = name.split('_id')
+                index = int(index)
+            max_index = max(max_index, index)
+        return max_index + 1
 
     def add(self, asset_name, cast_id=None):
         if cast_id is None:
@@ -353,16 +374,6 @@ class Casting(SmksMap):
 
     def make_namespace(self, asset_name, cast_id):
         return '%s_id%s' % (asset_name, cast_id)
-
-    def get_next_id(self, asset_name):
-        names = self.mapped_names()
-        max_index = -1
-        for name in names:
-            if name.startswith(asset_name + '_id'):
-                name, index = name.split('_id')
-                index = int(index)
-                max_index = max(max_index, index)
-        return max_index + 1
 
     def has_asset(self, asset):
         for name in self.mapped_names():

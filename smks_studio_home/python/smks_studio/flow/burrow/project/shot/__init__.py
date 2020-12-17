@@ -15,6 +15,9 @@ from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import Tasks
 
+from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.file.file import FolderMixin
+
 
 class Montage(SmksObject):
     _shot = flow.Parent()
@@ -100,6 +103,14 @@ class ShotTasks(Tasks):
         return result
 
 
+class ExtraResources(Browser):
+
+    _shot = flow.Parent()
+
+    def get_root_path(self):
+        return os.path.join(self._shot.path(), self.name().title())
+
+
 class Shot(TasksGroupTask):
 
     SHOT_TYPE = 'Shot'
@@ -109,6 +120,7 @@ class Shot(TasksGroupTask):
 
     _shots = flow.Parent()
 
+    act = flow.Param("").ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
 
@@ -116,14 +128,20 @@ class Shot(TasksGroupTask):
     montage = flow.Child(Montage)
     casting = flow.Child(Casting)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
-
-    def __init__(self, parent, name):
-        super(Shot, self).__init__(parent, name)
+    extra_resources = flow.Child(ExtraResources)
+    
+    def update_from_prod_tracker(self):
+        super(Shot, self).update_from_prod_tracker()
 
     def path_dirname(self):
         return os.path.join(super(Shot, self).path_dirname(), self.FOLDER)
 
+    def is_sequence(self):
+        return not bool(self.shot.get())
+
     def title(self):
+        if self.is_sequence():
+            return "%s - %s" % (self.act.get(), self.sequence.get())
         return "%s - %s" % (self.sequence.get(), self.shot.get())
 
     def available_task_types(self):
@@ -246,7 +264,6 @@ class SyncWithProdTracker(SmksAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker_shots = prod_tracker.get_shots()
-        burrow_shots = self._shots.mapped_items()
 
         self.running.set(True)
 
@@ -323,30 +340,37 @@ class ImportTimelineFile(SmksAction):
     OK = "Import"
 
     def run(self, button):
-        import opentimelineio as otio
-        tl = otio.adapters.read_from_file(self.timeline_file.get())
+        if button is self.CANCEL:
+            return
 
-        prod_tracker = None
-        if self.update_prod_tracker.get():
-            prod_tracker = self.root().project().production_tracker_client()
+        self._shots.import_timeline_file(self.timeline_file.get(), self.update_prod_tracker.get())
 
-        for track in tl.video_tracks():
-            for item in track:
-                if isinstance(item, otio.schema.Clip):
-                    name = item.name.rsplit('.', 1)[0]
-                    seq, shot = name.rsplit('_', 1)
-                    try:
-                        shot = self._shots.get_mapped(name)
-                    except flow.MappedNameError:
-                        pass
-                    else:
-                        range = tl.range_of_child(item)
-                        shot.montage.first.set(range.start_time.value)
-                        shot.montage.last.set(range.end_time_inclusive().value)
-                    if prod_tracker:
-                        prod_tracker.update_shot_range(shot._prod_tracker_id.get(), *shot.montage.get_range())
-                        shot.touch()
-            self._shots.touch()
+
+class IngestAction(SmksAction):
+    _shots = flow.Parent()
+    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\__TEST__UBI__")\
+        .ui(editor="path", mode="d")
+
+    DEFAULT_MESSAGE = "Update Shots from receptions"
+    OK = 'Ingest'
+
+    def __init__(self, parent, name):
+        super(IngestAction, self).__init__(parent, name)
+        self._ingest_process = None
+
+    def get_buttons(self):
+        if self._ingest_process and self._ingest_process.is_alive():
+            self.set_warning_message("An ingest process is already being processed !")
+            return [self.CANCEL]
+        return super(IngestAction, self).get_buttons()
+
+    def run(self, button):
+        import threading
+        if button is self.CANCEL:
+            return
+        folder = self.source_folder.get()
+        self._ingest_process = threading.Thread(target=self._shots.ingest, args=[folder, False])
+        self._ingest_process.start()
 
 
 class Shots(Tasks):
@@ -356,7 +380,8 @@ class Shots(Tasks):
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
     sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
-    import_timeline = flow.Child(ImportTimelineFile)
+    import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
+    ingest_folder = flow.Child(IngestAction)
 
     @classmethod
     def mapped_type(cls):
@@ -384,8 +409,250 @@ class Shots(Tasks):
         ui['expanded'] = any(dpt in current_user['departments'] for dpt in shot_departments)
 
     def columns(self):
-        return ['Title', 'Montage', 'Status', 'Date']
+        return ['Title', 'Montage', 'Status']
 
     def _fill_row_cells(self, row, shot):
         super(Shots, self)._fill_row_cells(row, shot)
         row["Montage"] = "%s -> %s" % (shot.montage.first.get(), shot.montage.last.get())
+
+    def get_shot_from_filename(self, shots, file_name):
+        """
+        :rtype: Shot
+        """
+        shot_name = file_name.rsplit(".", 1)[0].split("_", 4)
+        if len(shot_name) < 3:
+            raise RuntimeError("Not a valid name")
+        shot_name = "_".join(shot_name[:3])
+        if shot_name not in shots:
+            try:
+                shots[shot_name] = self.get_mapped(shot_name)
+            except flow.MappedNameError:
+                shots[shot_name] = None
+        return shots[shot_name]
+
+    def get_sequence_from_filename(self, sequences, file_name):
+        seq_name = file_name.rsplit(".", 1)[0].split("_", 3)
+        seq_name = ("_".join(seq_name[:2]))
+        if seq_name not in sequences:
+            try:
+                sequence = self.get_mapped(seq_name.upper())
+            except flow.MappedNameError:
+                sequence = None
+            try:
+                shots = [shot for shot in self.mapped_names() if shot.startswith(seq_name) and shot != seq_name]
+            except flow.MappedNameError:
+                sequences[seq_name] = (sequence, [])
+            else:
+                sequences[seq_name] = (sequence, [self.get_mapped(shot) for shot in shots])
+
+        return sequences[seq_name]
+
+    def ingest_preview(self, shot, preview_file, range):
+        import tempfile
+        from smks_studio.flow.common.file.video import ConvertVideo
+        try:
+            references = shot.get_task("Reference S")
+        except flow.MappedNameError:
+            references = shot.add_task("Reference S", ProductTask)
+
+        try:
+            references.references
+        except AttributeError:
+            logging.getLogger("kabaret.smks_studio.ingest").debug("Cannot update %s" % references.oid())
+            return
+
+        references.update_from_prod_tracker()
+
+        if references.status.get() != "TODO":
+            return
+
+        file_basename = os.path.basename(preview_file)
+        shot_preview = tempfile.NamedTemporaryFile(suffix=file_basename, delete=False).name
+        ConvertVideo.convert(preview_file, shot_preview, "mp4",
+                             frame_rate=self.settings.image.frame_rate.get(),
+                             range=range)
+
+        shot_preview2 = tempfile.NamedTemporaryFile(suffix=file_basename, delete=False).name
+        ConvertVideo.convert(shot_preview, shot_preview2, "mp4",
+                             frame_rate=self.settings.image.frame_rate.get(),
+                             crop_height="ih-240")
+
+        references.references.add_references_from_file([shot_preview], True,
+                                                       True, status="Supervisor review")
+        references.references.add_references_from_file([shot_preview2], True,
+                                                       True, status="Supervisor review")
+
+    def ingest(self, source_folder='', wait_jobs=False):
+        seq_folders = []
+        for root, folders, files in os.walk(source_folder):
+            if 'Act' in root and 'Seq' in root:
+                seq_folders.append(root)
+
+        shots = dict()
+        sequences = dict()
+        sequence_ingested = dict()
+        prod_tracker = self.root().project().production_tracker_client()
+
+        for seq_folder in seq_folders:
+            edit_folder = os.path.join(seq_folder, "Edit")
+            timeline_file = None
+            if os.path.isdir(edit_folder):
+                for file in os.listdir(edit_folder):
+                    if file.endswith(".xml"):
+                        timeline_file = os.path.join(edit_folder, file)
+                        break
+                if timeline_file:
+                    self.import_timeline_file(timeline_file, True)
+            for root, folders, files in os.walk(source_folder):
+                sequence = None
+                handled = dict()
+                for file in files:
+                    handled[file] = []
+                    if file.endswith(".mp4") and "edit" in root.lower():
+                        sequence = self.get_sequence_from_filename(sequences, file)
+                        preview_file = os.path.join(root, file)
+                        try:
+                            shot = self.get_shot_from_filename(shots, file)
+                        except RuntimeError:
+                            if sequence[0]:
+                                self.ingest_preview(sequence[0], preview_file, range=None)
+                                handled[file].append("Update Kitsu: %s" % sequence[0].name())
+
+                                for shot in sequence[1]:
+                                    self.ingest_preview(shot, preview_file, range=(shot.montage.first.get(), shot.montage.last.get()))
+                                    handled[file].append("Update Kitsu: %s" % shot.name())
+                    elif file.endswith(".xml"):
+                        sequence = self.get_sequence_from_filename(sequences, file)[0]
+                        if sequence:
+                            try:
+                                references = sequence.get_task("Reference S")
+                            except flow.MappedNameError:
+                                references = sequence.add_task("Reference S", ProductTask)
+                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage")
+                            if file not in handled:
+                                handled[file] = [input.path()]
+                    elif file.endswith(".waw"):
+                        shot = self.get_shot_from_filename(shots, file)
+                        if shot:
+                            path = shot.extra_resources.copy_file_here(os.path.join(root, file), "SOUNDS")
+                            if file not in handled:
+                                handled[file] = [path]
+                    elif file.endswith(".blend"):
+                        if "PVZ" in file:
+                            sequence = self.get_sequence_from_filename(sequences, file)[0]
+                            if sequence:
+                                try:
+                                    references = sequence.get_task("Layout")
+                                except flow.MappedNameError:
+                                    references = sequence.add_task("Layout", ProductTask)
+                                input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Previz")
+                                handled[file] = [input]
+                if sequence and sequence[0]:
+                    if sequence[0].name() not in sequence_ingested:
+                        sequence_ingested[sequence[0].name()] = []
+                    sequence_ingested[sequence[0].name()].append(handled)
+
+            for sequence, handled_list in sequence_ingested.items():
+                messages = []
+
+                sequence = self.get_mapped(sequence)
+                sequence_id = sequence.prod_tracker_id.get()
+
+                if not sequence_id:
+                    continue
+
+                for handled in handled_list:
+                    for ubi_file, result in handled:
+                        if result:
+                            handled_files = "\n\t * " + "\n\t * ".join((os.path.basename(v) for v in result))
+                            try:
+                                rel_path = os.path.relpath(ubi_file, source_folder)
+                            except ValueError:
+                                rel_path = os.path.basename(source_folder)
+                            messages.append(" * %s -> %s" % (rel_path, handled_files))
+                        else:
+                            messages.append(" * <span style=\"color:orange\">%s</span>" % os.path.relpath(ubi_file, source_folder))
+
+                # errors = []
+                # attachments = []
+                # for info in handled_list:
+                #     if '#ef5566' in info:
+                #         errors.append(info)
+                # if errors:
+                #     error_file = os.path.join(tempfile.gettempdir(), "%s_errors.md" % self._asset.name())
+                #     with open(error_file, 'w') as fp:
+                #         fp.write('\n'.join(errors))
+                #
+                #     attachments.append(error_file)
+
+                prod_tracker.post_task_comment(
+                    sequence_id,
+                    "Ingest processed with folder %s into %s\n\nfile handled:\n\n%s" % (
+                        source_folder,
+                        sequence.path(),
+                        '\n'.join(messages)
+                    ),
+                    "Supervisor review",
+                )
+
+    def import_timeline_file(self, file, update_prod_tracker=False):
+        import opentimelineio as otio
+
+        tl = otio.adapters.read_from_file(file)
+
+        prod_tracker = None
+        if update_prod_tracker:
+            prod_tracker = self.root().project().production_tracker_client()
+
+        if "_seq" in tl.name.lower():
+            act, seq_name = tl.name.upper().split('_')[:2]
+            name = '%s_%s' % (act, seq_name)
+            try:
+                seq = self.get_mapped(name)
+            except flow.MappedNameError:
+                seq = self.add(name)
+
+            seq.act.set(act)
+            seq.sequence.set(seq_name)
+
+            if update_prod_tracker:
+                seq_id = prod_tracker.add_shot(act, seq_name, tasks=["Shot Status", "Ingest S", "Reference S"])
+                seq._prod_tracker_id.set(seq_id)
+                seq.update_from_prod_tracker()
+
+        for track in tl.video_tracks():
+            for item in track:
+                if isinstance(item, otio.schema.Clip):
+                    name = item.name.rsplit('.', 1)[0]
+                    names = name.split('_')
+                    act_name, seq_name = names[0], names[1]
+                    shot_name = ''
+
+                    if len(names) >= 3:
+                        seq_name = '%s_%s' % (act_name, seq_name)
+                        shot_name = '_'.join(names[2:])
+
+                    try:
+                        shot = self.get_mapped(name)
+                    except flow.MappedNameError:
+                        shot = self.add(name)
+
+                    shot.act.set(act_name)
+                    shot.sequence.set(seq_name)
+                    shot.shot.set(shot_name)
+
+                    range = tl.range_of_child(item)
+                    range = (range.start_time.value, range.end_time_inclusive().value)
+                    shot.montage.first.set(range[0])
+                    shot.montage.last.set(range[1])
+                    if prod_tracker:
+                        if not shot_name:
+                            shot_name = seq_name
+                            seq_name = act_name
+                        if not shot._prod_tracker_id.get():
+                            shot._prod_tracker_id.set(prod_tracker.add_shot(seq_name, shot_name, seq_in=range[0], seq_out=range[1]))
+                        else:
+                            prod_tracker.update_shot_metada(shot._prod_tracker_id.get(), seq_in=range[0], seq_out=range[1])
+                        shot.update_from_prod_tracker()
+                        shot.touch()
+            self.touch()

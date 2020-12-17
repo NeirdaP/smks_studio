@@ -5,7 +5,7 @@ from six import string_types as basestring
 from kabaret import flow
 
 from smks_kabaret.flow import VirtualChild
-from smks_kabaret.flow import SmksAction, SmksConnection
+from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap
 
 
 from smks_studio.utils.flow_utils import ActionMirror
@@ -289,7 +289,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         session = self.root().session()
         to_remove = []
         for oid in refs:
-            print("ON VALIDATE UPDATE REF", oid)
+            print("PRODUCT: ON VALIDATE UPDATE REF", oid)
             try:
                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
             except:
@@ -320,6 +320,12 @@ class OpenProductAction(ActionMirror):
 class Product(BaseProduct):
 
     open = flow.Child(OpenProductAction)
+
+    def __init__(self, parent, name):
+        super(Product, self).__init__(parent, name)
+        work = self._task.default_work()
+        if work:
+            self.main_source.set(self._task.default_work())
 
     def _injection_provider(self, slot_name, default_type):
         if default_type == Versionable:
@@ -391,7 +397,7 @@ class AddProductAction(SmksAction):
         self._task.touch()
 
 
-class Products(flow.Map, FolderMixin):
+class Products(SmksMap, FolderMixin):
 
     ICON = "output"
 
@@ -446,8 +452,6 @@ class Products(flow.Map, FolderMixin):
         return ['Name', 'Type', 'Summary']
 
     def _fill_row_cells(self, row, item):
-        from smks_studio.utils.python.string import titlelized
-
         try:
             row['Name'] = os.path.relpath(item.file.path(), self.path())
         except:

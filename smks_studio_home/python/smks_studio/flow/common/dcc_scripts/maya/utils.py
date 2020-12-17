@@ -51,11 +51,36 @@ def tempory_context():
             pass
 
 
+def remove_transforms(objects):
+    for object in objects:
+        for attr in TRANSFORM_ATTRS:
+            if not cmds.attributeQuery(attr, node=object, exists=True):
+                continue
+            cmds.setAttr("%s.%s" % (object, attr), lock=False)
+            try:
+                if attr.startswith('s'):
+                    cmds.setAttr("%s.%s" % (object, attr), 1)
+                else:
+                    cmds.setAttr("%s.%s" % (object, attr), 0)
+            except RuntimeError:
+                pass
+
+
 def unlock_transforms(object):
     for attr in TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
             continue
         cmds.setAttr("%s.%s" % (object, attr), lock=False)
+
+
+def clean_transforms(objects):
+    for object in objects:
+        unlock_transforms(object)
+        cmds.makeIdentity(
+            object, apply=True,
+            translate=True, rotate=True, scale=True,
+            normal=True, preserveNormals=True
+        )
 
 
 def ls(filter):
@@ -328,6 +353,10 @@ def get_shape_parent(shape):
 
 
 def get_shapes_transforms(shapes):
+    """
+    Get transforms of shapes, if there is common parents, refactor it and take
+    the uppermost parent
+    """
     parents = set()
     for shape in shapes:
         parent = cmds.listRelatives(shape, parent=True, fullPath=True)
@@ -374,26 +403,39 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
                 print(e)
         deleted = to_delete
         if clean_transforms:
-            for parent in parents:
-                clean_unsed_transforms(parent, to_keep)
+            clean_unsed_transforms(parents, to_keep)
 
 
-
-def clean_unsed_transforms(dag_object, to_keep=None):
-    parent = dag_object
-    if not to_keep:
+def clean_unsed_transforms(transforms=None, to_keep=None):
+    if not transforms:
+        transforms = cmds.ls(leaf=True, transforms=True, l=True)
+        transforms = cmds.listRelatives(transforms, p=True, fullPath=True) or []
+    if to_keep is None:
         to_keep = []
-    while parent:
-        if parent in to_keep:
-            break
-        try:
-            if cmds.listRelatives(parent, allDescendents=True):
+    for tranform in transforms:
+        parent = tranform
+        while parent:
+            if parent in to_keep:
                 break
-        except ValueError:
-            break
-        to_delete = parent
-        parent = get_shape_parent(parent)
-        cmds.delete(to_delete)
+            try:
+                descendents = cmds.listRelatives(parent, children=True) or []
+                if descendents:
+                    types = set(cmds.objectType(descendent) for descendent in descendents)
+                    if types.intersection(["nurbsCurve", "joint"]) and \
+                            not cmds.listConnections(descendents, d=True, s=False):
+                        sources = cmds.listConnections(descendents, d=False, s=True)
+                        cmds.delete(descendents)
+                        clean_unsed_transforms(sources, to_keep=to_keep)
+                    else:
+                        break
+            except ValueError:
+                break
+            to_delete = parent
+            try:
+                parent = get_shape_parent(parent)
+            except ValueError:
+                break
+            cmds.delete(to_delete)
 
 
 def get_smks_attribute(object, max_level=3):
@@ -786,7 +828,7 @@ def conform_objects_names(messager=None):
         try:
             dst_name = cmds.getAttr(obj + '.initial_name')
         except:
-            dst_name = conform_object_name(obj)
+            messager("WARN: Cannot find initial name")
         print(obj, dst_name)
         if dst_name != obj:
             try:
@@ -794,9 +836,6 @@ def conform_objects_names(messager=None):
                 obj = cmds.rename(obj, dst_name)
             except RuntimeError as e:
                 messager("Cannot rename %s: %s" % (obj, e))
-            else:
-                set_string_attribute(obj, "initial_name", obj)
-                set_string_attribute(obj, "maya_name", obj)
 
 
 def get_relatives(o):

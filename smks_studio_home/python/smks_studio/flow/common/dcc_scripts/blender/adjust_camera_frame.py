@@ -150,7 +150,7 @@ def scale_cam_circle(camCircle, scaleValue):
     :type scaleValue: float
     """
     obj = get_object_from_name(camCircle.name)
-    obj.select_set(True)
+    utils.set_object_as_current(obj)
     obj.scale[0] = scaleValue
     obj.scale[1] = scaleValue
     obj.scale[2] = scaleValue

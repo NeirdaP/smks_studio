@@ -174,13 +174,6 @@ class Tasks(SmksMap, FolderMixin):
         return columns
 
     def _fill_row_cells(self, row, task):
-        from time import strftime, gmtime, time
-
-        planning = task.planning
-        date = 'Undefined'
-        start, end = planning.start_date.get(), planning.end_date.get()
-        if start + end > 0:
-            date = "%s --> %s" % (strftime("%d-%m-%y", gmtime(start)), strftime("%d-%m-%y", gmtime(end)))
         row.update(dict(
             Title=task.title(),
             Type=task.TYPENAME,
@@ -228,12 +221,21 @@ class TasksGroupTask(Task):
         return self.tasks
 
     def get_task(self, task_name):
+        """
+        :rtype: Task
+        """
         return self.tasks.get_mapped(task_name)
 
     def get_task_of_type(self, type, create=False):
+        """
+        :rtype: Task
+        """
         return self.tasks.get_task_of_type(type, create=create)
 
     def add_task(self, task_name, task_type=None):
+        """
+        :rtype: Task
+        """
         return self.tasks.add(task_name, task_type)
 
     def available_task_types(self):
@@ -251,6 +253,27 @@ class TasksGroupTask(Task):
         return _max
 
     def update_from_prod_tracker(self):
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+        from .product_task import ProductTask
+
         super(TasksGroupTask, self).update_from_prod_tracker()
-        for task in self.tasks.mapped_items():
-            task.update_from_prod_tracker()
+        task_id = self._prod_tracker_id.get()
+        if not task_id:
+            return
+
+        prod_tracker = self.root().project().production_tracker_client()
+        try:
+            tasks = prod_tracker.get_shot_tasks(task_id)
+        except InvalidIDError:
+            tasks = prod_tracker.get_asset_tasks(task_id)
+
+        for task in tasks:
+            task_name = task['type']['name']
+            if not self.tasks.has_mapped_name(task_name):
+                task_object = self.tasks.add(task_name, ProductTask)
+            else:
+                task_object = self.tasks.get_mapped(task_name)
+            task_object._prod_tracker_id.set(task['id'])
+            self.tasks.set_mapped_score(task_name, task['type']['priority'])
+
+            task_object.update_from_prod_tracker()
