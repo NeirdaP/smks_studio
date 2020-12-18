@@ -1,8 +1,9 @@
-'''Je n'ai pas finalisé la gestion des errors je le ferais ce week end si g la forme sinon lundi matin ----> Mon fichier de travail/test est nommé : CH_Character_Tech-Setup.ma '''
-
 import maya.cmds as cmds
 
 '''------------------------- Function Downcase the first character of the string -------------------------'''
+
+NODE_SUPA = '*C_rigAddShape*'
+NODE_UBI = '*C_rigAdd*'
 
 
 def first_lower(s):
@@ -29,24 +30,30 @@ def append_value(dict_obj, key, value):
 
 def fix_rig_add():
     '''------------------------------------------- GET DATA SUPA-----------------------------------------------'''
-    NODE_SUPA = '*|root_rigAdd|c_rigAdd'
-    cmds.select(NODE_SUPA, replace=True)
+    c_rig_add_supa = cmds.ls(NODE_SUPA)
+    c_rig_add_ubi = cmds.ls(NODE_UBI)
+
+    if not c_rig_add_supa or not c_rig_add_ubi:
+        print("Cannot find %s or %s" % (NODE_SUPA, NODE_UBI))
+        return
+
+    c_rig_add_supa = c_rig_add_supa[0]
+    c_rig_add_ubi = c_rig_add_ubi[0]
+
     listAttrSupa = []
-    for attr in cmds.listAttr(userDefined=True, keyable=True, visible=True, hasData=True, output=True):
-        listAttrSupa.append(str(attr))
+    c_rig_add_attrs = cmds.listAttr(c_rig_add_supa, userDefined=True, keyable=True, visible=True, hasData=True, output=True)
+    if c_rig_add_attrs:
+        for attr in c_rig_add_attrs:
+            listAttrSupa.append(str(attr))
 
     print('-------------- nb element de la liste supa : ' + str(len(listAttrSupa)) + ' --------------------- ')
 
     '''------------------------------------------- GET DATA UBI--------------------------------------------------'''
-    NODE_UBI = '*|ForSetup_VALID:ROOT_001|ForSetup_VALID:c_rigAdd'
-    cmds.select(NODE_UBI, replace=True)
 
     listAttritbut = []
+    dicAttr = {}
 
-    for attr in cmds.listAttr(userDefined=True, keyable=True, visible=True, hasData=True, output=True):
-
-        dicAttr = {}
-
+    for attr in cmds.listAttr(c_rig_add_ubi, userDefined=True, keyable=True, visible=True, hasData=True, output=True):
         if '__' not in attr:
             r = attr.split('_', 1)
             s = r[1]
@@ -56,13 +63,9 @@ def fix_rig_add():
             ubiAttrName = m + '_' + str(t)
 
             if ubiAttrName in listAttrSupa:
-                '''print("L'attribut : "+ str('ForSetup_VALID:c_rigAdd.'+ubiAttrName) +" est dans la liste --> Je l'efface")'''
-                cmds.select(NODE_UBI, replace=True)
-                cmds.deleteAttr('ForSetup_VALID:c_rigAdd.' + attr)
+                cmds.deleteAttr('%s.%s' % (NODE_UBI, attr))
             else:
-                '''print("L'attribut : "+ str(ubiAttrName) +" n'est pas dans la liste --> Je cree cet attribut")'''
-                cmds.select(NODE_SUPA, replace=True)
-                cmds.addAttr(NODE_SUPA, attributeType='enum', longName=str(ubiAttrName), enumName='On:Off')
+                cmds.addAttr(c_rig_add_supa, attributeType='enum', longName=str(ubiAttrName), enumName='On:Off')
         else:
             listAttritbut.append(attr)
 
@@ -82,8 +85,7 @@ def fix_rig_add():
             newlistAttrSupa.append(name)
 
         if prefix in newlistAttrSupa:
-            cmds.select(NODE_UBI, replace=True)
-            cmds.deleteAttr('ForSetup_VALID:c_rigAdd.' + attr)
+            cmds.deleteAttr('%s.%s' % (NODE_UBI, attr))
 
         else:
             if r[0] not in dicAttr.keys():
@@ -98,7 +100,7 @@ def fix_rig_add():
         val = val.replace(']', '')
         val = val.replace("'", '')
 
-        cmds.addAttr(NODE_SUPA, attributeType='enum', longName=str(key), enumName=val)
+        cmds.addAttr(c_rig_add_supa, attributeType='enum', longName=str(key), enumName=val)
 
 
 if __name__ == '__main__':
