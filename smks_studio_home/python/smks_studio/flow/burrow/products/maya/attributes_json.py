@@ -7,7 +7,7 @@ from smks_studio.flow.common.file.json import JsonFile
 
 
 class AttributesJsonProduct(MayaProduct):
-
+    INGEST_PRIORITY = 150
     FAMILY = 'Attributes'
 
     def _injection_provider(self, slot_name, default_type):

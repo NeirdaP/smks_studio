@@ -162,6 +162,8 @@ class RemoveProductAction(SmksAction):
 
 
 class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
+
+    INGEST_PRIORITY = 100
     FAMILY = 'Product'
 
     _products = flow.Parent()

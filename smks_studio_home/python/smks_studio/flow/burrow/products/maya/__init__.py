@@ -51,7 +51,7 @@ class MayaProduct(Product):
 
         worker.set_progress(0, 2, 'Initializing Scene.')
         if source:
-            maya_assets_module.open_scene(source.path(), self.get_maya_settings(), worker.message)
+            maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         else:
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 

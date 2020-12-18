@@ -8,7 +8,7 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 
-from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput, Inputs
+from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 from smks_studio.flow.common.file.maya import MayaBinaryScene
@@ -18,7 +18,7 @@ from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 
-from .asset_task import AssetProductTask
+from .asset_task import AssetProductTask, AssetInputs
 from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
 
@@ -157,7 +157,7 @@ class AddForSetupInput(SmksAction):
         self._inputs.touch()
 
 
-class SetupInputs(Inputs):
+class SetupInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForSetupInput)
 
 
@@ -173,6 +173,17 @@ class SetupTask(AssetProductTask):
         super(SetupTask, self).__init__(parent, name)
         if len(self.outputs.mapped_names()) < 1:
             self.get_product_of_type(SetupProduct, create=True)
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        from .actors import (
+            MayaGPUActor, MayaGeoActor,
+            MayaLayoutActor, MayaAnimActor
+        )
+        return [
+            MayaAnimActor, MayaGeoActor,
+            MayaLayoutActor, MayaGPUActor
+        ]
 
     def env_namespace(self):
         return "Anim"
