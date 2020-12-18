@@ -259,6 +259,7 @@ def reference_external_scene(blender_path, library_override=False,
             continue
         unselect_all()
         instance = None
+        print('idA : ', id)
 
         if not id:
             id = col.name
@@ -295,6 +296,7 @@ def reference_external_scene(blender_path, library_override=False,
 
         instance.instance_collection = col
         instance["reference_id"] = id
+        print('idB : ', id)
         try:
             destination_scene.collection.objects.link(instance)
         except RuntimeError:
@@ -487,6 +489,17 @@ def list_meshes(collection_pattern='*', get_hierarchy=False):
             if o.parent and o.parent not in meshList:
                 meshList.append(o.parent)
     return meshList
+
+
+def find_objects(pattern):
+    import fnmatch
+    objList = []
+
+    for obj in bpy.data.objects:
+        if fnmatch.fnmatch(obj.name, pattern):
+            objList.append(obj)
+
+    return objList
 
 
 def save_scene(filepath=None, messager=None):

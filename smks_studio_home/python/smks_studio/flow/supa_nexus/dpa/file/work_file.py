@@ -4,7 +4,7 @@ import logging
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksConnection
+from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
@@ -230,7 +230,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     publish = flow.Child(PublishAll)
 
     with flow.group("Files"):
-        file = flow.Child(File).injectable(True).ui(expanded=True)
+        file = indexed_relation(flow.Child(File), 50).injectable(True).ui(expanded=True)
 
     with flow.group("More Actions"):
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")

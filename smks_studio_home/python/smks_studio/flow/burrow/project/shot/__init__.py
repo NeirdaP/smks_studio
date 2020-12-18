@@ -522,12 +522,12 @@ class Shots(Tasks):
                                     self.ingest_preview(shot, preview_file, range=(shot.montage.first.get(), shot.montage.last.get()))
                                     handled[file].append("Update Kitsu: %s" % shot.name())
                     elif file.endswith(".xml"):
-                        sequence = self.get_sequence_from_filename(sequences, file)[0]
-                        if sequence:
+                        sequence = self.get_sequence_from_filename(sequences, file)
+                        if sequence[0]:
                             try:
-                                references = sequence.get_task("Reference S")
+                                references = sequence[0].get_task("Reference S")
                             except flow.MappedNameError:
-                                references = sequence.add_task("Reference S", ProductTask)
+                                references = sequence[0].add_task("Reference S", ProductTask)
                             input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage")
                             if file not in handled:
                                 handled[file] = [input.path()]
@@ -539,14 +539,14 @@ class Shots(Tasks):
                                 handled[file] = [path]
                     elif file.endswith(".blend"):
                         if "PVZ" in file:
-                            sequence = self.get_sequence_from_filename(sequences, file)[0]
-                            if sequence:
+                            sequence = self.get_sequence_from_filename(sequences, file)
+                            if sequence[0]:
                                 try:
-                                    references = sequence.get_task("Layout")
+                                    references = sequence[0].get_task("Layout")
                                 except flow.MappedNameError:
-                                    references = sequence.add_task("Layout", ProductTask)
+                                    references = sequence[0].add_task("Layout", ProductTask)
                                 input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Previz")
-                                handled[file] = [input]
+                                handled[file] = [input.path()]
                 if sequence and sequence[0]:
                     if sequence[0].name() not in sequence_ingested:
                         sequence_ingested[sequence[0].name()] = []
@@ -556,22 +556,26 @@ class Shots(Tasks):
                 messages = []
 
                 sequence = self.get_mapped(sequence)
-                sequence_id = sequence.prod_tracker_id.get()
+                ingest_task = sequence.get_task("Ingest_S")
+                if not ingest_task:
+                    continue
+
+                sequence_id = ingest_task._prod_tracker_id.get()
 
                 if not sequence_id:
                     continue
 
                 for handled in handled_list:
-                    for ubi_file, result in handled:
+                    for ubi_file, result in handled.items():
                         if result:
-                            handled_files = "\n\t * " + "\n\t * ".join((os.path.basename(v) for v in result))
+                            handled_files = "\n\t * " + "\n\t * ".join(result)
                             try:
                                 rel_path = os.path.relpath(ubi_file, source_folder)
                             except ValueError:
                                 rel_path = os.path.basename(source_folder)
                             messages.append(" * %s -> %s" % (rel_path, handled_files))
                         else:
-                            messages.append(" * <span style=\"color:orange\">%s</span>" % os.path.relpath(ubi_file, source_folder))
+                            messages.append(" * <span style=\"color:orange\">%s</span>" % ubi_file)
 
                 # errors = []
                 # attachments = []

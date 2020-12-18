@@ -394,12 +394,12 @@ class BlenderLookdevWork(BlenderWork):
                     blender_utils.reference_external_scene(input_path, id=namespace,
                                                            library_override=input.overridable.get(),
                                                            messager=worker.message)
-                    handled = True
+
                 except Exception as e:
                     logging.getLogger("kabaret.smks_studio.lookdev").info(
                         "Error when importing %s: %s" % (input_path, str(e))
                     )
-
+                handled = True
         elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 import_attributes_in_blender.execute_in_blender(input_path)

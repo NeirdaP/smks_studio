@@ -16,6 +16,7 @@ if __name__ == '__main__':
         logger.error('\n'.join(error_msg))
         raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
 
+    import pymel.core  # init pymel
     from smks_studio.utils.python.install_env import install_maya_python_environment
 
     logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
