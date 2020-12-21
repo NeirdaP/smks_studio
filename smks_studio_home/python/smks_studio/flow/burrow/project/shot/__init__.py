@@ -477,6 +477,7 @@ class Shots(Tasks):
                              frame_rate=self.settings.image.frame_rate.get(),
                              crop_height="ih-240")
 
+        references.references.clear_references(True)
         references.references.add_references_from_file([shot_preview], True,
                                                        True, status="Supervisor review")
         references.references.add_references_from_file([shot_preview2], True,
@@ -497,18 +498,48 @@ class Shots(Tasks):
             edit_folder = os.path.join(seq_folder, "Edit")
             timeline_file = None
             if os.path.isdir(edit_folder):
+                sequence = os.path.basename(seq_folder)
+                sequence_ingested[sequence] = []
+                file = ''
                 for file in os.listdir(edit_folder):
                     if file.endswith(".xml"):
                         timeline_file = os.path.join(edit_folder, file)
                         break
                 if timeline_file:
+                    sequence_ingested[sequence].append({file: ["Update shots montage"]})
                     self.import_timeline_file(timeline_file, True)
+                else:
+                    sequence_ingested[sequence].append({"Timeline XML": ["ERROR: Cannot find timeline file for %s" % sequence]})
+                    try:
+                        sequence = self.get_mapped(sequence)
+                    except flow.MappedNameError:
+                        sequence = self.add(sequence)
+
+                    seq_id = prod_tracker.add_shot(os.path.basename(os.path.dirname(seq_folder)), os.path.basename(seq_folder),
+                                                   tasks=["Shot Status", "Ingest S", "Reference S"])
+                    sequence._prod_tracker_id.set(seq_id)
+                    sequence.update_from_prod_tracker()
+
             for root, folders, files in os.walk(source_folder):
                 sequence = None
                 handled = dict()
                 for file in files:
                     handled[file] = []
-                    if file.endswith(".mp4") and "edit" in root.lower():
+                    if "camera" in root.lower() and file.endswith('abc'):
+                        try:
+                            shot = self.get_shot_from_filename(shots, file)
+                            if not shot:
+                                raise RuntimeError("No shot valid")
+                        except RuntimeError:
+                            handled[file] = ["ERROR: Cannot find shot for file %s" % file]
+                        else:
+                            try:
+                                layout = shot.get_task("Layout")
+                            except flow.MappedNameError:
+                                layout = shot.add_task("Layout", ProductTask)
+                            input = layout.inputs.add_input_from_file(os.path.join(root, file), copy=True)
+                            handled[file].append(input.path())
+                    elif "edit" in root.lower() and file.endswith(".mp4"):
                         sequence = self.get_sequence_from_filename(sequences, file)
                         preview_file = os.path.join(root, file)
                         try:
@@ -519,7 +550,7 @@ class Shots(Tasks):
                                 handled[file].append("Update Kitsu: %s" % sequence[0].name())
 
                                 for shot in sequence[1]:
-                                    self.ingest_preview(shot, preview_file, range=(shot.montage.first.get(), shot.montage.last.get()))
+                                    self.ingest_preview(shot, preview_file, range=(shot.montage.first.get(), shot.montage.last.get()+1))
                                     handled[file].append("Update Kitsu: %s" % shot.name())
                     elif file.endswith(".xml"):
                         sequence = self.get_sequence_from_filename(sequences, file)
@@ -528,7 +559,7 @@ class Shots(Tasks):
                                 references = sequence[0].get_task("Reference S")
                             except flow.MappedNameError:
                                 references = sequence[0].add_task("Reference S", ProductTask)
-                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage")
+                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage", copy=True)
                             if file not in handled:
                                 handled[file] = [input.path()]
                     elif file.endswith(".waw"):
@@ -545,7 +576,7 @@ class Shots(Tasks):
                                     references = sequence[0].get_task("Layout")
                                 except flow.MappedNameError:
                                     references = sequence[0].add_task("Layout", ProductTask)
-                                input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Previz")
+                                input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Previz", copy=True)
                                 handled[file] = [input.path()]
                 if sequence and sequence[0]:
                     if sequence[0].name() not in sequence_ingested:
@@ -555,9 +586,14 @@ class Shots(Tasks):
             for sequence, handled_list in sequence_ingested.items():
                 messages = []
 
-                sequence = self.get_mapped(sequence)
-                ingest_task = sequence.get_task("Ingest_S")
-                if not ingest_task:
+                try:
+                    sequence = self.get_mapped(sequence)
+                except flow.MappedNameError:
+                    sequence = self.add(sequence)
+
+                try:
+                    ingest_task = sequence.get_task("Ingest_S")
+                except flow.MappedNameError:
                     continue
 
                 sequence_id = ingest_task._prod_tracker_id.get()
@@ -568,7 +604,9 @@ class Shots(Tasks):
                 for handled in handled_list:
                     for ubi_file, result in handled.items():
                         if result:
-                            handled_files = "\n\t * " + "\n\t * ".join(result)
+                            handled_files = "\n\t * " + "\n\t * ".join([
+                                "<span style=\"color:red\">%s</span>" if "ERROR" in file else file for file in result
+                            ])
                             try:
                                 rel_path = os.path.relpath(ubi_file, source_folder)
                             except ValueError:
@@ -653,10 +691,7 @@ class Shots(Tasks):
                         if not shot_name:
                             shot_name = seq_name
                             seq_name = act_name
-                        if not shot._prod_tracker_id.get():
-                            shot._prod_tracker_id.set(prod_tracker.add_shot(seq_name, shot_name, seq_in=range[0], seq_out=range[1]))
-                        else:
-                            prod_tracker.update_shot_metada(shot._prod_tracker_id.get(), seq_in=range[0], seq_out=range[1])
+                        shot._prod_tracker_id.set(prod_tracker.add_shot(seq_name, shot_name, seq_in=range[0], seq_out=range[1]))
                         shot.update_from_prod_tracker()
                         shot.touch()
             self.touch()

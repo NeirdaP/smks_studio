@@ -806,6 +806,16 @@ def _ensure_alembic_loaded(messager=None):
         return
 
 
+def _ensure_gpuCache_loaded(messager=None):
+    messager = messager or print_message
+    messager('Ensuring gpuCache is loaded.')
+    if not cmds.pluginInfo('gpuCache', loaded=True, q=True):
+        messager('  -> Loading it...')
+        cmds.loadPlugin('gpuCache')
+    else:
+        messager('  -> Already loaded.')
+
+
 def conform_object_name(name):
     dst_name = name
 
@@ -842,3 +852,8 @@ def get_relatives(o):
     return (cmds.listRelatives(o, p=True, f=True) or []) +\
             (cmds.listRelatives(o, allDescendents=True, f=True) or []) +\
              (cmds.listRelatives(o, shapes=True, f=True) or [])
+
+
+def remove_smooth_preview():
+    for object in cmds.ls("*"):
+        print(cmds.displaySmoothness(object, polygonObject=0))

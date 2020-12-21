@@ -158,3 +158,14 @@ def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first
 
     bake.export_alembic_cache(alembic_write_path, list(bksn_shapes), messager, with_cams=True,
                          samples=samples, progress_visitor=progress_visitor, start=first, end=last)
+
+
+def make_controller(name, node):
+    import maya.cmds as cmds
+
+    from smks_core.rigging import create
+    from smks_core.utils.maya.bounding_boxes import get_dimensions
+    dimensions = get_dimensions([node])
+
+    controller = create.create_preset_curve(scale=dimensions, name=name)
+    cmds.parent(cmds.ls(controller, l=True), node)

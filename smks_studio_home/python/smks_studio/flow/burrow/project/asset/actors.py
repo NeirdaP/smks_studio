@@ -172,7 +172,8 @@ class MayaActor(MayaProduct):
                 self.main_source.set(input)
 
     def configure_scene(self, job, worker):
-        pass
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.remove_smooth_preview()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -208,8 +209,11 @@ class MayaLayoutActor(MayaActor):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import unlockChildrenOf, unlock_assets_from_list
+        
+        super(MayaLayoutActor, self).configure_scene(job, worker)
 
         meshes = utils.list_set_content(get_bksn_name(self._asset.name()))
+        meshes = [mesh for mesh in meshes if 'c_rigadd' not in mesh]
         unlock_assets_from_list(meshes)
         unlockChildrenOf("ALL", ["msh_specu"])
 
@@ -221,7 +225,8 @@ class MayaLayoutActor(MayaActor):
                 cmds.delete([child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
                              if child not in world_ctrl and child not in meshes])
             parents = utils.get_shapes_transforms(meshes)
-            to_keep.update(cmds.parent(list(parents), cmds.ls("c_WALK") or world_ctrl[-1]))
+            to_keep.update(cmds.parent(list(parents), cmds.ls("c_WALK", l=True) or world_ctrl[-1]))
+        to_keep.update(cmds.ls("*c_rigAdd", l=True))
         to_keep.update(world_ctrl)
 
         for o in list(to_keep):
@@ -237,6 +242,7 @@ class MayaAnimActor(MayaActor):
 
 class MayaGPUActor(MayaActor):
     FAMILY = 'ActorGPU'
+    products = flow.Parent()
 
     @classmethod
     def type_name(cls):
@@ -245,10 +251,86 @@ class MayaGPUActor(MayaActor):
     def pre_make_product(self):
         from .setup import SetupTask
         from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+        gpu_cache = self.products.get_product_of_type(MayaGPUCacheActor)
+        if gpu_cache:
+            self.main_source.set(gpu_cache)
+            return
+
         product = self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaAlembicBaked)
         if product and not self.main_source.get():
             input = self._task.inputs.add_input_from_product(product)
             self.main_source.set(input)
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+
+        super(MayaProduct, self).build(job, worker)
+        main_source = self.main_source.get()
+        source_path = main_source.get_direct_read_path()
+        export_path = self.file.path()
+
+        utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
+
+        node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
+        rigging_anim.make_controller("WORLD", node)
+
+        utils.save_scene(export_path, worker.message)
+
+        if job.do_publish.get():
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product"
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
+
+
+class MayaGPUCacheActor(MayaActor):
+    FAMILY = 'ActorGPUCache'
+
+    @classmethod
+    def type_name(cls):
+        return "GPU Cache Actor"
+
+    def _injection_provider(self, slot_name, default_type):
+        from smks_studio.flow.common.file.versioning import Versionable
+        from smks_studio.flow.common.file.alembic import AlembicArchive
+        if default_type == Versionable:
+            return AlembicArchive
+        return super(MayaGPUCacheActor, self)._injection_provider(slot_name, default_type)
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+
+        super(MayaProduct, self).build(job, worker)
+        main_source = self.main_source.get()
+        self.file.pull_empty()
+        export_path = self.file.working_path()
+
+        job.set_progress(0, 100, "Initialize")
+        if main_source:
+            utils.import_file(main_source.get_direct_read_path())
+        else:
+            raise RuntimeError("No setup source found")
+
+        utils.reap_references(worker.message)
+        bake.export_gpu_cache(export_path, utils.list_set_content(bake.get_bksn_name(self._asset.name())), worker.message,
+                              start=1, end=1)
+
+        if job.do_publish.get():
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product"
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
 
 
 class MayaGeoActor(MayaActor):
@@ -263,6 +345,8 @@ class MayaGeoActor(MayaActor):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import unlockChildrenOf, unlock_assets_from_list
+
+        super(MayaGeoActor, self).configure_scene(job, worker)
 
         meshes = utils.list_set_content(get_bksn_name(self._asset.name()))
         unlock_assets_from_list(meshes)
@@ -345,6 +429,7 @@ class ActorsChoices(flow.values.MultiChoiceValue):
         (BlenderActorRenderProxy.type_name(), BlenderActorRenderProxy),
         (MayaAnimActor.type_name(), MayaAnimActor),
         (MayaLayoutActor.type_name(), MayaLayoutActor),
+        (MayaGPUCacheActor.type_name(), MayaGPUCacheActor),
         (MayaGPUActor.type_name(), MayaGPUActor),
         (MayaGeoActor.type_name(), MayaGeoActor),
         (MayaAssemblyActor.type_name(), MayaAssemblyActor),
@@ -473,4 +558,4 @@ class ActorizationTask(AssetProductTask):
 
     def available_product_types(self):
         return [BlenderActorRenderUHI, BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
-                BlenderActorRenderProxy, MayaAnimActor, MayaAssemblyActor]
+                BlenderActorRenderProxy, MayaAnimActor, MayaAssemblyActor, MayaGPUCacheActor, MayaGPUActor]

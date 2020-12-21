@@ -59,7 +59,8 @@ class MayaWork(Work):
                 worker.message(str(e))
 
     def configure_scene(self, job, worker):
-        pass
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.remove_smooth_preview()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
