@@ -842,3 +842,7 @@ def get_relatives(o):
     return (cmds.listRelatives(o, p=True, f=True) or []) +\
             (cmds.listRelatives(o, allDescendents=True, f=True) or []) +\
              (cmds.listRelatives(o, shapes=True, f=True) or [])
+
+
+def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
+    cmds.xform(asset, absolute=True, translation=translateValues, rotation=rotateValues, scale=scaleValues)

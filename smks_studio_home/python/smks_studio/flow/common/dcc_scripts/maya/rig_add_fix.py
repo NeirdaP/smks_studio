@@ -2,8 +2,8 @@ import maya.cmds as cmds
 
 '''------------------------- Function Downcase the first character of the string -------------------------'''
 
-NODE_SUPA = '*C_rigAddShape*'
-NODE_UBI = '*C_rigAdd*'
+NODE_SUPA = '*C_rigAddShape'
+NODE_UBI = '*C_rigAdd'
 
 
 def first_lower(s):
@@ -29,7 +29,7 @@ def append_value(dict_obj, key, value):
 
 
 def fix_rig_add():
-    '''------------------------------------------- GET DATA SUPA-----------------------------------------------'''
+    """------------------------------------------- GET DATA SUPA-----------------------------------------------"""
     c_rig_add_supa = cmds.ls(NODE_SUPA)
     c_rig_add_ubi = cmds.ls(NODE_UBI)
 
@@ -41,7 +41,8 @@ def fix_rig_add():
     c_rig_add_ubi = c_rig_add_ubi[0]
 
     listAttrSupa = []
-    c_rig_add_attrs = cmds.listAttr(c_rig_add_supa, userDefined=True, keyable=True, visible=True, hasData=True, output=True)
+    c_rig_add_attrs = cmds.listAttr(
+        c_rig_add_supa, userDefined=True, keyable=True, visible=True, hasData=True, output=True)
     if c_rig_add_attrs:
         for attr in c_rig_add_attrs:
             listAttrSupa.append(str(attr))
@@ -63,9 +64,9 @@ def fix_rig_add():
             ubiAttrName = m + '_' + str(t)
 
             if ubiAttrName in listAttrSupa:
-                cmds.deleteAttr('%s.%s' % (NODE_UBI, attr))
+                cmds.deleteAttr('%s.%s' % (c_rig_add_ubi, attr))
             else:
-                cmds.addAttr(c_rig_add_supa, attributeType='enum', longName=str(ubiAttrName), enumName='On:Off')
+                cmds.addAttr(str(c_rig_add_ubi), attributeType='enum', longName=str(ubiAttrName), enumName='On:Off')
         else:
             listAttritbut.append(attr)
 
