@@ -806,6 +806,16 @@ def _ensure_alembic_loaded(messager=None):
         return
 
 
+def _ensure_gpuCache_loaded(messager=None):
+    messager = messager or print_message
+    messager('Ensuring gpuCache is loaded.')
+    if not cmds.pluginInfo('gpuCache', loaded=True, q=True):
+        messager('  -> Loading it...')
+        cmds.loadPlugin('gpuCache')
+    else:
+        messager('  -> Already loaded.')
+
+
 def conform_object_name(name):
     dst_name = name
 
@@ -846,3 +856,8 @@ def get_relatives(o):
 
 def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
     cmds.xform(asset, absolute=True, translation=translateValues, rotation=rotateValues, scale=scaleValues)
+
+
+def remove_smooth_preview():
+    for object in cmds.ls("*"):
+        print(cmds.displaySmoothness(object, polygonObject=0))

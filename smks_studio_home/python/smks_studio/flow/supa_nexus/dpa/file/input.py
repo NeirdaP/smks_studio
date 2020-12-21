@@ -529,6 +529,7 @@ class Inputs(SmksMap, FolderMixin):
         try:
             input = self.add(input_name, input_type)
         except ValueError:
+            self.change_type(input_name, input_type)
             input = self.get_mapped(input_name)
         input.file.set(file)
         if priority >= 0:

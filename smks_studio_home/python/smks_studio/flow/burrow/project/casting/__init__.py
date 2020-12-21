@@ -84,7 +84,7 @@ class CastingItem(SmksObject):
         super(CastingItem, self).__init__(parent, name)
         self.asset = self.casted  # compatibility
         self.namespace = self.reference_id
-        if not self.reference_id.get():
+        if self.casted.get() and not self.reference_id.get():
             self.reference_id.set("%s_id%s" % (self.casted.get().name(), self.cast_id.get()))
 
     def get_namespace(self, suffix=''):

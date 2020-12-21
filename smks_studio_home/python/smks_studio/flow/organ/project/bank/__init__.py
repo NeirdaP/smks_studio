@@ -668,6 +668,8 @@ class CreateBankAction(SmksAction):
         return True
     
     def run(self, button):
+        if button is self.CANCEL:
+            return
         bank_name = str(self.bank_name.get()).strip()
         
         bank_names = self._banks.mapped_names()

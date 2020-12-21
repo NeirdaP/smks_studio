@@ -330,41 +330,44 @@ class SyncWithProdTracker(SmksAction):
         max = float(len(prod_tracker_assets))
         for i, asset in enumerate(prod_tracker_assets):
             name = asset['name']
-            logger.info("Synchronize %r\nprogress:%s" % (name, 100*(i+1)/max))
-            if not self._assets.has_mapped_name(name):
-                asset_object = self._assets.add(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
-            else:
-                self._assets.change_type(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
-                asset_object = self._assets.get_mapped(name)
-
-            asset_object._prod_tracker_id.set(asset['id'])
-            if asset['data']:
-                if 'source_name' in asset['data']:
-                    asset_object.source_name.set(asset['data']['source_name'])
-            tasks = prod_tracker.get_asset_tasks(asset)
-
-            for task in tasks:
-                task_name = task['type']['name']
-                if not asset_object.tasks.has_mapped_name(task_name):
-                    task_object = asset_object.tasks.add(task_name, Asset.TASK_TYPES.get(task_name, AssetProductTask))
+            logger.info("Synchronize %r\nprogress:%s" % (name, 100 * (i + 1) / max))
+            try:
+                if not self._assets.has_mapped_name(name):
+                    asset_object = self._assets.add(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
                 else:
-                    asset_object.tasks.change_type(task_name, Asset.TASK_TYPES.get(task_name, AssetProductTask))
-                    task_object = asset_object.tasks.get_mapped(task_name)
-                task_object._prod_tracker_id.set(task['id'])
-                asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
-                # asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
+                    self._assets.change_type(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
+                    asset_object = self._assets.get_mapped(name)
 
-                task_object.assigned.update_from_prod_tracker()
-                task_object.status.set(prod_tracker.get_task_status(task))
-                if task_object.assigned.get():
-                    task_object.assigned.get().touch()
+                asset_object._prod_tracker_id.set(asset['id'])
+                if asset['data']:
+                    if 'source_name' in asset['data']:
+                        asset_object.source_name.set(asset['data']['source_name'])
+                tasks = prod_tracker.get_asset_tasks(asset)
 
-            if i % 20 == 0:
-                self._assets.touch()
-                time.sleep(1)
-            time.sleep(0.05)
-            asset_object.status.update_from_prod_tracker()
-            asset_object.assigned.update_from_prod_tracker()
+                for task in tasks:
+                    task_name = task['type']['name']
+                    if not asset_object.tasks.has_mapped_name(task_name):
+                        task_object = asset_object.tasks.add(task_name, Asset.TASK_TYPES.get(task_name, AssetProductTask))
+                    else:
+                        asset_object.tasks.change_type(task_name, Asset.TASK_TYPES.get(task_name, AssetProductTask))
+                        task_object = asset_object.tasks.get_mapped(task_name)
+                    task_object._prod_tracker_id.set(task['id'])
+                    asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
+                    # asset_object.tasks.set_mapped_score(task_name, task['type']['priority'])
+
+                    task_object.assigned.update_from_prod_tracker()
+                    task_object.status.set(prod_tracker.get_task_status(task))
+                    if task_object.assigned.get():
+                        task_object.assigned.get().touch()
+
+                if i % 20 == 0:
+                    self._assets.touch()
+                    time.sleep(1)
+                time.sleep(0.05)
+                asset_object.status.update_from_prod_tracker()
+                asset_object.assigned.update_from_prod_tracker()
+            except Exception as err:
+                logger.warning("Cannot synchronize %s: %s" % (name, err))
 
         for asset in self._assets.mapped_items():
             asset.update_casting_from_prod_tracker()

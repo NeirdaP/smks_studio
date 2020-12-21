@@ -169,3 +169,51 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     messager('Bake done in %s' % (alembic_path,))
     return objects
 
+
+def export_gpu_cache(alembic_path, objects, messager, start=-1, end=-1, selection_set=[]):
+    from .utils import _ensure_gpuCache_loaded
+
+    messager('Baking Scene into GPU Cache.')
+
+    alembic_path = alembic_path.replace('\\', '/')
+    alembic_path = alembic_path.replace('//', '/')
+
+    _ensure_gpuCache_loaded(messager)
+
+    start, end, step, nb_frames = get_bake_range(messager, start, end)
+
+    messager('Generating Cache %r' % (alembic_path,))
+    messager('In range %i -> %i (step %.2f)' % (start, end, step))
+
+    if not objects:
+        objects = cmds.ls(selection=True, long=True)
+
+    objects = get_shapes_to_export(objects, messager, selection_set)
+
+    if not objects:
+        return RuntimeError("There is no bakable objects")
+
+    try:
+        os.makedirs(os.path.dirname(alembic_path))
+    except OSError:
+        pass
+
+    if alembic_path.endswith(".abc"):
+        alembic_path = alembic_path[:-4]
+
+    cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=True, optimizationThreshold=40000,
+                  writeUVs=True, writeMaterials=True, dataFormat="ogawa",
+                  directory=os.path.dirname(alembic_path),
+                  fileName=os.path.basename(alembic_path))
+
+
+def import_gpu_cache(file_path, namespace, messager):
+    from .utils import _ensure_gpuCache_loaded
+
+    _ensure_gpuCache_loaded()
+    messager('Loading GPU Cache (%s:)%s' % (namespace, file_path))
+
+    transform = cmds.group(empty=True, n=namespace)
+    node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=transform)
+    cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
+    return transform

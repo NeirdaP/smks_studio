@@ -52,6 +52,6 @@ PainterPlugin
 
 			var destinationExport = sourceRoot + '/' + asset_name +"/Surfacing/OUTPUTS/" + asset_name + "_Textures/hi";
 			alg.log.info(destinationExport);
-			alg.mapexport.exportDocumentMaps("RRSPECIAL", destinationExport, "png");
+			alg.mapexport.exportDocumentMaps("RR_SPECIAL", destinationExport, "png");
 	}
 }
