@@ -108,7 +108,6 @@ def reset_transforms(asset):
     # mel.eval("FreezeTransformations;")
 
 
-
 def unlock_assets_from_list(assetList):
     """
     CLeaning process on every asset from the input list.

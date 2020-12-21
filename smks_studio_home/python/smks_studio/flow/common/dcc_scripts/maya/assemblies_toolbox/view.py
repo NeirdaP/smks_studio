@@ -8,8 +8,10 @@ import sys
 
 from PySide2 import QtCore, QtGui, QtWidgets
 from .ui import assemblies_toolbox_ui as main_ui_py_file
+from . import maya_functions as mf
 
 reload(main_ui_py_file)
+reload(mf)
 
 
 class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
@@ -23,6 +25,8 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
 
         self.events = {}
 
+        self.pb_actor_gpu.clicked.connect(self.switch_to_actor_gpu)
+        self.pb_actor_layout.clicked.connect(self.switch_to_actor_layout)
         """
         self.pb_convertToAssemblies.clicked.connect(self.assembliesConversionProcess)
         self.pb_modelingMode.clicked.connect(self.modelingModeClicked)
@@ -39,3 +43,24 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
         self.validateModifications.setEnabled(False)
         self.pb_setCurrent.setEnabled(False)
         """
+
+    def switch_to_actor_gpu(self):
+        assemblySelection = mf.get_selection()
+        curveSelection = mf.get_selection(returnType='curve')
+
+        mf.switch_assembly(assemblySelection, actor='ACTOR_GPU')
+        mf.activate_override(assemblySelection)
+        mf.switch_selectability(assemblySelection, is_selectable=False)
+
+        mf.switch_viewport_visibility(curveSelection, state=False)
+
+
+    def switch_to_actor_layout(self):
+        assemblySelection = mf.get_selection()
+        curveSelection = mf.get_selection(returnType='curve')
+
+        mf.switch_assembly(assemblySelection, actor='ACTOR_LAYOUT')
+        mf.activate_override(assemblySelection)
+        mf.switch_selectability(assemblySelection, is_selectable=False)
+
+        mf.switch_viewport_visibility(curveSelection, state=True)
