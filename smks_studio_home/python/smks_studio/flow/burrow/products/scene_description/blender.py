@@ -1,10 +1,6 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-from kabaret import flow
-
-from smks_studio.flow.common.file.json import JsonFile
-
 from . import SceneDescriptionJson
 from ..blender import MakeBlenderProductJob
 
@@ -15,6 +11,7 @@ class BlenderSceneDescription(SceneDescriptionJson):
         return MakeBlenderProductJob
 
     def open_scene(self):
+        import bpy
         source = self.main_source.get()
         bpy.ops.wm.open_mainfile(filepath=source.get_direct_read_path())
 

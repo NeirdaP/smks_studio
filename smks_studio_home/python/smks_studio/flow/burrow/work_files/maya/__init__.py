@@ -48,12 +48,13 @@ class MayaWork(Work):
 
         ext = os.path.splitext(input_path)[1]
         version = None
+        namespace = input.namespace.get()
 
         if isinstance(input, AssetActorInput):
             input = input.actor.get_actor()
         elif isinstance(input, ProductRefInput):
-            input = input.product.get()
             version = input.version.get()
+            input = input.product.get()
 
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if isinstance(input, SceneDescriptionJson):
@@ -62,7 +63,7 @@ class MayaWork(Work):
                 maya_utils.repath_texture(input_path, worker.message)
             elif os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                    maya_utils.add_reference(input_path)
+                    maya_utils.add_reference(input_path, namespace=namespace)
         elif ext in ('.mb', '.ma', '.fbx') and input_path != main_source_path:
             try:
                 maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
@@ -86,7 +87,9 @@ class MayaWork(Work):
             source_path = source.get_direct_read_path()
         product_file = self.file.path()
 
-        worker.set_progress(1, 2, 'Initializing Scene.')
+        max = 2 + len(self._task.inputs.mapped_names())
+
+        worker.set_progress(0, max, 'Initializing Scene.')
         maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
         if source_path and os.path.isfile(source_path):
             try:
@@ -94,7 +97,8 @@ class MayaWork(Work):
             except Exception as e:
                 worker.message(str(e))
 
-        for input in self._task.inputs.mapped_items():
+        for i, input in enumerate(self._task.inputs.mapped_items()):
+            worker.set_progress(1+i, max, 'Initializing Scene.')
             self._ingest_input(worker, source_path, input, is_update)
         self.configure_scene(job, worker)
 

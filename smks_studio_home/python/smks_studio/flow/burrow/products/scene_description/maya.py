@@ -58,13 +58,15 @@ class MayaSceneDescription(SceneDescriptionJson):
         if not assetRoot:
             return
 
-        for rel in maya_utils.get_relatives(assetRoot[0]):
-            if not rel.endswith('WORLD'):
-                return
+        assetRoot = assetRoot[0]
+        for rel in maya_utils.get_relatives(assetRoot):
+            if rel.endswith('WORLD'):
+                assetRoot = rel
+                break
 
-            maya_utils.move_to_matrix_position(
-                rel,
-                asset_dict['translation'],
-                asset_dict['rotation'],
-                asset_dict['scale']
-            )
+        maya_utils.move_to_matrix_position(
+            assetRoot,
+            asset_dict['translation'],
+            asset_dict['rotation'],
+            asset_dict['scale']
+        )
