@@ -35,7 +35,11 @@ class MayaWork(Work):
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
+        from smks_studio.flow.supa_nexus.dpa.file.product import Product
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+        from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+        from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -43,13 +47,20 @@ class MayaWork(Work):
         worker.message("Input %r:%s" % (input, input_path))
 
         ext = os.path.splitext(input_path)[1]
+        version = None
 
-        if isinstance(input, ProductRefInput) or isinstance(input, VersionableInput):
-            if isinstance(input, ProductRefInput):
-                if isinstance(input.product.get(), TexturesFolderProduct):
-                    maya_utils.repath_texture(input_path, worker.message)
-                    return
-            if os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
+        if isinstance(input, AssetActorInput):
+            input = input.actor.get_actor()
+        elif isinstance(input, ProductRefInput):
+            input = input.product.get()
+            version = input.version.get()
+
+        if isinstance(input, Product) or isinstance(input, VersionableInput):
+            if isinstance(input, SceneDescriptionJson):
+                input.read_and_apply(MayaSceneDescription, sd_version=version)
+            elif isinstance(input, TexturesFolderProduct):
+                maya_utils.repath_texture(input_path, worker.message)
+            elif os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     maya_utils.add_reference(input_path)
         elif ext in ('.mb', '.ma', '.fbx') and input_path != main_source_path:

@@ -378,6 +378,13 @@ def get_shapes_transforms(shapes):
     return result
 
 
+def get_world_transformations(object):
+    translates = cmds.xform(object, query=True, worldSpace=True, t=True)
+    rotates = cmds.xform(object, query=True, worldSpace=True, ro=True)
+    scales = cmds.xform(object, query=True, worldSpace=True, s=True)
+    return translates, rotates, scales
+
+
 def delete_all_leaves(to_keep=None, clean_transforms=True):
     if not to_keep:
         to_keep = []

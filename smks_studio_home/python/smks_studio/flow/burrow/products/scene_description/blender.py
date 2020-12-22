@@ -1,0 +1,63 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+from kabaret import flow
+
+from smks_studio.flow.common.file.json import JsonFile
+
+from . import SceneDescriptionJson
+from ..blender import MakeBlenderProductJob
+
+
+class BlenderSceneDescription(SceneDescriptionJson):
+
+    def get_make_product_job_type(self):
+        return MakeBlenderProductJob
+
+    def open_scene(self):
+        source = self.main_source.get()
+        bpy.ops.wm.open_mainfile(filepath=source.get_direct_read_path())
+
+    def get_scene_info(self):
+        import bpy
+        return {
+            "frame_in": bpy.context.scene.frame_start,
+            "frame_out": bpy.context.scene.frame_end,
+        }
+
+    def get_asset_info(self, reference_id, asset_name):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        found_objects = utils.find_objects("*%s*:MODEL*" % asset_name)
+
+        obj = None
+        for obj in found_objects:
+            if obj.instance_type != "COLLECTION":
+                continue
+
+            if obj['reference_id'] == reference_id:
+                break
+
+        if not obj:
+            return dict()
+
+        btranslation = list(obj.matrix_world.to_translation())
+        brotation = list(obj.matrix_world.to_euler('XYZ'))
+        bscale = list(obj.matrix_world.to_scale())
+
+        return {
+            'translation': [btranslation[0], btranslation[2], btranslation[1]],
+            'rotation': [brotation[0], brotation[2], brotation[1]],
+            'scale': [bscale[0], bscale[2], bscale[1]],
+            'blender_path': obj.instance_collection.library.filepath
+        }
+
+    @classmethod
+    def apply_scene_info(cls, scene_info):
+        # TODO:
+        pass
+
+    @classmethod
+    def apply_asset_info(cls, reference_id, asset_dict):
+        # TODO:
+        pass
