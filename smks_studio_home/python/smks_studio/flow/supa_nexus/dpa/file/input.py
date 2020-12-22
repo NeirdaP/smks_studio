@@ -133,6 +133,12 @@ class ProductRefInput(BaseInput):
                 return product.get_version_path(version)
         return ''
 
+    def get_valid_versions(self):
+        product = self.product.get()
+        if product:
+            return product.file.get_valid_versions()
+        return []
+
     def _fill_ui(self, ui):
         product = self.product.get()
         if product:

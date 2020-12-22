@@ -111,9 +111,11 @@ class Tasks(SmksMap, FolderMixin):
     _parent = flow.Parent()
     _tasks_group = flow.Parent(2)
 
-    toggle_show_done = flow.Child(ToggleShowDoneAction)
-    toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
     add_task = flow.Child(AddTask)
+
+    with flow.group("filter"):
+        toggle_show_done = flow.Child(ToggleShowDoneAction)
+        toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
 
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)
