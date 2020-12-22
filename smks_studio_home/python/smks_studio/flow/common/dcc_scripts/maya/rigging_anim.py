@@ -168,4 +168,4 @@ def make_controller(name, node):
     dimensions = get_dimensions([node])
 
     controller = create.create_preset_curve(scale=dimensions, name=name)
-    # cmds.parent(node, cmds.ls(controller, l=True))
+    cmds.parent(node, cmds.ls(controller, l=True))
