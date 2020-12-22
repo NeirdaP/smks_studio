@@ -369,7 +369,7 @@ class BlenderLookdevWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
         from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
-        from smks_studio.flow.burrow.project.asset.asset_task import AssetActorInput
+        from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 
         # TODO: should be in project.asset.looked
