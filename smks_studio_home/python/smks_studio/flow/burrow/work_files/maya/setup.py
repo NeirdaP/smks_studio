@@ -80,17 +80,24 @@ class MayaSetupWork(MayaWork):
                         assetRoot = maya_utils.ls('|{0}:*'.format(namespace))
                         if not assetRoot:
                             continue
+                        if len(assetRoot) != 1:
+                            continue
 
-                        for rel in maya_utils.get_relatives(assetRoot[0]):
-                            if not rel.endswith('WORLD'):
-                                continue
+                        if assetRoot[0].endswith('WORLD'):
+                            assetWorld = assetRoot
 
-                            maya_utils.move_to_matrix_position(
-                                rel,
-                                asset['translation'],
-                                asset['rotation'],
-                                asset['scale']
-                            )
+                        else:
+                            for rel in maya_utils.get_relatives(assetRoot[0]):
+                                if not rel.endswith('WORLD'):
+                                    continue
+                                assetWorld = rel
+
+                        maya_utils.move_to_matrix_position(
+                            assetWorld,
+                            asset['translation'],
+                            asset['rotation'],
+                            asset['scale']
+                        )
 
                 handled = True
 
