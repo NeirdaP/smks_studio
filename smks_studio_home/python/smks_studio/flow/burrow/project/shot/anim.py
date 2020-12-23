@@ -29,16 +29,26 @@ class MayaAnimWork(MayaWork):
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
 
+        anim_input = input
         if isinstance(input, AssetActorInput):
-            input = input.actor.get_actor()
+            anim_input = input.actor.get_actor()
         elif isinstance(input, ProductRefInput):
-            input = input.product.get()
+            anim_input = input.product.get()
 
-        if isinstance(input, Product) or isinstance(input, VersionableInput):
+        handled = False
+        if isinstance(anim_input, Product) or isinstance(anim_input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                    parent = maya_utils.make_transforms('|'.join(("ASSETS", input._asset.ASSET_SHORT_TYPE, input._asset.name())))
+                    parent = maya_utils.make_transforms('|'.join((
+                        "ASSETS",
+                        anim_input._asset.ASSET_SHORT_TYPE,
+                        anim_input._asset.name()
+                    )))
                     maya_utils.add_reference(input_path, parent=parent, namespace=namespace)
+                    handled = True
+                    
+        if not handled:
+            super(MayaAnimWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
 
 class MayaAnimBaked(MayaAlembicBaked):

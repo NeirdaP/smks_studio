@@ -58,6 +58,7 @@ class MayaWork(Work):
 
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if isinstance(input, SceneDescriptionJson):
+                print("INGEST SD", input)
                 input.read_and_apply(MayaSceneDescription, sd_version=version)
             elif isinstance(input, TexturesFolderProduct):
                 maya_utils.repath_texture(input_path, worker.message)
