@@ -61,7 +61,7 @@ class MayaWork(Work):
                 input.read_and_apply(MayaSceneDescription, sd_version=version)
             elif isinstance(input, TexturesFolderProduct):
                 maya_utils.repath_texture(input_path, worker.message)
-            elif os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
+            elif ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     maya_utils.add_reference(input_path, namespace=namespace)
         elif ext in ('.mb', '.ma', '.fbx') and input_path != main_source_path:

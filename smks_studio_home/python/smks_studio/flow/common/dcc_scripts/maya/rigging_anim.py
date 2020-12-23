@@ -64,7 +64,7 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     utils.open_new_scene(shad_anim_scene, maya_settings, messager)
     if not os.path.isfile(shad_anim_scene):
         utils.save_scene(messager)
-    utils.add_reference(setup_scene, 'Setup', messager)
+    utils.add_reference(setup_scene, namespace='Setup', messager=messager)
 
     try:
         utils.assert_selection_set_exists('Setup:' + bksn_set_name, messager)
@@ -162,10 +162,17 @@ def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first
 
 def make_controller(name, node):
     import maya.cmds as cmds
+    import logging
+    import sys
 
     from smks_core.rigging import create
     from smks_core.utils.maya.bounding_boxes import get_dimensions
     dimensions = get_dimensions([node])
-
+    logging.getLogger("smks_core").setLevel(logging.DEBUG)
     controller = create.create_preset_curve(scale=dimensions, name=name)
-    cmds.parent(node, cmds.ls(controller, l=True))
+
+    controller = cmds.ls(str(controller), l=True)
+    try:
+        cmds.parent(node, controller)
+    except Exception as e:
+        print("Cannot parent %s to %s: %s" % (node, controller, e))

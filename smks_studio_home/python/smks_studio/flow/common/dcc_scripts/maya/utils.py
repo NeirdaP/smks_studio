@@ -435,7 +435,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
                         clean_unsed_transforms(sources, to_keep=to_keep)
                     else:
                         break
-            except ValueError:
+            except (ValueError, RuntimeError):
                 break
             to_delete = parent
             try:
@@ -641,10 +641,10 @@ def import_files(files_by_namespace, messager=None):
             messager(file)
             base, ext = os.path.splitext(file)
             if ext in ('.ma', '.mb'):
-                add_reference(file, namespace, messager)
+                import_file(file, namespace=namespace, messager=messager)
 
 
-def add_reference(scene_path, namespace='', messager=None):
+def add_reference(scene_path, parent=None, namespace='', messager=None):
     messager = messager or print_message
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
 
@@ -661,6 +661,9 @@ def add_reference(scene_path, namespace='', messager=None):
         namespace=namespace,
         returnNewNodes=True,
     )
+    if parent and cmds.objectExists(parent):
+        for root in reference_roots(namespace):
+            cmds.parent(root, parent)
     return new_nodes
 
 
@@ -691,7 +694,7 @@ def ensure_reference(ref_scene_path, namespace, messager=None):
     try:
         cmds.file(ref_scene_path, selectAll=True)
     except RuntimeError:
-        return add_reference(ref_scene_path, namespace, messager)
+        return add_reference(ref_scene_path, namespace=namespace, messager=messager)
     else:
         nodes = cmds.ls(sl=True)
         node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
@@ -708,7 +711,7 @@ def reload_reference(ref_scene_path, namespace, messager=None):
         cmds.file(ref_scene_path, selectAll=True)
     except RuntimeError:
         messager("Cannot find %s, going to add it !" % ref_scene_path)
-        return add_reference(ref_scene_path, namespace, messager)
+        return add_reference(ref_scene_path, namespace=namespace, messager=messager)
     else:
         node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
         cmds.file(ref_scene_path, unloadReference=node)
@@ -717,11 +720,25 @@ def reload_reference(ref_scene_path, namespace, messager=None):
 
 
 def reference_path(ref):
-    import maya.cmds
     node = ref
     if not node.endswith('RN'):
         node += 'RN'
-    return maya.cmds.referenceQuery(node, filename=True)
+    return cmds.referenceQuery(node, filename=True)
+
+
+def reference_roots(ref):
+    ref_node = ref
+    if not ref_node.endswith('RN'):
+        ref_node += 'RN'
+
+    references_nodes = cmds.referenceQuery(ref_node, nodes=True, dagPath=True)
+    references_nodes = cmds.ls(references_nodes, transforms=True)
+    roots = []
+    for node in references_nodes:
+        parent = cmds.listRelatives(node, p=True, fullPath=True)
+        if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
+            roots.append(node)
+    return roots
 
 
 def import_file(scene_path, namespace='', preserve_references=True, messager=None):
@@ -867,4 +884,14 @@ def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
 
 def remove_smooth_preview():
     for object in cmds.ls("*"):
-        print(cmds.displaySmoothness(object, polygonObject=0))
+        cmds.displaySmoothness(object, polygonObject=0)
+
+
+def make_transforms(transform_path):
+    current = ""
+    for part in transform_path.split('|'):
+        transform = "%s|%s" % (current, part)
+        if not cmds.objExists(transform):
+            cmds.group(name=transform, empty=True, parent=current or None)
+        current = transform
+    return None
