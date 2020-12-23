@@ -156,7 +156,6 @@ class BlenderActorRenderProxy(BlenderActor):
         for object in bpy.data.objects:
             if object.type == "MESH":
                 for modifier in object.modifiers:
-                    print(modifier, modifier.type)
                     if "SMOOTH" in modifier.type or modifier.type == "SUBSURF":
                         modifier.show_viewport = False
                         modifier.show_render = False
@@ -237,7 +236,10 @@ class MayaLayoutActor(MayaActor):
         to_keep.update(world_ctrl)
 
         for o in list(to_keep):
-            to_keep.update(utils.get_relatives(o))
+            if cmds.objExists(o):
+                to_keep.update(utils.get_relatives(o))
+            else:
+                to_keep.remove(o)
 
         utils.delete_all_leaves(to_keep=to_keep)
         utils.clean_unsed_transforms(to_keep=to_keep)
@@ -401,7 +403,6 @@ class MayaAssemblyActor(MayaActor):
                      if isinstance(input, ProductRefInput)]
 
         for product in products:
-            print(product, product.name())
             if isinstance(product, MayaGeoActor):
                 cmds.assembly(assembly, edit=True, createRepresentation='Scene',
                               repName=product.name(), input=product.get_direct_read_path())
