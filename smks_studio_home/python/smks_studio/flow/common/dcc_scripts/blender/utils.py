@@ -259,7 +259,6 @@ def reference_external_scene(blender_path, library_override=False,
             continue
         unselect_all()
         instance = None
-        print('idA : ', id)
 
         if not id:
             id = col.name
@@ -296,7 +295,6 @@ def reference_external_scene(blender_path, library_override=False,
 
         instance.instance_collection = col
         instance["reference_id"] = id
-        print('idB : ', id)
         try:
             destination_scene.collection.objects.link(instance)
         except RuntimeError:

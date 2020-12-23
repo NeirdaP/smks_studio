@@ -38,9 +38,6 @@ def set_ocio_config(image_settings):
     color_config = image_settings.get("ocio_config_file")
     if not color_config or not os.path.exists(color_config):
         raise RuntimeError("OCIO Config is invalid (%r)" % color_config)
-    print("OCIO Config: %r %r" %
-          (image_settings.get("rendering_color_space"), image_settings.get("monitor_color_space")))
-    print(nuke)
     nuke.root()["colorManagement"].setValue("OCIO")
     if not os.getenv("OCIO"):
         nuke.root()["OCIO_config"].setValue("custom")

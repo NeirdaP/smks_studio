@@ -85,7 +85,6 @@ def install_kabaret_ui_client():
 
             if cmds.file(q=True, modified=True) and (time.time() - self.last_reminder_time) > delay:
                 if self.last_save > self.last_reminder_time:
-                    print("Reset")
                     self.last_reminder_time = time.time()
                     self.call_save_reminder(0)
                     return

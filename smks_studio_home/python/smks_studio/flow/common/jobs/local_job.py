@@ -405,6 +405,7 @@ class LocalJob(SmksObject):
 
     def wait(self, timeout=-1):
         import time
+        time.sleep(1)
         if self._process:
             if self._process.poll() is None:
                 self._process.wait()

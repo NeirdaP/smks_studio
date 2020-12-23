@@ -14,7 +14,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction, EditAc
 from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
-from smks_studio.flow.common.jobs.local_job import LocalJob, RunJobAction, SingleRunningJobs
+from smks_studio.flow.common.jobs.local_job import LocalJob, OrganLocalJob, SingleRunningJobs
 
 
 class Bank(flow.Map):
@@ -38,12 +38,16 @@ class ProductRef(flow.Object):
     product = flow.Connection(File)
 
 
-class MakeProductJob(LocalJob):
+class MakeProductJob(OrganLocalJob):
 
     _product = flow.Parent(2)
 
+    do_publish = flow.BoolParam(False)
+    do_validate = flow.BoolParam(False)
+    publish_message = flow.Param()
+
     def run_job(self, worker):
-        self._product.build()
+        self._product.build(self, worker)
 
 
 class MakeProductJobs(SingleRunningJobs):
@@ -208,6 +212,9 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
     def get_version_path(self, version, in_repo=True):
         return self.file.get_version_path(version, in_repo=in_repo)
 
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
+
     def file_path(self):
         return self.file.path()
 
@@ -271,18 +278,15 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
 
     def update_from_source(self, source):
         from .input import ProductRefInput
-        version = None
+        versions = None
         if not isinstance(source, basestring):
             if isinstance(source, ProductRefInput):
                 source = source.product.get()
-            vs_system = self.root().project().versioning_system()
-            valid_version = vs_system.get_valid_version()
-            valid_revision = vs_system.get_version_revision(source.file, valid_version)
-            version = [ver for ver in vs_system.get_revision_versions(source.file, valid_revision) if ver != valid_version]
+                versions = source.file.get_valid_versions()
             source = source.file_path()
         message = "Update from %s" % os.path.basename(source)
-        if version:
-            message = "Update from %s:[%s]" % (os.path.basename(source), ", ".join(version))
+        if versions:
+            message = "Update from %s:[%s]" % (os.path.basename(source), ", ".join(versions))
         self.generate(force=True, do_publish=True, publish_message=message,
                       do_validate=True)
 

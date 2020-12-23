@@ -1,5 +1,10 @@
 import maya.cmds as cmds
 
+'''------------------------- Function Downcase the first character of the string -------------------------'''
+
+NODE_SUPA = '*C_rigAddShape'
+NODE_UBI = '*C_rigAdd'
+
 
 def first_lower(s):
     if len(s) == 0:
@@ -8,37 +13,48 @@ def first_lower(s):
         return s[0].lower() + s[1:]
 
 
+'''------------------------- Function get key/value ------------------------------------------------------'''
+
+
 def append_value(dict_obj, key, value):
     if key in dict_obj:
+
         if not isinstance(dict_obj[key], list):
             dict_obj[key] = [dict_obj[key]]
+
         dict_obj[key].append(value)
     else:
+
         dict_obj[key] = value
 
 
 def fix_rig_add():
-    NODE_SUPA = '*|c_rigAdd'
+    """------------------------------------------- GET DATA SUPA-----------------------------------------------"""
+    c_rig_add_supa = cmds.ls(NODE_SUPA)
+    c_rig_add_ubi = cmds.ls(NODE_UBI)
+
+    if not c_rig_add_supa or not c_rig_add_ubi:
+        print("Cannot find %s or %s" % (NODE_SUPA, NODE_UBI))
+        return
+
+    c_rig_add_supa = c_rig_add_supa[0]
+    c_rig_add_ubi = c_rig_add_ubi[0]
+
     listAttrSupa = []
-    cmds.select(NODE_SUPA, replace=True)
-    for attr in cmds.listAttr(userDefined=True, keyable=True, visible=True, hasData=True, output=True):
-        listAttrSupa.append(str(attr))
-        # print('-------------- nb element de la liste supa : ' + str(len(listAttrSupa)) + ' --------------------- ')
-    # print('liste attribut Supa: ' + str(listAttrSupa))
+    c_rig_add_attrs = cmds.listAttr(
+        c_rig_add_supa, userDefined=True, keyable=True, visible=True, hasData=True, output=True)
+    if c_rig_add_attrs:
+        for attr in c_rig_add_attrs:
+            listAttrSupa.append(str(attr))
 
-    NODE_UBI = '*|ForSetup_VALID:ROOT|ForSetup_VALID:C_rigAdd'
-    listAttrUbi = []
-    cmds.select(NODE_UBI, replace=True)
-    listAttrUbiAll = cmds.listAttr(userDefined=True, hasData=True, output=True)
-    # print('-------------- nb element de la liste supa : ' + str(len(listAttrUbi)) + ' --------------------- ')
-    print('liste attribut Ubi: ' + str(listAttrUbiAll))
+    print('-------------- nb element de la liste supa : ' + str(len(listAttrSupa)) + ' --------------------- ')
 
-    for attr in listAttrUbiAll:
+    '''------------------------------------------- GET DATA UBI--------------------------------------------------'''
 
-        dicAttr = {}
-        # print(attr)
-        # print(listAttrSupa)
+    listAttritbut = []
+    dicAttr = {}
 
+    for attr in cmds.listAttr(c_rig_add_ubi, userDefined=True, keyable=True, visible=True, hasData=True, output=True):
         if '__' not in attr:
             r = attr.split('_', 1)
             s = r[1]
@@ -47,52 +63,21 @@ def fix_rig_add():
             t = t.replace('_', '')
             ubiAttrName = m + '_' + str(t)
 
-            # print('ubi : ' + str(ubiAttrName))
-            # print('liste Supa : ' + str(listAttrSupa))
-            # print('monk : ' + str(listAttrSupa))
-
             if ubiAttrName in listAttrSupa:
-
-                # print(ubiAttrName)
-                # print("L'attribut : " + str('ForSetup_VALID:c_rigAdd.' + ubiAttrName) + " est dans la liste --> Je l'efface de la liste Ubi")
-                cmds.select(NODE_UBI, replace=True)
-                cmds.deleteAttr('ForSetup_VALID:C_rigAdd.' + attr)
+                cmds.deleteAttr('%s.%s' % (c_rig_add_ubi, attr))
             else:
-                cmds.select(NODE_SUPA, replace=True)
-                '''get type of attribute'''
-                objtype = cmds.getAttr(NODE_UBI + '.' + attr, type=True)
-                '''get value of attribute'''
-                enumNames = cmds.getAttr(NODE_UBI + '.' + attr)
-
-                # print("L'attribut : " + str(ubiAttrName) + 'de type --->'+ objtype +" n'est pas dans la liste --> Je cree cet attribut dans la liste Supa")
-
-                print('Type : ' + objtype)
-                # print('Valeur : ' + str(enumNames))
-                # print('Attribut Name Ubi: ' + attr)
-                # print('Attribut Name Supa: ' + ubiAttrName)
-
-                if objtype == 'enum':
-                    cmds.deleteAttr(NODE_UBI + '.' + attr)
-                    cmds.addAttr(NODE_SUPA, longName=ubiAttrName, attributeType=objtype, enumName=enumNames)
-                elif objtype == 'double':
-                    cmds.deleteAttr(NODE_UBI + '.' + attr)
-                    cmds.addAttr(NODE_SUPA, longName=ubiAttrName, attributeType=objtype, defaultValue=enumNames)
-                elif objtype == 'boolean':
-                    cmds.deleteAttr(NODE_UBI + '.' + attr)
-                    cmds.addAttr(NODE_SUPA, longName=ubiAttrName, attributeType=objtype, defaultValue="On:Off")
-                else:
-                    continue
+                cmds.addAttr(str(c_rig_add_ubi), attributeType='enum', longName=str(ubiAttrName), enumName='On:Off')
         else:
-            listAttrUbi.append(attr)
+            listAttritbut.append(attr)
 
-    # print('liste ubi.................... ' + str(listAttrUbi))
-    newlistAttrSupa = []
-
-    for attr in listAttrUbi:
+    listToSort = []
+    for attr in listAttritbut:
 
         r = attr.split("__")
         prefix = str(r[0]).lower()
         prefix = prefix.replace('_', '')
+
+        newlistAttrSupa = []
 
         for name in listAttrSupa:
             name = name.lower()
@@ -100,26 +85,22 @@ def fix_rig_add():
             newlistAttrSupa.append(name)
 
         if prefix in newlistAttrSupa:
-            cmds.select(NODE_UBI, replace=True)
-            # cmds.deleteAttr( NODE_UBI+'.'+ attr)
-        else:
+            cmds.deleteAttr('%s.%s' % (NODE_UBI, attr))
 
+        else:
             if r[0] not in dicAttr.keys():
                 dicAttr[str(r[0])] = str(r[1])
             else:
-                r = attr.split('_', 1)
-                s = r[1]
-                t = first_lower(s)
-                m = first_lower(r[0])
-                t = t.replace('_', '')
-                ubiAttrName = m + '_' + str(t)
-
-                '''add to the dictonary'''
-                append_value(dicAttr, ubiAttrName, str(r[1]))
+                '''ici on ajoute au dict'''
+                append_value(dicAttr, str(r[0]), str(r[1]))
 
     for key, value in dicAttr.items():
-        value = ':'.join(value)
-        cmds.addAttr(NODE_SUPA, attributeType='enum', longName=key, enumName=value)
+        val = str(value).replace(',', ':')
+        val = val.replace('[', '')
+        val = val.replace(']', '')
+        val = val.replace("'", '')
+
+        cmds.addAttr(c_rig_add_supa, attributeType='enum', longName=str(key), enumName=val)
 
 
 if __name__ == '__main__':
