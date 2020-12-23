@@ -4,7 +4,7 @@ from vrak.entities.value_types import AColor, Color
 
 class StickerfaceSwitch(Util):
     """
-Entity which replace all Stickerface texture in the maya scene by those corresponding in the VSL scene
+    Entity which replace all Stickerface texture in the maya scene by those corresponding in the VSL scene
     """
 
     map_path_find = Param('')

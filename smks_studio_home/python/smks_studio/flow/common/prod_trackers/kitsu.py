@@ -258,8 +258,10 @@ class KitsuClient(ProdTrackerClient):
         if not shot:
             shot = gazu.shot.new_shot(self.project, sequence, shot_name,
                                       frame_in=frame_in, frame_out=frame_out, data=metadata)
-        elif frame_in and frame_out:
-            gazu.shot.update_shot_data(shot, dict(frame_in=frame_in, frame_out=frame_out))
+        elif (frame_in and frame_out) or metadata:
+            data = dict(frame_in=frame_in, frame_out=frame_out)
+            data.update(metadata)
+            gazu.shot.update_shot_data(shot, data)
 
         if tasks is None:
             tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]

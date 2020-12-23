@@ -41,11 +41,9 @@ def register_work_files():
 def register_products():
     from smks_studio.flow.common.task.product_task import ProductTask
     from ..products.blender.surfacing import BlenderSurfacing
-    from ..products.alembic.baked import AlembicBaked
     from ..products.images import TexturesFolderProduct
 
     ProductTask.register_product_file_class(BlenderSurfacing)
-    ProductTask.register_product_file_class(AlembicBaked)
     ProductTask.register_product_file_class(TexturesFolderProduct)
 
 
@@ -57,11 +55,7 @@ class Productions(Tasks):
     add_task = copy_child(Tasks.add_task).ui(label="Add Production")
 
     def available_task_types(self):
-        from smks_studio.flow.supa_nexus.project.production import Production
-
-        return {
-            Production.TYPENAME: Production,
-        }
+        return dict()
 
     def available_user_names(self):
         return self._project.users.mapped_names()

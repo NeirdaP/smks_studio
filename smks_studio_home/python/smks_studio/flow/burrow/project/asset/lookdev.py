@@ -7,7 +7,7 @@ from smks_studio.flow.burrow.products.blender import BlenderProduct
 
 from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
 from smks_studio.flow.burrow.products.images.render import RenderProduct
-from smks_studio.flow.burrow.products.blender.scene_description import SceneDescriptionJson
+from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 
@@ -71,11 +71,13 @@ class LookdevTask(AssetProductTask):
             lookdev_set = self.inputs.add_input_from_file(project.common_resources.lookdev_render_set,
                                                           self.LOOKDEV_INPUT)
         lookdev_set.namespace.set("Lookdev Set")
-        if not len(self.works.mapped_names()):
-            work = self.works.add('', BlenderLookdevWork)
 
-        self.get_product_of_type(LookdevBlenderProduct, create=True)
-        self.get_product_of_type(BlenderModellingFBX, create=True)
+        if not len(self.works.mapped_names()):
+            self.works.add('', BlenderLookdevWork)
+
+        if len(self.outputs.mapped_names()) < 2:
+            self.get_product_of_type(LookdevBlenderProduct, create=True)
+            self.get_product_of_type(BlenderModellingFBX, create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -98,4 +100,4 @@ class LookdevTask(AssetProductTask):
         return LookdevBlenderProduct
 
     def available_product_types(self):
-        return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, LookdevBlenderProduct, SceneDescriptionJson]
+        return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, LookdevBlenderProduct, BlenderSceneDescription]

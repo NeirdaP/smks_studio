@@ -6,23 +6,16 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction
-
-from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput, Inputs
-from smks_studio.flow.supa_nexus.dpa.file.product import Product
-
-from smks_studio.flow.common.file.maya import MayaBinaryScene
-from smks_studio.flow.common.file.file import File
-
-from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 
-from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
-
 from .shot_task import ShotProductTask
-from ...work_files.maya.anim import MayaAnimWork
+from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
+from ...work_files.maya import MayaWork
+
+
+class MayaAnimWork(MayaWork):
+    pass
 
 
 class MayaAnimBaked(MayaAlembicBaked):
@@ -35,12 +28,9 @@ class AnimTask(ShotProductTask):
 
     _shot = flow.Parent()
 
-    def __init__(self, parent, name):
-        super(AnimTask, self).__init__(parent, name)
-        for item in self._shot.casting.mapped_items():
-            asset = item.asset.get()
-            # TODO:
-            # self.inputs.add_actor()
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        return [SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor]
 
     def available_work_types(self):
         return [MayaAnimWork]
@@ -53,3 +43,4 @@ class AnimTask(ShotProductTask):
 
     def get_default_product_type(self):
         return MayaAnimBaked
+

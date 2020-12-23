@@ -35,7 +35,11 @@ class MayaWork(Work):
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
+        from smks_studio.flow.supa_nexus.dpa.file.product import Product
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+        from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+        from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -43,15 +47,23 @@ class MayaWork(Work):
         worker.message("Input %r:%s" % (input, input_path))
 
         ext = os.path.splitext(input_path)[1]
+        version = None
+        namespace = input.namespace.get()
 
-        if isinstance(input, ProductRefInput) or isinstance(input, VersionableInput):
-            if isinstance(input, ProductRefInput):
-                if isinstance(input.product.get(), TexturesFolderProduct):
-                    maya_utils.repath_texture(input_path, worker.message)
-                    return
-            if os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
+        if isinstance(input, AssetActorInput):
+            input = input.actor.get_actor()
+        elif isinstance(input, ProductRefInput):
+            version = input.version.get()
+            input = input.product.get()
+
+        if isinstance(input, Product) or isinstance(input, VersionableInput):
+            if isinstance(input, SceneDescriptionJson):
+                input.read_and_apply(MayaSceneDescription, sd_version=version)
+            elif isinstance(input, TexturesFolderProduct):
+                maya_utils.repath_texture(input_path, worker.message)
+            elif os.path.splitext(input_path)[1] in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                    maya_utils.add_reference(input_path)
+                    maya_utils.add_reference(input_path, namespace=namespace)
         elif ext in ('.mb', '.ma', '.fbx') and input_path != main_source_path:
             try:
                 maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
@@ -75,7 +87,9 @@ class MayaWork(Work):
             source_path = source.get_direct_read_path()
         product_file = self.file.path()
 
-        worker.set_progress(1, 2, 'Initializing Scene.')
+        max = 2 + len(self._task.inputs.mapped_names())
+
+        worker.set_progress(0, max, 'Initializing Scene.')
         maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
         if source_path and os.path.isfile(source_path):
             try:
@@ -83,7 +97,8 @@ class MayaWork(Work):
             except Exception as e:
                 worker.message(str(e))
 
-        for input in self._task.inputs.mapped_items():
+        for i, input in enumerate(self._task.inputs.mapped_items()):
+            worker.set_progress(1+i, max, 'Initializing Scene.')
             self._ingest_input(worker, source_path, input, is_update)
         self.configure_scene(job, worker)
 
