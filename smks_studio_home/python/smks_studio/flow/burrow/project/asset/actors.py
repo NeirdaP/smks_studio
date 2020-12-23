@@ -171,11 +171,12 @@ class MayaActor(MayaProduct):
         from .setup import SetupTask
         from smks_studio.flow.burrow.project.asset.setup import SetupProduct, MayaProduct
 
-        product = self._asset.get_task_of_type(SetupTask).get_product_of_type(SetupProduct) or \
-                  self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaProduct)
-        if product:
-            input = self._task.inputs.add_input_from_product(product)
-            self.main_source.set(input)
+        setup_task = self._asset.get_task_of_type(SetupTask)
+        if setup_task:
+            product = setup_task.get_product_of_type(SetupProduct) or setup_task.get_product_of_type(MayaProduct)
+            if product:
+                input = self._task.inputs.add_input_from_product(product)
+                self.main_source.set(input)
 
     def configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -271,9 +272,11 @@ class MayaGPUActor(MayaActor):
             self.main_source.set(input)
 
     def build(self, job, worker):
+        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from smks_studio.flow.common.dcc_scripts.maya import bake
+        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
 
         super(MayaProduct, self).build(job, worker)
         main_source = self.main_source.get()
@@ -283,7 +286,14 @@ class MayaGPUActor(MayaActor):
         utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
         node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
-        rigging_anim.make_controller("WORLD", node)
+        cmds.setAttr("%s.overrideEnabled" % node, True)
+        cmds.setAttr("%s.overrideDisplayType" % node, 2)
+
+        alembic_nodes = utils.import_file(source_path)
+        alembic_nodes = cmds.ls(alembic_nodes, transforms=True)
+        print(alembic_nodes)
+
+        rigging_anim.make_controller("WORLD", node, dimensions=get_node_dimensions(alembic_nodes[0]))
 
         utils.save_scene(export_path, worker.message)
 
