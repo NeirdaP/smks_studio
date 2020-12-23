@@ -84,11 +84,36 @@ class CastingItem(SmksObject):
         super(CastingItem, self).__init__(parent, name)
         self.asset = self.casted  # compatibility
         self.namespace = self.reference_id
-        if not self.reference_id.get():
+        if self.casted.get() and not self.reference_id.get():
             self.reference_id.set("%s_id%s" % (self.casted.get().name(), self.cast_id.get()))
 
     def get_namespace(self, suffix=''):
         return self.namespace.get() + suffix
+
+
+class AddSetAndContentToCasting(flow.ConnectAction):
+
+    _casting = flow.Parent()
+
+    def accept_label(self, objects, urls):
+        from ..asset import SetTask
+        dropable_objects = [o for o in objects if isinstance(o, SetTask)]
+        if not dropable_objects:
+            return None
+        labels = [o.name().rsplit('_', 1)[0] for o in dropable_objects]
+        return 'Add %s with theirs content to %s' % (', '.join(labels), self._casting._mng.parent.name())
+
+    def run(self, objects, urls):
+        from ..asset import SetTask
+
+        for o in objects:
+            if not o.oid().startswith(self._casting.oid()):
+                if isinstance(o, SetTask):
+                    self._casting.add_asset(o)
+                    for item in o.casting.mapped_items():
+                        if not self._casting.has_mapped_name(item.name()):
+                            self._casting.add_asset(item.casted.get(), cast_id=item.cast_id.get())
+        self._casting.touch()
 
 
 class AddAssetToCasting(flow.ConnectAction):
@@ -264,6 +289,7 @@ class Casting(SmksMap):
 
     _group = flow.Parent()
 
+    _add_set_and_content = flow.Child(AddSetAndContentToCasting)
     _add_asset = flow.Child(AddAssetToCasting)
     _remove_asset = flow.Child(RemoveAssetFromCasting)
     _add_missing = flow.Child(AddMissingAssetToCasting)

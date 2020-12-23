@@ -4,96 +4,11 @@
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, BaseInput
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 
 from smks_studio.flow.common.task.product_task import ProductTask
-
-
-class ActorProductChoice(flow.values.ChoiceValue):
-
-    STRICT_CHOICES = False
-
-    _task = flow.Parent(3)
-    _input = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(ActorProductChoice, self).__init__(parent, name)
-        self._choices = dict()
-
-    def get(self):
-        if not self._choices:
-            self.compute_choices()
-        return super(ActorProductChoice, self).get()
-
-    def compute_choices(self):
-        from .actors import ActorizationTask
-        asset = self._input.asset.get()
-        task = asset.get_task_of_type(ActorizationTask)
-        available = set(output.type_name() for output in task.outputs.mapped_items())
-        choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
-        choices = [type for type in choices if type[0] in available]
-
-        self._choices = dict(choices)
-        if choices:
-            value = super(ActorProductChoice, self).get()
-            if not value or value not in self._choices:
-                self.set_default_value(choices[0][0])
-                self.set(choices[0][0])
-        return self._choices
-
-    def choices(self):
-        self.compute_choices()
-        return list(self._choices.keys())
-
-    def get_actor(self):
-        from .actors import ActorizationTask
-        value = self.get()
-        if not value or value not in self._choices:
-            return None
-        asset = self._input.asset.get()
-        task = asset.get_task_of_type(ActorizationTask)
-        return task.get_product_of_type(self._choices[value])
-
-
-class AssetActorInput(BaseInput):
-
-    ICON = "asset"
-
-    asset = flow.Connection(flow.Object)
-    cast_id = flow.Param(1)
-    actor = flow.Param("", ActorProductChoice)
-    version = flow.Param("VALID")
-    overridable = flow.BoolParam(False)
-
-    def get_direct_read_path(self):
-        if not self.asset.get():
-            return ""
-        actor = self.actor.get_actor()
-        if actor:
-            return actor.file.get_direct_read_path()
-        return ""
-
-    def path(self):
-        if not self.asset.get():
-            return ""
-        actor = self.actor.get_actor()
-        if actor:
-            return actor.file.path()
-        return ""
-
-    def summary(self):
-        if not self.asset.get():
-            return "UNKNOWN"
-        else:
-            name = self.namespace.get() or self.asset.name()
-            return "%s:%s" % (name, self.actor.get())
-
-    def _fill_ui(self, ui):
-        asset = self.asset.get()
-        if asset:
-            ui["icon"] = asset.ICON
-            asset._fill_ui(ui)
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):

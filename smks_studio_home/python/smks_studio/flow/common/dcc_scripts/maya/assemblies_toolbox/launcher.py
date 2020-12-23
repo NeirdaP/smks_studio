@@ -1,6 +1,7 @@
 # Maya Imports
+from imp import reload
+
 from maya import OpenMayaUI
-from maya import cmds
 
 # Pyside Imports
 from PySide2 import QtCore, QtGui, QtWidgets

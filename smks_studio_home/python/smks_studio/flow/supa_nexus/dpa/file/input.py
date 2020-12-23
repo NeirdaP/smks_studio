@@ -133,6 +133,12 @@ class ProductRefInput(BaseInput):
                 return product.get_version_path(version)
         return ''
 
+    def get_valid_versions(self):
+        product = self.product.get()
+        if product:
+            return product.file.get_valid_versions()
+        return []
+
     def _fill_ui(self, ui):
         product = self.product.get()
         if product:
@@ -529,6 +535,7 @@ class Inputs(SmksMap, FolderMixin):
         try:
             input = self.add(input_name, input_type)
         except ValueError:
+            self.change_type(input_name, input_type)
             input = self.get_mapped(input_name)
         input.file.set(file)
         if priority >= 0:

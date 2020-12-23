@@ -124,6 +124,15 @@ class KitsuClient(ProdTrackerClient):
         return sorted(tasks, key=lambda x: int(x['type']['priority']))
 
     @handle_route_error
+    def clear_previews(self, task):
+        try:
+            comments = gazu.task.all_comments_for_task(task)
+        except gazu.exception.RouteNotFoundException:
+            return []
+        for comment in comments:
+            gazu.task.remove_comment(comment)
+
+    @handle_route_error
     def get_previews(self, task, max_comments=3):
         try:
             comments = gazu.task.all_comments_for_task(task)
@@ -245,15 +254,22 @@ class KitsuClient(ProdTrackerClient):
         if not sequence:
             sequence = gazu.shot.new_sequence(self.project, seq_name)
 
-        existing = gazu.shot.get_shot_by_name(sequence, shot_name)
-        if existing:
-            return existing["id"]
-        shot = gazu.shot.new_shot(self.project, sequence, shot_name,
-                                  frame_in=frame_in, frame_out=frame_out, data=metadata)
+        shot = gazu.shot.get_shot_by_name(sequence, shot_name)
+        if not shot:
+            shot = gazu.shot.new_shot(self.project, sequence, shot_name,
+                                      frame_in=frame_in, frame_out=frame_out, data=metadata)
+        elif (frame_in and frame_out) or metadata:
+            data = dict(frame_in=frame_in, frame_out=frame_out)
+            data.update(metadata)
+            gazu.shot.update_shot_data(shot, data)
 
         if tasks is None:
             tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
-            for task_type in [gazu.task.get_task(task_id) for task_id in tasks_ids]:
+            for task_id in tasks_ids:
+                try:
+                    task_type = gazu.task.get_task_type(task_id)
+                except gazu.exception.RouteNotFoundException:
+                    continue
                 if task_type.get("for_shots"):
                     gazu.task.new_task(shot, task_type)
         else:

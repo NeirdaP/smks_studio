@@ -1,6 +1,9 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+import json
+import logging
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 
 
@@ -11,6 +14,8 @@ class MayaSetupWork(MayaWork):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        
+        super(MayaSetupWork, self).configure_scene(job, worker)
 
         meshes = generate_alembic.list_all_msh()
         maya_utils.add_objects_to_set(meshes, get_bksn_name(self._asset.name()),
@@ -31,4 +36,3 @@ class MayaSetupWork(MayaWork):
         for mesh in meshes:
             if not cmds.listRelatives(mesh, p=True):
                 cmds.parent(mesh, geo)
-

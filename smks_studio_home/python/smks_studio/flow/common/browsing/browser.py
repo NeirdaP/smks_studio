@@ -265,8 +265,6 @@ class Browser(smks_flow.SmksDynamicMap):
             modif = 'x'
         row['Modif. Date'] = modif
 
-        # row['Creation. Date'] = strftime("%d %b %Y %H:%M:%S", gmtime(File.file_creation_date(item.full_path.get())))
-
     def _fill_row_style(self, style, item, row):
         super(Browser, self)._fill_row_style(style, item, row)
         if not os.path.exists(item.full_path.get()):
@@ -305,12 +303,12 @@ class Browser(smks_flow.SmksDynamicMap):
         return destination_file
 
     def copy_file_here(self, path, subfolder=''):
-        dst_path = os.path.join(self.prepare_destination_path(path, subfolder), os.path.basename(path))
+        dst_path = self.prepare_destination_path(path, subfolder)
         shutil.copyfile(path, dst_path)
         return dst_path
 
     def move_file_here(self, path, subfolder=''):
-        dst_path = os.path.join(self.prepare_destination_path(path, subfolder), os.path.basename(path))
+        dst_path = self.prepare_destination_path(path, subfolder)
         shutil.move(path, dst_path)
         return dst_path
 
