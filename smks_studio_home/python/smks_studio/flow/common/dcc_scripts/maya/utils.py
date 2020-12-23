@@ -661,7 +661,7 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
         namespace=namespace,
         returnNewNodes=True,
     )
-    if parent and cmds.objectExists(parent):
+    if parent and cmds.objExists(parent):
         for root in reference_roots(namespace):
             cmds.parent(root, parent)
     return new_nodes
@@ -892,6 +892,9 @@ def make_transforms(transform_path):
     for part in transform_path.split('|'):
         transform = "%s|%s" % (current, part)
         if not cmds.objExists(transform):
-            cmds.group(name=transform, empty=True, parent=current or None)
+            if current:
+                cmds.group(empty=True, name=part, parent=current)
+            else:
+                cmds.group(empty=True, name=part)
         current = transform
-    return None
+    return current
