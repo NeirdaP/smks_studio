@@ -29,7 +29,6 @@ def create_and_connect_texture(texture_path, material, shader_node,
             except KeyError:
                 image = texture_path
 
-        print("\t create texture %s" % texture_path)
         try:
             texture_node = shading.create_texture_node_from_image(material, image)
         except RuntimeError as e:

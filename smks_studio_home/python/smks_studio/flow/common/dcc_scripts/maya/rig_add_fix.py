@@ -76,7 +76,6 @@ def fix_rig_add():
         r = attr.split("__")
         prefix = str(r[0]).lower()
         prefix = prefix.replace('_', '')
-        print(prefix)
 
         newlistAttrSupa = []
 

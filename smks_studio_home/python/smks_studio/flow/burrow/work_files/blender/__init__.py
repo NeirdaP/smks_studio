@@ -24,7 +24,6 @@ class BuildBlenderWorkJob(BlenderJob):
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
-        print(worker._log_filename)
         self._work.build(self, worker)
 
 

@@ -13,7 +13,6 @@ def run(args):
     anim_scene = args[0].strip('-')
     params = json.loads(args[1])
     settings = params.get("settings", dict())
-    print(anim_scene, params)
     framework.fps.get_input().set_float(settings.get('frame_rate', 24.0))
 
     doc = rumba.active_document()
