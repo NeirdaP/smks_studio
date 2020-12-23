@@ -301,7 +301,6 @@ class OpenSubstanceAction(flow.Action):
         surfacing = asset.get_task_of_type(SurfacingTask, create=True)
         work = surfacing.default_work()
 
-        print(work.file.path())
         logging.getLogger("kabaret.smks_studio").info(work.file.path())
 
         init_substance = None

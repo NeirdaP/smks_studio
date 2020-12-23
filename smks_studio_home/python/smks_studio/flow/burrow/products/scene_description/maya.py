@@ -54,7 +54,7 @@ class MayaSceneDescription(SceneDescriptionJson):
     def apply_asset_info(cls, reference_id, asset_dict):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        assetRoot = maya_utils.ls('|{0}:*'.format(reference_id))
+        assetRoot = maya_utils.reference_roots(reference_id)
         if not assetRoot:
             return
 

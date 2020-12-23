@@ -24,6 +24,7 @@ class BlenderSceneDescription(SceneDescriptionJson):
 
     def get_asset_info(self, reference_id, asset_name):
         from smks_studio.flow.common.dcc_scripts.blender import utils
+        import math
 
         found_objects = utils.find_objects("*%s*:MODEL*" % asset_name)
 
@@ -37,14 +38,14 @@ class BlenderSceneDescription(SceneDescriptionJson):
 
         if not obj:
             return dict()
-
+        radian_to_degrees = 180.0/math.pi
         btranslation = list(obj.matrix_world.to_translation())
-        brotation = list(obj.matrix_world.to_euler('XYZ'))
+        brotation = [r*radian_to_degrees for r in list(obj.matrix_world.to_euler('XZY'))]
         bscale = list(obj.matrix_world.to_scale())
 
         return {
-            'translation': [btranslation[0], btranslation[2], btranslation[1]],
-            'rotation': [brotation[0], brotation[2], brotation[1]],
+            'translation': [btranslation[0], btranslation[2], -btranslation[1]],
+            'rotation': [brotation[0], brotation[2], -brotation[1]],
             'scale': [bscale[0], bscale[2], bscale[1]],
             'blender_path': obj.instance_collection.library.filepath
         }

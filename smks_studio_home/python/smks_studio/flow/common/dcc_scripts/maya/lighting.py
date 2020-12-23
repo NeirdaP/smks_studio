@@ -91,9 +91,9 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
         path = input["path"]
         namespace = input.get("namespace")
         if input.get("as_reference", True):
-            utils.add_reference(path, namespace or '', messager)
+            utils.add_reference(path, namespace=namespace or '', messager=messager)
         else:
-            utils.import_file(path, namespace or '', messager)
+            utils.import_file(path, namespace=namespace or '', messager=messager)
 
     visited = set()
     for to_replace_namespace, replacer_namespace in replacements_namespaces:
