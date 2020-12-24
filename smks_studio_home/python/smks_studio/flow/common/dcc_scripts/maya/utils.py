@@ -359,6 +359,8 @@ def get_shapes_transforms(shapes):
     """
     parents = set()
     for shape in shapes:
+        if not cmds.objExists(shape):
+            continue
         parent = cmds.listRelatives(shape, parent=True, fullPath=True)
         while parent:
             parent = parent[0]
@@ -396,7 +398,11 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
         for object in cmds.ls(leaf=True, transforms=True, geometry=True, long=True):
             if cmds.objExists(object) and object not in to_keep:
                 if cmds.objectType(object) != "transform":
-                    object = cmds.listRelatives(object, p=True, f=True)[0]
+                    object = cmds.listRelatives(object, p=True, f=True)
+                    if object:
+                        object = object[0]
+                    else:
+                        continue
                 parent = cmds.listRelatives(object, p=True, f=True)
                 if parent:
                     parents.add(parent[0])
@@ -650,6 +656,7 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
 
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):
+        _ensure_alembic_loaded(messager)
         file_type = "Alembic"
     elif scene_path.endswith('.mb'):
         file_type = "mayaBinary"
@@ -664,6 +671,28 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
     if parent and cmds.objExists(parent):
         for root in reference_roots(namespace):
             cmds.parent(root, parent)
+    return new_nodes
+
+
+def change_reference(ref_node, scene_path, messager=None):
+    messager = messager or print_message
+
+    if not ref_node.endswith("RN"):
+        ref_node += "RN"
+    messager('Change reference of %s:%s' % (ref_node, scene_path))
+
+    file_type = "mayaAscii"
+    if scene_path.endswith('.abc'):
+        file_type = "Alembic"
+    elif scene_path.endswith('.mb'):
+        file_type = "mayaBinary"
+
+    new_nodes = cmds.file(
+        scene_path,
+        type=file_type,
+        loadReference=ref_node,
+        returnNewNodes=True,
+    )
     return new_nodes
 
 

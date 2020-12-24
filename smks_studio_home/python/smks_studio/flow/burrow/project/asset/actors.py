@@ -290,10 +290,10 @@ class MayaGPUActor(MayaActor):
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
         alembic_nodes = utils.import_file(source_path)
-        alembic_nodes = cmds.ls(alembic_nodes, transforms=True)
         print(alembic_nodes)
-
-        rigging_anim.make_controller("WORLD", node, dimensions=get_node_dimensions(alembic_nodes[0]))
+        rigging_anim.make_controller("WORLD", node,
+                                     dimensions=get_node_dimensions(alembic_nodes[-1]) if alembic_nodes else None)
+        cmds.delete(alembic_nodes)
 
         utils.save_scene(export_path, worker.message)
 
