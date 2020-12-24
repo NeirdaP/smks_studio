@@ -1175,7 +1175,7 @@ class File(Versionable, FileMixin):
         dependencies = dict()
 
         if sys.platform == "win32":
-            matcher = re.compile(r"([a-zA-Z]:([\\/]+))"
+            matcher = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"
                                  r"(\w[\w&=\-. \[\]]*[\\/]+)+"
                                  r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")
         begin_matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
@@ -1675,6 +1675,9 @@ class Folder(Versionable, FolderMixin):
         if overridden and os.path.isfile(overridden):
             return overridden
         return FolderMixin.path(self)
+
+    def working_path(self):
+        return self.path()
 
     def get_valid_dirname(self):
         return self.get_valid_filename()

@@ -19,7 +19,7 @@ from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.file import FolderMixin
 
 from .shot_task import ShotProductTask
-from .anim import AnimTask
+from .anim import AnimTask, LayoutTask
 
 
 class Montage(SmksObject):
@@ -117,7 +117,7 @@ class ExtraResources(Browser):
 class Shot(TasksGroupTask):
 
     TASK_TYPES = {
-        "Layout": AnimTask,
+        "Layout": LayoutTask,
         "Animation": AnimTask,
     }
 
@@ -161,7 +161,7 @@ class Shot(TasksGroupTask):
         return "%s - %s" % (self.sequence.get(), self.shot.get())
 
     def files_prefix(self):
-        return '%s_%s' % (self.SHOT_SHORT_TYPE, self.name())
+        return '%s_%s' % (self.SHOT_SHORT_TYPE, self.name()) if self.SHOT_SHORT_TYPE else self.name()
 
     def get_settings(self):
         return self._shots.settings

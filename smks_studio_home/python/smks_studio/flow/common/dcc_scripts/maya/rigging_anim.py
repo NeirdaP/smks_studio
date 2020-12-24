@@ -160,16 +160,22 @@ def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first
                          samples=samples, progress_visitor=progress_visitor, start=first, end=last)
 
 
-def make_controller(name, node):
+def make_controller(name, node, dimensions=None):
     import maya.cmds as cmds
     import logging
     import sys
 
     from smks_core.rigging import create
-    from smks_core.utils.maya.bounding_boxes import get_dimensions
-    dimensions = get_dimensions([node])
+    from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+    from smks_core.utils.maya.lib import ALL_AXES
+
     logging.getLogger("smks_core").setLevel(logging.DEBUG)
-    controller = create.create_preset_curve(scale=dimensions, name=name)
+
+    if dimensions is None:
+        dimensions = get_node_dimensions(node)
+    if sum(dimensions) < 0.001:
+        dimensions = [1, 1, 1]
+    controller = create.create_preset_curve(scale=dimensions, shape_direction=ALL_AXES[1], name=name)
 
     controller = cmds.ls(str(controller), l=True)
     try:

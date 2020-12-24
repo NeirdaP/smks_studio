@@ -44,7 +44,6 @@ class MayaWork(Work):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         input_path = input.get_direct_read_path()
-        worker.message("Input %r:%s" % (input, input_path))
 
         ext = os.path.splitext(input_path)[1]
         version = None
@@ -58,7 +57,6 @@ class MayaWork(Work):
 
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if isinstance(input, SceneDescriptionJson):
-                print("INGEST SD", input)
                 input.read_and_apply(MayaSceneDescription, sd_version=version)
             elif isinstance(input, TexturesFolderProduct):
                 maya_utils.repath_texture(input_path, worker.message)
@@ -71,7 +69,10 @@ class MayaWork(Work):
             except Exception as e:
                 worker.message(str(e))
 
-    def configure_scene(self, job, worker):
+    def pre_configure_scene(self, job, worker):
+        pass
+
+    def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
 
@@ -92,6 +93,8 @@ class MayaWork(Work):
 
         worker.set_progress(0, max, 'Initializing Scene.')
         maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+
+        self.pre_configure_scene(job, worker)
         if source_path and os.path.isfile(source_path):
             try:
                 maya_utils.import_file(source.path(), preserve_references=False, messager=worker.message)
@@ -101,7 +104,7 @@ class MayaWork(Work):
         for i, input in enumerate(self._task.inputs.mapped_items()):
             worker.set_progress(1+i, max, 'Initializing Scene.')
             self._ingest_input(worker, source_path, input, is_update)
-        self.configure_scene(job, worker)
+        self.post_configure_scene(job, worker)
 
         maya_utils.save_scene(product_file, worker.message)
         worker.set_progress(2, 2, 'Publishing Scene.')
