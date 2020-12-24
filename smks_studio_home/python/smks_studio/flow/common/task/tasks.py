@@ -73,7 +73,6 @@ class AddTask(flow.Action):
             return self.get_result(close=False)
 
 
-
 class ToggleShowDoneAction(flow.Action):
 
     _tasks = flow.Parent()

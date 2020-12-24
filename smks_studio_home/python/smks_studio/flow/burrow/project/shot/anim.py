@@ -6,8 +6,10 @@ import os
 
 from kabaret import flow
 
+from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
+from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
 from .shot_task import ShotProductTask
 from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
@@ -15,6 +17,8 @@ from ...work_files.maya import MayaWork
 
 
 class MayaAnimWork(MayaWork):
+
+    _shot = flow.Parent(4)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
@@ -24,7 +28,6 @@ class MayaAnimWork(MayaWork):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         input_path = input.get_direct_read_path()
-        worker.message("Input %r:%s" % (input, input_path))
 
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
@@ -36,6 +39,7 @@ class MayaAnimWork(MayaWork):
             anim_input = input.product.get()
 
         handled = False
+        project_path = self.root().project().path()
         if isinstance(anim_input, Product) or isinstance(anim_input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
@@ -44,15 +48,51 @@ class MayaAnimWork(MayaWork):
                         anim_input._asset.ASSET_SHORT_TYPE,
                         anim_input._asset.name()
                     )))
-                    maya_utils.add_reference(input_path, parent=parent, namespace=namespace)
+                    input_path = input_path.replace('\\', '/')
+                    for key, value in os.environ.items():
+                        if key.endswith("_PATH") and os.path.isdir(value):
+                            input_path = input_path.replace(value.replace('\\', '/')+'/', "$%s/" % key)
+                    if is_update:
+                        maya_utils.change_reference(namespace, input_path, messager=worker.message)
+                    else:
+                        maya_utils.add_reference(input_path, parent=parent, namespace=namespace, messager=worker.message)
                     handled = True
                     
         if not handled:
             super(MayaAnimWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
+    def post_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        messager = worker.message
+
+        first, last = self._shot.montage.get_scene_range()
+        shots_start_frame = self._shot.get_settings().global_settings.shots_start_frame.get()
+
+        if shots_start_frame:
+            duration = last - first
+            start_frame_to_keep = int(first - duration)
+            end_frame_to_keep = int(last + duration)
+
+            shift = shots_start_frame - first
+            if rigging_anim.has_keyframes(start_frame_to_keep, end_frame_to_keep):
+                try:
+                    rigging_anim.shift_keys(start_frame_to_keep, end_frame_to_keep, shift, messager)
+                except RuntimeError as e:
+                    messager("ERROR: %r" % e)
+        maya_utils.set_range(first, last, messager)
+
+    def update_is_available(self):
+        return True
+
 
 class MayaAnimBaked(MayaAlembicBaked):
     FAMILY = 'AnimBaked'
+
+
+class MayaLayoutProduct(MayaProduct):
+    FAMILY = "LayoutProduct"
 
 
 class AnimTask(ShotProductTask):
@@ -63,7 +103,7 @@ class AnimTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor]
+        return [MayaGPUActor, SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor,MayaLayoutActor]
 
     def available_work_types(self):
         return [MayaAnimWork]
@@ -72,8 +112,16 @@ class AnimTask(ShotProductTask):
         return MayaAnimWork
 
     def available_product_types(self):
-        return [MayaAnimBaked, AttributesJsonProduct]
+        return [MayaAnimBaked, MayaSceneDescription, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaAnimBaked
 
+
+class LayoutTask(AnimTask):
+
+    def available_product_types(self):
+        return [MayaLayoutProduct, MayaAnimBaked, MayaSceneDescription, AttributesJsonProduct]
+
+    def get_default_product_type(self):
+        return MayaLayoutProduct

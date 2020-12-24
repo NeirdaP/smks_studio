@@ -252,6 +252,8 @@ class ExploreTaskAction(ExploreEditAction):
 
 class Task(SmksObject, FolderMixin):
 
+    DEFAULT_ORDER = 100
+
     TYPENAME = "Standard"
 
     _thumbnail = flow.Child(TaskThumbnail)
@@ -261,6 +263,7 @@ class Task(SmksObject, FolderMixin):
     head = flow.Computed().ui(editor='label', label="")
     assigned = flow.Child(AssignedUser)
 
+    _order = flow.Param(0)
     _comment = flow.Param("").ui(editor="textarea")
 
     with flow.group("Prod Tracker"):
@@ -330,6 +333,9 @@ class Task(SmksObject, FolderMixin):
 
     def get_additional_status(self):
         return []
+
+    def task_order(self):
+        return self._order.get() or self.DEFAULT_ORDER
 
     def get_icon_ref(self):
         status_to_icon = {
