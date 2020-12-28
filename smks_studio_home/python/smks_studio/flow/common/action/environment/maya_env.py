@@ -659,6 +659,14 @@ class MayaEnvironment(Environment):
         self._env['MAYABATCH'] = self.get_maya_batch()
         self._env['MAYAPY'] = self.get_mayapy()
 
+
+        try:
+            self._env['PROJECT_ASSETS_PATH'] = self.root().project().get_assets_path()
+            self._env['PROJECT_SHOTS_PATH'] = self.root().project().get_shots_path()
+        except (AttributeError, NotImplementedError):
+            pass
+        self._env['PROJECT_PATH'] = self.root().project().path()
+
         #
         # CONFIGURE MAYA ENV VARS
         script_root_path = self.get_value(self.script_root_path)
