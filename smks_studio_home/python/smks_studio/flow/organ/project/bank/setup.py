@@ -31,23 +31,6 @@ from smks_studio.flow.common.file.versioning import PublishAll
 import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
-def init_setup_with_body_template(worker, log_filename, maya_settings, setup_scene, body_template_scene,
-                                  publish_message):
-    from smks_studio.flow.organ.organ_procs import assets as assets_module
-
-    worker.set_log_filename(log_filename)
-    
-    worker.set_progress(0, 1, 'Add Body Template %r.' % body_template_scene)
-
-    assets_module.init_setup_with_body_template(
-        maya_settings, body_template_scene, setup_scene, worker.message
-    )
-
-    worker.set_progress(1, 2, 'Publishing.')
-    utils.publish_file(setup_scene, publish_message, False, worker.message)
-    worker.set_progress(2, 2, 'Done.')
-
-
 class GotoUseCaseAction(cases.GotoUseCaseAction):
     CASE_CATEGORY = 'GYM'
 
@@ -109,26 +92,25 @@ class InitWithBodyTemplateJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._setup.scene.get_environment_namespace()
 
-    def _build_script(self):
-        setup_scene = self.get_setup_scene()
+    def run_job(self, worker):
+        from smks_studio.flow.organ.organ_procs import assets as assets_module
+
+        setup_scene = self._setup.scene
         body_template_scene = self.body_template_scene.get()
         publish_message = self.publish_message.get()
         maya_settings = self.get_maya_settings()
 
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_setup_with_body_template,
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            setup_scene=setup_scene,
-            publish_message=publish_message,
-            body_template_scene=body_template_scene,
-        )
-        return def_script + '\n' + call_script
+        worker.set_log_filename(self.get_log_filename())
 
-    def get_setup_scene(self):
-        return self._setup.scene.filename.get()
+        worker.set_progress(0, 1, 'Add Body Template %r.' % body_template_scene)
+
+        assets_module.init_setup_with_body_template(
+            maya_settings, body_template_scene, setup_scene.working_path(), worker.message
+        )
+
+        worker.set_progress(1, 2, 'Publishing.')
+        setup_scene.do_publish(publish_message, False)
+        worker.set_progress(2, 2, 'Done.')
 
     def get_maya_settings(self):
         return self._setup.get_settings().get_maya_settings_dict()
@@ -256,6 +238,9 @@ class InitializeTemplateAction(InitializeSetupAction):
 
     source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
 
+    def _get_jobs(self, button):
+        return self._setup.init_with_mod_jobs
+
 
 class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
@@ -308,8 +293,8 @@ class ExportIntoSetupAction(RunJobAction):
         return self._setup.init_with_body_template_jobs
 
     def get_buttons(self):
-        revision = self._body_template.scene.get_last_reversion()
-        self.publish_message.set("Updated with body template \"%s\"" % revision.msg.split('\n', 1)[0].strip())
+        revision = self._body_template.scene.get_history().mapped_items(page_size=2)[0]
+        self.publish_message.set("Updated with body template \"%s\"" % revision.message.get().split('\n', 1)[0].strip())
         message = ["You are about to export the current scene into %r" % os.path.basename(self._setup.scene.path())]
 
         destination = self._setup.scene
