@@ -220,22 +220,24 @@ class MayaLayoutActor(MayaActor):
         super(MayaLayoutActor, self).configure_scene(job, worker)
 
         meshes = utils.list_set_content(get_bksn_name(self._asset.name()))
-        meshes = [mesh for mesh in meshes if 'c_rigadd' not in mesh]
+        meshes = [mesh for mesh in meshes if 'c_rigadd' not in mesh.lower()]
         unlock_assets_from_list(meshes)
         unlockChildrenOf("ALL", ["msh_specu"])
 
-        world_ctrl = cmds.ls("WORLD", l=True) + cmds.ls("*WALK", l=True)
+        world_ctrl = cmds.ls("Offset_*", l=True) + cmds.ls("WORLD", l=True) + \
+                     cmds.ls("*WALK", l=True) + cmds.ls("*FLY", l=True)
         to_keep = set()
 
         if world_ctrl:
             for ctrl in world_ctrl:
                 to_delete = [child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
                              if child not in world_ctrl and child not in meshes]
-                print(meshes, to_delete)
+                print(to_delete)
                 cmds.delete(to_delete)
             parents = utils.get_shapes_transforms(meshes)
             if parents:
-                to_keep.update(cmds.parent(list(parents), cmds.ls("c_WALK", l=True) or world_ctrl[-1]))
+                parent = cmds.ls("c_FLY", l=True) or cmds.ls("c_WALK", l=True) or world_ctrl[-1]
+                to_keep.update(cmds.parent(list(parents), parent))
             else:
                 to_keep.update(meshes)
         to_keep.update(cmds.ls("*c_rigAdd", l=True))
