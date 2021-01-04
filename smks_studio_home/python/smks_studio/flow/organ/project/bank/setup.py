@@ -300,7 +300,7 @@ class ExportIntoSetupAction(RunJobAction):
         destination = self._setup.scene
         if os.path.exists(destination.path()):
             if destination.is_versioned():
-                locker, has_lock = self._setup.scene.get_lock_infos()
+                locker, has_lock = self._setup.scene.get_lock_info()
                 if locker:
                     if not has_lock:
                         self.message.set("<font color='orange'>You cannot initialize the Setup scene, "

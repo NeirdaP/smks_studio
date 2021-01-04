@@ -462,7 +462,8 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         raise NotImplementedError()
 
     def get_buttons(self):
-        self.message.set(self.DEFAULT_MESSAGE)
+        if self.DEFAULT_MESSAGE:
+            self.message.set(self.DEFAULT_MESSAGE)
         return [self.CANCEL, self.OK]
 
     def _fill_ui(self, ui):
