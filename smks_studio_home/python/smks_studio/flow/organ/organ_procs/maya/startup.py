@@ -304,9 +304,11 @@ def show_kabaret_context(*args):
 
 
 def restart_and_show_kabaret(*args):
+    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
     global _SESSION
 
     if not _SESSION:
         return install_kabaret_ui_client()
-    _SESSION.cmds.Flow.reload_project(os.environ['KABARET_ENVIRONMENT_OID'])
+    if _SESSION.find_view(FlowView.view_type_name()):
+        _SESSION.cmds.Flow.reload_project(os.environ['KABARET_ENVIRONMENT_OID'])
     return show_kabaret_context()
