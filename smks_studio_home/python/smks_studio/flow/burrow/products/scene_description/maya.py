@@ -54,7 +54,10 @@ class MayaSceneDescription(SceneDescriptionJson):
     def apply_asset_info(cls, reference_id, asset_dict):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        assetRoot = maya_utils.reference_roots(reference_id)
+        try:
+            assetRoot = maya_utils.reference_roots(reference_id)
+        except RuntimeError:
+            return
         if not assetRoot:
             return
 

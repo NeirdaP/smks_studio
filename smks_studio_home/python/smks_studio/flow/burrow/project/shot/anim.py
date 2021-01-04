@@ -55,7 +55,10 @@ class MayaAnimWork(MayaWork):
                     if is_update:
                         maya_utils.change_reference(namespace, input_path, messager=worker.message)
                     else:
-                        maya_utils.add_reference(input_path, parent=parent, namespace=namespace, messager=worker.message)
+                        try:
+                            maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace, messager=worker.message)
+                        except RuntimeError as e:
+                            print(e)
                     handled = True
                     
         if not handled:
