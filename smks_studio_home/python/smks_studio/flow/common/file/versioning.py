@@ -1108,6 +1108,9 @@ class Versionable(SmksObject):
         """
         raise NotImplementedError()
 
+    def get_history(self):
+        return self.open_history.history
+
     def compute_child_value(self, child_value):
         if child_value is self.sum_up:
             sum_up = ""
