@@ -62,6 +62,53 @@ class RemoveCastingItemAction(SmksAction):
         casting.touch()
 
 
+class ImportSubCastingAction(SmksAction):
+
+    ICON = 'actors'
+
+    _casting = flow.Parent(2)
+    _casting_item = flow.Parent()
+
+    OK_MISSING, OK_ALL = 'Import Missing', 'Import All'
+    OK = OK_MISSING
+
+    def allow_context(self, context):
+        if not super(ImportSubCastingAction, self).allow_context(context):
+            return False
+        casted = self._casting_item.casted.get()
+        try:
+            return bool(casted.casting.mapped_names())
+        except AttributeError:
+            return False
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        buttons = super(ImportSubCastingAction, self).get_buttons()
+        casted = self._casting_item.casted.get()
+        sub_casting = casted.casting.mapped_names()
+        self.message.set("Import casting of %s (%d items)" % (casted.name(), len(sub_casting)))
+        return buttons + [self.OK_ALL]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        casted = self._casting_item.casted.get()
+        sub_casting = casted.casting.mapped_items()
+
+        if button is self.OK_MISSING:
+            existing = set(self._casting.mapped_names())
+        else:
+            existing = set()
+
+        for sub_item in sub_casting:
+            if sub_item.name() in existing:
+                continue
+            self._casting.add_asset(sub_item.casted.get(), sub_item.cast_id.get())
+        self._casting.touch()
+
+
 class CastingItem(SmksObject):
     ICON = 'asset'
 
@@ -76,6 +123,8 @@ class CastingItem(SmksObject):
 
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
     remove_this_asset = flow.Child(RemoveCastingItemAction).ui(hidden=True)
+
+    import_sub_casting = flow.Child(ImportSubCastingAction)
 
     _is_static_override = flow.Param(None)
     _use_shading_scene_override = flow.Param(None)
