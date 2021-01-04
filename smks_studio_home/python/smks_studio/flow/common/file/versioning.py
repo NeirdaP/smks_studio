@@ -1274,6 +1274,10 @@ class Versionable(SmksObject):
         valid_revision = vs_system.get_version_revision(self, valid_version)
         return [ver for ver in vs_system.get_revision_versions(self, valid_revision) if ver != valid_version]
 
+    def get_lock_info(self):
+        vs_system = self.root().project().versioning_system()
+        return vs_system.get_locker(self)
+
     def file_sum_up(self):
         """
         Return a html formatted text describing the file status
