@@ -97,7 +97,7 @@ class MayaWork(Work):
         self.pre_configure_scene(job, worker)
         if source_path and os.path.isfile(source_path):
             try:
-                maya_utils.import_file(source.path(), preserve_references=False, messager=worker.message)
+                maya_utils.import_file(source.path(), preserve_references=True, messager=worker.message)
             except Exception as e:
                 worker.message(str(e))
 

@@ -2,6 +2,9 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.utils import find_attr_in_parents
+from smks_kabaret.utils import copy_child
+from smks_kabaret.values.choices import SmksMultiChoice
+from smks_kabaret.flow import SmksObject, SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 
@@ -105,6 +108,65 @@ class ToggleShowAssignedAction(flow.Action):
         ui['icon'] = "show" if not self._tasks._show_assigned else "hide"
 
 
+class AssetsChoices(SmksMultiChoice):
+
+    _assets = flow.Parent(2)
+
+    def unfiltered_choices(self):
+        return self._assets.mapped_names()
+
+
+class CopyAssetsAction(SmksAction):
+    _assets = flow.Parent()
+
+    destination_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Supa\RRSpecial") \
+        .ui(editor="path", mode="d")
+    assets = flow.Param([], AssetsChoices)
+
+    DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
+    OK = 'Copy'
+
+    def process(self):
+        import shutil
+        import logging
+        import os
+
+        max = len(self.assets.get()*10)
+        logger = logging.getLogger("kabaret.smks_studio")
+        dst_folder = self.destination_folder.get()
+        src_path = self.root().project().path()
+
+        for i, asset_name in enumerate(self.assets.get()):
+            logger.info("Asset copy %s %d/%d \nprogress:%s"
+                        % (asset_name, i + 1, max, 1000 * i / max))
+            asset = self._assets.get_mapped(asset_name)
+            to_copy = []
+            for root, folders, files in os.walk(asset.path()):
+                for file in files:
+                    if ".VALID." in file and not file.endswith('spp'):  # do not copy substance files
+                        to_copy.append(os.path.join(root, file))
+                        work_file = os.path.join(os.path.dirname(root), file.replace(".VALID", ""))
+                        if os.path.isfile(work_file):
+                            to_copy.append(work_file)
+
+            if to_copy:
+                copy_progress_coef = 10.0/len(to_copy)
+                for j, src in enumerate(to_copy):
+                    dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
+                    logger.info("File Copy %s -> %s \nprogress:%s"
+                                % (src, dst, 100 * (i * 10 + j * copy_progress_coef) / max))
+                    try:
+                        os.makedirs(os.path.dirname(dst))
+                    except OSError:
+                        pass
+                    shutil.copyfile(src, dst)
+        logging.getLogger("kabaret.smks_studio").info("Asset Ingesting\nprogress:100")
+
+    def run(self, button):
+        import threading
+        threading.Thread(target=self.process).start()
+
+
 class Tasks(SmksMap, FolderMixin):
 
     _parent = flow.Parent()
@@ -115,6 +177,9 @@ class Tasks(SmksMap, FolderMixin):
     with flow.group("filter"):
         toggle_show_done = flow.Child(ToggleShowDoneAction)
         toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
+
+    with flow.group("Files"):
+        copy_asset_to = flow.Child(CopyAssetsAction)
 
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)

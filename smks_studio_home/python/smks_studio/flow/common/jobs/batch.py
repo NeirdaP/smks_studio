@@ -79,7 +79,7 @@ class BatchJob(OrganLocalJob):
         NB_STEPS = len(items)+1
 
         for i, item in enumerate(items, start=1):
-            if item.status.get() in (SetDoneAction.VALUE_TO_SET, SetCancelledAction.VALUE_TO_SET):
+            if item.status.get() in ("DONE", "WIP", SetCancelledAction.VALUE_TO_SET):
                 continue
 
             worker.set_progress(i, NB_STEPS, 'Execute script for %s' % item.flow_object.get().name())
@@ -329,8 +329,7 @@ class AddNewBatchAction(flow.Action):
             if self._batches.has_mapped_name(batch_name):
                 self.message.set("<font color='orange'>The batch %r already exists/</font>" % batch_name)
                 return self.get_result(close=False)
-            batch = self._batches.add(batch_name)
-            batch.destination_name.set(self.destination_folder_name.get())
+            self._batches.add(batch_name)
             self._batches.touch()
             return self.get_result()
 

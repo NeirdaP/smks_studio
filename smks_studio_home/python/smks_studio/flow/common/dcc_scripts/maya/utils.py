@@ -362,11 +362,14 @@ def get_shapes_transforms(shapes):
         if not cmds.objExists(shape):
             continue
         parent = cmds.listRelatives(shape, parent=True, fullPath=True)
-        while parent:
-            parent = parent[0]
-            if cmds.objectType(parent):
-                parents.add(parent)
-                break
+        if parent:
+            while parent:
+                parent = parent[0]
+                if cmds.objectType(parent, isType='transform'):
+                    parents.add(parent)
+                    break
+        else:
+            parents.add(shape)
     parents = sorted(list(parents), key=lambda x: len(x))
     result = []
     for parent in parents:
@@ -715,18 +718,18 @@ def unload_reference(ref, messager=None):
     cmds.file(ref_scene_path, unloadReference=node)
 
 
-def ensure_reference(ref_scene_path, namespace, messager=None):
+def ensure_reference(ref_scene_path, namespace, parent=None, messager=None):
     messager = messager or print_message
 
     messager('Ensuring Reference to (%s:)%s' % (namespace, ref_scene_path,))
-
+    node = namespace
+    if not node.endswith('RN'):
+        node += 'RN'
     try:
-        cmds.file(ref_scene_path, selectAll=True)
-    except RuntimeError:
-        return add_reference(ref_scene_path, namespace=namespace, messager=messager)
+        nodes = cmds.referenceQuery(node, nodes=True, dagPath=True)
+    except RuntimeError as e:
+        return add_reference(ref_scene_path, parent=parent, namespace=namespace, messager=messager)
     else:
-        nodes = cmds.ls(sl=True)
-        node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
         cmds.file(ref_scene_path, loadReference=node)
         return nodes
 
