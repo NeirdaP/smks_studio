@@ -156,6 +156,13 @@ class VersioningSystem(SmksObject):
         """
         raise NotImplementedError()
 
+    def get_revision_entry(self, file, revision):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        raise NotImplementedError()
+
     def get_versions(self, file):
         """
         Return the versions list ordered by time
