@@ -270,6 +270,14 @@ class VersaSystem(VersioningSystem):
         entries = self.send_command("file_history \"%s\"" % file)
         return [(entry[0], entry[4], entry[2], entry[3], entry[5]) for entry in entries]
 
+    def get_revision_entry(self, file, revision):
+        """
+        Return the revisions list
+        :return: list of tuple (id: variant, timestamp: int, author: str, message: str, versions: list)
+        """
+        entry = self.send_command("revision_info \"%s\"" % revision)
+        return (entry[0], entry[4], entry[2], entry[3], entry[5])
+
     def get_path(self, file, version=None, revision=None, in_repo=False):
         file = file.path()
         if version:

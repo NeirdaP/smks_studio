@@ -330,6 +330,10 @@ class ReversionSystem(VersioningSystem):
             for entry in entries
         ])
 
+    def get_revision_entry(self, file, revision):
+        rvs = self.get_client(file)
+        return rvs._get_revision_entry(revision)
+
     def get_path(self, file, version=None, revision=None, in_repo=False):
         path = file.path()
         dir, name = os.path.split(path)

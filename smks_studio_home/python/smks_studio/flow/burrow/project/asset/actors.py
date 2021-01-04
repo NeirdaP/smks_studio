@@ -229,10 +229,15 @@ class MayaLayoutActor(MayaActor):
 
         if world_ctrl:
             for ctrl in world_ctrl:
-                cmds.delete([child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
-                             if child not in world_ctrl and child not in meshes])
+                to_delete = [child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
+                             if child not in world_ctrl and child not in meshes]
+                print(meshes, to_delete)
+                cmds.delete(to_delete)
             parents = utils.get_shapes_transforms(meshes)
-            to_keep.update(cmds.parent(list(parents), cmds.ls("c_WALK", l=True) or world_ctrl[-1]))
+            if parents:
+                to_keep.update(cmds.parent(list(parents), cmds.ls("c_WALK", l=True) or world_ctrl[-1]))
+            else:
+                to_keep.update(meshes)
         to_keep.update(cmds.ls("*c_rigAdd", l=True))
         to_keep.update(world_ctrl)
 

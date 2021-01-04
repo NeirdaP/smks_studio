@@ -376,3 +376,8 @@ class Task(SmksObject, FolderMixin):
         smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
+
+    def add_comment(self, message, status=None):
+        if self._prod_tracker_id.get():
+            prod_tracker = self.root().project().production_tracker_client()
+            prod_tracker.post_task_comment(self._prod_tracker_id.get(), message, status=status)
