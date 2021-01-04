@@ -571,7 +571,7 @@ def get_root_object():
     return root
 
 
-def export_fbx(destination_file, objects_to_export, export_hierarchy=True):
+def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale=0.01):
     if export_hierarchy:
         for o in objects_to_export:
             if o.parent and o.parent not in objects_to_export:
@@ -589,7 +589,7 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True):
 
     select(objects_to_export)
     bpy.ops.export_scene.fbx(filepath=destination_file,
-                             global_scale=0.01,
+                             global_scale=scale,
                              use_selection=True,
                              use_custom_props=True,
                              bake_anim=False)
@@ -629,3 +629,10 @@ def remove_all_modifiers(meshes):
     for mesh in meshes:
         for modifier in list(mesh.modifiers):
             mesh.modifiers.remove(modifier)
+
+
+def all_children(object):
+    children = object.children
+    for child in object.children:
+        children += all_children(child)
+    return children

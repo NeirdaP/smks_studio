@@ -8,9 +8,10 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
+from smks_kabaret.flow import SmksObject, SmksAction
+
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.flow.organ.project.settings import Settings
 
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser
