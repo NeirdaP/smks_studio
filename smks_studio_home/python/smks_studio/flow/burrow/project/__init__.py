@@ -113,6 +113,7 @@ class CommonResources(SmksObject, FolderMixin):
 
     with flow.group("Lookdev"):
         lookdev_render_set = flow.Child(BlenderScene)
+        rescaled_lookdev_render_set = flow.Child(BlenderScene)
     with flow.group("Lookdev"):
         surfacing_base_file = flow.Child(SubstanceProject)
     library = flow.Child(Library)
@@ -304,3 +305,9 @@ class BurrowProject(SmksProject):
 
     def get_work_path(self):
         return self.path_dirname()
+
+    def get_assets_path(self):
+        return self.assets.path()
+
+    def get_shots_path(self):
+        return self.shots.path()
