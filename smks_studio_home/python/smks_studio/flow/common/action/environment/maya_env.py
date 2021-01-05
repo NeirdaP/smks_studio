@@ -165,6 +165,10 @@ class VrayEnvironment(PluginEnvironment):
             )
 
         vray_dir = self.get_vray_dir(maya_version)
+        try:
+            vray_version = int(self.vray_version.get())
+        except:
+            vray_version = 43000
 
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
@@ -174,12 +178,14 @@ class VrayEnvironment(PluginEnvironment):
             return path
 
         self.add_environment_path('MAYA_RENDER_DESC_PATH', get_vray_path('maya_root/bin/rendererDesc'))
-        os.environ['VRAY_FOR_MAYA%s_MAIN_x64' % (maya_version,)] = get_vray_path('maya_vray')
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,),
+        prefix = '' if vray_version >= 40000 else '_x64'
+
+        os.environ['VRAY_FOR_MAYA%s_MAIN%s' % (maya_version, prefix)] = get_vray_path('maya_vray')
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS%s' % (maya_version, prefix),
                                   get_vray_path('maya_vray/vrayplugins'))
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), self.custom_plugins_path.get())
-        self.add_environment_path('VRAY_TOOLS_MAYA%s_x64' % (maya_version,), get_vray_path('vray/bin'))
-        self.add_environment_path('VRAY_OSL_PATH_MAYA%s_x64' % (maya_version,), get_vray_path('vray/opensl'))
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS%s' % (maya_version, prefix), self.custom_plugins_path.get())
+        self.add_environment_path('VRAY_TOOLS_MAYA%s%s' % (maya_version, prefix), get_vray_path('vray/bin'))
+        self.add_environment_path('VRAY_OSL_PATH_MAYA%s%s' % (maya_version, prefix), get_vray_path('vray/opensl'))
         self.add_environment_path('VRAY_AUTH_CLIENT_FILE_PATH', self.vray_root.get())
 
         self.add_environment_path('PATH', get_vray_path('maya_root/bin').replace('/', '\\') + ';'
@@ -190,8 +196,8 @@ class VrayEnvironment(PluginEnvironment):
         self.add_environment_path('PYTHONPATH', get_vray_path('maya_vray/scripts'))
         # self.add_environment_path('MAYA_MODULE_PATH', get_vray_path('maya_root/modules'))
         os.environ['VRAY_PATH'] = get_vray_path('maya_vray/bin')
-        self.add_environment_path('VRAY_TOOLS_MAYA%s_x64' % (maya_version,), get_vray_path('maya_vray/bin'))
-        self.add_environment_path('VRAY_PLUGINS_x64', get_vray_path('maya_vray/plug-ins'))
+        self.add_environment_path('VRAY_TOOLS_MAYA%s%s' % (maya_version, prefix), get_vray_path('maya_vray/bin'))
+        self.add_environment_path('VRAY_PLUGINS%s', get_vray_path('maya_vray/plug-ins'))
 
         sys.path.append(get_vray_path('maya_vray/scripts'))
 
@@ -742,9 +748,11 @@ class MayaEnvironment(Environment):
                     import supa_tools_install  # @UnresolvedImport
                     if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
                         supa_tools_install.install_env(['render'])
+                        logger.info("Render Supa tools installed !")
                     else:
                         supa_tools_install.install_env()
                         maya.utils.executeDeferred(self.install_supa_tools)
+                        logger.info("Supa tools installed !")
                 else:
                     logger.error('%r does not have supa_tools_install.py file' % tools_root)
         else:
