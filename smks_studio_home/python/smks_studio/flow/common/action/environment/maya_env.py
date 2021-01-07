@@ -743,18 +743,18 @@ class MayaEnvironment(Environment):
         if tools_root:
             import sys
             sys.path.append(tools_root)
-            if not maya.cmds.about(batch=True):
-                if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
-                    import supa_tools_install  # @UnresolvedImport
-                    if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
-                        supa_tools_install.install_env(['render'])
-                        logger.info("Render Supa tools installed !")
-                    else:
-                        supa_tools_install.install_env()
-                        maya.utils.executeDeferred(self.install_supa_tools)
-                        logger.info("Supa tools installed !")
+            logger.info("Installing Supa Tools")
+            if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
+                import supa_tools_install  # @UnresolvedImport
+                if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
+                    supa_tools_install.install_env(['render'])
+                    logger.info("Render Supa Tools installed !")
                 else:
-                    logger.error('%r does not have supa_tools_install.py file' % tools_root)
+                    supa_tools_install.install_env()
+                    maya.utils.executeDeferred(self.install_supa_tools)
+                    logger.info("Supa Tools installed !")
+            else:
+                logger.error('%r does not have supa_tools_install.py file' % tools_root)
         else:
             logger.warning('SUPA_TOOLS_ROOT not defined in environ')
 
