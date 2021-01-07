@@ -1,39 +1,36 @@
+import os
 from maya import cmds
 
 
-def get_selection(returnType='assembly'):
-    selectionList = []
+def get_selection():
 
+    selectionCurves = []
     selectedAssets = cmds.ls(selection=True)
 
+    # If nothing is selected, get all transform curves
     if not selectedAssets:
-        selectionList = cmds.ls(type='assemblyReference')
+        for curve in cmds.ls(type='nurbsCurve'):
+            parent = cmds.listRelatives(asset, parent=True, type="transform")
 
+            if len(parent) == 1:
+                selectionCurves.append(parent[0])
+
+    # get only transform curves from selection 
     for asset in selectedAssets:
-        if cmds.objectType(asset, isType='assemblyReference'):
-            selectionList.append(asset)
         if cmds.objectType(asset, isType='transform'):
-            child = cmds.listRelatives(asset, children=True, type='assemblyReference')
-            if not child:
+            curve = cmds.listRelatives(asset, children=True, type="nurbsCurve")
+            if not curve:
                 continue
-            # INSERT_NAME_VERIFICATION
-            if len(child) == 1:
-                selectionList.append(child[0])
+            selectionCurves.append(asset)
 
-    if returnType == 'assembly':
-        return selectionList
+    # get all children from curve
+    childList = []
+    for curve in selectionCurves:
+        mesh = cmds.listRelatives(curve, children=True, type="transform")
+        if len(mesh) == 1:
+            childList.append(assetParent[0])
 
-    elif returnType == 'curve':
-        parentList = []
-        for asset in selectionList:
-            assetParent = cmds.listRelatives(asset, parent=True)
-            if len(assetParent) == 1:
-                parentList.append(assetParent[0])
-
-        return parentList
-
-    else:
-        raise RuntimeError('Unknown Return Type. Type can only be "assembly" or "curve"')
+    return selectionCurves, childList
 
 
 def _get_bbox_max_value(asset):
@@ -81,9 +78,37 @@ def switch_selectability(selection, is_selectable=False):
             cmds.setAttr('{0}.overrideDisplayType'.format(asset), 2)
 
 
-def switch_assembly(selection, actor=''):
-    for asset in selection:
-        cmds.assembly(asset, edit=True, activeLabel=actor)
+def get_reference(selection=True):
+
+    if not selection:
+        return cmds.ls(rf=True)
+
+    references = []
+    for asset in cmds.ls(sl=True):
+        namespace = asset.split(':')[0]
+        for ref in cmds.ls(rf=True):
+            if namespace in ref:
+                references.append(ref)
+
+    if not references:
+        raise Exception("no reference found for %s" % cmds.ls(sl=True))
+
+    return list(set(references))
+
+
+def replace_reference(ref, actor=''):
+
+    filepath = cmds.referenceQuery(ref, filename=True)
+
+    dirpath = os.path.dirname(filepath)
+    basename = os.path.basename(filepath)
+    assetName = basename.split("-")[0]
+    newFilepath = os.path.join(dirpath, "%s-Actor%s.VALID.ma" % (assetName, actor))
+
+    if not os.path.exists(newFilepath):
+        raise Exception("%s does not exist" % newFilepath)
+
+    cmds.file(newFilepath, lr=ref)
 
 
 def execute_in_maya():
