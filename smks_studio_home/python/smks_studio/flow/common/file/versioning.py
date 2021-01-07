@@ -1227,7 +1227,7 @@ class Versionable(SmksObject):
         to_remove = []
         for oid in refs:
             try:
-                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+                parent_oid = oid.rsplit('/', 1)[0]
             except:
                 to_remove.append(oid)
             else:
