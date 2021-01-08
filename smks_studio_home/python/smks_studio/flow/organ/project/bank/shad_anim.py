@@ -46,7 +46,7 @@ class InitShadAnimJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
         
         # turn the function to execute to python code
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
         NB_STEPS = 3
 
@@ -54,7 +54,7 @@ class InitShadAnimJob(MayaLocalJob):
         worker.set_progress(1, NB_STEPS, 'Initializing Shad Anim.')
 
         shad_anim_scene.add_to_versioning()
-        assets_module.init_shad_anim(
+        rigging_anim.init_shad_anim(
             maya_settings, setup_scene, bksn_set_name, shad_scene_path, worker.message
         )
         shad_anim_scene.do_publish("Initialize", True)
@@ -278,7 +278,7 @@ class ForAnimRumbaNode(RumbaNode):
 
 
 def supa_check_shad_anim(message, status, bksn_set_name):
-    import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
+    import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
 
     log_lines = []
     log = lambda txt, l=log_lines: (l.append(txt) or 1) and message.set('\n'.join(l))
@@ -294,9 +294,9 @@ def supa_check_shad_anim(message, status, bksn_set_name):
         return
 
     try:
-        import smks_studio.flow.organ.organ_procs.assets.maya
+        import smks_studio.flow.common.dcc_scripts.maya
     except:
-        set_failed('Cannot import smks_studio.flow.organ.organ_procs.maya module')
+        set_failed('Cannot import smks_studio.flow.common.dcc_scripts.maya module')
         return
 
     errors = []
@@ -411,8 +411,8 @@ class ShadAnim(AssetTask):
         return "Anim"
 
     def make_for_anim(self, worker, bksn_set_name, for_anim_scene, after_reap_script):
-        from smks_studio.flow.organ.organ_procs.assets import maya
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
         got_bake_stuff = True
 
@@ -425,20 +425,20 @@ class ShadAnim(AssetTask):
             worker.message("/!\\ No HOOK /!\\ ")
 
         try:
-            maya.assert_selection_set_exists(bksn_set_name, worker.message)
+            utils.assert_selection_set_exists(bksn_set_name, worker.message)
         except Exception as e:
             worker.message(str(e))
             got_bake_stuff = False
 
-        maya.unlock_all(worker.message)
-        maya.save_scene_as(for_anim_scene, worker.message)
+        utils.unlock_all(worker.message)
+        utils.save_scene(for_anim_scene, worker.message)
         return got_bake_stuff
 
     def make_static_bake(self, worker, bksn_set_name, bksn_static_set_name, static_cache_write_path):
-        from smks_studio.flow.organ.organ_procs.assets import maya
+        from smks_studio.flow.common.dcc_scripts.maya import bake
 
         try:
-            maya.bake_static_cache(bksn_static_set_name, bksn_set_name,
+            bake.bake_static_cache(bksn_static_set_name, bksn_set_name,
                                    static_cache_write_path, worker.message)
         except Exception as e:
             worker.message(str(e))
@@ -446,7 +446,7 @@ class ShadAnim(AssetTask):
         return True
 
     def make_rumba_node(self, worker, rumba_node_file):
-        from smks_studio.flow.organ.organ_procs import assets
+        from smks_studio.flow.common.dcc_scripts.maya import utils
 
         try:
             import mtorba.exporter
@@ -454,7 +454,7 @@ class ShadAnim(AssetTask):
             worker.message("Cannot Update Rumba node, Skipped ! " + str(e))
         else:
             worker.message("Update Rumba node")
-            assets.ensure_file_exists(rumba_node_file, False, '', worker.message)
+            utils.ensure_file_exists(rumba_node_file, False, '', worker.message)
             try:
                 mtorba.exporter.export(rumba_node_file)
             except Exception as e:
@@ -465,7 +465,7 @@ class ShadAnim(AssetTask):
                         bksn_set_name, for_anim_scene, rumba_node,
                         bksn_static_set_name,  static_cache, static_cache_write_path,
                         after_reap_script, also_validate):
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
         NB_STEPS = 10
 
@@ -474,7 +474,7 @@ class ShadAnim(AssetTask):
         self.for_anim_scene.add_to_versioning()
 
         assets_module.open_scene(setup_scene, maya_settings, worker.message)
-        assets_module.save_maya_scene(for_anim_scene, worker.message)
+        assets_module.save_scene(for_anim_scene, worker.message)
 
         worker.set_progress(3, NB_STEPS, 'Update For Anim')
         has_bake_stuff = self.make_for_anim(worker, bksn_set_name, for_anim_scene, after_reap_script)

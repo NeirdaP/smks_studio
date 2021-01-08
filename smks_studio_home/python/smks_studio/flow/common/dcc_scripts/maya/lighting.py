@@ -17,6 +17,16 @@ except ImportError:
     mel = None
 
 
+def ensure_vray_loaded(messager):
+    messager('Ensuring VRAY plugins is loaded.')
+
+    if not cmds.pluginInfo('vrayformaya', loaded=True, q=True):
+        messager('  -> Loading VRAY...')
+        cmds.loadPlugin('vrayformaya')
+    else:
+        messager('  -> Already loaded.')
+
+
 def apply_vray_settings(settings, messager=None):
     w = settings.get('width', -1)
     h = settings.get('height', -1)
@@ -79,7 +89,7 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
     utils.open_new_scene(lighting_scene, maya_settings, messager)
 
     if not os.path.isfile(lighting_scene):
-        utils.save_scene(messager)
+        utils.save_scene()
 
     activate_vray(messager)
     create_global_render_layer('VRAK', messager)
@@ -102,3 +112,25 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
                                          messager=messager, handle_lo_to_hi=True)
 
     utils.save_scene(lighting_scene, messager)
+
+
+def render_vray(output, width, height, format='png'):
+    vray = cmds.ls('vraySettings')[0]
+    cmds.undoInfo(openChunk=True)
+
+    cmds.setAttr('%s.fileNamePrefix' % vray, output, type="string")
+    cmds.setAttr('%s.imageFormatStr' % vray, format, type="string")
+    name = cmds.createNode('VRaySettingsNode', name='vraySettings')
+    cmds.setAttr("defaultRenderGlobals.ren", 'vray', type='string')
+    cmds.setAttr(name + ".height", width)
+    cmds.setAttr(name + ".width", height)
+    cmds.setAttr(name + ".globopt_geom_displacement", 1)
+    cmds.setAttr(name + ".globopt_render_viewport_subdivision", 1)
+    cmds.setAttr(name + ".ddisplac_maxSubdivs", 64)
+    cmds.undoInfo(closeChunk=True)
+    try:
+        cmds.vrend()
+    except Exception:
+        pass
+    cmds.undo()
+

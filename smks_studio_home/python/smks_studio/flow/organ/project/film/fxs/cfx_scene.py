@@ -29,7 +29,8 @@ class InitForCFXSceneJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs.assets import maya
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import bake
 
         for_cfx_scene = self._group.cfx_task.for_cfx
         scene_path = for_cfx_scene.path()
@@ -48,17 +49,17 @@ class InitForCFXSceneJob(MayaLocalJob):
         worker.message('Init For-CFX Scene %s' % scene_path)
 
         worker.set_progress(2, NB_STEPS, 'Opening New Scene.')
-        maya.open_new_scene(scene_path, maya_settings, worker.message)
+        utils.open_new_scene(scene_path, maya_settings, worker.message)
 
         worker.set_progress(3, NB_STEPS, 'Import Anim Bake.')
-        maya.import_alembic_cache(anim_archive_read_path, None, "_ASSETS_", worker.message)
+        bake.import_alembic_cache(anim_archive_read_path, None, "_ASSETS_", worker.message)
 
         worker.set_progress(5, NB_STEPS, 'Filtering Assets.')
-        maya.filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others=True,
+        utils.filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others=True,
                                   messager=worker.message)
 
         worker.set_progress(8, NB_STEPS, 'Save.')
-        maya.save_scene(worker.message)
+        utils.save_scene()
         for_cfx_scene.do_publish('(Re)Init from Anim Archive', True)
 
         if self.also_init_cfx.get():
@@ -141,8 +142,9 @@ class InitCFXSceneJob(MayaLocalJob):
 
     def run_job(self, worker):
         import maya.cmds as cmds
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import cfx
+        from smks_studio.flow.common.dcc_scripts.maya import substitution
 
         for_cfx_scene = self._group.cfx_task.for_cfx
         cfx_scene = self._group.cfx_task.cfx
@@ -158,7 +160,7 @@ class InitCFXSceneJob(MayaLocalJob):
 
         worker.set_progress(1, nb_steps, 'Initializing CFX Scene.')
         worker.set_progress(2, nb_steps, 'Init New Scene.')
-        assets_module.open_new_scene(cfx_scene.path(), maya_settings, worker.message)
+        utils.open_new_scene(cfx_scene.path(), maya_settings, worker.message)
         worker.set_progress(2, nb_steps, 'Init New Scene.')
 
         worker.message('Init CFX Scene %s' % (cfx_scene,))
@@ -169,8 +171,8 @@ class InitCFXSceneJob(MayaLocalJob):
             raise Exception('A VALID For-Cfx scene does not exists, cannot create Cfx scene (%r)' % (for_cfx_scene,))
 
         worker.set_progress(5, nb_steps, 'Open For CFX.')
-        maya_module.add_reference(path, FOR_CFX_NAMESPACE, worker.message)
-        maya_module.set_range(first, last, worker.message)
+        utils.add_reference(path, FOR_CFX_NAMESPACE, worker.message)
+        utils.set_range(first, last, worker.message)
 
         visited = set()
         step = 7
@@ -184,25 +186,25 @@ class InitCFXSceneJob(MayaLocalJob):
                     bank_name, asset_type, asset_name, \
                         ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
                     namespace = CFX_SETUP_PREFIX + ref_namespace
-                    new_nodes = cmds.listRelatives(assets_module.ensure_is_casted(
+                    new_nodes = cmds.listRelatives(utils.ensure_is_casted(
                         bank_name, asset_type, asset_name, ref_index,
                         namespace, path, messager=worker.message, namespaced_group=True
                     ), allDescendents=True) or []
                     # assets_module.reload_reference(path)
 
-                    nodes_to_export = set(assets_module.list_set_content(namespace+':'+SKIP_AUTO_BS_SET) or [])
-                    assets_module.set_smks_attribute(new_nodes, '', worker.message)
-                    assets_module.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace,
+                    nodes_to_export = set(utils.list_set_content(namespace+':'+SKIP_AUTO_BS_SET) or [])
+                    utils.set_smks_attribute(new_nodes, '', worker.message)
+                    utils.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace,
                                                      worker.message)
-                    assets_module.process_replacement_by_attr('', namespace+':mod',
+                    substitution.process_replacement_by_attr('', namespace+':mod',
                                                               False, visited, True, False,
                                                               worker.message, 'SmksCFX')
-                    assets_module.set_smks_attribute(list(nodes_to_export), ref_namespace, worker.message)
+                    utils.set_smks_attribute(list(nodes_to_export), ref_namespace, worker.message)
 
-        assets_module.init_nucleus_initial_states(first, worker.message)
+        cfx.init_nucleus_initial_states(first, worker.message)
 
         worker.set_progress(nb_steps-1, nb_steps, 'Saving CFX.')
-        assets_module.save_maya_scene(messager=worker.message)
+        utils.save_scene(messager=worker.message)
         cfx_scene.do_publish('Initialize CFX', False)
 
         worker.set_progress(nb_steps, nb_steps, 'End.')

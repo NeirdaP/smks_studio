@@ -118,7 +118,8 @@ class ModUnitTest(MayaLocalJob):
 
     def run_job(self, worker):
         import logging
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import unit_test
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')
@@ -128,7 +129,7 @@ class ModUnitTest(MayaLocalJob):
 
         scene_path = self._mod.scene.path()
         maya_module.open_scene(scene_path, self._mod.get_maya_settings_dict(), print_message)
-        maya_module.make_mod_test_scene()
+        unit_test.make_mod_test_scene()
 
         self._mod.tools.add_to_BKSN.run('')
         self._mod.tools.supa_save.publish_message.set("UNIT TEST")

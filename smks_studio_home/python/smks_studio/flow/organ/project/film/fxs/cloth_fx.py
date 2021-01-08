@@ -162,7 +162,8 @@ class ApplyCastingAction(SmksAction):
 
     def apply_casting(self):
         import maya.cmds as cmds
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import substitution
         from .cfx_scene import FOR_CFX_NAMESPACE, CFX_SETUP_PREFIX, SKIP_AUTO_BS_SET
 
         errors = []
@@ -195,7 +196,7 @@ class ApplyCastingAction(SmksAction):
                     nodes_to_export = set(assets_module.list_set_content(namespace+':'+SKIP_AUTO_BS_SET) or [])
                     assets_module.set_smks_attribute(new_nodes, '', self._log)
                     assets_module.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace, self._log)
-                    assets_module.process_replacement_by_attr('', namespace+':mod',
+                    substitution.process_replacement_by_attr('', namespace+':mod',
                                                               False, visited, True, False,
                                                               self._log, 'SmksCFX')
                     assets_module.set_smks_attribute(list(nodes_to_export), ref_namespace, self._log)

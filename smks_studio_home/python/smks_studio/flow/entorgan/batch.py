@@ -33,7 +33,7 @@ def load_source_as_module(source, module_name, import_it=True):
 
 
 def batch_items(worker, log_filename, maya_settings, script, destination_folder):
-    import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
+    import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
     import logging
     import os
 

@@ -20,8 +20,8 @@ class LoadFBXAction(flow.Action):
 
     @classmethod
     def load_fbx(cls, path):
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
-        from smks_studio.flow.organ.organ_procs.assets import print_message
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
         maya_utils.import_file(path, None, messager=print_message)
 
     def needs_dialog(self):

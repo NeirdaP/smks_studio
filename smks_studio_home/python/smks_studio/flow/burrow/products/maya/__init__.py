@@ -42,7 +42,7 @@ class MayaProduct(Product):
         return MakeMayaProductJob
 
     def build(self, job, worker):
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
         
         super(MayaProduct, self).build(job, worker)
 
@@ -56,7 +56,7 @@ class MayaProduct(Product):
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
         worker.set_progress(1, 2, 'Initializing Scene.')
-        maya_assets_module.save_scene_as(product_file, worker.message)
+        maya_assets_module.save_scene(product_file, worker.message)
 
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():

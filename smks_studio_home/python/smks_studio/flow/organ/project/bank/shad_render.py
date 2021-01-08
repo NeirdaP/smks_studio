@@ -11,7 +11,7 @@ from smks_kabaret.flow import indexed_relation
 
 from reversion3.client import LockError
 
-import smks_studio.flow.organ.organ_procs.assets as assets_module
+from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, RunJobAction, SingleRunningJobs
 
 from .asset_task import AssetTask, MayaTaskScene
@@ -189,7 +189,8 @@ class InitShadingSceneJob(MayaLocalJob):
         return "Maya", self._shading_scene.get_environment_namespace()
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import lighting
 
         log_file = self.get_log_filename()
         worker.set_log_filename(log_file)
@@ -202,12 +203,12 @@ class InitShadingSceneJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
 
         worker.set_progress(step, nb_steps, 'Initializing scene.')
-        assets_module.init_lighting_scene(
+        lighting.init_lighting_scene(
             maya_settings, scene_path,
             0, 10, [], [],
             worker.message
         )
-        assets_module.save_maya_scene(scene_path, worker.message)
+        utils.save_scene(scene_path, worker.message)
 
         step += 1
         worker.set_progress(step, nb_steps, 'Publishing Scene.')

@@ -29,8 +29,8 @@ def render_blast(
     import shutil
     import logging
 
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
-    from smks_studio.flow.organ.organ_procs.assets.maya import playblast_manager
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
+    from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
 
     NB_STEPS = 10
 
@@ -237,11 +237,11 @@ class CamNamesValue(muster_submit.CamNamesValue):
 class BlastDisplayTypes(flow.values.MultiChoiceValue):
 
     def choices(self):
-        from ...organ_procs.assets.maya.playblast_manager import _DISPLAY_TYPE_TO_MENU_NAME
+        from ...organ_procs.assets.maya.playblast.playblast_manager import _DISPLAY_TYPE_TO_MENU_NAME
         return _DISPLAY_TYPE_TO_MENU_NAME.keys()
 
     def get_menu_name(self):
-        from ...organ_procs.assets.maya.playblast_manager import _DISPLAY_TYPE_TO_MENU_NAME
+        from ...organ_procs.assets.maya.playblast.playblast_manager import _DISPLAY_TYPE_TO_MENU_NAME
         return _DISPLAY_TYPE_TO_MENU_NAME[self.get()]
 
 
@@ -291,8 +291,8 @@ class BlastParams(SmksObject):
     def playblast_dialog(self):
         from qtpy import QtWidgets
 
-        from ...organ_procs.maya.playblast_gui import PlayBlastParams
-        from ...organ_procs.assets.maya.playblast_manager import PlayBlastManager
+        from ...organ_procs.maya.playblast.playblast_gui import PlayBlastParams
+        from ...organ_procs.assets.maya.playblast.playblast_manager import PlayBlastManager
 
         _submit_ = self
 
