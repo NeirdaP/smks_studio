@@ -109,7 +109,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
 
     messager('Baking Scene.')
 
-    alembic_path = alembic_path.replace('\\', '/').replace('//', '/')
+    alembic_path = str(alembic_path).replace('\\', '/').replace('//', '/')
     utils.ensure_alembic_loaded(messager)
 
     start, end, step, nb_frames = get_bake_range(messager, start, end)
