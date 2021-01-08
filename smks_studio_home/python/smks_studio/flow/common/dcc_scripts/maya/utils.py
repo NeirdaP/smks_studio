@@ -10,8 +10,10 @@ import contextlib
 try:
     import maya.cmds as cmds
     import maya.mel as mel
-except ImportError:
-    logging.getLogger("kabaret.smks_studio.maya").warning("Cannot import cmds ! You should use this module in Maya")
+except ImportError as e:
+    logging.getLogger("kabaret.smks_studio.maya").error(
+        "Cannot import cmds ! You should use this module in Maya", exc_info=1
+    )
     cmds = None
     mel = None
 

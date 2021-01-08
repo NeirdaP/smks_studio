@@ -201,6 +201,7 @@ class BlenderWork(Work):
             namespace = input.namespace.get()
         except AttributeError as e:
             pass
+        print(input, input_path)
 
         prefix = "%s_%s:" % (self._asset.ASSET_SHORT_TYPE.upper(), self._asset.name().upper())
         if ext == '.abc':
@@ -209,8 +210,8 @@ class BlenderWork(Work):
                 if collection and len(collection.all_objects):
                     return
             blender_utils.import_alembic(input_path, namespace)
-        elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(main_source_path):
-            if not is_update or not (os.path.abspath(input_path) in blender_utils.libraries_path()):
+        elif ext == '.blend':
+            if not is_update or os.path.abspath(input_path) not in blender_utils.libraries_path():
                 blender_utils.reference_external_scene(input_path, library_override=True)
             blender_utils.load_external_scene_markers(input_path)
         elif ext == '.json' and not isinstance(input, ProductRefInput):
@@ -269,7 +270,7 @@ class BlenderWork(Work):
         default_collection = blender_utils.create_collection(self.default_collection_name())
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress(10 + (i/max_inputs) * 75, 100, "Saving")
+            job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             blender_utils.set_active_collection(default_collection.name)
             self._ingest_input(worker, source_path, input, is_update)
 
