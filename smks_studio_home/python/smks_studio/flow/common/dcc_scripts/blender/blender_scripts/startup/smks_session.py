@@ -190,7 +190,18 @@ def install_kabaret_client():
             self.add_view(type_name)
 
         def _context_load(self):
-            logger = logging.getLogger("kabaret.smks_studio.blender")
+            if 0:
+                #IDKW but using this logger crashes blender on my station:
+                    # Error   : EXCEPTION_ACCESS_VIOLATION
+                    # Address : 0x00007FF7227245A9
+                    # Module  : C:\software\blender\Blender 2.80\blender.exe
+                # (took me 3h to pin the issue to here :'/ )
+                logger = logging.getLogger("kabaret.smks_studio.blender")
+            else:
+                class Logger:
+                    def info(self, *args):
+                        print(*args)
+                logger = Logger()
             context_oid = self.get_context_oid()
             if context_oid:
                 logger.info("Context %r loading" % context_oid)
@@ -251,7 +262,8 @@ def register():
 
     for path in os.getenv("PYTHONPATH", '').split(';'):
         sys.path.append(path)
-        print(path)
+        print('[smks_session.register()] added to sys.path:', path)
+
 
     from smks_studio.utils.python.install_env import install_blender_environment
 
@@ -259,7 +271,7 @@ def register():
     logger.addHandler(logging.StreamHandler(sys.stdout))
     logger.setLevel(logging.DEBUG)
 
-    logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
+    logger.debug("-" * 6 + " BLENDER GUI SMKS INITIALISATION " + "-" * 6)
     install_blender_environment()
 
     install_kabaret_client()

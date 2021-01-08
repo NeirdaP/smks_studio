@@ -9,7 +9,7 @@ if __name__ == '__main__':
         sys.path.append(path)
     from smks_studio.utils.python.install_env import install_blender_environment
 
-    logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
+    logger.debug("-" * 6 + " BLENDER WORKER SMKS INITIALISATION " + "-" * 6)
     install_blender_environment()
 
     from worker import execute_job
