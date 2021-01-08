@@ -10,7 +10,7 @@ import kabaret.flow as flow
 from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
-    AddToStaticBKSNAction, RemoveFromStaticBKSNAction,
+    AddToStaticBKSNAction, RemoveFromStaticBKSNAction, AddVRAYSelectionSet
 )
 from ...event_log import EventLog
 
@@ -72,6 +72,7 @@ class MayaContextTools(MayaContext):
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
+    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
 
 
 class OnValidateParams(OnValidateOptions):

@@ -976,6 +976,27 @@ class RemoveFromStaticBKSNAction(flow.Action):
         return self._scene.asset.asset_config.get_static_bksn_set_name()
 
 
+class AddVRAYSelectionSet(flow.Action):
+    _scene = flow.Parent(2)
+
+    selection_tag = flow.Param("noSmooth")
+    CANCEL, OK = "Cancel", "Apply"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Tag the current selection for Vray/Vrak\n"
+                         "Example:\nselection tag='noSmooth' ->"
+                         "\n\tSelection Set 'vray_sel_noSmooth' ->"
+                         "\n\t\tVray attr 'noSmooth=sel'")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
+        add_selection_to_set("vray_sel_%s" % self.selection_tag.get())
+
+
 # class OpenLibraryBrowserAction(flow.Action):
 #
 #     _scene = flow.Parent(2)

@@ -16,7 +16,7 @@ from ...event_log import EventLog
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, OpenLibraryBrowserAction,
     AddToBKSNAction, RemoveFromBKSNAction,
-    AddToStaticBKSNAction, RemoveFromStaticBKSNAction
+    AddToStaticBKSNAction, RemoveFromStaticBKSNAction, AddVRAYSelectionSet
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
@@ -238,6 +238,7 @@ class MayaContextTools(MayaContext):
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
     open_library = flow.Child(OpenLibraryBrowserAction)
+    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
 
 
 class OnSetupValidateParams(OnValidateOptions):
