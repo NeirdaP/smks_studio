@@ -111,13 +111,21 @@ class PluginEnvironment(flow.Object):
     disable = CustomizableParam(False).ui(editor="bool", hidden=True)
 
     @staticmethod
+    def clean_env_paths(value):
+        paths = set([path for path in value.split(';') if os.path.isdir(path)])
+        return ';'.join(paths)
+
+    @staticmethod
     def add_environment_path(key, value):
         if os.environ.get(key):
             value = ';'.join((os.environ[key], value))
             if len(value) > 2800:
-                logging.getLogger("kabaret.smks_studio").error("Cannot set %s with %s\nThe value is too long" % (key, value))
-            else:
-                os.environ[key] = value
+                value = PluginEnvironment.clean_env_paths(value)
+                if len(value) > 2800:
+                    logging.getLogger("kabaret.smks_studio").error("Cannot set %s with %s\n"
+                                                                   "The value is too long" % (key, value))
+                    return
+            os.environ[key] = value
         else:
             os.environ[key] = value
 

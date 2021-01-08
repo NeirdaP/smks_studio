@@ -182,9 +182,9 @@ def export_alembic_to_path(path, assetGroup, animated=False):
 
     Used the mel.eval instead of cmds.AbcExport() only because I find it easier to read.
     """
-    from .utils import _ensure_alembic_loaded
+    from .utils import ensure_alembic_loaded
 
-    _ensure_alembic_loaded()
+    ensure_alembic_loaded()
     if animated is True:
         rangeMin, rangeMax = get_frame_range_from_playback_options()
     else:

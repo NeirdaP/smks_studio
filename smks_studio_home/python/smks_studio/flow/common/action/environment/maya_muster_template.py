@@ -567,7 +567,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         smks_path = install_python_environment(job=job)
         self.session.muster_log(smks_path, job)
 
-        import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
+        import smks_studio.flow.common.dcc_scripts.maya.process.startup as maya_startup
 
         PYTHONPATH = []
         if existingEnvironment.hasValue('PYTHONPATH'):

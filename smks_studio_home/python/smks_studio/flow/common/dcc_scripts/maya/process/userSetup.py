@@ -33,8 +33,8 @@ try:
                 )
             sys.path.append(smks_studio_home)
 
-    import smks_studio.flow.organ.organ_procs.maya.startup
-    smks_studio.flow.organ.organ_procs.maya.startup.generic_init()
+    from smks_studio.flow.common.dcc_scripts.maya.process import startup
+    startup.generic_init()
 
 except Exception as err:
     import traceback

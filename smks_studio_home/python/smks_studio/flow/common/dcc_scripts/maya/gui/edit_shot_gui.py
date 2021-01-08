@@ -1,7 +1,7 @@
 '''
 
-import smks_studio.flow.organ.organ_procs.maya.layout_gui
-reload(smks_studio.flow.organ.organ_procs.maya.layout_gui)
+import smks_studio.flow.common.dcc_scripts.maya.layout_gui
+reload(smks_studio.flow.common.dcc_scripts.maya.layout_gui)
 
 '''
 

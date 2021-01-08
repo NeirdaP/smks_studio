@@ -63,7 +63,8 @@ class InitLightingJob(MayaLocalJob):
 
     def run_job(self, worker):
         import os
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import lighting
 
         first, last = self.get_range()
 
@@ -98,7 +99,7 @@ class InitLightingJob(MayaLocalJob):
                     last = shots_start_frame + last - first
                     first = shots_start_frame
                 lighting_scene.add_to_versioning()
-                assets_module.init_lighting_scene(
+                lighting.init_lighting_scene(
                     maya_settings, scene_path,
                     first, last, inputs, replacements,
                     worker.message
@@ -108,8 +109,8 @@ class InitLightingJob(MayaLocalJob):
                 except AttributeError as e:
                     worker.message(str(e))
 
-                assets_module.handle_baked_assignations(worker.message)
-                assets_module.save_maya_scene(scene_path, worker.message)
+                utils.handle_baked_assignations(worker.message)
+                utils.save_scene(scene_path, worker.message)
 
                 step += 1
                 worker.set_progress(step, nb_steps, 'Publishing Lighting Scene.')
@@ -238,8 +239,8 @@ class OnValidateParams(OnValidateOptions):
 
 
 def do_show_vrak(proj_name, project_python_path, stage_path):
-    from smks_studio.flow.organ.organ_procs.maya import vrak_embedded as maya_vrak_embedded
-    maya_vrak_embedded.show(proj_name, project_python_path, stage_path)
+    from smks_studio.flow.common.dcc_scripts.maya import maya_vrak
+    maya_vrak.show(proj_name, project_python_path, stage_path)
 
 
 def get_current_vrak_app():
@@ -270,8 +271,8 @@ class OpenVrak(SmksAction):
 
 
 def do_reboot_vrak():
-    from smks_studio.flow.organ.organ_procs.maya import vrak_embedded as maya_vrak_embedded
-    maya_vrak_embedded.reboot()
+    from smks_studio.flow.common.dcc_scripts.maya import maya_vrak
+    maya_vrak.reboot()
 
 
 class RebootVrak(SmksAction):
@@ -426,8 +427,8 @@ class ExportToShadRender(flow.Action):
         return True
 
     def get_buttons(self):
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
-        from smks_studio.flow.organ.organ_procs.assets import print_message
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
 
         try:
             asset = self.get_asset()
@@ -472,8 +473,8 @@ class ExportToShadRender(flow.Action):
         asset.shad_render.shading_scene.publish.run(asset.shad_render.stage.publish._PUBLISH_BUTTON)
 
     def run(self, button):
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
-        from smks_studio.flow.organ.organ_procs.assets import print_message
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
         if button == self.CANCEL:
             return
 
@@ -1036,7 +1037,7 @@ class ExportVrayAttributesJob(MayaLocalJob):
     publish_n_validate_after_export = flow.Param(False).ui(editor="bool", label="Publish & Validate After")
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
 
         worker.set_log_filename(self.get_log_filename())
 
@@ -1171,7 +1172,9 @@ class LightingUnitTest(MayaLocalJob):
     def run_job(self, worker):
         import tempfile
         import logging
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import lighting
+        from smks_studio.flow.common.dcc_scripts.maya import unit_test
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')
@@ -1182,15 +1185,15 @@ class LightingUnitTest(MayaLocalJob):
         scene_path = self._lighting.scene.path()
         maya_module.open_scene(scene_path, self._lighting.get_maya_settings_dict(), print_message)
         logger.info("Scene: %s" % scene_path)
-        maya_module.make_lighting_test_scene()
+        unit_test.make_lighting_test_scene()
 
         self._lighting.tools.supa_save.publish_message.set("UNIT TEST")
         self._lighting.tools.supa_save.validate.set(True)
         self._lighting.tools.supa_save.run(self._lighting.tools.supa_save.OK)
 
-        output_path = tempfile.NamedTemporaryFile(delete=False).name()
+        output_path = tempfile.NamedTemporaryFile(delete=False).name
         logger.debug("Output: %s" % output_path)
-        maya_module.render_vray(output_path, 960, 540)
+        lighting.render_vray(output_path, 960, 540)
 
         self._lighting.tools.supa_save.run(self._lighting.tools.supa_save.OK)
 

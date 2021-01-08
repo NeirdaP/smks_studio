@@ -230,3 +230,6 @@ class RenderProduct(FolderProduct):
     def on_validate(self, file):
         super(RenderProduct, self).on_validate(file)
         self.send_to_prod_tracker.run('')
+
+    def update_from_source(self, source):
+        return

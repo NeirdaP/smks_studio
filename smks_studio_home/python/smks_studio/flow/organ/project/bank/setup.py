@@ -16,19 +16,14 @@ from ...event_log import EventLog
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, OpenLibraryBrowserAction,
     AddToBKSNAction, RemoveFromBKSNAction,
-    AddToStaticBKSNAction, RemoveFromStaticBKSNAction
+    AddToStaticBKSNAction, RemoveFromStaticBKSNAction, AddVRAYSelectionSet
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 from ...objectslib import cases
 
-from smks_studio.utils.python import get_call_script
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
-
-# smks_studio.organ imports
-
-import smks_studio.flow.organ.organ_procs.assets as assets_module
 
 
 class GotoUseCaseAction(cases.GotoUseCaseAction):
@@ -50,7 +45,7 @@ class InitSetupWithModJob(MayaLocalJob):
         return "Maya", self._setup.scene.get_environment_namespace()
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
         setup_scene = self._setup.scene
         mod_scene = self.get_mod_scene()
@@ -68,7 +63,7 @@ class InitSetupWithModJob(MayaLocalJob):
         worker.set_progress(step, nb_steps, 'Initializing scene.')
 
         setup_scene.add_to_versioning()
-        assets_module.init_setup_scene_with_mod(
+        rigging_anim.init_setup_scene_with_mod(
             maya_settings, setup_scene.path(),
             mod_scene, worker.message
         )
@@ -93,7 +88,8 @@ class InitWithBodyTemplateJob(MayaLocalJob):
         return "Maya", self._setup.scene.get_environment_namespace()
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
         setup_scene = self._setup.scene
         body_template_scene = self.body_template_scene.get()
@@ -104,7 +100,7 @@ class InitWithBodyTemplateJob(MayaLocalJob):
 
         worker.set_progress(0, 1, 'Add Body Template %r.' % body_template_scene)
 
-        assets_module.init_setup_with_body_template(
+        rigging_anim.init_setup_with_body_template(
             maya_settings, body_template_scene, setup_scene.working_path(), worker.message
         )
 
@@ -203,24 +199,16 @@ class InitializeSetupAction(RunJobAction):
         scene.touch()
 
     def do_init_from_mod(self, force=False):
+        import shutil
+
         if not force and os.path.exists(self._scene.path()):
             return
 
         mod_filename = self._asset.mod.scene.filename.get()
         setup_filename = self._scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._asset.mod.scene.oid(),)
-        publish_message = msg
-        messager = logging.getLogger('kabaret.smks_studio.setup').debug
-        try:
-            assets_module.update_setup(mod_filename, setup_filename, publish_message, messager)
-        except Exception as error:
-            import traceback
-            trace = traceback.format_exc()
-            msg = ('ERROR %s:\n' % (error,)) + trace
-        self._setup.log.add_entry('Initialize', msg)
-
-        # This must be called because smks_studio.organ has validated the scene outside the flow:
-        self._scene.trigger_on_validate()
+        shutil.copyfile(mod_filename, setup_filename)
+        self._scene.do_publish(msg, True)
 
 
 class TemplateSourceChoice(flow.values.ChoiceValue):
@@ -250,6 +238,7 @@ class MayaContextTools(MayaContext):
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
     open_library = flow.Child(OpenLibraryBrowserAction)
+    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
 
 
 class OnSetupValidateParams(OnValidateOptions):
@@ -414,7 +403,8 @@ class SetupUnitTest(MayaLocalJob):
 
     def run_job(self, worker):
         import logging
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import unit_test
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')
@@ -424,7 +414,7 @@ class SetupUnitTest(MayaLocalJob):
 
         scene_path = self._setup.scene.path()
         maya_module.open_scene(scene_path, self._setup.get_maya_settings_dict(), print_message)
-        maya_module.make_setup_test_scene()
+        unit_test.make_setup_test_scene()
 
         self._setup.tools.supa_save.publish_message.set("UNIT TEST")
         self._setup.tools.supa_save.validate.set(True)

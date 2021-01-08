@@ -10,4 +10,4 @@ def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=Non
 
     utils.open_new_scene(shad_render_scene, maya_settings, messager)
     utils.add_reference(setup_scene, namespace='Setup', messager=messager)
-    utils.save_scene(messager)
+    utils.save_scene()
