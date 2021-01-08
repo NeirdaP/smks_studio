@@ -11,7 +11,6 @@ from smks_kabaret.flow import indexed_relation
 
 from reversion3.client import LockError
 
-from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, RunJobAction, SingleRunningJobs
 
 from .asset_task import AssetTask, MayaTaskScene
@@ -111,6 +110,8 @@ class InitializeShadRenderAction(flow.Action):
         return '\n'.join(content)
     
     def init_stage(self, force):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+
         if not force:
             if os.path.exists(self._shad_render.stage.path()):
                 self._shad_render.log.add_entry('Initialize', 'Stage Init Aborted: vrak stage exists!')
@@ -138,6 +139,8 @@ set(%(vsl_load_eid)r, vsl_path=%(vsl_path)r)\n\n
         self._shad_render.stage.add_to_versioning()
 
     def do_init_vsl(self, force):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+
         if not force:
             if os.path.exists(self._shad_render.vsl.path()):
                 self._shad_render.log.add_entry('Initialize', 'VSL Init Aborted: vsl exists!')

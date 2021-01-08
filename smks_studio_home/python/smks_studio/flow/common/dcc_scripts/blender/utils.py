@@ -196,7 +196,10 @@ def add_image(file_path):
 
 
 def libraries_path():
-    return [os.path.abspath(lib.filepath) for lib in bpy.data.libraries if any(obj.users > 1 for obj in lib.users_id)]
+    return [
+        os.path.abspath(lib.filepath)
+        for lib in bpy.data.libraries if any(obj.users > 1 for obj in lib.users_id)
+    ]
 
 
 def get_collection_parent(collection, data=None):
@@ -246,15 +249,17 @@ def reference_external_scene(blender_path, library_override=False,
     messager("Reference %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
-        data_dst.scenes = data_src.scenes
+        print(data_dst.collections)
 
     if not destination_scene:
-        destination_scene = bpy.data.scenes[0]
+        destination_scene = bpy.context.scene
+        destination_collection = bpy.context.collection
 
     imported = []
 
     cols = set()
     for col in data_dst.collections:
+        print("reference", col)
         if get_collection_parent(col, data_dst):
             continue
         unselect_all()
@@ -263,7 +268,7 @@ def reference_external_scene(blender_path, library_override=False,
         if not id:
             id = col.name
 
-        for object in bpy.data.objects:
+        for object in destination_scene.objects:
             if object.instance_type != "COLLECTION":
                 continue
             try:
@@ -289,16 +294,17 @@ def reference_external_scene(blender_path, library_override=False,
         else:
             if existing_collection.library is None:
                 root = [object for object in existing_collection.objects if "ROOT" in object.name]
-                if root and root[0].location.length() > 1:
+                if root and root[0].location.length > 1:
                     instance.location = root[0].location
                     instance.rotation_quaternion = root[0].rotation_quaternion
 
         instance.instance_collection = col
         instance["reference_id"] = id
         try:
+            print(destination_scene, destination_scene.collection)
             destination_scene.collection.objects.link(instance)
-        except RuntimeError:
-            pass
+        except RuntimeError as e:
+            print(e)
         cols.add(instance)
 
     for col in cols:
