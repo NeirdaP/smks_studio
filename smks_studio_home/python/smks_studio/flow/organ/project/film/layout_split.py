@@ -16,7 +16,8 @@ class SplitJob(MayaLocalJob):
         layout_scene = self._sequence.layout.scene.get_valid_filename()
         layout_casting = self._sequence.get_casting_infos()
 
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
         shots = self._sequence.shots
         shots_names = self.split_only_shots.get()
@@ -47,7 +48,7 @@ class SplitJob(MayaLocalJob):
             worker.set_progress(i + 1, nb_steps, 'Split to %s' % shot_name)
             assets_module.open_scene(layout_scene)
             anim_scene.add_to_versioning()
-            assets_module.split_layout(
+            rigging_anim.split_layout(
                 layout_scene, anim_scene.path(), shots_start_frame, first, last,
                 references, worker.message
             )

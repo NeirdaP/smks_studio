@@ -15,7 +15,7 @@ def run(blast_info_path, scene, type, auto_framing):
     maya.standalone.initialize()
 
     import maya.cmds as cmds
-    import smks_studio.flow.organ.organ_procs.assets.maya.playblast_manager as playblast_manager
+    from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
     import os
 
     try:
@@ -71,7 +71,7 @@ def _run_blast(blast, type, auto_framing, on_blast_ended, timeout=-1, mayapy=Non
 
     blast_info_path = os.path.join(blast.path, blast.info_name())
 
-    cmd = [mayapy, '-u', '-m', 'smks_studio.flow.organ.organ_procs.maya.playblast_async',
+    cmd = [mayapy, '-u', '-m', 'smks_studio.flow.common.dcc_scripts.maya.playblast.playblast_async',
            blast_info_path, blast.scene_path, type]
     if auto_framing:
         cmd += ['True']
@@ -92,7 +92,7 @@ def launch_playblast(scene_path, type, camera, sound, start, end, width, height,
     import shutil
     import os
 
-    from smks_studio.flow.organ.organ_procs.maya.playblast_gui import playblast_manager
+    from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
 
     if not blast_folder:
         blast_folder = tempfile.mkdtemp()
@@ -121,7 +121,7 @@ def launch_playblast_from_maya(scene_path, type, camera, sound, start, end, widt
     import maya.cmds as cmds
     import os
 
-    from smks_studio.flow.organ.organ_procs.maya.playblast_gui import playblast_manager
+    from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
 
     if not blast_folder:
         blast_folder = tempfile.mkdtemp()

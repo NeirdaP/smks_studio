@@ -27,9 +27,9 @@ class LoadAlembicAction(flow.Action):
 
     @classmethod
     def load_alembic(cls, path):
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
-        from smks_studio.flow.organ.organ_procs.assets import print_message
-        maya_utils.import_alembic_cache(path, None, '', print_message)
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+        from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
+        bake.import_alembic_cache(path, None, '', print_message)
 
     def needs_dialog(self):
         return False

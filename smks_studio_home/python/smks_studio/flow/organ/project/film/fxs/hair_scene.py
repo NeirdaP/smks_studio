@@ -36,8 +36,9 @@ class InitHairSceneJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
-        import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import substitution
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
 
         hair_scene = self._jobs.hair_task.scene
         cooked_scene = self.get_cooked_scene(assert_exists=True)
@@ -80,7 +81,7 @@ class InitHairSceneJob(MayaLocalJob):
                         namespace, path, namespaced_group=True
                     )
                     assets_module.set_smks_attribute(new_nodes, ref_namespace)
-                    assets_module.process_replacement_by_attr(ref_namespace, namespace,
+                    substitution.process_replacement_by_attr(ref_namespace, namespace,
                                                               False, visited, True, True,
                                                               worker.message, 'SmksHair')
 
