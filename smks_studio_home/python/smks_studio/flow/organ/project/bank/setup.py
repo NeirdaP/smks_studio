@@ -88,7 +88,6 @@ class InitWithBodyTemplateJob(MayaLocalJob):
         return "Maya", self._setup.scene.get_environment_namespace()
 
     def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
         setup_scene = self._setup.scene

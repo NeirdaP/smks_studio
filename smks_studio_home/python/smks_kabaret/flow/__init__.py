@@ -359,6 +359,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
             elif isinstance(child, flow.values.Value):
                 child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
 
+    def __repr__(self):
+        return "%s <%s>" % (self.__class__.__name__, self.name())
+
     def unit_test(self):
         """
         Should be implemented in subclasses to check the efficiency of the object
