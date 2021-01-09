@@ -12,6 +12,7 @@ from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.jobs.local_job import OrganLocalJob, LocalJob, SingleRunningJobs
 
 from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.common.qa import QARun
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
@@ -240,6 +241,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     with flow.group("Pipe Stuff"):
         build_work_jobs = flow.Child(InitWorkJobs)
+        QA = flow.Child(QARun)
 
     def __init__(self, parent, name):
         super(Work, self).__init__(parent, name)
