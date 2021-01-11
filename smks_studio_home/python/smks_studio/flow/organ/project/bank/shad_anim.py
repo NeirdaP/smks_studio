@@ -418,6 +418,7 @@ class ShadAnim(AssetTask):
 
         assets_module.reap_references(worker.message)
         if after_reap_script:
+            worker.message("Executing Hook %s" % after_reap_script)
             _globals = globals()
             _globals["__path__"] = dir(after_reap_script)
             exec(open(after_reap_script).read(), {"flow_shad_anim": self}, _globals)
