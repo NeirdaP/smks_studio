@@ -38,17 +38,16 @@ def print_message(text, *args):
 
 @contextlib.contextmanager
 def tempory_context():
-    import maya.cmds
-    maya.cmds.undoInfo(openChunk=True)
+    cmds.undoInfo(openChunk=True)
     try:
         yield
     except Exception:
         import traceback
         traceback.print_exc()
     finally:
-        maya.cmds.undoInfo(closeChunk=True)
+        cmds.undoInfo(closeChunk=True)
         try:
-            maya.cmds.undo()
+            cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
             pass
 
@@ -302,7 +301,6 @@ def reap_references(messager=None):
     visited = set()
     while ref_paths:
         for path in ref_paths:
-            messager("Import file %s" % path)
             visited.add(path)
             try:
                 namespace = cmds.referenceQuery(path, namespace=True)
@@ -311,10 +309,12 @@ def reap_references(messager=None):
             else:
                 if namespace:
                     namespace = namespace[1:]
-                    if cmds.referenceQuery(namespace+'RN', isNodeReferenced=True):
+                    node = cmds.ls(namespace+'RN*')[0]
+                    if cmds.referenceQuery(node, isLoaded=True):
+                        messager("Import file %s" % path)
                         cmds.file(path, importReference=True)
                     else:
-                        remove_reference(namespace+'RN')
+                        remove_reference(node)
                     cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
 
         paths = cmds.file(query=True, reference=True) or list()
@@ -553,7 +553,6 @@ def list_set_content(set_name):
 def ensure_group_exists(group_path, messager):
     messager('Ensuring Group exists: %r' % group_path)
 
-    import maya.cmds  # @UnresolvedImport
     from . import ent
 
     group = ent.Ent(group_path)
@@ -561,17 +560,17 @@ def ensure_group_exists(group_path, messager):
     if not group.exists():
         root = group[1]  # first one is '' (the world)
         if not root.exists():
-            maya.cmds.group(name=root, world=True, empty=True)
+            cmds.group(name=root, world=True, empty=True)
         parent = root
         path = parent
         for name in group[2:]:
             path = parent | name
             if not path.exists():
-                maya.cmds.group(name=path[-1], parent=parent, empty=True)
+                cmds.group(name=path[-1], parent=parent, empty=True)
             parent = path
         while path:
             for attr in ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'):
-                maya.cmds.setAttr(path + '.' + attr, lock=True)
+                cmds.setAttr(path + '.' + attr, lock=True)
             path = path.parent()
 
 
@@ -748,8 +747,7 @@ def remove_reference(ref, messager=None):
     messager('Remove Reference %s' % ref)
     if os.path.dirname(ref):  # is path
         node = cmds.referenceQuery(ref, referenceNode=True)
-        ref_scene_path = ref
-    else:  # is namespace
+    else:
         node = ref
         if not node.endswith('RN'):
             node += 'RN'
