@@ -90,6 +90,38 @@ class MayaAnimWork(MayaWork):
         return True
 
 
+class UbiCamWork(MayaAnimWork):
+
+    def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        input_path = input.get_direct_read_path()
+
+        ext = os.path.splitext(input_path)[1]
+        if ext in ('.mb', '.ma') and input_path != main_source_path:
+            try:
+                maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
+            except Exception as e:
+                worker.message(str(e))
+
+    def post_configure_scene(self, job, worker):
+        import maya.cmds as cmds
+        for input in self._task.inputs.mapped_items():
+            input_path = input.get_direct_read_path()
+
+            ext = os.path.splitext(input_path)[1]
+            if ext == ".abc":
+                alembic_name = os.path.basename(input_path)
+                worker.message("Get Alembic %s" % alembic_name)
+                for node in cmds.ls(type="AlembicNode"):
+                    path = cmds.getAttr("%s.abc_File" % node)
+                    worker.message(path)
+                    if not os.path.exists(path) and os.path.basename(path) == alembic_name:
+                        worker.message("Replace path %s to %s" % (path, input_path))
+                        cmds.setAttr("%s.abc_File" % node, input_path, type="string")
+        super(UbiCamWork, self).post_configure_scene(job, worker)
+
+
 class MayaAnimBaked(MayaAlembicBaked):
     FAMILY = 'AnimBaked'
 
@@ -119,6 +151,20 @@ class AnimTask(ShotProductTask):
 
     def get_default_product_type(self):
         return MayaAnimBaked
+
+
+class CameraBaked(MayaAnimBaked):
+
+    FAMILY = 'CameraBaked'
+
+
+class CameraTask(AnimTask):
+
+    def available_product_types(self):
+        return [CameraBaked]
+
+    def get_default_product_type(self):
+        return CameraBaked
 
 
 class LayoutTask(AnimTask):

@@ -1052,7 +1052,7 @@ class PlayBlastManager(object):
             sound_file = maya.cmds.sound(blast.sound, q=True, file=True)
             filename = os.path.basename(sound_file)
             if not os.path.exists(sound_file):
-                maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !", button=['Ok'],
+                maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !" % sound_file, button=['Ok'],
                                         defaultButton='Ok', dismissString='Ok')
             else:
                 dest_sound_file = os.path.join(directory, filename)

@@ -539,7 +539,10 @@ def select(objects, replace=True):
         unselect_all()
     for object in objects:
         if object.name in bpy.context.view_layer.objects:
-            object.select_set(state=True)
+            try:
+                object.select_set(state=True)
+            except Exception as e:
+                print(e)
     if object:
         set_object_as_current(object)
 

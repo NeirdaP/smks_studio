@@ -63,7 +63,7 @@ class MayaWork(Work):
             elif ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     maya_utils.add_reference(input_path, namespace=namespace)
-        elif ext in ('.mb', '.ma', '.fbx') and input_path != main_source_path:
+        elif ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
             try:
                 maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
             except Exception as e:
@@ -102,7 +102,7 @@ class MayaWork(Work):
                 worker.message(str(e))
 
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            worker.set_progress(1+i, max, 'Initializing Scene.')
+            worker.set_progress(1+i, max, 'Ingest input %s' % input)
             self._ingest_input(worker, source_path, input, is_update)
         self.post_configure_scene(job, worker)
 

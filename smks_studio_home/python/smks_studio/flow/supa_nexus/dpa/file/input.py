@@ -531,7 +531,7 @@ class Inputs(SmksMap, FolderMixin):
             input_type = DiskInput
 
         if not input_name:
-            input_name = basename.replace('-', '_').replace(' ', '_').split('.', 1)[0]
+            input_name = basename.replace('-', '_').replace(' ', '_').replace('.', '_')
         try:
             input = self.add(input_name, input_type)
         except ValueError:

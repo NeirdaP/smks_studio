@@ -309,9 +309,13 @@ def reap_references(messager=None):
             except RuntimeError:
                 pass
             else:
-                cmds.file(path, importReference=True)
                 if namespace:
-                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace[1:])
+                    namespace = namespace[1:]
+                    if cmds.referenceQuery(namespace+'RN', isNodeReferenced=True):
+                        cmds.file(path, importReference=True)
+                    else:
+                        remove_reference(namespace+'RN')
+                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
 
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
@@ -736,6 +740,21 @@ def unload_reference(ref, messager=None):
             messager("ERROR when unloading %r: %r" % (node, e))
             return
     cmds.file(ref_scene_path, unloadReference=node)
+
+
+def remove_reference(ref, messager=None):
+    messager = messager or print_message
+
+    messager('Remove Reference %s' % ref)
+    if os.path.dirname(ref):  # is path
+        node = cmds.referenceQuery(ref, referenceNode=True)
+        ref_scene_path = ref
+    else:  # is namespace
+        node = ref
+        if not node.endswith('RN'):
+            node += 'RN'
+    cmds.lockNode(node, lock=False)
+    cmds.delete(node)
 
 
 def ensure_reference(ref_scene_path, namespace, parent=None, messager=None):

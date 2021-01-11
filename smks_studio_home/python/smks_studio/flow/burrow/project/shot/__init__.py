@@ -7,6 +7,8 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.values.user_value import UserValue
+
 from smks_studio.flow.burrow.project.casting import Casting
 from smks_studio.flow.organ.project.settings import Settings
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
@@ -16,10 +18,9 @@ from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import Tasks
 
 from smks_studio.flow.common.browsing.browser import Browser
-from smks_studio.flow.common.file.file import FolderMixin
 
 from .shot_task import ShotProductTask
-from .anim import AnimTask, LayoutTask
+from .anim import AnimTask, LayoutTask, CameraTask
 
 
 class Montage(SmksObject):
@@ -118,6 +119,7 @@ class Shot(TasksGroupTask):
 
     TASK_TYPES = {
         "Layout": LayoutTask,
+        "Camera": CameraTask,
         "Animation": AnimTask,
     }
 
@@ -137,6 +139,10 @@ class Shot(TasksGroupTask):
     casting = flow.Child(Casting)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     extra_resources = flow.Child(ExtraResources)
+
+    def __init__(self, parent, name):
+        super(Shot, self).__init__(parent, name)
+        self.reset_tasks_types()
     
     def update_from_prod_tracker(self):
         super(Shot, self).update_from_prod_tracker()
@@ -236,19 +242,27 @@ class SyncWithProdTracker(SmksAction):
                     shot_object = self._shots.get_mapped(name)
 
                 shot_object._prod_tracker_id.set(shot['id'])
-
-                shot_object.sequence.set(shot['sequence']['name'])
-                shot_object.shot.set(shot['name'])
-
                 tasks = prod_tracker.get_shot_tasks(shot)
+
+                names = name.split('_')
+                act_name, seq_name = names[0], names[1]
+                shot_name = ''
+                if len(names) >= 3:
+                    seq_name = '%s_%s' % (act_name, seq_name)
+                    shot_name = '_'.join(names[2:])
+
+                shot_object.act.set(act_name)
+                shot_object.sequence.set(seq_name)
+                shot_object.shot.set(shot_name)
 
                 if self.update_montage.get():
                     data = shot["data"]
                     if data:
-                        if "frame_in" in data:
-                            shot_object.montage.first.set(data["frame_in"])
-                        if "frame_out" in data:
-                            shot_object.montage.last.set(shot["data"]["frame_out"])
+                        frame_in, frame_out = data.get("frame_in"), data.get("frame_out")
+                        if frame_in is not None:
+                            shot_object.montage.first.set(frame_in)
+                        if frame_out is not None:
+                            shot_object.montage.last.set(frame_out)
 
                 for task in tasks:
                     task_name = task['type']['name']
@@ -398,12 +412,12 @@ class ToggleSequenceAction(flow.Action):
         return False
 
     def run(self, button):
-        self._tasks._show_sequences = not self._tasks._show_sequences
+        self._tasks._show_sequences.set(not self._tasks._show_sequences.get())
         self._tasks.touch()
 
     def _fill_ui(self, ui):
-        ui['label'] = "Show Sequences" if not self._tasks._show_done else "Hide Sequences"
-        ui['icon'] = "show" if not self._tasks._show_done else "hide"
+        ui['label'] = "Show Sequences" if not self._tasks._show_sequences.get() else "Hide Sequences"
+        ui['icon'] = "show" if not self._tasks._show_sequences.get() else "hide"
 
 
 class Shots(Tasks):
@@ -418,10 +432,7 @@ class Shots(Tasks):
 
     with flow.group("filter"):
         toggle_show_sequence = flow.Child(ToggleSequenceAction)
-
-    def __init__(self, parent, name):
-        super(Shots, self).__init__(parent, name)
-        self._show_sequences = False
+        _show_sequences = flow.Param(None, UserValue).ui(hidden=True)
 
     @classmethod
     def mapped_type(cls):
@@ -457,7 +468,7 @@ class Shots(Tasks):
             if not filter or filter in name.lower():
                 item = self.get_mapped(name)
                 if (self._show_done or item.status.get() != STATUS_DONE)\
-                        and (self._show_sequences or not item.is_sequence()):
+                        and (self._show_sequences.get() or not item.is_sequence()):
                     yield self.row(item)
 
     def columns(self):
@@ -537,37 +548,57 @@ class Shots(Tasks):
                                                        True, status="Supervisor review")
 
     def ingest(self, source_folder='', wait_jobs=False):
+        from smks_studio.flow.burrow.products.blender.fbx import BlenderFBX
+        from smks_studio.utils.file import file_size
+
+        from .anim import UbiCamWork, MayaAlembicBaked, MayaProduct
+
         import tempfile
 
-        seq_folders = []
+        seq_folders = dict()
+        steps = 1
+        step = 0
+        logger = logging.getLogger("kabaret.smks_studio.shot_ingest")
+
+        logger.info("Search sequences\nprogress:0")
         for root, folders, files in os.walk(source_folder):
             for folder in folders:
                 if 'Act' in folder and 'Seq' in folder:
-                    seq_folders.append(os.path.join(root, folder))
+                    seq_folder = os.path.join(root, folder)
+                    seq_folders[seq_folder] = dict()
+                    for sub_root, sub_folders, sub_files in os.walk(seq_folder):
+                        seq_folders[seq_folder][sub_root] = sub_files
+                        steps += len(sub_files)
+            if seq_folders:
+                break
 
         shots = dict()
         sequences = dict()
         sequence_ingested = dict()
         prod_tracker = self.root().project().production_tracker_client()
+        jobs = []
+        step += 1
 
-        for seq_folder in seq_folders:
-            edit_folder = os.path.join(seq_folder, "Edit")
+        for seq_folder, folders in seq_folders.items():
+            handled = dict()
             timeline_file = None
+
+            logger.info("Ingest %s\nprogress:%d" % (os.path.basename(seq_folder), 100*step/steps))
+
+            edit_folder = os.path.join(seq_folder, "Edit")
             if os.path.isdir(edit_folder):
                 sequence = os.path.basename(seq_folder)
-                sequence_ingested[sequence.upper()] = []
                 file = ''
                 for file in os.listdir(edit_folder):
                     if file.endswith(".xml"):
                         timeline_file = os.path.join(edit_folder, file)
                         break
                 if timeline_file:
-                    sequence_ingested[sequence.upper()].append({timeline_file: ["Update shots montage"]})
+                    logger.info("Ingest %s XML Edit\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
+                    handled[timeline_file] = ["Update shots montage"]
                     self.import_timeline_file(timeline_file, True)
                 else:
-                    sequence_ingested[sequence.upper()].append({
-                        "Timeline XML": ["ERROR: Cannot find timeline file for %s" % sequence]
-                    })
+                    handled["Timeline XML"] = ["ERROR: Cannot find timeline file for %s" % sequence]
                     try:
                         sequence = self.get_mapped(sequence)
                     except flow.MappedNameError:
@@ -578,13 +609,15 @@ class Shots(Tasks):
                     sequence._prod_tracker_id.set(seq_id)
                     sequence.update_from_prod_tracker()
 
-            handled = dict()
             sequence = None
-            for root, folders, files in os.walk(seq_folder):
+            cam_shots = set()
+            for root, files in folders.items():
                 for file in files:
+                    step += 1
+                    logger.info("Ingest %s\nprogress:%d" % (file, 100 * step / steps))
                     file_path = os.path.join(root, file)
                     handled[file_path] = []
-                    if "camera" in root.lower() and file.endswith('abc'):
+                    if "camera" in root.lower():
                         try:
                             shot = self.get_shot_from_filename(shots, file)
                             if not shot:
@@ -593,11 +626,12 @@ class Shots(Tasks):
                             handled[file_path] = ["ERROR: Cannot find shot for file %s" % file]
                         else:
                             try:
-                                layout = shot.get_task("Layout")
+                                cam_task = shot.get_task("Camera")
                             except flow.MappedNameError:
-                                layout = shot.add_task("Layout", ProductTask)
-                            input = layout.inputs.add_input_from_file(os.path.join(root, file), copy=True)
+                                cam_task = shot.add_task("Camera", CameraTask)
+                            input = cam_task.inputs.add_input_from_file(file_path, copy=True)
                             handled[file_path].append(input.path())
+                            cam_shots.add(shot)
                     elif "edit" in root.lower() and file.endswith(".mp4"):
                         sequence = self.get_sequence_from_filename(sequences, file)
                         preview_file = os.path.join(root, file)
@@ -624,23 +658,47 @@ class Shots(Tasks):
                     elif file.endswith(".wav") or file.endswith(".mp3"):
                         shot = self.get_shot_from_filename(shots, file)
                         if shot:
-                            path = shot.extra_resources.copy_file_here(os.path.join(root, file), "SOUNDS")
-                            if file not in handled:
+                            if file_size(file_path) > 1000:
+                                path = shot.extra_resources.copy_file_here(file_path, "ANIM_SOUNDS")
                                 handled[file_path] = [path]
+                            else:
+                                handled[file_path] = []
                     elif file.endswith(".blend"):
                         if "PVZ" in file:
                             sequence = self.get_sequence_from_filename(sequences, file)
                             if sequence[0]:
                                 try:
-                                    references = sequence[0].get_task("Layout")
+                                    references = sequence[0].get_task("Previz")
                                 except flow.MappedNameError:
-                                    references = sequence[0].add_task("Layout", ProductTask)
-                                input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Previz", copy=True)
+                                    references = sequence[0].add_task("Previz", ProductTask)
+                                input = references.inputs.add_input_from_file(os.path.join(root, file),
+                                                                              "Ubi_Previz", copy=True)
+                                if not references.outputs.mapped_names():
+                                    product = references.outputs.add_product_from(input, BlenderFBX)
+                                    product.generate(do_publish=True, do_validate=True)
                                 handled[file_path] = [input.path()]
+
+            for shot in cam_shots:
+                if len(cam_task.inputs.mapped_names()) < 2:
+                    if "Camera" not in handled:
+                        handled["Camera"] = []
+                    handled["Camera"].append("ERROR: missing one or more camera files for %s" % shot.name())
+                    continue
+                cam_task = shot.get_task("Camera")
+                cam_task.works.clear()
+                cam_work = cam_task.works.add("", UbiCamWork)
+                cam_task.outputs.clear()
+                cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), MayaProduct)
+                cam_product.main_source.set(cam_work)
+                cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), MayaAlembicBaked)
+                cam_product.main_source.set(cam_work)
+                jobs.append(cam_work.initialize(do_publish=True, do_validate=True).wait(5))
+
             if sequence and sequence[0]:
-                if sequence[0].name() not in sequence_ingested:
-                    sequence_ingested[sequence[0].name()] = []
-                sequence_ingested[sequence[0].name()].append(handled)
+                seq_name = sequence[0].name().upper()
+                if seq_name not in sequence_ingested:
+                    sequence_ingested[seq_name] = []
+                sequence_ingested[seq_name].append(handled)
 
         for sequence, handled_list in sequence_ingested.items():
             messages = []
@@ -677,7 +735,9 @@ class Shots(Tasks):
 
                     if result:
                         handled_files = "\n\t * " + "\n\t * ".join([
-                            "<span style=\"color:#ef5566\">%s</span>" if "ERROR" in file else file for file in result
+                            "<span style=\"color:#ef5566\">%s</span>" % file
+                            if "ERROR" in file else file
+                            for file in result
                         ])
                         try:
                             rel_path = os.path.relpath(ubi_file, source_folder)
