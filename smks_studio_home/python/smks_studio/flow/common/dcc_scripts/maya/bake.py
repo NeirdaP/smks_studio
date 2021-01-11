@@ -139,6 +139,9 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
                 if cam.replace('Shape', '') not in ('front', 'persp', 'side', 'top',)]
         cmds.select(cams, add=True)
 
+    if not cmds.ls(sl=True):
+        cmds.select(utils.get_shapes(cmds.ls("*")))
+
     try:
         os.makedirs(os.path.dirname(alembic_path))
     except OSError:
@@ -156,7 +159,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
         '-selection',
         '-writeVisibility',
         '-uv',
-        '-autoSubd'
+        '-autoSubd',
         '-attr vrayUserAttributes',
         '-attrPrefix smks_',
         '-attrPrefix vray',
