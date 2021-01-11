@@ -449,11 +449,13 @@ class ConvertVideo(object):
             args += ['-metadata:s:a', 'language=fra']
         elif os.path.isfile(source_path):
             try:
-                out, err = subprocess.check_output([cls.executable(), '-i', source_path])
+                process = subprocess.Popen([cls.executable(), '-i', source_path], stdout=subprocess.PIPE,
+                                           stderr=subprocess.PIPE)
             except:
                 pass
             else:
-                if "Audio:" in out.decode():
+                out = process.stdout.read().decode() + process.stderr.read().decode()
+                if "Audio:" in out:
                     args += ['-map', '0:a']
                     if double_audio:
                         args += ['-filter_complex', '[0:a]channelsplit']

@@ -293,13 +293,11 @@ class Browser(smks_flow.SmksDynamicMap):
             pass
         destination_file = os.path.join(dst, os.path.basename(path))
         if os.path.exists(destination_file):
-            base, ext = os.path.splitext(destination_file)
-            i = 1
-            backup = base + ".%04d" % i + ext
-            while os.path.exists(backup):
-                i = i + 1
-                backup = base + ".%04d" % i + ext
-            shutil.copyfile(destination_file, backup)
+            try:
+                os.makedirs(os.path.join(dst, ".backup"))
+            except OSError:
+                pass
+            shutil.move(destination_file, os.path.join(dst, ".backup", os.path.basename(path)))
         return destination_file
 
     def copy_file_here(self, path, subfolder=''):
