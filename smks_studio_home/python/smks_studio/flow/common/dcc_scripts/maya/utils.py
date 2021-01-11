@@ -753,8 +753,11 @@ def remove_reference(ref, messager=None):
         node = ref
         if not node.endswith('RN'):
             node += 'RN'
-    cmds.lockNode(node, lock=False)
-    cmds.delete(node)
+    try:
+        cmds.lockNode(node, lock=False)
+        cmds.delete(node)
+    except Exception as e:
+        messager("\tCannot remove it: %s" % e)
 
 
 def ensure_reference(ref_scene_path, namespace, parent=None, messager=None):
