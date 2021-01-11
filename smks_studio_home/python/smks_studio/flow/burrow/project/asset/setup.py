@@ -29,29 +29,11 @@ class MayaModAlembic(MayaAlembicBaked):
 
 class SetupProduct(MayaProduct):
 
-    def build(self, job, worker):
+    def _process_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        super(MayaProduct, self).build(job, worker)
-        main_source = self.main_source.get()
-
-        job.set_progress(0, 100, "Initialize")
-        if main_source:
-            utils.import_file(main_source.get_direct_read_path())
-        else:
-            raise RuntimeError("No setup source found")
-
         utils.reap_references(worker.message)
         utils.save_scene(self.file.path())
-        if job.do_publish.get():
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product"
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
+
 
 
 class ForSetupInput(VersionableInput):

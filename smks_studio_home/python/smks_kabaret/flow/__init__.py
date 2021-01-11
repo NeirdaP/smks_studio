@@ -491,6 +491,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def set_error_message(self, message):
         from smks_studio.utils.html import error_message
         self.message.set(error_message(message))
+        return self.get_result(close=False)
 
     def set_warning_message(self, message, solution=""):
         from smks_studio.utils.html import warning_message
