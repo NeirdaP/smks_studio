@@ -4,6 +4,9 @@ import sqarf
 
 
 class BlenderTests(sqarf.QATest):
+    """
+    Tests done inside Blender.
+    """
 
     def relevant_for(self, context):
         try:

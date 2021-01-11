@@ -2,11 +2,14 @@ import sqarf
 
 
 
-class BlenderTests(sqarf.QATest):
+class MayaTests(sqarf.QATest):
+    """
+    Tests done inside maya.
+    """
 
     def relevant_for(self, context):
         try:
-            import bpy
+            import maya.cmds
         except ImportError:
-            return False, "Not inside blender."
+            return False, "Not inside maya."
         
