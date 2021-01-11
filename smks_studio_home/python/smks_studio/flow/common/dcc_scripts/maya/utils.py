@@ -303,19 +303,19 @@ def reap_references(messager=None):
         for path in ref_paths:
             visited.add(path)
             try:
-                namespace = cmds.referenceQuery(path, namespace=True)
-            except RuntimeError:
-                pass
+                node = cmds.referenceQuery(path, referenceNode=True)
+            except RuntimeError as e:
+                messager(str(e))
             else:
-                if namespace:
-                    namespace = namespace[1:]
-                    node = cmds.ls(namespace+'RN*')[0]
-                    if cmds.referenceQuery(node, isLoaded=True):
-                        messager("Import file %s" % path)
-                        cmds.file(path, importReference=True)
-                    else:
-                        remove_reference(node)
-                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                if cmds.referenceQuery(node, isLoaded=True):
+                    namespace = cmds.referenceQuery(path, namespace=True)
+                    messager("Import file %s" % path)
+                    cmds.file(path, importReference=True)
+                    if namespace:
+                        namespace = namespace[1:]
+                        cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                else:
+                    remove_reference(node)
 
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
@@ -744,16 +744,17 @@ def unload_reference(ref, messager=None):
 def remove_reference(ref, messager=None):
     messager = messager or print_message
 
-    messager('Remove Reference %s' % ref)
-    if os.path.dirname(ref):  # is path
+    if os.path.isdir(os.path.dirname(ref)):  # is path
+        file = ref
         node = cmds.referenceQuery(ref, referenceNode=True)
     else:
+        file = cmds.referenceQuery(ref, filename=True)
         node = ref
-        if not node.endswith('RN'):
-            node += 'RN'
+    messager('Remove Reference %s <%s>' % (node, file))
+
     try:
         cmds.lockNode(node, lock=False)
-        cmds.delete(node)
+        cmds.file(file, rfn=node, removeReference=True)
     except Exception as e:
         messager("\tCannot remove it: %s" % e)
 
