@@ -44,7 +44,7 @@ class BlenderSceneDescription(SceneDescriptionJson):
         bscale = list(obj.matrix_world.to_scale())
 
         return {
-            'translation': [btranslation[0], btranslation[2], -btranslation[1]],
+            'translation': [btranslation[0]*10, btranslation[2]*10, -btranslation[1]*10],
             'rotation': [brotation[0], brotation[2], -brotation[1]],
             'scale': [bscale[0], bscale[2], bscale[1]],
             'blender_path': obj.instance_collection.library.filepath
