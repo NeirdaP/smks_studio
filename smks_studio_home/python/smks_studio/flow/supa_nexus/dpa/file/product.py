@@ -443,7 +443,7 @@ class Products(SmksMap, FolderMixin):
         try:
             new_entry = super(Products, self).add(basename.replace('-', '_'), object_type)
         except (ValueError, TypeError):
-            new_entry = super(Products, self).add(self.new_entry_name(), object_type)
+            return self.get_mapped(basename.replace('-', '_'))
         new_entry.basename.set(basename)
         basename, ext = os.path.splitext(basename)
         i = 1

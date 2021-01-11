@@ -41,6 +41,13 @@ class MayaProduct(Product):
     def get_make_product_job_type(self):
         return MakeMayaProductJob
 
+    def _process_scene(self, job, worker):
+        pass
+
+    def _apply_hooks(self, job, worker):
+        for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
+            hook.apply(self)
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
         
@@ -49,18 +56,31 @@ class MayaProduct(Product):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        worker.set_progress(0, 2, 'Initializing Scene.')
+        STEPS = 4
+
+        worker.set_progress(0, STEPS, 'Initializing Scene.')
         if source:
             maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         else:
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
-        worker.set_progress(1, 2, 'Initializing Scene.')
-        maya_assets_module.save_scene(product_file, worker.message)
+        worker.set_progress(1, STEPS, 'Apply Hooks.')
+        self._apply_hooks(job, worker)
 
-        worker.set_progress(2, 2, 'Publishing Scene.')
+        worker.set_progress(2, STEPS, 'Processing Scene.')
+        self._process_scene(job, worker)
+
+        worker.set_progress(3, STEPS, 'Publishing Scene.')
+        maya_assets_module.save_scene(product_file, worker.message)
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Product Generation", True)
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product"
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
