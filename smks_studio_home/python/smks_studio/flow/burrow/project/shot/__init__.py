@@ -179,6 +179,17 @@ class Shot(TasksGroupTask):
     def get_range_with_preroll(self):
         return self.montage.get_range_with_preroll()
 
+    def get_sequence_shots(self):
+        seq_shot_list = []
+
+        seq_shot_name = self.name().replace('ACT', 'Act').replace('SEQ', 'Seq')
+
+        for shot in self._shots.mapped_names():
+            if shot.startswith(seq_shot_name):
+                seq_shot_list.append(self._shots.get_mapped(shot))
+
+        return seq_shot_list
+
 
 class GoToSettings(flow.Action):
 

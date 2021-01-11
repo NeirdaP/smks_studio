@@ -60,7 +60,7 @@ class MayaAnimWork(MayaWork):
                         except RuntimeError as e:
                             print(e)
                     handled = True
-                    
+
         if not handled:
             super(MayaAnimWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
@@ -85,6 +85,35 @@ class MayaAnimWork(MayaWork):
                 except RuntimeError as e:
                     messager("ERROR: %r" % e)
         maya_utils.set_range(first, last, messager)
+
+        ##
+        if self._shot.name().startswith('ACT'):
+            shot_list = self._shot.get_sequence_shots()
+            for shot in shot_list:
+                if '_Sh' not in shot.name():
+                    continue
+
+                # shot.get_task('Camera')
+                shot_task = shot.get_task('Layout')
+                for inp in shot_task.inputs.mapped_items():
+                    input_path = inp.get_direct_read_path()
+                    if not input_path.endswith('.abc'):
+                        continue
+
+
+                    # IMPORT SHOT FOR SHOT IN SEQUENCE
+                    input_path = input_path.replace('\\', '/')
+                    ns = os.path.abspath(input_path).split('\\')[-1].split('.')[0]
+                    maya_utils.import_file(input_path, namespace=ns, preserve_references=False, messager=worker.message)
+
+        extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
+        for folder in extra_folders:
+            if isinstance(folder, dict):
+                for key in folder:
+                    for item in folder[key]:
+                        maya_utils.make_transforms('|'.join((key, item)))
+            else:
+                maya_utils.make_transforms(folder)
 
     def update_is_available(self):
         return True
