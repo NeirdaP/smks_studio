@@ -37,13 +37,6 @@ class SMKS_OT_Report(bpy.types.Operator):
         return {"FINISHED"}
 
     def invoke(self, context, event):
-        try:
-            window = bpy.context.window_manager.windows[0]
-        except:
-            pass
-        else:
-            context['window'] = window
-            context['screen'] = window.screen
         return self.execute(context)
 
 
@@ -71,9 +64,15 @@ class MessageBoxLogger(logging.Handler):
             self.layout.label(text=message)
 
         print(cls.LEVEL_TO_ICON[info_level], message)
-        window = bpy.context.window_manager.windows[0]
-        ctx = {'window': window, 'screen': window.screen}
-        bpy.ops.smks.report(ctx, icon=cls.LEVEL_TO_ICON[info_level], message=message)
+        context = bpy.context.copy()
+        try:
+            window = bpy.context.window_manager.windows[0]
+        except:
+            pass
+        else:
+            context['window'] = window
+            context['screen'] = window.screen
+        bpy.ops.smks.report(context, icon=cls.LEVEL_TO_ICON[info_level], message=message)
         bpy.context.window_manager.popup_menu(draw, title=title, icon="INFO")
 
     def emit(self, record):
