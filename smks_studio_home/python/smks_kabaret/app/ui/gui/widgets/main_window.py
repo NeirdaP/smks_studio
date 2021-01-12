@@ -118,6 +118,7 @@ class SmksWindowManager(MainWindowManager):
                 dialog.close()
                 return None
         else:
+            id = "0"  # use one info dialog
             if id in self.dialogs and self.dialogs[id].isVisible():
                 dialog = self.dialogs[id]
             else:

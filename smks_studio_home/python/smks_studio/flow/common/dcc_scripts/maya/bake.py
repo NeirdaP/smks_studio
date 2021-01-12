@@ -174,15 +174,17 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
     return objects
 
 
-def export_gpu_cache(alembic_path, objects, messager, start=-1, end=-1, selection_set=[]):
+def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-1, messager=None):
     from .utils import _ensure_gpuCache_loaded
+    from . import utils
+    global _ALEMBIC_PROGRESS
 
-    messager('Baking Scene into GPU Cache.')
+    messager = messager or utils.print_message
 
-    alembic_path = alembic_path.replace('\\', '/')
-    alembic_path = alembic_path.replace('//', '/')
-
+    messager('Baking Scene  into GPU Cache.')
     _ensure_gpuCache_loaded(messager)
+    alembic_path = str(alembic_path).replace('\\', '/').replace('//', '/')
+    utils.ensure_alembic_loaded(messager)
 
     start, end, step, nb_frames = get_bake_range(messager, start, end)
 
@@ -190,13 +192,18 @@ def export_gpu_cache(alembic_path, objects, messager, start=-1, end=-1, selectio
     messager('In range %i -> %i (step %.2f)' % (start, end, step))
 
     if not objects:
-        objects = cmds.ls(selection=True, long=True)
+        objects = []
 
-    objects = get_shapes_to_export(objects, messager, selection_set)
+    if set_names:
+        bksn_shapes = set()
+        for pattern in set_names:
+            messager("Search shapes for set pattern %r" % pattern)
+            bksn_shapes.update(utils.get_shapes(utils.list_set_content(pattern), messager))
+        objects += list(bksn_shapes)
 
     if not objects:
-        return RuntimeError("There is no bakable objects")
-
+        messager("Export All")
+        objects = cmds.ls("*", geometry=True)
     try:
         os.makedirs(os.path.dirname(alembic_path))
     except OSError:
@@ -205,8 +212,8 @@ def export_gpu_cache(alembic_path, objects, messager, start=-1, end=-1, selectio
     if alembic_path.endswith(".abc"):
         alembic_path = alembic_path[:-4]
 
-    cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=True, optimizationThreshold=40000,
-                  writeUVs=True, writeMaterials=True, dataFormat="ogawa",
+    cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=False,
+                  optimizationThreshold=20000, writeUVs=False, writeMaterials=False, dataFormat="ogawa",
                   directory=os.path.dirname(alembic_path),
                   fileName=os.path.basename(alembic_path))
 

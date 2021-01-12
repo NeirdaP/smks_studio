@@ -6,6 +6,7 @@ from kabaret import flow
 
 from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastAction
 
+from ..images import SendToProdTracker
 from . import MakeMayaProductJob, MayaProduct
 
 
@@ -18,6 +19,7 @@ class MayaBlastProduct(MayaProduct):
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
+    send_to_prod_tracker = flow.Child(SendToProdTracker)
 
     def __init__(self, parent, name):
         super(MayaBlastProduct, self).__init__(parent, name)
@@ -85,6 +87,8 @@ class MayaBlastProduct(MayaProduct):
         import threading
         import time
 
+        self.send_to_prod_tracker.run('')
+        time.sleep(2)
         threading.Thread(target=self.update_products).start()
         time.sleep(2)
         super(MayaBlastProduct, self).on_validate(rvs_file)

@@ -996,6 +996,9 @@ class AddVRAYSelectionSet(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
+
+        if button is self.CANCEL:
+            return
         add_selection_to_set("vray_sel_%s" % self.selection_tag.get())
 
 
