@@ -17,7 +17,7 @@ class ProdFolderExploreAction(ExploreEditAction):
         return True
 
     def _get_edited_path(self, button):
-        return self._mng.parent.path.get()
+        return self._mng.parent.path()
 
     def run(self, button):
         path = self._get_edited_path(button)
@@ -39,7 +39,7 @@ class ProdFolder(Browser):
         return os.path.normpath(self._parent.path() + '/' + self.name().upper())
 
     def initialize(self):
-        path = self.path.get()
+        path = self.path()
         if not os.path.isdir(path):
             os.makedirs(path)
 
@@ -49,7 +49,7 @@ class WorkFolder(ProdFolder):
     def initialize(self):
         super(WorkFolder, self).initialize()
 
-        path = self.path.get()
+        path = self.path()
         os.makedirs(os.path.join(path, "SRC"))
         os.makedirs(os.path.join(path, "REF"))
         os.makedirs(os.path.join(path, "OUT"))
@@ -62,7 +62,7 @@ class WorkFolderItem(BrowserItem):
     explore = flow.Child(ProdFolderExploreAction)
 
     def initialize(self):
-        path = self.path.get()
+        path = self.path()
         os.makedirs(path)
         os.makedirs(os.path.join(path, "SRC"))
         os.makedirs(os.path.join(path, "REF"))
@@ -93,7 +93,7 @@ class CreateWorkFolderAction(flow.Action):
         if button == 'Cancel':
             return
 
-        path = os.path.join(self._folder.path.get(), self.folder_name.get())
+        path = os.path.join(self._folder.path(), self.folder_name.get())
         if os.path.exists(path):
             self.message.set("<font color='#F05656'>%r already exists</font>" % path)
             return self.get_result(close=False)
@@ -131,7 +131,7 @@ class CreateFoldersAction(flow.Action):
         for child in [child for child in dir(self._parent) if not child.startswith('_')]:
             child_attr = getattr(self._parent, child)
             if isinstance(child_attr, ProdFolder):
-                if not os.path.isdir(child_attr.path.get()):
+                if not os.path.isdir(child_attr.path()):
                     return True
         return False
 

@@ -12,7 +12,7 @@ from smks_kabaret.utils import find_attr_in_parents
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
-from smks_studio.flow.common.browsing.browser import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 from smks_studio.flow.common.action.nuke import NukePlayer
 

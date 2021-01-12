@@ -722,10 +722,6 @@ class PlayBlastHistory(QtWidgets.QListWidget):
                     'View Sequence',
                     lambda _blast=blast: self.on_view_sequence(_blast)
                 )
-            menu.addAction(
-                'BAB',
-                lambda _blast=blast: self.on_view_bab(_blast)
-            )
             menu.addSeparator()
             
             menu.addAction(
@@ -855,9 +851,6 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     def on_view_sequence(self, blast):
         self.playblast_panel.manager.view_blast_seq(blast)
 
-    def on_view_bab(self, blast):
-        self.playblast_panel.manager.view_bab(blast)
-        
     def on_explore(self, blast):
         self.playblast_panel.manager.explore_blast(blast)
     
@@ -943,15 +936,13 @@ class PlayBlastHistory(QtWidgets.QListWidget):
 
 class PlayBlastPanel(QtWidgets.QWidget):
 
-    def __init__(self, parent, montage_range_value,
-                 play_seq_action, play_movie_action, play_bab_action,
-                 explore_action, publish_blast_action, default_camera, local_path, scene_path):
+    def __init__(self, parent, montage_range_value, play_sequence_action, play_movie_action,
+                 publish_blast_action, default_camera, local_path, scene_path):
         super(PlayBlastPanel, self).__init__(parent, QtCore.Qt.Window)
 
         self.manager = playblast_manager.PlayBlastManager(
-            montage_range_value,
-            play_seq_action, play_movie_action, play_bab_action,
-            explore_action, publish_blast_action, default_camera, local_path, scene_path
+            montage_range_value, play_sequence_action, play_movie_action,
+            publish_blast_action, default_camera, local_path, scene_path
         )
 
         self.setWindowTitle('Supa Blast')
@@ -1046,17 +1037,16 @@ class PlayBlastPanel(QtWidgets.QWidget):
         self.blast(params, asynchronous=self.param_panel.asynchronous.isChecked())
 
 
-def show_panel(montage_range_value, play_seq_action,
-               play_movie_action, play_bab_action, explore_action,
-               publish_blast_action, default_camera, local_path, scene_path):
+def show_panel(montage_range_value, play_sequence_action, play_movie_action,
+               publish_blast_action, default_camera,
+               local_path, scene_path):
     from .. import utils
     try:
         mw = utils.get_main_window("PlayBlast Panel creation aborted.")
 
         panel = PlayBlastPanel(
-            mw,
-            montage_range_value, play_seq_action, play_movie_action, play_bab_action,
-            explore_action, publish_blast_action, default_camera, local_path, scene_path
+            mw, montage_range_value, play_sequence_action, play_movie_action,
+            publish_blast_action, default_camera, local_path, scene_path
         )
         panel.show()
     except RuntimeError as e:

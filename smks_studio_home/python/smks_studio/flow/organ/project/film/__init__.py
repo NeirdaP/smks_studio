@@ -19,7 +19,7 @@ from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
 from smks_studio.flow.common.file.video import QuickTime
 
-from smks_studio.flow.common.browsing.browser import BABImageType
+from smks_studio.flow.common.action.images import BABImageType
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
