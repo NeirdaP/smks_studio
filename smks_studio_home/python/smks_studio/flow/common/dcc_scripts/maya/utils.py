@@ -144,6 +144,7 @@ def apply_maya_settings(settings, messager):
     :param messager:
     :return:
     """
+    messager("Apply settings %r" % settings)
     frame_rate = settings.get('frame_rate') or 25
 
     def set_frame_rate(rate):

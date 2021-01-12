@@ -20,7 +20,7 @@ from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.browsing.browser import Browser
 
 from .shot_task import ShotProductTask
-from .anim import AnimTask, LayoutTask, CameraTask, CameraBaked
+from .anim import AnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct
 
 
 class Montage(SmksObject):
@@ -696,7 +696,7 @@ class Shots(Tasks):
                 cam_task.works.clear()
                 cam_work = cam_task.works.add("", UbiCamWork)
                 cam_task.outputs.clear()
-                cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), MayaProduct)
+                cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), CameraMayaProduct)
                 cam_product.main_source.set(cam_work)
                 cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), CameraBaked)
                 cam_product.main_source.set(cam_work)
@@ -816,6 +816,7 @@ class Shots(Tasks):
                                                frame_in=0, frame_out=duration.value,
                                                duration="%02dmin %02ds %02df" % timecode[1:],
                                                frames=duration.value)
+                seq.montage.last.set(duration.value)
                 seq._prod_tracker_id.set(seq_id)
                 seq.update_from_prod_tracker()
 

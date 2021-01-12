@@ -6,7 +6,12 @@ import os
 
 from kabaret import flow
 
+from smks_studio.flow.common.action.maya_client_actions import (
+    MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
+)
+
 from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
@@ -16,9 +21,39 @@ from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyAct
 from ...work_files.maya import MayaWork
 
 
+class ShowAnimPlayBlastManager(ShowPlayBlastManager):
+
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    def get_publish_blast_action(self):
+        return self._task.get_product_of_type(MayaBlastProduct, create=True)._publish_blast
+
+    def get_scene(self):
+        return self._work.file
+
+    def get_cameras(self):
+        return self._asset.get_task_of_type(CameraTask)
+
+
+class BaseMayaContextTools(MayaContext):
+    ICON = 'maya_tools'
+
+    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
+    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
+
+
 class MayaAnimWork(MayaWork):
 
     _shot = flow.Parent(4)
+    _maya_context = flow.Child(BaseMayaContextTools)
+
+    def get_context_node(self):
+        return self._maya_context
+
+    def get_montage(self):
+        return self._shot.montage
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
@@ -180,13 +215,17 @@ class CameraBaked(MayaAnimBaked):
             self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
 
 
+class CameraMayaProduct(MayaProduct):
+    pass
+
+
 class CameraTask(AnimTask):
 
     def available_product_types(self):
-        return [CameraBaked]
+        return [CameraMayaProduct, CameraBaked]
 
     def get_default_product_type(self):
-        return CameraBaked
+        return CameraMayaProduct
 
 
 class LayoutTask(AnimTask):

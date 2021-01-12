@@ -792,19 +792,120 @@ class PlayBlastManager(object):
             last_block = maya.cmds.headsUpDisplay(nextFreeBlock=section)
             for block in range(last_block):
                 maya.cmds.headsUpDisplay(removePosition=[section, block])
+
+    def display_lower_left_hud(self, display_class, hud_options):
+        import maya.cmds
+        hud_cb_name = 'smks_hud_ll_cb'
+        hud_ll_display_name = 'smks_hud_ll_button'
+        shot_id = os.path.basename(self.local_path)
+        dt = time.strftime(time.strftime('%Y-%m-%d'))
+
+        def hud_update_ll(hbt=hud_ll_display_name, _shot_id=shot_id, _dt=dt, *args):
+            curr = maya.cmds.currentTime(query=True)
+            label = '%s - %s' % (_shot_id, _dt)
+            display_class(hbt, e=True, l=label)
+
+        maya.cmds.headsUpDisplay(
+            hud_cb_name,
+            label='',
+            section=5,
+            block=1,
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large'),
+            command=hud_update_ll,
+        )
+
+        display_class(
+            hud_ll_display_name,
+            section=5,
+            block=0,
+            visible=True,
+            label='',
+            buttonWidth=400,
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large')
+        )
+
+    def display_lower_right_hud(self, display_class, hud_options, start, end):
+        import maya.cmds
+
+        hud_cb_name = 'smks_hud_lr_cb'
+        hud_lr_display_name = 'smks_hud_lr_button'
+        m_first, m_last = self.get_montage_range()
+        b_first, b_last = start, end
+        if (m_first, m_last) != (b_first, b_last):
+            range_lb = '[%04i->%04i] [!!! %04i->%04i !!!]' % (
+                b_first, b_last, m_first, m_last
+            )
+            bw = 500
+        else:
+            range_lb = '[%04i->%04i]' % (m_first, m_last)
+            bw = 300
+        user = getpass.getuser().upper()
+
+        def hud_update_lr(hbt=hud_lr_display_name, _range_lb=range_lb, _user=user, *args):
+            curr = maya.cmds.currentTime(query=True)
+            label = '%s - %04i %s' % (_user, curr, _range_lb)
+            display_class(hbt, e=True, l=label)
+
+        maya.cmds.headsUpDisplay(
+            hud_cb_name, label='',
+            section=9,
+            block=1,
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large'),
+            command=hud_update_lr,
+            attachToRefresh=True,
+        )
+
+        display_class(
+            hud_lr_display_name,
+            section=9,
+            block=0,
+            visible=True,
+            label='',
+            buttonWidth=bw,
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large')
+        )
+
+    def display_upper_right_hud(self, display_class, hud_options, camera):
+        import maya.cmds
+
+        hud_cb_name = 'smks_hud_tr_cb'
+        hud_lr_display_name = 'smks_hud_tr_button'
+        bw = 300
+
+        def hud_update_lr(hbt=hud_lr_display_name, _camera=camera, *args):
+            focal = maya.cmds.getAttr(_camera + ".focalLength")
+            display_class(hbt, e=True, l="Camera: %s  (foc: %.02f)" % (_camera, focal))
+
+        maya.cmds.headsUpDisplay(
+            hud_cb_name, label='',
+            section=4,
+            block=1,
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large'),
+            command=hud_update_lr,
+            attachToRefresh=True,
+        )
+
+        display_class(
+            hud_lr_display_name,
+            section=4,
+            block=0,
+            visible=True,
+            label='',
+            buttonWidth=bw,
+            blockSize=hud_options.get('blockSize', 'large'),
+            labelFontSize=hud_options.get('labelFontSize', 'large')
+        )
                 
     def _add_playblast_hud(self, camera, start, end, hud_options):
         maya = self._get_maya()
         self._clear_hud()
 
         restore_data = {}
-        
-        #--- lower left
-
-        hud_cb_name = 'organ_hud_ll_cb'
-        hud_ll_display_name = 'organ_hud_ll_button'
-        shot_id = os.path.basename(self.local_path)
-        dt = time.strftime(time.strftime('%Y-%m-%d'))
 
         if hud_options.get('text_background'):
             display_class = maya.cmds.hudButton
@@ -829,76 +930,11 @@ class PlayBlastManager(object):
             try:
                 maya.cmds.displayColor('headsUpDisplayLabels', int(color_index))
             except RuntimeError:
-                pass # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
+                pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
 
-        def hud_update_ll(hbt=hud_ll_display_name, _shot_id=shot_id, _dt=dt, *args):
-            curr = maya.cmds.currentTime(query=True)
-            label = '%s - %s' % (_shot_id, _dt)
-            display_class(hbt, e=True, l=label)
-
-        maya.cmds.headsUpDisplay(
-            hud_cb_name,
-            label='',
-            section=5, 
-            block=1, 
-            blockSize=hud_options.get('blockSize', 'large'),
-            labelFontSize=hud_options.get('labelFontSize', 'large'),
-            command=hud_update_ll, 
-        )
-
-        display_class(
-            hud_ll_display_name,
-            section=5,
-            block=0,
-            visible=True,
-            label='',
-            buttonWidth=400,
-            blockSize=hud_options.get('blockSize', 'large'),
-            labelFontSize=hud_options.get('labelFontSize', 'large')
-        )
-
-        # --- lower right
-        hud_cb_name = 'organ_hud_lr_cb'
-        hud_lr_display_name = 'organ_hud_lr_button'
-        m_first, m_last = self.get_montage_range()
-        b_first, b_last = start, end
-        if (m_first, m_last) != (b_first, b_last):
-            range_lb = '[%04i->%04i] [!!! %04i->%04i !!!]' % (
-                b_first, b_last, m_first, m_last
-            )
-            bw = 500
-        else:
-            range_lb = '[%04i->%04i]' % (m_first, m_last)
-            bw = 300
-        user = getpass.getuser().upper()
-
-        def hud_update_lr(hbt=hud_lr_display_name, _range_lb=range_lb,
-                          _user=user, cam=camera, *args):
-            focal = maya.cmds.getAttr(camera + ".focalLength")
-            curr = maya.cmds.currentTime(query=True)
-            label = '%s - %04i %s (foc: %.02f)' % (_user, curr, _range_lb, focal)
-            display_class(hbt, e=True, l=label)
-
-        maya.cmds.headsUpDisplay(
-            hud_cb_name, label='', 
-            section=9, 
-            block=1, 
-            blockSize=hud_options.get('blockSize', 'large'),
-            labelFontSize=hud_options.get('labelFontSize', 'large'),
-            command=hud_update_lr, 
-            attachToRefresh=True,
-        )
-
-        display_class(
-            hud_lr_display_name,
-            section=9,
-            block=0,
-            visible=True,
-            label='',
-            buttonWidth=bw,
-            blockSize=hud_options.get('blockSize', 'large'),
-            labelFontSize=hud_options.get('labelFontSize', 'large')
-        )
+        self.display_lower_left_hud(display_class, hud_options)
+        self.display_lower_right_hud(display_class, hud_options, start, end)
+        self.display_upper_right_hud(display_class, hud_options, camera)
 
         return restore_data
 

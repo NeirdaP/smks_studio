@@ -144,7 +144,7 @@ class Facial(AssetTask):
 
     log = flow.Child(EventLog).ui(hidden=True)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.tools
 
     def on_validate(self, rvs_file):

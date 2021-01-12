@@ -317,6 +317,9 @@ class RenderingSettings(SmksObject):
 
 
 class MayaSettings(SmksObject):
+
+    _main_settings = flow.Parent()
+
     ICON = 'settings'
 
     def __init__(self, parent, name):
@@ -328,6 +331,9 @@ class MayaSettings(SmksObject):
         ret = dict(
             maya_project_path=self.project_path,
             user_away_path=self.user_away_path,
+            height=self._main_settings.image.height.get(),
+            width=self._main_settings.image.width.get(),
+            frame_rate=self._main_settings.image.frame_rate.get()
         )
         return ret
 

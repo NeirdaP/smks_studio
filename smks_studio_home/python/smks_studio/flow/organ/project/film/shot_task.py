@@ -44,7 +44,7 @@ class ShotMayaVersionHistoryEntry(VersionHistoryEntry):
     _file = flow.Parent(3)
     _maya_context = flow.Child(MayaContextForRevision)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self._maya_context
 
 
