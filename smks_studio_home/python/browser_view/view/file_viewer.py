@@ -161,7 +161,7 @@ class FileViewer(QtWidgets.QDialog):
         current_context = self.view.current_context()
 
         self.file = current_context.get_file(category, path)
-        self.file_path = self.file.path.get()
+        self.file_path = self.file.path()
         self._current_oid = self.file.oid()
         self.rebuild_form()
 

@@ -1,14 +1,13 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
 from __future__ import absolute_import
 
+import os
 
 # lib imports
 
 import kabaret.flow as flow
 
+from .video import VLC, QuickTime
+from .images import PDPlayer
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
 
@@ -637,7 +636,7 @@ class MayaFile(LibraryFile):
     def import_in_maya(self):
         import maya.cmds as cmds
 
-        path = self.path.get()
+        path = self.path()
         imported = []
         if isinstance(self._files, (ModelsList, ShadersList, ActorsList, LightsList)):
             imported = cmds.file(path, i=True, groupReference=True, groupName=self.namespace.get(),
@@ -1293,3 +1292,58 @@ class UseCurrentSceneAsWorkAction(flow.Action):
         cmds.file(rename=scene.path())
         cmds.file(save=True)
         return self.get_result(goto=scene._mng.parent.get_maya_context().oid())
+
+
+class PlayBlastPlaySeqAction(PDPlayer):
+
+    def _get_edited_path(self, button):
+        return button
+
+
+class PlayBlastPlayMovAction(QuickTime):
+
+    def _get_edited_path(self, button):
+        return button
+
+
+class ShowPlayBlastManager(flow.Action):
+    _anim = flow.Parent(2)
+
+    montage_range = flow.Computed()
+    _play_sequence = flow.Child(PlayBlastPlaySeqAction)
+    _play_mov = flow.Child(PlayBlastPlayMovAction)
+
+    def compute_child_value(self, child_value):
+        if child_value == self.montage_range:
+            self.montage_range.set(self._anim.get_montage().get_scene_range())
+        else:
+            super(ShowPlayBlastManager, self).compute_child_value(child_value)
+
+    def get_publish_blast_action(self):
+        return self._anim.blast._publish_blast
+
+    def needs_dialog(self):
+        return False
+
+    def get_scene(self):
+        return self._anim.scene
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_gui
+
+        self.message.set(
+            "<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
+        scene_path = self.get_scene().path()
+        dir, base = os.path.split(scene_path)
+        local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
+
+        default_camera = ''
+        cameras = self._anim.get_casting().get_blast_camera_names()
+        if cameras:
+            default_camera = cameras[0]
+
+        playblast_gui.show_panel(
+            self.montage_range, self._play_sequence, self._play_mov,
+            self.get_publish_blast_action(),
+            default_camera, local_path, scene_path
+        )

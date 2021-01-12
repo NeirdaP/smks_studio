@@ -10,7 +10,8 @@ from ..casted_task import CastedTaskMayaScene
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, SupaSaveClientAction
-from smks_studio.flow.common.browsing.browser import PDPlayer, VLC, MrViewerBABs
+from smks_studio.flow.common.action.images import PDPlayer, MrViewerBABs
+from smks_studio.flow.common.action.video import VLC
 
 from smks_studio.flow.organ.project.film import anim
 

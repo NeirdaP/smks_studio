@@ -186,7 +186,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         remove_product = flow.Child(RemoveProductAction)
 
     with flow.group("Pipe Stuff"):
-        make_product_jobs = flow.Child(MakeProductJobs).ui(hidden=True)
+        make_product_jobs = flow.Child(MakeProductJobs)
 
     def __init__(self, parent, name):
         super(BaseProduct, self).__init__(parent, name)
