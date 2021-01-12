@@ -102,7 +102,12 @@ class BlenderEdit(EditAction):
             args += ["--app-template", template]
 
         if self.is_batch_mode(button):
-            args += ['-b', "--debug-python", "--python", run_worker.__file__.replace(".pyc", ".py")]
+            args += ['-b', "--log-level", "-1",
+                     "--debug-python", "--python", run_worker.__file__.replace(".pyc", ".py")]
+
+        if self.root().session().debug_mode:
+            args += ["--debug-python", "--start-console", "--log-level", "-1", "--debug"]
+
 
         edited_path = self._get_edited_path(button)
         if edited_path:

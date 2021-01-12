@@ -345,8 +345,8 @@ class MayaGPUCacheActor(MayaActor):
             raise RuntimeError("No setup source found")
 
         utils.reap_references(worker.message)
-        bake.export_gpu_cache(export_path, utils.list_set_content(bake.get_bksn_name(self._asset.name())), worker.message,
-                              start=1, end=1)
+        bake.export_gpu_cache(export_path, set_names=utils.list_set_content(bake.get_bksn_name(self._asset.name())),
+                              start=1, end=1, messager=worker.message)
 
         if job.do_publish.get():
             try:

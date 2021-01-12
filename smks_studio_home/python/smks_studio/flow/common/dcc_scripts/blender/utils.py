@@ -480,14 +480,14 @@ def list_meshes(collection_pattern='*', get_hierarchy=False):
         if not fnmatch.fnmatch(collection.name, collection_pattern):
             continue
         for object in collection.all_objects:
-            if object.type == 'MESH':
+            if object.instance_type == "COLLECTION":
+                meshList.append(object)
+            elif object.type == 'MESH':
                 if 'CAM_LOOKDEV_TURN' in str(object):
                     continue
                 meshList.append(object)
-
-            if object.name == 'WORLD':
+            elif object.name == 'WORLD':
                 meshList.append(object)
-
     if get_hierarchy:
         for o in meshList:
             if o.parent and o.parent not in meshList:
@@ -538,11 +538,15 @@ def select(objects, replace=True):
     if replace:
         unselect_all()
     for object in objects:
-        if object.name in bpy.context.view_layer.objects:
-            try:
-                object.select_set(state=True)
-            except Exception as e:
-                print(e)
+        object.hide_select = False
+        try:
+            object.select_set(state=True)
+            if object.instance_type == "COLLECTION" and object.instance_collection:
+                object.instance_collection.hide_select = False
+                # select(object.instance_collection.all_objects, False)
+                object.instance_collection.select_set(state=True)
+        except Exception as e:
+            print(e)
     if object:
         set_object_as_current(object)
 
@@ -580,13 +584,8 @@ def get_root_object():
     return root
 
 
-def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale=0.01):
-    if export_hierarchy:
-        for o in objects_to_export:
-            if o.parent and o.parent not in objects_to_export:
-                objects_to_export.append(o.parent)
-
-    for object in set(objects_to_export):
+def conform_names(objects):
+    for object in objects:
         object.name = object.name.rsplit(':', 1)[-1]
         if object.name.endswith(".001"):
             object.name = object.name[:-4]
@@ -595,6 +594,38 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale
             id = int(match.group(1))
             object.name = "%s_%02d" % (object[:-4], id)
         object.name = object.name.replace('.', '_')
+
+
+def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export_hierarchy=True, scale=1.0):
+    if export_hierarchy:
+        for o in objects_to_export:
+            if o.parent and o.parent not in objects_to_export:
+                objects_to_export.append(o.parent)
+
+    objects_to_export = set(objects_to_export)
+    conform_names(objects_to_export)
+
+    if start < 0:
+        start = bpy.context.scene.frame_start
+    if end < 0:
+        end = bpy.context.scene.frame_end
+
+    select(objects_to_export)
+
+    for object in bpy.data.objects:
+        print(object, object.select_get(), object in objects_to_export)
+
+    bpy.ops.wm.alembic_export(filepath=destination_file, global_scale=scale, start=start,
+                              end=end, selected=True)
+
+
+def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale=0.01):
+    if export_hierarchy:
+        for o in objects_to_export:
+            if o.parent and o.parent not in objects_to_export:
+                objects_to_export.append(o.parent)
+
+    conform_names(set(objects_to_export))
 
     select(objects_to_export)
     bpy.ops.export_scene.fbx(filepath=destination_file,

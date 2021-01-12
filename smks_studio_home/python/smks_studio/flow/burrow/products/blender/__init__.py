@@ -17,6 +17,7 @@ class MakeBlenderProductJob(BlenderJob):
     publish_message = flow.Param("")
 
     def run_job(self, worker):
+        worker.set_log_filename(self.get_log_filename())
         self._product.build(self, worker)
 
 

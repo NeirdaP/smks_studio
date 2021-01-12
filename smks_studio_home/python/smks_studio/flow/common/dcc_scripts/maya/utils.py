@@ -222,7 +222,8 @@ def open_new_scene(scene_filename, maya_settings, messager=None):
         pass
 
     cmds.file(newFile=True, force=True)
-    cmds.file(rename=scene_filename)
+    if scene_filename:
+        cmds.file(rename=scene_filename)
 
     apply_maya_settings(maya_settings, messager)
 

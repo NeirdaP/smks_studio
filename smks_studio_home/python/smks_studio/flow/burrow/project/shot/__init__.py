@@ -9,7 +9,6 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.values.user_value import UserValue
 
-from smks_studio.flow.burrow.project.casting import Casting
 from smks_studio.flow.organ.project.settings import Settings
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
@@ -18,6 +17,10 @@ from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import Tasks
 
 from smks_studio.flow.common.browsing.browser import Browser
+
+from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
+from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache
+from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
 from .anim import AnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct
@@ -431,6 +434,75 @@ class ToggleSequenceAction(flow.Action):
         ui['icon'] = "show" if not self._tasks._show_sequences.get() else "hide"
 
 
+class UbiPrevizAlembicIngest(BlenderAlembicBaked):
+
+    def build(self, job, worker):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        super(BlenderProduct, self).build(job, worker)
+        main_source = self.main_source.get()
+        source_path = main_source.get_direct_read_path()
+
+        job.set_progress(0, 100, "Open Scene")
+
+        bpy.ops.wm.open_mainfile(filepath=source_path)
+
+        for collection in bpy.data.collections:
+            collection.hide_render = False
+            collection.hide_select = False
+            collection.hide_viewport = False
+
+        job.set_progress(25, 100, "Export")
+        meshes = utils.list_meshes("*", get_hierarchy=True)
+        worker.message("Exporting %d meshes" % len(meshes))
+        utils.remove_all_modifiers(meshes)
+
+        utils.export_alembic(self.file.working_path(), meshes, scale=10)
+
+        job.set_progress(90, 100, "Publish")
+        if job.do_publish.get():
+            self.file.do_publish("Export Alembic from %s" % os.path.basename(source_path), job.do_validate.get())
+
+
+class UbiPrevizGPUIngest(MayaAlembicGPUCache):
+
+    def type_name(cls):
+        return "Ubi GPU Cache"
+
+    def build(self, job, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name, export_gpu_cache
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
+        source = self.main_source.get()
+        source.file.pull_to_local()
+        self.file.pull_empty()
+        product_file = self.file.working_path()
+
+        worker.set_progress(0, 2, 'Opening Scene.')
+        maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
+        maya_utils.import_file(source.file.working_path())
+        first, last = self._asset.montage.get_scene_range()
+
+        for node in maya_utils.ls(type="AlembicNode"):
+            cmds.setAttr("%s.offset" % node, first-cmds.getAttr("%s.startFrame" % node))
+
+        maya_utils.set_range(first, last, worker.message)
+
+        worker.set_progress(1, 2, 'Baking Scene.')
+        export_gpu_cache(product_file, messager=worker.message)
+
+        worker.set_progress(2, 2, 'Publishing Bake.')
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
+
+
+
+
 class Shots(Tasks):
     ICON = 'sequence'
     TYPENAME = "Bank Production"
@@ -527,12 +599,6 @@ class Shots(Tasks):
         except flow.MappedNameError:
             references = shot.add_task("Reference S", ProductTask)
 
-        try:
-            references.references
-        except AttributeError:
-            logging.getLogger("kabaret.smks_studio.ingest").debug("Cannot update %s" % references.oid())
-            return
-
         references.update_from_prod_tracker()
 
         if references.status.get() != "TODO":
@@ -549,6 +615,14 @@ class Shots(Tasks):
                              frame_rate=self.settings.image.frame_rate.get(),
                              crop_height="ih-240")
 
+        references.inputs.add_input_from_file(shot_preview2)
+
+        try:
+            references.references
+        except AttributeError:
+            logging.getLogger("kabaret.smks_studio.ingest").debug("Cannot update %s" % references.oid())
+            return
+
         references.references.clear_references(True)
         references.references.add_references_from_file([shot_preview], True,
                                                        True, status="Supervisor review")
@@ -556,10 +630,9 @@ class Shots(Tasks):
                                                        True, status="Supervisor review")
 
     def ingest(self, source_folder='', wait_jobs=False):
-        from smks_studio.flow.burrow.products.blender.fbx import BlenderFBX
         from smks_studio.utils.file import file_size
 
-        from .anim import UbiCamWork, MayaAlembicBaked, MayaProduct
+        from .anim import UbiCamWork, MayaAlembicBaked
 
         import tempfile
 
@@ -681,9 +754,12 @@ class Shots(Tasks):
                                     references = sequence[0].add_task("Previz", ProductTask)
                                 input = references.inputs.add_input_from_file(os.path.join(root, file),
                                                                               "Ubi_Previz", copy=True)
-                                if not references.outputs.mapped_names():
-                                    product = references.outputs.add_product_from(input, BlenderFBX)
-                                    product.generate(do_publish=True, do_validate=True)
+
+                                references.outputs.clear()
+                                product = references.outputs.add_product_from(input, UbiPrevizAlembicIngest)
+                                gpu_cache = references.outputs.add_product_from(product, UbiPrevizGPUIngest)
+                                jobs.append(product.generate(do_publish=True, do_validate=True))
+                                jobs[-1].wait(5)
                                 handled[file_path] = [input.path()]
 
             for shot in cam_shots:
@@ -700,7 +776,8 @@ class Shots(Tasks):
                 cam_product.main_source.set(cam_work)
                 cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), CameraBaked)
                 cam_product.main_source.set(cam_work)
-                jobs.append(cam_work.initialize(do_publish=True, do_validate=True).wait(5))
+                jobs.append(cam_work.initialize(do_publish=True, do_validate=True))
+                jobs[-1].wait(5)
 
             if sequence and sequence[0]:
                 seq_name = sequence[0].name().upper()
@@ -797,6 +874,7 @@ class Shots(Tasks):
         if update_prod_tracker:
             prod_tracker = self.root().project().production_tracker_client()
 
+        seq_id = 0
         if "_seq" in tl.name.lower():
             act, seq_name = tl.name.upper().split('_')[:2]
             name = '%s_%s' % (act, seq_name)
@@ -820,6 +898,7 @@ class Shots(Tasks):
                 seq._prod_tracker_id.set(seq_id)
                 seq.update_from_prod_tracker()
 
+        shot_count = 0
         for track in tl.video_tracks():
             for i, item in enumerate(track):
                 if isinstance(item, otio.schema.Clip):
@@ -861,4 +940,7 @@ class Shots(Tasks):
                         shot._prod_tracker_id.set(prod_tracker.add_shot(seq_name, shot_name, **data))
                         shot.update_from_prod_tracker()
                         shot.touch()
+                        shot_count += 1
+            if prod_tracker and seq_id:
+                prod_tracker.update_shot_metadata(seq_id, **{"2-shot-count": shot_count})
             self.touch()
