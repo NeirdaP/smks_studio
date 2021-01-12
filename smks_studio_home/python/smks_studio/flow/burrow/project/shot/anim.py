@@ -3,6 +3,7 @@
 # """
 
 import os
+import logging
 
 from kabaret import flow
 
@@ -87,24 +88,63 @@ class MayaAnimWork(MayaWork):
         maya_utils.set_range(first, last, messager)
 
         ##
+        shotIn = 1001
         if self._shot.name().startswith('ACT'):
             shot_list = self._shot.get_sequence_shots()
             for shot in shot_list:
                 if '_Sh' not in shot.name():
                     continue
 
-                # shot.get_task('Camera')
-                shot_task = shot.get_task('Layout')
-                for inp in shot_task.inputs.mapped_items():
+                # shotIn = shot.montage.first.get()
+                # shotOut = shot.montage.last.get()
+                nb_frames = shot.montage.nb_frames.get()
+                shotOut = shotIn + nb_frames
+
+                # shotIn, shotOut = shot.montage.get_scene_range()
+
+                messager('SHOT : {0}, IN : {1}, OUT : {2}'.format(shot.name(), shotIn, shotOut))
+
+                shot_camera_task = shot.get_task('Camera')
+
+                # shot_task = shot.get_task('Layout')
+                for inp in shot_camera_task.inputs.mapped_items():
                     input_path = inp.get_direct_read_path()
                     if not input_path.endswith('.abc'):
                         continue
 
-
+                    path_done = []
                     # IMPORT SHOT FOR SHOT IN SEQUENCE
-                    input_path = input_path.replace('\\', '/')
+                    if input_path not in path_done:
+                        input_path = input_path.replace('\\', '/')
+                        path_done.append(input_path)
                     ns = os.path.abspath(input_path).split('\\')[-1].split('.')[0]
-                    maya_utils.import_file(input_path, namespace=ns, preserve_references=False, messager=worker.message)
+                    camera_node_list = maya_utils.import_file(
+                        input_path, namespace=ns, preserve_references=False, messager=worker.message)
+
+                    for cam in camera_node_list:
+                        if not cam.endswith('CM_Main'):
+                            continue
+                        extra_folder = shot.extra_resources.path.get()
+
+                        sounds_list = []
+                        for root, dirs, files in os.walk(extra_folder):
+                            for f in files:
+                                if f.endswith('.wav'):
+                                    sounds_list.append('/'.join([root, f]))
+
+                        for sound in sounds_list:
+                            messager('AAAAAAAAAAAAAAAAAAAAAA')
+                            try:
+                                sound_name = '{0}__{1}'.format(shot.name(), sound.split('/')[-1].split('.wav'))
+                                messager('BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB : {0}'.format(sound_name))
+                                maya_utils.add_sound(sound, sound_name, shotIn, audio=sound_name)
+                            except:
+                                messager('ZZZZZZZZZZ ZZZZZZZZZZZZZZZ ZZZZZZZ     ZZZZZZZZZZZZZZZZZZZZ')
+                                continue
+
+                        maya_utils.organize_sequencer(self._shot.name(), cam, shotIn, shotOut)
+
+                    shotIn = shotOut + 1
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
@@ -117,6 +157,38 @@ class MayaAnimWork(MayaWork):
 
     def update_is_available(self):
         return True
+
+
+class UbiCamWork(MayaAnimWork):
+
+    def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        input_path = input.get_direct_read_path()
+
+        ext = os.path.splitext(input_path)[1]
+        if ext in ('.mb', '.ma') and input_path != main_source_path:
+            try:
+                maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
+            except Exception as e:
+                worker.message(str(e))
+
+    def post_configure_scene(self, job, worker):
+        import maya.cmds as cmds
+        for input in self._task.inputs.mapped_items():
+            input_path = input.get_direct_read_path()
+
+            ext = os.path.splitext(input_path)[1]
+            if ext == ".abc":
+                alembic_name = os.path.basename(input_path)
+                worker.message("Get Alembic %s" % alembic_name)
+                for node in cmds.ls(type="AlembicNode"):
+                    path = cmds.getAttr("%s.abc_File" % node)
+                    worker.message(path)
+                    if not os.path.exists(path) and os.path.basename(path) == alembic_name:
+                        worker.message("Replace path %s to %s" % (path, input_path))
+                        cmds.setAttr("%s.abc_File" % node, input_path, type="string")
+        super(UbiCamWork, self).post_configure_scene(job, worker)
 
 
 class MayaAnimBaked(MayaAlembicBaked):
@@ -148,6 +220,20 @@ class AnimTask(ShotProductTask):
 
     def get_default_product_type(self):
         return MayaAnimBaked
+
+
+class CameraBaked(MayaAnimBaked):
+
+    FAMILY = 'CameraBaked'
+
+
+class CameraTask(AnimTask):
+
+    def available_product_types(self):
+        return [CameraBaked]
+
+    def get_default_product_type(self):
+        return CameraBaked
 
 
 class LayoutTask(AnimTask):

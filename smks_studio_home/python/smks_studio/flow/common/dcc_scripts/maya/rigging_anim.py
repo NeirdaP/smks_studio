@@ -6,17 +6,21 @@ import os
 from . import utils
 
 
+try:
+    import maya.cmds as cmds
+except ImportError:
+    cmds = None
+
+
 def get_bake_range(messager, start=-1, end=-1):
     '''
     Returns the start, end, step and nb frames that would be baked.
     '''
     messager('Fetching Bake range from playbackOptions.')
 
-    import maya.cmds  # @UnresolvedImport
-
     if start - end == 0:
-        start = maya.cmds.playbackOptions(q=True, min=True)
-        end = maya.cmds.playbackOptions(q=True, max=True)
+        start = cmds.playbackOptions(q=True, min=True)
+        end = cmds.playbackOptions(q=True, max=True)
     end = max(start + 1, end)
     step = 1
     nb_frames = int(((end - start) + 1) / step)
@@ -26,29 +30,24 @@ def get_bake_range(messager, start=-1, end=-1):
 
 
 def has_keyframes(first, last):
-    import maya.cmds  # @UnresolvedImport
-
-    maya.cmds.select(maya.cmds.ls('*'))
-    return bool(maya.cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
+    cmds.select(cmds.ls('*'))
+    return bool(cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
 
 
 def remove_keys(first, last, messager):
     messager('Remove keys from %r to %r' % (first, last))
 
-    import maya.cmds  # @UnresolvedImport
-
-    maya.cmds.select(maya.cmds.ls("*"))
-    maya.cmds.currentTime(first - 1)
-    maya.cmds.cutKey(time=(first, last), option='keys')
+    cmds.select(cmds.ls("*"))
+    cmds.currentTime(first - 1)
+    cmds.cutKey(time=(first, last), option='keys')
 
 
 def shift_keys(first, last, time_shift, messager):
     messager('Shift keys from %r to %r by %r' % (first, last, time_shift))
 
-    import maya.cmds  # @UnresolvedImport
 
-    maya.cmds.select(maya.cmds.ls("*"))
-    maya.cmds.keyframe(edit=True, relative=True, timeChange=int(time_shift),
+    cmds.select(cmds.ls("*"))
+    cmds.keyframe(edit=True, relative=True, timeChange=int(time_shift),
                        time=(int(first), int(last)))
 
 
@@ -58,12 +57,23 @@ def add_to_bksn(objects, bksn_set_name, messager=None):
     utils.add_objects_to_set(objects, bksn_set_name, messager)
 
 
+def create_additional_bksn(messager=None):
+    from .utils import assert_selection_set_exists
+    messager = messager or utils.print_message
+    messager('Ensuring the ADDITIONAL_BKSN set exists.')
+
+    try:
+        assert_selection_set_exists('ADDITIONAL_BKSN', messager)
+    except:
+        cmds.sets(name='ADDITIONAL_BKSN')
+
+
 def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, messager=None):
     messager = messager or utils.print_message
 
     utils.open_new_scene(shad_anim_scene, maya_settings, messager)
     if not os.path.isfile(shad_anim_scene):
-        utils.save_scene(messager)
+        utils.save_scene()
     utils.add_reference(setup_scene, namespace='Setup', messager=messager)
 
     try:
@@ -71,7 +81,7 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     except Exception as error:
         messager('[WARNING] while checking bksn selection set: %s' % (error,))
 
-    utils.save_scene(messager)
+    utils.save_scene()
 
 
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
@@ -83,7 +93,7 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=No
     utils.open_new_scene(setup_scene, maya_settings, messager)
 
     utils.ensure_reference(mod_scene, 'mod', messager)
-    utils.save_scene(messager)
+    utils.save_scene()
 
 
 def init_setup_with_body_template(maya_settings, body_template, setup_filename, messager=None):
@@ -92,9 +102,9 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
     utils.open_new_scene(setup_filename, maya_settings, messager)
 
     if not os.path.isfile(setup_filename):
-        utils.save_scene(messager)
+        utils.save_scene()
     utils.import_file(body_template, '', preserve_references=True, messager=messager)
-    utils.save_scene(messager)
+    utils.save_scene()
 
 
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
@@ -141,30 +151,8 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     utils.rename_current_scene(layout_scene, messager)
 
 
-def bake_anim(alembic_write_path, bksn_set_patterns, to_skip_set_patterns, first, last, messager,
-              samples=1, progress_visitor=None):
-    from . import bake
-    messager = messager or utils.print_message
-
-    bksn_shapes = set()
-    for pattern in bksn_set_patterns:
-        messager("Search shapes for set pattern %r" % pattern)
-        bksn_shapes.update(utils.get_shapes(utils.list_set_content(pattern), messager))
-
-    # shapes_to_skip = set()
-    # for pattern in to_skip_set_patterns:
-    #     messager("Search shapes to skip for set pattern %r" % pattern)
-    #     shapes_to_skip.update(maya.get_shapes(maya.list_set_content(pattern), messager))
-
-    bake.export_alembic_cache(alembic_write_path, list(bksn_shapes), messager, with_cams=True,
-                         samples=samples, progress_visitor=progress_visitor, start=first, end=last)
-
-
 def make_controller(name, node, dimensions=None):
-    import maya.cmds as cmds
     import logging
-    import sys
-
     from smks_core.rigging import create
     from smks_core.utils.maya.bounding_boxes import get_node_dimensions
     from smks_core.utils.maya.lib import ALL_AXES

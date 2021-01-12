@@ -10,8 +10,10 @@ import contextlib
 try:
     import maya.cmds as cmds
     import maya.mel as mel
-except ImportError:
-    logging.getLogger("kabaret.smks_studio.maya").warning("Cannot import cmds ! You should use this module in Maya")
+except ImportError as e:
+    logging.getLogger("kabaret.smks_studio.maya").error(
+        "Cannot import cmds ! You should use this module in Maya", exc_info=1
+    )
     cmds = None
     mel = None
 
@@ -83,8 +85,10 @@ def clean_transforms(objects):
         )
 
 
-def ls(filter):
-    return cmds.ls(filter)
+def ls(filter='', **kwargs):
+    if not filter and kwargs:
+        return cmds.ls(**kwargs)
+    return cmds.ls(filter, **kwargs)
 
 
 def ensure_file_exists(path, force, default_file_content=None, messager=None):
@@ -305,9 +309,13 @@ def reap_references(messager=None):
             except RuntimeError:
                 pass
             else:
-                cmds.file(path, importReference=True)
                 if namespace:
-                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace[1:])
+                    namespace = namespace[1:]
+                    if cmds.referenceQuery(namespace+'RN', isNodeReferenced=True):
+                        cmds.file(path, importReference=True)
+                    else:
+                        remove_reference(namespace+'RN')
+                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
 
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
@@ -323,6 +331,22 @@ def list_objects_in_namespace(namespace, messager):
         messager("WARNING: Cannot find %r namespace" % namespace)
     return []
 
+
+def list_root_in_namespaces(namespace, messager):
+    try:
+        objects = cmds.ls(cmds.namespaceInfo(namespace, lod=True, r=True, dp=True), transforms=True, l=True)
+    except RuntimeError:
+        messager("WARNING: Cannot find %r namespace" % namespace)
+        return []
+    roots = set()
+    for object in objects:
+        root = ''
+        for part in object.split('|')[1:]:
+            root += '|' + part
+            if namespace in part.split(':'):
+                roots.add(root)
+                break
+    return roots
 
 def copy_attrs(src, dst, messager, to_skip=None):
     messager('Copying attributes from %r to %r' % (src.rsplit('|', 1)[-1], dst.rsplit('|', 1)[-1]))
@@ -659,7 +683,7 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
 
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):
-        _ensure_alembic_loaded(messager)
+        ensure_alembic_loaded(messager)
         file_type = "Alembic"
     elif scene_path.endswith('.mb'):
         file_type = "mayaBinary"
@@ -716,6 +740,24 @@ def unload_reference(ref, messager=None):
             messager("ERROR when unloading %r: %r" % (node, e))
             return
     cmds.file(ref_scene_path, unloadReference=node)
+
+
+def remove_reference(ref, messager=None):
+    messager = messager or print_message
+
+    messager('Remove Reference %s' % ref)
+    if os.path.dirname(ref):  # is path
+        node = cmds.referenceQuery(ref, referenceNode=True)
+        ref_scene_path = ref
+    else:  # is namespace
+        node = ref
+        if not node.endswith('RN'):
+            node += 'RN'
+    try:
+        cmds.lockNode(node, lock=False)
+        cmds.delete(node)
+    except Exception as e:
+        messager("\tCannot remove it: %s" % e)
 
 
 def ensure_reference(ref_scene_path, namespace, parent=None, messager=None):
@@ -778,7 +820,7 @@ def import_file(scene_path, namespace='', preserve_references=True, messager=Non
 
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):
-        _ensure_alembic_loaded()
+        ensure_alembic_loaded()
         file_type = "Alembic"
     elif scene_path.endswith('.fbx'):
         cmds.loadPlugin('fbxmaya.mll')
@@ -827,9 +869,17 @@ def add_selection_to_set(name, messager=None):
         cmds.sets(name=name)
 
 
-def repath_texture(new_texture_folder_path, messager):
-    import maya.cmds as cmds
+def remove_selection_from_set(name, messager=None):
+    messager('Ensuring the %r set exists.' % name)
+    try:
+        selected = cmds.ls(sl=True) or []
+        assert_selection_set_exists(name, messager)
+        cmds.sets(selected, remove=name)
+    except:
+        cmds.sets(name=name)
 
+
+def repath_texture(new_texture_folder_path, messager):
     file_nodes = cmds.ls(type='file')
     textures = dict()
 
@@ -846,7 +896,18 @@ def repath_texture(new_texture_folder_path, messager):
             cmds.setAttr(node + '.fileTextureName', new_path, type='string')
 
 
-def _ensure_alembic_loaded(messager=None):
+def ensure_yeti_loaded(messager=None):
+    messager('Ensuring Yeti plugins is loaded.')
+
+    if not cmds.pluginInfo('pgYetiMaya', loaded=True, q=True):
+        messager('  -> Loading Yeti...')
+        cmds.loadPlugin('pgYetiMaya')
+        cmds.pluginInfo("pgYetiMaya", edit=True, autoload=True)
+    else:
+        messager('  -> Already loaded.')
+
+
+def ensure_alembic_loaded(messager=None):
     messager = messager or print_message
     messager('Ensuring Alembic plugins are loaded.')
     if (
@@ -930,3 +991,150 @@ def make_transforms(transform_path):
                 cmds.group(empty=True, name=part)
         current = transform
     return current
+
+
+def get_main_window(on_fail_message):
+    from qtpy import QtWidgets
+
+    try:
+        from shiboken import wrapInstance  # @UnresolvedImport
+    except ImportError:
+        from shiboken2 import wrapInstance
+    import maya.OpenMayaUI  # @UnresolvedImport
+
+    mw = None
+    ptr = maya.OpenMayaUI.MQtUtil.mainWindow()
+    if ptr is not None:
+        try:
+            mw = wrapInstance(long(ptr), QtWidgets.QMainWindow)
+        except NameError:
+            mw = wrapInstance(int(ptr), QtWidgets.QMainWindow)
+    if not mw:
+        raise RuntimeError('Could not find the Main Window. ' + on_fail_message)
+    return mw
+
+
+def get_selection():
+    return cmds.ls(selection=True)
+
+
+def get_maya_frame_rate(time_unit):
+    time_unit = time_unit.strip()
+    if 'fps' in time_unit:
+        return int(time_unit.replace('fps', ''))
+    return _to_rate[time_unit]
+
+
+def show(objects):
+    cmds.showHidden(objects)
+
+
+def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, messager):
+    action = delete_others and 'Keeping only' or 'Looking for'
+    messager('%s shape tranform if attr %s has one of %s)' % (action, filter_attr_name, filter_attr_values,))
+
+    matches = []
+    unmatches = []
+    geometries = cmds.ls(geometry=True)
+    transforms = cmds.listRelatives(geometries, p=True, path=True, f=True)
+    for transform in transforms:
+        tr = transform
+        while not cmds.attributeQuery(filter_attr_name, node=tr, exists=True):
+            tr = cmds.listRelatives(tr, p=True, f=True)
+            if tr:
+                tr = tr[0]
+            else:
+                break
+        if not tr:
+            unmatches.append(transform)
+            continue
+        v = cmds.getAttr(tr + '.' + filter_attr_name)
+        try:
+            v = eval(v)
+        except NameError:
+            v = str(v)
+        match = False
+        for f in filter_attr_values:
+            if f in v:
+                matches.append(transform)
+                match = True
+                break
+        if not match:
+            unmatches.append(transform)
+
+    messager('%i transform matches.' % (len(matches),))
+
+    if delete_others:
+        messager('Deleting %i other shape(s)...' % (len(unmatches),))
+
+        parents = set(cmds.listRelatives(unmatches, parent=True, f=True) or [])
+        cmds.delete(unmatches)
+        clean_unsed_transforms(parents)
+
+    return matches
+
+
+def store_smks_attributes(attributes_per_namespace, messager):
+    messager('Register Namespaces:')
+    namespaces = cmds.namespaceInfo(listOnlyNamespaces=True)
+    for namespace in namespaces:
+        roots = list(list_root_in_namespaces(namespace, messager))
+        messager(" - Namespace %s: %d roots" % (namespace, len(roots)))
+        if roots:
+            attributes = attributes_per_namespace.get(namespace) or dict()
+            asset_name = attributes.get("ASSETNAME", namespace.rsplit('_id', 1)[0])
+            attributes[asset_name] = "sel"
+            set_smks_attribute(roots, asset_name, messager)
+            set_vray_selection_attributes(roots, attributes, messager)
+
+
+def set_vray_selection_attributes(nodes, attributes, messager=None):
+    messager = messager or print_message
+
+    nodes = cmds.ls(nodes, transforms=True)
+    messager('Setting Vray Selection Attributes')
+    setted = 0
+
+    attributes = ';'.join("%s=%s" % (key, value) for key, value in attributes.items())
+    for node in nodes:
+        vray_attr = ''
+
+        if not cmds.attributeQuery('vrayUserAttributes', node=node, exists=True):
+            try:
+                cmds.vray('addAttributesFromGroup', node, "vray_user_attributes", 1)
+            except AttributeError:
+                cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
+        else:
+            vray_attr = cmds.getAttr(node+'.vrayUserAttributes') + ';'
+        messager("Set vray attribute on %s" % node)
+        value = vray_attr + attributes
+        messager("\t" + value)
+        cmds.setAttr(node + '.vrayUserAttributes', value, type='string')
+        setted = setted + 1
+    messager('\t%d nodes set' % setted)
+
+
+def unlock_all(messager):
+    messager("Unlock all nodes")
+    cmds.lockNode(cmds.ls('*'), lock=False)
+
+
+def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, audio_track=''):
+    ns = shot_cam.split(':')[0]
+    cmds.shot(
+        ns,
+        shotName=ns,
+        currentCamera=shot_cam,
+        startTime = 1001,
+        endTime = shot_out,
+        sequenceStartTime = shot_in,
+        sequenceEndTime = shot_out,
+        audio = audio_track
+        )
+
+def add_sound(sound_path, sound_name, shot_name, shot_in):
+    import maya.mel
+    cmds.sound(name=sound_name, offset=shot_in, file=sound_path)
+
+    gPlayBackSlider = maya.mel.eval('$tmpVar=$gPlayBackSlider')
+    cmds.timeControl(gPlayBackSlider, edit=True, sound=sound_name)

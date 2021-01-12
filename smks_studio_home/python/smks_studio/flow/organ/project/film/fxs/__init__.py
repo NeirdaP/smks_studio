@@ -126,10 +126,10 @@ def run_mayapy(worker, log_filename, maya_settings, script_path):
         sys.path.append(project_tools_path)
 
     worker.message('Importing smks_studio.organ.asset')
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
+    from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
     worker.message('Importing smks_studio.organ.asset.maya')
-    import smks_studio.flow.organ.organ_procs.assets.maya
+    import smks_studio.flow.common.dcc_scripts.maya
 
     worker.message('Applying Maya Settings')
     assets_module.maya.apply_maya_settings(maya_settings, worker.message)

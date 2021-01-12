@@ -446,7 +446,7 @@ class Asset(SmksObject, FolderMixin):
 
     def _sync_bank_settings(self, logger):
         import re
-        from smks_studio.flow.organ.organ_procs.assets.maya import get_maya_frame_rate
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_maya_frame_rate
 
         resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
         frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
@@ -690,7 +690,8 @@ class MakeCamJob(MayaLocalJob):
     _cam = flow.Parent(2)
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from third_party.smks_core.rigging import cam as cam_rigging
         from third_party.smks_core.utils.maya import cameras
 
@@ -701,12 +702,12 @@ class MakeCamJob(MayaLocalJob):
         cam_name = "camera"
 
         setup_scene.add_to_versioning()
-        assets_module.open_new_scene(setup_scene.path(), maya_settings)
+        utils.open_new_scene(setup_scene.path(), maya_settings)
         cam, cam_shape = cameras.create_default_camera(cam_name)
         cam_rigging.rig_cam(cam_name)
-        assets_module.add_to_bksn([cam], self._cam.asset_config.get_bksn_set_name())
+        rigging_anim.add_to_bksn([cam], self._cam.asset_config.get_bksn_set_name())
 
-        assets_module.save_maya_scene(setup_scene.path())
+        utils.save_scene(setup_scene.path())
         setup_scene.do_publish("Init Cam", True)
         self._cam.asset_config.render_cam_name.set("AnimBake:%s" % cam_name)
 

@@ -20,10 +20,6 @@ from smks_studio.flow.common.file.versioning import PublishAll
 
 from ...objectslib import cases
 
-# smks_studio.organ imports
-
-import smks_studio.flow.organ.organ_procs.assets as assets_module
-
 
 class GotoWorkCaseAction(cases.GotoWorkCaseAction):
     CASE_CATEGORY = 'CFX'
@@ -67,7 +63,7 @@ class InitCFXSetupWithModJob(MayaLocalJob):
         return "Maya", self._scene.get_environment_namespace()
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         self._cfx.scene.add_to_versioning()
         setup_scene = self._cfx.scene.filename.get()
         mod_scene = self._cfx.asset.mod.scene.get_valid_filename()
@@ -78,11 +74,11 @@ class InitCFXSetupWithModJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Initializing CFX Setup Scene.')
-        assets_module.open_new_scene(setup_scene, maya_settings)
+        utils.open_new_scene(setup_scene, maya_settings)
         worker.set_progress(2, NB_STEPS, 'Add Mod Scene.')
-        assets_module.add_reference(mod_scene, 'mod')
+        utils.add_reference(mod_scene, 'mod')
         worker.set_progress(3, NB_STEPS, 'Save & Publish.')
-        assets_module.save_maya_scene()
+        utils.save_scene()
         self._cfx.scene.do_publish("Init With Mod Ref", False)
 
         self._cfx.scene.touch()
@@ -155,24 +151,16 @@ class InitializeCFXAction(RunJobAction):
         scene.touch()
 
     def do_init_from_mod(self, force=False):
+        import shutil
+
         if not force and os.path.exists(self._scene.path()):
             return
 
         mod_filename = self._asset.mod.scene.filename.get()
         cfx_filename = self._scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._asset.mod.scene.oid(),)
-        publish_message = msg
-        messager = logging.getLogger('kabaret.smks_studio.cfx').debug
-        try:
-            assets_module.update_cfx_setup(mod_filename, cfx_filename, publish_message, messager)
-        except Exception as error:
-            import traceback
-            trace = traceback.format_exc()
-            msg = ('ERROR %s:\n' % (error,)) + trace
-        self._cfx.log.add_entry('Initialize', msg)
-
-        # This must be called because smks_studio.organ has validated the scene outside the flow:
-        self._scene.trigger_on_validate()
+        shutil.copyfile(mod_filename, cfx_filename)
+        self._scene.do_publish(msg, True)
 
 
 class CreateCFXExportSetAction(SmksAction):

@@ -639,7 +639,7 @@ class MayaEnvironment(Environment):
         ]
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
-        import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
+        import smks_studio.flow.common.dcc_scripts.maya.process.startup as maya_startup
         userSetup_path = os.path.dirname(maya_startup.__file__)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
 
@@ -705,7 +705,7 @@ class MayaEnvironment(Environment):
         if bank:
             self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(create=True)
 
-        # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.maya.startup.generic_init())
+        # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.maya.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.get_value(self.script_root_path)
         super(MayaEnvironment, self).setup(context, for_rendering)
 

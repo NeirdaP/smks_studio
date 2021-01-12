@@ -6,7 +6,6 @@ from __future__ import absolute_import
 
 
 # lib imports
-import traceback
 
 import kabaret.flow as flow
 
@@ -16,13 +15,13 @@ from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsLis
 
 def _do_add_selection_to_set(name):
     import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.add_selection_to_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
 def _do_remove_selection_from_set(name):
     import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.remove_selection_from_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
@@ -111,8 +110,6 @@ class ExportSelectionAction(flow.Action):
     def configure_dialog(self, dialog):
         import maya.cmds as cmds
 
-        from qtpy import QtWidgets
-
         dialog.file_edit.setEnabled(False)
         dialog.file_browse_btn.setEnabled(False)
         dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled.ma")
@@ -145,7 +142,7 @@ class ExportSelectionAction(flow.Action):
         import os
 
         import maya.cmds as cmds
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
         objects, relativeNamespace = maya_utils.ls(maya_objects, showNamespace=True)
@@ -209,7 +206,7 @@ class ExportSelectionAction(flow.Action):
         import os
         import maya.cmds as cmds
 
-        from smks_studio.flow.organ.organ_procs.assets.maya import playblast_manager
+        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
@@ -238,21 +235,21 @@ class ExportSelectionAsModelAction(ExportSelectionAction):
     @classmethod
     def to_export(cls):
         import maya.cmds as cmds
-        from smks_studio.flow.organ.organ_procs.assets.maya import get_selection_shapes
-        selection = get_selection_shapes()
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_selection
+        selection = get_selection()
 
         return cmds.ls(selection, shapes=True, geometry=True, materials=True, transforms=True)
 
     @classmethod
     def validate_import(cls, data):
         import maya.cmds as cmds
-        from smks_studio.flow.organ.organ_procs.assets.maya import get_selection_shapes
-        selection = cmds.ls(selection=True)
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_selection
+        selection = get_selection()
 
         if not selection:
             return False, 'Please select something'
 
-        selected = get_selection_shapes()
+        selected = cmds.ls(selection, shapes=True, geometry=True, materials=True, transforms=True)
         if not selected:
             return False, 'Please select a geom'
         return True, ''
@@ -339,7 +336,7 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
     def to_export(cls):
         import maya.cmds as cmds
 
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         current_selection = cmds.ls(selection=True)
         maya_objects = current_selection
@@ -364,7 +361,7 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
         import tempfile
         import os
 
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         tmp_folder = tempfile.mkdtemp()
         shaders = self.to_export()
@@ -550,7 +547,7 @@ class RenderThumbnailAction(ThumbnailAction):
         import tempfile
         import os
 
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         tmp_folder = tempfile.mkdtemp()
         current_selection = cmds.ls(selection=True)
@@ -599,7 +596,7 @@ class BlastThumbnailAction(ThumbnailAction):
         import os
         import maya.cmds as cmds
 
-        from smks_studio.flow.organ.organ_procs.assets.maya import playblast_manager
+        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
@@ -758,7 +755,7 @@ class InitMayaSettings(flow.Action):
         return False
 
     def run(self, button):
-        from smks_studio.flow.organ.organ_procs.assets.maya import apply_maya_settings
+        from smks_studio.flow.common.dcc_scripts.maya.utils import apply_maya_settings
 
         def messager(message):
             print(message)
@@ -977,6 +974,27 @@ class RemoveFromStaticBKSNAction(flow.Action):
 
     def get_static_bksn_set_name(self):
         return self._scene.asset.asset_config.get_static_bksn_set_name()
+
+
+class AddVRAYSelectionSet(flow.Action):
+    _scene = flow.Parent(2)
+
+    selection_tag = flow.Param("noSmooth")
+    CANCEL, OK = "Cancel", "Apply"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Tag the current selection for Vray/Vrak\n"
+                         "Example:\nselection tag='noSmooth' ->"
+                         "\n\tSelection Set 'vray_sel_noSmooth' ->"
+                         "\n\t\tVray attr 'noSmooth=sel'")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
+        add_selection_to_set("vray_sel_%s" % self.selection_tag.get())
 
 
 # class OpenLibraryBrowserAction(flow.Action):

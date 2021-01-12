@@ -224,7 +224,7 @@ class MayaLayoutActor(MayaActor):
         unlock_assets_from_list(meshes)
         unlockChildrenOf("ALL", ["msh_specu"])
 
-        world_ctrl = cmds.ls("Offset_*", l=True) + cmds.ls("WORLD", l=True) + \
+        world_ctrl = cmds.ls("Offset_*", l=True) + cmds.ls("ALL|WORLD", l=True) + \
                      cmds.ls("*WALK", l=True) + cmds.ls("*FLY", l=True)
         to_keep = set()
 

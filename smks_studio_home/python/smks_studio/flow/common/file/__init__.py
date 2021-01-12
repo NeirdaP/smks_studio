@@ -284,23 +284,6 @@ def find_frame_range(path):
     return base, path, first, last
 
 
-def get_app_data_folder(subfolder=''):
-    import platform
-    import os
-
-    system = platform.system().lower()
-    if 'win' in system:
-        folders = [os.environ['APPDATA'], os.environ['PROGRAMDATA'], os.environ['LOCALAPPDATA']]
-    else:
-        folders = ['/usr/share', os.path.expanduser('~/.config'),
-                   os.path.expanduser('~'), os.path.expanduser('~/.local/share')]
-    for f in folders:
-        folder = os.path.join(f, subfolder)
-        if os.path.exists(folder):
-            return folder
-    return None
-
-
 SEQ_MATCHER = None
 
 

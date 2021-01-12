@@ -25,7 +25,8 @@ class ExportCFXJob(MayaLocalJob):
         return log_path
 
     def run_job(self, worker):
-        import smks_studio.flow.organ.organ_procs.assets.maya as maya
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
+        import smks_studio.flow.common.dcc_scripts.maya.bake as maya_bake
 
         cfx_scene = self.get_cfx_scene()
         cfx_archive_path = self.get_cfx_archive()
@@ -48,16 +49,16 @@ class ExportCFXJob(MayaLocalJob):
             raise ValueError('The folder for cfx archive does not exists: %r' % (cfx_archive_path,))
 
         worker.set_progress(5, NB_STEPS, 'Opening CFX')
-        maya.open_scene(cfx_scene, maya_settings=None, messager=messager)
+        maya_utils.open_scene(cfx_scene, maya_settings=None, messager=messager)
 
         worker.set_progress(8, NB_STEPS, 'Clean Reference')
-        maya.reap_references(messager)
+        maya_utils.reap_references(messager)
 
         worker.set_progress(10, NB_STEPS, 'Bake')
-        to_export = maya.list_set_content(cfx_set_patterns)
-        maya.show(to_export)
-        maya.bake(cfx_archive_write_path, cfx_set_patterns, start, end,
-                  with_cams=False, messager=messager, progress_visitor=progress_visitor)
+        to_export = maya_utils.list_set_content(cfx_set_patterns)
+        maya_utils.show(to_export)
+        maya_bake.export_alembic_cache(cfx_archive_write_path, cfx_set_patterns, messager=messager,
+                                       start=start, end=end, with_cams=False, progress_visitor=progress_visitor)
 
         worker.set_progress(95, NB_STEPS, 'Publishing')
         self._group.cfx_task.cfx_export.do_publish('(Re)Baked CFX', False)

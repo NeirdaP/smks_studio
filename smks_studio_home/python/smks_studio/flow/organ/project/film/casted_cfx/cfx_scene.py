@@ -129,22 +129,11 @@ class CFXScene(CastedTaskMayaScene):
     pass
 
 
-def _do_create_cfx_export_set():
-    import sys
-    from smks_studio.flow.organ.organ_procs.assets.maya import create_cfx_export_set as maya_create_cfx_export_set
-
-    maya_create_cfx_export_set(lambda x: sys.stderr.write('%s\n' % (x,)))
-
-
 class CreateCFXExportSetAction(SmksAction):
     
     def get_buttons(self):
-        self.message.set('This will create a CFX_EXPORT selection set if needed.')
-        return ['Go']
-        
-    def run(self, button):
-        _do_create_cfx_export_set()
-        return self.get_result(close=True)
+        self.message.set('Not implemented')
+        return ['Cancel']
 
 
 def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action, play_bab_action,
