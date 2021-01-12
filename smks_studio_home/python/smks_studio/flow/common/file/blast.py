@@ -629,7 +629,6 @@ class PublishBlastAction(flow.Action):
         anim_scene = self._blast.get_scene()
 
         vs_system = self.root().project().versioning_system()
-        blast_folder.add_to_versioning()
         locker, is_you = vs_system.get_locker(anim_scene)
         next_version = blast_folder.compute_new_version(default_prefix='B')
         if locker:

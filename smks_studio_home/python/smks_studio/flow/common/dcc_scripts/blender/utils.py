@@ -612,9 +612,6 @@ def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export
 
     select(objects_to_export)
 
-    for object in bpy.data.objects:
-        print(object, object.select_get(), object in objects_to_export)
-
     bpy.ops.wm.alembic_export(filepath=destination_file, global_scale=scale, start=start,
                               end=end, selected=True)
 
