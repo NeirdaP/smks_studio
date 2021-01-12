@@ -1132,9 +1132,8 @@ def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, audio_track='
         audio = audio_track
         )
 
-def add_sound(sound_path, sound_name, shot_name, shot_in):
+def add_sound(sound_path, sound_name, shot_in):
     import maya.mel
     cmds.sound(name=sound_name, offset=shot_in, file=sound_path)
-
     gPlayBackSlider = maya.mel.eval('$tmpVar=$gPlayBackSlider')
     cmds.timeControl(gPlayBackSlider, edit=True, sound=sound_name)

@@ -142,6 +142,13 @@ class MayaAnimWork(MayaWork):
                 shot_camera_task = shot.get_task('Camera')
 
                 # shot_task = shot.get_task('Layout')
+                extra_folder = shot.extra_resources.path()
+                sounds_list = []
+                for root, dirs, files in os.walk(extra_folder):
+                    for f in files:
+                        if f.endswith('.wav'):
+                            sounds_list.append('/'.join([root, f]))
+
                 for inp in shot_camera_task.inputs.mapped_items():
                     input_path = inp.get_direct_read_path()
                     if not input_path.endswith('.abc'):
@@ -159,25 +166,21 @@ class MayaAnimWork(MayaWork):
                     for cam in camera_node_list:
                         if not cam.endswith('CM_Main'):
                             continue
-                        extra_folder = shot.extra_resources.path.get()
-
-                        sounds_list = []
-                        for root, dirs, files in os.walk(extra_folder):
-                            for f in files:
-                                if f.endswith('.wav'):
-                                    sounds_list.append('/'.join([root, f]))
 
                         for sound in sounds_list:
-                            messager('AAAAAAAAAAAAAAAAAAAAAA')
-                            try:
-                                sound_name = '{0}__{1}'.format(shot.name(), sound.split('/')[-1].split('.wav'))
-                                messager('BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB : {0}'.format(sound_name))
-                                maya_utils.add_sound(sound, sound_name, shotIn, audio=sound_name)
-                            except:
-                                messager('ZZZZZZZZZZ ZZZZZZZZZZZZZZZ ZZZZZZZ     ZZZZZZZZZZZZZZZZZZZZ')
+                            if '.backup' in sound:
                                 continue
-
-                        maya_utils.organize_sequencer(self._shot.name(), cam, shotIn, shotOut)
+                            if not '_16b' in sound:
+                                continue
+                            try:
+                                sound = sound.replace('\\', '/')
+                                sound_name = sound.split('/')[-1].split('.wav')[0]
+                                messager('azrarzarzarararazraaza {0}'.format(sound_name))
+                                messager(sound)
+                                maya_utils.add_sound(sound, sound_name, shotIn)
+                            except:
+                                continue
+                            # maya_utils.organize_sequencer(self._shot.name(), cam, shotIn, shotOut, audio_track=sound_name)
 
                     shotIn = shotOut + 1
 
