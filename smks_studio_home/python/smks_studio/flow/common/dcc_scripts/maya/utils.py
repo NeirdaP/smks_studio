@@ -38,17 +38,16 @@ def print_message(text, *args):
 
 @contextlib.contextmanager
 def tempory_context():
-    import maya.cmds
-    maya.cmds.undoInfo(openChunk=True)
+    cmds.undoInfo(openChunk=True)
     try:
         yield
     except Exception:
         import traceback
         traceback.print_exc()
     finally:
-        maya.cmds.undoInfo(closeChunk=True)
+        cmds.undoInfo(closeChunk=True)
         try:
-            maya.cmds.undo()
+            cmds.undo()
         except RuntimeError:  # There are no more commands to undo.
             pass
 
@@ -145,6 +144,7 @@ def apply_maya_settings(settings, messager):
     :param messager:
     :return:
     """
+    messager("Apply settings %r" % settings)
     frame_rate = settings.get('frame_rate') or 25
 
     def set_frame_rate(rate):
@@ -302,20 +302,21 @@ def reap_references(messager=None):
     visited = set()
     while ref_paths:
         for path in ref_paths:
-            messager("Import file %s" % path)
             visited.add(path)
             try:
-                namespace = cmds.referenceQuery(path, namespace=True)
-            except RuntimeError:
-                pass
+                node = cmds.referenceQuery(path, referenceNode=True)
+            except RuntimeError as e:
+                messager(str(e))
             else:
-                if namespace:
-                    namespace = namespace[1:]
-                    if cmds.referenceQuery(namespace+'RN', isNodeReferenced=True):
-                        cmds.file(path, importReference=True)
-                    else:
-                        remove_reference(namespace+'RN')
-                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                if cmds.referenceQuery(node, isLoaded=True):
+                    namespace = cmds.referenceQuery(path, namespace=True)
+                    messager("Import file %s" % path)
+                    cmds.file(path, importReference=True)
+                    if namespace:
+                        namespace = namespace[1:]
+                        cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                else:
+                    remove_reference(node)
 
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
@@ -553,7 +554,6 @@ def list_set_content(set_name):
 def ensure_group_exists(group_path, messager):
     messager('Ensuring Group exists: %r' % group_path)
 
-    import maya.cmds  # @UnresolvedImport
     from . import ent
 
     group = ent.Ent(group_path)
@@ -561,17 +561,17 @@ def ensure_group_exists(group_path, messager):
     if not group.exists():
         root = group[1]  # first one is '' (the world)
         if not root.exists():
-            maya.cmds.group(name=root, world=True, empty=True)
+            cmds.group(name=root, world=True, empty=True)
         parent = root
         path = parent
         for name in group[2:]:
             path = parent | name
             if not path.exists():
-                maya.cmds.group(name=path[-1], parent=parent, empty=True)
+                cmds.group(name=path[-1], parent=parent, empty=True)
             parent = path
         while path:
             for attr in ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz'):
-                maya.cmds.setAttr(path + '.' + attr, lock=True)
+                cmds.setAttr(path + '.' + attr, lock=True)
             path = path.parent()
 
 
@@ -745,17 +745,17 @@ def unload_reference(ref, messager=None):
 def remove_reference(ref, messager=None):
     messager = messager or print_message
 
-    messager('Remove Reference %s' % ref)
-    if os.path.dirname(ref):  # is path
+    if os.path.isdir(os.path.dirname(ref)):  # is path
+        file = ref
         node = cmds.referenceQuery(ref, referenceNode=True)
-        ref_scene_path = ref
-    else:  # is namespace
+    else:
+        file = cmds.referenceQuery(ref, filename=True)
         node = ref
-        if not node.endswith('RN'):
-            node += 'RN'
+    messager('Remove Reference %s <%s>' % (node, file))
+
     try:
         cmds.lockNode(node, lock=False)
-        cmds.delete(node)
+        cmds.file(file, rfn=node, removeReference=True)
     except Exception as e:
         messager("\tCannot remove it: %s" % e)
 

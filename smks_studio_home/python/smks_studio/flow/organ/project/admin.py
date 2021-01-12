@@ -113,7 +113,8 @@ class ReversionAdmin(SmksObject):
         path = os.path.join(self.admin.project.get_system_path(), 'RVS', 'REPO')
         path = os.path.abspath(path)
         if linux:
-            path = path.replace('\\', '/').replace('P:', '/data/SMKS_SITE/WORKING')
+            local_store = self.admin.project.path().split(os.sep, 1)[0]
+            path = path.replace('\\', '/').replace(local_store, '/data/SMKS_SITE/WORKING')
         return path
     
     def get_repo_path_exists(self):
@@ -122,7 +123,8 @@ class ReversionAdmin(SmksObject):
     def get_work_path(self, linux):
         path = self.admin.project.get_work_path()
         if linux:
-            path = path.replace('\\', '/').replace('P:', '/data/SMKS_SITE/WORKING')
+            local_store = self.admin.project.path().split(os.sep, 1)[0]
+            path = path.replace('\\', '/').replace(local_store, '/data/SMKS_SITE/WORKING')
         return path
     
     def get_work_path_exists(self):
@@ -346,7 +348,7 @@ class InitializeProject(flow.Action):
 
     def project_mount_path(self):
         admin = self._admin.reversion
-        return os.path.join(os.path.dirname(admin.get_repo_path(False)), 'rvs_mount.sh')
+        return os.path.join(os.path.dirname(admin.get_repo_path(True)), 'rvs_mount.sh')
 
     def system_mount_path(self):
         project = self.root().project()

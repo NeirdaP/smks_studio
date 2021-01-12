@@ -21,7 +21,8 @@ from .versioning import VersioningSystem
 
 LINUX_PATH_MAP = {
     "X:": '/data/SMKS_DEV',
-    "P:": '/data/SMKS_SITE/WORKING'
+    "P:": '/data/SMKS_SITE/WORKING',
+    "M:": '/data/SMKS_SITE/WORKING'
 }
 
 

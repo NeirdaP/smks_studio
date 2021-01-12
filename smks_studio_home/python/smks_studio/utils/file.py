@@ -1,3 +1,5 @@
+import os
+
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
 
@@ -320,7 +322,6 @@ def get_sequence_pattern(frame_path):
 
 def get_app_data_folder(subfolder=''):
     import platform
-    import os
 
     system = platform.system().lower()
     if 'win' in system:
@@ -339,3 +340,26 @@ def get_app_data_folder(subfolder=''):
     except OSError:
         pass
     return folder
+
+
+def open_file_manager(filepath):
+    import subprocess
+    import platform
+
+    system = platform.system().lower()
+
+    path = os.path.abspath(filepath)
+    while path and not os.path.exists(path):
+        path = os.path.dirname(path)
+        if path == os.path.dirname(path):
+            path = ''
+            break
+
+    if 'win' in system:
+        if os.path.isfile(path):
+            args = ["explorer", '/select,%s' % path]
+        else:
+            args = ["explorer", path]
+        return subprocess.Popen(args)
+    else:
+        raise NotImplementedError("Not implemented for other OS")

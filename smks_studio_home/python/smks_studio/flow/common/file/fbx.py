@@ -49,7 +49,7 @@ class FBXScene(File):
     maya = flow.Child(MayaFBXEdit).ui(label='Open with Maya')
     _maya_context = flow.Child(FBXMayaContext)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self._maya_context
 
     def path_extension(self):

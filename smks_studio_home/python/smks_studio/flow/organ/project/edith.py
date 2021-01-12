@@ -683,7 +683,7 @@ class OpenLastRender(flow.Action):
         from smks_studio.flow.common.file import file_modification_date
         last_date = 0
         last = ''
-        for root, folder, files in os.walk(self.cut.get_cut().render.path.get()):
+        for root, folder, files in os.walk(self.cut.get_cut().render.path()):
             for file in files:
                 base, ext = os.path.splitext(file)
                 if ext not in ('.mp4', '.mov', '.avi', '.png', '.raw'):

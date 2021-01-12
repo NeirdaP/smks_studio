@@ -91,7 +91,7 @@ class MayaWork(Work):
 
         if source:
             source_path = source.get_direct_read_path()
-        product_file = self.file.path()
+        product_file = self.file.working_path()
 
         max = 2 + len(self._task.inputs.mapped_names())
 

@@ -8,7 +8,7 @@ import logging
 from kabaret import flow
 
 from ..file.file import Folder
-from smks_studio.flow.common.browsing.browser import PDPlayer
+from smks_studio.flow.common.action.images import PDPlayer
 from .image import InputSpaceChoice, DeliverySpaceChoice, ColorSpaceConvertAction
 from .video import ConvertVideoAction, ConvertVideo
 from .krita import KritaDocument

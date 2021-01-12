@@ -70,7 +70,7 @@ class CastedAssetHairTask(CastedTask):
     def summary(self):
         return self._summary().to_html()
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.maya_tools
 
     def on_validate(self, rvs_file):

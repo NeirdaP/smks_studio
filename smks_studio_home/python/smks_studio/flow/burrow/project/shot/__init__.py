@@ -6,7 +6,7 @@ import logging
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.values.user_value import UserValue
 
 from smks_studio.flow.burrow.project.casting import Casting
@@ -20,7 +20,7 @@ from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.browsing.browser import Browser
 
 from .shot_task import ShotProductTask
-from .anim import AnimTask, LayoutTask, CameraTask
+from .anim import AnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct
 
 
 class Montage(SmksObject):
@@ -113,6 +113,17 @@ class ExtraResources(Browser):
 
     def get_root_path(self):
         return os.path.join(self._shot.path(), self.name().title())
+
+
+class SequenceShots(SmksDynamicMap):
+    _shot = flow.Parent()
+
+    def _fill_ui(self, ui):
+        if not self._shot.is_sequence():
+            ui["hidden"] = True
+
+    def mapped_names(self, page_num=0, page_size=None):
+        return [self._shot.sequence]
 
 
 class Shot(TasksGroupTask):
@@ -494,10 +505,7 @@ class Shots(Tasks):
         """
         :rtype: Shot
         """
-        shot_name = file_name.rsplit(".", 1)[0].split("_", 4)
-        if len(shot_name) < 3:
-            raise RuntimeError("Not a valid name")
-        shot_name = "_".join(shot_name[:3])
+        shot_name = file_name.rsplit(".", 1)[0]
         if shot_name not in shots:
             try:
                 shots[shot_name] = self.get_mapped(shot_name)
@@ -699,9 +707,9 @@ class Shots(Tasks):
                 cam_task.works.clear()
                 cam_work = cam_task.works.add("", UbiCamWork)
                 cam_task.outputs.clear()
-                cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), MayaProduct)
+                cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), CameraMayaProduct)
                 cam_product.main_source.set(cam_work)
-                cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), MayaAlembicBaked)
+                cam_product = cam_task.outputs.add("%s_Camera" % shot.name(), CameraBaked)
                 cam_product.main_source.set(cam_work)
                 jobs.append(cam_work.initialize(do_publish=True, do_validate=True).wait(5))
 
@@ -812,7 +820,14 @@ class Shots(Tasks):
             seq.sequence.set(seq_name)
 
             if update_prod_tracker:
-                seq_id = prod_tracker.add_shot(act, seq_name, tasks=["Shot Status", "Ingest S", "Reference S"])
+                duration = tl.duration()
+                timecode = frames_to_timecode(duration.value, duration.rate)
+                seq_id = prod_tracker.add_shot(act, seq_name,
+                                               tasks=["Shot Status", "Ingest S", "Reference S"],
+                                               frame_in=0, frame_out=duration.value,
+                                               duration="%02dmin %02ds %02df" % timecode[1:],
+                                               frames=duration.value)
+                seq.montage.last.set(duration.value)
                 seq._prod_tracker_id.set(seq_id)
                 seq.update_from_prod_tracker()
 

@@ -83,7 +83,7 @@ class HairFX(FXTask):
     hair_cache = flow.Child(HairCacheFolder)
     on_validate_options = flow.Child(OnValidateParams)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.maya_tools
 
     def on_validate(self, rvs_file):

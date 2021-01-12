@@ -62,7 +62,7 @@ class Prods(Browser, FolderMixin, SmksDocumented):
 
     def __init__(self, parent, name):
         super(Prods, self).__init__(parent, name)
-        path = os.path.join(self.path.get(), "ALL")
+        path = os.path.join(self.path(), "ALL")
         if not os.path.exists(path):
             try:
                 os.makedirs(path)
@@ -73,7 +73,7 @@ class Prods(Browser, FolderMixin, SmksDocumented):
         return Prod
 
     def add(self, name):
-        path = self.path.get()
+        path = self.path()
         os.makedirs(os.path.join(path, name))
         self.touch()
         return self.get_mapped(name)
@@ -81,7 +81,7 @@ class Prods(Browser, FolderMixin, SmksDocumented):
     def refresh_cache(self):
         self.clear()
 
-        path = self.path.get()
+        path = self.path()
         self._current_element_count = len(os.listdir(path))
         entry = Entry.from_path(path, path, '')
         content = entry.content(show_sequences=False)

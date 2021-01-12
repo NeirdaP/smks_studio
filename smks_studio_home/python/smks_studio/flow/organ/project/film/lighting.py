@@ -1240,7 +1240,7 @@ class Lighting(ShotTask):
         log = flow.Child(EventLog).ui(hidden=True)
         _unit_test = flow.Child(LightingUnitTest)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         if self.is_workcase():
             return self.work_case_tools
         else:

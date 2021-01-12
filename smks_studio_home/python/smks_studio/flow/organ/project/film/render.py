@@ -13,7 +13,7 @@ from smks_kabaret.flow import SmksAction
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.render_folder import RenderFolder
-from smks_studio.flow.common.browsing.browser import PDPlayer, DJVPlayer, MrViewer
+from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.muster import submit as muster_submit
@@ -22,11 +22,7 @@ from smks_studio.flow.muster import submit as muster_submit
 class ExploreRenderLayersAction(ExploreEditAction):
 
     def _get_edited_path(self, button):
-        render_layers = self._file
-        path = self._get_longest_existing_dir_path(
-            render_layers.path().replace('//', '/')
-        )
-        return path
+        return self._file.path()
 
 
 class RefreshRenderLayersAction(flow.Action):

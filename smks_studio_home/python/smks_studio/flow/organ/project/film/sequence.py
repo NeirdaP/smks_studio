@@ -21,7 +21,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.video import QuickTime
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
-from smks_studio.flow.common.browsing.browser import BABPDPlayer, BABImageType
+from smks_studio.flow.common.action.images import BABPDPlayer, BABImageType
 from smks_studio.flow.common.action.blender import BABBlenderEdit
 from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs
 from smks_studio.flow.common.jobs.blender_job import BlenderBABJob

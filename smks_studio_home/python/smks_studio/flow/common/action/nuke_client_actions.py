@@ -171,7 +171,7 @@ class NukeFile(LibraryFile):
     def import_in_nuke(self):
         nuke = importlib.import_module("nuke")
 
-        path = self.path.get()
+        path = self.path()
         imported = []
 
         if isinstance(self._files, ImagesList):
@@ -203,7 +203,7 @@ class NukeFile(LibraryFile):
     def exists_in_current_scene(self):
         nuke = importlib.import_module("nuke")
 
-        path = self.path.get()
+        path = self.path()
         lib_node = self.library_node()
         for knob in lib_node.allKnobs():
             if knob.name() == self.LIBRARY_KNOB:
@@ -215,7 +215,7 @@ class NukeFile(LibraryFile):
     def matching_nuke_nodes(self):
         nuke = importlib.import_module("nuke")
 
-        path = self.path.get()
+        path = self.path()
         objects = []
 
         lib_node = self.library_node()

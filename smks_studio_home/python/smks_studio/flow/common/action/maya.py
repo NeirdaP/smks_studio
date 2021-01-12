@@ -21,7 +21,7 @@ class MayaEdit(EditAction):
 
     def _get_context_node(self, button):
         try:
-            return self._scene.get_maya_context()
+            return self._scene.get_context_node()
         except:
             # old policy was to store the maya context in the scene parent
             # let's try that...
@@ -29,7 +29,7 @@ class MayaEdit(EditAction):
 
         scene_parent = self._scene._mng.parent
         try:
-            context_node = scene_parent.get_maya_context()
+            context_node = scene_parent.get_context_node()
         except:
             import traceback
 
@@ -68,12 +68,12 @@ class MayaEditor(AbstractEditor):
 
     def _get_context_node(self, edited_object):
         try:
-            return edited_object.get_maya_context()
+            return edited_object.get_context_node()
         except:
             pass
 
         try:
-            context_node = edited_object._mng.parent.get_maya_context()
+            context_node = edited_object._mng.parent.get_context_node()
         except:
             import traceback
 
