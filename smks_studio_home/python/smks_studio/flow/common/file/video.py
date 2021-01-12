@@ -326,7 +326,7 @@ class ConvertVideo(object):
         result = {}
         process = subprocess.Popen([cls.executable(), '-i', source_path], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         output = process.communicate()
-        output = (output[0].decode('utf-8'), output[1].decode('utf-8'))
+        output = (output[0].decode('latin-1'), output[1].decode('latin-1'))
         match = re.search("Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
             result["hours"] = match.group(1)
@@ -454,7 +454,7 @@ class ConvertVideo(object):
             except:
                 pass
             else:
-                out = process.stdout.read().decode() + process.stderr.read().decode()
+                out = process.stdout.read().decode("latin-1") + process.stderr.read().decode("latin-1")
                 if "Audio:" in out:
                     args += ['-map', '0:a']
                     if double_audio:
@@ -836,11 +836,11 @@ class ConvertVideoAction(EditAction):
         return super(ConvertVideoAction, self).child_value_changed(child_value)
 
     def allow_context(self, context):
-        import os
+        from smks_studio.utils.file import is_video
         path = self.source_path()
         if not os.path.exists(path):
             return False
-        return os.path.isdir(path) or path.endswith('.mov') or path.endswith('.mp4') or path.endswith('.avi')
+        return os.path.isdir(path) or is_video(path)
 
     def _get_edited_path(self, button):
         return self.source_path()

@@ -16,9 +16,11 @@ from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
+from smks_studio.flow.common.action.images import PDPlayer, MrViewerBABs, BABPDPlayer
+from smks_studio.flow.common.action.video import VLC
+
 from smks_studio.flow.common.file.rumba import RumbaScene
-from smks_studio.flow.common.action.maya_client_actions import MayaContext, MayaToolActionScript
+from smks_studio.flow.common.action.maya_client_actions import MayaContext, ShowPlayBlastManager
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
@@ -521,12 +523,6 @@ class SaveRangeClientAction(flow.Action):
         return self.get_result(close=True)
 
 
-def _do_create_additional_bksn():
-    import sys
-    from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-    rigging_anim.create_additional_bksn(lambda x: sys.stderr.write('%s\n' % (x,)))
-
-
 class CreateAdditionalBksnClientAction(flow.Action):
     ICON = 'selection_set'
 
@@ -535,136 +531,8 @@ class CreateAdditionalBksnClientAction(flow.Action):
         return ['Go']
 
     def run(self, button):
-        _do_create_additional_bksn()
-        return self.get_result(close=True)
-
-
-def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action,
-                           play_bab_action, explore_action, publish_blast_action,
-                           default_camera, local_path, scene_path):
-    from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_gui
-
-    playblast_gui.show_panel(
-        montage_range_value,
-        play_seq_action, play_movie_action, play_bab_action,
-        explore_action,
-        publish_blast_action,
-        default_camera, local_path, scene_path
-    )
-
-
-class PlayBlastPlaySeqAction(PDPlayer):
-
-    def _get_edited_path(self, button):
-        path = button.replace('/', '\\')
-        return path
-
-
-class PlayBlastPlayMovAction(VLC):
-
-    def _get_edited_path(self, button):
-        path = button.replace('/', '\\')
-        return path
-
-
-class PlayBABAction(MrViewerBABs):
-
-    def _get_bab_center_shot(self):
-        return self._item._anim.shot
-
-    def _get_shot_valid_blast_path(self, shot):
-        blast_folder = shot.anim.blast.folder.dirname.get()
-        d, b = os.path.split(blast_folder)
-        return os.path.normpath(
-            os.path.join(
-                d,
-                'VALID=' + b,
-                b.split('-', 1)[0] + '-anim_blasts.#.png'
-            )
-        )
-
-    def _get_shot_sound(self, shot):
-        return None
-
-    def _get_blast_seq_path(self, blast_path):
-        name = os.path.basename(
-            os.path.normpath(
-                os.path.join(
-                    blast_path, '..', '..'
-                )
-            )
-        )
-        return os.path.join(blast_path, name + '.#.png')
-
-    def _get_reel_folder(self, path):
-        if not os.path.isdir(path):
-            # when it's a movie....
-            path = os.path.dirname(path)
-        reels = os.path.join(os.path.dirname(path), 'REELS')
-        if not os.path.exists(reels):
-            os.makedirs(reels)
-        return reels
-
-
-class PlayBlastExploreAction(ExploreEditAction):
-
-    def _get_edited_path(self, button):
-        path = button.replace('/', '\\')
-        return path
-
-
-class ShowPlayBlastManager(flow.Action):
-    _anim = flow.Parent(2)
-
-    montage_range = flow.Computed()
-
-    _play_blast_sequence = flow.Child(PlayBlastPlaySeqAction)
-    _play_blast_movie = flow.Child(PlayBlastPlayMovAction)
-    _play_bab = flow.Child(PlayBABAction)
-    _explore_blast = flow.Child(PlayBlastExploreAction)
-
-    def compute_child_value(self, child_value):
-        if child_value == self.montage_range:
-            self.montage_range.set(self._anim.get_montage().get_scene_range())
-        else:
-            super(ShowPlayBlastManager, self).compute_child_value(child_value)
-
-    def get_publish_blast_action(self):
-        return self._anim.blast._publish_blast
-
-    def needs_dialog(self):
-        return False
-
-    def get_scene(self):
-        return self._anim.scene
-
-    def run(self, button):
-        self.message.set(
-            "<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
-        scene_path = self.get_scene().path()
-        dir, base = os.path.split(scene_path)
-        local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
-
-        default_camera = ''
-        cameras = self._anim.get_casting().get_blast_camera_names()
-        if cameras:
-            default_camera = cameras[0]
-
-        montage_range_value = self.montage_range
-        play_seq_action = self._play_blast_sequence
-        play_movie_action = self._play_blast_movie
-        play_bab_action = self._play_bab
-        explore_action = self._explore_blast
-        publish_blast_action = self.get_publish_blast_action()
-
-        show_playblast_manager(
-            montage_range_value,
-            play_seq_action, play_movie_action, play_bab_action,
-            explore_action,
-            publish_blast_action,
-            default_camera, local_path, scene_path
-        )
-        return self.get_result(close=True)
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+        rigging_anim.create_additional_bksn(lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
 def _do_create_cfx_export_sets(cfx_asset_namespaces):
@@ -717,7 +585,7 @@ class ExportToAssetMod(flow.Action):
         import os
 
         import maya.cmds as cmds
-        from ...organ_procs.assets.maya import add_selection_to_set
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
 
         if button == self.CANCEL:
             return
@@ -797,12 +665,6 @@ class ExportToAssetMod(flow.Action):
         cmds.file(rename=current_scene)
 
         os.remove(tmp_file)
-
-"""
-
-
-
-"""
 
 
 class BaseMayaContextTools(MayaContext):

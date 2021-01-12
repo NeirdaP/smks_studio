@@ -476,16 +476,13 @@ class PlayBlastManager(object):
     the blast sound if one is used and its montage info (start, end, ...)
     """
     
-    def __init__(self, montage_range_value, play_seq_action,
-                 play_movie_action, play_bab_action, explore_action,
+    def __init__(self, montage_range_value, play_seq_action, play_movie_action,
                  publish_blast_action, default_camera, local_path, scene_path):
         """
         :param montage_range_value: value which give the blast range or None,
                if set, the value must have a 'get' function which returns a float tuple
         :param play_seq_action: play sequence action or None
         :param play_movie_action: play movie action or None
-        :param play_bab_action: play bab action or None
-        :param explore_action: explore action or None
         :param publish_blast_action: publish blast action or None
         :param default_camera: default camera name
         :param local_path: destination of blast in local machine
@@ -496,8 +493,6 @@ class PlayBlastManager(object):
         self.montage_range_value = montage_range_value
         self.play_seq_action = play_seq_action
         self.play_movie_action = play_movie_action
-        self.play_bab_action = play_bab_action
-        self.explore_action = explore_action
         self.publish_blast_action = publish_blast_action
 
         self.default_camera = default_camera
@@ -1036,7 +1031,7 @@ class PlayBlastManager(object):
     def _make_meta_data_file(self, blast):
         import shutil
         from json import dump
-        from . import get_maya_frame_rate
+        from ..utils import get_maya_frame_rate
 
         maya = self._get_maya()
 
@@ -1169,20 +1164,14 @@ class PlayBlastManager(object):
         raise PlayblastError('This function is not yet implemented')
     
     def view_blast_seq(self, blast):
-        self.play_seq_action.run(button=blast.seq_path())
-        
+        self.play_seq_action.run(blast.seq_path())
+
     def view_blast_movie(self, blast):
-        self.play_movie_action.run(button=blast.movie_path())
-    
-    def view_bab(self, blast):
-        if blast.has_seq:
-            path = blast.seq_path()
-        else:
-            path = blast.movie_path()
-        self.play_bab_action.run(button=path)
+        self.play_movie_action.run(blast.movie_path())
 
     def explore_blast(self, blast):
-        self.explore_action.run(button=blast.path)
+        from smks_studio.utils.file import open_file_manager
+        open_file_manager(blast.path)
 
     def check_blast(self, blast):
         warning = ''
