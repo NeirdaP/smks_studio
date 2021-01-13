@@ -25,32 +25,38 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
 
         self.events = {}
 
+        self.rb_selection.setChecked(True)
+
         self.cb_actorSwitch.addItems(["", "GPU", "Layout", "Anim"])
         self.pb_switchActor.clicked.connect(self.switch_actor)
 
         self.pb_visibleCtrls.clicked.connect(self.switch_visibility)
         self.pb_selectability.clicked.connect(self.switch_selectability)
 
-
     def switch_actor(self):
-
         actor = self.cb_actorSwitch.currentText()
         is_selection = self.rb_selection.isChecked()
 
         for ref in mf.get_reference(selection=is_selection):
             mf.replace_reference(ref, actor=actor)
 
-        curveSelection, ShapeSelection = mf.get_selection()
+        # curveSelection, shapeSelection = mf.get_selection(all=is_selection)
 
-        mf.activate_override(shapeSelection)
-        mf.switch_selectability(shapeSelection, is_selectable=False)
+        # mf.activate_override(shapeSelection)
+        # mf.switch_selectability(shapeSelection, is_selectable=False)
 
-        mf.switch_viewport_visibility(curveSelection, state=False)
+        # mf.switch_viewport_visibility(curveSelection, state=False)
 
     def switch_visibility(self):
-        curveSelection, ShapeSelection = mf.get_selection()
-        mf.switch_viewport_visibility(curveSelection, state=False)
+        get_all = self.rb_all.isChecked()
+        curve_selection, shape_selection = mf.get_selection(all=get_all)
+
+        transforms, shapes = mf.get_controllers_from_assets(curve_selection)
+
+        mf.switch_viewport_visibility(shapes)
 
     def switch_selectability(self):
-        curveSelection, ShapeSelection = mf.get_selection()
-        mf.switch_selectability(shapeSelection, is_selectable=False)
+        get_all = self.rb_all.isChecked()
+        curve_selection, shape_selection = mf.get_selection(all=get_all)
+
+        mf.switch_selectability(shape_selection)
