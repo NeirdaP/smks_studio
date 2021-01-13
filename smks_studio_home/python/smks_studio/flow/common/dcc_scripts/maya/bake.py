@@ -85,7 +85,7 @@ def get_bake_range(messager, start=-1, end=-1):
     '''
     messager('Fetching Bake range from playbackOptions.')
 
-    if end - start < 1:
+    if end < 0 and start < 0:
         start = cmds.playbackOptions(q=True, min=True)
         end = cmds.playbackOptions(q=True, max=True)
     end = max(start + 1, end)
@@ -193,17 +193,20 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
 
     if not objects:
         objects = []
+    else:
+        objects = get_shapes_to_export(objects, messager)
 
     if set_names:
         bksn_shapes = set()
         for pattern in set_names:
             messager("Search shapes for set pattern %r" % pattern)
-            bksn_shapes.update(utils.get_shapes(utils.list_set_content(pattern), messager))
+            bksn_shapes.update(utils.list_set_content(pattern))
         objects += list(bksn_shapes)
 
     if not objects:
         messager("Export All")
-        objects = cmds.ls("*", geometry=True)
+        objects = cmds.listRelatives(cmds.ls("*", geometry=True), p=True, fullPath=True)
+    messager("Export %s objects" % len(objects))
     try:
         os.makedirs(os.path.dirname(alembic_path))
     except OSError:
@@ -213,7 +216,7 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
         alembic_path = alembic_path[:-4]
 
     cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=False,
-                  optimizationThreshold=20000, writeUVs=False, writeMaterials=False, dataFormat="ogawa",
+                  optimizationThreshold=40000, writeUVs=True, writeMaterials=True, dataFormat="ogawa",
                   directory=os.path.dirname(alembic_path),
                   fileName=os.path.basename(alembic_path))
 

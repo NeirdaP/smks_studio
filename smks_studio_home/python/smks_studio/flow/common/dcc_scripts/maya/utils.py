@@ -704,10 +704,17 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
 
 def change_reference(ref_node, scene_path, messager=None):
     messager = messager or print_message
+    messager('Change reference of %s:%s' % (ref_node, scene_path))
 
     if not ref_node.endswith("RN"):
-        ref_node += "RN"
-    messager('Change reference of %s:%s' % (ref_node, scene_path))
+        ref_node = cmds.ls(ref_node + "RN")
+        if not ref_node:
+            messager("Cannot find reference %s" % ref_node)
+            return
+    else:
+        if not cmds.objExists(ref_node):
+            messager("Cannot find reference %s" % ref_node)
+            return
 
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):

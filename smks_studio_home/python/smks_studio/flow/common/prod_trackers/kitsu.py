@@ -358,4 +358,8 @@ class KitsuClient(ProdTrackerClient):
     def get_shot_casting(self, shot):
         if not isinstance(shot, dict):
             shot = gazu.shot.get_shot(shot)
-        return gazu.casting.get_shot_casting(shot)
+        casting = []
+        for casted in gazu.casting.get_shot_casting(shot):
+            for i in range(casted.get("nb_occurences", 1)):
+                casting.append((casted["asset_name"], casted["asset_id"]))
+        return casting

@@ -160,6 +160,36 @@ class Shot(TasksGroupTask):
     
     def update_from_prod_tracker(self):
         super(Shot, self).update_from_prod_tracker()
+        self.update_casting_from_prod_tracker()
+
+    def update_casting_from_prod_tracker(self):
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+        id = self._prod_tracker_id.get()
+
+        if not id:
+            return
+
+        try:
+            prod_tracker = self.root().project().production_tracker_client()
+        except Exception:
+            return
+
+        try:
+            casting = prod_tracker.get_shot_casting(id)
+        except InvalidIDError:
+            self._prod_tracker_id.set(0)
+            return
+        logger = logging.getLogger("kabaret.smks_studio.burrow")
+
+        if casting:
+            self.casting.clear()
+            for asset_name, asset_id in casting:
+                try:
+                    asset = self.root().project().assets.get_mapped(asset_name)
+                except flow.MappedNameError:
+                    logger.warning("Cannot find asset %s" % asset_name)
+                else:
+                    self.casting.add_asset(asset)
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
@@ -299,6 +329,7 @@ class SyncWithProdTracker(SmksAction):
                         task_object = shot_object.tasks.get_mapped(task_name)
                     task_object._prod_tracker_id.set(task['id'])
                     shot_object.tasks.set_mapped_score(task_name, task['type']['priority'])
+                    shot_object.update_casting_from_prod_tracker()
                 if i % 20 == 0:
                     self._shots.touch()
                     time.sleep(1)
