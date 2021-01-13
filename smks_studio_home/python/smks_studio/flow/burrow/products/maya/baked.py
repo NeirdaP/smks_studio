@@ -28,8 +28,7 @@ class MayaAlembicBaked(MayaProduct):
         product_file = self.file.path()
 
         worker.set_progress(0, 2, 'Opening Scene.')
-        maya_utils.open_new_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        maya_utils.import_file(source.get_direct_read_path())
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
         generate_alembic.generateAlembic(self._asset.name(), get_bksn_name(self._asset.name()), product_file)

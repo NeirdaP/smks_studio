@@ -900,11 +900,6 @@ class PullJob(OrganLocalJob):
     only_dependencies = flow.Param(False).ui(editor="bool", editable=False)
     force = flow.Param(False).ui(editor="bool", editable=False)
 
-    def get_log_filename(self):
-        log_path = os.path.normpath(
-            self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
-        return log_path
-
     def start(self):
         super(PullJob, self).start()
 

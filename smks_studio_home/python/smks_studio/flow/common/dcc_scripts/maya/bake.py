@@ -191,11 +191,6 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
     messager('Generating Cache %r' % (alembic_path,))
     messager('In range %i -> %i (step %.2f)' % (start, end, step))
 
-    if not objects:
-        objects = []
-    else:
-        objects = get_shapes_to_export(objects, messager)
-
     if set_names:
         bksn_shapes = set()
         for pattern in set_names:
@@ -212,10 +207,12 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
     except OSError:
         pass
 
+    objects += cmds.listRelatives(objects, shapes=True, fullPath=True) or []
+
     if alembic_path.endswith(".abc"):
         alembic_path = alembic_path[:-4]
 
-    cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=False,
+    cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=True,
                   optimizationThreshold=40000, writeUVs=True, writeMaterials=True, dataFormat="ogawa",
                   directory=os.path.dirname(alembic_path),
                   fileName=os.path.basename(alembic_path))

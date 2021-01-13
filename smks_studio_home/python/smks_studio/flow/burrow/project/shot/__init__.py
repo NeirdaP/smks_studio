@@ -608,7 +608,10 @@ class Shots(Tasks):
         """
         :rtype: Shot
         """
-        shot_name = file_name.rsplit(".", 1)[0]
+        shot_names = file_name.rsplit(".", 1)[0].split('_')
+        shot_name = '_'.join(shot_names[:3])
+        if len(shot_names) > 3 and len(shot_names[3]) == 1 and shot_names[3].upper():
+            shot_name += '_' + shot_names[3]
         if shot_name not in shots:
             try:
                 shots[shot_name] = self.get_mapped(shot_name)
@@ -719,7 +722,7 @@ class Shots(Tasks):
                 if timeline_file:
                     logger.info("Ingest %s XML Edit\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
                     handled[timeline_file] = ["Update shots montage"]
-                    self.import_timeline_file(timeline_file, True)
+                    # self.import_timeline_file(timeline_file, True)
                 else:
                     handled["Timeline XML"] = ["ERROR: Cannot find timeline file for %s" % sequence]
                     try:
