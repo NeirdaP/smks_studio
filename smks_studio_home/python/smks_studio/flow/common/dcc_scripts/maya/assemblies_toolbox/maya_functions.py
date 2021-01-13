@@ -40,32 +40,6 @@ def get_selection(all=False):
     return geo, ctrl
 
 
-def get_curve_from_mesh(asset):
-    """find controller curve from a mesh"""
-
-    ctrl = cmds.listRelatives(asset, parent=True, type="transform")
-    if ctrl:
-        shape = cmds.listRelatives(ctrl[0], children=True, type="nurbsCurve")
-    
-    return ctrl[0], shape
-
-
-def get_controllers_from_assets(selection):
-
-    curve_list = []
-    ctrl_list = []
-
-    for asset in selection:
-        ns = asset.split(":")[0]
-        curves_list = cmds.ls("%s:*" % ns, type="nurbsCurve")
-
-        for curve in curves_list:
-            transform = cmds.listRelatives(curve, parent=True, type="transform")
-            ctrl_list.append(transform[0])
-            curve_list.append(curve)
-
-    return ctrl_list, curve_list
-
 def _get_bbox_max_value(asset):
     bbox_minx, bbox_miny, bbox_minz = cmds.getAttr('{0}.boundingBoxMin'.format(asset))
     bbox_maxx, bbox_maxy, bbox_maxz = cmds.getAttr('{0}.boundingBoxMax'.format(asset))
