@@ -68,7 +68,7 @@ class MessageBoxLogger(logging.Handler):
         self.window_parent = window_manager
         self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
 
-    def message_box(self, msg, info_level):
+    def message_box(self, msg, info_level, namespace):
         import datetime
         match = self.progress_finder.search(msg)
         if match:
@@ -78,7 +78,7 @@ class MessageBoxLogger(logging.Handler):
             progress = None
 
         msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level)
+        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
 
     def emit(self, record):
         import threading
@@ -96,7 +96,7 @@ class MessageBoxLogger(logging.Handler):
 
             if record.threadName != threading.current_thread().name:
                 return
-            self.message_box(msg, record.levelno)
+            self.message_box(msg, record.levelno, record.name)
 
         except (KeyboardInterrupt, SystemExit):
             raise
@@ -224,17 +224,24 @@ class MessageHandlerActor(Actor):
         if 'user' not in data:
             self.logger.debug("Cannot handle data %r" % data)
             return
+
         user = data['user']
         try:
             current_user = self.session().cmds.Flow.current_user()
         except AttributeError:
             current_user = None
 
-        log = self.logger.info
+        namespace = data.get('namespace')
+        if namespace:
+            logger = logging.getLogger(namespace)
+        else:
+            logger = logging.getLogger('kabaret.smks_studio.messenger')
+
+        log = logger.info
         if data.get('type', 'info').lower() == 'error':
-            log = self.logger.critical
+            log = logger.critical
         elif data.get('type', 'info').startswith('warn'):
-            log = self.logger.warning
+            log = logger.warning
 
         for dst in user.split(';'):
             if current_user and ':' in dst:

@@ -67,9 +67,10 @@ class MayaSceneDescription(SceneDescriptionJson):
                 assetRoot = rel
                 break
 
-        maya_utils.move_to_matrix_position(
-            assetRoot,
-            asset_dict['translation'],
-            asset_dict['rotation'],
-            asset_dict['scale']
-        )
+        if "translation" in asset_dict:
+            maya_utils.move_to_matrix_position(
+                assetRoot,
+                asset_dict['translation'],
+                asset_dict['rotation'],
+                asset_dict['scale']
+            )

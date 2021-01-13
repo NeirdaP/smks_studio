@@ -3,10 +3,16 @@
 # """
 
 import os
+import logging
 
 from kabaret import flow
 
+from smks_studio.flow.common.action.maya_client_actions import (
+    MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
+)
+
 from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
@@ -16,9 +22,39 @@ from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyAct
 from ...work_files.maya import MayaWork
 
 
+class ShowAnimPlayBlastManager(ShowPlayBlastManager):
+
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    def get_publish_blast_action(self):
+        return self._task.get_product_of_type(MayaBlastProduct, create=True)._publish_blast
+
+    def get_scene(self):
+        return self._work.file
+
+    def get_cameras(self):
+        return self._asset.get_task_of_type(CameraTask)
+
+
+class BaseMayaContextTools(MayaContext):
+    ICON = 'maya_tools'
+
+    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
+    playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
+
+
 class MayaAnimWork(MayaWork):
 
     _shot = flow.Parent(4)
+    _maya_context = flow.Child(BaseMayaContextTools)
+
+    def get_context_node(self):
+        return self._maya_context
+
+    def get_montage(self):
+        return self._shot.montage
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
@@ -60,7 +96,7 @@ class MayaAnimWork(MayaWork):
                         except RuntimeError as e:
                             print(e)
                     handled = True
-                    
+
         if not handled:
             super(MayaAnimWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
@@ -85,6 +121,82 @@ class MayaAnimWork(MayaWork):
                 except RuntimeError as e:
                     messager("ERROR: %r" % e)
         maya_utils.set_range(first, last, messager)
+
+        ##
+        shotIn = 1001
+        if self._shot.name().startswith('ACT'):
+            shot_list = self._shot.get_sequence_shots()
+            for shot in shot_list:
+                if '_Sh' not in shot.name():
+                    continue
+
+                nb_frames = shot.montage.nb_frames.get()
+                shotOut = shotIn + nb_frames
+
+                messager('SHOT : {0}, IN : {1}, OUT : {2}'.format(shot.name(), shotIn, shotOut))
+
+                shot_camera_task = shot.get_task('Camera')
+
+                # shot_task = shot.get_task('Layout')
+                extra_folder = shot.extra_resources.path()
+                sounds_list = []
+                for root, dirs, files in os.walk(extra_folder):
+                    for f in files:
+                        if f.endswith('.wav'):
+                            sounds_list.append('/'.join([root, f]))
+
+                for inp in shot_camera_task.inputs.mapped_items():
+                    input_path = inp.get_direct_read_path()
+                    if not input_path.endswith('.abc'):
+                        continue
+
+                    path_done = []
+                    # IMPORT SHOT FOR SHOT IN SEQUENCE
+                    if input_path not in path_done:
+                        input_path = input_path.replace('\\', '/')
+                        path_done.append(input_path)
+                    # ns = os.path.abspath(input_path).split('\\')[-1].split('.')[0]
+                    # ns = input_path.split('/')[-1].split('.')[0]
+                    ns = 'CM_{0}'.format(shot.name())
+                    camera_node_list = maya_utils.import_file(
+                        input_path, namespace=ns, preserve_references=False, messager=worker.message)
+
+                    for cam in camera_node_list:
+                        if cam.endswith('_AlembicNode'):
+                            start_frame = maya_utils.get_alembic_start_frame(cam)
+                            offset_value = shotIn - int(start_frame)
+                            maya_utils.edit_alembic_node_offset(cam, offset_value)
+
+                        if not cam.endswith('CM_Main'):
+                            continue
+
+                        maya_utils.organize_sequencer(shot.name(), cam, shotIn, shotOut)
+
+                        for sound in sounds_list:
+                            if '.backup' in sound:
+                                continue
+                            ## TEMP
+                            if '_16b' not in sound:
+                                continue
+                            try:
+                                sound = sound.replace('\\', '/')
+                                sound_name = sound.split('/')[-1].split('.wav')[0]
+                                maya_utils.add_sound(sound, sound_name, shotIn)
+                            except:
+                                continue
+
+
+
+                    shotIn = shotOut + 1
+
+        extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
+        for folder in extra_folders:
+            if isinstance(folder, dict):
+                for key in folder:
+                    for item in folder[key]:
+                        maya_utils.make_transforms('|'.join((key, item)))
+            else:
+                maya_utils.make_transforms(folder)
 
     def update_is_available(self):
         return True
@@ -180,13 +292,17 @@ class CameraBaked(MayaAnimBaked):
             self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
 
 
+class CameraMayaProduct(MayaProduct):
+    pass
+
+
 class CameraTask(AnimTask):
 
     def available_product_types(self):
-        return [CameraBaked]
+        return [CameraMayaProduct, CameraBaked]
 
     def get_default_product_type(self):
-        return CameraBaked
+        return CameraMayaProduct
 
 
 class LayoutTask(AnimTask):

@@ -136,7 +136,7 @@ class Task(_Task):
     def summary(self):
         return self.status.get()
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.maya_context
 
     def _fill_ui(self, ui):

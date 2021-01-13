@@ -56,6 +56,9 @@ class MayaWork(Work):
             input = input.product.get()
 
         if isinstance(input, Product) or isinstance(input, VersionableInput):
+            # for versioned files
+            # Check input types :
+            print(input, input.name(), input.get_direct_read_path())
             if isinstance(input, SceneDescriptionJson):
                 input.read_and_apply(MayaSceneDescription, sd_version=version)
             elif isinstance(input, TexturesFolderProduct):
@@ -63,7 +66,9 @@ class MayaWork(Work):
             elif ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     maya_utils.add_reference(input_path, namespace=namespace)
+
         elif ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
+            # for files not handled by smks_studio (which is not versioned)
             try:
                 maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
             except Exception as e:
@@ -87,7 +92,7 @@ class MayaWork(Work):
 
         if source:
             source_path = source.get_direct_read_path()
-        product_file = self.file.path()
+        product_file = self.file.working_path()
 
         max = 2 + len(self._task.inputs.mapped_names())
 

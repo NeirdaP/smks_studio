@@ -50,6 +50,12 @@ class ActorProductChoice(flow.values.ChoiceValue):
         task = asset.get_task_of_type(ActorizationTask)
         return task.get_product_of_type(self._choices[value])
 
+    def get_actor_type(self):
+        value = self.get()
+        if not value or value not in self._choices:
+            return None
+        return self._choices[value]
+
 
 class AssetActorInput(BaseInput):
 
@@ -64,7 +70,7 @@ class AssetActorInput(BaseInput):
     def get_priority(self):
         if not self.asset.get():
             return super(AssetActorInput, self).get_priority()
-        actor = self.actor.get_actor()
+        actor = self.actor.get_actor_type()
         if actor:
             return actor.INGEST_PRIORITY, self.priority.get()
         return super(AssetActorInput, self).get_priority()

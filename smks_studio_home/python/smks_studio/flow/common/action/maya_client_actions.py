@@ -841,7 +841,7 @@ class SupaSaveClientAction(flow.Action):
         try:
             return self._task.publish
         except AttributeError:
-            return self._task.scene.publish
+            return self._context.get_edited_object().publish
 
     def run(self, button):
         publish_action = self._get_publish_action()
@@ -882,6 +882,9 @@ class MayaContext(flow.Object):
             import logging
             logging.getLogger('kabaret.smks_studio.maya').warn("Cannot find MainWindow: %r", e)
         return None
+
+    def get_edited_object(self):
+        return self._parent.scene
 
     def get_library(self):
         return self.library
@@ -993,6 +996,9 @@ class AddVRAYSelectionSet(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
+
+        if button is self.CANCEL:
+            return
         add_selection_to_set("vray_sel_%s" % self.selection_tag.get())
 
 
@@ -1291,7 +1297,7 @@ class UseCurrentSceneAsWorkAction(flow.Action):
         scene = self.get_work_scene()
         cmds.file(rename=scene.path())
         cmds.file(save=True)
-        return self.get_result(goto=scene._mng.parent.get_maya_context().oid())
+        return self.get_result(goto=scene._mng.parent.get_context_node().oid())
 
 
 class PlayBlastPlaySeqAction(PDPlayer):
@@ -1304,6 +1310,18 @@ class PlayBlastPlayMovAction(QuickTime):
 
     def _get_edited_path(self, button):
         return button
+
+
+class CreateAdditionalBksnClientAction(flow.Action):
+    ICON = 'selection_set'
+
+    def get_buttons(self):
+        self.message.set('This will create the ADDITIONAL_BKSN selection set if needed.')
+        return ['Go']
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+        rigging_anim.create_additional_bksn()
 
 
 class ShowPlayBlastManager(flow.Action):
@@ -1328,6 +1346,9 @@ class ShowPlayBlastManager(flow.Action):
     def get_scene(self):
         return self._anim.scene
 
+    def get_cameras(self):
+        return self._anim.get_casting().get_blast_camera_names()
+
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_gui
 
@@ -1338,7 +1359,7 @@ class ShowPlayBlastManager(flow.Action):
         local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
 
         default_camera = ''
-        cameras = self._anim.get_casting().get_blast_camera_names()
+        cameras = self.get_cameras()
         if cameras:
             default_camera = cameras[0]
 

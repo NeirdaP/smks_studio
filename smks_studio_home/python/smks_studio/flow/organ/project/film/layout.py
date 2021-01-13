@@ -9,7 +9,7 @@ from smks_studio.flow.common.jobs.local_job import RunJobAction
 
 from .anim import BaseMayaContextTools, Anim, AnimMayaShotTaskScene, EventLog
 
-from .blast import PlayBlastGroup, BlastSubmitJobs
+from smks_studio.flow.common.file.blast import PlayBlastGroup, BlastSubmitJobs
 
 
 class OnValidateParams(SmksObject):
@@ -170,7 +170,7 @@ class Layout(Anim):
     def get_casting(self):
         return self.sequence.casting
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.tools
 
     def get_settings(self):

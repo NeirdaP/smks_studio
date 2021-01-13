@@ -288,7 +288,7 @@ class KitsuClient(ProdTrackerClient):
     def update_shot_range(self, shot, frame_in, frame_out):
         gazu.shot.update_shot_data(shot, dict(frame_in=frame_in, frame_out=frame_out))
 
-    def update_shot_metada(self, shot, **metadata):
+    def update_shot_metadata(self, shot, **metadata):
         gazu.shot.update_shot_data(shot, metadata)
 
     def _update_status(self):
@@ -358,4 +358,8 @@ class KitsuClient(ProdTrackerClient):
     def get_shot_casting(self, shot):
         if not isinstance(shot, dict):
             shot = gazu.shot.get_shot(shot)
-        return gazu.casting.get_shot_casting(shot)
+        casting = []
+        for casted in gazu.casting.get_shot_casting(shot):
+            for i in range(casted.get("nb_occurences", 1)):
+                casting.append((casted["asset_name"], casted["asset_id"]))
+        return casting
