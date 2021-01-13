@@ -49,14 +49,12 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
 
     def switch_visibility(self):
         get_all = self.rb_all.isChecked()
-        curve_selection, shape_selection = mf.get_selection(all=get_all)
+        shape_selection, curve_selection = mf.get_selection(all=get_all)
 
-        transforms, shapes = mf.get_controllers_from_assets(curve_selection)
-
-        mf.switch_viewport_visibility(shapes)
+        mf.switch_viewport_visibility(curve_selection)
 
     def switch_selectability(self):
         get_all = self.rb_all.isChecked()
-        curve_selection, shape_selection = mf.get_selection(all=get_all)
+        shape_selection, curve_selection = mf.get_selection(all=get_all)
 
         mf.switch_selectability(shape_selection)
