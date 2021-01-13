@@ -351,7 +351,7 @@ class BodyTemplateTask(AssetTask):
             self._setup.initialize.source.set(SetupSourceChoice.BODY_TEMPLATE)
             self._setup.initialize.run(self._setup.initialize.OK)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.tools
 
     def get_work_file(self):
@@ -443,7 +443,7 @@ class Setup(AssetTask):
     log = flow.Child(EventLog).ui(hidden=True)
     _unit_test = flow.Child(SetupUnitTest)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.tools
 
     def env_namespace(self):

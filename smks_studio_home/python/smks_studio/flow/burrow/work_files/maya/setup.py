@@ -14,7 +14,8 @@ class MayaSetupWork(MayaWork):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        
+        from smks_studio.flow.common.dcc_scripts.maya.rig_add_fix import fix_rig_add
+
         super(MayaSetupWork, self).post_configure_scene(job, worker)
 
         meshes = generate_alembic.list_all_msh()
@@ -36,3 +37,5 @@ class MayaSetupWork(MayaWork):
         for mesh in meshes:
             if not cmds.listRelatives(mesh, p=True):
                 cmds.parent(mesh, geo)
+
+        fix_rig_add()

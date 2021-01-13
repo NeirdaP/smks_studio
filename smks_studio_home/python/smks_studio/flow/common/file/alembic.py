@@ -58,7 +58,7 @@ class AlembicArchive(File):
     maya = flow.Child(MayaAlembicEdit).ui(label='Open with Maya')
     _maya_context = flow.Child(AlembicMayaContext)
     
-    def get_maya_context(self):
+    def get_context_node(self):
         return self._maya_context
     
     def path_extension(self):

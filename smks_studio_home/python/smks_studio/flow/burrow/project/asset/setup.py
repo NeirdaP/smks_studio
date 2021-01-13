@@ -83,10 +83,8 @@ class ForSetupInput(VersionableInput):
                     return
 
     def configure_scene(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya.rig_add_fix import fix_rig_add
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
-        fix_rig_add()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

@@ -5,7 +5,7 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_studio.flow.organ.project.film.blast import PlayBlastGroup
+from smks_studio.flow.common.file.blast import PlayBlastGroup
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, SupaSaveClientAction
 
 from smks_studio.flow.common.file.path import FolderMixin
@@ -286,7 +286,7 @@ class ClothFX(FXTask):
     init_cfx = flow.Child(InitCFXSCeneGroup).ui(hidden=True)
     export_cfx = flow.Child(ExportCFXGroup).ui(hidden=True)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.maya_tools
 
     def env_namespace(self):

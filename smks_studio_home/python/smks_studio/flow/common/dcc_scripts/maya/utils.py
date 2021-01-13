@@ -144,6 +144,7 @@ def apply_maya_settings(settings, messager):
     :param messager:
     :return:
     """
+    messager("Apply settings %r" % settings)
     frame_rate = settings.get('frame_rate') or 25
 
     def set_frame_rate(rate):
@@ -221,7 +222,8 @@ def open_new_scene(scene_filename, maya_settings, messager=None):
         pass
 
     cmds.file(newFile=True, force=True)
-    cmds.file(rename=scene_filename)
+    if scene_filename:
+        cmds.file(rename=scene_filename)
 
     apply_maya_settings(maya_settings, messager)
 
@@ -702,10 +704,17 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
 
 def change_reference(ref_node, scene_path, messager=None):
     messager = messager or print_message
+    messager('Change reference of %s:%s' % (ref_node, scene_path))
 
     if not ref_node.endswith("RN"):
-        ref_node += "RN"
-    messager('Change reference of %s:%s' % (ref_node, scene_path))
+        ref_node = cmds.ls(ref_node + "RN")
+        if not ref_node:
+            messager("Cannot find reference %s" % ref_node)
+            return
+    else:
+        if not cmds.objExists(ref_node):
+            messager("Cannot find reference %s" % ref_node)
+            return
 
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):
@@ -1117,3 +1126,28 @@ def unlock_all(messager):
     messager("Unlock all nodes")
     cmds.lockNode(cmds.ls('*'), lock=False)
 
+def get_alembic_start_frame(alembic_node):
+    start_frame = cmds.getAttr('{0}.startFrame'.format(alembic_node))
+    return start_frame
+
+def edit_alembic_node_offset(alembic_node, offset_value):
+    cmds.setAttr('{0}.offset'.format(alembic_node), int(offset_value))
+
+def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, audio_track=''):
+    ns = shot_cam.split(':')[0]
+    cmds.shot(
+        ns,
+        shotName=ns,
+        currentCamera=shot_cam,
+        startTime = 1001,
+        endTime = shot_out,
+        sequenceStartTime = shot_in,
+        sequenceEndTime = shot_out,
+        audio = audio_track
+        )
+
+def add_sound(sound_path, sound_name, shot_in):
+    import maya.mel
+    cmds.sound(name=sound_name, offset=shot_in, file=sound_path)
+    gPlayBackSlider = maya.mel.eval('$tmpVar=$gPlayBackSlider')
+    cmds.timeControl(gPlayBackSlider, edit=True, sound=sound_name)

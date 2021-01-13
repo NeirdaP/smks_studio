@@ -15,16 +15,16 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
 
-from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.action.images import PDPlayer, MrViewerBABs, BABPDPlayer
-from smks_studio.flow.common.action.video import VLC
+from smks_studio.flow.common.action.images import BABPDPlayer
 
 from smks_studio.flow.common.file.rumba import RumbaScene
-from smks_studio.flow.common.action.maya_client_actions import MayaContext, ShowPlayBlastManager
+from smks_studio.flow.common.action.maya_client_actions import (
+    MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
+)
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
-from .blast import PlayBlastGroup, BlastSubmitJobs
+from smks_studio.flow.common.file.blast import PlayBlastGroup, BlastSubmitJobs
 from .anim_bake import RumbaInputs
 
 
@@ -523,18 +523,6 @@ class SaveRangeClientAction(flow.Action):
         return self.get_result(close=True)
 
 
-class CreateAdditionalBksnClientAction(flow.Action):
-    ICON = 'selection_set'
-
-    def get_buttons(self):
-        self.message.set('This will create the ADDITIONAL_BKSN selection set if needed.')
-        return ['Go']
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-        rigging_anim.create_additional_bksn(lambda x: sys.stderr.write('%s\n' % (x,)))
-
-
 def _do_create_cfx_export_sets(cfx_asset_namespaces):
     import sys
     from smks_studio.flow.common.dcc_scripts.maya import cfx
@@ -942,7 +930,7 @@ class Anim(ShotTask):
     def get_casting(self):
         return self.shot.casting
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.tools
 
     def on_validate(self, rvs_file):

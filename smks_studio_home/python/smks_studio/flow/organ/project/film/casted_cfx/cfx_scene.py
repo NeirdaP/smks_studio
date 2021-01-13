@@ -5,7 +5,7 @@ import os
 from smks_kabaret.flow import SmksObject, SmksAction
 
 import kabaret.flow as flow
-from ..blast import PlayBlastGroup
+from smks_studio.flow.common.file.blast import PlayBlastGroup
 from ..casted_task import CastedTaskMayaScene
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction

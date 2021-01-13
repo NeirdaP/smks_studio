@@ -521,7 +521,7 @@ class AnimBake(ShotTask):
     def update_cook(self):
         self.update_scene.submit.submit_from_archive_validation()
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self
         
     def summary(self):

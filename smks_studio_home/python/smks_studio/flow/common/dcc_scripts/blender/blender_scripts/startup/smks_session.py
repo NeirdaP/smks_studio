@@ -33,6 +33,7 @@ class SMKS_OT_Report(bpy.types.Operator):
     icon: bpy.props.StringProperty()
 
     def execute(self, context):
+        print(self.message)
         self.report({self.icon}, self.message)
         return {"FINISHED"}
 
