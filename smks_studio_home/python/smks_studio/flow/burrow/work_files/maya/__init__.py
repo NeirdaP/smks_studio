@@ -58,6 +58,7 @@ class MayaWork(Work):
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             # for versioned files
             # Check input types :
+            print(input, input.name(), input.get_direct_read_path())
             if isinstance(input, SceneDescriptionJson):
                 input.read_and_apply(MayaSceneDescription, sd_version=version)
             elif isinstance(input, TexturesFolderProduct):
@@ -106,7 +107,7 @@ class MayaWork(Work):
                 worker.message(str(e))
 
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            worker.set_progress(1+i, max, 'Initializing Scene.')
+            worker.set_progress(1+i, max, 'Ingest input %s' % input)
             self._ingest_input(worker, source_path, input, is_update)
         self.post_configure_scene(job, worker)
 

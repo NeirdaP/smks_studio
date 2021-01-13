@@ -228,20 +228,25 @@ class MayaLayoutActor(MayaActor):
                      cmds.ls("*WALK", l=True) + cmds.ls("*FLY", l=True)
         to_keep = set()
 
+        parents = utils.get_shapes_transforms(meshes)
         if world_ctrl:
             for ctrl in world_ctrl:
                 to_delete = [child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
                              if child not in world_ctrl and child not in meshes]
                 print(to_delete)
                 cmds.delete(to_delete)
-            parents = utils.get_shapes_transforms(meshes)
             if parents:
                 parent = cmds.ls("c_FLY", l=True) or cmds.ls("c_WALK", l=True) or world_ctrl[-1]
                 to_keep.update(cmds.parent(list(parents), parent))
             else:
                 to_keep.update(meshes)
+            to_keep.update(world_ctrl)
+        else:
+            if parents:
+                to_keep.update(list(parents))
+            else:
+                to_keep.update(meshes)
         to_keep.update(cmds.ls("*c_rigAdd", l=True))
-        to_keep.update(world_ctrl)
 
         for o in list(to_keep):
             if cmds.objExists(o):
@@ -345,7 +350,7 @@ class MayaGPUCacheActor(MayaActor):
             raise RuntimeError("No setup source found")
 
         utils.reap_references(worker.message)
-        bake.export_gpu_cache(export_path, set_names=utils.list_set_content(bake.get_bksn_name(self._asset.name())),
+        bake.export_gpu_cache(export_path, set_names=[bake.get_bksn_name(self._asset.name())],
                               start=1, end=1, messager=worker.message)
 
         if job.do_publish.get():
