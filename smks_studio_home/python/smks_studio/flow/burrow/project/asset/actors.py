@@ -231,13 +231,19 @@ class MayaLayoutActor(MayaActor):
         parents = utils.get_shapes_transforms(meshes)
         if world_ctrl:
             for ctrl in world_ctrl:
+                if not cmds.objExists(ctrl):
+                    continue
+                cmds.showHidden(ctrl)
                 to_delete = [child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
-                             if child not in world_ctrl and child not in meshes]
-                print(to_delete)
+                             if child not in world_ctrl and child not in parents]
                 cmds.delete(to_delete)
             if parents:
                 parent = cmds.ls("c_FLY", l=True) or cmds.ls("c_WALK", l=True) or world_ctrl[-1]
-                to_keep.update(cmds.parent(list(parents), parent))
+                for mesh_parent in parents:
+                    try:
+                        to_keep.add(cmds.parent(mesh_parent, parent))
+                    except Exception:
+                        pass
             else:
                 to_keep.update(meshes)
             to_keep.update(world_ctrl)
@@ -297,19 +303,23 @@ class MayaGPUActor(MayaActor):
 
         utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
+        alembic_nodes = utils.import_file(source_path)
+        dimension = None
+        if alembic_nodes:
+            parent_node = cmds.ls(alembic_nodes, shapes=True, long=True)[0][1:].split('|')[0]
+            dimension = get_node_dimensions(parent_node) if alembic_nodes else None
+
         node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
         cmds.setAttr("%s.overrideEnabled" % node, True)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
-        alembic_nodes = utils.import_file(source_path)
-        print(alembic_nodes)
-        rigging_anim.make_controller("WORLD", node,
-                                     dimensions=get_node_dimensions(alembic_nodes[-1]) if alembic_nodes else None)
+        rigging_anim.make_controller("WORLD", node, dimensions=dimension)
         cmds.delete(alembic_nodes)
 
-        utils.save_scene(export_path, worker.message)
+        utils.save_scene(str(export_path), worker.message)
 
         if job.do_publish.get():
+            worker.message("Publish")
             try:
                 message = job.publish_message.get()
             except AttributeError:
@@ -335,31 +345,42 @@ class MayaGPUCacheActor(MayaActor):
         return super(MayaGPUCacheActor, self)._injection_provider(slot_name, default_type)
 
     def build(self, job, worker):
+        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
+        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        super(MayaProduct, self).build(job, worker)
-        main_source = self.main_source.get()
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
+        source = self.main_source.get()
         self.file.pull_empty()
-        export_path = self.file.working_path()
 
-        job.set_progress(0, 100, "Initialize")
-        if main_source:
-            utils.import_file(main_source.get_direct_read_path())
-        else:
-            raise RuntimeError("No setup source found")
+        worker.set_progress(0, 2, 'Opening Scene.')
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        maya_utils.reap_references(worker.message)
+        worker.set_progress(1, 2, 'Baking Scene.')
 
-        utils.reap_references(worker.message)
-        bake.export_gpu_cache(export_path, set_names=[bake.get_bksn_name(self._asset.name())],
+        asset_name = self._asset.name()
+        generate_alembic.generateAlembic(asset_name, get_bksn_name(asset_name),
+                                         self.file.working_path())
+
+        bake.export_gpu_cache(self.file.working_path(),
+                              objects=[bake.get_bksn_name(asset_name)],
                               start=1, end=1, messager=worker.message)
 
+        worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
             try:
                 message = job.publish_message.get()
             except AttributeError:
                 message = ""
             if not message:
-                message = "Initialize Product From %s:%s" % (main_source, main_source.get_valid_versions())
+                message = "Initialize Product From %s:%s" % (source, source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
 

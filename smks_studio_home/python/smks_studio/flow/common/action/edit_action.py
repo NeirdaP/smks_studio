@@ -202,10 +202,11 @@ class EditAction(SmksAction):
         :type file_object: smks_studio.flow.common.file.file.File
         :type button: str
         """
-        logging.getLogger('kabaret.smks_studio.file').info("Downloading file before editing...\n"
-                                                           "progress:0")
         time.sleep(1)
         job = file_object.pull_jobs.create_job()
+        logging.getLogger('kabaret.smks_studio.%s' % job.__class__.__name__).info(
+            "Downloading file before editing...\nprogress:0"
+        )
         job.force.set(force)
         job.notify_end.set(False)
         job.submit()
