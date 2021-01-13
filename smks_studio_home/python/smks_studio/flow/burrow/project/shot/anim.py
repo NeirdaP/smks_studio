@@ -130,12 +130,8 @@ class MayaAnimWork(MayaWork):
                 if '_Sh' not in shot.name():
                     continue
 
-                # shotIn = shot.montage.first.get()
-                # shotOut = shot.montage.last.get()
                 nb_frames = shot.montage.nb_frames.get()
                 shotOut = shotIn + nb_frames
-
-                # shotIn, shotOut = shot.montage.get_scene_range()
 
                 messager('SHOT : {0}, IN : {1}, OUT : {2}'.format(shot.name(), shotIn, shotOut))
 
@@ -159,28 +155,37 @@ class MayaAnimWork(MayaWork):
                     if input_path not in path_done:
                         input_path = input_path.replace('\\', '/')
                         path_done.append(input_path)
-                    ns = os.path.abspath(input_path).split('\\')[-1].split('.')[0]
+                    # ns = os.path.abspath(input_path).split('\\')[-1].split('.')[0]
+                    # ns = input_path.split('/')[-1].split('.')[0]
+                    ns = 'CM_{0}'.format(shot.name())
                     camera_node_list = maya_utils.import_file(
                         input_path, namespace=ns, preserve_references=False, messager=worker.message)
 
                     for cam in camera_node_list:
+                        if cam.endswith('_AlembicNode'):
+                            start_frame = maya_utils.get_alembic_start_frame(cam)
+                            offset_value = shotIn - int(start_frame)
+                            maya_utils.edit_alembic_node_offset(cam, offset_value)
+
                         if not cam.endswith('CM_Main'):
                             continue
+
+                        maya_utils.organize_sequencer(shot.name(), cam, shotIn, shotOut)
 
                         for sound in sounds_list:
                             if '.backup' in sound:
                                 continue
-                            if not '_16b' in sound:
+                            ## TEMP
+                            if '_16b' not in sound:
                                 continue
                             try:
                                 sound = sound.replace('\\', '/')
                                 sound_name = sound.split('/')[-1].split('.wav')[0]
-                                messager('azrarzarzarararazraaza {0}'.format(sound_name))
-                                messager(sound)
                                 maya_utils.add_sound(sound, sound_name, shotIn)
                             except:
                                 continue
-                            # maya_utils.organize_sequencer(self._shot.name(), cam, shotIn, shotOut, audio_track=sound_name)
+
+
 
                     shotIn = shotOut + 1
 

@@ -1119,6 +1119,12 @@ def unlock_all(messager):
     messager("Unlock all nodes")
     cmds.lockNode(cmds.ls('*'), lock=False)
 
+def get_alembic_start_frame(alembic_node):
+    start_frame = cmds.getAttr('{0}.startFrame'.format(alembic_node))
+    return start_frame
+
+def edit_alembic_node_offset(alembic_node, offset_value):
+    cmds.setAttr('{0}.offset'.format(alembic_node), int(offset_value))
 
 def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, audio_track=''):
     ns = shot_cam.split(':')[0]
