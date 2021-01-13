@@ -103,6 +103,9 @@ class MayaAnimWork(MayaWork):
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from maya import cmds
+
+        is_update = job.update.get()
 
         messager = worker.message
 
@@ -120,10 +123,15 @@ class MayaAnimWork(MayaWork):
                     rigging_anim.shift_keys(start_frame_to_keep, end_frame_to_keep, shift, messager)
                 except RuntimeError as e:
                     messager("ERROR: %r" % e)
+
         maya_utils.set_range(first, last, messager)
 
         ##
-        shotIn = 1001
+        if is_update:
+            for cam in cmds.ls(camera=True):
+                if cam.endswith('CM_Main'):
+                    cmds.delete(cam)
+
         if self._shot.name().startswith('ACT'):
             shot_list = self._shot.get_sequence_shots()
             for shot in shot_list:
@@ -162,6 +170,8 @@ class MayaAnimWork(MayaWork):
                         input_path, namespace=ns, preserve_references=False, messager=worker.message)
 
                     for cam in camera_node_list:
+                        messager('aaaaaaaaaaaaaaa : {0}'.format(cam))
+                        messager('blob')
                         if cam.endswith('_AlembicNode'):
                             start_frame = maya_utils.get_alembic_start_frame(cam)
                             offset_value = shotIn - int(start_frame)
@@ -185,9 +195,7 @@ class MayaAnimWork(MayaWork):
                             except:
                                 continue
 
-
-
-                    shotIn = shotOut + 1
+                        shotIn = shotOut + 1
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
