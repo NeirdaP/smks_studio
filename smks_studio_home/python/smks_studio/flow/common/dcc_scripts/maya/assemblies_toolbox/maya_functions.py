@@ -3,50 +3,41 @@ from maya import cmds
 
 
 def get_selection(all=False):
-    """get a lost of controllers and its associated mesh
+    """get queried controllers and its associated meshes
 
     Args:
         all (bool, optional): to get all from scene. Defaults to False.
 
     Returns:
-        list: a list of assets's controller transform
-        list: a list of assets's mesh transform
+        list: a list of assets' controller transforms
+        list: a list of assets' mesh transforms
     """
 
-    selected_assets = []
-    ctrl_list = []
-    child_list = []
-    
-    # If nothing is selected, get all transform curves
+    ctrl = []
+    geo = []
+
     if all:
-        for curve in cmds.ls(type='nurbsCurve'):
-            parent = cmds.listRelatives(curve, parent=True, type="transform")
-
-            if len(parent) == 1:
-                selected_assets.append(parent[0])
+        references = cmds.ls(rf=True)
     else:
-        selected_assets = cmds.ls(selection=True)
+        selected_obj = cmds.ls(selection=True)
 
-    # get only transform curves from selection 
-    for asset in selected_assets:
-        if cmds.objectType(asset, isType='transform'):
-            curve = cmds.listRelatives(asset, children=True, type="nurbsCurve")
-            
-            if not curve:
-                # case if selection is the asset mesh
-                asset, curve = get_curve_from_mesh(asset)
+        references = []
 
-            if not curve:
-                continue
-            ctrl_list.append(asset)
+        for obj in selected_obj:
+            namespace = obj.split(':')[0]
+            for ref in cmds.ls(rf=True):
+                if namespace in ref and ref not in references:
+                    references.append(ref)
 
-    # get all children from curve
-    for curve in ctrl_list:
-        mesh = cmds.listRelatives(curve, children=True, type="transform")
-        if mesh:
-            child_list.append(mesh[0])
+    for ref in references:
+        ref_nodes = cmds.referenceQuery(ref, nodes=True)
 
-    return ctrl_list, child_list
+        geo += [cmds.listRelatives(g, parent=True, type="transform")[0] for g in
+               cmds.ls(ref_nodes, type=("mesh", "gpuCache"))]
+        ctrl += [cmds.listRelatives(c, parent=True, type="transform")[0] for c in
+                cmds.ls(ref_nodes, type="nurbsCurve")]
+
+    return geo, ctrl
 
 
 def get_curve_from_mesh(asset):
@@ -126,6 +117,7 @@ def activate_override(selection):
 
 
 def switch_selectability(selection):
+    switch_attr(selection, "overrideEnabled")
     switch_attr(selection, "overrideDisplayType", value=(0,2))
 
 
@@ -163,11 +155,9 @@ def replace_reference(ref, actor=''):
 
 
 def execute_in_maya():
-    curve_selection, shape_selection = get_selection(all=0)
-    print curve_selection
-    transforms, shapes = get_controllers_from_assets(curve_selection)
-    print shapes
-    switch_viewport_visibility(shapes)
+    geo, ctrl = get_selection(all=1)
+    print geo
+    print ctrl
 
 
 if __name__ == '__main__':
