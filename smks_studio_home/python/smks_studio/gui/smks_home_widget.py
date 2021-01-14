@@ -302,8 +302,12 @@ class SmksButtonHomePage(ButtonHomePage):
 
         projects_infos = self._get_project_infos()
         self.project_buttons = OrderedDict()
-        desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
-        button_width = min(desktop_geometry.width()*0.1, 175)
+        try:
+            desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
+        except:
+            button_width = 175
+        else:
+            button_width = min(desktop_geometry.width()*0.1, 175)
 
         if projects_infos:
             area = QtWidgets.QScrollArea(self)
