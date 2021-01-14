@@ -37,6 +37,9 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
         actor = self.cb_actorSwitch.currentText()
         is_selection = self.rb_selection.isChecked()
 
+        if not actor:
+            raise ValueError("Please choose an actor")
+
         for ref in mf.get_reference(selection=is_selection):
             mf.replace_reference(ref, actor=actor)
 
