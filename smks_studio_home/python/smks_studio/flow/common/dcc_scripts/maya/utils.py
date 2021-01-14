@@ -273,17 +273,18 @@ def save_scene(scene_filename='', messager=None):
             cmds.file(rename=scene_filename)
             
     file_path = scene_filename or cmds.file(q=True, sn=True)
-    messager('Saving scene %r' % file_path)
 
     attempt = 0
     while attempt < 3:
         try:
             if file_path.endswith('.ma'):
+                messager('Saving ascii scene %r' % file_path)
                 cmds.file(save=True, force=True, type="mayaAscii")
             else:
+                messager('Saving binary scene %r' % file_path)
                 cmds.file(save=True, force=True, type="mayaBinary")
         except Exception as e:
-            print("Error when saving %r" % e)
+            messager("Error when saving %r" % e)
             for node in cmds.ls(type="unknown"):
                 if cmds.objExists(node):
                     cmds.lockNode(node, l=False)

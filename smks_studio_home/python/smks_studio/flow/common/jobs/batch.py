@@ -15,7 +15,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow import SmksObject, SmksMap, SmksConnection
 
 from smks_studio.flow.common.file.file import FolderMixin
 from smks_studio.flow.common.user import UserType
@@ -206,7 +206,7 @@ class BatchItem(SmksObject):
 
     batch = flow.Parent(2)
 
-    flow_object = flow.Connection(SmksObject)
+    flow_object = SmksConnection(SmksObject)
     status = flow.Param(BatchStatus.default(), BatchStatus)
     progress = flow.Param(0).ui(editor="percent", editable=False)
     message = flow.Param('').ui(editor="textarea")

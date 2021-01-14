@@ -262,7 +262,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
             self.file._basename.set(self.basename.get())
 
     def get_context_node(self):
-        return None
+        return self
 
     def _injection_provider(self, slot_name, default_type):
         return None
