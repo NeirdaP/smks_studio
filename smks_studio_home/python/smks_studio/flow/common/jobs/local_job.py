@@ -356,7 +356,7 @@ class LocalJob(SmksObject):
             type=type,
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="The job %s from %s ended with status %s<br/><br/>Message: %s" % (
-                self.name(), self._parent.oid(),
+                self.name(), self._mng.parent.oid(),
                 status, message
             )
         )))
@@ -406,7 +406,7 @@ class LocalJob(SmksObject):
         else:
             self.stop()
 
-    def wait(self, timeout=-1):
+    def wait(self, timeout=-1, raise_error=False):
         import time
         time.sleep(1)
         if self._process:
@@ -421,6 +421,8 @@ class LocalJob(SmksObject):
             elapsed = elapsed + 1
             if elapsed > timeout > 0:
                 return
+        if raise_error and self.status.get() in (OrganLocalJob.ERROR_STATUS, OrganLocalJob.CANCELLED_STATUS):
+            raise RuntimeError("Job ends with error: %s" % self.message.get())
 
     def summary(self):
         status = self.status.get()
@@ -763,8 +765,10 @@ class SingleRunningJobs(Jobs):
 
         self.running_job.set(None)
 
-    def wait_current_job(self):
-        self.unlock()
+    def wait_current_job(self, raise_error=False):
+        current_job = self.running_job.get()
+        if current_job:
+            current_job.wait(raise_error=raise_error)
 
     def lock(self, job):
         if job != self.running_job.get():
