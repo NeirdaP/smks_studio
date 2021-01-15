@@ -66,6 +66,7 @@ class MayaWork(Work):
             # for versioned files
             # Check input types :
             print(input, input.name(), input.get_direct_read_path())
+            self.file.dependencies.list.add_item(input.get_direct_read_path(), input)
             if isinstance(input, SceneDescriptionJson):
                 input.read_and_apply(MayaSceneDescription, sd_version=version)
             elif isinstance(input, TexturesFolderProduct):

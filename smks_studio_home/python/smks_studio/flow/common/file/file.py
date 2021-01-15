@@ -365,6 +365,13 @@ class StaticDependencyBrowser(flow.Map):
                 return self.get_mapped(key)
         return None
 
+    def add_item(self, path, flow_object=None):
+        entry_name = 'C%04i' % (len(self.mapped_names()) + 1)
+        self._files.set_key(entry_name, path)
+        entry = self.add(entry_name)
+        entry.configure_from_path(path)
+        entry.corresponding_object.set(flow_object)
+
     def summary(self):
         summary = str(self._display_mode)
         if self._filter.get():
