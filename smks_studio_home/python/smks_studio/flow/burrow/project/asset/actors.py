@@ -167,16 +167,32 @@ class BlenderActorRenderProxy(BlenderActor):
 
 class MayaActor(MayaProduct):
 
-    def pre_make_product(self):
-        from .setup import SetupTask
-        from smks_studio.flow.burrow.project.asset.setup import SetupProduct, MayaProduct
-
+    def get_setup_input(self):
+        from .setup import SetupTask, SetupProduct, MayaProduct
         setup_task = self._asset.get_task_of_type(SetupTask)
         if setup_task:
             product = setup_task.get_product_of_type(SetupProduct) or setup_task.get_product_of_type(MayaProduct)
+            if product and os.path.exists(product.get_direct_read_path()):
+                return self._task.inputs.add_input_from_product(product)
+        return None
+
+    def get_lookdev_input(self):
+        from .lookdev import LookdevTask, BlenderModellingFBX
+        lookdev_task = self._asset.get_task_of_type(LookdevTask)
+        if lookdev_task:
+            product = lookdev_task.get_product_of_type(BlenderModellingFBX)
             if product:
-                input = self._task.inputs.add_input_from_product(product)
-                self.main_source.set(input)
+                return self._task.inputs.add_input_from_product(product)
+        return None
+
+    def pre_make_product(self):
+        setup_input = self.get_setup_input()
+        if setup_input:
+            self.main_source.set(setup_input)
+            return
+        lookdev_input = self.get_lookdev_input()
+        if lookdev_input:
+            self.main_source.set(lookdev_input)
 
     def configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -213,19 +229,26 @@ class MayaLayoutActor(MayaActor):
 
     def configure_scene(self, job, worker):
         import maya.cmds as cmds
+        from smks_core.rigging.actor import actorize
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name, get_shapes_to_export
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import unlockChildrenOf, unlock_assets_from_list
-        
+        from smks_core.rigging.name import RABBIDS_NAMING_CONVENTION
+
         super(MayaLayoutActor, self).configure_scene(job, worker)
 
-        meshes = utils.list_set_content(get_bksn_name(self._asset.name()))
+        meshes = utils.list_set_content(get_bksn_name(self._asset.name())) or cmds.ls(geometry=True, l=True)
         meshes = [mesh for mesh in meshes if 'c_rigadd' not in mesh.lower()]
         unlock_assets_from_list(meshes)
         unlockChildrenOf("ALL", ["msh_specu"])
 
-        world_ctrl = cmds.ls("Offset_*", l=True) + cmds.ls("WORLD", l=True) + \
-                     cmds.ls("*WALK", l=True) + cmds.ls("*FLY", l=True)
+        if len(cmds.ls("WORLD", l=True)) > 1:
+            raise RuntimeError("Many 'WORLD' detected !")
+
+        world_ctrl = []
+        for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
+            world_ctrl += cmds.ls(ctrl, l=True)
+
         to_keep = set()
 
         parents = utils.get_shapes_transforms(meshes)
@@ -233,12 +256,15 @@ class MayaLayoutActor(MayaActor):
             for ctrl in world_ctrl:
                 if not cmds.objExists(ctrl):
                     continue
-                cmds.showHidden(ctrl)
+                try:
+                    cmds.setAttr("%s.visibility" % ctrl, 1)
+                except:
+                    pass
                 to_delete = [child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
                              if child not in world_ctrl and child not in parents]
                 cmds.delete(to_delete)
             if parents:
-                parent = cmds.ls("c_FLY", l=True) or cmds.ls("c_WALK", l=True) or world_ctrl[-1]
+                parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
                 for mesh_parent in parents:
                     try:
                         to_keep.add(cmds.parent(mesh_parent, parent))
@@ -249,9 +275,12 @@ class MayaLayoutActor(MayaActor):
             to_keep.update(world_ctrl)
         else:
             if parents:
-                to_keep.update(list(parents))
+                ctrls = actorize(list(parents), add_anim_grp=False, add_root_grp=True,
+                                 add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             else:
-                to_keep.update(meshes)
+                ctrls = actorize(meshes, add_anim_grp=False, add_root_grp=True,
+                                 add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
+            to_keep.update(get_shapes_to_export(ctrls, worker.message))
         to_keep.update(cmds.ls("*c_rigAdd", l=True))
 
         for o in list(to_keep):
@@ -291,7 +320,10 @@ class MayaGPUActor(MayaActor):
 
     def build(self, job, worker):
         import maya.cmds as cmds
+        from smks_core.rigging.name import RABBIDS_NAMING_CONVENTION
+
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_core.rigging.actor import actorize
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_core.utils.maya.bounding_boxes import get_node_dimensions
@@ -301,20 +333,51 @@ class MayaGPUActor(MayaActor):
         source_path = main_source.get_direct_read_path()
         export_path = self.file.path()
 
-        utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
+        setup_input = self.get_setup_input()
+
+        if setup_input and os.path.exists(setup_input.get_direct_read_path()):
+            utils.open_scene(setup_input.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        else:
+            utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
         alembic_nodes = utils.import_file(source_path)
         dimension = None
         if alembic_nodes:
-            parent_node = cmds.ls(alembic_nodes, shapes=True, long=True)[0][1:].split('|')[0]
-            dimension = get_node_dimensions(parent_node) if alembic_nodes else None
+            for shape in cmds.ls(alembic_nodes, shapes=True, long=True):
+                parent_node = shape[0][1:].split('|')[0]
+                try:
+                    dimension = get_node_dimensions(parent_node)
+                except Exception:
+                    pass
 
         node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
         cmds.setAttr("%s.overrideEnabled" % node, True)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
-        rigging_anim.make_controller("WORLD", node, dimensions=dimension)
-        cmds.delete(alembic_nodes)
+        world_ctrl = []
+        for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
+            world_ctrl += cmds.ls(ctrl, l=True)
+
+        if world_ctrl:
+            for ctrl in world_ctrl:
+                try:
+                    cmds.setAttr("%s.visibility" % ctrl, 1)
+                except RuntimeError:
+                    pass
+            to_keep = set(world_ctrl)
+            to_keep.update(utils.all_parents(world_ctrl))
+            worker.message(sorted(to_keep, key=lambda x:len(x)))
+            for object in cmds.ls("*", transforms=True, l=True):
+                if not cmds.objExists(object) or object in to_keep or object.endswith('Cache'):
+                    continue
+                worker.message("Delete %s" % object)
+                cmds.delete(object)
+            parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
+            cmds.parent(node, parent)
+        else:
+            actorize([node], size=max(dimension[0], dimension[2]), add_anim_grp=False, add_root_grp=True,
+                     add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
+            cmds.delete(alembic_nodes)
 
         utils.save_scene(str(export_path), worker.message)
 
@@ -361,7 +424,8 @@ class MayaGPUCacheActor(MayaActor):
         self.file.pull_empty()
 
         worker.set_progress(0, 2, 'Opening Scene.')
-        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        maya_utils.open_scene('', self.get_maya_settings(), worker.message)
+        maya_utils.import_file(source.get_direct_read_path())
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
 
@@ -370,7 +434,7 @@ class MayaGPUCacheActor(MayaActor):
                                          self.file.working_path())
 
         bake.export_gpu_cache(self.file.working_path(),
-                              objects=[bake.get_bksn_name(asset_name)],
+                              objects=utils.list_set_content(bake.get_bksn_name(asset_name)),
                               start=1, end=1, messager=worker.message)
 
         worker.set_progress(2, 2, 'Publishing Bake.')

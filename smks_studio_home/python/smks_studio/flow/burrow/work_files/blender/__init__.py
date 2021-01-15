@@ -109,7 +109,7 @@ class BlenderWork(Work):
         if frame_rate:
             scene.render.fps = int(frame_rate)
         else:
-            scene.render.fps = settings.get("frame_rate", 24)
+            scene.render.fps = settings.get("frame_rate", 25)
 
         width = os.getenv("SMKS_BLENDER_RENDER_WIDTH")
         if width:
@@ -211,8 +211,7 @@ class BlenderWork(Work):
                     return
             blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend':
-            if not is_update or os.path.abspath(input_path) not in blender_utils.libraries_path():
-                blender_utils.reference_external_scene(input_path, library_override=True)
+            blender_utils.reference_external_scene(input_path, library_override=True)
             blender_utils.load_external_scene_markers(input_path)
         elif ext == '.json' and not isinstance(input, ProductRefInput):
             try:

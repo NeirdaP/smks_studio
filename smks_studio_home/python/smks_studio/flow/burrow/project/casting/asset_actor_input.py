@@ -22,6 +22,8 @@ class ActorProductChoice(flow.values.ChoiceValue):
         return super(ActorProductChoice, self).get()
 
     def compute_choices(self):
+        from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+        from ..asset import SetTask
         from ..asset.actors import ActorizationTask
         asset = self._input.asset.get()
         task = asset.get_task_of_type(ActorizationTask)
@@ -33,8 +35,13 @@ class ActorProductChoice(flow.values.ChoiceValue):
         if choices:
             value = super(ActorProductChoice, self).get()
             if not value or value not in self._choices:
-                self.set_default_value(choices[0][0])
-                self.set(choices[0][0])
+                default_choice = choices[0][0]
+                if isinstance(asset, SetTask):
+                    default_choice = task.get_product_of_type(SceneDescriptionJson)
+                    if default_choice:
+                        default_choice = default_choice.type_name()
+                self.set_default_value(default_choice)
+                self.set(default_choice)
         return self._choices
 
     def choices(self):

@@ -160,6 +160,7 @@ class Shot(TasksGroupTask):
     
     def update_from_prod_tracker(self):
         super(Shot, self).update_from_prod_tracker()
+        self.status.set(self.get_task("Shot_Status").status.get())
         self.update_casting_from_prod_tracker()
 
     def update_casting_from_prod_tracker(self):
@@ -182,14 +183,23 @@ class Shot(TasksGroupTask):
         logger = logging.getLogger("kabaret.smks_studio.burrow")
 
         if casting:
-            self.casting.clear()
+            current_casting = dict()
+            for item in self.casting.mapped_items():
+                asset_name = item.asset.get().name()
+                if asset_name not in current_casting:
+                    current_casting[asset_name] = 0
+                current_casting[asset_name] += 1
+
             for asset_name, asset_id in casting:
-                try:
-                    asset = self.root().project().assets.get_mapped(asset_name)
-                except flow.MappedNameError:
-                    logger.warning("Cannot find asset %s" % asset_name)
+                if not current_casting.get(asset_name):
+                    try:
+                        asset = self.root().project().assets.get_mapped(asset_name)
+                    except flow.MappedNameError:
+                        logger.warning("Cannot find asset %s" % asset_name)
+                    else:
+                        self.casting.add_asset(asset)
                 else:
-                    self.casting.add_asset(asset)
+                    current_casting[asset_name] -= 1
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
