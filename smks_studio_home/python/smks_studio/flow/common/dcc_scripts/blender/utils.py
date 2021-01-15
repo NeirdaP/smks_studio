@@ -243,6 +243,7 @@ def link_external_scene(blender_path, collection_pattern='*', destination_scene=
 def reference_external_scene(blender_path, library_override=False,
                              collection_pattern='*', id=None, destination_scene=None, messager=None):
     import fnmatch
+    import re
     if not messager:
         messager = print_message
 
@@ -268,20 +269,27 @@ def reference_external_scene(blender_path, library_override=False,
         if not id:
             id = col.name
 
-        for object in destination_scene.objects:
-            if object.instance_type != "COLLECTION":
-                continue
-            try:
-                if object["reference_id"] == id:
-                    instance = object
-            except KeyError:
-                pass
+        try:
+            int_id = int(re.match(r"\d+").groups())
+        except Exception as e:
+            print("Cannot find id number: %s" % int_id)
+            int_id = 1
+        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
+        print("Search for %s" % collection_name)
+        try:
+            instance = bpy.data.objects[collection_name]
+        except KeyError:
+            pass
 
         if not instance:
-            try:
-                instance = bpy.data.objects[col.name]
-            except KeyError:
-                pass
+            for object in bpy.data.objects:
+                if object.instance_type != "COLLECTION":
+                    continue
+                try:
+                    if object["reference_id"] == id:
+                        instance = object
+                except KeyError:
+                    pass
 
         if not instance or instance.instance_type != "COLLECTION":
             instance = bpy.data.objects.new(col.name, None)

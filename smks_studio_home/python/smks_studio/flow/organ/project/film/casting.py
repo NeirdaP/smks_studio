@@ -578,7 +578,19 @@ class BaseCasting(SmksMap):
         if not item.enabled.get():
             style['foreground-color'] = (80, 80, 80)
             style['Bank_foreground-color'] = (80, 80, 80)
-    
+
+    def find(self, asset_name, cast_id=None):
+        if cast_id:
+            try:
+                namespace = self.make_namespace(asset_name, cast_id)
+                return self.get_mapped(namespace)
+            except:
+                return None
+        for name in self.mapped_names():
+            if asset_name in name:
+                return self.get_mapped(name)
+        return None
+
     def add(self, asset_name, cast_id=None):
         if cast_id is None:
             cast_id = self.get_next_id(asset_name)
