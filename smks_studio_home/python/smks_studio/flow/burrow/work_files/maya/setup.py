@@ -35,6 +35,8 @@ class MayaSetupWork(MayaWork):
             geo = geo[0]
 
         for mesh in meshes:
+            if not cmds.objExists(mesh):
+                continue
             if not cmds.listRelatives(mesh, p=True):
                 cmds.parent(mesh, geo)
 

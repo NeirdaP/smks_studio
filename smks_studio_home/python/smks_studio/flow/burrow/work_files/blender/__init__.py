@@ -109,7 +109,7 @@ class BlenderWork(Work):
         if frame_rate:
             scene.render.fps = int(frame_rate)
         else:
-            scene.render.fps = settings.get("frame_rate", 24)
+            scene.render.fps = settings.get("frame_rate", 25)
 
         width = os.getenv("SMKS_BLENDER_RENDER_WIDTH")
         if width:
