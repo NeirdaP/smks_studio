@@ -1135,7 +1135,7 @@ def get_alembic_start_frame(alembic_node):
 def edit_alembic_node_offset(alembic_node, offset_value):
     cmds.setAttr('{0}.offset'.format(alembic_node), int(offset_value))
 
-def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, messager, audio_track=''):
+def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, sequence_in, sequence_out):
     ns = shot_cam.split(':')[0]
     cmds.shot(
         ns,
@@ -1143,9 +1143,9 @@ def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, messager, aud
         currentCamera=shot_cam,
         startTime = shot_in,
         endTime = shot_out,
-        sequenceStartTime = shot_in,
-        sequenceEndTime = shot_out,
-        audio = audio_track
+        sequenceStartTime = sequence_in,
+        sequenceEndTime = sequence_out,
+        audio = ''
         )
 
 def add_sound(sound_path, sound_name, shot_in):
