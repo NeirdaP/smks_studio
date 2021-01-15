@@ -93,6 +93,7 @@ class BatchJob(OrganLocalJob):
                 item.status.set("ERR")
                 item.message.set(traceback.format_exc())
                 errors.append((item, e))
+                worker.message("ERR: %s" % e)
                 continue
             else:
                 item.status.set("DONE")

@@ -191,16 +191,19 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
     messager('Generating Cache %r' % (alembic_path,))
     messager('In range %i -> %i (step %.2f)' % (start, end, step))
 
+    if not objects:
+        objects = []
+
     if set_names:
         bksn_shapes = set()
         for pattern in set_names:
             messager("Search shapes for set pattern %r" % pattern)
             bksn_shapes.update(utils.list_set_content(pattern))
-        objects += list(bksn_shapes)
+        objects = list(bksn_shapes)
 
     if not objects:
         messager("Export All")
-        objects = cmds.listRelatives(cmds.ls("*", geometry=True), p=True, fullPath=True)
+        objects = cmds.listRelatives(cmds.ls("*", geometry=True), p=True, fullPath=True) or []
     messager("Export %s objects" % len(objects))
     try:
         os.makedirs(os.path.dirname(alembic_path))

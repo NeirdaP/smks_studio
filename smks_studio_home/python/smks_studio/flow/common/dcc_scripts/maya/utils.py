@@ -395,6 +395,7 @@ def get_shapes_transforms(shapes):
                 if cmds.objectType(parent, isType='transform'):
                     parents.add(parent)
                     break
+                parent = cmds.listRelatives(parent, parent=True, fullPath=True)
         else:
             parents.add(shape)
     parents = sorted(list(parents), key=lambda x: len(x))
@@ -402,7 +403,7 @@ def get_shapes_transforms(shapes):
     for parent in parents:
         ok = True
         for existing in result:
-            if existing in parent:
+            if existing + '|' in parent:
                 ok = False
                 break
         if ok:
@@ -437,7 +438,7 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
                 if parent:
                     parents.add(parent[0])
                 to_delete.add(object)
-        if not to_delete and to_delete != deleted:
+        if not to_delete or to_delete == deleted:
             break
         for object in to_delete:
             try:
@@ -1159,3 +1160,13 @@ def add_sound(sound_path, sound_name, shot_in):
 def lock_selected_asset_transforms(asset):
     for attr in TRANSFORM_ATTRS:
         cmds.setAttr('{0}.{1}'.format(asset, attr), lock=True)
+
+
+def all_parents(objects):
+    parents = set()
+    for ctrl in cmds.ls(objects, l=True):
+        parent = ''
+        for part in ctrl.split('|')[1:][:-1]:
+            parent += '|' + part
+            parents.add(parent)
+    return parents
