@@ -38,17 +38,39 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
         return self._asset.get_task_of_type(CameraTask)
 
 
+class UpdateInputsAction(flow.Action):
+
+    _work = flow.Parent(2)
+
+    CANCEL, OK = 'Cancel', 'Update'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._work.update()
+
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
+    update_inputs = flow.Child(UpdateInputsAction)
 
 
 class MayaAnimWork(MayaWork):
 
     _shot = flow.Parent(4)
     _maya_context = flow.Child(BaseMayaContextTools)
+
+    def pre_build_work(self):
+        pass
 
     def get_context_node(self):
         return self._maya_context
