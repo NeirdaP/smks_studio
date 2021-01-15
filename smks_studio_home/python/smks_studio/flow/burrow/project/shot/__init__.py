@@ -160,6 +160,7 @@ class Shot(TasksGroupTask):
     
     def update_from_prod_tracker(self):
         super(Shot, self).update_from_prod_tracker()
+        self.status.set(self.get_task("Shot_Status").status.get())
         self.update_casting_from_prod_tracker()
 
     def update_casting_from_prod_tracker(self):
@@ -183,7 +184,7 @@ class Shot(TasksGroupTask):
 
         if casting:
             current_casting = dict()
-            for item in self.casting.items():
+            for item in self.casting.mapped_items():
                 asset_name = item.asset.get().name()
                 if asset_name not in current_casting:
                     current_casting[asset_name] = 0
