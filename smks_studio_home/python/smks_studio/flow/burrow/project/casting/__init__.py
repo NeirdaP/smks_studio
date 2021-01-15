@@ -392,7 +392,24 @@ class Casting(SmksMap):
             max_index = max(max_index, index)
         return max_index + 1
 
-    def add(self, asset_name, cast_id=None):
+    def find(self, asset_name, cast_id=None):
+        if cast_id:
+            try:
+                namespace = self.make_namespace(asset_name, cast_id)
+                return self.get_mapped(namespace)
+            except:
+                return None
+        for name in self.mapped_names():
+            if asset_name in name:
+                return self.get_mapped(name)
+        return None
+
+    def add(self, asset, cast_id=None):
+        if isinstance(asset, flow.Object):
+            asset_name = asset.name()
+        else:
+            asset_name = asset
+            asset = None
         if cast_id is None:
             cast_id = self.get_next_id(asset_name)
         namespace = self.make_namespace(asset_name, cast_id)
@@ -400,7 +417,7 @@ class Casting(SmksMap):
 
         casting_item.cast_id.set(cast_id)
         casting_item.namespace.set(namespace)
-
+        casting_item.asset.set(asset)
         return casting_item
 
     def multi_add(self, asset_name, count):

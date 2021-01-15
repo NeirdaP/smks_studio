@@ -9,7 +9,7 @@ from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
-
+from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 
 class BuildMayaWorkJob(MayaLocalJob):
 
@@ -23,6 +23,13 @@ class BuildMayaWorkJob(MayaLocalJob):
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
         self._work.build(self, worker)
+
+
+class FakeMayaWorker(FakeWorker):
+
+    def warning(self, message):
+        from qtpy import QtWidgets
+        QtWidgets.QMessageBox.warning(None, "Update Warning", message)
 
 
 class MayaWork(Work):
@@ -80,6 +87,21 @@ class MayaWork(Work):
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
+
+    def update(self, **kwargs):
+        try:
+            import maya.cmds
+        except ImportError:
+            super(MayaWork, self).update(**kwargs)
+        else:
+            source = self.main_source.get()
+            source_path = ''
+            if source:
+                source_path = source.get_direct_read_path()
+
+            worker = FakeMayaWorker()
+            for i, input in enumerate(self._task.inputs.mapped_items()):
+                self._ingest_input(worker, source_path, input, True)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

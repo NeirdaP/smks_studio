@@ -278,6 +278,38 @@ class UpdateInputsAction(flow.Action):
         self._work.update()
 
 
+class SynchronizeCasting(flow.Action):
+    _work = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        main_asset = self._work._asset
+        collection = utils.find_collection("*%s*:MODEL*" % main_asset.name())
+        for object in collection.all_objects:
+            if object.instance_collection:
+                id = object.name.rsplit('.', 1)[-1]
+                try:
+                    id = int(id)
+                except (TypeError, ValueError):
+                    id = 1
+                sub_asset = object.name.split('_', 1)[-1].split(':')[0]
+                if not main_asset.casting.find(sub_asset, id):
+                    try:
+                        sub_asset = self.root().project().assets.get_mapped(sub_asset)
+                    except Exception as e:
+                        print(e)
+                    else:
+                        casted = main_asset.casting.add(sub_asset, id)
+                        object["reference_id"] = casted.namespace.get()
+
+        self._work._task.inputs.update_from_casting.run('')
+        self._work.update()
+
+
 class OpenSubstanceAction(flow.Action):
     _work = flow.Parent(2)
     _task = flow.Parent(4)
@@ -326,6 +358,7 @@ class LookdevContext(BlenderContext):
     _work = flow.Parent()
 
     update_inputs = flow.Child(UpdateInputsAction)
+    synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
     muster = flow.Child(LookdevContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)

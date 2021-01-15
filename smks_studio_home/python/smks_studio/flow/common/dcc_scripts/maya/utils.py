@@ -395,6 +395,7 @@ def get_shapes_transforms(shapes):
                 if cmds.objectType(parent, isType='transform'):
                     parents.add(parent)
                     break
+                parent = cmds.listRelatives(parent, parent=True, fullPath=True)
         else:
             parents.add(shape)
     parents = sorted(list(parents), key=lambda x: len(x))
@@ -402,7 +403,7 @@ def get_shapes_transforms(shapes):
     for parent in parents:
         ok = True
         for existing in result:
-            if existing in parent:
+            if existing + '|' in parent:
                 ok = False
                 break
         if ok:
@@ -437,7 +438,7 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
                 if parent:
                     parents.add(parent[0])
                 to_delete.add(object)
-        if not to_delete and to_delete != deleted:
+        if not to_delete or to_delete == deleted:
             break
         for object in to_delete:
             try:
@@ -708,7 +709,7 @@ def change_reference(ref_node, scene_path, messager=None):
     messager('Change reference of %s:%s' % (ref_node, scene_path))
 
     if not ref_node.endswith("RN"):
-        ref_node = cmds.ls(ref_node + "RN")
+        ref_node = cmds.ls(ref_node + "RN")[0]
         if not ref_node:
             messager("Cannot find reference %s" % ref_node)
             return
@@ -724,9 +725,9 @@ def change_reference(ref_node, scene_path, messager=None):
         file_type = "mayaBinary"
 
     new_nodes = cmds.file(
-        scene_path,
+        str(scene_path),
         type=file_type,
-        loadReference=ref_node,
+        loadReference=str(ref_node),
         returnNewNodes=True,
     )
     return new_nodes
@@ -1134,21 +1135,38 @@ def get_alembic_start_frame(alembic_node):
 def edit_alembic_node_offset(alembic_node, offset_value):
     cmds.setAttr('{0}.offset'.format(alembic_node), int(offset_value))
 
-def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, audio_track=''):
+def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, sequence_in, sequence_out):
     ns = shot_cam.split(':')[0]
     cmds.shot(
         ns,
         shotName=ns,
         currentCamera=shot_cam,
-        startTime = 1001,
+        startTime = shot_in,
         endTime = shot_out,
         sequenceStartTime = shot_in,
         sequenceEndTime = shot_out,
-        audio = audio_track
+        audio = ''
         )
 
 def add_sound(sound_path, sound_name, shot_in):
     import maya.mel
+    if cmds.ls(sound_name):
+        cmds.delete(sound_name)
+
     cmds.sound(name=sound_name, offset=shot_in, file=sound_path)
     gPlayBackSlider = maya.mel.eval('$tmpVar=$gPlayBackSlider')
     cmds.timeControl(gPlayBackSlider, edit=True, sound=sound_name)
+
+def lock_selected_asset_transforms(asset):
+    for attr in TRANSFORM_ATTRS:
+        cmds.setAttr('{0}.{1}'.format(asset, attr), lock=True)
+
+
+def all_parents(objects):
+    parents = set()
+    for ctrl in cmds.ls(objects, l=True):
+        parent = ''
+        for part in ctrl.split('|')[1:][:-1]:
+            parent += '|' + part
+            parents.add(parent)
+    return parents

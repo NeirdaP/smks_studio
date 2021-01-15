@@ -35,7 +35,6 @@ class SetupProduct(MayaProduct):
         utils.save_scene(self.file.path())
 
 
-
 class ForSetupInput(VersionableInput):
 
     source = flow.Connection(Product)
