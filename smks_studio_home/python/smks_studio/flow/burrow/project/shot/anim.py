@@ -60,8 +60,8 @@ class MayaAnimWork(MayaWork):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.supa_nexus.dpa.file.product import Product
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        import maya.cmds as cmds
 
         input_path = input.get_direct_read_path()
 
@@ -88,7 +88,7 @@ class MayaAnimWork(MayaWork):
                     for key, value in os.environ.items():
                         if key.endswith("_PATH") and os.path.isdir(value):
                             input_path = input_path.replace(value.replace('\\', '/')+'/', "$%s/" % key)
-                    if is_update:
+                    if is_update and cmds.objExists(namespace+'RN'):
                         maya_utils.change_reference(namespace, input_path, messager=worker.message)
                     else:
                         try:
@@ -103,6 +103,9 @@ class MayaAnimWork(MayaWork):
     def post_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from maya import cmds
+
+        is_update = job.update.get()
 
         messager = worker.message
 
@@ -120,20 +123,24 @@ class MayaAnimWork(MayaWork):
                     rigging_anim.shift_keys(start_frame_to_keep, end_frame_to_keep, shift, messager)
                 except RuntimeError as e:
                     messager("ERROR: %r" % e)
+
         maya_utils.set_range(first, last, messager)
 
         ##
-        shotIn = 1001
+        if is_update:
+            for cam in cmds.ls(cameras=True):
+                if cam.endswith('CM_Main'):
+                    cmds.delete(cam)
+
         if self._shot.name().startswith('ACT'):
             shot_list = self._shot.get_sequence_shots()
+            shotIn = first
             for shot in shot_list:
                 if '_Sh' not in shot.name():
                     continue
 
                 nb_frames = shot.montage.nb_frames.get()
                 shotOut = shotIn + nb_frames
-
-                messager('SHOT : {0}, IN : {1}, OUT : {2}'.format(shot.name(), shotIn, shotOut))
 
                 shot_camera_task = shot.get_task('Camera')
 
@@ -145,9 +152,9 @@ class MayaAnimWork(MayaWork):
                         if f.endswith('.wav'):
                             sounds_list.append('/'.join([root, f]))
 
-                for inp in shot_camera_task.inputs.mapped_items():
-                    input_path = inp.get_direct_read_path()
-                    if not input_path.endswith('.abc'):
+                for out in shot_camera_task.outputs.mapped_items():
+                    input_path = out.get_direct_read_path()
+                    if not input_path.endswith('.ma'):
                         continue
 
                     path_done = []
@@ -159,24 +166,25 @@ class MayaAnimWork(MayaWork):
                     # ns = input_path.split('/')[-1].split('.')[0]
                     ns = 'CM_{0}'.format(shot.name())
                     camera_node_list = maya_utils.import_file(
-                        input_path, namespace=ns, preserve_references=False, messager=worker.message)
+                        input_path, namespace=shot.name(), preserve_references=False, messager=worker.message)
 
                     for cam in camera_node_list:
+                        """
                         if cam.endswith('_AlembicNode'):
                             start_frame = maya_utils.get_alembic_start_frame(cam)
                             offset_value = shotIn - int(start_frame)
                             maya_utils.edit_alembic_node_offset(cam, offset_value)
-
+                        """
                         if not cam.endswith('CM_Main'):
                             continue
 
-                        maya_utils.organize_sequencer(shot.name(), cam, shotIn, shotOut)
+                        maya_utils.organize_sequencer(shot.name(), cam.replace('|', ''), shotIn, shotOut, messager)
 
                         for sound in sounds_list:
                             if '.backup' in sound:
                                 continue
                             ## TEMP
-                            if '_16b' not in sound:
+                            if '_16b' in sound:
                                 continue
                             try:
                                 sound = sound.replace('\\', '/')
@@ -185,18 +193,22 @@ class MayaAnimWork(MayaWork):
                             except:
                                 continue
 
-
-
-                    shotIn = shotOut + 1
+                        shotIn = shotOut + 1
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
             if isinstance(folder, dict):
                 for key in folder:
                     for item in folder[key]:
-                        maya_utils.make_transforms('|'.join((key, item)))
+                        if is_update:
+                            if cmds.ls(item):
+                                continue
+                            maya_utils.make_transforms('|'.join((key, item)))
             else:
-                maya_utils.make_transforms(folder)
+                if is_update:
+                    if cmds.ls(folder):
+                        continue
+                    maya_utils.make_transforms(folder)
 
     def update_is_available(self):
         return True
@@ -206,6 +218,13 @@ class UbiCamWork(MayaAnimWork):
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
+        if isinstance(input, AssetActorInput):
+            return
+        elif isinstance(input, ProductRefInput):
+            return
 
         input_path = input.get_direct_read_path()
 
@@ -217,7 +236,9 @@ class UbiCamWork(MayaAnimWork):
                 worker.message(str(e))
 
     def post_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         import maya.cmds as cmds
+        """        
         for input in self._task.inputs.mapped_items():
             input_path = input.get_direct_read_path()
 
@@ -232,6 +253,36 @@ class UbiCamWork(MayaAnimWork):
                         worker.message("Replace path %s to %s" % (path, input_path))
                         cmds.setAttr("%s.abc_File" % node, input_path, type="string")
         super(UbiCamWork, self).post_configure_scene(job, worker)
+        """
+        maya_utils.reap_references()
+
+        cam_list = cmds.ls(type='camera')
+        for cam in cam_list:
+            if 'CM_Main' not in cam:
+                continue
+
+            # near / far clip x10
+            for attr in ['nearClipPlane', 'farClipPlane']:
+                value = cmds.getAttr('{0}.{1}'.format(cam, attr))
+                value = value *10
+                cmds.setAttr('{0}.{1}'.format(cam, attr), value)
+
+            # get cam transform
+            cam = cmds.listRelatives(cam, parent=True)[0]
+
+            # force scale to 1
+            for attr in ['scaleX', 'scaleY', 'scaleZ']:
+                cmds.setAttr('{0}.{1}'.format(cam, attr), 1)
+
+            # lock transforms
+            maya_utils.lock_selected_asset_transforms(cam)
+
+            # remove namespace
+            cmds.rename(cam, ':{0}'.format(cam.split(':')[-1]))
+
+
+
+
 
 
 class MayaAnimBaked(MayaAlembicBaked):

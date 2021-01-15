@@ -1135,13 +1135,13 @@ def get_alembic_start_frame(alembic_node):
 def edit_alembic_node_offset(alembic_node, offset_value):
     cmds.setAttr('{0}.offset'.format(alembic_node), int(offset_value))
 
-def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, audio_track=''):
+def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, messager, audio_track=''):
     ns = shot_cam.split(':')[0]
     cmds.shot(
         ns,
         shotName=ns,
         currentCamera=shot_cam,
-        startTime = 1001,
+        startTime = shot_in,
         endTime = shot_out,
         sequenceStartTime = shot_in,
         sequenceEndTime = shot_out,
@@ -1150,9 +1150,16 @@ def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, audio_track='
 
 def add_sound(sound_path, sound_name, shot_in):
     import maya.mel
+    if cmds.ls(sound_name):
+        cmds.delete(sound_name)
+
     cmds.sound(name=sound_name, offset=shot_in, file=sound_path)
     gPlayBackSlider = maya.mel.eval('$tmpVar=$gPlayBackSlider')
     cmds.timeControl(gPlayBackSlider, edit=True, sound=sound_name)
+
+def lock_selected_asset_transforms(asset):
+    for attr in TRANSFORM_ATTRS:
+        cmds.setAttr('{0}.{1}'.format(asset, attr), lock=True)
 
 
 def all_parents(objects):
