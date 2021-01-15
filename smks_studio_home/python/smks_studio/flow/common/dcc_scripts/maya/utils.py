@@ -709,7 +709,7 @@ def change_reference(ref_node, scene_path, messager=None):
     messager('Change reference of %s:%s' % (ref_node, scene_path))
 
     if not ref_node.endswith("RN"):
-        ref_node = cmds.ls(ref_node + "RN")
+        ref_node = cmds.ls(ref_node + "RN")[0]
         if not ref_node:
             messager("Cannot find reference %s" % ref_node)
             return
@@ -725,9 +725,9 @@ def change_reference(ref_node, scene_path, messager=None):
         file_type = "mayaBinary"
 
     new_nodes = cmds.file(
-        scene_path,
+        str(scene_path),
         type=file_type,
-        loadReference=ref_node,
+        loadReference=str(ref_node),
         returnNewNodes=True,
     )
     return new_nodes

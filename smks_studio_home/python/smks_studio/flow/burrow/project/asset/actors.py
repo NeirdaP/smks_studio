@@ -247,7 +247,7 @@ class MayaLayoutActor(MayaActor):
 
         world_ctrl = []
         for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
-            world_ctrl += cmds.ls(ctrl, l=True, v=True)
+            world_ctrl += cmds.ls(ctrl, l=True)
 
         to_keep = set()
 
@@ -256,7 +256,10 @@ class MayaLayoutActor(MayaActor):
             for ctrl in world_ctrl:
                 if not cmds.objExists(ctrl):
                     continue
-                cmds.showHidden(ctrl)
+                try:
+                    cmds.setAttr("%s.visibility" % ctrl, 1)
+                except:
+                    pass
                 to_delete = [child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
                              if child not in world_ctrl and child not in parents]
                 cmds.delete(to_delete)
@@ -353,9 +356,14 @@ class MayaGPUActor(MayaActor):
 
         world_ctrl = []
         for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
-            world_ctrl += cmds.ls(ctrl, l=True, v=True)
+            world_ctrl += cmds.ls(ctrl, l=True)
 
         if world_ctrl:
+            for ctrl in world_ctrl:
+                try:
+                    cmds.setAttr("%s.visibility" % ctrl, 1)
+                except RuntimeError:
+                    pass
             to_keep = set(world_ctrl)
             to_keep.update(utils.all_parents(world_ctrl))
             worker.message(sorted(to_keep, key=lambda x:len(x)))
