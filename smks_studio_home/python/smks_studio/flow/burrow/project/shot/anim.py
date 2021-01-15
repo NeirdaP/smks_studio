@@ -134,13 +134,15 @@ class MayaAnimWork(MayaWork):
 
         if self._shot.name().startswith('ACT'):
             shot_list = self._shot.get_sequence_shots()
-            shotIn = first
+            shot_in = first
+            sequence_in = first
+
             for shot in shot_list:
                 if '_Sh' not in shot.name():
                     continue
-
                 nb_frames = shot.montage.nb_frames.get()
-                shotOut = shotIn + nb_frames
+                sequence_out = sequence_in + nb_frames -1
+                shot_out = shot_in + nb_frames -1
 
                 shot_camera_task = shot.get_task('Camera')
 
@@ -166,19 +168,21 @@ class MayaAnimWork(MayaWork):
                     # ns = input_path.split('/')[-1].split('.')[0]
                     ns = 'CM_{0}'.format(shot.name())
                     camera_node_list = maya_utils.import_file(
-                        input_path, namespace=shot.name(), preserve_references=False, messager=worker.message)
+                        input_path, namespace=shot.name(), messager=worker.message)
 
-                    for cam in camera_node_list:
-                        """
-                        if cam.endswith('_AlembicNode'):
-                            start_frame = maya_utils.get_alembic_start_frame(cam)
-                            offset_value = shotIn - int(start_frame)
-                            maya_utils.edit_alembic_node_offset(cam, offset_value)
-                        """
-                        if not cam.endswith('CM_Main'):
+                    for cam_node in camera_node_list:
+                        if cam_node.endswith('_AlembicNode'):
+                            # start_frame = cmds.getAttr('{0}.startFrame'.format(cam_node))
+                            offset_value = cmds.getAttr('{0}.offset'.format(cam_node))
+                            camera_offset = offset_value + shot.montage.first.get()
+                            messager('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA {0}'.format(camera_offset))
+                            cmds.setAttr('{0}.offset'.format(cam_node), camera_offset)
+
+                        if not cam_node.endswith('CM_Main'):
                             continue
 
-                        maya_utils.organize_sequencer(shot.name(), cam.replace('|', ''), shotIn, shotOut, messager)
+                        maya_utils.organize_sequencer(
+                            shot.name(), cam_node.replace('|', ''), shot_in, shot_out, sequence_in, sequence_out)
 
                         for sound in sounds_list:
                             if '.backup' in sound:
@@ -189,26 +193,25 @@ class MayaAnimWork(MayaWork):
                             try:
                                 sound = sound.replace('\\', '/')
                                 sound_name = sound.split('/')[-1].split('.wav')[0]
-                                maya_utils.add_sound(sound, sound_name, shotIn)
+                                maya_utils.add_sound(sound, sound_name, shot_in)
                             except:
                                 continue
 
-                        shotIn = shotOut + 1
+                        sequence_in = sequence_out + 1
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
             if isinstance(folder, dict):
                 for key in folder:
                     for item in folder[key]:
-                        if is_update:
-                            if cmds.ls(item):
-                                continue
-                            maya_utils.make_transforms('|'.join((key, item)))
+                        if is_update and cmds.ls(item):
+                            continue
+                        maya_utils.make_transforms('|'.join((key, item)))
+
             else:
-                if is_update:
-                    if cmds.ls(folder):
-                        continue
-                    maya_utils.make_transforms(folder)
+                if is_update and cmds.ls(folder):
+                    continue
+                maya_utils.make_transforms(folder)
 
     def update_is_available(self):
         return True
@@ -267,6 +270,14 @@ class UbiCamWork(MayaAnimWork):
                 value = value *10
                 cmds.setAttr('{0}.{1}'.format(cam, attr), value)
 
+            # change aperture
+            aperture_value = 1.78
+            try:
+                cmds.setAttr('{0}.horizontalFilmAperture'.format(cam),
+                         (cmds.getAttr('{0}.verticalFilmAperture'.format(cam)) * aperture_value))
+            except RuntimeError:
+                continue
+
             # get cam transform
             cam = cmds.listRelatives(cam, parent=True)[0]
 
@@ -279,10 +290,6 @@ class UbiCamWork(MayaAnimWork):
 
             # remove namespace
             cmds.rename(cam, ':{0}'.format(cam.split(':')[-1]))
-
-
-
-
 
 
 class MayaAnimBaked(MayaAlembicBaked):
