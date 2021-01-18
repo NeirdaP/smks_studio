@@ -1,39 +1,43 @@
+import os
 from maya import cmds
 
 
-def get_selection(returnType='assembly'):
-    selectionList = []
+def get_selection(all=False):
+    """get queried controllers and its associated meshes
 
-    selectedAssets = cmds.ls(selection=True)
+    Args:
+        all (bool, optional): to get all from scene. Defaults to False.
 
-    if not selectedAssets:
-        selectionList = cmds.ls(type='assemblyReference')
+    Returns:
+        list: a list of assets' controller transforms
+        list: a list of assets' mesh transforms
+    """
 
-    for asset in selectedAssets:
-        if cmds.objectType(asset, isType='assemblyReference'):
-            selectionList.append(asset)
-        if cmds.objectType(asset, isType='transform'):
-            child = cmds.listRelatives(asset, children=True, type='assemblyReference')
-            if not child:
-                continue
-            # INSERT_NAME_VERIFICATION
-            if len(child) == 1:
-                selectionList.append(child[0])
+    ctrl = []
+    geo = []
 
-    if returnType == 'assembly':
-        return selectionList
-
-    elif returnType == 'curve':
-        parentList = []
-        for asset in selectionList:
-            assetParent = cmds.listRelatives(asset, parent=True)
-            if len(assetParent) == 1:
-                parentList.append(assetParent[0])
-
-        return parentList
-
+    if all:
+        references = cmds.ls(rf=True)
     else:
-        raise RuntimeError('Unknown Return Type. Type can only be "assembly" or "curve"')
+        selected_obj = cmds.ls(selection=True)
+
+        references = []
+
+        for obj in selected_obj:
+            namespace = obj.split(':')[0]
+            for ref in cmds.ls(rf=True):
+                if namespace in ref and ref not in references:
+                    references.append(ref)
+
+    for ref in references:
+        ref_nodes = cmds.referenceQuery(ref, nodes=True)
+
+        geo += [cmds.listRelatives(g, parent=True, type="transform")[0] for g in
+               cmds.ls(ref_nodes, type=("mesh", "gpuCache"))]
+        ctrl += [cmds.listRelatives(c, parent=True, type="transform")[0] for c in
+                cmds.ls(ref_nodes, type="nurbsCurve")]
+
+    return geo, ctrl
 
 
 def _get_bbox_max_value(asset):
@@ -54,16 +58,30 @@ def scale_ctrl_to_bbox(selection):
         maxValue = _get_bbox_max_value(asset)
 
 
+def switch_attr(selection, attr, value=(0,1)):
+
+    for obj in selection:
+        if cmds.getAttr('%s.%s' % (obj, attr)):
+            state = value[0]
+        else:
+            state = value[1]
+
+        try:
+            cmds.setAttr('%s.%s' % (obj, attr), state)
+        except:
+            pass
 
 
-def switch_viewport_visibility(selection, shape=True, state=True):
+def switch_viewport_visibility(selection):
+    # to get only the shapes
     for asset in selection:
-        if shape is False:
-            continue
+        if cmds.objectType(asset, isType="transform"):
+            shapes_list = cmds.listRelatives(asset, shapes=True)
+        else:
+            shapes_list = [asset]
 
-        meshList = cmds.listRelatives(asset, shapes=True)
-        for mesh in meshList:
-            cmds.setAttr('{0}.visibility'.format(mesh), state)
+        # switch visibility
+        switch_attr(shapes_list, "visibility")
 
 
 def activate_override(selection):
@@ -72,23 +90,48 @@ def activate_override(selection):
             cmds.setAttr('{0}.overrideEnabled'.format(asset), True)
 
 
-def switch_selectability(selection, is_selectable=False):
-    for asset in selection:
-
-        if is_selectable:
-            cmds.setAttr('{0}.overrideDisplayType'.format(asset), 0)
-        else:
-            cmds.setAttr('{0}.overrideDisplayType'.format(asset), 2)
+def switch_selectability(selection):
+    switch_attr(selection, "overrideEnabled")
+    switch_attr(selection, "overrideDisplayType", value=(0,2))
 
 
-def switch_assembly(selection, actor=''):
-    for asset in selection:
-        cmds.assembly(asset, edit=True, activeLabel=actor)
+def get_reference(selection=True):
+
+    if not selection:
+        return cmds.ls(rf=True)
+
+    references = []
+    for asset in cmds.ls(sl=True):
+        namespace = asset.split(':')[0]
+        for ref in cmds.ls(rf=True):
+            if namespace in ref:
+                references.append(ref)
+
+    if not references:
+        raise Exception("no reference found for %s" % cmds.ls(sl=True))
+
+    return list(set(references))
+
+
+def replace_reference(ref, actor=''):
+
+    filepath = cmds.referenceQuery(ref, filename=True)
+
+    dirpath = os.path.dirname(filepath)
+    basename = os.path.basename(filepath)
+    asset_name = basename.split("-")[0]
+    new_filepath = os.path.join(dirpath, "%s-Actor%s.VALID.ma" % (asset_name, actor))
+
+    if not os.path.exists(new_filepath):
+        raise Exception("%s does not exist" % new_filepath)
+
+    cmds.file(new_filepath, lr=ref)
 
 
 def execute_in_maya():
-    selection = get_selection()
-    # cmds.select(selection, replace=True)
+    geo, ctrl = get_selection(all=1)
+    print geo
+    print ctrl
 
 
 if __name__ == '__main__':

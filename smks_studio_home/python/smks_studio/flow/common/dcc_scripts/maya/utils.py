@@ -1141,10 +1141,10 @@ def organize_sequencer(sequence_name, shot_cam, shot_in, shot_out, sequence_in, 
         ns,
         shotName=ns,
         currentCamera=shot_cam,
-        startTime = shot_in,
-        endTime = shot_out,
-        sequenceStartTime = shot_in,
-        sequenceEndTime = shot_out,
+        startTime = sequence_in,
+        endTime = sequence_out,
+        sequenceStartTime = sequence_in,
+        sequenceEndTime = sequence_out,
         audio = ''
         )
 
