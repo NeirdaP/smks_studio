@@ -190,20 +190,27 @@ class MayaAnimWork(MayaWork):
                     # ns = input_path.split('/')[-1].split('.')[0]
                     ns = 'CM_{0}'.format(shot.name())
                     cmds.namespace(set=':')
-                    messager('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA {0}'.format(ns))
+
                     camera_node_list = maya_utils.import_file(
-                        input_path, messager=worker.message)
+                        input_path, namespace=ns, messager=worker.message)
 
                     for cam_node in camera_node_list:
-                        '''
-                        if ':' in cam_node:
-                            cam_node = cmds.rename(cam_node, ':{0}'.format(cam_node))
-                            if not cmds.namespace(exists=':{0}'.format(ns)):
-                                cmds.namespace(addNamespace=ns)
-                            else:
-                                cmds.namesapce(set=ns)
-                            cam_node = cmds.rename(cam_node, '{0}:CM_Main'.format(ns))
-                        '''
+                        """                        
+                        if cmds.objectType(cam_node, isType='transform'):
+                        suffix = ''
+                        if '_AlembicNode' in cam_node:
+                            suffix = '_AlembicNode'
+
+                        if cmds.namespace(exists=':{0}'.format(ns)) is False:
+                            cmds.namespace(addNamespace=ns)
+
+                        cmds.namespace(set=':{0}'.format(ns))
+                        try:
+                            cam_node = cmds.rename(cam_node, 'CM_Main{0}'.format(suffix))
+                        except RuntimeError:
+                            messager('LOCKED NODE FOUND : {0}'.format(cam_node))
+                        """
+
                         if cam_node.endswith('_AlembicNode'):
                             # start_frame = cmds.getAttr('{0}.startFrame'.format(cam_node))
                             offset_value = cmds.getAttr('{0}.offset'.format(cam_node))
@@ -212,10 +219,12 @@ class MayaAnimWork(MayaWork):
 
                         if not cam_node.endswith('CM_Main'):
                             continue
+                        try:
+                            maya_utils.organize_sequencer(
+                                cam_node, sequence_in, sequence_out)
 
-                        maya_utils.organize_sequencer(
-                            shot.name(), cam_node.replace('|', ''), shot_in, shot_out, sequence_in, sequence_out)
-
+                        except:
+                            continue
                         for sound in sounds_list:
                             if '.backup' in sound:
                                 continue
@@ -225,7 +234,7 @@ class MayaAnimWork(MayaWork):
                             try:
                                 sound = sound.replace('\\', '/')
                                 sound_name = sound.split('/')[-1].split('.wav')[0]
-                                maya_utils.add_sound(sound, sound_name, shot_in)
+                                maya_utils.add_sound(sound, sound_name, sequence_in)
                             except:
                                 continue
 
@@ -298,9 +307,14 @@ class UbiCamWork(MayaAnimWork):
 
             # near / far clip x10
             for attr in ['nearClipPlane', 'farClipPlane']:
-                value = cmds.getAttr('{0}.{1}'.format(cam, attr))
-                value = value *10
-                cmds.setAttr('{0}.{1}'.format(cam, attr), value)
+                try:
+                    cmds.setAttr('{0}.{1}'.format(cam, attr), lock=False)
+                    value = cmds.getAttr('{0}.{1}'.format(cam, attr))
+                    value = value *10
+                    cmds.setAttr('{0}.{1}'.format(cam, attr), value)
+                    # cmds.setAttr('{0}.{1}'.format(cam, attr), lock=True)
+                except RuntimeError:
+                    continue
 
             # change aperture
             aperture_value = 1.78
