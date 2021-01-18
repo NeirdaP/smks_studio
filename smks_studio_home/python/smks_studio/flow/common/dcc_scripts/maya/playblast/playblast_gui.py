@@ -426,6 +426,8 @@ class PlayBlastParams(CtrlWidget):
     def _build_controls(self):
         self.setLayout(QtWidgets.QVBoxLayout())
 
+        self.use_sequencer = self._add_bool(self, "Use Sequencer")
+
         self.camera = self._add_combo(self, 'Camera')
         self.sound = self._add_combo(self, 'Sound')
 
@@ -455,6 +457,7 @@ class PlayBlastParams(CtrlWidget):
             display_option.build_controls(self, group)
 
         self.hud_options.add_to_ctrl_widget(self)
+        self.safe_zone = self._add_bool(group, 'Safe Zone')
 
         group = self._add_group('More options')
         self.supa_distord_compatible = self._add_bool(group, 'Supa Distord Compatible')
@@ -464,8 +467,15 @@ class PlayBlastParams(CtrlWidget):
         self.connect(reset_butt, QtCore.SIGNAL('clicked(bool)'), self.set_defaults)
 
         self.layout().addStretch(10)
+
+    def _use_sequencer_changed(self):
+        enabled = not self.use_sequencer.isChecked()
+        self.camera.setEnabled(enabled)
+        self.sound.setEnabled(enabled)
         
     def _setup_and_connect(self):
+        self.use_sequencer.stateChanged.connect(self._use_sequencer_changed)
+
         self.connect(
             self.range_tools._actions['Load Selected Time Range'], QtCore.SIGNAL('triggered(bool)'),
             self.on_set_range_from_selection
@@ -495,6 +505,9 @@ class PlayBlastParams(CtrlWidget):
                 lambda b, col=v: self.on_set_bg_color(col)
             )
 
+        if not self.playblast_panel.manager.sequencer_is_available():
+            self.use_sequencer.setEnabled(True)
+
         self.camera.addItems(self.playblast_panel.manager.get_available_cameras())
         self.sound.addItems([''] + self.playblast_panel.manager.get_available_audios())
 
@@ -508,6 +521,7 @@ class PlayBlastParams(CtrlWidget):
         self.scale_combo.setCurrentIndex(self.default_scale_config_index)
         self.set_default_bg_color()
         self.display_combo.setCurrentIndex(self.default_display_config_index)
+        self.use_sequencer.setChecked(self.playblast_panel.manager.sequencer_is_available())
         default_camera = self.playblast_panel.manager.get_default_camera()
         for i in range(self.camera.count()):
             if self.camera.itemText(i) == default_camera:
@@ -635,6 +649,8 @@ class PlayBlastParams(CtrlWidget):
             ret['end'] = int(self.end.text())
         except:
             raise self.ParamError('End Frame')
+
+        ret["use_sequencer"] = self.use_sequencer.isChecked()
 
         try:
             ret['camera'] = self.camera.currentText()

@@ -189,15 +189,25 @@ class MayaAnimWork(MayaWork):
                     # ns = os.path.abspath(input_path).split('\\')[-1].split('.')[0]
                     # ns = input_path.split('/')[-1].split('.')[0]
                     ns = 'CM_{0}'.format(shot.name())
+                    cmds.namespace(set=':')
+                    messager('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA {0}'.format(ns))
                     camera_node_list = maya_utils.import_file(
-                        input_path, namespace=shot.name(), messager=worker.message)
+                        input_path, messager=worker.message)
 
                     for cam_node in camera_node_list:
+                        '''
+                        if ':' in cam_node:
+                            cam_node = cmds.rename(cam_node, ':{0}'.format(cam_node))
+                            if not cmds.namespace(exists=':{0}'.format(ns)):
+                                cmds.namespace(addNamespace=ns)
+                            else:
+                                cmds.namesapce(set=ns)
+                            cam_node = cmds.rename(cam_node, '{0}:CM_Main'.format(ns))
+                        '''
                         if cam_node.endswith('_AlembicNode'):
                             # start_frame = cmds.getAttr('{0}.startFrame'.format(cam_node))
                             offset_value = cmds.getAttr('{0}.offset'.format(cam_node))
                             camera_offset = offset_value + shot.montage.first.get()
-                            messager('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA {0}'.format(camera_offset))
                             cmds.setAttr('{0}.offset'.format(cam_node), camera_offset)
 
                         if not cam_node.endswith('CM_Main'):

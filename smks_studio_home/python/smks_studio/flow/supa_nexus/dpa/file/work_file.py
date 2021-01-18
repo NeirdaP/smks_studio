@@ -308,7 +308,11 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         self.touch()
         return job
 
+    def pre_build_work(self):
+        pass
+
     def initialize(self, **kwargs):
+        self.pre_build_work()
         return self.run_build_work_job(**kwargs)
 
     def update_is_available(self):

@@ -12,7 +12,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from ..file.path import FolderMixin
 
 
-STATUS_TODO, STATUS_WIP, STATUS_DONE, STATUS_CANCELLED = 'TODO', 'WIP', 'DONE', 'Cancelled'
+STATUS_TODO, STATUS_WIP, STATUS_DONE, STATUS_CANCELLED = 'TODO', 'WIP', 'DONE', 'OMIT'
 
 
 class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
@@ -63,7 +63,7 @@ class SetDoneAction(SetTaskStatusAction):
 class SetCancelledAction(SetTaskStatusAction):
     ICON = ('icons.status', 'OOP')
     VALUE_TO_SET = STATUS_CANCELLED
-    PROD_TRACKER_STATUS = "OOP"
+    PROD_TRACKER_STATUS = "OMIT"
 
 
 class TaskStatusValue(flow.values.ChoiceValue):
