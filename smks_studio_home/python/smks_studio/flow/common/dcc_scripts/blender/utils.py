@@ -269,11 +269,11 @@ def reference_external_scene(blender_path, library_override=False,
         if not id:
             id = col.name
 
+        int_id = 1
         try:
             int_id = int(re.match(r"\d+").groups())
         except Exception as e:
             print("Cannot find id number: %s" % int_id)
-            int_id = 1
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
         print("Search for %s" % collection_name)
         try:

@@ -92,6 +92,22 @@ class ToggleShowDoneAction(flow.Action):
         ui['icon'] = "show" if not self._tasks._show_done else "hide"
 
 
+class ToggleShowOmitAction(flow.Action):
+
+    _tasks = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._tasks._show_omit = not self._tasks._show_omit
+        self._tasks.touch()
+
+    def _fill_ui(self, ui):
+        ui['label'] = "Show Omit" if not self._tasks._show_omit else "Hide Omit"
+        ui['icon'] = "show" if not self._tasks._show_omit else "hide"
+
+
 class ToggleShowAssignedAction(flow.Action):
 
     _tasks = flow.Parent()
@@ -177,6 +193,7 @@ class Tasks(SmksMap, FolderMixin):
     with flow.group("filter"):
         toggle_show_done = flow.Child(ToggleShowDoneAction)
         toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
+        toggle_show_omit = flow.Child(ToggleShowOmitAction)
 
     with flow.group("Files"):
         copy_asset_to = flow.Child(CopyAssetsAction)
@@ -185,6 +202,7 @@ class Tasks(SmksMap, FolderMixin):
         super(Tasks, self).__init__(parent, name)
         self._show_done = False
         self._show_assigned = False
+        self._show_omit = False
 
     @classmethod
     def mapped_type(cls):
@@ -223,15 +241,19 @@ class Tasks(SmksMap, FolderMixin):
         return object_type
 
     def rows(self, filter=''):
-        from smks_studio.flow.common.task import STATUS_DONE
+        from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
         page_num = self.current_page_num()
         page_size = self.page_size()
         filter = filter.lower()
         for name in self.mapped_names(page_num, page_size):
-            if not filter or filter in name.lower():
-                item = self.get_mapped(name)
-                if self._show_done or item.status.get() != STATUS_DONE:
-                    yield self.row(item)
+            if filter and filter not in name.lower():
+                continue
+            item = self.get_mapped(name)
+            if not self._show_done and item.status.get() == STATUS_DONE:
+                continue
+            if not self._show_omit and item.status.get() == STATUS_CANCELLED:
+                continue
+            yield self.row(item)
 
     def columns(self):
         columns = ['Title', 'Type', 'Status']
