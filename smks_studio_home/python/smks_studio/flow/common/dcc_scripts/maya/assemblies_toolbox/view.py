@@ -25,42 +25,39 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
 
         self.events = {}
 
-        self.pb_actor_gpu.clicked.connect(self.switch_to_actor_gpu)
-        self.pb_actor_layout.clicked.connect(self.switch_to_actor_layout)
-        """
-        self.pb_convertToAssemblies.clicked.connect(self.assembliesConversionProcess)
-        self.pb_modelingMode.clicked.connect(self.modelingModeClicked)
+        self.rb_selection.setChecked(True)
 
-        self.updateWithModifications.clicked.connect(self.updateAssetWithModifications)
-        self.validateModifications.clicked.connect(self.validateAssetModifications)
+        self.cb_actorSwitch.addItems(["", "GPU", "Layout", "Anim"])
+        self.pb_switchActor.clicked.connect(self.switch_actor)
 
-        self.pb_setCurrent.clicked.connect(self.setCurrentAsModeling)
+        self.pb_visibleCtrls.clicked.connect(self.switch_visibility)
+        self.pb_selectability.clicked.connect(self.switch_selectability)
 
-        # self.ass_version.setText(version.get())
+    def switch_actor(self):
+        actor = self.cb_actorSwitch.currentText()
+        is_selection = self.rb_selection.isChecked()
 
-        self.pb_modelingMode.setEnabled(False)
-        self.updateWithModifications.setEnabled(False)
-        self.validateModifications.setEnabled(False)
-        self.pb_setCurrent.setEnabled(False)
-        """
+        if not actor:
+            raise ValueError("Please choose an actor")
 
-    def switch_to_actor_gpu(self):
-        assemblySelection = mf.get_selection()
-        curveSelection = mf.get_selection(returnType='curve')
+        for ref in mf.get_reference(selection=is_selection):
+            mf.replace_reference(ref, actor=actor)
 
-        mf.switch_assembly(assemblySelection, actor='ACTOR_GPU')
-        mf.activate_override(assemblySelection)
-        mf.switch_selectability(assemblySelection, is_selectable=False)
+        # curveSelection, shapeSelection = mf.get_selection(all=is_selection)
 
-        mf.switch_viewport_visibility(curveSelection, state=False)
+        # mf.activate_override(shapeSelection)
+        # mf.switch_selectability(shapeSelection, is_selectable=False)
 
+        # mf.switch_viewport_visibility(curveSelection, state=False)
 
-    def switch_to_actor_layout(self):
-        assemblySelection = mf.get_selection()
-        curveSelection = mf.get_selection(returnType='curve')
+    def switch_visibility(self):
+        get_all = self.rb_all.isChecked()
+        shape_selection, curve_selection = mf.get_selection(all=get_all)
 
-        mf.switch_assembly(assemblySelection, actor='ACTOR_LAYOUT')
-        mf.activate_override(assemblySelection)
-        mf.switch_selectability(assemblySelection, is_selectable=False)
+        mf.switch_viewport_visibility(curve_selection)
 
-        mf.switch_viewport_visibility(curveSelection, state=True)
+    def switch_selectability(self):
+        get_all = self.rb_all.isChecked()
+        shape_selection, curve_selection = mf.get_selection(all=get_all)
+
+        mf.switch_selectability(shape_selection)
