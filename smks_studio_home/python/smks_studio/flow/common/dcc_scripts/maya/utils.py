@@ -1156,6 +1156,7 @@ def add_sound(sound_path, sound_name, shot_in):
     gPlayBackSlider = maya.mel.eval('$tmpVar=$gPlayBackSlider')
     cmds.timeControl(gPlayBackSlider, edit=True, sound=sound_name)
 
+
 def lock_selected_asset_transforms(asset):
     for attr in TRANSFORM_ATTRS:
         cmds.setAttr('{0}.{1}'.format(asset, attr), lock=True)
@@ -1169,3 +1170,76 @@ def all_parents(objects):
             parent += '|' + part
             parents.add(parent)
     return parents
+
+
+def create_camera_for_board(board_path, is_mov=True, parent='', frame_in=''):
+    if cmds.objExists('BOARD_CAM'):
+        cmds.delete('BOARD_CAM')
+
+    sh_camera = cmds.camera(name='BOARD_CAM')
+
+    if board_path.endswith('.mov'):
+        is_mov = True
+        type_id = 2
+    else:
+        is_mov = False
+        type_id = 0
+
+    ip_node_list = cmds.imagePlane(
+        name='{0}_ip'.format(sh_camera[0]),
+        camera=sh_camera[0],
+        lookThrough=sh_camera[0],
+        fileName=board_path,
+        quickTime=is_mov
+        )
+
+    for ip_node in ip_node_list:
+        if 'Shape' in ip_node:
+            cmds.setAttr('{0}.type'.format(ip_node), type_id)
+
+    if frame_in:
+        if 'Shape' in ip_node:
+            cmds.setAttr('{0}.frameIn'.format(ip_node), frame_in)
+
+    if parent:
+        cmds.parent(sh_camera[0], parent)
+
+    return sh_camera[0]
+
+
+def tear_off_clean_camera(shot_camera, w=1280, h=720, display_resolution=True, safe_action=True, safe_title=True):
+
+    change_default_resolution(w, h)
+
+    try:
+        cmds.deleteUI(win)
+    except:
+        pass
+
+    camera_label = 'BOARD_CAM'
+    win = cmds.window(w=1280, h=720)
+    fra = cmds.frameLayout(lv=0)
+    mod = cmds.modelPanel(l=camera_label)
+    sho = cmds.showWindow()
+
+    if 'Shape' not in shot_camera:
+        camera_shape = cmds.listRelatives(shot_camera, children=True, type='camera')
+
+    cmds.lookThru(camera_shape, mod)
+
+    cmds.modelEditor(mod, edit=True, allObjects=False)
+    cmds.modelEditor(mod, edit=True, imagePlane=True)
+    cmds.modelEditor(mod, edit=True, grid=False)
+
+    shot_cam_shape = cmds.listRelatives(shot_camera, children=True)
+    for shape in shot_cam_shape:
+
+        cmds.camera(shape, edit=True, displayResolution=display_resolution)
+        cmds.camera(shape, edit=True, displaySafeAction=safe_action)
+        cmds.camera(shape, edit=True, displaySafeTitle=safe_title)
+        cmds.camera(shape, edit=True, displayGrid=False)
+
+
+def change_default_resolution(w=1920, h=1080):
+    cmds.setAttr('defaultResolution.width', w)
+    cmds.setAttr('defaultResolution.height', h)

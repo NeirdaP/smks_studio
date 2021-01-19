@@ -254,6 +254,7 @@ class MayaAnimWork(MayaWork):
                     continue
                 maya_utils.make_transforms(folder)
 
+
     def update_is_available(self):
         return True
 
