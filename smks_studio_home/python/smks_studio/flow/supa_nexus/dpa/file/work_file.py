@@ -110,6 +110,7 @@ class InitWorkJob(OrganLocalJob):
 
     _work = flow.Parent(2)
 
+    update = flow.Param(False)
     do_publish = flow.Param(False)
     do_validate = flow.Param(False)
 
@@ -189,7 +190,7 @@ class UpdateWorkAction(SmksAction):
 
     _work = flow.Parent()
 
-    publish = flow.BoolParam(True)
+    publish = flow.BoolParam(False)
     validate = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = 'Update inputs:'
@@ -290,10 +291,15 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         raise NotImplementedError()
 
     def build(self, job, worker):
-        self.file.add_to_versioning()
-        self.file.dependencies.clear()
-        with open(self.file.path(), 'w'):
-            pass
+        try:
+            is_update = job.update.get()
+        except AttributeError:
+            is_update = False
+
+        if not is_update:
+            self.file.add_to_versioning()
+            with open(self.file.path(), 'w'):
+                pass
 
     def run_build_work_job(self, **kwargs):
         """
