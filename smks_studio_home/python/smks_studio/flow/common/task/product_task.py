@@ -273,6 +273,14 @@ class ProductTask(Task):
         self.products = self.outputs
         self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPENAME, self.title()))
 
+    @classmethod
+    def register_work_file_class(cls, work_file_class):
+        cls.AVAILABLE_FILE_TYPES.add(work_file_class)
+
+    @classmethod
+    def register_product_file_class(cls, product_file_class):
+        cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
+
     def default_product(self):
         default_product_type = self.get_default_product_type()
         if not default_product_type:
@@ -307,14 +315,6 @@ class ProductTask(Task):
         if create:
             return self.outputs.add('', product_type)
         return None
-
-    @classmethod
-    def register_work_file_class(cls, work_file_class):
-        cls.AVAILABLE_FILE_TYPES.add(work_file_class)
-
-    @classmethod
-    def register_product_file_class(cls, product_file_class):
-        cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
 
     def available_product_types(self):
         return self.AVAILABLE_PRODUCT_TYPES

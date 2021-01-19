@@ -72,20 +72,28 @@ class UpdateFilesThread(Thread):
         self.progress_visitor(100, "Updated.")
 
 
-class UpdateDependencies(flow.Action):
+class UpdateDependencies(SmksAction):
 
     _dependencies = flow.Parent()
     _file = flow.Parent(3)
 
     CANCEL, FORCE, OK = 'Cancel', 'Update Anyway', 'Update'
 
+    def allow_context(self, context):
+        return not self._dependencies.lock.get()
+
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
         last_modification = self._file.modification_date()
+        if self._dependencies.lock.get():
+            self.set_warning_message("Dependencies are locked !",
+                                     "want you update it anyway ?")
+            return [self.CANCEL, self.FORCE]
         if last_modification < self._dependencies.last_update.get():
-            self.message.set("Dependencies is already up-to-date, want you update it anyway ?")
+            self.set_warning_message("Dependencies is already up-to-date!",
+                                     "want you update it anyway ?")
             return [self.CANCEL, self.FORCE]
         self.message.set("This action will check all dependencies findable in %s and update the dependencies list"
                           % self._file.path())
@@ -112,11 +120,21 @@ class DependencyItem(BrowserItem):
     SEQ_MATCHER = None
 
     def configure_from_path(self, path):
+        from smks_studio.utils.file import compute_smart_path
         import re
 
         self.pattern.set(path)
-        abs_path = os.path.abspath(path)
 
+        environ = os.environ.copy()
+        try:
+            environ['PROJECT_ASSETS_PATH'] = self.root().project().get_assets_path()
+            environ['PROJECT_SHOTS_PATH'] = self.root().project().get_shots_path()
+        except (AttributeError, NotImplementedError):
+            pass
+        environ['PROJECT_PATH'] = self.root().project().path()
+
+        path = compute_smart_path(path, environ)
+        abs_path = os.path.abspath(path)
         directory = os.path.dirname(path)
         if not os.path.isdir(directory):
             return
@@ -165,16 +183,16 @@ class DependencyItem(BrowserItem):
         except ValueError:
             extension = None
 
-        if child_value is self.path:
+        if child_value is self._path:
             self.root_path.set('')
             self.dirname.set(dirname)
             self.basename.set(basename)
             self.extension.set(extension)
-            self.path.set(path)
+            self._path.set(path)
             self.display_name.set(path)
             return
         if child_value in (self.dirname, self.basename, self.padding, self.extension, self.full_path,
-                           self.path, self.display_name):
+                           self._path, self.display_name):
             return
         return super(BrowserItem, self).compute_child_value(child_value)
 
@@ -314,11 +332,6 @@ class StaticDependencyBrowser(flow.Map):
         return items
 
     def mapped_names(self, page_num=0, page_size=None):
-        try:
-            self._files.get()
-        except Exception:
-            self._files._mng.del_value()
-
         result = [(key, entry) for key, entry in self._files.get()]
         result = self._filter_items(result)
         return [key for key, entry in result]
@@ -365,12 +378,23 @@ class StaticDependencyBrowser(flow.Map):
                 return self.get_mapped(key)
         return None
 
-    def add_item(self, path, flow_object=None):
-        entry_name = 'C%04i' % (len(self.mapped_names()) + 1)
-        self._files.set_key(entry_name, path)
-        entry = self.add(entry_name)
+    def add_item_from(self, path, flow_object):
+        entry = None
+
+        for item in self.mapped_items():
+            if item.corresponding_object.get() is flow_object:
+                entry = item
+                break
+
+        if not entry:
+            entry_name = 'C%04i' % (len(self.mapped_names()) + 1)
+            self._files.set_key(entry_name, path)
+            entry = self.add(entry_name)
+        else:
+            self._files.set_key(entry.name(), path)
         entry.configure_from_path(path)
         entry.corresponding_object.set(flow_object)
+        return entry
 
     def summary(self):
         summary = str(self._display_mode)
@@ -384,11 +408,19 @@ class StaticDependencyBrowser(flow.Map):
 
 
 class DependencyBrowser(StaticDependencyBrowser):
+    _dependencies_group = flow.Parent()
     _file = flow.Parent(2)
 
+    lock = flow.Computed().ui(editor='bool')
     last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
     update_dependencies = flow.Child(UpdateDependencies)
     set_display_mode = flow.Child(SetDisplayMode).ui(label="Display Mode...")
+    
+    def compute_child_value(self, child_value):
+        if child_value is self.lock:
+            self.lock.set(self._dependencies_group.lock.get())
+        else:
+            return super(DependencyBrowser, self).compute_child_value(child_value)
 
     def set(self, dependencies):
         import time
@@ -704,6 +736,7 @@ class Dependencies(flow.Object):
 
     _file = flow.Parent()
 
+    lock = flow.BoolParam().ui(editable=False)
     list = flow.Child(DependencyBrowser)
     update_dependencies = flow.Child(UpdateDependenciesList)
     package_dependencies = flow.Child(PackageAction)
@@ -724,16 +757,19 @@ class Dependencies(flow.Object):
         return result
 
     def clear(self):
+        self.lock.set(False)
         self.list.clear()
 
-    def set(self, dependencies):
-        self.list.set(dependencies)
+    def set(self, dependencies, force=False):
+        if not self.lock.get() or force:
+            self.list.set(dependencies)
 
     def get(self):
         return self.list.mapped_items()
 
     def update(self, force=False):
-        self.list.update(force)
+        if not self.lock.get() or force:
+            self.list.update(force)
 
     def get_item(self, path):
         return self.list.get_item(path)
@@ -930,7 +966,7 @@ class PullJob(OrganLocalJob):
         if only_dependencies:
             self._file.pull_dependencies(functools.partial(self.watch_progress, worker))
         else:
-            self._file.pull_to_local(functools.partial(self.watch_progress, worker))
+            self._file.pull_to_local(progress_visitor=functools.partial(self.watch_progress, worker))
 
 
 class PullJobs(SingleRunningJobs):
@@ -1331,7 +1367,7 @@ class File(Versionable, FileMixin):
             platform.node()
         )
 
-    def pull_to_local(self, progress_visitor=None):
+    def pull_to_local(self, pull_dependencies=True, progress_visitor=None):
         """
         :param progress_visitor: visitor function called to notify the progression of the pulling process.
         take two arguments: progression (0-100) and message
@@ -1346,7 +1382,7 @@ class File(Versionable, FileMixin):
         else:
             original_path = self.original_path()
 
-        return self._pull(original_path, local_path, False, True, progress_visitor)
+        return self._pull(original_path, local_path, False, pull_dependencies, progress_visitor)
 
     def pull_empty(self, progress_visitor=None):
         """
@@ -1445,6 +1481,13 @@ class File(Versionable, FileMixin):
                 for data in result:
                     fp.write(data)
 
+    def notify_dependency(self, path, dependency_object):
+        self.dependencies.list.add_item_from(path, dependency_object)
+
+    def notify_local_dependency(self, path, dependency_object):
+        original_dependency = self.dependencies.list.add_item_from(dependency_object.get_direct_read_path(), dependency_object)
+        self.local_pulled_dependencies.add_item(path, original_dependency)
+
     def copy_dependency(self, destination_root_path, dependency, force=False):
         import re
         import shutil
@@ -1465,10 +1508,11 @@ class File(Versionable, FileMixin):
         else:
             return path
 
-        if isinstance(corresponding_object, File):
+        if corresponding_object:
             try:
                 new_path = corresponding_object.pull_to_local()
-            except RuntimeError:  # local more recent
+            except Exception as e:
+                print(e)
                 new_path = corresponding_object.path()
             return separator.join(new_path.replace('\\', '/').split('/'))
 
@@ -1521,13 +1565,14 @@ class File(Versionable, FileMixin):
 
         end = len(dependencies)
         for i, dependency in enumerate(dependencies):
-            progress_visitor((100*i)/end, "Copying %r into %r" % (dependency.full_path.get(), destination_path))
+            progress_visitor((100*i)/end, "Copying %r" % dependency.full_path.get())
             if not os.path.exists(dependency.full_path.get()):
                 progress_visitor((100 * (i+0.5)) / end, "\tSkipped.")
                 continue
             if not checker or checker(dependency):
                 new_path = self.copy_dependency(destination_path, dependency, force)
-                progress_visitor((100 * (i+0.5)) / end, "%r copied" % dependency.full_path.get())
+                progress_visitor((100 * (i+0.5)) / end, "%s copied into %s" %
+                                 (dependency.full_path.get(), new_path))
             else:
                 progress_visitor((100 * (i+0.5)) / end, "\tSkipped.")
                 new_path = dependency.pattern.get()
