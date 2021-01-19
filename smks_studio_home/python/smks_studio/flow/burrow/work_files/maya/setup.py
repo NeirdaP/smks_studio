@@ -9,14 +9,14 @@ from smks_studio.flow.burrow.work_files.maya import MayaWork
 
 class MayaSetupWork(MayaWork):
 
-    def post_configure_scene(self, job, worker):
+    def post_configure_scene(self, worker, is_update):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya.rig_add_fix import fix_rig_add
 
-        super(MayaSetupWork, self).post_configure_scene(job, worker)
+        super(MayaSetupWork, self).post_configure_scene(worker, is_update)
 
         meshes = generate_alembic.list_all_msh()
         maya_utils.add_objects_to_set(meshes, get_bksn_name(self._asset.name()),

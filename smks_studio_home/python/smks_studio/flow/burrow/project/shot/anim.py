@@ -191,12 +191,10 @@ class MayaAnimWork(MayaWork):
         if not handled:
             super(MayaAnimWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
-    def post_configure_scene(self, job, worker):
+    def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from maya import cmds
-
-        is_update = job.update.get()
 
         messager = worker.message
 
@@ -348,7 +346,7 @@ class UbiCamWork(MayaAnimWork):
             except Exception as e:
                 worker.message(str(e))
 
-    def post_configure_scene(self, job, worker):
+    def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         import maya.cmds as cmds
         """        
