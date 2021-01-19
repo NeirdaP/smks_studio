@@ -8,6 +8,8 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.muster import submit as muster_submit
 from smks_studio.flow.common.action.blender import BlenderContext
+from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.blender_job import BlenderJob
 
 from . import BlenderWork
 
@@ -276,6 +278,38 @@ class UpdateInputsAction(flow.Action):
         self._work.update()
 
 
+class SynchronizeCasting(flow.Action):
+    _work = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        main_asset = self._work._asset
+        collection = utils.find_collection("*%s*:MODEL*" % main_asset.name())
+        for object in collection.all_objects:
+            if object.instance_collection:
+                id = object.name.rsplit('.', 1)[-1]
+                try:
+                    id = int(id)
+                except (TypeError, ValueError):
+                    id = 1
+                sub_asset = object.name.split('_', 1)[-1].split(':')[0]
+                if not main_asset.casting.find(sub_asset, id):
+                    try:
+                        sub_asset = self.root().project().assets.get_mapped(sub_asset)
+                    except Exception as e:
+                        print(e)
+                    else:
+                        casted = main_asset.casting.add(sub_asset, id)
+                        object["reference_id"] = casted.namespace.get()
+
+        self._work._task.inputs.update_from_casting.run('')
+        self._work.update()
+
+
 class OpenSubstanceAction(flow.Action):
     _work = flow.Parent(2)
     _task = flow.Parent(4)
@@ -324,6 +358,7 @@ class LookdevContext(BlenderContext):
     _work = flow.Parent()
 
     update_inputs = flow.Child(UpdateInputsAction)
+    synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
     muster = flow.Child(LookdevContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
@@ -351,10 +386,98 @@ class LookdevContext(BlenderContext):
             session.create_view(bl_space_type="VIEW_3D")
 
 
+class RescaleJob(BlenderJob):
+
+    _asset = flow.Parent(7)
+    _task = flow.Parent(5)
+    _work = flow.Parent(3)
+    _group = flow.Parent(2)
+
+    def get_blender_exe(self):
+        return self._work.file.blender_edit._get_executable('')
+
+    def run_job(self, worker):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        main_source = self._work.file
+        bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
+
+        rescaled_objects = []
+
+        for object in bpy.context.scene.objects:
+            object.location = [l * 0.1 for l in object.location]
+            if not object.parent and not object.library and not object.override_library:
+                try:
+                    if object["rescaled"]:
+                        continue
+                except KeyError:
+                    pass
+                if object.instance_type != "COLLECTION":
+                    utils.unselect_all()
+                    worker.message("Scale %s" % object.name)
+                    original_scale = object.scale
+
+                    object.scale = [s*0.1 for s in original_scale]
+                    utils.set_object_as_current(object)
+                    try:
+                        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True, properties=False)
+                    except RuntimeError as e:
+                        worker.message("\tFAILED: %s" % e)
+                        object.scale = original_scale
+                        continue
+                    utils.select([child for child in utils.all_children(object) if child.users < 2])
+                    try:
+                        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True, properties=False)
+                    except RuntimeError as e:
+                        worker.message("\tFAILED: %s" % e)
+                        continue
+                else:
+                    worker.message("Move %s" % object.name)
+                    object.location = [l*0.1 for l in object.location]
+                object["rescaled"] = True
+                rescaled_objects.append(object)
+
+        message = "SMKS Rescaling (%s objects rescaled)" % len(rescaled_objects)
+        utils.save_scene(filepath=main_source.working_path())
+        main_source.do_publish(publish_message=message, also_validate=True)
+
+        id = self._asset._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            metadata = {
+                "rescale-setup": "SUP REV",
+                "rescale-lookdev": "SUP REV"
+            }
+            prod_tracker.update_asset_metada(id, **metadata)
+        self._group.done.set(True)
+
+
+class SubmitRescaleJob(RunJobAction):
+
+    def _configure_job(self, job, button):
+        pass
+
+
+class RescaleJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return RescaleJob
+
+
+class RescaleJobsGroup(flow.Object):
+
+    done = flow.BoolParam()
+    jobs = flow.Child(RescaleJobs)
+    submit = flow.Child(SubmitRescaleJob)
+
+
 class BlenderLookdevWork(BlenderWork):
 
     _context = flow.Child(LookdevContext)
     muster = flow.Child(LookdevMusterGroup)
+    rescale_jobs = flow.Child(RescaleJobsGroup).ui(hidden=True)
 
     with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitBlenderRenderMirror)

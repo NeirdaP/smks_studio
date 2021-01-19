@@ -33,6 +33,7 @@ class SMKS_OT_Report(bpy.types.Operator):
     icon: bpy.props.StringProperty()
 
     def execute(self, context):
+        print(self.message)
         self.report({self.icon}, self.message)
         return {"FINISHED"}
 
@@ -64,8 +65,16 @@ class MessageBoxLogger(logging.Handler):
             self.layout.label(text=message)
 
         print(cls.LEVEL_TO_ICON[info_level], message)
-        bpy.ops.smks.report('INVOKE_DEFAULT', icon=cls.LEVEL_TO_ICON[info_level], message=message)
-        bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
+        context = bpy.context.copy()
+        try:
+            window = bpy.context.window_manager.windows[0]
+        except:
+            pass
+        else:
+            context['window'] = window
+            context['screen'] = window.screen
+        bpy.ops.smks.report(context, icon=cls.LEVEL_TO_ICON[info_level], message=message)
+        bpy.context.window_manager.popup_menu(draw, title=title, icon="INFO")
 
     def emit(self, record):
         """

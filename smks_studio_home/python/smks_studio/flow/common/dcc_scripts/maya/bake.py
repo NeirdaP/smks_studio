@@ -85,7 +85,7 @@ def get_bake_range(messager, start=-1, end=-1):
     '''
     messager('Fetching Bake range from playbackOptions.')
 
-    if end - start < 1:
+    if end < 0 and start < 0:
         start = cmds.playbackOptions(q=True, min=True)
         end = cmds.playbackOptions(q=True, max=True)
     end = max(start + 1, end)
@@ -100,17 +100,17 @@ def bake_progress(start_frame, current_frame, nb_frames):
     print('Bake progress: %.2f%%' % (((current_frame - start_frame) * 100) / nb_frames * 1.0,))
 
 
-def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
-                         with_cams=False, start=-1, end=-1, samples=1, selection_set=[]):
-    from .utils import _ensure_alembic_loaded
-
-    messager('Baking Scene.')
+def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_visitor=None,
+                         with_cams=False, start=-1, end=-1, samples=1, messager=None):
+    from . import utils
     global _ALEMBIC_PROGRESS
 
-    alembic_path = alembic_path.replace('\\', '/')
-    alembic_path = alembic_path.replace('//', '/')
+    messager = messager or utils.print_message
 
-    _ensure_alembic_loaded(messager)
+    messager('Baking Scene.')
+
+    alembic_path = str(alembic_path).replace('\\', '/').replace('//', '/')
+    utils.ensure_alembic_loaded(messager)
 
     start, end, step, nb_frames = get_bake_range(messager, start, end)
 
@@ -121,8 +121,32 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
         _ALEMBIC_PROGRESS = progress_visitor
     else:
         _ALEMBIC_PROGRESS = alembic_progress
-    cb_script = "%s._ALEMBIC_PROGRESS((#FRAME#-%d)*100/%d*1.0)" % (__name__,
-                                                                        start, nb_frames)
+    cb_script = "%s._ALEMBIC_PROGRESS((#FRAME#-%d)*100/%d*1.0)" % (__name__, start, nb_frames)
+
+    if not objects:
+        objects = []
+    if set_names:
+        bksn_shapes = set()
+        for pattern in set_names:
+            messager("Search shapes for set pattern %r" % pattern)
+            bksn_shapes.update(utils.get_shapes(utils.list_set_content(pattern), messager))
+        objects += list(bksn_shapes)
+
+    cmds.select(objects, replace=True)
+
+    if with_cams:
+        cams = [cam for cam in cmds.ls(type='camera')
+                if cam.replace('Shape', '') not in ('front', 'persp', 'side', 'top',)]
+        cmds.select(cams, add=True)
+
+    if not cmds.ls(sl=True):
+        cmds.select(utils.get_shapes(cmds.ls("*")))
+
+    try:
+        os.makedirs(os.path.dirname(alembic_path))
+    except OSError:
+        pass
+
     jobArgs = [
         '-frameRange %i %i -step %f' % (start, end, step)
     ]
@@ -135,31 +159,11 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
         '-selection',
         '-writeVisibility',
         '-uv',
-        '-autoSubd'
+        '-autoSubd',
         '-attr vrayUserAttributes',
         '-attrPrefix smks_',
+        '-attrPrefix vray',
     ]
-
-    if not objects:
-        objects = cmds.ls(selection=True, long=True)
-
-    objects = get_shapes_to_export(objects, messager, selection_set)
-
-    if not objects:
-        return RuntimeError("There is no bakable objects")
-
-    cmds.select(objects, replace=True)
-
-    if with_cams:
-        cams = [cam for cam in cmds.ls(type='camera')
-                if cam.replace('Shape', '') not in ('front', 'persp', 'side', 'top',)]
-        cmds.select(cams, add=True)
-
-    try:
-        os.makedirs(os.path.dirname(alembic_path))
-    except OSError:
-        pass
-
     jobArgs.append('-file %r' % alembic_path)
     args = ' '.join(jobArgs)
     messager("Bake with options: %s" % args)
@@ -170,15 +174,17 @@ def export_alembic_cache(alembic_path, objects, messager, progress_visitor=None,
     return objects
 
 
-def export_gpu_cache(alembic_path, objects, messager, start=-1, end=-1, selection_set=[]):
+def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-1, messager=None):
     from .utils import _ensure_gpuCache_loaded
+    from . import utils
+    global _ALEMBIC_PROGRESS
 
-    messager('Baking Scene into GPU Cache.')
+    messager = messager or utils.print_message
 
-    alembic_path = alembic_path.replace('\\', '/')
-    alembic_path = alembic_path.replace('//', '/')
-
+    messager('Baking Scene  into GPU Cache.')
     _ensure_gpuCache_loaded(messager)
+    alembic_path = str(alembic_path).replace('\\', '/').replace('//', '/')
+    utils.ensure_alembic_loaded(messager)
 
     start, end, step, nb_frames = get_bake_range(messager, start, end)
 
@@ -186,25 +192,81 @@ def export_gpu_cache(alembic_path, objects, messager, start=-1, end=-1, selectio
     messager('In range %i -> %i (step %.2f)' % (start, end, step))
 
     if not objects:
-        objects = cmds.ls(selection=True, long=True)
+        objects = []
 
-    objects = get_shapes_to_export(objects, messager, selection_set)
+    if set_names:
+        bksn_shapes = set()
+        for pattern in set_names:
+            messager("Search shapes for set pattern %r" % pattern)
+            bksn_shapes.update(utils.list_set_content(pattern))
+        objects = list(bksn_shapes)
 
     if not objects:
-        return RuntimeError("There is no bakable objects")
-
+        messager("Export All")
+        objects = cmds.listRelatives(cmds.ls("*", geometry=True), p=True, fullPath=True) or []
+    messager("Export %s objects" % len(objects))
     try:
         os.makedirs(os.path.dirname(alembic_path))
     except OSError:
         pass
 
+    objects += cmds.listRelatives(objects, shapes=True, fullPath=True) or []
+
     if alembic_path.endswith(".abc"):
         alembic_path = alembic_path[:-4]
 
-    cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=True, optimizationThreshold=40000,
-                  writeUVs=True, writeMaterials=True, dataFormat="ogawa",
+    cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=True,
+                  optimizationThreshold=40000, writeUVs=True, writeMaterials=True, dataFormat="ogawa",
                   directory=os.path.dirname(alembic_path),
                   fileName=os.path.basename(alembic_path))
+
+
+def import_alembic_cache(cache_path, cache_namespace, root_path, messager):
+    cache_path = cache_path.replace('//', '/')
+    messager('Importing Alembic Cache: %s' % (cache_path,))
+    messager('Using namespace %r' % (cache_namespace,))
+
+    from .utils import ensure_alembic_loaded
+    from . import namespace
+
+    ensure_alembic_loaded(messager)
+
+    if cache_namespace is None:
+        display_layer_name = 'Alembic_Cache'
+
+        class NoContext(object):
+            def __init__(self, *args, **kwargs):
+                super(NoContext, self).__init__()
+
+            def __enter__(self, *args, **kwargs):
+                pass
+
+            def __exit__(self, *args, **kwargs):
+                pass
+
+        context_generator = NoContext
+    else:
+        display_layer_name = cache_namespace + '_layer'  # YOU CAN HAVE A LAYER W/ SAME NAME AS A NAMESPACE :/ we need a suffix :'(
+        context_generator = namespace.context
+        root_path = cache_namespace + (':%s' if root_path else '')
+
+    with context_generator(cache_namespace):
+        if not root_path:
+            root_path = cmds.group(n=os.path.basename(cache_path).split('.', 1)[0], em=True)
+            cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import',
+                                reparent=root_path)
+        else:
+            alembic_node = cmds.AbcImport(cache_path, fitTimeRange=True, setToStartFrame=True, mode='import')
+            root_path = '|' + cmds.ls(cmds.listConnections(alembic_node), transforms=True,
+                                           l=True)[0][1:].split('|', 1)[0]
+    cmds.createDisplayLayer(
+        name=display_layer_name, makeCurrent=False
+    )
+    cmds.editDisplayLayerMembers(
+        display_layer_name, root_path, noRecurse=False
+    )
+    messager("Archive loaded.")
+    return root_path
 
 
 def import_gpu_cache(file_path, namespace, messager):
@@ -217,3 +279,44 @@ def import_gpu_cache(file_path, namespace, messager):
     node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=transform)
     cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
     return transform
+
+
+def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, messager):
+    '''
+    This bakes the static part of an asset to lighten up the shot bake.
+    /!\ Returns True if there some shapes were found to bake.
+    '''
+    from .utils import ensure_alembic_loaded, get_shapes, list_set_content
+
+    ensure_alembic_loaded(messager)
+
+    start, end, step = 1, 1, 1
+
+    static_shapes = get_shapes(list_set_content(bksn_static_set_name), messager)
+    bake_shapes = get_shapes(list_set_content(bksn_set_name), messager)
+
+    shapes = list(static_shapes - bake_shapes)
+
+    if shapes:
+        messager('Using %i shapes' % len(shapes))
+    else:
+        raise RuntimeError('No shape candidat for static bake. Cancel...')
+
+    messager('Generating Static Cache %r (@ Frame 1)' % (static_cache,))
+    jobArgs = [
+        '-file %s' % static_cache,
+        '-frameRange %i %i -step %f' % (start, end, step),
+        '-selection',
+        '-writeVisibility',
+        '-autoSubd',
+        '-uv',
+        '-attr vrayUserAttributes',
+        '-attrPrefix smks_',
+    ]
+
+    cmds.select(shapes, replace=True)
+
+    cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=static_cache)
+
+    messager('Static Bake done in %s' % (static_cache,))
+

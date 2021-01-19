@@ -70,7 +70,7 @@ class ExploreBrowserAction(ExploreEditAction):
         return True
 
     def _get_edited_path(self, button):
-        return self._folder.path.get().replace('/', '\\')
+        return self._folder.path().replace('/', '\\')
 
 
 class AvailableTags(flow.values.ChoiceValue):
@@ -209,7 +209,7 @@ class UpdateIndexAction(flow.Action):
         return False
 
     def run(self, button):
-        return self._file._files._update_search_info(self._file.path.get())
+        return self._file._files._update_search_info(self._file.path())
 
 
 class ThumbnailAction(flow.Action):
@@ -294,7 +294,7 @@ class DeleteFileAction(flow.Action):
         return True
 
     def get_buttons(self):
-        self.message.set("You are about to remove %r. Are you sure to do that ?" % self._file.path.get())
+        self.message.set("You are about to remove %r. Are you sure to do that ?" % self._file.path())
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -312,7 +312,7 @@ class LibraryFile(flow.Object):
     _files = flow.Parent()
 
     display_name = flow.Param('').ui(editable=False)
-    path = flow.Param('').ui(editable=False, hidden=True)
+    _path = flow.Param('').ui(editable=False, hidden=True)
     key = flow.Param(0).ui(editable=False, hidden=True)
     namespace = flow.Param('').ui(editable=False, hidden=True)
     original_path = flow.Param('').ui(editable=False)
@@ -338,26 +338,29 @@ class LibraryFile(flow.Object):
     def _create_value_store(cls, parent, name):
         return flow.MemoryValueStore()
 
+    def path(self):
+        return self._path.get()
+
     def touch(self):  # block touch involved by configure
         if self._set:
             super(LibraryFile, self).touch()
 
     def set_thumbnail(self, thumbnail):
-        self._files.update_file_thumbnail(self.path.get(), thumbnail)
+        self._files.update_file_thumbnail(self.path(), thumbnail)
 
     def explore(self):
         import subprocess
-        subprocess.Popen(['explorer.exe', '/select,%s' % self.path.get().replace('/', '\\')])
+        subprocess.Popen(['explorer.exe', '/select,%s' % self.path().replace('/', '\\')])
 
     def open(self):
         import subprocess
-        subprocess.Popen(['explorer.exe', self.path.get().replace('/', '\\')])
+        subprocess.Popen(['explorer.exe', self.path().replace('/', '\\')])
 
     def get_thumbnail_path(self):
-        return self._files.get_thumbnail_path(self.path.get())
+        return self._files.get_thumbnail_path(self.path())
 
     def get_original_thumbnail_path(self):
-        return self._files.get_original_thumbnail_path(self.path.get())
+        return self._files.get_original_thumbnail_path(self.path())
 
     def child_value_changed(self, child_value):
         if not self._set:
@@ -369,7 +372,7 @@ class LibraryFile(flow.Object):
 
     def configure(self, data):
         self._set = False
-        self.path.set(data.get('_path'))
+        self._path.set(data.get('_path'))
         self.author.set(data.get('author', '_unknown_'))
         self.original_path.set(data.get('_original_path'))
         self.display_name.set(data.get('name') or data.get('filename') or 'unnamed')
@@ -382,13 +385,13 @@ class LibraryFile(flow.Object):
     def remove(self):
         import os
         try:
-            os.remove(self.path.get())
+            os.remove(self.path())
         except OSError:
             pass
-        self._files.remove(self.path.get())
+        self._files.remove(self.path())
 
     def rename(self, new_name):
-        self._files.rename(self.path.get(), new_name)
+        self._files.rename(self.path(), new_name)
         self.display_name.set(new_name)
         self.touch()
 
@@ -542,7 +545,7 @@ class AssetList(flow.DynamicMap):
         return self.mapped_types.get(name) or self.mapped_type()
 
     def get_key(self, path):
-        key = path[len(self._files_parent.path.get()):]
+        key = path[len(self._files_parent.path()):]
         key = key.replace('\\', '/').replace('/', '')
         key = str(hashlib.sha224(key.encode()).hexdigest())
         return 'K' + key
@@ -784,7 +787,7 @@ class PythonScriptsList(AssetList):
 class Files(flow.Object):
 
     _folder = flow.Parent()
-    path = flow.Computed()
+    _path = flow.Computed()
 
     _next_id = flow.IntParam(1)
 
@@ -813,9 +816,12 @@ class Files(flow.Object):
         self.assets[self.HDR] = self.hdri
         self.assets[self.PY_SCRIPT] = self.py_script
 
+    def path(self):
+        return self._path.get()
+
     def compute_child_value(self, child_value):
-        if child_value is self.path:
-            self.path.set(self._folder.path.get())
+        if child_value is self._path:
+            self._path.set(self._folder.path())
         else:
             super(Files, self).compute_child_value(child_value)
 
@@ -823,7 +829,7 @@ class Files(flow.Object):
         import shutil
         for assets in self.assets.values():
             assets.clear()
-        shutil.rmtree(self.path.get())
+        shutil.rmtree(self.path())
         self._next_id.set(1)
 
     def add(self, path, category=None, data={}):
@@ -841,8 +847,8 @@ class Files(flow.Object):
 
         uni_path = path.replace('\\', '/')
         assets_list = self.assets[category]
-        print("Import %r to %r" % (uni_path, self.path.get()))
-        if not uni_path.startswith(self.path.get().replace('\\', '/')):
+        print("Import %r to %r" % (uni_path, self.path()))
+        if not uni_path.startswith(self.path().replace('\\', '/')):
             uni_path = self.import_file(category, path, data.get('name'), self.next_id()).replace('\\', '/')
         file_document = {
             'filename':  os.path.basename(uni_path),
@@ -857,7 +863,7 @@ class Files(flow.Object):
 
     def import_file(self, category, path, name, file_id):
         assets_list = self.assets[category]
-        imported_folder = os.path.join(self.path.get(), assets_list.name().title())
+        imported_folder = os.path.join(self.path(), assets_list.name().title())
         filename = os.path.basename(path)
         base, ext = os.path.splitext(filename)
         if name:
@@ -975,11 +981,14 @@ class ImportFileConnectAction(flow.ConnectAction):
 
 class Library(flow.Object):
 
-    path = flow.Param('').ui(editable=False)
+    library_path = flow.Param('').ui(editable=False)
     explore = flow.Child(ExploreBrowserAction)
     import_file_action = flow.Child(ImportFileAction).ui(label="Import File")
     _import_file_action = flow.Child(ImportFileConnectAction)
     files = flow.Child(Files)
+
+    def path(self):
+        return self.library_path.get()
 
     def add_file(self, file_path, category=None, data={}):
         return self.files.add(file_path, category, data)
@@ -1056,9 +1065,9 @@ class InitializeFolderAction(flow.Action):
     def run(self, button):
         if button == self.CANCEL:
             return
-        if not self.path.get():
+        if not self.path():
             return self.get_result(close=False)
-        self._browser.add(self.path.get())
+        self._browser.add(self.path())
         self._browser.touch()
 
 
@@ -1086,11 +1095,11 @@ class Libraries(flow.Map):
         return self.add(library_name)
 
     def add(self, library_name, object_type=None):
-        if not os.path.isdir(self._parent.path.get()):
-            raise RuntimeError("%s path is not valid ! (%s)" % (self._parent.name(), self._parent.path.get()))
-        library_path = os.path.join(self._parent.path.get(), library_name)
+        if not os.path.isdir(self._parent.path()):
+            raise RuntimeError("%s path is not valid ! (%s)" % (self._parent.name(), self._parent.path()))
+        library_path = os.path.join(self._parent.path(), library_name)
         library = super(Libraries, self).add(library_name, object_type)
-        library.path.set(library_path.replace('\\', '/'))
+        library.library_path.set(library_path.replace('\\', '/'))
         return library
 
 

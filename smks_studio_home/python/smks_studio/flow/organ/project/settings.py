@@ -61,6 +61,8 @@ class CompoRenderSettings(SmksObject):
 class MayaSettings(SmksObject):
     ICON = 'settings'
 
+    _main_settings = flow.Parent()
+
     def __init__(self, parent, name):
         super(MayaSettings, self).__init__(parent, name)
         self.project_path = self.get_maya_project_path()
@@ -70,6 +72,9 @@ class MayaSettings(SmksObject):
         ret = dict(
             maya_project_path=self.project_path,
             user_away_path=self.user_away_path,
+            height=self._main_settings.image.height.get(),
+            width=self._main_settings.image.width.get(),
+            frame_rate=self._main_settings.image.frame_rate.get()
         )
         return ret
 

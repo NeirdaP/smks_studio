@@ -196,7 +196,10 @@ def add_image(file_path):
 
 
 def libraries_path():
-    return [os.path.abspath(lib.filepath) for lib in bpy.data.libraries if any(obj.users > 1 for obj in lib.users_id)]
+    return [
+        os.path.abspath(lib.filepath)
+        for lib in bpy.data.libraries if any(obj.users > 1 for obj in lib.users_id)
+    ]
 
 
 def get_collection_parent(collection, data=None):
@@ -240,21 +243,24 @@ def link_external_scene(blender_path, collection_pattern='*', destination_scene=
 def reference_external_scene(blender_path, library_override=False,
                              collection_pattern='*', id=None, destination_scene=None, messager=None):
     import fnmatch
+    import re
     if not messager:
         messager = print_message
 
     messager("Reference %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
-        data_dst.scenes = data_src.scenes
+        print(data_dst.collections)
 
     if not destination_scene:
-        destination_scene = bpy.data.scenes[0]
+        destination_scene = bpy.context.scene
+        destination_collection = bpy.context.collection
 
     imported = []
 
     cols = set()
     for col in data_dst.collections:
+        print("reference", col)
         if get_collection_parent(col, data_dst):
             continue
         unselect_all()
@@ -263,20 +269,27 @@ def reference_external_scene(blender_path, library_override=False,
         if not id:
             id = col.name
 
-        for object in bpy.data.objects:
-            if object.instance_type != "COLLECTION":
-                continue
-            try:
-                if object["reference_id"] == id:
-                    instance = object
-            except KeyError:
-                pass
+        int_id = 1
+        try:
+            int_id = int(re.match(r"\d+").groups())
+        except Exception as e:
+            print("Cannot find id number: %s" % int_id)
+        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
+        print("Search for %s" % collection_name)
+        try:
+            instance = bpy.data.objects[collection_name]
+        except KeyError:
+            pass
 
         if not instance:
-            try:
-                instance = bpy.data.objects[col.name]
-            except KeyError:
-                pass
+            for object in bpy.data.objects:
+                if object.instance_type != "COLLECTION":
+                    continue
+                try:
+                    if object["reference_id"] == id:
+                        instance = object
+                except KeyError:
+                    pass
 
         if not instance or instance.instance_type != "COLLECTION":
             instance = bpy.data.objects.new(col.name, None)
@@ -289,16 +302,17 @@ def reference_external_scene(blender_path, library_override=False,
         else:
             if existing_collection.library is None:
                 root = [object for object in existing_collection.objects if "ROOT" in object.name]
-                if root and root[0].location.length() > 1:
+                if root and root[0].location.length > 1:
                     instance.location = root[0].location
                     instance.rotation_quaternion = root[0].rotation_quaternion
 
         instance.instance_collection = col
         instance["reference_id"] = id
         try:
+            print(destination_scene, destination_scene.collection)
             destination_scene.collection.objects.link(instance)
-        except RuntimeError:
-            pass
+        except RuntimeError as e:
+            print(e)
         cols.add(instance)
 
     for col in cols:
@@ -474,14 +488,14 @@ def list_meshes(collection_pattern='*', get_hierarchy=False):
         if not fnmatch.fnmatch(collection.name, collection_pattern):
             continue
         for object in collection.all_objects:
-            if object.type == 'MESH':
+            if object.instance_type == "COLLECTION":
+                meshList.append(object)
+            elif object.type == 'MESH':
                 if 'CAM_LOOKDEV_TURN' in str(object):
                     continue
                 meshList.append(object)
-
-            if object.name == 'WORLD':
+            elif object.name == 'WORLD':
                 meshList.append(object)
-
     if get_hierarchy:
         for o in meshList:
             if o.parent and o.parent not in meshList:
@@ -532,8 +546,15 @@ def select(objects, replace=True):
     if replace:
         unselect_all()
     for object in objects:
-        if object.name in bpy.context.view_layer.objects:
+        object.hide_select = False
+        try:
             object.select_set(state=True)
+            if object.instance_type == "COLLECTION" and object.instance_collection:
+                object.instance_collection.hide_select = False
+                # select(object.instance_collection.all_objects, False)
+                object.instance_collection.select_set(state=True)
+        except Exception as e:
+            print(e)
     if object:
         set_object_as_current(object)
 
@@ -571,13 +592,8 @@ def get_root_object():
     return root
 
 
-def export_fbx(destination_file, objects_to_export, export_hierarchy=True):
-    if export_hierarchy:
-        for o in objects_to_export:
-            if o.parent and o.parent not in objects_to_export:
-                objects_to_export.append(o.parent)
-
-    for object in set(objects_to_export):
+def conform_names(objects):
+    for object in objects:
         object.name = object.name.rsplit(':', 1)[-1]
         if object.name.endswith(".001"):
             object.name = object.name[:-4]
@@ -587,9 +603,38 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True):
             object.name = "%s_%02d" % (object[:-4], id)
         object.name = object.name.replace('.', '_')
 
+
+def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export_hierarchy=True, scale=1.0):
+    if export_hierarchy:
+        for o in objects_to_export:
+            if o.parent and o.parent not in objects_to_export:
+                objects_to_export.append(o.parent)
+
+    objects_to_export = set(objects_to_export)
+    conform_names(objects_to_export)
+
+    if start < 0:
+        start = bpy.context.scene.frame_start
+    if end < 0:
+        end = bpy.context.scene.frame_end
+
+    select(objects_to_export)
+
+    bpy.ops.wm.alembic_export(filepath=destination_file, global_scale=scale, start=start,
+                              end=end, selected=True)
+
+
+def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale=0.01):
+    if export_hierarchy:
+        for o in objects_to_export:
+            if o.parent and o.parent not in objects_to_export:
+                objects_to_export.append(o.parent)
+
+    conform_names(set(objects_to_export))
+
     select(objects_to_export)
     bpy.ops.export_scene.fbx(filepath=destination_file,
-                             global_scale=0.01,
+                             global_scale=scale,
                              use_selection=True,
                              use_custom_props=True,
                              bake_anim=False)
@@ -629,3 +674,10 @@ def remove_all_modifiers(meshes):
     for mesh in meshes:
         for modifier in list(mesh.modifiers):
             mesh.modifiers.remove(modifier)
+
+
+def all_children(object):
+    children = object.children
+    for child in object.children:
+        children += all_children(child)
+    return children

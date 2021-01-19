@@ -62,6 +62,53 @@ class RemoveCastingItemAction(SmksAction):
         casting.touch()
 
 
+class ImportSubCastingAction(SmksAction):
+
+    ICON = 'actors'
+
+    _casting = flow.Parent(2)
+    _casting_item = flow.Parent()
+
+    OK_MISSING, OK_ALL = 'Import Missing', 'Import All'
+    OK = OK_MISSING
+
+    def allow_context(self, context):
+        if not super(ImportSubCastingAction, self).allow_context(context):
+            return False
+        casted = self._casting_item.casted.get()
+        try:
+            return bool(casted.casting.mapped_names())
+        except AttributeError:
+            return False
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        buttons = super(ImportSubCastingAction, self).get_buttons()
+        casted = self._casting_item.casted.get()
+        sub_casting = casted.casting.mapped_names()
+        self.message.set("Import casting of %s (%d items)" % (casted.name(), len(sub_casting)))
+        return buttons + [self.OK_ALL]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        casted = self._casting_item.casted.get()
+        sub_casting = casted.casting.mapped_items()
+
+        if button is self.OK_MISSING:
+            existing = set(self._casting.mapped_names())
+        else:
+            existing = set()
+
+        for sub_item in sub_casting:
+            if sub_item.name() in existing:
+                continue
+            self._casting.add_asset(sub_item.casted.get(), sub_item.cast_id.get())
+        self._casting.touch()
+
+
 class CastingItem(SmksObject):
     ICON = 'asset'
 
@@ -76,6 +123,8 @@ class CastingItem(SmksObject):
 
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
     remove_this_asset = flow.Child(RemoveCastingItemAction).ui(hidden=True)
+
+    import_sub_casting = flow.Child(ImportSubCastingAction)
 
     _is_static_override = flow.Param(None)
     _use_shading_scene_override = flow.Param(None)
@@ -343,7 +392,24 @@ class Casting(SmksMap):
             max_index = max(max_index, index)
         return max_index + 1
 
-    def add(self, asset_name, cast_id=None):
+    def find(self, asset_name, cast_id=None):
+        if cast_id:
+            try:
+                namespace = self.make_namespace(asset_name, cast_id)
+                return self.get_mapped(namespace)
+            except:
+                return None
+        for name in self.mapped_names():
+            if asset_name in name:
+                return self.get_mapped(name)
+        return None
+
+    def add(self, asset, cast_id=None):
+        if isinstance(asset, flow.Object):
+            asset_name = asset.name()
+        else:
+            asset_name = asset
+            asset = None
         if cast_id is None:
             cast_id = self.get_next_id(asset_name)
         namespace = self.make_namespace(asset_name, cast_id)
@@ -351,7 +417,7 @@ class Casting(SmksMap):
 
         casting_item.cast_id.set(cast_id)
         casting_item.namespace.set(namespace)
-
+        casting_item.asset.set(asset)
         return casting_item
 
     def multi_add(self, asset_name, count):

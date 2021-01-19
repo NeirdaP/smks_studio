@@ -105,7 +105,8 @@ class SceneDescriptionJson(Product):
 
     def read_and_apply(self, reader, sd_version=None):
         """
-        :param type reader: SceneDescription Reader implementing apply functions for a specific DCC
+        :param reader: SceneDescription Reader implementing apply functions for a specific DCC
+        :type reader: () -> SceneDescriptionJson
         """
         scene_description = self.read_sd(sd_version)
         reader.apply_scene_info(scene_description["scene_info"])

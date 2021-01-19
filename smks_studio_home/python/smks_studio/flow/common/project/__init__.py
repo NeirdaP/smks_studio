@@ -44,17 +44,17 @@ class SetPathAction(flow.Action):
         return True
 
     def run(self, button):
-        self._parent.path.set(self.path.get())
+        self._parent._path.set(self.path.get())
         self._parent.touch()
 
 
 class CustomBrowser(Browser):
 
-    path = flow.Param('')
+    _path = flow.Param('')
     set_path = flow.Child(SetPathAction)
 
     def get_root_path(self):
-        return self.path.get()
+        return self._path.get()
 
 
 class ChangeStoreAction(SmksAction):
@@ -143,6 +143,12 @@ class SmksProject(SmksObject, FolderMixin):
         raise NotImplementedError()
 
     def get_settings(self):
+        raise NotImplementedError()
+
+    def get_assets_path(self):
+        raise NotImplementedError()
+
+    def get_shots_path(self):
         raise NotImplementedError()
 
     def get_object_monkey_patch(self, object):

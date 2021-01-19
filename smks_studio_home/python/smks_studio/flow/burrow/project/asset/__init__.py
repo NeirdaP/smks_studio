@@ -8,9 +8,10 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
+from smks_kabaret.flow import SmksObject, SmksAction
+
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_kabaret.flow import SmksObject, SmksAction
 from smks_studio.flow.organ.project.settings import Settings
 
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser
@@ -296,7 +297,7 @@ class SyncWithProdTracker(SmksAction):
 
     _assets = flow.Parent()
 
-    running = flow.BoolParam().ui(hidden=True)
+    running = flow.Param()
 
     DEFAULT_MESSAGE = "Synchronise with production tracker:"
     OK = "Synchronise"
@@ -318,14 +319,17 @@ class SyncWithProdTracker(SmksAction):
 
     def get_buttons(self):
         if self.running.get():
-            self.message.set("Synchronizing is currently running")
+            self.message.set("Synchronizing is currently running by %s" % self.running.get())
             return [self.CANCEL]
         return super(SyncWithProdTracker, self).get_buttons()
 
     def synchronize(self, prod_tracker_assets):
         import time
+        import getpass
+
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.asset')
+        self.running.set(getpass.getuser())
 
         max = float(len(prod_tracker_assets))
         for i, asset in enumerate(prod_tracker_assets):
@@ -374,7 +378,7 @@ class SyncWithProdTracker(SmksAction):
 
         logger.info("Synchronizing Ended !")
 
-        self.running.set(False)
+        self.running.set("")
         self._assets.touch()
 
     def run(self, button):
@@ -385,8 +389,6 @@ class SyncWithProdTracker(SmksAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker_assets = prod_tracker.get_assets()
-
-        self.running.set(True)
 
         self._sync_process = threading.Thread(target=self.synchronize, args=[prod_tracker_assets])
         self._sync_process.start()

@@ -1,28 +1,26 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
-
 from __future__ import absolute_import
 
+import os
 
 # lib imports
-import traceback
 
 import kabaret.flow as flow
 
+from .video import VLC, QuickTime
+from .images import PDPlayer
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
 
 
 def _do_add_selection_to_set(name):
     import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.add_selection_to_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
 def _do_remove_selection_from_set(name):
     import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.remove_selection_from_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
@@ -111,8 +109,6 @@ class ExportSelectionAction(flow.Action):
     def configure_dialog(self, dialog):
         import maya.cmds as cmds
 
-        from qtpy import QtWidgets
-
         dialog.file_edit.setEnabled(False)
         dialog.file_browse_btn.setEnabled(False)
         dialog.file_edit.setText(cmds.file(q=True, sn=True) or "Untitled.ma")
@@ -145,7 +141,7 @@ class ExportSelectionAction(flow.Action):
         import os
 
         import maya.cmds as cmds
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         maya_objects = maya_objects + (cmds.listRelatives(maya_objects) or [])
         objects, relativeNamespace = maya_utils.ls(maya_objects, showNamespace=True)
@@ -209,7 +205,7 @@ class ExportSelectionAction(flow.Action):
         import os
         import maya.cmds as cmds
 
-        from smks_studio.flow.organ.organ_procs.assets.maya import playblast_manager
+        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
@@ -238,21 +234,21 @@ class ExportSelectionAsModelAction(ExportSelectionAction):
     @classmethod
     def to_export(cls):
         import maya.cmds as cmds
-        from smks_studio.flow.organ.organ_procs.assets.maya import get_selection_shapes
-        selection = get_selection_shapes()
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_selection
+        selection = get_selection()
 
         return cmds.ls(selection, shapes=True, geometry=True, materials=True, transforms=True)
 
     @classmethod
     def validate_import(cls, data):
         import maya.cmds as cmds
-        from smks_studio.flow.organ.organ_procs.assets.maya import get_selection_shapes
-        selection = cmds.ls(selection=True)
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_selection
+        selection = get_selection()
 
         if not selection:
             return False, 'Please select something'
 
-        selected = get_selection_shapes()
+        selected = cmds.ls(selection, shapes=True, geometry=True, materials=True, transforms=True)
         if not selected:
             return False, 'Please select a geom'
         return True, ''
@@ -339,7 +335,7 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
     def to_export(cls):
         import maya.cmds as cmds
 
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         current_selection = cmds.ls(selection=True)
         maya_objects = current_selection
@@ -364,7 +360,7 @@ class ExportSelectionAsShaderAction(ExportSelectionAction):
         import tempfile
         import os
 
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         tmp_folder = tempfile.mkdtemp()
         shaders = self.to_export()
@@ -550,7 +546,7 @@ class RenderThumbnailAction(ThumbnailAction):
         import tempfile
         import os
 
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         tmp_folder = tempfile.mkdtemp()
         current_selection = cmds.ls(selection=True)
@@ -599,7 +595,7 @@ class BlastThumbnailAction(ThumbnailAction):
         import os
         import maya.cmds as cmds
 
-        from smks_studio.flow.organ.organ_procs.assets.maya import playblast_manager
+        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
 
         frame = cmds.currentTime(q=True)
         tmp_thumb_folder = tempfile.mkdtemp()
@@ -640,7 +636,7 @@ class MayaFile(LibraryFile):
     def import_in_maya(self):
         import maya.cmds as cmds
 
-        path = self.path.get()
+        path = self.path()
         imported = []
         if isinstance(self._files, (ModelsList, ShadersList, ActorsList, LightsList)):
             imported = cmds.file(path, i=True, groupReference=True, groupName=self.namespace.get(),
@@ -758,7 +754,7 @@ class InitMayaSettings(flow.Action):
         return False
 
     def run(self, button):
-        from smks_studio.flow.organ.organ_procs.assets.maya import apply_maya_settings
+        from smks_studio.flow.common.dcc_scripts.maya.utils import apply_maya_settings
 
         def messager(message):
             print(message)
@@ -845,7 +841,7 @@ class SupaSaveClientAction(flow.Action):
         try:
             return self._task.publish
         except AttributeError:
-            return self._task.scene.publish
+            return self._context.get_edited_object().publish
 
     def run(self, button):
         publish_action = self._get_publish_action()
@@ -886,6 +882,9 @@ class MayaContext(flow.Object):
             import logging
             logging.getLogger('kabaret.smks_studio.maya').warn("Cannot find MainWindow: %r", e)
         return None
+
+    def get_edited_object(self):
+        return self._parent.scene
 
     def get_library(self):
         return self.library
@@ -977,6 +976,30 @@ class RemoveFromStaticBKSNAction(flow.Action):
 
     def get_static_bksn_set_name(self):
         return self._scene.asset.asset_config.get_static_bksn_set_name()
+
+
+class AddVRAYSelectionSet(flow.Action):
+    _scene = flow.Parent(2)
+
+    selection_tag = flow.Param("noSmooth")
+    CANCEL, OK = "Cancel", "Apply"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Tag the current selection for Vray/Vrak\n"
+                         "Example:\nselection tag='noSmooth' ->"
+                         "\n\tSelection Set 'vray_sel_noSmooth' ->"
+                         "\n\t\tVray attr 'noSmooth=sel'")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
+
+        if button is self.CANCEL:
+            return
+        add_selection_to_set("vray_sel_%s" % self.selection_tag.get())
 
 
 # class OpenLibraryBrowserAction(flow.Action):
@@ -1274,4 +1297,74 @@ class UseCurrentSceneAsWorkAction(flow.Action):
         scene = self.get_work_scene()
         cmds.file(rename=scene.path())
         cmds.file(save=True)
-        return self.get_result(goto=scene._mng.parent.get_maya_context().oid())
+        return self.get_result(goto=scene._mng.parent.get_context_node().oid())
+
+
+class PlayBlastPlaySeqAction(PDPlayer):
+
+    def _get_edited_path(self, button):
+        return button
+
+
+class PlayBlastPlayMovAction(QuickTime):
+
+    def _get_edited_path(self, button):
+        return button
+
+
+class CreateAdditionalBksnClientAction(flow.Action):
+    ICON = 'selection_set'
+
+    def get_buttons(self):
+        self.message.set('This will create the ADDITIONAL_BKSN selection set if needed.')
+        return ['Go']
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+        rigging_anim.create_additional_bksn()
+
+
+class ShowPlayBlastManager(flow.Action):
+    _anim = flow.Parent(2)
+
+    montage_range = flow.Computed()
+    _play_sequence = flow.Child(PlayBlastPlaySeqAction)
+    _play_mov = flow.Child(PlayBlastPlayMovAction)
+
+    def compute_child_value(self, child_value):
+        if child_value == self.montage_range:
+            self.montage_range.set(self._anim.get_montage().get_scene_range())
+        else:
+            super(ShowPlayBlastManager, self).compute_child_value(child_value)
+
+    def get_publish_blast_action(self):
+        return self._anim.blast._publish_blast
+
+    def needs_dialog(self):
+        return False
+
+    def get_scene(self):
+        return self._anim.scene
+
+    def get_cameras(self):
+        return self._anim.get_casting().get_blast_camera_names()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_gui
+
+        self.message.set(
+            "<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
+        scene_path = self.get_scene().path()
+        dir, base = os.path.split(scene_path)
+        local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
+
+        default_camera = ''
+        cameras = self.get_cameras()
+        if cameras:
+            default_camera = cameras[0]
+
+        playblast_gui.show_panel(
+            self.montage_range, self._play_sequence, self._play_mov,
+            self.get_publish_blast_action(),
+            default_camera, local_path, scene_path
+        )

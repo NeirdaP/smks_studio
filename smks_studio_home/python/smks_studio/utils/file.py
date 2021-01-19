@@ -1,3 +1,5 @@
+import os
+
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
 
@@ -288,23 +290,6 @@ def find_frame_range(path):
     return base, path, first, last
 
 
-def get_app_data_folder(subfolder=''):
-    import platform
-    import os
-
-    system = platform.system().lower()
-    if 'win' in system:
-        folders = [os.environ['APPDATA'], os.environ['PROGRAMDATA'], os.environ['LOCALAPPDATA']]
-    else:
-        folders = ['/usr/share', os.path.expanduser('~/.config'),
-                   os.path.expanduser('~'), os.path.expanduser('~/.local/share')]
-    for f in folders:
-        folder = os.path.join(f, subfolder)
-        if os.path.exists(folder):
-            return folder
-    return None
-
-
 SEQ_MATCHER = None
 
 
@@ -334,3 +319,47 @@ def get_sequence_pattern(frame_path):
         return matcher.sub(r'%s%s.' % (match.group(1), '%%0%dd' % len(frame_str)), frame_path)
     return frame_path
 
+
+def get_app_data_folder(subfolder=''):
+    import platform
+
+    system = platform.system().lower()
+    if 'win' in system:
+        folders = [os.environ['APPDATA'], os.environ['PROGRAMDATA'], os.environ['LOCALAPPDATA']]
+    else:
+        folders = ['/usr/share', os.path.expanduser('~/.config'),
+                   os.path.expanduser('~'), os.path.expanduser('~/.local/share')]
+    for f in folders:
+        folder = os.path.join(f, subfolder)
+        if os.path.exists(folder):
+            return folder
+
+    folder = os.path.join(folders[0], subfolder)
+    try:
+        os.makedirs(folder)
+    except OSError:
+        pass
+    return folder
+
+
+def open_file_manager(filepath):
+    import subprocess
+    import platform
+
+    system = platform.system().lower()
+
+    path = os.path.abspath(filepath)
+    while path and not os.path.exists(path):
+        path = os.path.dirname(path)
+        if path == os.path.dirname(path):
+            path = ''
+            break
+
+    if 'win' in system:
+        if os.path.isfile(path):
+            args = ["explorer", '/select,%s' % path]
+        else:
+            args = ["explorer", path]
+        return subprocess.Popen(args)
+    else:
+        raise NotImplementedError("Not implemented for other OS")

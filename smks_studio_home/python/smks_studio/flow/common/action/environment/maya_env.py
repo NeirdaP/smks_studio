@@ -165,6 +165,10 @@ class VrayEnvironment(PluginEnvironment):
             )
 
         vray_dir = self.get_vray_dir(maya_version)
+        try:
+            vray_version = int(self.vray_version.get())
+        except:
+            vray_version = 43000
 
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
@@ -174,12 +178,14 @@ class VrayEnvironment(PluginEnvironment):
             return path
 
         self.add_environment_path('MAYA_RENDER_DESC_PATH', get_vray_path('maya_root/bin/rendererDesc'))
-        os.environ['VRAY_FOR_MAYA%s_MAIN_x64' % (maya_version,)] = get_vray_path('maya_vray')
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,),
+        prefix = '' if vray_version >= 40000 else '_x64'
+
+        os.environ['VRAY_FOR_MAYA%s_MAIN%s' % (maya_version, prefix)] = get_vray_path('maya_vray')
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS%s' % (maya_version, prefix),
                                   get_vray_path('maya_vray/vrayplugins'))
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), self.custom_plugins_path.get())
-        self.add_environment_path('VRAY_TOOLS_MAYA%s_x64' % (maya_version,), get_vray_path('vray/bin'))
-        self.add_environment_path('VRAY_OSL_PATH_MAYA%s_x64' % (maya_version,), get_vray_path('vray/opensl'))
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS%s' % (maya_version, prefix), self.custom_plugins_path.get())
+        self.add_environment_path('VRAY_TOOLS_MAYA%s%s' % (maya_version, prefix), get_vray_path('vray/bin'))
+        self.add_environment_path('VRAY_OSL_PATH_MAYA%s%s' % (maya_version, prefix), get_vray_path('vray/opensl'))
         self.add_environment_path('VRAY_AUTH_CLIENT_FILE_PATH', self.vray_root.get())
 
         self.add_environment_path('PATH', get_vray_path('maya_root/bin').replace('/', '\\') + ';'
@@ -190,8 +196,8 @@ class VrayEnvironment(PluginEnvironment):
         self.add_environment_path('PYTHONPATH', get_vray_path('maya_vray/scripts'))
         # self.add_environment_path('MAYA_MODULE_PATH', get_vray_path('maya_root/modules'))
         os.environ['VRAY_PATH'] = get_vray_path('maya_vray/bin')
-        self.add_environment_path('VRAY_TOOLS_MAYA%s_x64' % (maya_version,), get_vray_path('maya_vray/bin'))
-        self.add_environment_path('VRAY_PLUGINS_x64', get_vray_path('maya_vray/plug-ins'))
+        self.add_environment_path('VRAY_TOOLS_MAYA%s%s' % (maya_version, prefix), get_vray_path('maya_vray/bin'))
+        self.add_environment_path('VRAY_PLUGINS%s', get_vray_path('maya_vray/plug-ins'))
 
         sys.path.append(get_vray_path('maya_vray/scripts'))
 
@@ -423,6 +429,9 @@ class YetiEnvironment(PluginEnvironment):
         self.add_environment_path('VRAY_PLUGINS_x64', get_yeti_path('bin'))
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_yeti_path('bin'))
 
+        self.add_environment_path('VRAY_PLUGINS', get_yeti_path('bin'))
+        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,), get_yeti_path('bin'))
+
         self.add_environment_path('YETI_HOME', root)
         self.add_environment_path('YETI_DOCS', get_yeti_path('docs'))
         self.add_environment_path('YETI_BIN', get_yeti_path('bin'))
@@ -633,7 +642,7 @@ class MayaEnvironment(Environment):
         ]
 
         # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
-        import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
+        import smks_studio.flow.common.dcc_scripts.maya.process.startup as maya_startup
         userSetup_path = os.path.dirname(maya_startup.__file__)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
 
@@ -658,6 +667,14 @@ class MayaEnvironment(Environment):
         self._env['MAYA'] = self.get_maya_exe()
         self._env['MAYABATCH'] = self.get_maya_batch()
         self._env['MAYAPY'] = self.get_mayapy()
+
+
+        try:
+            self._env['PROJECT_ASSETS_PATH'] = self.root().project().get_assets_path()
+            self._env['PROJECT_SHOTS_PATH'] = self.root().project().get_shots_path()
+        except (AttributeError, NotImplementedError):
+            pass
+        self._env['PROJECT_PATH'] = self.root().project().path()
 
         #
         # CONFIGURE MAYA ENV VARS
@@ -691,7 +708,7 @@ class MayaEnvironment(Environment):
         if bank:
             self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(create=True)
 
-        # This is to let the TD install their shit. (see smks_studio.flow.organ.organ_procs.maya.startup.generic_init())
+        # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.maya.startup.generic_init())
         self._env['SUPA_TOOLS_ROOT'] = self.get_value(self.script_root_path)
         super(MayaEnvironment, self).setup(context, for_rendering)
 
@@ -729,16 +746,18 @@ class MayaEnvironment(Environment):
         if tools_root:
             import sys
             sys.path.append(tools_root)
-            if not maya.cmds.about(batch=True):
-                if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
-                    import supa_tools_install  # @UnresolvedImport
-                    if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
-                        supa_tools_install.install_env(['render'])
-                    else:
-                        supa_tools_install.install_env()
-                        maya.utils.executeDeferred(self.install_supa_tools)
+            logger.info("Installing Supa Tools")
+            if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
+                import supa_tools_install  # @UnresolvedImport
+                if os.getenv(self.SMKS_RENDER_ENV) or maya.cmds.about(batch=True):
+                    supa_tools_install.install_env(['render'])
+                    logger.info("Render Supa Tools installed !")
                 else:
-                    logger.error('%r does not have supa_tools_install.py file' % tools_root)
+                    supa_tools_install.install_env()
+                    maya.utils.executeDeferred(self.install_supa_tools)
+                    logger.info("Supa Tools installed !")
+            else:
+                logger.error('%r does not have supa_tools_install.py file' % tools_root)
         else:
             logger.warning('SUPA_TOOLS_ROOT not defined in environ')
 

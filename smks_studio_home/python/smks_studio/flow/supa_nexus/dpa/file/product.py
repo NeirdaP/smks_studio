@@ -47,6 +47,7 @@ class MakeProductJob(OrganLocalJob):
     publish_message = flow.Param()
 
     def run_job(self, worker):
+        worker.set_log_filename(self.get_log_filename())
         self._product.build(self, worker)
 
 
@@ -186,7 +187,7 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         remove_product = flow.Child(RemoveProductAction)
 
     with flow.group("Pipe Stuff"):
-        make_product_jobs = flow.Child(MakeProductJobs).ui(hidden=True)
+        make_product_jobs = flow.Child(MakeProductJobs)
 
     def __init__(self, parent, name):
         super(BaseProduct, self).__init__(parent, name)
@@ -443,7 +444,7 @@ class Products(SmksMap, FolderMixin):
         try:
             new_entry = super(Products, self).add(basename.replace('-', '_'), object_type)
         except (ValueError, TypeError):
-            new_entry = super(Products, self).add(self.new_entry_name(), object_type)
+            return self.get_mapped(basename.replace('-', '_'))
         new_entry.basename.set(basename)
         basename, ext = os.path.splitext(basename)
         i = 1

@@ -21,7 +21,8 @@ from .versioning import VersioningSystem
 
 LINUX_PATH_MAP = {
     "X:": '/data/SMKS_DEV',
-    "P:": '/data/SMKS_SITE/WORKING'
+    "P:": '/data/SMKS_SITE/WORKING',
+    "M:": '/data/SMKS_SITE/WORKING'
 }
 
 
@@ -329,6 +330,10 @@ class ReversionSystem(VersioningSystem):
             (entry.name, entry.timestamp, entry.owner, entry.msg, entry.versions)
             for entry in entries
         ])
+
+    def get_revision_entry(self, file, revision):
+        rvs = self.get_client(file)
+        return rvs._get_revision_entry(revision)
 
     def get_path(self, file, version=None, revision=None, in_repo=False):
         path = file.path()

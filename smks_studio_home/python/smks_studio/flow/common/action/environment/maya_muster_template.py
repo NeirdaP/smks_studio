@@ -567,20 +567,20 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         smks_path = install_python_environment(job=job)
         self.session.muster_log(smks_path, job)
 
-        import smks_studio.flow.organ.organ_procs.maya.startup as maya_startup
+        import smks_studio.flow.common.dcc_scripts.maya.process.startup as maya_startup
 
         PYTHONPATH = []
         if existingEnvironment.hasValue('PYTHONPATH'):
             PYTHONPATH = existingEnvironment.getValue('PYTHONPATH').split(';')
         userSetup_path = os.path.dirname(maya_startup.__file__)
-        PYTHONPATH.append(SMKS_PYTHON_PATH)
+        PYTHONPATH.append(smks_path)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
         PATH = [path for path in os.environ.get("PATH", '').split(';') if 'python' not in path.lower()]
         os.environ["PATH"] = ';'.join(PATH)
 
         environment.setValue('PATH', os.environ["PATH"])
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
-        environment.setValue('SMKS_STUDIO_HOME', SMKS_PYTHON_PATH.replace('\\', '/'))
+        environment.setValue('SMKS_STUDIO_HOME', smks_path.replace('\\', '/'))
         environment.setValue('KABARET_ENVIRONMENT_OID', job.attributeGetString("ENV_OID"))
         self.session.muster_log("JOB ENV: %s" % os.environ["PATH"])
 

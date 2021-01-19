@@ -23,6 +23,90 @@ class BlenderContext(SmksObject):
         #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
 
 
+class DefaultBlenderContext(BlenderContext):
+
+    def load(self):
+        import os
+        import bpy
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+        try:
+            settings = self._task.get_settings().as_dict()
+        except AttributeError:
+            logger.warning("Cannot find settings !")
+            return
+
+        scene = bpy.context.scene
+        engine = os.getenv("SMKS_BLENDER_RENDER_ENGINE")
+        if engine:
+            scene.render.engine = engine
+        else:
+            scene.render.engine = settings.get("render_engine", "CYCLES")
+
+        frame_rate = os.getenv("SMKS_BLENDER_RENDER_FPS")
+        if frame_rate:
+            scene.render.fps = int(frame_rate)
+        else:
+            scene.render.fps = settings.get("frame_rate", 25)
+
+        width = os.getenv("SMKS_BLENDER_RENDER_WIDTH")
+        if width:
+            scene.render.resolution_x = int(width)
+        else:
+            scene.render.resolution_x = settings.get("width", 1920)
+
+        height = os.getenv("SMKS_BLENDER_RENDER_HEIGHT")
+        if height:
+            scene.render.resolution_y = int(height)
+        else:
+            scene.render.resolution_y = settings.get("height", 1080)
+
+        cam = os.getenv("SMKS_BLENDER_RENDER_CAM")
+        if cam:
+            try:
+                scene.camera = bpy.data.objects[cam]
+            except KeyError:
+                logger.warning("Cannot find camera %s" % cam)
+
+        format = os.getenv("SMKS_BLENDER_RENDER_FORMAT")
+
+        if not format:
+            format = settings.get("render_format", "png")
+
+        format = format.upper()
+        scene.render.image_settings.file_format = format
+        if format == "PNG":
+            scene.render.image_settings.compression = 0
+            scene.render.image_settings.color_depth = '8'
+
+        if scene.render.engine == "CYCLES":
+            scene.cycles.device = settings.get("render_device", "CPU")
+
+            scene.cycles.adaptive_threshold = settings.get("render_adaptive_threshold", 0.0001)
+            scene.cycles.use_adaptive_sampling = True
+            scene.cycles.samples = settings.get("render_samples", 1024)
+            scene.cycles.preview_samples = 32
+
+            scene.render.tile_x = settings.get("render_tiles_size", 32)
+            scene.render.tile_y = settings.get("render_tiles_size", 32)
+            scene.cycles.caustics_refractive = False
+            scene.cycles.caustics_reflective = False
+            scene.cycles.volume_bounces = 0
+            scene.cycles.transmission_bounces = 4
+            scene.cycles.transparent_max_bounces = 4
+            scene.cycles.transmission_bounces = 4
+            scene.cycles.use_animated_seed = True
+            scene.cycles.use_denoising = True
+            try:
+                if scene.cycles.device == "CPU":
+                    scene.cycles.denoiser = 'OPENIMAGEDENOISE'
+                else:
+                    scene.cycles.denoiser = 'OPTIX'
+            except Exception as e:
+                print(e)
+            scene.cycles.use_preview_denoising = True
+
+
 class BlenderEdit(EditAction):
 
     ICON = 'blender'
@@ -31,6 +115,7 @@ class BlenderEdit(EditAction):
     ACCEPT_PULL = True
 
     _scene = flow.Parent()
+    _default_context = flow.Child(DefaultBlenderContext)
 
     @classmethod
     def get_default_executable(cls, button):
@@ -102,7 +187,12 @@ class BlenderEdit(EditAction):
             args += ["--app-template", template]
 
         if self.is_batch_mode(button):
-            args += ['-b', "--debug-python", "--python", run_worker.__file__.replace(".pyc", ".py")]
+            args += ['-b', "--log-level", "-1",
+                     "--debug-python", "--python", run_worker.__file__.replace(".pyc", ".py")]
+
+        if self.root().session().debug_mode:
+            args += ["--debug-python", "--start-console", "--log-level", "-1", "--debug"]
+
 
         edited_path = self._get_edited_path(button)
         if edited_path:

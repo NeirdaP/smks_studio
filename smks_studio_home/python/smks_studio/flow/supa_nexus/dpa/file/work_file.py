@@ -262,7 +262,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
             self.file._basename.set(self.basename.get())
 
     def get_context_node(self):
-        return None
+        return self
 
     def _injection_provider(self, slot_name, default_type):
         return None
@@ -308,7 +308,11 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         self.touch()
         return job
 
+    def pre_build_work(self):
+        pass
+
     def initialize(self, **kwargs):
+        self.pre_build_work()
         return self.run_build_work_job(**kwargs)
 
     def update_is_available(self):
@@ -344,6 +348,15 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
                     print("Cannot update ", parent_oid, e)
+        vs_system = self.root().project().versioning_system()
+        rev_id = vs_system.get_version_revision(file, version_id="VALID")
+        message = vs_system.get_revision_entry(file, rev_id)[3]
+        if "status:" in message:
+            message, status = message.split('status:')
+        else:
+            status = None
+        self._task.add_comment("%s has been validated with message:\n\n%s" %
+                               (os.path.basename(file.path()), message), status)
 
 
 class CopyInputsIntoWorks(SmksAction):

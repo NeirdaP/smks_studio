@@ -15,7 +15,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow import SmksObject, SmksMap, SmksConnection
 
 from smks_studio.flow.common.file.file import FolderMixin
 from smks_studio.flow.common.user import UserType
@@ -79,7 +79,7 @@ class BatchJob(OrganLocalJob):
         NB_STEPS = len(items)+1
 
         for i, item in enumerate(items, start=1):
-            if item.status.get() in (SetDoneAction.VALUE_TO_SET, SetCancelledAction.VALUE_TO_SET):
+            if item.status.get() in ("DONE", "WIP", SetCancelledAction.VALUE_TO_SET):
                 continue
 
             worker.set_progress(i, NB_STEPS, 'Execute script for %s' % item.flow_object.get().name())
@@ -93,6 +93,7 @@ class BatchJob(OrganLocalJob):
                 item.status.set("ERR")
                 item.message.set(traceback.format_exc())
                 errors.append((item, e))
+                worker.message("ERR: %s - %s" % (item.flow_object.get().name(), e))
                 continue
             else:
                 item.status.set("DONE")
@@ -206,7 +207,7 @@ class BatchItem(SmksObject):
 
     batch = flow.Parent(2)
 
-    flow_object = flow.Connection(SmksObject)
+    flow_object = SmksConnection(SmksObject)
     status = flow.Param(BatchStatus.default(), BatchStatus)
     progress = flow.Param(0).ui(editor="percent", editable=False)
     message = flow.Param('').ui(editor="textarea")
@@ -329,8 +330,7 @@ class AddNewBatchAction(flow.Action):
             if self._batches.has_mapped_name(batch_name):
                 self.message.set("<font color='orange'>The batch %r already exists/</font>" % batch_name)
                 return self.get_result(close=False)
-            batch = self._batches.add(batch_name)
-            batch.destination_name.set(self.destination_folder_name.get())
+            self._batches.add(batch_name)
             self._batches.touch()
             return self.get_result()
 

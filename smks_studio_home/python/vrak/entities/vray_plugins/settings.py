@@ -616,7 +616,7 @@ class RenderChannelLights(UtilWithTargets):
         
         all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*|MayaLight*')
                 
-        for i, light in enumerate(all_lights):
+        for i, light in enumerate(sorted(all_lights, key=lambda x: x.name())):
             try:
                 light.get("channels_diffuse")
             except:
@@ -663,7 +663,7 @@ class RenderChannelLightsFull(UtilWithTargets):
             else:
                 cook_context.log("Cannot create RenderChannelLightSelect %s" % name)
 
-        for i, light in enumerate(all_lights):
+        for i, light in enumerate(sorted(all_lights, key=lambda x: x.name())):
             try:
                 current_lights_selects = light.get("channels") or []
             except:  # cannot set channel on this light

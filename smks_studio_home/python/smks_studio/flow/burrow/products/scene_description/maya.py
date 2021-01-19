@@ -54,7 +54,10 @@ class MayaSceneDescription(SceneDescriptionJson):
     def apply_asset_info(cls, reference_id, asset_dict):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-        assetRoot = maya_utils.reference_roots(reference_id)
+        try:
+            assetRoot = maya_utils.reference_roots(reference_id)
+        except RuntimeError:
+            return
         if not assetRoot:
             return
 
@@ -64,9 +67,10 @@ class MayaSceneDescription(SceneDescriptionJson):
                 assetRoot = rel
                 break
 
-        maya_utils.move_to_matrix_position(
-            assetRoot,
-            asset_dict['translation'],
-            asset_dict['rotation'],
-            asset_dict['scale']
-        )
+        if "translation" in asset_dict:
+            maya_utils.move_to_matrix_position(
+                assetRoot,
+                asset_dict['translation'],
+                asset_dict['rotation'],
+                asset_dict['scale']
+            )

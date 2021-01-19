@@ -51,8 +51,8 @@ class BakeJob(MayaLocalJob):
         return "Maya", self._anim_bake.scene.get_environment_namespace()
 
     def run_job(self, worker):
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
-        from smks_studio.flow.organ.organ_procs.assets import maya
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import bake
 
         worker.set_log_filename(self.get_log_filename())
         NB_STEPS = 100
@@ -87,7 +87,7 @@ class BakeJob(MayaLocalJob):
             worker.set_progress(10 + percent_progress * 0.75, NB_STEPS, 'Alembic Baking...')
 
         worker.set_progress(5, NB_STEPS, 'Opening Anim.')
-        assets_module.open_scene(anim_scene_path, maya_settings, worker.message)
+        utils.open_scene(anim_scene_path, maya_settings, worker.message)
 
         worker.set_progress(10, NB_STEPS, 'Storing Namespace.')
 
@@ -97,16 +97,24 @@ class BakeJob(MayaLocalJob):
             asset = item.asset.get()
             attributes[item.namespace.get()] = {
                 'TYPENAME': asset.asset_type_name()+'S',
-                'ASSETNAME': asset.name()
+                asset.asset_type_name() + 'S': "sel",
+                'ASSETNAME': asset.name(),
             }
 
-        maya.store_smks_attributes(attributes, worker.message)
-        assets_module.bake_anim(
+        utils.store_smks_attributes(attributes, worker.message)
+
+        for set in utils.ls(sets=True):
+            set_name = set.rsplit(':', 1)[-1]
+            if set_name.startswith('vray_sel_'):
+                value = set_name.replace('vray_sel_', '')
+                utils.set_vray_selection_attributes(utils.list_set_content(set), dict({value: "sel"}),
+                                                    worker.message)
+
+        bake.export_alembic_cache(
             os.path.abspath(alembic_write_path).replace('\\', '/'),
-            ["*:*_BKSN", "ADDITIONAL_BKSN"],
-            ["*:*_BKSN_STATIC", "REMOVAL_BKSN"],
-            first, last,
-            worker.message, samples=samples, progress_visitor=progress_visitor
+            set_names=["*:*_BKSN", "ADDITIONAL_BKSN"],
+            start=first, end=last,
+            messager=worker.message, samples=samples, progress_visitor=progress_visitor
         )
 
         worker.set_progress(90, NB_STEPS, 'Pushing to Server.')
@@ -210,7 +218,8 @@ class CookJob(MayaLocalJob):
         return env_dict
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs.assets import maya
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import substitution
 
         inputs, replacements_namespaces = self.get_inputs_and_replacements()
         cooked_scene = self._cook_group.bake_task.scene
@@ -225,35 +234,32 @@ class CookJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Init Scene.')
-        maya.open_new_scene(scene_path, maya_settings, worker.message)
+        utils.open_new_scene(scene_path, maya_settings, worker.message)
 
         if not os.path.isfile(scene_path):
             cooked_scene.add_to_versioning()
-            maya.save_scene(worker.message)
+            utils.save_scene()
 
         worker.set_progress(2, NB_STEPS, 'Loading alembic archives.')
-        maya._ensure_alembic_loaded(worker.message)
+        utils.ensure_alembic_loaded(worker.message)
         for input in inputs:
             path = input["path"]
             namespace = input.get('namespace')
             if input.get('as_reference', False):
-                new_nodes = maya.add_reference(path, namespace, worker.message)
+                new_nodes = utils.add_reference(path, namespace, worker.message)
             else:
-                new_nodes = maya.import_file(path, namespace, worker.message)
-            if namespace:
-                asset_name = namespace.rsplit('_id', 1)[0]
-                maya.set_vray_selection_attributes(new_nodes, asset_name, dict(ASSETNAME=asset_name), worker.message)
+                new_nodes = utils.import_file(path, namespace, messager=worker.message)
             self._anim_bake.on_cook_input_added(path, namespace)
 
         visited = set()
         worker.set_progress(4, NB_STEPS, 'Process replacement.')
         for to_replace_namespace, replacer_namespace in replacements_namespaces:
-            maya.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
+            substitution.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
                                              False, visited, False, True,
                                              messager=worker.message, handle_lo_to_hi=True)
 
         worker.set_progress(6, NB_STEPS, 'Saving.')
-        maya.save_scene(worker.message)
+        utils.save_scene()
         cooked_scene.do_publish('(Re)Cooked', True)
 
     def get_alembic_read_path(self):
@@ -515,7 +521,7 @@ class AnimBake(ShotTask):
     def update_cook(self):
         self.update_scene.submit.submit_from_archive_validation()
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self
         
     def summary(self):

@@ -47,6 +47,11 @@ class EditAction(SmksAction):
     def get_default_executable(cls, button):
         raise NotImplementedError()
 
+    @classmethod
+    def run_for(cls, path):
+        import subprocess
+        return subprocess.Popen([cls.get_default_executable(''), path])
+
     def _get_edited_object(self):
         raise NotImplementedError('%s: %s' % (self.__class__.__mro__, self.oid()))
 
@@ -59,7 +64,7 @@ class EditAction(SmksAction):
                 try:
                     return edited.path()
                 except (AttributeError, TypeError):
-                    return edited.path.get()  # expecting that edited object is a PathMixin object
+                    return edited.path()  # expecting that edited object is a PathMixin object
         return ''
 
     def _get_context_node(self, button):
@@ -197,10 +202,11 @@ class EditAction(SmksAction):
         :type file_object: smks_studio.flow.common.file.file.File
         :type button: str
         """
-        logging.getLogger('kabaret.smks_studio.file').info("Downloading file before editing...\n"
-                                                           "progress:0")
         time.sleep(1)
         job = file_object.pull_jobs.create_job()
+        logging.getLogger('kabaret.smks_studio.%s' % job.__class__.__name__).info(
+            "Downloading file before editing...\nprogress:0"
+        )
         job.force.set(force)
         job.notify_end.set(False)
         job.submit()
@@ -467,30 +473,10 @@ class ExploreEditAction(EditAction):
     def _get_edited_object(self):
         return self._file
 
-    def _get_longest_existing_dir_path(self, path):
-        path = os.path.abspath(path)
-        while path and not os.path.exists(path):
-            path = os.path.dirname(path)
-            if path == os.path.dirname(path):
-                return ''
-        return path
-
-    def _get_edited_path(self, button):
-        return self._get_longest_existing_dir_path(super(ExploreEditAction, self)._get_edited_path(button))
-
-    def get_buttons(self):
-        return []
-
     def needs_dialog(self):
         return False
 
-    def _get_command_args(self, button):
-        '''
-        Subclasses may return None here to cancel the command.
-        '''
-        filename = self._get_edited_path(button).replace('/', '\\')
-        executable = self._get_executable(button)
-        if os.path.isfile(filename):
-            return [executable, '/select,%s' % filename]
-        return [executable, filename]
+    def run(self, button):
+        from smks_studio.utils.file import open_file_manager
+        open_file_manager(self._get_edited_path(button))
 

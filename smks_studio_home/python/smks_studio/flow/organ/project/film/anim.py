@@ -15,14 +15,16 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
 
-from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.browsing.browser import PDPlayer, VLC, MrViewerBABs, BABPDPlayer
+from smks_studio.flow.common.action.images import BABPDPlayer
+
 from smks_studio.flow.common.file.rumba import RumbaScene
-from smks_studio.flow.common.action.maya_client_actions import MayaContext, MayaToolActionScript
+from smks_studio.flow.common.action.maya_client_actions import (
+    MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
+)
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
-from .blast import PlayBlastGroup, BlastSubmitJobs
+from smks_studio.flow.common.file.blast import PlayBlastGroup, BlastSubmitJobs
 from .anim_bake import RumbaInputs
 
 
@@ -213,8 +215,8 @@ class InitAnimJob(MayaLocalJob):
         return "Maya", self._anim.scene.get_environment_namespace()
 
     def run_job(self, worker):
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
 
         anim_scene = self._anim.scene
         anim_scene.add_to_versioning()
@@ -238,7 +240,7 @@ class InitAnimJob(MayaLocalJob):
 
         maya_assets_module.set_range(first, last, worker.message)
         worker.message('Saving scene because zwib.')
-        maya_assets_module.save_scene(worker.message)
+        maya_assets_module.save_scene()
 
         for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
             step += 1
@@ -255,7 +257,7 @@ class InitAnimJob(MayaLocalJob):
 
         step += 1
         worker.set_progress(step, nb_steps, 'Saving Scene')
-        maya_assets_module.save_scene(worker.message)
+        maya_assets_module.save_scene()
 
         anim_scene.do_publish('Initialized.', also_validate)
         anim_scene.touch()
@@ -373,7 +375,7 @@ def apply_casting(message, status, asset_infos):
         fail('Cannot run outside Maya :/')
         raise
 
-    import smks_studio.flow.organ.organ_procs.assets as assets_module
+    from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
     errors = []
 
@@ -453,7 +455,7 @@ class ApplyCastingAction(SmksAction):
             return self.get_result(close=True)
 
         self.status.set('WIP')
-        import smks_studio.flow.organ.organ_procs.assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
         errors = []
 
@@ -484,7 +486,7 @@ class ApplyCastingAction(SmksAction):
 
 def _do_update_range(first, last):
     import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.set_range(first, last, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
@@ -513,164 +515,18 @@ class SaveRangeClientAction(flow.Action):
     def run(self, button):
         if button != self._OK_BUTT:
             return
-        from smks_studio.flow.organ.organ_procs import assets as maya_assets_module
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_range
 
         montage = self._anim.get_montage()
-        first, last = maya_assets_module.get_range()
+        first, last = get_range()
         montage.set_scene_range(first, last)
-        return self.get_result(close=True)
-
-
-def _do_create_additional_bksn():
-    import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
-    maya_assets_module.create_additional_bksn(lambda x: sys.stderr.write('%s\n' % (x,)))
-
-
-class CreateAdditionalBksnClientAction(flow.Action):
-    ICON = 'selection_set'
-
-    def get_buttons(self):
-        self.message.set('This will create the ADDITIONAL_BKSN selection set if needed.')
-        return ['Go']
-
-    def run(self, button):
-        _do_create_additional_bksn()
-        return self.get_result(close=True)
-
-
-def show_playblast_manager(montage_range_value, play_seq_action, play_movie_action,
-                           play_bab_action, explore_action, publish_blast_action,
-                           default_camera, local_path, scene_path):
-    from smks_studio.flow.organ.organ_procs.maya import playblast_gui as maya_playblast_gui
-
-    maya_playblast_gui.show_panel(
-        montage_range_value,
-        play_seq_action, play_movie_action, play_bab_action,
-        explore_action,
-        publish_blast_action,
-        default_camera, local_path, scene_path
-    )
-
-
-class PlayBlastPlaySeqAction(PDPlayer):
-
-    def _get_edited_path(self, button):
-        path = button.replace('/', '\\')
-        return path
-
-
-class PlayBlastPlayMovAction(VLC):
-
-    def _get_edited_path(self, button):
-        path = button.replace('/', '\\')
-        return path
-
-
-class PlayBABAction(MrViewerBABs):
-
-    def _get_bab_center_shot(self):
-        return self._item._anim.shot
-
-    def _get_shot_valid_blast_path(self, shot):
-        blast_folder = shot.anim.blast.folder.dirname.get()
-        d, b = os.path.split(blast_folder)
-        return os.path.normpath(
-            os.path.join(
-                d,
-                'VALID=' + b,
-                b.split('-', 1)[0] + '-anim_blasts.#.png'
-            )
-        )
-
-    def _get_shot_sound(self, shot):
-        return None
-
-    def _get_blast_seq_path(self, blast_path):
-        name = os.path.basename(
-            os.path.normpath(
-                os.path.join(
-                    blast_path, '..', '..'
-                )
-            )
-        )
-        return os.path.join(blast_path, name + '.#.png')
-
-    def _get_reel_folder(self, path):
-        if not os.path.isdir(path):
-            # when it's a movie....
-            path = os.path.dirname(path)
-        reels = os.path.join(os.path.dirname(path), 'REELS')
-        if not os.path.exists(reels):
-            os.makedirs(reels)
-        return reels
-
-
-class PlayBlastExploreAction(ExploreEditAction):
-
-    def _get_edited_path(self, button):
-        path = button.replace('/', '\\')
-        return path
-
-
-class ShowPlayBlastManager(flow.Action):
-    _anim = flow.Parent(2)
-
-    montage_range = flow.Computed()
-
-    _play_blast_sequence = flow.Child(PlayBlastPlaySeqAction)
-    _play_blast_movie = flow.Child(PlayBlastPlayMovAction)
-    _play_bab = flow.Child(PlayBABAction)
-    _explore_blast = flow.Child(PlayBlastExploreAction)
-
-    def compute_child_value(self, child_value):
-        if child_value == self.montage_range:
-            self.montage_range.set(self._anim.get_montage().get_scene_range())
-        else:
-            super(ShowPlayBlastManager, self).compute_child_value(child_value)
-
-    def get_publish_blast_action(self):
-        return self._anim.blast._publish_blast
-
-    def needs_dialog(self):
-        return False
-
-    def get_scene(self):
-        return self._anim.scene
-
-    def run(self, button):
-        self.message.set(
-            "<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
-        scene_path = self.get_scene().path()
-        dir, base = os.path.split(scene_path)
-        local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
-
-        default_camera = ''
-        cameras = self._anim.get_casting().get_blast_camera_names()
-        if cameras:
-            default_camera = cameras[0]
-
-        montage_range_value = self.montage_range
-        play_seq_action = self._play_blast_sequence
-        play_movie_action = self._play_blast_movie
-        play_bab_action = self._play_bab
-        explore_action = self._explore_blast
-        publish_blast_action = self.get_publish_blast_action()
-
-        show_playblast_manager(
-            montage_range_value,
-            play_seq_action, play_movie_action, play_bab_action,
-            explore_action,
-            publish_blast_action,
-            default_camera, local_path, scene_path
-        )
         return self.get_result(close=True)
 
 
 def _do_create_cfx_export_sets(cfx_asset_namespaces):
     import sys
-    from smks_studio.flow.organ.organ_procs.assets import maya as maya_assets_module
-    maya_assets_module.create_cfx_export_sets(cfx_asset_namespaces, lambda x: sys.stderr.write('%s\n' % (x,)))
+    from smks_studio.flow.common.dcc_scripts.maya import cfx
+    cfx.create_cfx_export_sets(cfx_asset_namespaces, lambda x: sys.stderr.write('%s\n' % (x,)))
 
 
 class CreateCFXExportSetsAction(flow.Action):
@@ -717,7 +573,7 @@ class ExportToAssetMod(flow.Action):
         import os
 
         import maya.cmds as cmds
-        from ...organ_procs.assets.maya import add_selection_to_set
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
 
         if button == self.CANCEL:
             return
@@ -798,12 +654,6 @@ class ExportToAssetMod(flow.Action):
 
         os.remove(tmp_file)
 
-"""
-
-
-
-"""
-
 
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
@@ -873,10 +723,8 @@ class ExportMayaCamAction(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
-        from smks_studio.flow.organ.organ_procs.assets import print_message
-        exported = maya_utils.export_alembic_cache(self._anim.rumba_inputs.cam.filename.get(),
-                                                   [self.camera.get()], print_message)
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+        exported = bake.export_alembic_cache(self._anim.rumba_inputs.cam.filename.get(), objects=[self.camera.get()])
         self._anim.rumba_inputs.cam.do_publish("Exported from layout", True)
 
 
@@ -909,10 +757,10 @@ class ExportMayaActorsAction(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
-        from smks_studio.flow.organ.organ_procs.assets import print_message
-        exported = maya_utils.export_alembic_cache(self._anim.rumba_inputs.actors.filename.get(), [], print_message,
-                                        selection_set=['*:*_BKSN', 'ADDITIONAL_BKSN'])
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+
+        exported = bake.export_alembic_cache(self._anim.rumba_inputs.actors.filename.get(),
+                                             set_names=['*:*_BKSN', 'ADDITIONAL_BKSN'])
         self._anim.rumba_inputs.actors._exported.set(exported)
         self._anim.rumba_inputs.actors.do_publish("Exported from layout", True)
 
@@ -947,13 +795,12 @@ class ExportMayaDecorsAction(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_utils
-        from smks_studio.flow.organ.organ_procs.assets import print_message
+        from smks_studio.flow.common.dcc_scripts.maya import bake
         start, end = -1, -1
         if not self.animated.get():
             start, end = 1, 1
-        exported = maya_utils.export_alembic_cache(self._anim.rumba_inputs.decors.filename.get(), [], print_message,
-                                        start=start, end=end, selection_set=['*:*_BKSN', 'ADDITIONAL_BKSN'])
+        exported = bake.export_alembic_cache(self._anim.rumba_inputs.decors.filename.get(),
+                                             start=start, end=end, set_names=['*:*_BKSN', 'ADDITIONAL_BKSN'])
         self._anim.rumba_inputs.decors._exported.set(exported)
         self._anim.rumba_inputs.decors.do_publish("Exported from layout", True)
 
@@ -1083,7 +930,7 @@ class Anim(ShotTask):
     def get_casting(self):
         return self.shot.casting
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.tools
 
     def on_validate(self, rvs_file):

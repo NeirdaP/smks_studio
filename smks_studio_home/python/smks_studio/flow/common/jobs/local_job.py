@@ -278,6 +278,7 @@ class LocalJob(SmksObject):
         self.progress.set(progress)
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
+            namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="%s\nprogress:%r" % (message, progress)
         )))
 
@@ -329,6 +330,7 @@ class LocalJob(SmksObject):
                 self._jobs.unlock()
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
+            namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="progress:100"
         )))
 
@@ -352,8 +354,9 @@ class LocalJob(SmksObject):
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             type=type,
+            namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
             content="The job %s from %s ended with status %s<br/><br/>Message: %s" % (
-                self.name(), self._parent.oid(),
+                self.name(), self._mng.parent.oid(),
                 status, message
             )
         )))
@@ -378,7 +381,7 @@ class LocalJob(SmksObject):
     def _create_process(self, command_args):
         import time
 
-        logger = logging.getLogger('kabaret.smks_studio.job')
+        logger = logging.getLogger("kabaret.smks_studio.%s" % self.__class__.__name__)
         shell = False
         if self.show_console.get():
             command_args = ['start', '/W', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
@@ -403,7 +406,7 @@ class LocalJob(SmksObject):
         else:
             self.stop()
 
-    def wait(self, timeout=-1):
+    def wait(self, timeout=-1, raise_error=False):
         import time
         time.sleep(1)
         if self._process:
@@ -418,6 +421,8 @@ class LocalJob(SmksObject):
             elapsed = elapsed + 1
             if elapsed > timeout > 0:
                 return
+        if raise_error and self.status.get() in (OrganLocalJob.ERROR_STATUS, OrganLocalJob.CANCELLED_STATUS):
+            raise RuntimeError("Job ends with error: %s" % self.message.get())
 
     def summary(self):
         status = self.status.get()
@@ -753,14 +758,17 @@ class SingleRunningJobs(Jobs):
                 else:
                     if not current_job.is_ended():
                         current_job.cancel()
-                    logging.getLogger('kabaret.smks_studio.job').info("The job %s (PID: %s) has been killed" %
-                                                                      (current_job.name(), current_job.pid.get()))
+                    logger = logging.getLogger("kabaret.smks_studio.%s" % self.__class__.__name__)
+                    logger.info("The job %s (PID: %s) has been killed" %
+                                (current_job.name(), current_job.pid.get()))
 
 
         self.running_job.set(None)
 
-    def wait_current_job(self):
-        self.unlock()
+    def wait_current_job(self, raise_error=False):
+        current_job = self.running_job.get()
+        if current_job:
+            current_job.wait(raise_error=raise_error)
 
     def lock(self, job):
         if job != self.running_job.get():

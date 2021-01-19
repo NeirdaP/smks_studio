@@ -156,6 +156,13 @@ class VersioningSystem(SmksObject):
         """
         raise NotImplementedError()
 
+    def get_revision_entry(self, file, revision):
+        """
+        return revision info
+        :return: tuple (id: variant, timestamp: str, author: str, message: str, versions: list, path: str)
+        """
+        raise NotImplementedError()
+
     def get_versions(self, file):
         """
         Return the versions list ordered by time
@@ -1101,6 +1108,9 @@ class Versionable(SmksObject):
         """
         raise NotImplementedError()
 
+    def get_history(self):
+        return self.open_history.history
+
     def compute_child_value(self, child_value):
         if child_value is self.sum_up:
             sum_up = ""
@@ -1217,7 +1227,7 @@ class Versionable(SmksObject):
         to_remove = []
         for oid in refs:
             try:
-                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+                parent_oid = oid.rsplit('/', 1)[0]
             except:
                 to_remove.append(oid)
             else:
@@ -1263,6 +1273,10 @@ class Versionable(SmksObject):
         valid_version = vs_system.get_valid_version()
         valid_revision = vs_system.get_version_revision(self, valid_version)
         return [ver for ver in vs_system.get_revision_versions(self, valid_revision) if ver != valid_version]
+
+    def get_lock_info(self):
+        vs_system = self.root().project().versioning_system()
+        return vs_system.get_locker(self)
 
     def file_sum_up(self):
         """

@@ -365,6 +365,13 @@ class StaticDependencyBrowser(flow.Map):
                 return self.get_mapped(key)
         return None
 
+    def add_item(self, path, flow_object=None):
+        entry_name = 'C%04i' % (len(self.mapped_names()) + 1)
+        self._files.set_key(entry_name, path)
+        entry = self.add(entry_name)
+        entry.configure_from_path(path)
+        entry.corresponding_object.set(flow_object)
+
     def summary(self):
         summary = str(self._display_mode)
         if self._filter.get():
@@ -900,11 +907,6 @@ class PullJob(OrganLocalJob):
     only_dependencies = flow.Param(False).ui(editor="bool", editable=False)
     force = flow.Param(False).ui(editor="bool", editable=False)
 
-    def get_log_filename(self):
-        log_path = os.path.normpath(
-            self._file.path() + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
-        return log_path
-
     def start(self):
         super(PullJob, self).start()
 
@@ -1175,7 +1177,7 @@ class File(Versionable, FileMixin):
         dependencies = dict()
 
         if sys.platform == "win32":
-            matcher = re.compile(r"([a-zA-Z]:([\\/]+))"
+            matcher = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"
                                  r"(\w[\w&=\-. \[\]]*[\\/]+)+"
                                  r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")
         begin_matcher = re.compile(r"(([a-zA-Z]:([\\/]+))|/\w)"
@@ -1675,6 +1677,9 @@ class Folder(Versionable, FolderMixin):
         if overridden and os.path.isfile(overridden):
             return overridden
         return FolderMixin.path(self)
+
+    def working_path(self):
+        return self.path()
 
     def get_valid_dirname(self):
         return self.get_valid_filename()

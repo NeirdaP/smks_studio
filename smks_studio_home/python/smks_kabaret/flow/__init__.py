@@ -359,6 +359,9 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
             elif isinstance(child, flow.values.Value):
                 child._mng.value_store._db.delete(child._mng.value_store._key(child.oid()))
 
+    def __repr__(self):
+        return "%s <%s>" % (self.__class__.__name__, self.name())
+
     def unit_test(self):
         """
         Should be implemented in subclasses to check the efficiency of the object
@@ -462,7 +465,8 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         raise NotImplementedError()
 
     def get_buttons(self):
-        self.message.set(self.DEFAULT_MESSAGE)
+        if self.DEFAULT_MESSAGE:
+            self.message.set(self.DEFAULT_MESSAGE)
         return [self.CANCEL, self.OK]
 
     def _fill_ui(self, ui):
@@ -487,6 +491,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def set_error_message(self, message):
         from smks_studio.utils.html import error_message
         self.message.set(error_message(message))
+        return self.get_result(close=False)
 
     def set_warning_message(self, message, solution=""):
         from smks_studio.utils.html import warning_message

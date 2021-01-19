@@ -10,6 +10,8 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 
+from smks_studio.flow.common.file.video import ConvertVideo, ConversionPreset
+
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 
 
@@ -104,3 +106,64 @@ class TexturesFolderProduct(FolderProduct):
         resize_images_from_folder(sources_path, os.path.join(src_path, self.LOW_DIR),
                                   512, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50+progress * 50)))
         logger.info("Multi resolution textures created\nprogress:100")
+
+
+class SendToProdTracker(SmksAction):
+
+    _product = flow.Parent()
+    _task = flow.Parent(3)
+    _tasks = flow.Parent(4)
+
+    conversion_preset = flow.Param("", ConversionPreset).watched()
+
+    OK = "Launch the rabbid !"
+    DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
+
+    def _fill_ui(self, ui):
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        ui["icon"] = prod_tracker.ICON
+
+    def run(self, button):
+        import tempfile
+        from smks_studio.utils.file import get_sequence_pattern
+
+        if button is self.CANCEL:
+            return
+        id = self._task._prod_tracker_id.get()
+        if id:
+            project = self.root().project()
+            preset = self.conversion_preset.get_preset()
+            prod_tracker = project.production_tracker_client()
+
+            frame_rate = project.get_settings().image.frame_rate.get()
+            format = 'mp4'
+            if preset:
+                parameters = preset.get_parameters()
+                if parameters.get('frame_rate'):
+                    frame_rate = parameters['frame_rate']
+                    del parameters['frame_rate']
+                if parameters.get('output_video_format'):
+                    format = parameters['output_video_format']
+                    del parameters['output_video_format']
+            else:
+                parameters = dict()
+            product = self._product.folder.default_product()
+            if not product:
+                product = self._product.folder.products(True, True)
+                if not product:
+                    raise RuntimeError("Cannot find images !")
+                product = product[0]
+            source_path = get_sequence_pattern(product[1])
+            start = product[2]
+            duration = product[3] - product[2]
+
+            preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+            ConvertVideo.convert_sequence(source_path, start, duration, frame_rate, preview, format, **parameters)
+            try:
+                prod_tracker.add_preview(id, preview)
+            except:
+                asset_status = self._tasks.get_mapped("Asset_status")
+                if asset_status._prod_tracker_id.get():
+                    prod_tracker.add_preview(asset_status._prod_tracker_id.get(), preview)
+

@@ -21,8 +21,6 @@ from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
 # smks_studio.organ imports
 
-import smks_studio.flow.organ.organ_procs.assets as assets_module
-
             
 class InitializeFacialAction(flow.Action):
     ICON = 'init-file'
@@ -77,6 +75,7 @@ class InitializeFacialAction(flow.Action):
             fd.write(file_content)
         
     def do_init_from_mod(self, force=False):
+        import shutil
 
         scene = self._facial
 
@@ -86,18 +85,8 @@ class InitializeFacialAction(flow.Action):
         mod_filename = self._facial._asset_task.asset.mod.scene.filename.get()
         facial_filename = scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._facial._asset_task.asset.mod.scene.oid(),)
-        publish_message = msg
-        import sys
-        messager = lambda txt: (sys.stdout.write('# INIT FROM MOD: %s\n' % (txt,)) or 1) and self.message.set(txt)
-        try:
-            assets_module.update_facial(mod_filename, facial_filename, publish_message, messager)
-        except Exception as error:
-            import traceback
-            trace = traceback.format_exc()
-            msg = ('ERROR %s:\n' % (error,))+trace
-
-        # This must be called because smks_studio.organ has validated the scene outside the flow:
-        scene.trigger_on_validate()
+        shutil.copyfile(mod_filename, facial_filename)
+        scene.do_publish(msg, True)
 
 
 class OnValidateParams(SmksObject):
@@ -155,7 +144,7 @@ class Facial(AssetTask):
 
     log = flow.Child(EventLog).ui(hidden=True)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.tools
 
     def on_validate(self, rvs_file):

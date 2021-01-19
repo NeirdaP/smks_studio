@@ -12,7 +12,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from ..file.path import FolderMixin
 
 
-STATUS_TODO, STATUS_WIP, STATUS_DONE, STATUS_CANCELLED = 'TODO', 'WIP', 'DONE', 'Cancelled'
+STATUS_TODO, STATUS_WIP, STATUS_DONE, STATUS_CANCELLED = 'TODO', 'WIP', 'DONE', 'OMIT'
 
 
 class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
@@ -63,7 +63,7 @@ class SetDoneAction(SetTaskStatusAction):
 class SetCancelledAction(SetTaskStatusAction):
     ICON = ('icons.status', 'OOP')
     VALUE_TO_SET = STATUS_CANCELLED
-    PROD_TRACKER_STATUS = "OOP"
+    PROD_TRACKER_STATUS = "OMIT"
 
 
 class TaskStatusValue(flow.values.ChoiceValue):
@@ -252,6 +252,8 @@ class ExploreTaskAction(ExploreEditAction):
 
 class Task(SmksObject, FolderMixin):
 
+    DEFAULT_ORDER = 100
+
     TYPENAME = "Standard"
 
     _thumbnail = flow.Child(TaskThumbnail)
@@ -261,6 +263,7 @@ class Task(SmksObject, FolderMixin):
     head = flow.Computed().ui(editor='label', label="")
     assigned = flow.Child(AssignedUser)
 
+    _order = flow.Param(0)
     _comment = flow.Param("").ui(editor="textarea")
 
     with flow.group("Prod Tracker"):
@@ -331,6 +334,9 @@ class Task(SmksObject, FolderMixin):
     def get_additional_status(self):
         return []
 
+    def task_order(self):
+        return self._order.get() or self.DEFAULT_ORDER
+
     def get_icon_ref(self):
         status_to_icon = {
             STATUS_TODO: self.ICON,
@@ -370,3 +376,8 @@ class Task(SmksObject, FolderMixin):
         smks_studio.flow.common.file.versioning.Versionable
         """
         raise NotImplementedError()
+
+    def add_comment(self, message, status=None):
+        if self._prod_tracker_id.get():
+            prod_tracker = self.root().project().production_tracker_client()
+            prod_tracker.post_task_comment(self._prod_tracker_id.get(), message, status=status)

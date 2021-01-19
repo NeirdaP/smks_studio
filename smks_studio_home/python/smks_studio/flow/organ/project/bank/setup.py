@@ -16,36 +16,14 @@ from ...event_log import EventLog
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, OpenLibraryBrowserAction,
     AddToBKSNAction, RemoveFromBKSNAction,
-    AddToStaticBKSNAction, RemoveFromStaticBKSNAction
+    AddToStaticBKSNAction, RemoveFromStaticBKSNAction, AddVRAYSelectionSet
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 from ...objectslib import cases
 
-from smks_studio.utils.python import get_call_script
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
-
-# smks_studio.organ imports
-
-import smks_studio.flow.organ.organ_procs.assets as assets_module
-
-
-def init_setup_with_body_template(worker, log_filename, maya_settings, setup_scene, body_template_scene,
-                                  publish_message):
-    from smks_studio.flow.organ.organ_procs import assets as assets_module
-
-    worker.set_log_filename(log_filename)
-    
-    worker.set_progress(0, 1, 'Add Body Template %r.' % body_template_scene)
-
-    assets_module.init_setup_with_body_template(
-        maya_settings, body_template_scene, setup_scene, worker.message
-    )
-
-    worker.set_progress(1, 2, 'Publishing.')
-    utils.publish_file(setup_scene, publish_message, False, worker.message)
-    worker.set_progress(2, 2, 'Done.')
 
 
 class GotoUseCaseAction(cases.GotoUseCaseAction):
@@ -67,7 +45,7 @@ class InitSetupWithModJob(MayaLocalJob):
         return "Maya", self._setup.scene.get_environment_namespace()
 
     def run_job(self, worker):
-        from smks_studio.flow.organ.organ_procs import assets as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
         setup_scene = self._setup.scene
         mod_scene = self.get_mod_scene()
@@ -85,7 +63,7 @@ class InitSetupWithModJob(MayaLocalJob):
         worker.set_progress(step, nb_steps, 'Initializing scene.')
 
         setup_scene.add_to_versioning()
-        assets_module.init_setup_scene_with_mod(
+        rigging_anim.init_setup_scene_with_mod(
             maya_settings, setup_scene.path(),
             mod_scene, worker.message
         )
@@ -109,26 +87,25 @@ class InitWithBodyTemplateJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", self._setup.scene.get_environment_namespace()
 
-    def _build_script(self):
-        setup_scene = self.get_setup_scene()
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+
+        setup_scene = self._setup.scene
         body_template_scene = self.body_template_scene.get()
         publish_message = self.publish_message.get()
         maya_settings = self.get_maya_settings()
 
-        # turn the function to execute to python code
-        def_script, call_script = get_call_script(
-            init_setup_with_body_template,
-            litteral_args='worker',
-            log_filename=self.get_log_filename(),
-            maya_settings=maya_settings,
-            setup_scene=setup_scene,
-            publish_message=publish_message,
-            body_template_scene=body_template_scene,
-        )
-        return def_script + '\n' + call_script
+        worker.set_log_filename(self.get_log_filename())
 
-    def get_setup_scene(self):
-        return self._setup.scene.filename.get()
+        worker.set_progress(0, 1, 'Add Body Template %r.' % body_template_scene)
+
+        rigging_anim.init_setup_with_body_template(
+            maya_settings, body_template_scene, setup_scene.working_path(), worker.message
+        )
+
+        worker.set_progress(1, 2, 'Publishing.')
+        setup_scene.do_publish(publish_message, False)
+        worker.set_progress(2, 2, 'Done.')
 
     def get_maya_settings(self):
         return self._setup.get_settings().get_maya_settings_dict()
@@ -221,24 +198,16 @@ class InitializeSetupAction(RunJobAction):
         scene.touch()
 
     def do_init_from_mod(self, force=False):
+        import shutil
+
         if not force and os.path.exists(self._scene.path()):
             return
 
         mod_filename = self._asset.mod.scene.filename.get()
         setup_filename = self._scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._asset.mod.scene.oid(),)
-        publish_message = msg
-        messager = logging.getLogger('kabaret.smks_studio.setup').debug
-        try:
-            assets_module.update_setup(mod_filename, setup_filename, publish_message, messager)
-        except Exception as error:
-            import traceback
-            trace = traceback.format_exc()
-            msg = ('ERROR %s:\n' % (error,)) + trace
-        self._setup.log.add_entry('Initialize', msg)
-
-        # This must be called because smks_studio.organ has validated the scene outside the flow:
-        self._scene.trigger_on_validate()
+        shutil.copyfile(mod_filename, setup_filename)
+        self._scene.do_publish(msg, True)
 
 
 class TemplateSourceChoice(flow.values.ChoiceValue):
@@ -256,6 +225,9 @@ class InitializeTemplateAction(InitializeSetupAction):
 
     source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
 
+    def _get_jobs(self, button):
+        return self._setup.init_with_mod_jobs
+
 
 class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
@@ -265,6 +237,7 @@ class MayaContextTools(MayaContext):
     add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
     remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
     open_library = flow.Child(OpenLibraryBrowserAction)
+    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
 
 
 class OnSetupValidateParams(OnValidateOptions):
@@ -308,14 +281,14 @@ class ExportIntoSetupAction(RunJobAction):
         return self._setup.init_with_body_template_jobs
 
     def get_buttons(self):
-        revision = self._body_template.scene.get_last_reversion()
-        self.publish_message.set("Updated with body template \"%s\"" % revision.msg.split('\n', 1)[0].strip())
+        revision = self._body_template.scene.get_history().mapped_items(page_size=2)[0]
+        self.publish_message.set("Updated with body template \"%s\"" % revision.message.get().split('\n', 1)[0].strip())
         message = ["You are about to export the current scene into %r" % os.path.basename(self._setup.scene.path())]
 
         destination = self._setup.scene
         if os.path.exists(destination.path()):
             if destination.is_versioned():
-                locker, has_lock = self._setup.scene.get_lock_infos()
+                locker, has_lock = self._setup.scene.get_lock_info()
                 if locker:
                     if not has_lock:
                         self.message.set("<font color='orange'>You cannot initialize the Setup scene, "
@@ -378,7 +351,7 @@ class BodyTemplateTask(AssetTask):
             self._setup.initialize.source.set(SetupSourceChoice.BODY_TEMPLATE)
             self._setup.initialize.run(self._setup.initialize.OK)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.tools
 
     def get_work_file(self):
@@ -429,7 +402,8 @@ class SetupUnitTest(MayaLocalJob):
 
     def run_job(self, worker):
         import logging
-        from smks_studio.flow.organ.organ_procs.assets import maya as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import unit_test
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.organ.maya')
@@ -439,7 +413,7 @@ class SetupUnitTest(MayaLocalJob):
 
         scene_path = self._setup.scene.path()
         maya_module.open_scene(scene_path, self._setup.get_maya_settings_dict(), print_message)
-        maya_module.make_setup_test_scene()
+        unit_test.make_setup_test_scene()
 
         self._setup.tools.supa_save.publish_message.set("UNIT TEST")
         self._setup.tools.supa_save.validate.set(True)
@@ -469,7 +443,7 @@ class Setup(AssetTask):
     log = flow.Child(EventLog).ui(hidden=True)
     _unit_test = flow.Child(SetupUnitTest)
 
-    def get_maya_context(self):
+    def get_context_node(self):
         return self.tools
 
     def env_namespace(self):

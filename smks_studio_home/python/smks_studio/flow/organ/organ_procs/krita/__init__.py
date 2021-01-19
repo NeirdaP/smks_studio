@@ -4,7 +4,7 @@ import shutil
 
 def configure_krita_startup(startup_script_file, args, output_path=''):
     from threading import Timer
-    from smks_studio.flow.common.file import get_app_data_folder
+    from smks_studio.utils.file import get_app_data_folder
     from . import startup
 
     krita_data_path = get_app_data_folder(os.path.join('krita', 'pykrita'))

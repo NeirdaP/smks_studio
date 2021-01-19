@@ -4,7 +4,7 @@ import shutil
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksMap, SmksObject
+from smks_kabaret.flow import SmksMap, SmksObject, SmksAction
 
 from smks_studio.flow.muster import Muster
 
@@ -19,9 +19,11 @@ from smks_studio.flow.common.jobs.batch import Batches
 
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.file.file import Folder
+from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.file.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceProject
+
+from smks_studio.flow.common.action.edit_action import TextEditorsAction
 
 from .shot import Shots
 from .asset import Assets
@@ -42,9 +44,15 @@ def register_products():
     from smks_studio.flow.common.task.product_task import ProductTask
     from ..products.blender.surfacing import BlenderSurfacing
     from ..products.images import TexturesFolderProduct
+    from ..products.maya import MayaProduct
+    from ..products.blender import BlenderProduct
+    from .asset.setup import SetupProduct
 
     ProductTask.register_product_file_class(BlenderSurfacing)
     ProductTask.register_product_file_class(TexturesFolderProduct)
+    ProductTask.register_product_file_class(MayaProduct)
+    ProductTask.register_product_file_class(SetupProduct)
+    ProductTask.register_product_file_class(BlenderProduct)
 
 
 class Productions(Tasks):
@@ -107,14 +115,118 @@ class LookdevRenderSet(BlenderScene):
         return os.path.join(super(LookdevRenderSet, self).path_dirname(), "lookdev")
 
 
+class ProductTypes(flow.values.MultiChoiceValue):
+
+    STRICT_CHOICES = False
+
+    def __init__(self, parent, name):
+        super(ProductTypes, self).__init__(parent, name)
+        self._choices = dict()
+
+    def choices(self):
+        from smks_studio.flow.common.task.product_task import ProductTask
+        if not self._choices:
+            for type in ProductTask.AVAILABLE_PRODUCT_TYPES:
+                self._choices[type.type_name()] = type
+        return self._choices
+
+    def get_types(self):
+        return [self._choices[typename] for typename in self.get()]
+
+
+class HookEdit(TextEditorsAction):
+
+    def allow_context(self, context):
+        return True
+
+    def run(self, button):
+        edited_path = self._get_edited_path(button)
+        if not os.path.isfile(edited_path):
+            try:
+                os.makedirs(os.path.dirname(edited_path))
+            except OSError:
+                pass
+            open(edited_path, 'w')
+        return super(HookEdit, self).run(button)
+
+
+class HookScript(File):
+
+    ICON = 'python'
+
+    product_types = flow.Param([], ProductTypes)
+    edit = flow.Child(HookEdit)
+
+    def path_extension(self):
+        return 'py'
+
+    def get_product_types(self):
+        return self.product_types.get()
+
+    def apply(self, flow_object):
+        script_filename = self.get_direct_read_path()
+        if not os.path.isfile(script_filename):
+            return
+
+        namespace = dict(
+            __file__=script_filename,
+            flow_object=flow_object,
+            project=self.root().project()
+        )
+        try:
+            exec(open(script_filename).read(), namespace, namespace)
+        except:
+            import traceback
+            traceback.print_exc()
+
+
+class AddHookAction(SmksAction):
+
+    _hooks = flow.Parent()
+    hook_name = flow.Param("")
+
+    DEFAULT_MESSAGE = "Add new hook"
+    OK = "Add"
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        if not self.hook_name.get():
+            return self.set_error_message("Please set a hook name")
+        self._hooks.add(self.hook_name.get())
+        self._hooks.touch()
+
+
+class HookScriptsMap(SmksMap, FolderMixin):
+
+    ICON = 'python'
+
+    add_hook = flow.Child(AddHookAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return HookScript
+
+    def get_hooks(self, for_product):
+        hooks = []
+        for hook in self.mapped_items():
+            if for_product.type_name() in hook.get_product_types():
+                hooks.append(hook)
+        return hooks
+
+
 class CommonResources(SmksObject, FolderMixin):
 
     ICON = 'bank'
 
     with flow.group("Lookdev"):
         lookdev_render_set = flow.Child(BlenderScene)
-    with flow.group("Lookdev"):
+        rescaled_lookdev_render_set = flow.Child(BlenderScene)
         surfacing_base_file = flow.Child(SubstanceProject)
+
+    with flow.group("Scripts"):
+        hook_scripts = flow.Child(HookScriptsMap)
+
     library = flow.Child(Library)
 
     def path_basename(self):
@@ -205,6 +317,9 @@ class RenderingSettings(SmksObject):
 
 
 class MayaSettings(SmksObject):
+
+    _main_settings = flow.Parent()
+
     ICON = 'settings'
 
     def __init__(self, parent, name):
@@ -216,6 +331,9 @@ class MayaSettings(SmksObject):
         ret = dict(
             maya_project_path=self.project_path,
             user_away_path=self.user_away_path,
+            height=self._main_settings.image.height.get(),
+            width=self._main_settings.image.width.get(),
+            frame_rate=self._main_settings.image.frame_rate.get()
         )
         return ret
 
@@ -304,3 +422,9 @@ class BurrowProject(SmksProject):
 
     def get_work_path(self):
         return self.path_dirname()
+
+    def get_assets_path(self):
+        return self.assets.path()
+
+    def get_shots_path(self):
+        return self.shots.path()

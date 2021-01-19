@@ -7,7 +7,7 @@ from qtpy import QtCore
 from qtpy import QtGui, QtWidgets
 
 # from . import cmds
-from ..assets.maya import playblast_manager
+from . import playblast_manager
 
 
 # from smks.appli.common.view import AntiSlotCrash
@@ -426,6 +426,8 @@ class PlayBlastParams(CtrlWidget):
     def _build_controls(self):
         self.setLayout(QtWidgets.QVBoxLayout())
 
+        self.use_sequencer = self._add_bool(self, "Use Sequencer")
+
         self.camera = self._add_combo(self, 'Camera')
         self.sound = self._add_combo(self, 'Sound')
 
@@ -455,6 +457,7 @@ class PlayBlastParams(CtrlWidget):
             display_option.build_controls(self, group)
 
         self.hud_options.add_to_ctrl_widget(self)
+        self.safe_zone = self._add_bool(group, 'Safe Zone')
 
         group = self._add_group('More options')
         self.supa_distord_compatible = self._add_bool(group, 'Supa Distord Compatible')
@@ -464,8 +467,15 @@ class PlayBlastParams(CtrlWidget):
         self.connect(reset_butt, QtCore.SIGNAL('clicked(bool)'), self.set_defaults)
 
         self.layout().addStretch(10)
+
+    def _use_sequencer_changed(self):
+        enabled = not self.use_sequencer.isChecked()
+        self.camera.setEnabled(enabled)
+        self.sound.setEnabled(enabled)
         
     def _setup_and_connect(self):
+        self.use_sequencer.stateChanged.connect(self._use_sequencer_changed)
+
         self.connect(
             self.range_tools._actions['Load Selected Time Range'], QtCore.SIGNAL('triggered(bool)'),
             self.on_set_range_from_selection
@@ -495,6 +505,9 @@ class PlayBlastParams(CtrlWidget):
                 lambda b, col=v: self.on_set_bg_color(col)
             )
 
+        if not self.playblast_panel.manager.sequencer_is_available():
+            self.use_sequencer.setEnabled(True)
+
         self.camera.addItems(self.playblast_panel.manager.get_available_cameras())
         self.sound.addItems([''] + self.playblast_panel.manager.get_available_audios())
 
@@ -508,6 +521,7 @@ class PlayBlastParams(CtrlWidget):
         self.scale_combo.setCurrentIndex(self.default_scale_config_index)
         self.set_default_bg_color()
         self.display_combo.setCurrentIndex(self.default_display_config_index)
+        self.use_sequencer.setChecked(self.playblast_panel.manager.sequencer_is_available())
         default_camera = self.playblast_panel.manager.get_default_camera()
         for i in range(self.camera.count()):
             if self.camera.itemText(i) == default_camera:
@@ -636,6 +650,8 @@ class PlayBlastParams(CtrlWidget):
         except:
             raise self.ParamError('End Frame')
 
+        ret["use_sequencer"] = self.use_sequencer.isChecked()
+
         try:
             ret['camera'] = self.camera.currentText()
         except Exception as e:
@@ -722,10 +738,6 @@ class PlayBlastHistory(QtWidgets.QListWidget):
                     'View Sequence',
                     lambda _blast=blast: self.on_view_sequence(_blast)
                 )
-            menu.addAction(
-                'BAB',
-                lambda _blast=blast: self.on_view_bab(_blast)
-            )
             menu.addSeparator()
             
             menu.addAction(
@@ -855,9 +867,6 @@ class PlayBlastHistory(QtWidgets.QListWidget):
     def on_view_sequence(self, blast):
         self.playblast_panel.manager.view_blast_seq(blast)
 
-    def on_view_bab(self, blast):
-        self.playblast_panel.manager.view_bab(blast)
-        
     def on_explore(self, blast):
         self.playblast_panel.manager.explore_blast(blast)
     
@@ -943,15 +952,13 @@ class PlayBlastHistory(QtWidgets.QListWidget):
 
 class PlayBlastPanel(QtWidgets.QWidget):
 
-    def __init__(self, parent, montage_range_value,
-                 play_seq_action, play_movie_action, play_bab_action,
-                 explore_action, publish_blast_action, default_camera, local_path, scene_path):
+    def __init__(self, parent, montage_range_value, play_sequence_action, play_movie_action,
+                 publish_blast_action, default_camera, local_path, scene_path):
         super(PlayBlastPanel, self).__init__(parent, QtCore.Qt.Window)
 
         self.manager = playblast_manager.PlayBlastManager(
-            montage_range_value,
-            play_seq_action, play_movie_action, play_bab_action,
-            explore_action, publish_blast_action, default_camera, local_path, scene_path
+            montage_range_value, play_sequence_action, play_movie_action,
+            publish_blast_action, default_camera, local_path, scene_path
         )
 
         self.setWindowTitle('Supa Blast')
@@ -1046,17 +1053,16 @@ class PlayBlastPanel(QtWidgets.QWidget):
         self.blast(params, asynchronous=self.param_panel.asynchronous.isChecked())
 
 
-def show_panel(montage_range_value, play_seq_action,
-               play_movie_action, play_bab_action, explore_action,
-               publish_blast_action, default_camera, local_path, scene_path):
-    from . import utils
+def show_panel(montage_range_value, play_sequence_action, play_movie_action,
+               publish_blast_action, default_camera,
+               local_path, scene_path):
+    from .. import utils
     try:
         mw = utils.get_main_window("PlayBlast Panel creation aborted.")
 
         panel = PlayBlastPanel(
-            mw,
-            montage_range_value, play_seq_action, play_movie_action, play_bab_action,
-            explore_action, publish_blast_action, default_camera, local_path, scene_path
+            mw, montage_range_value, play_sequence_action, play_movie_action,
+            publish_blast_action, default_camera, local_path, scene_path
         )
         panel.show()
     except RuntimeError as e:

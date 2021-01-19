@@ -22,6 +22,12 @@ class BuildBlenderWorkJob(BlenderJob):
     do_validate = flow.BoolParam()
     publish_message = flow.Param()
 
+    def get_blender_exe(self):
+        try:
+            return self._work.file.blender_edit._get_executable('')
+        except:
+            return super(BuildBlenderWorkJob, self).get_blender_exe()
+
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
         self._work.build(self, worker)
@@ -103,7 +109,7 @@ class BlenderWork(Work):
         if frame_rate:
             scene.render.fps = int(frame_rate)
         else:
-            scene.render.fps = settings.get("frame_rate", 24)
+            scene.render.fps = settings.get("frame_rate", 25)
 
         width = os.getenv("SMKS_BLENDER_RENDER_WIDTH")
         if width:
@@ -195,6 +201,7 @@ class BlenderWork(Work):
             namespace = input.namespace.get()
         except AttributeError as e:
             pass
+        print(input, input_path)
 
         prefix = "%s_%s:" % (self._asset.ASSET_SHORT_TYPE.upper(), self._asset.name().upper())
         if ext == '.abc':
@@ -203,9 +210,8 @@ class BlenderWork(Work):
                 if collection and len(collection.all_objects):
                     return
             blender_utils.import_alembic(input_path, namespace)
-        elif ext == '.blend' and os.path.abspath(input_path) != os.path.abspath(main_source_path):
-            if not is_update or not (os.path.abspath(input_path) in blender_utils.libraries_path()):
-                blender_utils.reference_external_scene(input_path, library_override=True)
+        elif ext == '.blend':
+            blender_utils.reference_external_scene(input_path, library_override=True)
             blender_utils.load_external_scene_markers(input_path)
         elif ext == '.json' and not isinstance(input, ProductRefInput):
             try:
@@ -263,7 +269,7 @@ class BlenderWork(Work):
         default_collection = blender_utils.create_collection(self.default_collection_name())
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress(10 + (i/max_inputs) * 75, 100, "Saving")
+            job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             blender_utils.set_active_collection(default_collection.name)
             self._ingest_input(worker, source_path, input, is_update)
 

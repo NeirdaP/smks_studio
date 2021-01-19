@@ -167,11 +167,13 @@ class WorkerSession(KabaretSession):
         self._log_fh = None
         self._stdout = None
 
-    def message(self, message):
+    def message(self, *args):
+        message = ' '.join((str(arg) for arg in args))
         self.logger.info('MESSAGE: %s', message)
         self.job.show_message(message)
 
-    def warning(self, message):
+    def warning(self, *args):
+        message = ' '.join((str(arg) for arg in args))
         self.logger.warning('WARNING: %s', message)
         self.job.show_warning(message)
 

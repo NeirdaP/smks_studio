@@ -320,7 +320,7 @@ class Shot(GenericShot):
 
     def _sync_film_settings(self, logger):
         import re
-        from smks_studio.flow.organ.organ_procs.assets.maya import get_maya_frame_rate
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_maya_frame_rate
 
         resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
         frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
