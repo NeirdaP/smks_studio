@@ -1,35 +1,25 @@
-# Maya Imports
-from imp import reload
-
-from maya import OpenMayaUI
-
-# Pyside Imports
-from PySide2 import QtCore, QtGui, QtWidgets
-from shiboken2 import wrapInstance
+from qtpy import QtCore, QtGui, QtWidgets
 
 # Interface Import
 from . import view
-# Interface UI to PY
-# import pyside2uic, os
-# pyside2uic.compileUiDir(os.path.dirname(__file__) + '/ui')
-
-# Reloads
-reload(view)
+from . import controller
+from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
 
 
-def run():
-
+def run(assembly_controller=None):
     global PROCVIEW
 
-    ptr = OpenMayaUI.MQtUtil.mainWindow()
-    main_window = wrapInstance(long(ptr), QtWidgets.QMainWindow)
+    if not assembly_controller:
+        assembly_controller = controller.MayaAssemblyController()
+
+    main_window = find_main_window()
 
     # Close the window if already opened
     if 'PROCVIEW' in globals():
         PROCVIEW.close()
 
     # Create an instance of ViewInterface from view.py
-    PROCVIEW = view.ViewInterface(main_window)
+    PROCVIEW = view.ViewInterface(assembly_controller, main_window)
 
     # Display
     PROCVIEW.show()
