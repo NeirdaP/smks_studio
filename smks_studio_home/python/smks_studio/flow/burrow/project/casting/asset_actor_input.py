@@ -82,6 +82,14 @@ class AssetActorInput(BaseInput):
             return actor.INGEST_PRIORITY, self.priority.get()
         return super(AssetActorInput, self).get_priority()
 
+    def pull_to_local(self, pull_dependencies=True, progress_visitor=None):
+        if not self.asset.get():
+            return ""
+        actor = self.actor.get_actor()
+        if actor:
+            return actor.file.pull_to_local(pull_dependencies, progress_visitor)
+        return ""
+
     def get_direct_read_path(self):
         if not self.asset.get():
             return ""

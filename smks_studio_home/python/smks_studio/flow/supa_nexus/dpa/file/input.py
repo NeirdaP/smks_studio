@@ -120,6 +120,12 @@ class ProductRefInput(BaseInput):
             return self.product.get().INGEST_PRIORITY, self.priority.get()
         return super(ProductRefInput, self).get_priority()
 
+    def pull_to_local(self, pull_dependencies=True, progress_visitor=None):
+        actor = self.product.get()
+        if actor:
+            return actor.file.pull_to_local(pull_dependencies, progress_visitor)
+        return ""
+
     def path(self):
         product = self.product.get()
         version = self.version.get()
@@ -508,6 +514,7 @@ class Inputs(SmksMap, FolderMixin):
         return input
 
     def add_input_from_file(self, file, input_name='', priority=-1, copy=False):
+        from smks_studio.utils.file import file_modification_date
         import shutil
         if isinstance(file, Versionable):
             path = file.path()
@@ -526,8 +533,10 @@ class Inputs(SmksMap, FolderMixin):
                 os.makedirs(self.path())
             except:
                 pass
-            shutil.copyfile(path, os.path.join(self.path(), basename))
             file = os.path.join(self.path(), basename)
+            if not os.path.isfile(file) \
+                    or file_modification_date(self.path()) - 50 < file_modification_date(path):
+                shutil.copyfile(path, file)
             input_type = DiskInput
 
         if not input_name:

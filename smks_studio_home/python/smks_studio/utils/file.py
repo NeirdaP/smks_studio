@@ -7,6 +7,7 @@ REPLACE_IF_EXISTS = 1
 UPDATE_IF_EXISTS = 2
 RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
+ENV_VAR_MATCHER = None
 
 
 def is_image(file):
@@ -363,3 +364,19 @@ def open_file_manager(filepath):
         return subprocess.Popen(args)
     else:
         raise NotImplementedError("Not implemented for other OS")
+
+
+def compute_smart_path(path, environ=None):
+    import re
+    global ENV_VAR_MATCHER
+
+    if environ is None:
+        environ = os.environ
+
+    if not ENV_VAR_MATCHER:
+        ENV_VAR_MATCHER = re.compile(r'\$([\w\d]+)(\\|/)')
+    for match in ENV_VAR_MATCHER.findall(path):
+        var_name = match[0]
+        if var_name in environ:
+            path = path.replace('$%s' % var_name, environ[var_name])
+    return path
