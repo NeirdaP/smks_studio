@@ -1124,12 +1124,15 @@ def unlock_all(messager):
     messager("Unlock all nodes")
     cmds.lockNode(cmds.ls('*'), lock=False)
 
+
 def get_alembic_start_frame(alembic_node):
     start_frame = cmds.getAttr('{0}.startFrame'.format(alembic_node))
     return start_frame
 
+
 def edit_alembic_node_offset(alembic_node, offset_value):
     cmds.setAttr('{0}.offset'.format(alembic_node), int(offset_value))
+
 
 def organize_sequencer(shot_cam, sequence_in, sequence_out):
 
@@ -1142,6 +1145,7 @@ def organize_sequencer(shot_cam, sequence_in, sequence_out):
         sequenceStartTime = sequence_in,
         sequenceEndTime = sequence_out
         )
+
 
 def add_sound(sound_path, sound_name, shot_in):
     import maya.mel
@@ -1169,8 +1173,8 @@ def all_parents(objects):
 
 
 def create_camera_for_board(board_path, is_mov=True, parent='', frame_in=''):
-    if cmds.objExists('BOARD_CAM'):
-        cmds.delete('BOARD_CAM')
+    if cmds.objExists('BOARD_CAM*'):
+        cmds.delete('BOARD_CAM*')
 
     sh_camera = cmds.camera(name='BOARD_CAM')
 
@@ -1205,15 +1209,18 @@ def create_camera_for_board(board_path, is_mov=True, parent='', frame_in=''):
 
 def tear_off_clean_camera(shot_camera, w=1280, h=720, display_resolution=True, safe_action=True, safe_title=True):
 
+    global WIN
+
+    if 'WIN' in globals():
+        try:
+            cmds.deleteUI(WIN)
+        except:
+            pass
+
     change_default_resolution(w, h)
 
-    try:
-        cmds.deleteUI(win)
-    except:
-        pass
-
     camera_label = 'BOARD_CAM'
-    win = cmds.window(w=1280, h=720)
+    WIN = cmds.window(w=1280, h=720)
     fra = cmds.frameLayout(lv=0)
     mod = cmds.modelPanel(l=camera_label)
     sho = cmds.showWindow()
@@ -1229,11 +1236,9 @@ def tear_off_clean_camera(shot_camera, w=1280, h=720, display_resolution=True, s
 
     shot_cam_shape = cmds.listRelatives(shot_camera, children=True)
     for shape in shot_cam_shape:
-
         cmds.camera(shape, edit=True, displayResolution=display_resolution)
         cmds.camera(shape, edit=True, displaySafeAction=safe_action)
         cmds.camera(shape, edit=True, displaySafeTitle=safe_title)
-        cmds.camera(shape, edit=True, displayGrid=False)
 
 
 def change_default_resolution(w=1920, h=1080):
