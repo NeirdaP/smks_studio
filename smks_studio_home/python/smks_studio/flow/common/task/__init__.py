@@ -107,7 +107,9 @@ class TaskStatusValue(flow.values.ChoiceValue):
         if task_id:
             prod_tracker = self.root().project().production_tracker_client()
             try:
-                self.set(prod_tracker.get_task_status(task_id))
+                value = prod_tracker.get_task_status(task_id)
+                if value != super(TaskStatusValue, self).get():
+                    self.set(value)
             except Exception:
                 pass
 
