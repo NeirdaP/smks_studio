@@ -6,6 +6,7 @@ import os
 import logging
 
 from kabaret import flow
+from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
@@ -20,6 +21,9 @@ from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDes
 from .shot_task import ShotProductTask
 from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
 from ...work_files.maya import MayaWork
+
+from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
+from ..casting.asset_actor_input import AssetActorInput
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -36,6 +40,62 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
 
     def get_cameras(self):
         return self._asset.get_task_of_type(CameraTask)
+
+
+class KabaretAssemblyController(controller.AssemblyController):
+
+    ACTORS = {
+        MayaGPUActor.type_name(): MayaGPUActor,
+        MayaLayoutActor.type_name(): MayaLayoutActor,
+        MayaAnimActor.type_name(): MayaAnimActor
+    }
+
+    def __init__(self, task, work):
+        super(KabaretAssemblyController, self).__init__()
+        self._task = task
+        self._work = work
+
+    def available_actors_type(self):
+        return list(self.ACTORS.keys())
+
+    def get_actors_namespaces(self):
+        return [input.namespace.get() for input in self._task.inputs.mapped_items()
+                if isinstance(input, AssetActorInput)]
+
+    def available_actors_types_for(self, actor_namespace):
+        try:
+            return self._task.inputs.get_mapped(actor_namespace.replace(':', '')).actor.choices()
+        except flow.MappedNameError as e:
+            print(e)
+            return self.available_actors_type()
+
+    def switch_actor(self, ref, actor_namespace, target_type):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import change_reference
+        input = self._task.inputs.get_mapped(actor_namespace.replace(':', ''))
+        try:
+            input.actor.set(target_type)
+        except flow.MappedNameError:
+            # TODO: what can we do ?
+            pass
+
+        if self._work.file.is_local():
+            local_path = input.pull_to_local()
+            change_reference(ref, local_path)
+            self._work.file.notify_local_dependency(local_path, input)
+        else:
+            change_reference(ref, input.get_direct_read_path())
+            self._work.file.notify_dependency(input.get_direct_read_path(), input)
+
+
+class ShowActorsManager(SmksAction):
+
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import launcher
+        launcher.run(KabaretAssemblyController(self._task, self._work))
 
 
 class UpdateInputsAction(flow.Action):
@@ -62,6 +122,7 @@ class BaseMayaContextTools(MayaContext):
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
     update_inputs = flow.Child(UpdateInputsAction)
+    actors_manager = flow.Child(ShowActorsManager)
 
 
 class MayaAnimWork(MayaWork):
@@ -97,7 +158,8 @@ class MayaAnimWork(MayaWork):
             anim_input = input.product.get()
 
         handled = False
-        project_path = self.root().project().path()
+        reference = ''
+
         if isinstance(anim_input, Product) or isinstance(anim_input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
@@ -117,17 +179,22 @@ class MayaAnimWork(MayaWork):
                             maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace, messager=worker.message)
                         except RuntimeError as e:
                             print(e)
+                    reference = input_path
                     handled = True
+
+        if reference:
+            try:
+                self.file.dependencies.list.add_item_from(input_path, input.file)
+            except AttributeError:
+                self.file.dependencies.list.add_item_from(input_path, input)
 
         if not handled:
             super(MayaAnimWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
-    def post_configure_scene(self, job, worker):
+    def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from maya import cmds
-
-        is_update = job.update.get()
 
         messager = worker.message
 
@@ -151,7 +218,7 @@ class MayaAnimWork(MayaWork):
         ##
         if is_update:
             for cam in cmds.ls(cameras=True):
-                if cam.endswith('CM_Main'):
+                if 'CM_Main' in cam:
                     cmds.delete(cam)
 
         if self._shot.name().startswith('ACT'):
@@ -217,7 +284,7 @@ class MayaAnimWork(MayaWork):
                             camera_offset = offset_value + shot.montage.first.get()
                             cmds.setAttr('{0}.offset'.format(cam_node), camera_offset)
 
-                        if not cam_node.endswith('CM_Main'):
+                        if 'CM_Main' not in cam_node:
                             continue
                         try:
                             maya_utils.organize_sequencer(
@@ -279,7 +346,7 @@ class UbiCamWork(MayaAnimWork):
             except Exception as e:
                 worker.message(str(e))
 
-    def post_configure_scene(self, job, worker):
+    def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         import maya.cmds as cmds
         """        

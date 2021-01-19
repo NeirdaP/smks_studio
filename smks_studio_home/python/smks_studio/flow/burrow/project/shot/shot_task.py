@@ -53,10 +53,7 @@ class UpdateInputsFromCastingAction(SmksAction):
         return self._task.enabled_casting_actor_types() and self._shot.casting.mapped_names()
 
     def run(self, button):
-        if self._task.enabled_casting_actor_types():
-            for item in self._shot.casting.mapped_items():
-                self._inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
-            self._inputs.touch()
+        self._task.update_from_casting()
 
 
 class ShotInputs(Inputs):
@@ -64,10 +61,17 @@ class ShotInputs(Inputs):
     _shot = flow.Parent(3)
 
     _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
-    update_from_casting = flow.Child(UpdateInputsFromCastingAction)
+    update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting")
 
     def __init__(self, parent, name):
         super(ShotInputs, self).__init__(parent, name)
+        if len(self) < len(self._shot.casting):
+            self.update_from_casting()
+
+    def update_from_casting(self):
+        for input in list(self.mapped_items()):
+            if isinstance(input, AssetActorInput):
+                self.remove(input.name())
         if self._task.enabled_casting_actor_types():
             for item in self._shot.casting.mapped_items():
                 asset = item.asset.get()
