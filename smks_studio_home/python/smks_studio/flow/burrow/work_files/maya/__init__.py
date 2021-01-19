@@ -55,6 +55,7 @@ class MayaWork(Work):
         ext = os.path.splitext(input_path)[1]
         version = None
         namespace = input.namespace.get()
+        reference = ''
 
         if isinstance(input, AssetActorInput):
             input = input.actor.get_actor()
@@ -63,17 +64,15 @@ class MayaWork(Work):
             input = input.product.get()
 
         if isinstance(input, Product) or isinstance(input, VersionableInput):
-            # for versioned files
-            # Check input types :
-            print(input, input.name(), input.get_direct_read_path())
-            self.file.dependencies.list.add_item(input.get_direct_read_path(), input)
             if isinstance(input, SceneDescriptionJson):
                 input.read_and_apply(MayaSceneDescription, sd_version=version)
             elif isinstance(input, TexturesFolderProduct):
                 maya_utils.repath_texture(input_path, worker.message)
+                reference = input_path
             elif ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     maya_utils.add_reference(input_path, namespace=namespace)
+                    reference = input_path
 
         elif ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
             # for files not handled by smks_studio (which is not versioned)
@@ -81,11 +80,16 @@ class MayaWork(Work):
                 maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
             except Exception as e:
                 worker.message(str(e))
+        if reference:
+            try:
+                self.file.dependencies.list.add_item_from(input_path, input.file)
+            except AttributeError:
+                self.file.dependencies.list.add_item_from(input_path, input)
 
-    def pre_configure_scene(self, job, worker):
+    def pre_configure_scene(self, worker, is_update):
         pass
 
-    def post_configure_scene(self, job, worker):
+    def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
 
@@ -101,8 +105,12 @@ class MayaWork(Work):
                 source_path = source.get_direct_read_path()
 
             worker = FakeMayaWorker()
+
+            self.file.dependencies.clear()
             for i, input in enumerate(self._task.inputs.mapped_items()):
                 self._ingest_input(worker, source_path, input, True)
+            self.file.dependencies.lock.set(True)
+            self.post_configure_scene(worker, True)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -115,29 +123,36 @@ class MayaWork(Work):
 
         if source:
             source_path = source.get_direct_read_path()
-        product_file = self.file.working_path()
+        work_file = self.file.working_path()
 
         max = 2 + len(self._task.inputs.mapped_names())
 
         worker.set_progress(0, max, 'Initializing Scene.')
-        maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+        
+        if is_update:
+            maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
+        else:
+            maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
+            self.pre_configure_scene(job, worker)
+            if source_path and os.path.isfile(source_path):
+                try:
+                    maya_utils.import_file(source.path(), preserve_references=True, messager=worker.message)
+                except Exception as e:
+                    worker.message(str(e))
 
-        self.pre_configure_scene(job, worker)
-        if source_path and os.path.isfile(source_path):
-            try:
-                maya_utils.import_file(source.path(), preserve_references=True, messager=worker.message)
-            except Exception as e:
-                worker.message(str(e))
-
+        self.file.dependencies.clear()
         for i, input in enumerate(self._task.inputs.mapped_items()):
             worker.set_progress(1+i, max, 'Ingest input %s' % input)
             self._ingest_input(worker, source_path, input, is_update)
-        self.post_configure_scene(job, worker)
+        self.file.dependencies.lock.set(True)
 
-        maya_utils.save_scene(product_file, worker.message)
-        worker.set_progress(2, 2, 'Publishing Scene.')
+        self.post_configure_scene(worker, is_update)
+
+        maya_utils.save_scene(work_file, worker.message)
         if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+            worker.set_progress(2, 2, 'Publishing Scene.')
+            message = job.publish_message.get() or ("Update Work" if is_update else "Build Work")
+            self.file.do_publish(message, job.do_validate.get())
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

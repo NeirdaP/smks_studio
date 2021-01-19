@@ -40,24 +40,6 @@ def get_selection(all=False):
     return geo, ctrl
 
 
-def _get_bbox_max_value(asset):
-    bbox_minx, bbox_miny, bbox_minz = cmds.getAttr('{0}.boundingBoxMin'.format(asset))
-    bbox_maxx, bbox_maxy, bbox_maxz = cmds.getAttr('{0}.boundingBoxMax'.format(asset))
-
-    sizex = abs(bbox_minx) + abs(bbox_maxx)
-    sizey = abs(bbox_miny) + abs(bbox_maxy)
-    sizez = abs(bbox_minz) + abs(bbox_maxz)
-
-    maxValue = max([sizex, sizey, sizez])
-
-    return maxValue
-
-
-def scale_ctrl_to_bbox(selection):
-    for asset in selection:
-        maxValue = _get_bbox_max_value(asset)
-
-
 def switch_attr(selection, attr, value=(0,1)):
 
     for obj in selection:
@@ -130,8 +112,8 @@ def replace_reference(ref, actor=''):
 
 def execute_in_maya():
     geo, ctrl = get_selection(all=1)
-    print geo
-    print ctrl
+    print(geo)
+    print(ctrl)
 
 
 if __name__ == '__main__':

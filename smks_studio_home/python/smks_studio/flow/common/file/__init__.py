@@ -136,7 +136,7 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
             relative_dir = ''
             new_root = destination_folder
         else:
-            new_root = os.path.join(destination_folder, os.path.relpath(root, relative_dir))
+            new_root = os.path.join(destination_folder, relative_dir)
 
         logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files)))
         logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), relative_dir))

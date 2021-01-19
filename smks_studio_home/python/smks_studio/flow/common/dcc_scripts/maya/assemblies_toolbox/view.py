@@ -6,49 +6,58 @@ __email__ = 'boris.prt@gmail.com'
 
 import sys
 
-from PySide2 import QtCore, QtGui, QtWidgets
+from qtpy import QtWidgets
 from .ui import assemblies_toolbox_ui as main_ui_py_file
 from . import maya_functions as mf
 
-reload(main_ui_py_file)
-reload(mf)
+from .controller import AssemblyController
 
 
 class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
 
     ################################################################################
-    def __init__(self, parent=None, name=None):
+    def __init__(self, controller, parent=None, name=None):
+        """
+        :param (AssemblyController) controller:
+        :param parent:
+        :param name:
+        """
         QtWidgets.QMainWindow.__init__(self, parent)
 
         # Default
         self.setupUi(self)
 
         self.events = {}
+        self.controller = controller
 
         self.rb_selection.setChecked(True)
 
-        self.cb_actorSwitch.addItems(["", "GPU", "Layout", "Anim"])
+        # actors_scroll = QtWidgets.QScrollArea()
+        # for actor in controller.get_actors_namespaces():
+        #     # add actor line
+
+        self.cb_actorSwitch.addItems([""] + controller.available_actors_type())
         self.pb_switchActor.clicked.connect(self.switch_actor)
 
         self.pb_visibleCtrls.clicked.connect(self.switch_visibility)
         self.pb_selectability.clicked.connect(self.switch_selectability)
 
     def switch_actor(self):
+        from maya import cmds
+
         actor = self.cb_actorSwitch.currentText()
         is_selection = self.rb_selection.isChecked()
 
         if not actor:
-            raise ValueError("Please choose an actor")
+            return
 
         for ref in mf.get_reference(selection=is_selection):
-            mf.replace_reference(ref, actor=actor)
-
-        # curveSelection, shapeSelection = mf.get_selection(all=is_selection)
-
-        # mf.activate_override(shapeSelection)
-        # mf.switch_selectability(shapeSelection, is_selectable=False)
-
-        # mf.switch_viewport_visibility(curveSelection, state=False)
+            namespace = cmds.referenceQuery(ref, namespace=True)
+            available_actors = self.controller.available_actors_types_for(namespace)
+            if actor in available_actors:
+                self.controller.switch_actor(ref, namespace, actor)
+            else:
+                raise RuntimeError("Cannot find this actor for %s" % namespace)
 
     def switch_visibility(self):
         get_all = self.rb_all.isChecked()
