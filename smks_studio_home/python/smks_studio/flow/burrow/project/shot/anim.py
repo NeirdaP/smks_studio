@@ -218,7 +218,7 @@ class MayaAnimWork(MayaWork):
         ##
         if is_update:
             for cam in cmds.ls(cameras=True):
-                if cam.endswith('CM_Main'):
+                if 'CM_Main' in cam:
                     cmds.delete(cam)
 
         if self._shot.name().startswith('ACT'):
@@ -284,7 +284,7 @@ class MayaAnimWork(MayaWork):
                             camera_offset = offset_value + shot.montage.first.get()
                             cmds.setAttr('{0}.offset'.format(cam_node), camera_offset)
 
-                        if not cam_node.endswith('CM_Main'):
+                        if 'CM_Main' not in cam_node:
                             continue
                         try:
                             maya_utils.organize_sequencer(
