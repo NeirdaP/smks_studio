@@ -291,6 +291,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     def build(self, job, worker):
         self.file.add_to_versioning()
+        self.file.dependencies.clear()
         with open(self.file.path(), 'w'):
             pass
 
