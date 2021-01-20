@@ -87,6 +87,8 @@ class BlenderActor(BlenderProduct):
         if main_source:
             utils.append_blender_objects(main_source.get_direct_read_path(),
                                          collection_pattern="*%s*:MODEL*" % self._asset.name())
+        else:
+            raise RuntimeError("Cannot make Actor: there is no main source !")
 
         self.switch_material_quality()
         self.configure_actor()
@@ -341,14 +343,13 @@ class MayaGPUActor(MayaActor):
             utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
         alembic_nodes = utils.import_file(source_path)
-        dimension = None
-        if alembic_nodes:
-            for shape in cmds.ls(alembic_nodes, shapes=True, long=True):
-                parent_node = shape[0][1:].split('|')[0]
-                try:
-                    dimension = get_node_dimensions(parent_node)
-                except Exception:
-                    pass
+        dimension = [1, 1, 1]
+        for shape in cmds.ls(alembic_nodes, shapes=True, long=True):
+            parent_node = shape[0][1:].split('|')[0] or shape[0]
+            try:
+                dimension = get_node_dimensions(parent_node)
+            except Exception as e:
+                worker.message("Cannot process dimension of %s: %r" % (parent_node, e))
 
         node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
         cmds.setAttr("%s.overrideEnabled" % node, True)
