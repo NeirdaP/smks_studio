@@ -192,7 +192,7 @@ class BakeGroup(SmksObject):
     bake_task = flow.Parent()
 
     submit = flow.Child(SubmitBakeAction)
-    jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class OnValidateArchiveParams(OnValidateOptions):
@@ -367,7 +367,7 @@ class CookGroup(SmksObject):
     bake_task = flow.Parent()
     
     submit = flow.Child(SubmitCookAction)
-    jobs = flow.Child(CookJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(CookJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class OnValidateCookParams(OnValidateOptions):
@@ -634,7 +634,7 @@ class RumbaBakeGroup(SmksObject):
     bake_task = flow.Parent()
 
     submit = flow.Child(SubmitBakeAction)
-    jobs = flow.Child(RumbaBakeJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(RumbaBakeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class GoToLastRumbaJobAction(GoToLastJobAction):

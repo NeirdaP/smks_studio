@@ -104,7 +104,7 @@ class InitializeGroup(SmksObject):
     shad_anim = flow.Parent()
     
     submit = flow.Child(SubmitInitializeAction)
-    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class BuildActorJob(MayaLocalJob):
@@ -237,7 +237,7 @@ class BuildActorGroup(SmksObject):
     shad_anim = flow.Parent()
 
     submit = flow.Child(SubmitBuildActorAction)
-    jobs = flow.Child(BuildActorJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(BuildActorJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class OnValidateParams(OnValidateOptions):

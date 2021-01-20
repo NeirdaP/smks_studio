@@ -49,6 +49,9 @@ class SmksMultiChoice(flow.values.MultiChoiceValue):
         return self.CHOICES
 
     def choices(self):
+        """
+        Do not modify this function, override unfiltered_choices
+        """
         filter = self._filter.get()
         choices = self.unfiltered_choices()
         if filter:

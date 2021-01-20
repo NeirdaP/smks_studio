@@ -289,7 +289,7 @@ class Batch(flow.Object):
     creation_date = flow.Param(0).ui(editor="datetime", editable=False)
     items = flow.Child(ItemsToBatch)
     execute = flow.Child(SubmitBatchJob)
-    jobs = flow.Child(BatchJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(BatchJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
     def get_folder(self):
         return os.path.join(self._batches.destination_folder, self.name)

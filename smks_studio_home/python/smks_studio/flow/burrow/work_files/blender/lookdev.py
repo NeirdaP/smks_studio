@@ -469,7 +469,7 @@ class RescaleJobs(SingleRunningJobs):
 class RescaleJobsGroup(flow.Object):
 
     done = flow.BoolParam()
-    jobs = flow.Child(RescaleJobs)
+    jobs = flow.Child(RescaleJobs).ui(expanded=True)
     submit = flow.Child(SubmitRescaleJob)
 
 
