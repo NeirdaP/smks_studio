@@ -592,9 +592,7 @@ class ConvertVideo(object):
             audio_sampling_frequency, audio_bits_rate, double_audio
         )
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
-
-        environ = os.environ.copy()
-        subprocess.check_call(command_args, env=environ)
+        subprocess.check_call(command_args)
 
     @classmethod
     def available_formats(cls):

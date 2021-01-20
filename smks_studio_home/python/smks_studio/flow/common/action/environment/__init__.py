@@ -117,6 +117,7 @@ class PluginEnvironment(flow.Object):
 
     @staticmethod
     def add_environment_path(key, value):
+        value = str(value)
         if os.environ.get(key):
             value = ';'.join((os.environ[key], value))
             if len(value) > 2800:
@@ -243,6 +244,7 @@ class Environment(flow.Object):
 
     @staticmethod
     def add_environment_path(environ, key, value):
+        value = str(value)
         if key in environ:
             environ[key] = ';'.join((environ[key], value))
         else:

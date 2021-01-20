@@ -175,7 +175,7 @@ class VrayEnvironment(PluginEnvironment):
             if not os.path.exists(path):
                 logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
-            return path
+            return str(path)
 
         self.add_environment_path('MAYA_RENDER_DESC_PATH', get_vray_path('maya_root/bin/rendererDesc'))
         prefix = '' if vray_version >= 40000 else '_x64'
@@ -660,7 +660,7 @@ class MayaEnvironment(Environment):
             additionnal_path = additionnal_path.split(';')
         for path in additionnal_path:
             PYTHONPATH.append(os.path.abspath(path))
-        self._env['PYTHONPATH'] = ';'.join(PYTHONPATH)
+        self._env['PYTHONPATH'] = str(';'.join(PYTHONPATH))
 
     def setup_editor_variable(self, for_rendering):
         super(MayaEnvironment, self).setup_editor_variable(for_rendering)
