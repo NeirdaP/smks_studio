@@ -18,7 +18,6 @@ from smks_studio.flow.common.action.afterfx import AfterFXEdit
 from smks_studio.flow.common.action.vrak import VrakEdit
 from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
-from smks_studio.flow.common.action.natron import NatronEdit
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.file.video import ConvertVideoAction
 from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
@@ -115,17 +114,6 @@ class OpenEmptyNukeXAction(NukeXEdit):
 
     def _get_context_node(self, button):
         return self._empty_nuke_context
-
-
-class OpenEmptyNatronAction(NatronEdit):
-
-    def _get_command_args(self, button):
-        '''Overridden to not use any filename'''
-        executable = self._get_executable(button)
-        return [executable]
-
-    def _get_edited_object(self):
-        return None
 
 
 class OpenEmptyPDPlayer(PDPlayer):

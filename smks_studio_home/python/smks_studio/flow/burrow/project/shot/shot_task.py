@@ -53,7 +53,7 @@ class UpdateInputsFromCastingAction(SmksAction):
         return self._task.enabled_casting_actor_types() and self._shot.casting.mapped_names()
 
     def run(self, button):
-        self._task.update_from_casting()
+        self._inputs.update_from_casting()
 
 
 class ShotInputs(Inputs):
@@ -144,3 +144,6 @@ class ShotProductTask(ProductTask):
 
     def title(self):
         return "%s %s" % (self._shot.name().title(), self.name().title())
+
+    def get_shot(self):
+        return self._shot

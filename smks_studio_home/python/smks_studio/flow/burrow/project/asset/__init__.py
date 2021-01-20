@@ -156,6 +156,12 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         self.get_task_of_type(ActorizationTask, create=True)
 
+    def casting_modified(self):
+        """
+        listener of casting modification
+        """
+        pass
+
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
             type = self.TASK_TYPES.get(name, AssetProductTask)
@@ -222,6 +228,17 @@ class PropTask(Asset):
     TYPENAME = ASSET_TYPE
 
 
+class MattePaintingTask(Asset):
+    ICON = "prop"
+
+    ASSET_TYPE = 'Matte Painting'
+    ASSET_SHORT_TYPE = 'MT'
+    FOLDER = 'Matte_Painting'
+    LONG_TYPE = ASSET_TYPE
+
+    TYPENAME = ASSET_TYPE
+
+
 class CharTask(Asset):
     ICON = "actor"
 
@@ -242,6 +259,22 @@ class SetTask(Asset):
     LONG_TYPE = 'sets'
 
     TYPENAME = ASSET_TYPE
+
+    def casting_modified(self):
+        refs = self._mng.refs()
+        session = self.root().session()
+        to_remove = []
+        for oid in refs:
+            print("PRODUCT: ON VALIDATE UPDATE REF", oid)
+            try:
+                parent_oid = session.cmds.Flow.get_parent_oid(oid)
+            except:
+                to_remove.append(oid)
+            else:
+                try:
+                    session.cmds.Flow.call(parent_oid, "import_sub_casting", [True], dict())
+                except Exception as e:
+                    print("Cannot update ", oid, e)
 
 
 class CamTask(Asset):
@@ -305,6 +338,7 @@ class SyncWithProdTracker(SmksAction):
     PROD_TRACKER_ASSET_TYPES = {
         "Library": LibraryTask,
         "Props": PropTask,
+        "Matte Painting": MattePaintingTask,
         "FX": PropTask,
         "Chars": CharTask,
         "Characters": CharTask,
@@ -473,6 +507,7 @@ class Assets(Tasks):
     def available_task_types(self):
         return {
             PropTask.TYPENAME: PropTask,
+            MattePaintingTask.TYPENAME: MattePaintingTask,
             CharTask.TYPENAME: CharTask,
             SetTask.TYPENAME: SetTask,
             CamTask.TYPENAME: CamTask,

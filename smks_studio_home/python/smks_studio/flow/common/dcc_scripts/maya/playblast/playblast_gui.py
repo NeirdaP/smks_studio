@@ -231,6 +231,7 @@ class PlayBlastHUDParams(object):
         self.font_size = None
         self.hud_background = None
         self.hud_foreground = None
+        self.safe_zone = None
 
         self.hud_size_values = (
             'Small',
@@ -281,6 +282,7 @@ class PlayBlastHUDParams(object):
         self.font_size = parent._add_combo(self.group, 'Text Size')
         self.hud_background = parent._add_combo(self.group, 'Text Background')
         self.hud_foreground = parent._add_combo(self.group, 'Text Color')
+        self.safe_zone = parent._add_bool(self.group, 'Safe Zone')
 
     def _setup_and_connect(self):
         if self.parent:
@@ -313,13 +315,15 @@ class PlayBlastHUDParams(object):
         self.font_size.setCurrentIndex(self.default_text_size)
         self.hud_background.setCurrentIndex(self.default_bg_color)
         self.hud_foreground.setCurrentIndex(self.default_fg_color)
+        self.safe_zone.setChecked(True)
 
     def get_params(self):
         return {
             'blockSize': self.hud_size.currentText().lower(),
             'labelFontSize': self.font_size.currentText().lower(),
             'text_color': self.hud_foreground_values[self.hud_foreground.currentIndex()][1],
-            'text_background': self.hud_background_values[self.hud_background.currentIndex()][1]
+            'text_background': self.hud_background_values[self.hud_background.currentIndex()][1],
+            'safe_zone': self.safe_zone.isChecked()
         }
 
 
@@ -457,7 +461,6 @@ class PlayBlastParams(CtrlWidget):
             display_option.build_controls(self, group)
 
         self.hud_options.add_to_ctrl_widget(self)
-        self.safe_zone = self._add_bool(group, 'Safe Zone')
 
         group = self._add_group('More options')
         self.supa_distord_compatible = self._add_bool(group, 'Supa Distord Compatible')
@@ -639,7 +642,7 @@ class PlayBlastParams(CtrlWidget):
             ret['supa_distord_compatible'] = self.supa_distord_compatible.isChecked()
         except:
             raise self.ParamError('supa distord compatible')
-        
+
         try:
             ret['start'] = int(self.start.text())
         except:
@@ -691,7 +694,9 @@ class PlayBlastParams(CtrlWidget):
             raise self.ParamError('Display Config')
         
         try:
-            ret['display_options'] = [ (display_option.__class__.__name__, display_option.active) for display_option in self.display_options ]
+            ret['display_options'] = [
+                (display_option.__class__.__name__, display_option.active) for display_option in self.display_options
+            ]
         except:
             raise self.ParamError('Display Options')
 
@@ -1012,8 +1017,10 @@ class PlayBlastPanel(QtWidgets.QWidget):
         return playblast_async.launch_playblast_from_maya(**params)
 
     def _on_blast_ended(self, blast):
+        import tempfile
+
         blast.check_results()
-        if self.manager.scene_path != blast.scene_path:
+        if tempfile.gettempdir() in os.path.abspath(blast.scene_path):
             os.remove(blast.scene_path)
         self.history_panel.on_refresh()
         if blast.has_seq:
