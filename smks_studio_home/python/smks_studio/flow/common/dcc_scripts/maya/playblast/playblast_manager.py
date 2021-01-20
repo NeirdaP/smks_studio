@@ -947,6 +947,10 @@ class PlayBlastManager(object):
             except RuntimeError:
                 pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
 
+        if hud_options.get('safe_zone'):
+            restore_data['safe_zone'] = maya.cmds.getAttr("%s.displaySafeAction" % camera)
+            maya.cmds.setAttr("%s.displaySafeAction" % camera, True)
+
         self.display_lower_left_hud(display_class, hud_options)
         self.display_lower_right_hud(display_class, hud_options, start, end)
         self.display_upper_right_hud(display_class, hud_options, camera)
@@ -990,7 +994,11 @@ class PlayBlastManager(object):
             verticalFilmOffset = restore_data.get('cam.verticalFilmOffset')
             if verticalFilmOffset is not None:
                 maya.cmds.camera(cam, e=True, verticalFilmOffset=verticalFilmOffset)
-        
+
+        safe_zone = restore_data['safe_zone']
+        if safe_zone:
+            maya.cmds.setAttr("%s.displaySafeAction" % cam, safe_zone)
+
     def _restore_display_overrides(self, restore_data):
         model_panel = restore_data.get('model_panel')
         if not model_panel:

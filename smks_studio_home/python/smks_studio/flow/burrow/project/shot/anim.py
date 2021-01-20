@@ -6,12 +6,15 @@ import os
 import logging
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret.values.choices import SmksMultiChoice
 
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
 )
 
+# smks_studio.flow.organ imports
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
@@ -23,6 +26,8 @@ from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyAct
 from ...work_files.maya import MayaWork
 
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+
 from ..casting.asset_actor_input import AssetActorInput
 
 
@@ -418,8 +423,6 @@ class AnimTask(ShotProductTask):
     TYPENAME = 'Setup'
     ICON = 'setup'
 
-    _shot = flow.Parent()
-
     @classmethod
     def enabled_casting_actor_types(cls):
         return [MayaGPUActor, SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor,MayaLayoutActor]
@@ -477,10 +480,147 @@ class CameraTask(AnimTask):
         return CameraMayaProduct
 
 
+class SplitJob(MayaLocalJob):
+
+    _split_group = flow.Parent(2)
+    _layout = flow.Parent(3)
+    split_only_shots = flow.Param(None).ui(editable=False)
+
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(0, 1, 'Split Layout.')
+
+        product = self._layout.default_product()
+        layout_scene = product.get_direct_read_path()
+        layout_casting = self._layout.get_shot().casting
+
+        shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
+        shots_names = self.split_only_shots.get()
+        if shots_names:
+            shots = [shots[name] for name in shots_names]
+
+        nb_steps = len(shots) + 1
+        worker.set_progress(1, nb_steps, 'Split Layout.')
+
+        shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
+
+        layout_casting_namespaces = set()
+        for item in layout_casting.mapped_items():
+            layout_casting_namespaces.add(item.namespace.get())
+        worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
+
+        for i, shot in enumerate(shots):
+            first, last = shot.montage.first.get(), shot.montage.last.get()
+            anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
+
+            confo_task = None
+            for task in shot.tasks.mapped_items():
+                if task.name().lower() == "confo_layout":
+                    confo_task = task
+                    break
+            if not confo_task:
+                confo_task = shot.add_task("Confo_Layout", AnimTask)
+
+            work = confo_task.default_work()
+            confo_task.inputs.add_input_from_product(product)
+
+            references = dict()
+            for namespace in layout_casting_namespaces:
+                references[namespace] = namespace in anim_casting
+
+            worker.set_progress(i + 1, nb_steps, 'Split to %s' % shot.name())
+            assets_module.open_scene(layout_scene)
+            work.file.add_to_versioning()
+            rigging_anim.split_layout(
+                layout_scene, work.file.path(), shots_start_frame, first, last,
+                references, worker.message
+            )
+            work.file.do_publish('Initialize', False)
+
+
+class SplitJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return SplitJob
+
+
+class ShotsChoiceValue(SmksMultiChoice):
+    _layout = flow.Parent(3)
+
+    def unfiltered_choices(self):
+        return [shot.name() for shot in self._layout.get_sequence_shots()]
+
+
+class SubmitSplitAction(RunJobAction):
+    _layout = flow.Parent(2)
+
+    shots = flow.Param([], ShotsChoiceValue).ui(default_height=200)
+
+    CANCEL, OK, SPLIT_ALL = 'Cancel', 'Split Magueule', 'SPLIT ALL'
+
+    def __init__(self, parent, name):
+        super(SubmitSplitAction, self).__init__(parent, name)
+        if self.shots.get() is None:
+            self.shots.set(self.shots.choices())
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK, self.SPLIT_ALL]
+
+    def _configure_job(self, job, button):
+        if button == self.OK:
+            job.split_only_shots.set(self.shots.get())
+        elif button == self.SPLIT_ALL:
+            job.split_only_shots.set(self.shots.choices())
+
+
+class SplitGroup(SmksObject):
+    _sequence = flow.Parent()
+    ICON = 'job'
+
+    bake_task = flow.Parent()
+
+    submit = flow.Child(SubmitSplitAction)
+    jobs = flow.Child(SplitJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
+
+
+class ShotsChoiceValueMirror(ShotsChoiceValue):
+    _layout = flow.Parent(2)
+
+
+class SplitMirror(ActionMirror):
+    ICON = 'sitemap'
+
+    _layout = flow.Parent()
+    shots = flow.Param([], ShotsChoiceValueMirror).ui(default_height=200)
+
+    def __init__(self, parent, name):
+        super(SplitMirror, self).__init__(parent, name)
+        self.set_mirrored_action(self._layout.split_group.submit)
+
+    def _fill_ui(self, ui):
+        pass
+
+    def run(self, button):
+        self._mirrored.shots.set(self.shots.get())
+        return super(SplitMirror, self).run(button)
+
+
 class LayoutTask(AnimTask):
+
+    split = flow.Child(SplitMirror)
+
+    with flow.group("Pipe Stuff"):
+        split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
         return [MayaLayoutProduct, MayaAnimBaked, MayaSceneDescription, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaLayoutProduct
+
+    def get_sequence_shots(self):
+        return self._shot.get_sequence_shots()

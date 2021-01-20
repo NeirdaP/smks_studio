@@ -138,4 +138,4 @@ class SplitGroup(SmksObject):
     bake_task = flow.Parent()
 
     submit = flow.Child(SubmitSplitAction)
-    jobs = flow.Child(SplitJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(SplitJobs).ui(sort_by="Date", sort_order="desc", expanded=True)

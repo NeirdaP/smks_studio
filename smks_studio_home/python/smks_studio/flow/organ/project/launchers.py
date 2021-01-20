@@ -56,7 +56,6 @@ class Launchers(SmksObject):
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
     nuke_x = flow.Child(OpenEmptyNukeXAction).ui(group='Comp')
-    natron = flow.Child(OpenEmptyNatronAction).ui(group='Comp')
 
     def get_library(self):
         return get_default_library(self.root())

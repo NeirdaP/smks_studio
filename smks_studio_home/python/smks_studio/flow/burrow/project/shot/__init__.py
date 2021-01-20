@@ -135,6 +135,7 @@ class Shot(TasksGroupTask):
         "Layout": LayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
+        "Confo_Layout": AnimTask,
     }
 
     SHOT_TYPE = 'Shot'
@@ -162,6 +163,12 @@ class Shot(TasksGroupTask):
         super(Shot, self).update_from_prod_tracker()
         self.status.set(self.get_task("Shot_Status").status.get())
         self.update_casting_from_prod_tracker()
+
+    def casting_modified(self):
+        from .shot_task import ShotProductTask
+        for task in self.tasks.mapped_items():
+            if isinstance(task, ShotProductTask):
+                task.inputs.update_from_casting()
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError

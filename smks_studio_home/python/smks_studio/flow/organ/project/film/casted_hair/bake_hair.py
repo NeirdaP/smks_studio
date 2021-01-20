@@ -181,7 +181,7 @@ class BakeHairGroup(SmksObject):
     hair_task = flow.Parent()
 
     submit = flow.Child(SubmitBakeHairAction)
-    jobs = flow.Child(BakeHairJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(BakeHairJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class HairCacheFolder(CastedTaskFolder):
