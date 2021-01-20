@@ -1172,11 +1172,12 @@ def all_parents(objects):
     return parents
 
 
-def create_camera_for_board(board_path, is_mov=True, parent='', frame_in=''):
+def create_camera_for_board(board_path, is_mov=True, parent='', frame_in='', frame_out=''):
     if cmds.objExists('BOARD_CAM*'):
         cmds.delete('BOARD_CAM*')
 
     sh_camera = cmds.camera(name='BOARD_CAM')
+    cmds.setAttr('{0}.visibility'.format(sh_camera[0]), False)
 
     if board_path.endswith('.mov'):
         is_mov = True
@@ -1196,10 +1197,18 @@ def create_camera_for_board(board_path, is_mov=True, parent='', frame_in=''):
     for ip_node in ip_node_list:
         if 'Shape' in ip_node:
             cmds.setAttr('{0}.type'.format(ip_node), type_id)
+        try:
+            cmds.setAttr('{0}.displayOnlyIfCurrent'.format(ip_node), True)
+        except:
+            continue
 
     if frame_in:
         if 'Shape' in ip_node:
             cmds.setAttr('{0}.frameIn'.format(ip_node), frame_in)
+
+    if frame_out:
+        if 'Shape' in ip_node:
+            cmds.setAttr('{0}.frameOut'.format(ip_node), frame_out)
 
     if parent:
         cmds.parent(sh_camera[0], parent)
