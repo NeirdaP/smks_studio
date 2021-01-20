@@ -233,7 +233,7 @@ class MayaPyScript(FxFile):
     ICON = 'mayapy'
 
     execute = flow.Child(SubmitMayaPyAction)
-    jobs = flow.Child(MayaPyJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(MayaPyJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
     def path_extension(self):
         return 'py'

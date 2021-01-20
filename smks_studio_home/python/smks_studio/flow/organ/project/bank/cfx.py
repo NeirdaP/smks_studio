@@ -211,7 +211,7 @@ class OpenSceneAction(ActionMirror):
 
 class CFXMayaScene(MayaTaskScene):
     initialize = flow.Child(InitializeCFXAction)
-    init_with_mod_jobs = flow.Child(InitCFXSetupWithModJobs).ui(hidden=True)
+    init_with_mod_jobs = flow.Child(InitCFXSetupWithModJobs).ui(hidden=True, expanded=True)
 
 
 class InitializeShortcut(ActionMirror):

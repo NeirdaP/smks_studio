@@ -51,7 +51,8 @@ def render_blast(
     try:
         worker.set_progress(2, NB_STEPS, 'Render Blast')
         manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
-        blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, sound=sound_name, start=first, end=last, width=width, height=height,
+        blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, sound=sound_name, start=first, end=last,
+                              width=width, height=height,
                               scale=scale, bg_color=bg_color, supa_distord_compatible=False,
                               display_types=display_types, display_options=display_options, hud_options=[])
         blast_path = blast.seq_path()
@@ -638,7 +639,8 @@ class PublishBlastAction(flow.Action):
                 raise Exception('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: %r' % e)
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
 
-        blast_folder.create_new_version(next_version, True, message=publish_message)
+        blast_folder.add_to_versioning()
+        blast_folder.create_new_version(next_version, True)
         vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
 
         log.debug('Listing Blast files to copy:')
@@ -661,6 +663,9 @@ class PublishBlastAction(flow.Action):
             if sound_file:
                 log.info('Copying %s -> %s' % (sound_file, dst))
                 shutil.copy(sound_file, dst)
+
+        if blast_folder.can_publish()[0]:
+            blast_folder.do_publish(publish_message, also_validate=True)
 
         return {
             'version': next_version,

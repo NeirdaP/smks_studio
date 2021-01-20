@@ -33,7 +33,10 @@ class MayaBlastProduct(MayaProduct):
 
     def update_products(self):
         self.folder.update_products_list()
-        self.get_shot().sequence.update_bab()
+        try:
+            self.get_shot().sequence.update_bab()
+        except AttributeError:
+            pass
 
     def _injection_provider(self, slot_name, default_type):
         from smks_studio.flow.common.file.versioning import Versionable

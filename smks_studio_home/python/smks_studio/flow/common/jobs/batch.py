@@ -295,7 +295,7 @@ class Batch(SmksObject):
                         ).ui(editor="textarea")
     items = flow.Child(ItemsToBatch).ui(expanded=True)
     execute = flow.Child(SubmitBatchJob)
-    jobs = flow.Child(BatchJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(BatchJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
     remove = flow.Child(RemoveBatchAction)
 
     def get_folder(self):

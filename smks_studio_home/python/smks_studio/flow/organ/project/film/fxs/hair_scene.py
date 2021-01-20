@@ -147,7 +147,7 @@ class InitHairSceneGroup(SmksObject):
     hair_task = flow.Parent()
 
     submit = flow.Child(SubmitInitHairSceneAction)
-    jobs = flow.Child(InitHairSceneJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(InitHairSceneJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class HairScene(MayaFXScene):
