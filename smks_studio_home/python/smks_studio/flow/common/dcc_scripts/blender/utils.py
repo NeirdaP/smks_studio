@@ -681,3 +681,38 @@ def all_children(object):
     for child in object.children:
         children += all_children(child)
     return children
+
+
+def create_cache_file(filepath):
+    """
+    create an alembic file cache object
+
+    Args:
+        filepath (str): alembic filepath
+
+    Returns:
+        file_cache object: the created cache file
+    """
+
+    if os.path.splitext(filepath)[-1] != ".abc":
+        print("filepath is not an alembic")
+        return
+
+    # check if exists
+    for cache_file in bpy.data.cache_files:
+        if bpy.path.abspath(cache_file.filepath) == filepath:
+            return cache_file
+
+    bpy.ops.cachefile.open(filepath=filepath)
+    cache_file = bpy.data.cache_files.get(os.path.basename(filepath))
+
+    # Init cache file for listing objects path
+    obj = bpy.data.objects.get('abc')
+    if not obj:
+        obj = bpy.data.objects.new('abc', None)
+    c = obj.constraints.new('TRANSFORM_CACHE')
+    c.cache_file = cache_file
+    bpy.context.view_layer.update()
+    bpy.data.objects.remove(obj)
+
+    return cache_file
