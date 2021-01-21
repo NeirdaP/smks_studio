@@ -526,7 +526,11 @@ class Inputs(SmksMap, FolderMixin):
         if copy:
             input_type = VersionableInput
 
-        basename = os.path.basename(path)
+        if not input_name:
+            basename = os.path.basename(path)
+            input_name = basename.replace('-', '_').replace(' ', '_').replace('.', '_')
+        else:
+            basename = input_name + os.path.splitext(path)[1]
 
         if copy:
             try:
@@ -539,8 +543,6 @@ class Inputs(SmksMap, FolderMixin):
                 shutil.copyfile(path, file)
             input_type = DiskInput
 
-        if not input_name:
-            input_name = basename.replace('-', '_').replace(' ', '_').replace('.', '_')
         try:
             input = self.add(input_name, input_type)
         except ValueError:

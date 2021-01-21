@@ -195,16 +195,30 @@ class Asset(TasksGroupTask):
             return
         logger = logging.getLogger("kabaret.smks_studio.burrow")
 
-        if casting:
-            self.casting.clear()
-            for asset_name, asset_id in casting:
-                try:
-                    asset = self._assets.get_mapped(asset_name)
-                except flow.MappedNameError:
-                    logger.warning("Cannot find asset %s" % asset_name)
-                else:
-                    self.casting.add_asset(asset)
 
+        if casting:
+            current_casting = dict()
+            for item in self.casting.mapped_items():
+                asset_name = item.asset.get().name()
+                if asset_name not in current_casting:
+                    current_casting[asset_name] = 0
+                current_casting[asset_name] += 1
+
+            for asset_name, asset_id in casting:
+                if not current_casting.get(asset_name):
+                    try:
+                        asset = self.root().project().assets.get_mapped(asset_name)
+                    except flow.MappedNameError:
+                        logger.warning("Cannot find asset %s" % asset_name)
+                    else:
+                        self.casting.add_asset(asset)
+                else:
+                    current_casting[asset_name] -= 1
+        for item in list(self.casting.mapped_items()):
+            if not item.casted.get():
+                self.casting.remove(item.name())
+            else:
+                item.import_sub_casting(only_missing=True)
 
 class LibraryTask(Asset):
     ICON = "prop"
@@ -234,6 +248,17 @@ class MattePaintingTask(Asset):
     ASSET_TYPE = 'Matte Painting'
     ASSET_SHORT_TYPE = 'MT'
     FOLDER = 'Matte_Painting'
+    LONG_TYPE = ASSET_TYPE
+
+    TYPENAME = ASSET_TYPE
+
+
+class FXAssetTask(Asset):
+    ICON = "fx"
+
+    ASSET_TYPE = 'FX Asset'
+    ASSET_SHORT_TYPE = 'FX'
+    FOLDER = 'FX_Assets'
     LONG_TYPE = ASSET_TYPE
 
     TYPENAME = ASSET_TYPE
@@ -331,6 +356,7 @@ class SyncWithProdTracker(SmksAction):
     _assets = flow.Parent()
 
     running = flow.Param()
+    only_missing = flow.BoolParam(True)
 
     DEFAULT_MESSAGE = "Synchronise with production tracker:"
     OK = "Synchronise"
@@ -339,7 +365,7 @@ class SyncWithProdTracker(SmksAction):
         "Library": LibraryTask,
         "Props": PropTask,
         "Matte Painting": MattePaintingTask,
-        "FX": PropTask,
+        "FX Assets": FXAssetTask,
         "Chars": CharTask,
         "Characters": CharTask,
         "Sets": SetTask,
@@ -357,7 +383,7 @@ class SyncWithProdTracker(SmksAction):
             return [self.CANCEL]
         return super(SyncWithProdTracker, self).get_buttons()
 
-    def synchronize(self, prod_tracker_assets):
+    def synchronize(self, prod_tracker_assets, only_missing=True):
         import time
         import getpass
 
@@ -373,6 +399,8 @@ class SyncWithProdTracker(SmksAction):
                 if not self._assets.has_mapped_name(name):
                     asset_object = self._assets.add(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
                 else:
+                    if only_missing:
+                        continue
                     self._assets.change_type(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
                     asset_object = self._assets.get_mapped(name)
 
@@ -424,7 +452,7 @@ class SyncWithProdTracker(SmksAction):
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker_assets = prod_tracker.get_assets()
 
-        self._sync_process = threading.Thread(target=self.synchronize, args=[prod_tracker_assets])
+        self._sync_process = threading.Thread(target=self.synchronize, args=[prod_tracker_assets, self.only_missing.get()])
         self._sync_process.start()
 
     def _fill_ui(self, ui):
