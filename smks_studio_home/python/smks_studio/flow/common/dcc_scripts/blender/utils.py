@@ -716,3 +716,43 @@ def create_cache_file(filepath):
     bpy.data.objects.remove(obj)
 
     return cache_file
+
+
+def assign_alembic_to_objects(obj_list, alembic_filepath, obj_path_match="obj.name",
+                              read_data={"VERT", "POLY", "UV", "COLOR"}):
+    """
+    assign an alembic to a list of objects
+
+    Args:
+        obj_list (list): a list of blender object on which apply the mesh sequence cache
+        alembic_filepath (string): alembic filepath
+        obj_path_match (string):  string to evaluate in python to find the corresponding alembic object path.
+            (Default is the object name)
+        read_data (dict): which data will be used by alembic The value can be VERT, POLY, UV and COLOR
+            (Default is {"VERT", "POLY", "UV", "COLOR"})
+
+    Returns:
+        bool: true if succeeded
+    """
+
+    cache_file = create_cache_file(alembic_filepath)
+    if not cache_file:
+        return False
+
+    for obj in obj_list:
+        if obj.type not in ("MESH", "CURVE"):
+            continue
+
+        # find the alembic objects path that match with blender object
+        # TO IMPROVED
+        obj_path = next(o for o in cache_file.object_paths
+                        if exec(obj_path_match) in o.path)
+
+        modifier = obj.modifiers.new(name="MeshSequenceCache",
+                                     type='MESH_SEQUENCE_CACHE')
+
+        modifier.cache_file = cache_file
+        modifier.object_path = obj_path.path
+        modifier.read_data = read_data
+
+    return True
