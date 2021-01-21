@@ -258,6 +258,7 @@ class MayaLayoutActor(MayaActor):
             for ctrl in world_ctrl:
                 if not cmds.objExists(ctrl):
                     continue
+                utils.unlock_transforms(ctrl)
                 try:
                     cmds.setAttr("%s.visibility" % ctrl, 1)
                 except:
@@ -268,6 +269,7 @@ class MayaLayoutActor(MayaActor):
             if parents:
                 parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
                 for mesh_parent in parents:
+                    utils.unlock_transforms(mesh_parent)
                     try:
                         to_keep.add(cmds.parent(mesh_parent, parent))
                     except Exception:
@@ -277,10 +279,10 @@ class MayaLayoutActor(MayaActor):
             to_keep.update(world_ctrl)
         else:
             if parents:
-                ctrls = actorize(list(parents), add_anim_grp=False, add_root_grp=True,
+                ctrls = actorize(list(parents), add_anim_grp=False, add_root_grp=True, add_bksn=False,
                                  add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             else:
-                ctrls = actorize(meshes, add_anim_grp=False, add_root_grp=True,
+                ctrls = actorize(meshes, add_anim_grp=False, add_root_grp=True, add_bksn=False,
                                  add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             to_keep.update(get_shapes_to_export(ctrls, worker.message))
         to_keep.update(cmds.ls("*c_rigAdd", l=True))
