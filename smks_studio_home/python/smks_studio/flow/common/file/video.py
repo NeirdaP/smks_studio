@@ -538,17 +538,17 @@ class ConvertVideo(object):
             args += ['-metadata:s:a', 'language=fra']
             sound_id += 1
         for sound in sounds:
-            offset = frames_to_timecode(sound["offset"], frame_rate)[:3]
-            source_start = frames_to_timecode(sound["source_start"], frame_rate)[:3]
-            source_end = frames_to_timecode(sound["source_end"], frame_rate)[:3]
+            offset = frames_to_timecode(sound["offset"], frame_rate)
+            source_start = frames_to_timecode(sound["source_start"], frame_rate)
+            source_end = frames_to_timecode(sound["source_end"], frame_rate)
             if sum(offset) > 1:
-                args += ['-itsoffset', '%02d:%02d:%02d' % offset]
+                args += ['-itsoffset', '%02d:%02d:%02d.%02d' % offset]
             args += ['-i', os.path.relpath(sound["path"], directory)]
             maps += ['-map', '%s:a' % sound_id]
             if sum(source_start) > 1:
-                args += ["-ss", "%02d:%02d:%02d" % source_start]
+                args += ["-ss", "%02d:%02d:%02d.%02d" % source_start]
                 if sum(source_end) > 1:
-                    args += ["-to", "%02d:%02d:%02d" % source_end]
+                    args += ["-to", "%02d:%02d:%02d.%02d" % source_end]
             sound_id += 1
 
         args += maps
@@ -562,6 +562,8 @@ class ConvertVideo(object):
 
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
+        else:
+            args += ["-c:a", "copy"]
         if resolution[0] and resolution[1]:
             args += ['-s', '%dx%d' % resolution]
         if output_pixel_format:
