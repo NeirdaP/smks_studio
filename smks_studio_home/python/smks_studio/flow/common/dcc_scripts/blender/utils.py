@@ -718,7 +718,7 @@ def create_cache_file(filepath):
     return cache_file
 
 
-def assign_alembic_to_objects(obj_list, alembic_filepath, attr_to_match="name",
+def assign_alembic_to_objects(obj_list, alembic_filepath, is_match,
                               read_data={"VERT", "POLY", "UV", "COLOR"}):
     """
     assign an alembic to a list of objects
@@ -726,8 +726,7 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, attr_to_match="name",
     Args:
         obj_list (list): a list of blender object on which apply the mesh sequence cache
         alembic_filepath (string): alembic filepath
-        attr_to_match (string):  string to evaluate in python to find the corresponding alembic object path.
-            (Default is the object name)
+        is_match (function): the function to see if alembic object path match with the current object
         read_data (dict): which data will be used by alembic The value can be VERT, POLY, UV and COLOR
             (Default is {"VERT", "POLY", "UV", "COLOR"})
 
@@ -743,9 +742,7 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, attr_to_match="name",
         if obj.type not in ("MESH", "CURVE"):
             continue
 
-        for obj_path in cache_file.object_paths:
-            if obj_path_match(obj, obj_path, attr_to_match):
-                break
+        obj_path = next(abc_obj_path for abc_obj_path in cache_file.object_paths if is_match(obj, abc_obj_path))
 
         modifier = obj.modifiers.new(name="MeshSequenceCache",
                                      type='MESH_SEQUENCE_CACHE')
@@ -779,7 +776,7 @@ def obj_path_match(obj, obj_path, attr_to_match):
         raise ValueError("%s is not recognize for object" % attr_to_match)
 
     # check if match
-    if to_match in obj_path:
+    if to_match in obj_path.path:
         return True
     else:
         return False
