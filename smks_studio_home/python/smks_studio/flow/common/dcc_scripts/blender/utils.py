@@ -681,3 +681,14 @@ def all_children(object):
     for child in object.children:
         children += all_children(child)
     return children
+
+
+def reset_normals(objects):
+    normals = []
+    for object in objects:
+        if not object.data:
+            continue
+        for v in object.data.vertices:
+            normals.append(v.normal)
+
+        object.data.normals_split_custom_set_from_vertices(normals)

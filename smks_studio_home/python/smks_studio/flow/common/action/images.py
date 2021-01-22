@@ -59,7 +59,7 @@ class PDPlayer(EditAction):
         filename = self._get_edited_path(button)
         executable = self._get_executable(button)
         fps = self._get_fps()
-        sound = dict()
+        sounds = []
         frame_count = 0
 
         if os.path.isdir(filename):
@@ -75,7 +75,9 @@ class PDPlayer(EditAction):
         if os.path.exists(meta_file):
             with open(meta_file) as fp:
                 data = json.load(fp)
-            sound = data.get("sound")
+            sounds = data.get("sounds", [])
+            if data.get("sound"):
+                sounds.append(data.get("sound"))
             fps = data.get("frame_rate", fps)
 
         if data:
@@ -91,7 +93,7 @@ class PDPlayer(EditAction):
                     pass
                 else:
                     frame_count = wa_end
-        if sound:
+        for sound in sounds:
             command += [os.path.join(directory, sound["filename"]), "--begin=%s" % int(sound["offset"]),
                         "--in_point=%s" % sound["source_start"], "--out_point=%s" % sound["source_end"]]
         command.append(filename)
