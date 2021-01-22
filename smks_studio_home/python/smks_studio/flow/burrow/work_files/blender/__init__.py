@@ -241,7 +241,10 @@ class BlenderWork(Work):
         self.apply_blender_settings()
 
     def default_collection_name(self):
-        return "%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+        try:
+            return "%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+        except AttributeError:
+            return "%s:MAIN" % self._asset.name()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
