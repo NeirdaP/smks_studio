@@ -1171,11 +1171,14 @@ def edit_alembic_node_offset(alembic_node, offset_value):
 def clean_sequencer():
     if cmds.ls(type='shot'):
         for sh in cmds.ls(type='shot'):
+            cmds.shot(sh, edit=True, lock=False)
+            cmds.shot(sh, edit=True, unlinkAudio=True)
             cmds.delete(sh)
 
 
 def organize_sequencer(shot_cam, sequence_in, sequence_out):
 
+    print('============================== |',shot_cam, sequence_in, sequence_out)
     cmds.shot(
         shot_cam,
         shotName=shot_cam.split(':')[0],
