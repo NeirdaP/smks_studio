@@ -1163,6 +1163,11 @@ def add_sound(sound_path, sound_name, shot_in):
     cmds.timeControl(gPlayBackSlider, edit=True, sound=sound_name)
 
 
+def clear_sound_files():
+    for s in cmds.ls(type='audio'):
+        cmds.delete(s)
+
+
 def lock_selected_asset_transforms(asset):
     for attr in TRANSFORM_ATTRS:
         cmds.setAttr('{0}.{1}'.format(asset, attr), lock=True)
@@ -1178,43 +1183,51 @@ def all_parents(objects):
     return parents
 
 
+def convert_mp4_to_mov(path):
+    import shutil
+    if path.endswith('.mp4'):
+        dest = path.replace('.mp4', '.mov')
+        if os.path.exists(dest):
+            return dest
+        else:
+            shutil.copy2(path, dest)
+            return dest
+
+
 def create_camera_for_board(board_path, is_mov=True, parent='', frame_in='', frame_out=''):
+    from maya import mel
     if cmds.objExists('BOARD_CAM*'):
         cmds.delete('BOARD_CAM*')
 
     sh_camera = cmds.camera(name='BOARD_CAM')
     cmds.setAttr('{0}.visibility'.format(sh_camera[0]), False)
 
-    if board_path.endswith('.mov'):
-        is_mov = True
+    if is_mov:
         type_id = 2
+        if board_path.endswith('.mp4'):
+            board_path = convert_mp4_to_mov(board_path)
     else:
-        is_mov = False
         type_id = 0
 
     ip_node_list = cmds.imagePlane(
         name='{0}_ip'.format(sh_camera[0]),
         camera=sh_camera[0],
         lookThrough=sh_camera[0],
-        fileName=board_path,
-        quickTime=is_mov
+        fileName=board_path
         )
 
     for ip_node in ip_node_list:
-        if 'Shape' in ip_node:
+        if 'ipShape' in ip_node:
+            cmds.setAttr('{0}.useFrameExtension'.format(ip_node), True)
             cmds.setAttr('{0}.type'.format(ip_node), type_id)
-        try:
+            if frame_in:
+                cmds.setAttr('{0}.frameIn'.format(ip_node), frame_in)
+            if frame_out:
+                cmds.setAttr('{0}.frameOut'.format(ip_node), frame_out)
+
+            # For some reasons, displayOnlyIfCurrent does not toggle the UI 'looking through camera' its connected to
+            # (but it works nonetheless...)
             cmds.setAttr('{0}.displayOnlyIfCurrent'.format(ip_node), True)
-        except:
-            continue
-
-    if frame_in:
-        if 'Shape' in ip_node:
-            cmds.setAttr('{0}.frameIn'.format(ip_node), frame_in)
-
-    if frame_out:
-        if 'Shape' in ip_node:
-            cmds.setAttr('{0}.frameOut'.format(ip_node), frame_out)
 
     if parent:
         cmds.parent(sh_camera[0], parent)

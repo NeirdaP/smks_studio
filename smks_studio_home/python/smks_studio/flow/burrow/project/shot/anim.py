@@ -143,6 +143,28 @@ class UpdateCamerasAction(flow.Action):
 
         self._work.post_configure_scene(worker, is_update=False)
 
+
+class ImportStoryboardAction(flow.Action):
+
+    _shot = flow.Parent(6)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        board = self._shot.get_task('Reference_S')
+        board_path_list = board.inputs.mapped_items()
+        for board_path in board_path_list:
+            import_path = board_path.get_direct_read_path()
+            if 'WithInfo' in import_path:
+                continue
+
+            maya_utils.change_default_resolution(w=1920, h=1080)
+            cam = maya_utils.create_camera_for_board(import_path, parent='ANIMATIC', frame_in=1001)
+            maya_utils.tear_off_clean_camera(cam)
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
@@ -151,6 +173,7 @@ class BaseMayaContextTools(MayaContext):
     update_inputs = flow.Child(UpdateInputsAction)
     actors_manager = flow.Child(ShowActorsManager)
     update_cameras = flow.Child(UpdateCamerasAction)
+    import_board = flow.Child(ImportStoryboardAction)
 
 
 class MayaAnimWork(MayaWork):
@@ -233,6 +256,8 @@ class MayaAnimWork(MayaWork):
         ##
         if not is_update:
             maya_utils.clean_sequencer()
+
+            maya_utils.clear_sound_files()
 
             ns_set = set()
             for cam in cmds.ls(type='camera'):
