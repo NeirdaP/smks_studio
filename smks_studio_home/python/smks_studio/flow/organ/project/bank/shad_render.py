@@ -9,12 +9,10 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import indexed_relation
 
-from reversion3.client import LockError
-
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, RunJobAction, SingleRunningJobs
 
 from .asset_task import AssetTask, MayaTaskScene
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.file.versioning import PublishFilesAction
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.vrak import VrakStage, VSLFile

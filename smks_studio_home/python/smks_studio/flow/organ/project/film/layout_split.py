@@ -50,7 +50,7 @@ class SplitJob(MayaLocalJob):
             anim_scene.add_to_versioning()
             rigging_anim.split_layout(
                 layout_scene, anim_scene.path(), shots_start_frame, first, last,
-                references, worker.message
+                references, messager=worker.message
             )
             anim_scene.do_publish('Initialize', False)
 
