@@ -1134,6 +1134,12 @@ def edit_alembic_node_offset(alembic_node, offset_value):
     cmds.setAttr('{0}.offset'.format(alembic_node), int(offset_value))
 
 
+def clean_sequencer():
+    if cmds.ls(type='shot'):
+        for sh in cmds.ls(type='shot'):
+            cmds.delete(sh)
+
+
 def organize_sequencer(shot_cam, sequence_in, sequence_out):
 
     cmds.shot(
