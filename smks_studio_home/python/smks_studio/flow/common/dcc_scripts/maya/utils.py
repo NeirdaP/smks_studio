@@ -1158,12 +1158,21 @@ def unlock_all(messager):
     messager("Unlock all nodes")
     cmds.lockNode(cmds.ls('*'), lock=False)
 
+
 def get_alembic_start_frame(alembic_node):
     start_frame = cmds.getAttr('{0}.startFrame'.format(alembic_node))
     return start_frame
 
+
 def edit_alembic_node_offset(alembic_node, offset_value):
     cmds.setAttr('{0}.offset'.format(alembic_node), int(offset_value))
+
+
+def clean_sequencer():
+    if cmds.ls(type='shot'):
+        for sh in cmds.ls(type='shot'):
+            cmds.delete(sh)
+
 
 def organize_sequencer(shot_cam, sequence_in, sequence_out):
 
@@ -1177,6 +1186,7 @@ def organize_sequencer(shot_cam, sequence_in, sequence_out):
         sequenceEndTime = sequence_out
         )
 
+
 def add_sound(sound_path, sound_name, shot_in):
     import maya.mel
     if cmds.ls(sound_name):
@@ -1185,6 +1195,7 @@ def add_sound(sound_path, sound_name, shot_in):
     cmds.sound(name=sound_name, offset=shot_in, file=sound_path)
     gPlayBackSlider = maya.mel.eval('$tmpVar=$gPlayBackSlider')
     cmds.timeControl(gPlayBackSlider, edit=True, sound=sound_name)
+
 
 def lock_selected_asset_transforms(asset):
     for attr in TRANSFORM_ATTRS:
@@ -1199,3 +1210,86 @@ def all_parents(objects):
             parent += '|' + part
             parents.add(parent)
     return parents
+
+
+def create_camera_for_board(board_path, is_mov=True, parent='', frame_in='', frame_out=''):
+    if cmds.objExists('BOARD_CAM*'):
+        cmds.delete('BOARD_CAM*')
+
+    sh_camera = cmds.camera(name='BOARD_CAM')
+    cmds.setAttr('{0}.visibility'.format(sh_camera[0]), False)
+
+    if board_path.endswith('.mov'):
+        is_mov = True
+        type_id = 2
+    else:
+        is_mov = False
+        type_id = 0
+
+    ip_node_list = cmds.imagePlane(
+        name='{0}_ip'.format(sh_camera[0]),
+        camera=sh_camera[0],
+        lookThrough=sh_camera[0],
+        fileName=board_path,
+        quickTime=is_mov
+        )
+
+    for ip_node in ip_node_list:
+        if 'Shape' in ip_node:
+            cmds.setAttr('{0}.type'.format(ip_node), type_id)
+        try:
+            cmds.setAttr('{0}.displayOnlyIfCurrent'.format(ip_node), True)
+        except:
+            continue
+
+    if frame_in:
+        if 'Shape' in ip_node:
+            cmds.setAttr('{0}.frameIn'.format(ip_node), frame_in)
+
+    if frame_out:
+        if 'Shape' in ip_node:
+            cmds.setAttr('{0}.frameOut'.format(ip_node), frame_out)
+
+    if parent:
+        cmds.parent(sh_camera[0], parent)
+
+    return sh_camera[0]
+
+
+def tear_off_clean_camera(shot_camera, w=1280, h=720, display_resolution=True, safe_action=True, safe_title=True):
+
+    global WIN
+
+    if 'WIN' in globals():
+        try:
+            cmds.deleteUI(WIN)
+        except:
+            pass
+
+    change_default_resolution(w, h)
+
+    camera_label = 'BOARD_CAM'
+    WIN = cmds.window(w=1280, h=720)
+    fra = cmds.frameLayout(lv=0)
+    mod = cmds.modelPanel(l=camera_label)
+    sho = cmds.showWindow()
+
+    if 'Shape' not in shot_camera:
+        camera_shape = cmds.listRelatives(shot_camera, children=True, type='camera')
+
+    cmds.lookThru(camera_shape, mod)
+
+    cmds.modelEditor(mod, edit=True, allObjects=False)
+    cmds.modelEditor(mod, edit=True, imagePlane=True)
+    cmds.modelEditor(mod, edit=True, grid=False)
+
+    shot_cam_shape = cmds.listRelatives(shot_camera, children=True)
+    for shape in shot_cam_shape:
+        cmds.camera(shape, edit=True, displayResolution=display_resolution)
+        cmds.camera(shape, edit=True, displaySafeAction=safe_action)
+        cmds.camera(shape, edit=True, displaySafeTitle=safe_title)
+
+
+def change_default_resolution(w=1920, h=1080):
+    cmds.setAttr('defaultResolution.width', w)
+    cmds.setAttr('defaultResolution.height', h)
