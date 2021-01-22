@@ -271,7 +271,7 @@ def save_scene(scene_filename='', messager=None):
             scene_filename = scene_filename + ".ma"
         if os.path.abspath(scene_filename) != os.path.abspath(cmds.file(q=True, sn=True)):
             cmds.file(rename=scene_filename)
-            
+
     file_path = scene_filename or cmds.file(q=True, sn=True)
 
     attempt = 0
@@ -294,6 +294,40 @@ def save_scene(scene_filename='', messager=None):
         attempt = attempt + 1
     if attempt >= 3:
         cmds.file(save=True, force=True)
+
+
+def export_scene(file_path, messager=None):
+    messager = messager or print_message
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+
+        pass
+    ext = file_path.rsplit('.', 1)[-1]
+    if ext not in ('ma', 'mb'):
+        file_path = file_path + ".ma"
+
+    attempt = 0
+    while attempt < 3:
+        try:
+            if file_path.endswith('.ma'):
+                messager('Export ascii scene %r' % file_path)
+                cmds.file(file_path, force=True, exportAll=True, type="mayaAscii")
+            else:
+                messager('Export binary scene %r' % file_path)
+                cmds.file(file_path, force=True, exportAll=True, type="mayaBinary")
+        except Exception as e:
+            messager("Error when exporting %r" % e)
+            for node in cmds.ls(type="unknown"):
+                if cmds.objExists(node):
+                    cmds.lockNode(node, l=False)
+                    cmds.delete(node)
+        else:
+            break
+        attempt = attempt + 1
+    if attempt >= 3:
+        cmds.file(file_path, exportAll=True, force=True)
 
 
 def reap_references(messager=None):

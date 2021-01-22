@@ -660,10 +660,7 @@ class PlayBlastParams(CtrlWidget):
         except Exception as e:
             raise self.ParamError('Camera')
 
-        try:
-            ret['sound'] = self.sound.currentText()
-        except Exception as e:
-            raise self.ParamError('Sound')
+        ret['sounds'] = [self.sound.currentText()]
 
         if ret['start'] >= ret['end']:
             raise self.ParamError('Start Frame or End Frame')
@@ -1052,11 +1049,13 @@ class PlayBlastPanel(QtWidgets.QWidget):
     def on_blast_mov(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.MOV
+        print(params)
         self.blast(params, asynchronous=self.param_panel.asynchronous.isChecked())
 
     def on_blast_seq(self, checked=None):
         params = self.param_panel.get_blast_options()
         params['type'] = playblast_manager.SEQ
+        print(params)
         self.blast(params, asynchronous=self.param_panel.asynchronous.isChecked())
 
 

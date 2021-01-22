@@ -137,11 +137,10 @@ class CastingItem(SmksObject):
             existing = set()
 
         for sub_item in sub_casting:
-            if sub_item.name() in existing:
+            if not sub_item.casted.get() or sub_item.name() in existing:
                 continue
             self._casting.add_asset(sub_item.casted.get(), sub_item.cast_id.get())
         self._casting.touch()
-
 
 
 class AddSetAndContentToCasting(flow.ConnectAction):

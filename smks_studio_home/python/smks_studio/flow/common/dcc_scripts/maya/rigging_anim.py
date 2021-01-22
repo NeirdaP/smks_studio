@@ -108,7 +108,7 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
 
 
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
-                 references, messager=None):
+                 references, original_first=None, original_last=None, to_delete=None, messager=None):
     messager = messager or utils.print_message
 
     messager(
@@ -116,7 +116,8 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     messager(' references: %r' % references)
 
     utils.open_scene(layout_scene, None, messager)
-    original_first, original_last = utils.get_range(messager)
+    if original_first is None or original_last is None:
+        original_first, original_last = utils.get_range(messager)
     duration = last - first
     start_frame_to_keep = int(original_first - duration)
     end_frame_to_keep = int(original_last + duration)
@@ -143,12 +144,19 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 except Exception as e:
                     import traceback
                     messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))
-        utils.save_scene(anim_scene, messager)
+
+        if to_delete:
+            for object in to_delete:
+                try:
+                    cmds.delete(object)
+                except Exception as e:
+                    messager("Cannot remove %s: %s" % (object, e))
+
+        utils.export_scene(anim_scene, messager)
         if shots_start_frame != first:
             shift_keys(0 - duration, 200 + duration, first - shots_start_frame,
                             messager)
         utils.set_range(original_first, original_last, messager)
-    utils.rename_current_scene(layout_scene, messager)
 
 
 def make_controller(name, node, dimensions=None):
