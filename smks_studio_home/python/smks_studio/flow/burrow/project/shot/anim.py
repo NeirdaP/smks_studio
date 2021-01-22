@@ -156,16 +156,11 @@ class MayaAnimWork(MayaWork):
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
 
-        anim_input = input
-        if isinstance(input, AssetActorInput):
-            anim_input = input.actor.get_actor()
-        elif isinstance(input, ProductRefInput):
-            anim_input = input.product.get()
-
         handled = False
         reference = ''
 
-        if isinstance(anim_input, Product) or isinstance(anim_input, VersionableInput):
+        if isinstance(input, AssetActorInput):
+            anim_input = input.actor.get_actor()
             if ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     parent = maya_utils.make_transforms('|'.join((
@@ -486,7 +481,8 @@ class SplitJob(MayaLocalJob):
     split_only_shots = flow.Param(None).ui(editable=False)
 
     def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
         worker.set_log_filename(self.get_log_filename())
@@ -494,7 +490,8 @@ class SplitJob(MayaLocalJob):
 
         product = self._layout.default_product()
         layout_scene = product.get_direct_read_path()
-        layout_casting = self._layout.get_shot().casting
+        sequence = self._layout.get_shot()
+        layout_casting = sequence.casting
 
         shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
         shots_names = self.split_only_shots.get()
@@ -510,9 +507,18 @@ class SplitJob(MayaLocalJob):
         for item in layout_casting.mapped_items():
             layout_casting_namespaces.add(item.namespace.get())
         worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
+        utils.open_scene(layout_scene)
+        original_first, original_last = sequence.montage.get_scene_range()
+
+        sequence_name = sequence.name().lower()
+        sequence_elements = []
+        for object in cmds.ls('**:*'):
+            object_l = object.lower()
+            if sequence_name in object_l:
+                sequence_elements.append(object)
 
         for i, shot in enumerate(shots):
-            first, last = shot.montage.first.get(), shot.montage.last.get()
+            first, last = shot.montage.get_scene_range()
             anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
 
             confo_task = None
@@ -531,11 +537,17 @@ class SplitJob(MayaLocalJob):
                 references[namespace] = namespace in anim_casting
 
             worker.set_progress(i + 1, nb_steps, 'Split to %s' % shot.name())
-            assets_module.open_scene(layout_scene)
             work.file.add_to_versioning()
+
+            to_delete = []
+            for object in sequence_elements:
+                object_l = object.lower()
+                if shot.name().lower() not in object_l:
+                    to_delete.append(object)
+
             rigging_anim.split_layout(
                 layout_scene, work.file.path(), shots_start_frame, first, last,
-                references, worker.message
+                references, original_first, original_last, to_delete=to_delete, messager=worker.message
             )
             work.file.do_publish('Initialize', False)
 
