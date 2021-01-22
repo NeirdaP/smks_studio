@@ -752,31 +752,3 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match,
         modifier.read_data = read_data
 
     return True
-
-
-def obj_path_match(obj, obj_path, attr_to_match):
-    """
-    Check if an obj and alembic object path match from an attribute
-
-    Args:
-        obj (blender object): the blender object on which the alembic operate
-        obj_path (blender object path): blender object path (from alembic file cache)
-        attr_to_match (string):  string to evaluate in python to find the corresponding alembic object path
-
-    Returns:
-        bool: true if matched
-    """
-
-    # find the alembic objects path that match with blender object
-    if hasattr(obj, attr_to_match):
-        to_match = getattr(obj, attr_to_match)
-    elif attr_to_match in obj.keys():
-        to_match = obj[attr_to_match]
-    else:
-        raise ValueError("%s is not recognize for object" % attr_to_match)
-
-    # check if match
-    if to_match in obj_path.path:
-        return True
-    else:
-        return False
