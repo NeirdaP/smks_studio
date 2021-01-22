@@ -718,7 +718,7 @@ def create_cache_file(filepath):
     return cache_file
 
 
-def assign_alembic_to_objects(obj_list, alembic_filepath, obj_path_match="obj.name",
+def assign_alembic_to_objects(obj_list, alembic_filepath, attr_to_match="name",
                               read_data={"VERT", "POLY", "UV", "COLOR"}):
     """
     assign an alembic to a list of objects
@@ -726,7 +726,7 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, obj_path_match="obj.na
     Args:
         obj_list (list): a list of blender object on which apply the mesh sequence cache
         alembic_filepath (string): alembic filepath
-        obj_path_match (string):  string to evaluate in python to find the corresponding alembic object path.
+        attr_to_match (string):  string to evaluate in python to find the corresponding alembic object path.
             (Default is the object name)
         read_data (dict): which data will be used by alembic The value can be VERT, POLY, UV and COLOR
             (Default is {"VERT", "POLY", "UV", "COLOR"})
@@ -743,10 +743,9 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, obj_path_match="obj.na
         if obj.type not in ("MESH", "CURVE"):
             continue
 
-        # find the alembic objects path that match with blender object
-        # TO IMPROVED
-        obj_path = next(o for o in cache_file.object_paths
-                        if exec(obj_path_match) in o.path)
+        for obj_path in cache_file.object_paths:
+            if obj_path_match(obj, obj_path, attr_to_match):
+                break
 
         modifier = obj.modifiers.new(name="MeshSequenceCache",
                                      type='MESH_SEQUENCE_CACHE')
@@ -756,3 +755,31 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, obj_path_match="obj.na
         modifier.read_data = read_data
 
     return True
+
+
+def obj_path_match(obj, obj_path, attr_to_match):
+    """
+    Check if an obj and alembic object path match from an attribute
+
+    Args:
+        obj (blender object): the blender object on which the alembic operate
+        obj_path (blender object path): blender object path (from alembic file cache)
+        attr_to_match (string):  string to evaluate in python to find the corresponding alembic object path
+
+    Returns:
+        bool: true if matched
+    """
+
+    # find the alembic objects path that match with blender object
+    if hasattr(obj, attr_to_match):
+        to_match = getattr(obj, attr_to_match)
+    elif attr_to_match in obj.keys():
+        to_match = obj[attr_to_match]
+    else:
+        raise ValueError("%s is not recognize for object" % attr_to_match)
+
+    # check if match
+    if to_match in obj_path:
+        return True
+    else:
+        return False
