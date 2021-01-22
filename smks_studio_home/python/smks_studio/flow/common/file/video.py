@@ -538,7 +538,6 @@ class ConvertVideo(object):
             args += ['-metadata:s:a', 'language=fra']
             sound_id += 1
         for sound in sounds:
-
             offset = frames_to_timecode(sound["offset"], frame_rate)[:3]
             source_start = frames_to_timecode(sound["source_start"], frame_rate)[:3]
             source_end = frames_to_timecode(sound["source_end"], frame_rate)[:3]
@@ -548,8 +547,8 @@ class ConvertVideo(object):
             maps += ['-map', '%s:a' % sound_id]
             if sum(source_start) > 1:
                 args += ["-ss", "%02d:%02d:%02d" % source_start]
-            if sum(source_end):
-                args += ["-to", "%02d:%02d:%02d" % source_end]
+                if sum(source_end) > 1:
+                    args += ["-to", "%02d:%02d:%02d" % source_end]
             sound_id += 1
 
         args += maps
