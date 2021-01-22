@@ -10,7 +10,7 @@ from smks_kabaret.flow import SmksAction
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll

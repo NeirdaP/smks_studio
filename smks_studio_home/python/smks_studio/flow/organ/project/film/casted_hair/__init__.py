@@ -7,7 +7,7 @@ from .bake_hair import HairCacheFolder, BakeHairGroup
 from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools
 from ..casted_task import CastedTask
 
-from ....event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 from smks_studio.utils.html import HtmlInfoLine
 
 

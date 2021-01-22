@@ -12,7 +12,7 @@ from smks_kabaret.flow import SmksObject, SmksAction
 
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_studio.flow.organ.project.settings import Settings
+from smks_studio.flow.common.settings.project_settings import Settings
 
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
@@ -296,10 +296,15 @@ class SetTask(Asset):
             except:
                 to_remove.append(oid)
             else:
-                try:
-                    session.cmds.Flow.call(parent_oid, "import_sub_casting", [True], dict())
-                except Exception as e:
-                    print("Cannot update ", oid, e)
+                i = 0
+                while i < 3:
+                    try:
+                        session.cmds.Flow.call(parent_oid, "import_sub_casting", [True], dict())
+                    except Exception as e:
+                        print("Cannot update ", oid, e)
+                        i += 1
+                    else:
+                        break
 
 
 class CamTask(Asset):

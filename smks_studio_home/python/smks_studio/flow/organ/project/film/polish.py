@@ -14,7 +14,7 @@ from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions
 from smks_studio.flow.common.file.versioning import PublishAll
 
 from .shot_task import ShotTask
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 
 
 class OnValidateParams(OnValidateOptions):
