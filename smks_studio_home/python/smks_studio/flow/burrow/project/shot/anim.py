@@ -579,6 +579,10 @@ class SplitJob(MayaLocalJob):
             cmds.lockNode(shot, l=False)
             cmds.delete(shot)
 
+        for object in cmds.ls("TRASH"):
+            cmds.lockNode(object, l=False)
+            cmds.delete(object)
+
         for i, shot in enumerate(shots):
             first, last = shot.montage.get_range()
             first, last = first + original_first, last + original_first

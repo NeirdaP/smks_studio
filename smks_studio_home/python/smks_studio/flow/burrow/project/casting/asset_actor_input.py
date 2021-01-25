@@ -49,8 +49,9 @@ class ActorProductChoice(flow.values.ChoiceValue):
                     default_choice = task.get_product_of_type(SceneDescriptionJson)
                     if default_choice:
                         default_choice = default_choice.type_name()
-                self.set_default_value(default_choice)
-                self.set(default_choice)
+                if self._default_value != default_choice:
+                    self.set_default_value(default_choice)
+                    self.set(default_choice)
         return self._choices
 
     def choices(self):
