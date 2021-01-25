@@ -767,3 +767,46 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match,
             bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
 
     return True
+
+
+def create_aov(aov_name, objects=[], aov_library_file=None):
+    """
+    create a custom aov
+
+    Args:
+        aov_name (string): the name of the custom AOV to create and get from a library file
+        objects (list): list of blender objects that need the AOV shader
+        aov_library_file (string): the .blend where the AOV shader's node_tree is stocked
+    """
+
+    if bpy.context.scene.render.engine != 'CYCLES':
+        raise ValueError("Render engine must be Cycles")
+
+    for view_layer in bpy.context.scene.view_layers:
+        aov = view_layer.cycles.aovs.add()
+        aov.name = aov_name
+
+    if not aov_name in [nd_grp.name for nd_grp in bpy.data.node_groups]:
+        with bpy.data.libraries.load(filepath=aov_library_file, link=False) as (data_src, data_dst):
+            data_dst.node_groups = [mat for mat in data_src.node_groups if aov_name in aov_name]
+
+    if objects:
+        materials_to_aov = [slot.material for obj in objects for slot in obj.material_slots]
+    else:
+        materials_to_aov = bpy.data.materials
+
+    for mat in materials_to_aov:
+        node_tree = mat.node_tree
+
+        if not node_tree:
+            continue
+
+        # create the node group
+        aov_node_group = node_tree.nodes.new("ShaderNodeGroup")
+        aov_node_group.node_tree = bpy.data.node_groups.get(aov_name)
+
+        # create the output aov node
+        aov_output = node_tree.nodes.new("ShaderNodeOutputAOV")
+        aov_output.name = aov_name
+
+        node_tree.links.new(aov_node_group.outputs[0], aov_output.inputs[0])
