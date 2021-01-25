@@ -309,14 +309,16 @@ def export_scene(file_path, messager=None):
         file_path = file_path + ".ma"
 
     attempt = 0
+    original_path = cmds.file(q=True, sn=True) or "Untitled.ma"
+    cmds.file(rename=file_path)
     while attempt < 3:
         try:
             if file_path.endswith('.ma'):
                 messager('Export ascii scene %r' % file_path)
-                cmds.file(file_path, force=True, exportAll=True, type="mayaAscii")
+                cmds.file(force=True, save=True, type="mayaAscii")
             else:
                 messager('Export binary scene %r' % file_path)
-                cmds.file(file_path, force=True, exportAll=True, type="mayaBinary")
+                cmds.file(force=True, save=True, type="mayaBinary")
         except Exception as e:
             messager("Error when exporting %r" % e)
             for node in cmds.ls(type="unknown"):
@@ -327,7 +329,8 @@ def export_scene(file_path, messager=None):
             break
         attempt = attempt + 1
     if attempt >= 3:
-        cmds.file(file_path, exportAll=True, force=True)
+        cmds.file(exportAll=True, force=True)
+    cmds.file(rename=original_path)
 
 
 def reap_references(messager=None):
