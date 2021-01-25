@@ -184,7 +184,7 @@ class InitCFXSceneJob(MayaLocalJob):
                 path = item.asset.get().fx_setup.cfx_setup.scene.get_valid_filename()
                 if os.path.isfile(path):
                     bank_name, asset_type, asset_name, \
-                        ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
+                        ref_index, ref_namespace, for_anim = item.get_anim_casting_info()
                     namespace = CFX_SETUP_PREFIX + ref_namespace
                     new_nodes = cmds.listRelatives(utils.ensure_is_casted(
                         bank_name, asset_type, asset_name, ref_index,

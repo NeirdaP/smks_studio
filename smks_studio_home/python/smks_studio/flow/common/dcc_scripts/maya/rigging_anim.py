@@ -30,25 +30,46 @@ def get_bake_range(messager, start=-1, end=-1):
 
 
 def has_keyframes(first, last):
-    cmds.select(cmds.ls('*'))
+    cmds.select(cmds.ls('**:*'))
     return bool(cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
 
 
 def remove_keys(first, last, messager):
     messager('Remove keys from %r to %r' % (first, last))
 
-    cmds.select(cmds.ls("*"))
+    cmds.select(cmds.ls("**:*"))
     cmds.currentTime(first - 1)
     cmds.cutKey(time=(first, last), option='keys')
+
+
+def animated_attributes(first, last):
+    attributes = set()
+    for object in cmds.ls('**:*', transforms=True):
+        animAttributes = cmds.listAnimatable(object)
+        if not animAttributes:
+            continue
+        for attribute in animAttributes:
+            if '[' in attribute:
+                continue
+            animated = cmds.keyframe(attribute, query=True, time=(first, last), keyframeCount=True)
+            if animated:
+                attributes.add(attribute)
+    return attributes
 
 
 def shift_keys(first, last, time_shift, messager):
     messager('Shift keys from %r to %r by %r' % (first, last, time_shift))
 
-
-    cmds.select(cmds.ls("*"))
-    cmds.keyframe(edit=True, relative=True, timeChange=int(time_shift),
-                       time=(int(first), int(last)))
+    first, last, time_shift = int(first), int(last), int(time_shift)
+    for attr in animated_attributes(first, last):
+        if 'world' in attr.lower():
+            messager(attr, cmds.keyframe(attr, time=(first, last), query=True))
+        try:
+            cmds.keyframe(attr, edit=True, relative=True, timeChange=time_shift, time=(first, last))
+        except Exception as e:
+            messager("\t Cannot shift %s: %s" % (attr, e))
+        if 'world' in attr.lower():
+            messager(attr, cmds.keyframe(attr, time=(first+time_shift, last-time_shift), query=True))
 
 
 def add_to_bksn(objects, bksn_set_name, messager=None):
@@ -119,22 +140,28 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     if original_first is None or original_last is None:
         original_first, original_last = utils.get_range(messager)
     duration = last - first
-    start_frame_to_keep = int(original_first - duration)
-    end_frame_to_keep = int(original_last + duration)
-    with utils.tempory_context():
-        if shots_start_frame:
-            if has_keyframes(start_frame_to_keep, end_frame_to_keep):
-                pass
+    time_shift = start_frame_to_keep = end_frame_to_keep = 0
+
+    if shots_start_frame:
+        time_shift = shots_start_frame - first
+        start_frame_to_keep = int(original_first - duration + time_shift)
+        end_frame_to_keep = int(original_last + duration + time_shift)
+
+        if has_keyframes(start_frame_to_keep, end_frame_to_keep):
             try:
-                shift_keys(start_frame_to_keep, end_frame_to_keep, shots_start_frame - first,
-                                messager)
+                shift_keys(start_frame_to_keep, end_frame_to_keep, time_shift, messager)
             except RuntimeError as e:
                 messager("ERROR: %r" % e)
-            utils.set_range(shots_start_frame, shots_start_frame + duration, messager)
-        else:
-            shots_start_frame = first
-            utils.set_range(first, last, messager)
+        for node in cmds.ls(type="AlembicNode"):
+            offset_value = cmds.getAttr('{0}.offset'.format(node))
+            camera_offset = offset_value + time_shift
+            cmds.setAttr('{0}.offset'.format(node), camera_offset)
 
+        utils.set_range(shots_start_frame, shots_start_frame + duration, messager)
+    else:
+        utils.set_range(first, last, messager)
+
+    with utils.tempory_context():
         for namespace, to_load in references.items():
             if not to_load:
                 utils.unload_reference(namespace, messager)
@@ -148,15 +175,20 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
         if to_delete:
             for object in to_delete:
                 try:
+                    cmds.lockNode(object, l=False)
                     cmds.delete(object)
                 except Exception as e:
                     messager("Cannot remove %s: %s" % (object, e))
 
         utils.export_scene(anim_scene, messager)
-        if shots_start_frame != first:
-            shift_keys(0 - duration, 200 + duration, first - shots_start_frame,
-                            messager)
-        utils.set_range(original_first, original_last, messager)
+
+    if time_shift:
+        shift_keys(start_frame_to_keep-duration, end_frame_to_keep + duration, -time_shift, messager)
+        for node in cmds.ls(type="AlembicNode"):
+            offset_value = cmds.getAttr('{0}.offset'.format(node))
+            camera_offset = offset_value - time_shift
+            cmds.setAttr('{0}.offset'.format(node), camera_offset)
+    utils.set_range(original_first, original_last, messager)
 
 
 def make_controller(name, node, dimensions=None):

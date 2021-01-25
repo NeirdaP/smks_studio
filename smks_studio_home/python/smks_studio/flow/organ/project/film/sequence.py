@@ -590,14 +590,14 @@ class Sequence(SmksObject, FolderMixin):
     def get_casting(self):
         return self.casting
 
-    def get_casting_infos(self):
+    def get_casting_info(self):
         '''
         Return a list of:
             [bank, asset_type, name, index, namespace, for_anim]
 
         Used by some clients with client.cmds.Projects.call()
         '''
-        return self.get_casting().get_anim_casting_infos(usable_only=False)
+        return self.get_casting().get_anim_casting_info(usable_only=False)
 
     def _sync_with_disk(self, logger, recursive=False):
         self.layout._sync_with_disk(logger, recursive)
