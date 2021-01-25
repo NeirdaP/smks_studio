@@ -29,11 +29,11 @@ SMKS_ATTRIBUTE = 'smks_asset_namespace'
 TRANSFORM_ATTRS = ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz')
 
 
-def print_message(text, *args):
+def print_message(*args):
     global logger
     if logger is None:
         logger = logging.getLogger('kabaret.smks_studio.maya')
-    logger.info(text, *args)
+    logger.info(' '.join(str(a) for a in args))
 
 
 @contextlib.contextmanager
@@ -1176,9 +1176,11 @@ def clean_sequencer():
             cmds.delete(sh)
 
 
-def organize_sequencer(shot_cam, sequence_in, sequence_out):
+def organize_sequencer(shot_cam, sequence_in, sequence_out, messager=None):
+    if not messager:
+        messager = print_message
 
-    print('============================== |',shot_cam, sequence_in, sequence_out)
+    messager('Add Shot to Sequencer:', shot_cam, sequence_in, sequence_out)
     cmds.shot(
         shot_cam,
         shotName=shot_cam.split(':')[0],
@@ -1190,9 +1192,16 @@ def organize_sequencer(shot_cam, sequence_in, sequence_out):
         )
 
 
-def add_sound(sound_path, sound_name, shot_in):
+def add_sound(sound_path, sound_name, shot_in, messager=None):
     import maya.mel
+
+    if not messager:
+        messager = print_message
+
+    messager("Adding sound %s:%s at %s" % (sound_name, sound_path, shot_in))
+
     if cmds.ls(sound_name):
+        messager("\tDeleting existing")
         cmds.delete(sound_name)
 
     cmds.sound(name=sound_name, offset=shot_in, file=sound_path)

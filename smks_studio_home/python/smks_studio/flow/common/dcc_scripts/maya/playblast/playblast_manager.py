@@ -1202,11 +1202,11 @@ class PlayBlastManager(object):
 
             audio_i = bisect.bisect_left(keys, blast.start)
             sounds = []
-            while audios[audio_i][1] < blast.end:
-                sounds.append(audios[audio_i][0])
-                audio_i += 1
+            if audio_i >= 0:
+                while audio_i < len(audios) and audios[audio_i][1] < blast.end:
+                    sounds.append(audios[audio_i][0])
+                    audio_i += 1
             blast.sounds = sounds
-            print(sounds)
 
             for shot in maya.cmds.sequenceManager(listShots=True):
                 start = cmds.shot(shot, q=True, sequenceStartTime=True)

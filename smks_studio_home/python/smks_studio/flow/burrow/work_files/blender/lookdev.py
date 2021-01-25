@@ -308,6 +308,7 @@ class SynchronizeCasting(flow.Action):
                         casted = main_asset.casting.add(sub_asset, id)
                 if casted:
                     object["reference_id"] = casted.namespace.get()
+        main_asset.casting.notify_modification()
 
         self._work._task.inputs.update_from_casting.run('')
         self._work.update()

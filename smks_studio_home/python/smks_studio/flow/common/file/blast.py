@@ -653,10 +653,10 @@ class PublishBlastAction(flow.Action):
 
         dst = blast_folder.get_version_path(next_version, in_repo=True)
         import glob, shutil
-        to_copy = glob.glob1(src_path, src_pattern) + sounds_files
-        for name in to_copy:
-            log.info('Copying %s -> %s' % ('%s/%s' % (src_path, name), dst))
-            shutil.copy('%s/%s' % (src_path, name), dst)
+        to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)] + sounds_files
+        for copy_file in to_copy:
+            log.info('Copying %s -> %s' % (copy_file, dst))
+            shutil.copy(copy_file, dst)
         if meta_file:
             log.info('Copying %s -> %s' % (meta_file, dst))
             shutil.copy(meta_file, dst)

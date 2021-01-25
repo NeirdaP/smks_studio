@@ -529,27 +529,37 @@ class ConvertVideo(object):
         if input_decode_mode:
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
-        sound_id = 1
+        input_id = 1
         if sound_file:
             args += ['-i', sound_file]
-            maps += ['-map', '%s:a' % sound_id]
+            maps += ['-map', '%s:a' % input_id]
             if double_audio:
                 args += ['-filter_complex', '[1:a]channelsplit']
             args += ['-metadata:s:a', 'language=fra']
-            sound_id += 1
-        for sound in sounds:
-            offset = frames_to_timecode(sound["offset"], frame_rate)
-            source_start = frames_to_timecode(sound["source_start"], frame_rate)
-            source_end = frames_to_timecode(sound["source_end"], frame_rate)
-            if sum(offset) > 1:
-                args += ['-itsoffset', '%02d:%02d:%02d.%02d' % offset]
-            args += ['-i', os.path.relpath(sound["path"], directory)]
-            maps += ['-map', '%s:a' % sound_id]
-            if sum(source_start) > 1:
-                args += ["-ss", "%02d:%02d:%02d.%02d" % source_start]
-                if sum(source_end) > 1:
-                    args += ["-to", "%02d:%02d:%02d.%02d" % source_end]
-            sound_id += 1
+            input_id += 1
+
+        if sounds:
+            filter = ''
+            mixout = ''.join('[s%d]' % (input_id+id) for id in range(len(sounds))) + \
+                     "amix=inputs=%d:dropout_transition=0,volume=%d[mixout]" % (len(sounds), len(sounds))
+            for sound in sounds:
+                offset = int(1000 * sound["offset"] / frame_rate)
+                source_start = frames_to_timecode(sound["source_start"], frame_rate)
+                source_end = frames_to_timecode(sound["source_end"], frame_rate)
+                # if sum(offset) > 1:
+                #     args += ['-itsoffset', '%02d:%02d:%02d.%02d' % offset]
+                args += ['-i', os.path.relpath(sound["path"], directory)]
+                if sum(source_start) > 1:
+                    args += ["-ss", "%02d:%02d:%02d.%02d" % source_start]
+                    if sum(source_end) > 1:
+                        args += ["-to", "%02d:%02d:%02d.%02d" % source_end]
+                filter += "[%d]adelay=%d|%d[s%d];" % (input_id, offset, offset, input_id)
+                input_id += 1
+
+            filter += mixout
+            maps += ['-filter_complex', filter]
+            maps += ['-map', '[mixout]']
+            input_id += len(sounds)
 
         args += maps
         args += ['-f', output_video_format]
@@ -562,8 +572,8 @@ class ConvertVideo(object):
 
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
-        else:
-            args += ["-c:a", "copy"]
+        # else:
+        #     args += ["-c:a", "copy"]
         if resolution[0] and resolution[1]:
             args += ['-s', '%dx%d' % resolution]
         if output_pixel_format:
@@ -573,7 +583,7 @@ class ConvertVideo(object):
                      '%sk' % int(video_bits_rate * 1.25), "-minrate:v", '%sk' % int(video_bits_rate * 0.75),
                      "-bufsize", '%sk' % int(video_bits_rate * 2)]
         if audio_bits_rate:
-            args += ['-b:a', '%sk'   % audio_bits_rate]
+            args += ['-b:a', '%sk'% audio_bits_rate]
         if audio_sampling_frequency:
             args += ['-ar:a', str(audio_sampling_frequency)]
         if double_audio:
