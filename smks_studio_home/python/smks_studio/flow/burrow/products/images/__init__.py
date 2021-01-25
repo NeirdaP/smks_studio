@@ -138,7 +138,7 @@ class SendToProdTracker(SmksAction):
             preset = self.conversion_preset.get_preset()
             prod_tracker = project.production_tracker_client()
 
-            product = self._product.folder.default_product()
+            product = self._product.folder.default_product(force_update=True)
             if not product:
                 product = self._product.folder.products(True, True)
                 if not product:
