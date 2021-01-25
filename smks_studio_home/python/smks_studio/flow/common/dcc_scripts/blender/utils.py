@@ -762,4 +762,8 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match,
         modifier.object_path = obj_path.path
         modifier.read_data = read_data
 
+        # move modifier to top
+        for i in range(len(obj.modifiers)-1):
+            bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
+
     return True
