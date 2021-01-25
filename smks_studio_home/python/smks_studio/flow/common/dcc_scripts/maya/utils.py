@@ -1178,7 +1178,6 @@ def clean_sequencer():
 
 def organize_sequencer(shot_cam, sequence_in, sequence_out):
 
-    print('============================== |',shot_cam, sequence_in, sequence_out)
     cmds.shot(
         shot_cam,
         shotName=shot_cam.split(':')[0],
@@ -1231,7 +1230,7 @@ def convert_mp4_to_mov(path):
             return dest
 
 
-def create_camera_for_board(board_path, is_mov=True, parent='', frame_in='', frame_out=''):
+def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_in='', frame_out=''):
     from maya import mel
     if cmds.objExists('BOARD_CAM*'):
         cmds.delete('BOARD_CAM*')
@@ -1257,6 +1256,8 @@ def create_camera_for_board(board_path, is_mov=True, parent='', frame_in='', fra
         if 'ipShape' in ip_node:
             cmds.setAttr('{0}.useFrameExtension'.format(ip_node), True)
             cmds.setAttr('{0}.type'.format(ip_node), type_id)
+            if offset != 0:
+                cmds.setAttr('{0}.frameOffset'.format(ip_node), offset)
             if frame_in:
                 cmds.setAttr('{0}.frameIn'.format(ip_node), frame_in)
             if frame_out:

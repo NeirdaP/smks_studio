@@ -835,6 +835,7 @@ class Shots(Tasks):
 
     def ingest(self, source_folders, wait_jobs=False):
         import tempfile
+        from smks_studio.utils.file import file_size
 
         if not isinstance(source_folders, list):
             source_folders = [source_folders]
@@ -885,30 +886,30 @@ class Shots(Tasks):
                     handled[file_path] = []
                     if "camera" in root.lower():
                         handled[file_path] = [self.ingest_camera(file_path, file, shots, cam_shots)]
-                    # elif "edit" in root.lower() and file.endswith(".mp4"):
-                    #     handled[file_path] = self.ingest_sequence_preview(file_path, file, sequences, shots)
-                    # elif file.endswith(".xml"):
-                    #     sequence = self.get_sequence_from_filename(sequences,
-                    #                                                os.path.basename(os.path.dirname(root)))
-                    #     if sequence[0]:
-                    #         try:
-                    #             references = sequence[0].get_task("Reference S")
-                    #         except flow.MappedNameError:
-                    #             references = sequence[0].add_task("Reference S", ProductTask)
-                    #         input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage", copy=True)
-                    #         if file not in handled:
-                    #             handled[file_path] = [input.path()]
-                    # elif file.endswith(".wav") or file.endswith(".mp3"):
-                    #     shot = self.get_shot_from_filename(shots, file)
-                    #     if shot:
-                    #         if file_size(file_path) > 1000:
-                    #             path = shot.extra_resources.copy_file_here(file_path, "ANIM_SOUNDS")
-                    #             handled[file_path] = [path]
-                    #         else:
-                    #             handled[file_path] = []
-                    # elif file.endswith(".blend"):
-                    #     if "PVZ" in file:
-                    #         handled[file_path] = [self.ingest_previz(file_path, file, sequences, jobs)]
+                    elif "edit" in root.lower() and file.endswith(".mp4"):
+                        handled[file_path] = self.ingest_sequence_preview(file_path, file, sequences, shots)
+                    elif file.endswith(".xml"):
+                        sequence = self.get_sequence_from_filename(sequences,
+                                                                   os.path.basename(os.path.dirname(root)))
+                        if sequence[0]:
+                            try:
+                                references = sequence[0].get_task("Reference S")
+                            except flow.MappedNameError:
+                                references = sequence[0].add_task("Reference S", ProductTask)
+                            input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage", copy=True)
+                            if file not in handled:
+                                handled[file_path] = [input.path()]
+                    elif file.endswith(".wav") or file.endswith(".mp3"):
+                        shot = self.get_shot_from_filename(shots, file)
+                        if shot:
+                            if file_size(file_path) > 1000:
+                                path = shot.extra_resources.copy_file_here(file_path, "ANIM_SOUNDS")
+                                handled[file_path] = [path]
+                            else:
+                                handled[file_path] = []
+                    elif file.endswith(".blend"):
+                        if "PVZ" in file:
+                            handled[file_path] = [self.ingest_previz(file_path, file, sequences, jobs)]
 
             for shot in cam_shots:
                 cam_task = shot.get_task("Camera")
