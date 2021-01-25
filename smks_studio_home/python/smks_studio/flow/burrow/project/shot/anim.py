@@ -156,6 +156,9 @@ class ImportStoryboardAction(flow.Action):
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        first = self._shot.montage.first.get() + 1000
+        last = self._shot.montage.last.get() + 1000
+
         board = self._shot.get_task('Reference_S')
         board_path_list = board.inputs.mapped_items()
         for board_path in board_path_list:
@@ -164,7 +167,8 @@ class ImportStoryboardAction(flow.Action):
                 continue
 
             maya_utils.change_default_resolution(w=1920, h=1080)
-            cam = maya_utils.create_camera_for_board(import_path, parent='ANIMATIC', frame_in=1001)
+            cam = maya_utils.create_camera_for_board(
+                import_path, parent='ANIMATIC', frame_in=first, frame_out=last, offset=-1001)
             maya_utils.tear_off_clean_camera(cam)
 
 
