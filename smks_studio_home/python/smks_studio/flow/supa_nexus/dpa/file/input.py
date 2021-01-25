@@ -52,6 +52,19 @@ class RemoveInputAction(SmksAction):
 
 class BaseInput(flow.Object):
 
+    EXTENSIONS = dict({
+        ".ma": "maya",
+        ".mb": "maya",
+        ".png": "image",
+        ".tx": "image",
+        ".jpg": "image",
+        ".tif": "image",
+        ".tiff": "image",
+        ".psd": "photoshop",
+        ".abc": "alembic",
+        ".blend": "blender"
+    })
+
     INGEST_PRIORITY = 150
 
     _inputs = flow.Parent()
@@ -82,21 +95,12 @@ class BaseInput(flow.Object):
         else:
             return "%s" % os.path.basename(path)
 
+    def _fill_ui(self, ui):
+        extension = os.path.splitext(self.path())[-1]
+        ui['icon'] = self.EXTENSIONS.get(extension, "file")
+
 
 class DiskInput(BaseInput):
-
-    EXTENSIONS = dict({
-        ".ma": "maya",
-        ".mb": "maya",
-        ".png": "image",
-        ".tx": "image",
-        ".jpg": "image",
-        ".tif": "image",
-        ".tiff": "image",
-        ".psd": "photoshop",
-        ".abc": "alembic",
-        ".blend": "blender"
-    })
 
     file = flow.Param()
     explore_edit = flow.Child(ExploreEditAction).ui(label="Explore")
@@ -105,9 +109,8 @@ class DiskInput(BaseInput):
         return self.file.get() or ''
 
     def _fill_ui(self, ui):
+        super(DiskInput, self)._fill_ui(ui)
         ui['activate_oid'] = self.explore_edit.oid()
-        extension = os.path.splitext(self.path())[-1]
-        ui['icon'] = self.EXTENSIONS.get(extension, "file")
 
 
 class ProductRefInput(BaseInput):
@@ -526,7 +529,11 @@ class Inputs(SmksMap, FolderMixin):
         if copy:
             input_type = VersionableInput
 
-        basename = os.path.basename(path)
+        if not input_name:
+            basename = os.path.basename(path)
+            input_name = basename.replace('-', '_').replace(' ', '_').replace('.', '_')
+        else:
+            basename = input_name + os.path.splitext(path)[1]
 
         if copy:
             try:
@@ -539,8 +546,6 @@ class Inputs(SmksMap, FolderMixin):
                 shutil.copyfile(path, file)
             input_type = DiskInput
 
-        if not input_name:
-            input_name = basename.replace('-', '_').replace(' ', '_').replace('.', '_')
         try:
             input = self.add(input_name, input_type)
         except ValueError:

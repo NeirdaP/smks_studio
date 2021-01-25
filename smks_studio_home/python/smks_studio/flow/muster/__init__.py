@@ -13,7 +13,7 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject
 
-from smks_studio.flow.organ.event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 
 
 def clean_path(path):

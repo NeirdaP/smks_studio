@@ -63,7 +63,7 @@ def set_selected_as_shot_casting(maya, shot, layout):
     for asset_name in items:
         asset_namespace = asset_name.split(':')[0]
         casted_item = layout.casting.get_mapped(asset_namespace)
-        casting.append(casted_item.get_anim_casting_infos())
+        casting.append(casted_item.get_anim_casting_info())
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
@@ -827,7 +827,7 @@ class LayoutPanel(QtWidgets.QWidget):
     def update_casting_tree(self):
         self.casting_tree.clear()
         self.casting_tree.setEnabled(False)
-        self._on_get_casting(self.layout_task.get_casting_infos(), None)
+        self._on_get_casting(self.layout_task.get_casting_info(), None)
     
     def _on_get_casting(self, result, err):
         self.casting_tree.setEnabled(True)
@@ -844,7 +844,7 @@ class LayoutPanel(QtWidgets.QWidget):
     def update_shots(self):
         self.shot_line.clear()
         self.shot_line.setEnabled(False)
-        self._on_get_shots(self.layout_task.get_shot_infos(), None)
+        self._on_get_shots(self.layout_task.get_shots_info(), None)
 
     def _on_get_shots(self, result, err):
         self.shot_line.setEnabled(True)
@@ -855,7 +855,7 @@ class LayoutPanel(QtWidgets.QWidget):
             self.shot_line.add_shot(shot_infos)
     
     def save_shot(self, shot_infos):
-        self.layout_task.set_shot_infos([shot_infos])
+        self.layout_task.set_shots_info([shot_infos])
             
     def _on_shot_selection_changed(self, selected_shots, clear_casting_selection=True):
         casting = set()

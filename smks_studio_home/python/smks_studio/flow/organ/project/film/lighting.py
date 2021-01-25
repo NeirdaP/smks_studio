@@ -14,7 +14,7 @@ from smks_studio.utils.html import error_message
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
 from smks_studio.flow.common.file.vrak import VrakStage
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
                                                     Jobs, RunJobAction, SingleRunningJobs
 from smks_studio.utils.process import watch_process

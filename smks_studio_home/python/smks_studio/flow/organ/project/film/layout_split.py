@@ -14,7 +14,7 @@ class SplitJob(MayaLocalJob):
 
     def run_job(self, worker):
         layout_scene = self._sequence.layout.scene.get_valid_filename()
-        layout_casting = self._sequence.get_casting_infos()
+        layout_casting = self._sequence.get_casting_info()
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
@@ -38,7 +38,7 @@ class SplitJob(MayaLocalJob):
             shot = shots.get_mapped(shot_name)
 
             first, last = shot.montage.first.get(), shot.montage.last.get()
-            anim_casting = dict((info[4], info) for info in shot.casting.get_anim_casting_infos(usable_only=False))
+            anim_casting = dict((info[4], info) for info in shot.casting.get_anim_casting_info(usable_only=False))
             anim_scene = shot.anim.scene
 
             references = dict()
@@ -50,7 +50,7 @@ class SplitJob(MayaLocalJob):
             anim_scene.add_to_versioning()
             rigging_anim.split_layout(
                 layout_scene, anim_scene.path(), shots_start_frame, first, last,
-                references, worker.message
+                references, messager=worker.message
             )
             anim_scene.do_publish('Initialize', False)
 

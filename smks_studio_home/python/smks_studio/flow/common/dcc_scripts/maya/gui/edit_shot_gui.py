@@ -29,7 +29,6 @@ def visible_assets_in_cameras(maya, camera, frame):
     pan = cmds.modelPanel()
     cmds.showWindow(window)
 
-
     cmds.currentTime(frame)
 
     cmds.modelPanel(pan, e=True, camera=camera)
@@ -37,33 +36,45 @@ def visible_assets_in_cameras(maya, camera, frame):
     activeView = mui.M3dView.active3dView()
 
     om.MGlobal.selectFromScreen(0, 0, activeView.portWidth(), activeView.portHeight(), om.MGlobal.kReplaceList)
-    assets = cmds.listRelatives('_ASSETS_|Bank', fullPath=True, allDescendents=True)
-    items = cmds.ls(assets, sl=True, objectsOnly=True, long=True)
+    items = cmds.ls("**:*", sl=True, objectsOnly=True, long=True)
 
     return items
 
 
-def select_visible_assets(maya, frame, layout):
-    render_cameras = [item.name() for item in layout.casting.mapped_items() if item.get_render_cam_name()]
-    maya_cameras = maya.cmds.ls(long=True, cameras=True)
-    cameras = []
-    for render_cam in render_cameras:
-        cameras = cameras + [cam_name for cam_name in maya_cameras if render_cam in cam_name]
+def select_visible_assets(maya, frame, layout, shot):
+    model_panel = maya.cmds.getPanel(wf=True)
+    if maya.cmds.getPanel(wf=True) not in maya.cmds.getPanel(type='modelPanel'):
+        raise RuntimeError("Please select a viewer !")
+    camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
+    # render_cameras = layout.get_shot_cameras()
+    # maya_cameras = maya.cmds.ls(long=True, cameras=True)
+    # cameras = []
+    # for render_cam in render_cameras:
+    #     cameras = cameras + [cam_name for cam_name in maya_cameras if render_cam in cam_name]
 
-    if cameras:
-        visible_assets_in_cameras(maya, cameras[0], frame)
-    else:
-        raise RuntimeError("No valid cameras !")
+    objects = visible_assets_in_cameras(maya, camera, frame)
+    # add_assets_to_shot(layout, shot, objects)
 
-def set_selected_as_shot_casting(maya, shot, layout):
-    assets = maya.cmds.listRelatives('_ASSETS_|Bank', fullPath=True, allDescendents=True)
-    items = maya.cmds.ls(assets, sl=True, objectsOnly=True)
+
+def add_selected_as_shot_casting(maya, shot, layout):
+    objects = maya.cmds.ls("**:*", sl=True, objectsOnly=True)
+    add_assets_to_shot(layout, shot, objects)
+
+
+def add_assets_to_shot(layout, shot, objects):
     shot_infos = shot.shot_infos
-    casting = []
-    for asset_name in items:
-        asset_namespace = asset_name.split(':')[0]
-        casted_item = layout.casting.get_mapped(asset_namespace)
-        casting.append(casted_item.get_anim_casting_infos())
+    casting = shot_infos['casting']
+    for object in objects:
+        asset_namespace = object.split(':')[0]
+        try:
+            casted_item = layout.get_casting().get_mapped(asset_namespace)
+        except Exception as e:
+            print(e)
+            continue
+        if any(casted_item[4] == existing[4] for existing in casting):
+            continue
+        print(asset_namespace)
+        casting.append(casted_item.get_casting_info())
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
@@ -116,7 +127,7 @@ class ShotHandle(object):
         p.setPen(self.pen)
         p.setBrush(self.brush)
         p.drawChord(self.rect, 16*90, self.flipper*16*180)
- 
+
 class Shot(object):
     
     class STATUS:
@@ -355,7 +366,22 @@ class Shot(object):
 
         self.left_handle.paint(p) 
         self.right_handle.paint(p)       
-        
+
+
+class Signal(object):
+
+    def __init__(self):
+        super(Signal, self).__init__()
+        self._callbacks = set()
+
+    def connect(self, callback):
+        self._callbacks.add(callback)
+
+    def emit(self, *args):
+        for callback in self._callbacks:
+            callback(*args)
+
+
 class ShotLine(QtWidgets.QWidget):
     
     LOCKED = 90
@@ -384,8 +410,7 @@ class ShotLine(QtWidgets.QWidget):
         self.setMouseTracking(True)
 
         self.setSizePolicy(QtWidgets.QSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding))
-
-        self._on_selection_changed_cb = lambda shots: None
+        self.selection_changed = Signal()
         
         try:
             import maya
@@ -403,7 +428,7 @@ class ShotLine(QtWidgets.QWidget):
             self._shot_actions = (
                 ('Set playback range', self._set_playback_range),
                 ('Select visibles asset', self._select_visible_assets),
-                ('Define selected as casting', self._set_selected_as_shot_casting),
+                ('Add selected to casting', self._add_selected_as_shot_casting),
             )
             
     def set_edit_mode(self, mode):
@@ -482,12 +507,9 @@ class ShotLine(QtWidgets.QWidget):
 
     def selected_shots(self):
         return [shot for shot in self._shots if shot.is_selected()]
-        
-    def set_on_selection_changed(self, f):
-        self._on_selection_changed_cb = f
-        
+
     def _on_selection_changed(self):
-        self._on_selection_changed_cb(self.selected_shots())
+        self.selection_changed.emit(self.selected_shots())
         
     def resizeEvent(self, event):
         self.dirty = True
@@ -670,15 +692,17 @@ class ShotLine(QtWidgets.QWidget):
         p.drawText(aw, int(self.height()/2), ' %i' % (f,))
         
     def _set_playback_range(self, shot):
-        self._maya.cmds.playbackOptions(min=shot.first, max=shot.last)
+        scene_first = self.layout_panel.layout_task.get_montage().get_scene_range()[0]
+        self._maya.cmds.playbackOptions(min=scene_first+shot.first, max=scene_first+shot.last)
         self._maya.cmds.currentTime(shot.first)
 
     def _select_visible_assets(self, shot):
+        scene_first = self.layout_panel.layout_task.get_montage().get_scene_range()[0]
         self._set_playback_range(shot)
-        select_visible_assets(self._maya, shot.first, self.layout_panel.layout_task)
+        select_visible_assets(self._maya, (scene_first*2+shot.first+shot.last)/2, self.layout_panel.layout_task, shot)
 
-    def _set_selected_as_shot_casting(self, shot):
-        set_selected_as_shot_casting(self._maya, shot, self.layout_panel.layout_task)
+    def _add_selected_as_shot_casting(self, shot):
+        add_selected_as_shot_casting(self._maya, shot, self.layout_panel.layout_task)
 
 
 class ShotLineCtrls(QtWidgets.QToolBar):
@@ -761,6 +785,14 @@ class LayoutPanel(QtWidgets.QWidget):
     def __init__(self, parent, layout):
         super(LayoutPanel, self).__init__(parent, QtCore.Qt.Window)
 
+        try:
+            import maya
+        except ImportError:
+            self._maya = None
+        else:
+            import maya.cmds
+            self._maya = maya
+
         self.layout_task = layout
         self._layout_scene = None
         
@@ -776,7 +808,8 @@ class LayoutPanel(QtWidgets.QWidget):
         self.casting_tree.customContextMenuRequested.connect(self._on_casting_tree_context_menu)
 
         self.shot_line = ShotLine(self)
-        self.shot_line.set_on_selection_changed(self._on_shot_selection_changed)
+        self.shot_line.selection_changed.connect(self._on_shot_selection_changed)
+        # self.shot_line.selection_changed.connect(self.select_casted_items)
         shot_line_ctrls = ShotLineCtrls(self, self.shot_line, self)
         
         layout = self.layout()
@@ -799,7 +832,7 @@ class LayoutPanel(QtWidgets.QWidget):
     def get_layout_scene(self):
         if self._layout_scene is None:
             try:
-                self._layout_scene = self.layout_task.scene.filename.get()
+                self._layout_scene = self.layout_task.get_work_file().path()
             except:
                 self.set_title('/!\ Error getting layout scene path')
                 raise
@@ -821,13 +854,17 @@ class LayoutPanel(QtWidgets.QWidget):
         elif column == 0:
             m.addAction('Add to Selected Shots', self.add_selected_assets_to_selected_shots)
             m.addAction('Remove from Selected Shots', self.remove_selected_assets_from_selected_shots)
-        
+
+            # if self._maya:
+            #     m.addAction('Add to Selected Shots', self.select_in_maya)
+            #     m.addAction('Add to Selected Shots', self.add_selected_assets_to_selected_shots)
+
         m.popup(self.casting_tree.viewport().mapToGlobal(pos))
 
     def update_casting_tree(self):
         self.casting_tree.clear()
         self.casting_tree.setEnabled(False)
-        self._on_get_casting(self.layout_task.get_casting_infos(), None)
+        self._on_get_casting(self.layout_task.get_casting_info(), None)
     
     def _on_get_casting(self, result, err):
         self.casting_tree.setEnabled(True)
@@ -844,7 +881,7 @@ class LayoutPanel(QtWidgets.QWidget):
     def update_shots(self):
         self.shot_line.clear()
         self.shot_line.setEnabled(False)
-        self._on_get_shots(self.layout_task.get_shot_infos(), None)
+        self._on_get_shots(self.layout_task.get_shots_info(), None)
 
     def _on_get_shots(self, result, err):
         self.shot_line.setEnabled(True)
@@ -855,7 +892,7 @@ class LayoutPanel(QtWidgets.QWidget):
             self.shot_line.add_shot(shot_infos)
     
     def save_shot(self, shot_infos):
-        self.layout_task.set_shot_infos([shot_infos])
+        self.layout_task.set_shots_info([shot_infos])
             
     def _on_shot_selection_changed(self, selected_shots, clear_casting_selection=True):
         casting = set()
@@ -874,6 +911,19 @@ class LayoutPanel(QtWidgets.QWidget):
                 #item.setSelected(False)
                 for c in range(1):
                     item.setBackground(c, QtGui.QBrush())
+
+    def select_casted_items(self, selected_shots):
+        nodes = []
+        for shot in selected_shots:
+            for item in shot.casting:
+                namespace = item[4]
+                print(namespace)
+                try:
+                    ref_node = self._maya.cmds.ls(namespace + 'RN')[0]
+                except IndexError:
+                    continue
+                nodes += self._maya.cmds.ls(self._maya.cmds.referenceQuery(ref_node, nodes=True), transforms=True, l=True)
+        self._maya.cmds.select(nodes)
     
     def _get_selected_assets(self):
         ret = [ item._casting_info for item in self.casting_tree.selectedItems() ]
@@ -916,27 +966,6 @@ class LayoutPanel(QtWidgets.QWidget):
 
 
 def create_panel(layout):
-    from . import utils
-
-    try:
-        mw = utils.get_main_window("Maya Panel creation aborted.")
-    except Exception:
-        tll = QtWidgets.QApplication.instance().topLevelWidgets()
-        mwl = [tl for tl in tll if tl.__class__.__name__ == 'QMainWindow']
-        if not mwl:
-            # try standalone main window
-            mwl = [tl for tl in tll if isinstance(tl, QtWidgets.QMainWindow)]
-            if not mwl:
-                raise Exception('Could not find the Main Window. PlayBlast Panel creation aborted.')
-        mw = mwl[0]
+    from . import find_main_window
+    mw = find_main_window()
     return LayoutPanel(mw, layout)
-
-
-def show_panel(layout):
-    global _THE_PANEL
-    if _THE_PANEL is None:
-        _THE_PANEL = create_panel(layout)
-        
-    _THE_PANEL.show() 
-    _THE_PANEL.raise_()
-

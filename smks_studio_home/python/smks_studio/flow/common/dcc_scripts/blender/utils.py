@@ -683,6 +683,17 @@ def all_children(object):
     return children
 
 
+def reset_normals(objects):
+    normals = []
+    for object in objects:
+        if not object.data:
+            continue
+        for v in object.data.vertices:
+            normals.append(v.normal)
+
+        object.data.normals_split_custom_set_from_vertices(normals)
+
+
 def create_cache_file(filepath):
     """
     create an alembic file cache object

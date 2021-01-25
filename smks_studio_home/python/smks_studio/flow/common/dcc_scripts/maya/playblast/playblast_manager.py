@@ -261,7 +261,7 @@ class BlastInfos(object):
         'height',
         'scale',
         'bg_color',
-        'sound',
+        'sounds',
         'camera',
         'supa_distord_compatible',
         'display_types',
@@ -270,7 +270,7 @@ class BlastInfos(object):
         'timestamp',
         'published_version',
         'meta_file',
-        'sound_file',
+        'sounds_files',
         'use_sequencer'
     )
 
@@ -304,7 +304,7 @@ class BlastInfos(object):
         return blasts
     
     @classmethod
-    def create(cls, blast_path, scene_path, type, camera, sound,
+    def create(cls, blast_path, scene_path, type, camera, sounds,
                start, end, width, height, scale, bg_color,
                supa_distord_compatible, display_types, display_options, hud_options, use_sequencer=False):
         path = blast_path
@@ -327,7 +327,7 @@ class BlastInfos(object):
         blast.type = type
         blast.published_version = None
         blast.camera = camera
-        blast.sound = sound
+        blast.sounds = sounds
         blast.start = start
         blast.end = end
         blast.width = width
@@ -357,8 +357,9 @@ class BlastInfos(object):
 
         self.start = self.end = self.width = self.height = self.scale = self.timestamp = 0
         self.bg_color = (160, 160, 160)
-        self.display_types = self.camera = self.sound = ''
-        self.sound_file = self.meta_file = None
+        self.display_types = self.camera = ''
+        self.sounds = []
+        self.sounds_files = self.meta_file = None
         self.display_options = []
         self.hud_options = {}
         self.published_version = None
@@ -381,12 +382,12 @@ class BlastInfos(object):
         self.timestamp = 0
         self.published_version = None
         self.camera = ''
-        self.sound = ''
+        self.sounds = []
         self.seq_disk_range = (-1, -1)
         self.has_mov = False
         self.has_seq = False
         self.scene_path = ''
-        self.sound_file = None
+        self.sounds_files = None
         self.meta_file = None
 
     def info_name(self):
@@ -585,7 +586,7 @@ class PlayBlastManager(object):
         self._assert_current_scene()
         return BlastInfos.get_history(self.local_path)
 
-    def check_context(self, type, camera, sound, start, end, width, height,
+    def check_context(self, type, camera, sounds, start, end, width, height,
                       scale, bg_color, supa_distord_compatible,
                       display_types, display_options, hud_options, use_sequencer=False):
         maya = self._get_maya()
@@ -618,15 +619,15 @@ class PlayBlastManager(object):
 
         return True, ""
 
-    def blast(self, type, camera, sound, start, end, width, height, scale, bg_color, supa_distord_compatible,
+    def blast(self, type, camera, sounds, start, end, width, height, scale, bg_color, supa_distord_compatible,
               display_types, display_options, hud_options, use_sequencer=False):
         """
         Make a new blast into the defined local path.
         :param type: Blast type, can be playblast_manager.MOV or playblast_manager.SEQ. the first one make a video blast and
         the second one make a image sequence
         :param camera: The name of the camera from which we make the blast
-        :param sound: The maya sound object which contains the sound file. Can be None, otherwise the sound will be
-        integrated to the video if the type is MOV or specified in the meta file in the other case.
+        :param sounds: list of maya sounds objects which contains the sounds files. Can be None,
+        otherwise the sounds will be integrated to the video if the type is MOV or specified in the meta file in the other case.
         :param start: first frame number
         :param end: last frame number
         :param width: output resolution
@@ -643,7 +644,7 @@ class PlayBlastManager(object):
         :return: the created blast info (see BlastInfo)
         """
         scene_name = self._assert_current_scene()
-        blast = BlastInfos.create(self.local_path, scene_name, type, camera, sound,
+        blast = BlastInfos.create(self.local_path, scene_name, type, camera, sounds,
                                   start, end, width, height, scale, bg_color,
                                   supa_distord_compatible, display_types,
                                   display_options, hud_options, use_sequencer)
@@ -947,7 +948,7 @@ class PlayBlastManager(object):
             except RuntimeError:
                 pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
 
-        if hud_options.get('safe_zone'):
+        if hud_options.get('safe_zone') and camera:
             restore_data['safe_zone'] = maya.cmds.getAttr("%s.displaySafeAction" % camera)
             maya.cmds.setAttr("%s.displaySafeAction" % camera, True)
 
@@ -1106,33 +1107,41 @@ class PlayBlastManager(object):
             os.makedirs(directory)
         except OSError:
             pass
-        if not blast.use_sequencer and blast.sound:
-            sound_file = maya.cmds.sound(blast.sound, q=True, file=True)
-            filename = os.path.basename(sound_file)
-            if not os.path.exists(sound_file):
-                maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !" % sound_file, button=['Ok'],
-                                        defaultButton='Ok', dismissString='Ok')
-            else:
-                dest_sound_file = os.path.join(directory, filename)
+        if blast.sounds:
+            meta_data["sounds"] = []
+            blast.sounds_files = []
+            for sound in blast.sounds:
+                try:
+                    sound_file = maya.cmds.sound(sound, q=True, file=True)
+                except Exception as e:
+                    print("Cannot load sound %s: %s" % (sound, e))
+                    continue
+                filename = os.path.basename(sound_file)
+                if not os.path.exists(sound_file):
+                    maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !" % sound_file, button=['Ok'],
+                                            defaultButton='Ok', dismissString='Ok')
+                else:
+                    dest_sound_file = os.path.join(directory, filename)
+                    print(dest_sound_file)
 
-                shutil.copyfile(sound_file, dest_sound_file)
-                source_start = maya.cmds.sound(blast.sound, q=True, sourceStart=True)
-                source_end = maya.cmds.sound(blast.sound, q=True, sourceEnd=True)
-                offset = maya.cmds.sound(blast.sound, q=True, offset=True) - blast.start - source_start
-                meta_data["sound"] = {
-                    "filename": filename,
-                    "offset": offset,
-                    "source_start": source_start,
-                    "source_end": source_end
-                }
-                blast.sound_file = dest_sound_file
+                    shutil.copyfile(sound_file, dest_sound_file)
+                    source_start = maya.cmds.sound(sound, q=True, sourceStart=True)
+                    source_end = maya.cmds.sound(sound, q=True, sourceEnd=True)
+                    offset = maya.cmds.sound(sound, q=True, offset=True) - blast.start - source_start
+                    meta_data["sounds"].append({
+                        "filename": filename,
+                        "offset": offset,
+                        "source_start": source_start,
+                        "source_end": source_end
+                    })
+                    blast.sounds_files.append(dest_sound_file)
         with open(meta_file, 'w') as fp:
             dump(meta_data, fp)
         blast.meta_file = meta_file
         blast.write_info(True)
         return meta_file
 
-    def _do_one_blast(self, path, type, camera, sound, start, end, display_types, bg_color,
+    def _do_one_blast(self, path, type, camera, sounds, start, end, display_types, bg_color,
                       supa_distord_compatible, display_options, hud_options, width, height, scale):
         maya = self._get_maya()
 
@@ -1161,7 +1170,7 @@ class PlayBlastManager(object):
                 sequenceTime=0,
                 clearCache=1,
                 viewer=0,
-                sound=sound,
+                sound=sounds[0] if sounds else None,
                 showOrnaments=1,
                 offScreen=True,
                 fp=4,
@@ -1173,6 +1182,7 @@ class PlayBlastManager(object):
             )
 
     def _do_blast(self, type, blast):
+        import bisect
         '''
         type must be one of .cmds.MOV / .cmds.SEQ
         :param (BlastInfos) blast:
@@ -1182,11 +1192,33 @@ class PlayBlastManager(object):
         path = blast.get_file_path().split('.', 1)[0]  # maya will add the extension
 
         if blast.use_sequencer:
+            audios = []
+            for audio in cmds.ls(type="audio"):
+                start = maya.cmds.getAttr("%s.offset" % audio)
+                end = start + int(cmds.getAttr("%s.duration" % audio))
+                audios.append((audio, start, end))
+            audios = sorted(audios, key=lambda x: x[2])
+            keys = [audio[2] for audio in audios]
+
             blasts = []
+
+            audio_i = bisect.bisect_left(keys, blast.start)
+            sounds = []
+            if audio_i >= 0:
+                while audio_i < len(audios) and audios[audio_i][1] < blast.end:
+                    sounds.append(audios[audio_i][0])
+                    audio_i += 1
+            blast.sounds = sounds
+
             for shot in maya.cmds.sequenceManager(listShots=True):
+                start = cmds.shot(shot, q=True, sequenceStartTime=True)
+                end = cmds.shot(shot, q=True, sequenceEndTime=True)
+                if start >= blast.end or end < blast.start:
+                    continue
+
                 blasts.append((
-                    path, type, maya.cmds.shot(shot, q=True, currentCamera=True), None,
-                    cmds.shot(shot, q=True, sequenceStartTime=True),
+                    path, type, maya.cmds.shot(shot, q=True, currentCamera=True),
+                    None, cmds.shot(shot, q=True, sequenceStartTime=True),
                     cmds.shot(shot, q=True, sequenceEndTime=True),
                     blast.display_types, blast.bg_color,
                     blast.supa_distord_compatible, blast.display_options, blast.hud_options,
@@ -1195,7 +1227,7 @@ class PlayBlastManager(object):
                 ))
         else:
             blasts = [(
-                path, type, blast.camera, blast.sound, blast.start, blast.end, blast.display_types,
+                path, type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
                 blast.bg_color, blast.supa_distord_compatible, blast.display_options,
                 blast.hud_options, blast.width, blast.height, blast.scale
             )]
@@ -1300,7 +1332,7 @@ class PlayBlastManager(object):
             'blast_path': blast.seq_path(),
             'blast_pattern': blast.seq_pattern(),
             'meta_file': blast.meta_file,
-            'sound_file': blast.sound_file,
+            'sounds_files': blast.sounds_files,
         }
 
         blast.published_version = '(publish in progress)'

@@ -11,7 +11,7 @@ from smks_kabaret.flow import SmksObject
 # smks_studio.flow.organ imports
 
 from .asset_task import AssetTask, MayaTaskScene
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction,

@@ -121,6 +121,61 @@ class UpdateInputsAction(flow.Action):
         self._work.update()
 
 
+class UpdateCamerasAction(flow.Action):
+
+    _work = flow.Parent(2)
+
+    CANCEL, OK = 'Cancel', 'Update'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        from smks_studio.flow.common.jobs.worker.worker import FakeWorker
+        from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
+
+        worker = FakeMayaWorker()
+
+        self._work.post_configure_scene(worker, is_update=False)
+
+
+class ImportStoryboardAction(flow.Action):
+
+    _shot = flow.Parent(6)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        board = self._shot.get_task('Reference_S')
+        board_path_list = board.inputs.mapped_items()
+        for board_path in board_path_list:
+            import_path = board_path.get_direct_read_path()
+            if 'WithInfo' in import_path:
+                continue
+
+            maya_utils.change_default_resolution(w=1920, h=1080)
+            cam = maya_utils.create_camera_for_board(import_path, parent='ANIMATIC', frame_in=1001)
+            maya_utils.tear_off_clean_camera(cam)
+
+
+class ShowEditShotAction(SmksAction):
+
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
+        editor = create_panel(self._work)
+        editor.show()
+
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
@@ -128,12 +183,24 @@ class BaseMayaContextTools(MayaContext):
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
     update_inputs = flow.Child(UpdateInputsAction)
     actors_manager = flow.Child(ShowActorsManager)
+    update_cameras = flow.Child(UpdateCamerasAction)
+    import_board = flow.Child(ImportStoryboardAction)
+    edit_shot = flow.Child(ShowEditShotAction)
 
 
 class MayaAnimWork(MayaWork):
 
     _shot = flow.Parent(4)
     _maya_context = flow.Child(BaseMayaContextTools)
+
+    def get_casting_info(self):
+        return self._shot.get_casting_info()
+
+    def get_shots_info(self):
+        return self._shot.get_shots_info()
+
+    def set_shots_info(self, info):
+        return self._shot.set_shots_info(info)
 
     def pre_build_work(self):
         pass
@@ -143,6 +210,9 @@ class MayaAnimWork(MayaWork):
 
     def get_montage(self):
         return self._shot.montage
+
+    def get_casting(self):
+        return self._shot.get_casting()
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
@@ -156,16 +226,11 @@ class MayaAnimWork(MayaWork):
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
 
-        anim_input = input
-        if isinstance(input, AssetActorInput):
-            anim_input = input.actor.get_actor()
-        elif isinstance(input, ProductRefInput):
-            anim_input = input.product.get()
-
         handled = False
         reference = ''
 
-        if isinstance(anim_input, Product) or isinstance(anim_input, VersionableInput):
+        if isinstance(input, AssetActorInput):
+            anim_input = input.actor.get_actor()
             if ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                     parent = maya_utils.make_transforms('|'.join((
@@ -196,6 +261,9 @@ class MayaAnimWork(MayaWork):
         if not handled:
             super(MayaAnimWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
+    def get_shot_cameras(self):
+        pass
+
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -204,113 +272,97 @@ class MayaAnimWork(MayaWork):
         messager = worker.message
 
         first, last = self._shot.montage.get_scene_range()
-        shots_start_frame = self._shot.get_settings().global_settings.shots_start_frame.get()
-
-        if shots_start_frame:
-            duration = last - first
-            start_frame_to_keep = int(first - duration)
-            end_frame_to_keep = int(last + duration)
-
-            shift = shots_start_frame - first
-            if rigging_anim.has_keyframes(start_frame_to_keep, end_frame_to_keep):
-                try:
-                    rigging_anim.shift_keys(start_frame_to_keep, end_frame_to_keep, shift, messager)
-                except RuntimeError as e:
-                    messager("ERROR: %r" % e)
 
         maya_utils.set_range(first, last, messager)
 
         ##
-        if is_update:
-            for cam in cmds.ls(cameras=True):
-                if 'CM_Main' in cam:
-                    cmds.delete(cam)
+        if not is_update:
+            maya_utils.clean_sequencer()
+            maya_utils.clear_sound_files()
 
-        if self._shot.name().startswith('ACT'):
-            shot_list = self._shot.get_sequence_shots()
-            shot_in = first
-            sequence_in = first
-
-            for shot in shot_list:
-                if '_Sh' not in shot.name():
+            ns_set = set()
+            for cam in cmds.ls(type='camera'):
+                if 'CM_Main' not in cam:
                     continue
-                nb_frames = shot.montage.nb_frames.get()
-                sequence_out = sequence_in + nb_frames -1
-                shot_out = shot_in + nb_frames -1
+                camera_transform = cmds.listRelatives(cam, parent=True)[0]
+                cmds.delete(camera_transform)
 
-                shot_camera_task = shot.get_task('Camera')
+            for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
+                if ns.startswith(':CM_Act'):
+                    ns_set.add(ns)
 
-                # shot_task = shot.get_task('Layout')
-                extra_folder = shot.extra_resources.path()
-                sounds_list = []
-                for root, dirs, files in os.walk(extra_folder):
-                    for f in files:
-                        if f.endswith('.wav'):
-                            sounds_list.append('/'.join([root, f]))
+            for ns in ns_set:
+                try:
+                    cmds.namespace(removeNamespace=ns, mergeNamesapceWithRoot=True)
+                except:
+                    cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
 
-                for out in shot_camera_task.outputs.mapped_items():
-                    input_path = out.get_direct_read_path()
-                    if not input_path.endswith('.ma'):
+            if self._shot.name().startswith('ACT'):
+                shot_list = self._shot.get_sequence_shots()
+                sequence_in = first
+
+                for shot in shot_list:
+                    if '_Sh' not in shot.name():
                         continue
+                    nb_frames = shot.montage.nb_frames.get()
+                    shot_in = sequence_in + shot.montage.first.get()
+                    shot_out = shot_in + nb_frames - 1
+                    shot_name_l = shot.name().lower()
 
-                    path_done = []
-                    # IMPORT SHOT FOR SHOT IN SEQUENCE
-                    if input_path not in path_done:
-                        input_path = input_path.replace('\\', '/')
-                        path_done.append(input_path)
-                    # ns = os.path.abspath(input_path).split('\\')[-1].split('.')[0]
-                    # ns = input_path.split('/')[-1].split('.')[0]
-                    ns = 'CM_{0}'.format(shot.name())
-                    cmds.namespace(set=':')
+                    shot_camera_task = shot.get_task('Camera')
 
-                    camera_node_list = maya_utils.import_file(
-                        input_path, namespace=ns, messager=worker.message)
+                    extra_folder = shot.extra_resources.path()
+                    sounds_list = []
+                    for root, dirs, files in os.walk(extra_folder):
+                        if 'anim' not in os.path.relpath(root, extra_folder).lower():
+                            continue
+                        for f in files:
+                            if f.endswith('.wav') and '_16b' not in f:
+                                sounds_list.append('/'.join([root, f]))
 
-                    for cam_node in camera_node_list:
-                        """                        
-                        if cmds.objectType(cam_node, isType='transform'):
-                        suffix = ''
-                        if '_AlembicNode' in cam_node:
-                            suffix = '_AlembicNode'
+                    for out in shot_camera_task.outputs.mapped_items():
+                        input_path = out.get_direct_read_path()
+                        if not input_path.endswith('.ma'):
+                            continue
 
-                        if cmds.namespace(exists=':{0}'.format(ns)) is False:
-                            cmds.namespace(addNamespace=ns)
+                        path_done = []
+                        # IMPORT SHOT FOR SHOT IN SEQUENCE
+                        if input_path not in path_done:
+                            input_path = input_path.replace('\\', '/')
+                            path_done.append(input_path)
 
-                        cmds.namespace(set=':{0}'.format(ns))
-                        try:
-                            cam_node = cmds.rename(cam_node, 'CM_Main{0}'.format(suffix))
-                        except RuntimeError:
-                            messager('LOCKED NODE FOUND : {0}'.format(cam_node))
-                        """
+                        ns = 'CM_{0}'.format(shot.name())
+                        cmds.namespace(set=':')
 
-                        if cam_node.endswith('_AlembicNode'):
-                            # start_frame = cmds.getAttr('{0}.startFrame'.format(cam_node))
-                            offset_value = cmds.getAttr('{0}.offset'.format(cam_node))
+                        camera_node_list = maya_utils.import_file(
+                            input_path, namespace=ns, messager=worker.message)
+
+                        alembic_node = None
+                        cam_node = None
+                        for node in camera_node_list:
+                            if cmds.objectType(node, isType='AlembicNode'):
+                                alembic_node = node
+                            elif cmds.objectType(node, isType='camera') and shot_name_l in node.lower():
+                                cam_node = node
+                            elif not cmds.listRelatives(node, shapes=True):
+                                cmds.lockNode(node, l=False)
+                                cmds.delete(node)
+
+                        if alembic_node:
+                            offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
                             camera_offset = offset_value + shot.montage.first.get()
-                            cmds.setAttr('{0}.offset'.format(cam_node), camera_offset)
+                            cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
 
-                        if 'CM_Main' not in cam_node:
-                            continue
-                        try:
-                            maya_utils.organize_sequencer(
-                                cam_node, sequence_in, sequence_out)
+                        if cam_node:
+                            maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
 
-                        except:
-                            continue
                         for sound in sounds_list:
-                            if '.backup' in sound:
-                                continue
-                            ## TEMP
-                            if '_16b' in sound:
-                                continue
                             try:
                                 sound = sound.replace('\\', '/')
                                 sound_name = sound.split('/')[-1].split('.wav')[0]
-                                maya_utils.add_sound(sound, sound_name, sequence_in)
+                                maya_utils.add_sound(sound, sound_name, shot_in)
                             except:
                                 continue
-
-                        sequence_in = sequence_out + 1
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
@@ -325,6 +377,7 @@ class MayaAnimWork(MayaWork):
                 if is_update and cmds.ls(folder):
                     continue
                 maya_utils.make_transforms(folder)
+
 
     def update_is_available(self):
         return True
@@ -486,7 +539,8 @@ class SplitJob(MayaLocalJob):
     split_only_shots = flow.Param(None).ui(editable=False)
 
     def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
         worker.set_log_filename(self.get_log_filename())
@@ -494,7 +548,8 @@ class SplitJob(MayaLocalJob):
 
         product = self._layout.default_product()
         layout_scene = product.get_direct_read_path()
-        layout_casting = self._layout.get_shot().casting
+        sequence = self._layout.get_shot()
+        layout_casting = sequence.casting
 
         shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
         shots_names = self.split_only_shots.get()
@@ -510,9 +565,27 @@ class SplitJob(MayaLocalJob):
         for item in layout_casting.mapped_items():
             layout_casting_namespaces.add(item.namespace.get())
         worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
+        utils.open_scene(layout_scene)
+        original_first, original_last = sequence.montage.get_scene_range()
+
+        sequence_name = sequence.name().lower()
+        sequence_elements = []
+        for object in cmds.ls('**:*'):
+            object_l = object.lower()
+            if sequence_name in object_l:
+                sequence_elements.append(object)
+
+        for shot in cmds.sequenceManager(listShots=True):
+            cmds.lockNode(shot, l=False)
+            cmds.delete(shot)
+
+        for object in cmds.ls("TRASH"):
+            cmds.lockNode(object, l=False)
+            cmds.delete(object)
 
         for i, shot in enumerate(shots):
-            first, last = shot.montage.first.get(), shot.montage.last.get()
+            first, last = shot.montage.get_range()
+            first, last = first + original_first, last + original_first
             anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
 
             confo_task = None
@@ -528,14 +601,22 @@ class SplitJob(MayaLocalJob):
 
             references = dict()
             for namespace in layout_casting_namespaces:
-                references[namespace] = namespace in anim_casting
+                references[namespace] = namespace in anim_casting if anim_casting else True
 
             worker.set_progress(i + 1, nb_steps, 'Split to %s' % shot.name())
-            assets_module.open_scene(layout_scene)
             work.file.add_to_versioning()
+
+            to_delete = []
+            for object in sequence_elements:
+                object_l = object.lower()
+                print(object_l)
+                if shot.name().lower() not in object_l:
+                    print("DELETE")
+                    to_delete.append(object)
+
             rigging_anim.split_layout(
                 layout_scene, work.file.path(), shots_start_frame, first, last,
-                references, worker.message
+                references, original_first, original_last, to_delete=to_delete, messager=worker.message
             )
             work.file.do_publish('Initialize', False)
 
