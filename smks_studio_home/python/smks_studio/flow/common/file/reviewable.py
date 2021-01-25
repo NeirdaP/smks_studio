@@ -285,11 +285,11 @@ class ReviewableFolder(Folder):
                 result[paths_corresponding[product[0]]] = product[1]
         return result
 
-    def default_product(self, direct_path=False):
+    def default_product(self, direct_path=False, force_update=False):
         """
         :return: [layer_name, first_frame_path, start, end, oid]
         """
-        if not self._products_info.get():
+        if not self._products_info.get() or force_update:
             self.update_products_list()
 
         products = self._products_info.get()

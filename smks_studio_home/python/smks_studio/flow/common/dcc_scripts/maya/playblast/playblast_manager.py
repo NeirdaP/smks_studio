@@ -1107,14 +1107,16 @@ class PlayBlastManager(object):
             os.makedirs(directory)
         except OSError:
             pass
-        print("Sounds", blast.sounds)
         if blast.sounds:
             meta_data["sounds"] = []
             blast.sounds_files = []
             for sound in blast.sounds:
-                sound_file = maya.cmds.sound(sound, q=True, file=True)
+                try:
+                    sound_file = maya.cmds.sound(sound, q=True, file=True)
+                except Exception as e:
+                    print("Cannot load sound %s: %s" % (sound, e))
+                    continue
                 filename = os.path.basename(sound_file)
-                print(filename)
                 if not os.path.exists(sound_file):
                     maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !" % sound_file, button=['Ok'],
                                             defaultButton='Ok', dismissString='Ok')
@@ -1202,11 +1204,11 @@ class PlayBlastManager(object):
 
             audio_i = bisect.bisect_left(keys, blast.start)
             sounds = []
-            while audios[audio_i][1] < blast.end:
-                sounds.append(audios[audio_i][0])
-                audio_i += 1
+            if audio_i >= 0:
+                while audio_i < len(audios) and audios[audio_i][1] < blast.end:
+                    sounds.append(audios[audio_i][0])
+                    audio_i += 1
             blast.sounds = sounds
-            print(sounds)
 
             for shot in maya.cmds.sequenceManager(listShots=True):
                 start = cmds.shot(shot, q=True, sequenceStartTime=True)

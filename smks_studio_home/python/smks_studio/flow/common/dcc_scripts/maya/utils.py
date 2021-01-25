@@ -29,11 +29,11 @@ SMKS_ATTRIBUTE = 'smks_asset_namespace'
 TRANSFORM_ATTRS = ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz')
 
 
-def print_message(text, *args):
+def print_message(*args):
     global logger
     if logger is None:
         logger = logging.getLogger('kabaret.smks_studio.maya')
-    logger.info(text, *args)
+    logger.info(' '.join(str(a) for a in args))
 
 
 @contextlib.contextmanager
@@ -309,14 +309,16 @@ def export_scene(file_path, messager=None):
         file_path = file_path + ".ma"
 
     attempt = 0
+    original_path = cmds.file(q=True, sn=True) or "Untitled.ma"
+    cmds.file(rename=file_path)
     while attempt < 3:
         try:
             if file_path.endswith('.ma'):
                 messager('Export ascii scene %r' % file_path)
-                cmds.file(file_path, force=True, exportAll=True, type="mayaAscii")
+                cmds.file(force=True, save=True, type="mayaAscii")
             else:
                 messager('Export binary scene %r' % file_path)
-                cmds.file(file_path, force=True, exportAll=True, type="mayaBinary")
+                cmds.file(force=True, save=True, type="mayaBinary")
         except Exception as e:
             messager("Error when exporting %r" % e)
             for node in cmds.ls(type="unknown"):
@@ -327,7 +329,8 @@ def export_scene(file_path, messager=None):
             break
         attempt = attempt + 1
     if attempt >= 3:
-        cmds.file(file_path, exportAll=True, force=True)
+        cmds.file(exportAll=True, force=True)
+    cmds.file(rename=original_path)
 
 
 def reap_references(messager=None):
@@ -1176,8 +1179,11 @@ def clean_sequencer():
             cmds.delete(sh)
 
 
-def organize_sequencer(shot_cam, sequence_in, sequence_out):
+def organize_sequencer(shot_cam, sequence_in, sequence_out, messager=None):
+    if not messager:
+        messager = print_message
 
+    messager('Add Shot to Sequencer:', shot_cam, sequence_in, sequence_out)
     cmds.shot(
         shot_cam,
         shotName=shot_cam.split(':')[0],
@@ -1189,9 +1195,16 @@ def organize_sequencer(shot_cam, sequence_in, sequence_out):
         )
 
 
-def add_sound(sound_path, sound_name, shot_in):
+def add_sound(sound_path, sound_name, shot_in, messager=None):
     import maya.mel
+
+    if not messager:
+        messager = print_message
+
+    messager("Adding sound %s:%s at %s" % (sound_name, sound_path, shot_in))
+
     if cmds.ls(sound_name):
+        messager("\tDeleting existing")
         cmds.delete(sound_name)
 
     cmds.sound(name=sound_name, offset=shot_in, file=sound_path)

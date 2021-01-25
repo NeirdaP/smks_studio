@@ -169,6 +169,17 @@ class ImportStoryboardAction(flow.Action):
                 import_path, parent='ANIMATIC', frame_in=first, frame_out=last, offset=-1001)
             maya_utils.tear_off_clean_camera(cam)
 
+
+class ShowEditShotAction(SmksAction):
+
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
+        editor = create_panel(self._work)
+        editor.show()
+
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
@@ -178,12 +189,22 @@ class BaseMayaContextTools(MayaContext):
     actors_manager = flow.Child(ShowActorsManager)
     update_cameras = flow.Child(UpdateCamerasAction)
     import_board = flow.Child(ImportStoryboardAction)
+    edit_shot = flow.Child(ShowEditShotAction)
 
 
 class MayaAnimWork(MayaWork):
 
     _shot = flow.Parent(4)
     _maya_context = flow.Child(BaseMayaContextTools)
+
+    def get_casting_info(self):
+        return self._shot.get_casting_info()
+
+    def get_shots_info(self):
+        return self._shot.get_shots_info()
+
+    def set_shots_info(self, info):
+        return self._shot.set_shots_info(info)
 
     def pre_build_work(self):
         pass
@@ -193,6 +214,9 @@ class MayaAnimWork(MayaWork):
 
     def get_montage(self):
         return self._shot.montage
+
+    def get_casting(self):
+        return self._shot.get_casting()
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
@@ -241,6 +265,9 @@ class MayaAnimWork(MayaWork):
         if not handled:
             super(MayaAnimWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
+    def get_shot_cameras(self):
+        pass
+
     def post_configure_scene(self, worker, is_update):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -255,7 +282,6 @@ class MayaAnimWork(MayaWork):
         ##
         if not is_update:
             maya_utils.clean_sequencer()
-
             maya_utils.clear_sound_files()
 
             ns_set = set()
@@ -277,22 +303,25 @@ class MayaAnimWork(MayaWork):
 
             if self._shot.name().startswith('ACT'):
                 shot_list = self._shot.get_sequence_shots()
-                shot_in = first
                 sequence_in = first
 
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
                         continue
                     nb_frames = shot.montage.nb_frames.get()
-                    sequence_out = sequence_in + nb_frames -1
+                    shot_in = sequence_in + shot.montage.first.get()
+                    shot_out = shot_in + nb_frames - 1
+                    shot_name_l = shot.name().lower()
 
                     shot_camera_task = shot.get_task('Camera')
 
                     extra_folder = shot.extra_resources.path()
                     sounds_list = []
                     for root, dirs, files in os.walk(extra_folder):
+                        if 'anim' not in os.path.relpath(root, extra_folder).lower():
+                            continue
                         for f in files:
-                            if f.endswith('.wav'):
+                            if f.endswith('.wav') and '_16b' not in f:
                                 sounds_list.append('/'.join([root, f]))
 
                     for out in shot_camera_task.outputs.mapped_items():
@@ -312,36 +341,32 @@ class MayaAnimWork(MayaWork):
                         camera_node_list = maya_utils.import_file(
                             input_path, namespace=ns, messager=worker.message)
 
-                        i = 1
-                        for cam_node in camera_node_list:
-                            if cam_node.endswith('_AlembicNode'):
-                                offset_value = cmds.getAttr('{0}.offset'.format(cam_node))
-                                camera_offset = offset_value + shot.montage.first.get()
-                                cmds.setAttr('{0}.offset'.format(cam_node), camera_offset)
+                        alembic_node = None
+                        cam_node = None
+                        for node in camera_node_list:
+                            if cmds.objectType(node, isType='AlembicNode'):
+                                alembic_node = node
+                            elif cmds.objectType(node, isType='camera') and shot_name_l in node.lower():
+                                cam_node = node
+                            elif not cmds.listRelatives(node, shapes=True):
+                                cmds.lockNode(node, l=False)
+                                cmds.delete(node)
 
-                            if 'CM_Main' not in cam_node:
-                                continue
+                        if alembic_node:
+                            offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
+                            camera_offset = offset_value + shot.montage.first.get()
+                            cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
+
+                        if cam_node:
+                            maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
+
+                        for sound in sounds_list:
                             try:
-                                maya_utils.organize_sequencer(
-                                    cam_node, sequence_in, sequence_out)
-
+                                sound = sound.replace('\\', '/')
+                                sound_name = sound.split('/')[-1].split('.wav')[0]
+                                maya_utils.add_sound(sound, sound_name, shot_in)
                             except:
                                 continue
-                            for sound in sounds_list:
-                                if '.backup' in sound:
-                                    continue
-                                ## TEMP
-                                if '_16b' in sound:
-                                    continue
-                                try:
-                                    sound = sound.replace('\\', '/')
-                                    sound_name = sound.split('/')[-1].split('.wav')[0]
-                                    maya_utils.add_sound(sound, sound_name, sequence_in)
-                                except:
-                                    continue
-
-                            sequence_in = sequence_out + 1
-                            i += 1
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
@@ -554,8 +579,17 @@ class SplitJob(MayaLocalJob):
             if sequence_name in object_l:
                 sequence_elements.append(object)
 
+        for shot in cmds.sequenceManager(listShots=True):
+            cmds.lockNode(shot, l=False)
+            cmds.delete(shot)
+
+        for object in cmds.ls("TRASH"):
+            cmds.lockNode(object, l=False)
+            cmds.delete(object)
+
         for i, shot in enumerate(shots):
-            first, last = shot.montage.get_scene_range()
+            first, last = shot.montage.get_range()
+            first, last = first + original_first, last + original_first
             anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
 
             confo_task = None
@@ -571,7 +605,7 @@ class SplitJob(MayaLocalJob):
 
             references = dict()
             for namespace in layout_casting_namespaces:
-                references[namespace] = namespace in anim_casting
+                references[namespace] = namespace in anim_casting if anim_casting else True
 
             worker.set_progress(i + 1, nb_steps, 'Split to %s' % shot.name())
             work.file.add_to_versioning()
@@ -579,7 +613,9 @@ class SplitJob(MayaLocalJob):
             to_delete = []
             for object in sequence_elements:
                 object_l = object.lower()
+                print(object_l)
                 if shot.name().lower() not in object_l:
+                    print("DELETE")
                     to_delete.append(object)
 
             rigging_anim.split_layout(

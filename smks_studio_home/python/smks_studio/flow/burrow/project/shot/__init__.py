@@ -101,7 +101,7 @@ class ShotTasks(Tasks):
         filter = filter.lower()
         result = []
         for name in self.mapped_names(page_num, page_size):
-            if name.lower() in ('shot_status', 'shot_statut'):
+            if name.lower() in ('shot_status', 'shot_statut', 'breakdown', 'spline', 'blocking'):
                 continue
             if not filter or filter in name.lower():
                 item = self.get_mapped(name)
@@ -135,7 +135,7 @@ class Shot(TasksGroupTask):
         "Layout": LayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
-        "Confo_Layout": AnimTask,
+        "Confo_Layout": LayoutTask,
     }
 
     SHOT_TYPE = 'Shot'
@@ -164,11 +164,92 @@ class Shot(TasksGroupTask):
         self.status.set(self.get_task("Shot_Status").status.get())
         self.update_casting_from_prod_tracker()
 
+    def get_casting(self):
+        return self.casting
+
+    def get_casting_info(self):
+        '''
+        Return a list of:
+            [bank, asset_type, name, index, namespace, for_anim]
+
+        Used by some clients with client.cmds.Projects.call()
+        '''
+        return self.get_casting().get_casting_info()
+
+    def get_shots_info(self):
+        '''
+        Returns a list of:
+            {'name': str, 'first': int, 'last': int, 'casting': <casting_info>, 'anim_scene':str}
+        where <casting_info> is the same format as returned by self.get_casting_info()
+
+        Used by some clients with client.cmds.Projects.call()
+        '''
+        ret = []
+        for shot in self.get_sequence_shots():
+            ret.append(
+                {
+                    'name': shot.name(),
+                    'first': shot.montage.first.get(),
+                    'last': shot.montage.last.get(),
+                    'casting': shot.get_casting_info(),
+                    'anim_scene': shot.path(),
+                }
+            )
+        return ret
+
+    def set_shots_info(self, info):
+        '''
+        Update some Montage objectslib.
+        the 'infos' argument must match the return value of self.get_shots_info()
+        (the anim_scene key is not used and can be missing)
+        '''
+        logger = logging.getLogger('kabaret.organ')
+        errors = []
+        assets = self.root().project().assets
+
+        for shot_info in info:
+            shot_name = shot_info.get('name')
+            try:
+                shot = self._shots.get_mapped(shot_name)
+            except flow.MissingChildError:
+                shot = self._shots.add(shot_name)
+            if 'first' in shot_info:
+                shot.montage.first.set(shot_info['first'])
+            if 'last' in shot_info:
+                shot.montage.last.set(shot_info['last'])
+
+            current_casting_namespaces = shot.casting.mapped_names()
+            casted_infos = shot_info.get('casting', [])
+            for bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene in casted_infos:
+                if namespace not in current_casting_namespaces:
+                    asset = None
+                    try:
+                        asset = assets.get_mapped(asset_name)
+                    except:
+                        pass
+                    if asset:
+                        try:
+                            shot.casting.add_asset(asset, cast_id)
+                        except ValueError:
+                            pass
+                    else:
+                        errors.append('Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
+
+            namespaces = [i[4] for i in casted_infos]
+            for ns in current_casting_namespaces:
+                if ns not in namespaces:
+                    shot.casting.remove(ns)
+            shot.casting.touch()
+
+        if errors:
+            logger.error("Following errors occurred:\n - " + '\n - '.join(errors))
+
     def casting_modified(self):
         from .shot_task import ShotProductTask
         for task in self.tasks.mapped_items():
             if isinstance(task, ShotProductTask):
-                task.inputs.update_from_casting()
+                if task.enabled_casting_actor_types():
+                    task.inputs.update_from_casting()
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
@@ -808,7 +889,7 @@ class Shots(Tasks):
                 timeline_file = os.path.join(edit_folder, file)
                 break
         if timeline_file:
-            self.import_timeline_file(timeline_file, True)
+            # self.import_timeline_file(timeline_file, True)
             return "Update shots montage"
         else:
             try:
@@ -1041,7 +1122,7 @@ class Shots(Tasks):
                                                frames=duration.value)
                 seq.montage.last.set(duration.value)
                 seq._prod_tracker_id.set(seq_id)
-                seq.update_from_prod_tracker()
+                # seq.update_from_prod_tracker()
 
         shot_count = 0
         for track in tl.video_tracks():
