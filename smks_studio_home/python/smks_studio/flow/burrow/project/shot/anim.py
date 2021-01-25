@@ -44,7 +44,9 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
         return self._work.file
 
     def get_cameras(self):
-        return self._asset.get_task_of_type(CameraTask)
+        # TODO: set camera name from CameraTask
+        camera_task = self._asset.get_task_of_type(CameraTask)
+        return ["*%s:CM*" % self._asset.name()]
 
 
 class KabaretAssemblyController(controller.AssemblyController):
@@ -319,6 +321,8 @@ class MayaAnimWork(MayaWork):
                     sounds_list = []
                     for root, dirs, files in os.walk(extra_folder):
                         if 'anim' not in os.path.relpath(root, extra_folder).lower():
+                            continue
+                        if os.path.basename(root).startswith('.'):
                             continue
                         for f in files:
                             if f.endswith('.wav') and '_16b' not in f:
