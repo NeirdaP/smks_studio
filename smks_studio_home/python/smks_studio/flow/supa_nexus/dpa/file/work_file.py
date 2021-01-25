@@ -271,6 +271,9 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     def path(self):
         return self._works.path()
 
+    def get_work_file(self):
+        return self.file
+
     def file_path(self):
         return self.file.path()
 

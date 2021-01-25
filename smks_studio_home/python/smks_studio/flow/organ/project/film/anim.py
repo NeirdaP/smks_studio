@@ -130,7 +130,7 @@ class InitRumbaSceneJob(OrganLocalJob):
                     value = os.path.realpath(value)
                     if value in input:
                         input = input.replace(value, "$(%s)" % key)
-            result.append(list(casting_item.get_anim_casting_infos()) + [input])
+            result.append(list(casting_item.get_anim_casting_info()) + [input])
         return result
 
     def get_maya_settings(self):
@@ -273,7 +273,7 @@ class InitAnimJob(MayaLocalJob):
 
     def get_casting_asset_infos(self):
         casting = self._anim.get_casting()
-        return casting.get_anim_casting_infos()
+        return casting.get_anim_casting_info()
 
     def get_maya_settings(self):
         return self._anim.get_maya_settings_dict()
@@ -481,7 +481,7 @@ class ApplyCastingAction(SmksAction):
 
     def get_casting_asset_infos(self):
         casting = self._anim.get_casting()
-        return casting.get_anim_casting_infos()
+        return casting.get_anim_casting_info()
 
 
 def _do_update_range(first, last):

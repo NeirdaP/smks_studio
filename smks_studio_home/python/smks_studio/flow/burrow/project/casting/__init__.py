@@ -38,7 +38,7 @@ class DuplicateCastingItemAction(SmksAction):
             return self.get_result(close=False)
 
         casting = self._casting_item._casting
-        casting.add_assets(self._casting_item.asset.get(), count)
+        casting.add_assets_duplicates(self._casting_item.asset.get(), count)
         casting.touch()
 
 
@@ -124,6 +124,20 @@ class CastingItem(SmksObject):
         if self.casted.get() and not self.reference_id.get():
             self.reference_id.set("%s_id%s" % (self.casted.get().name(), self.cast_id.get()))
 
+    def get_casting_info(self):
+        ref_namespace = self.namespace.get()
+        ref_index = self.cast_id.get()
+
+        asset = self.casted.get()
+        return (
+            'Bank',
+            asset.__class__.__name__,
+            asset.name(),
+            ref_index,
+            ref_namespace,
+            asset.path(),
+        )
+
     def get_namespace(self, suffix=''):
         return self.namespace.get() + suffix
 
@@ -136,10 +150,14 @@ class CastingItem(SmksObject):
         else:
             existing = set()
 
+        to_cast = []
         for sub_item in sub_casting:
             if not sub_item.casted.get() or sub_item.name() in existing:
                 continue
-            self._casting.add_asset(sub_item.casted.get(), sub_item.cast_id.get())
+            to_cast.append((sub_item.casted.get(), sub_item.cast_id.get()))
+
+        if to_cast:
+            self._casting.add_assets(to_cast)
         self._casting.touch()
 
 
@@ -358,6 +376,17 @@ class Casting(SmksMap):
         super(Casting, self).__init__(*args, **kwargs)
         self._extended_infos = False
 
+    def get_casting_info(self):
+        '''
+        Returns a list of:
+            (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
+        per casted asset.
+        '''
+        ret = []
+        for item in self.mapped_items():
+            ret.append(item.get_casting_info())
+        return ret
+
     def notify_modification(self):
         try:
             self._group.casting_modified()
@@ -447,8 +476,20 @@ class Casting(SmksMap):
         casting_item = self.add(asset.name(), cast_id)
         casting_item.asset.set(asset)
         self.notify_modification()
+        return casting_item
 
-    def add_assets(self, asset, count):
+    def add_assets(self, assets):
+        """
+        :param assets: list of tuples (asset, cast_id)
+        """
+        for asset, cast_id in assets:
+            if not self.accepts_asset(asset):
+                raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
+            casting_item = self.add(asset.name(), cast_id)
+            casting_item.asset.set(asset)
+        self.notify_modification()
+
+    def add_assets_duplicates(self, asset, count):
         if not self.accepts_asset(asset):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
         casting_items = self.multi_add(asset.name(), count)
