@@ -73,8 +73,7 @@ class AssetTasks(Tasks):
             if not filter or filter in name.lower():
                 item = self.get_mapped(name)
                 if self._show_done or item.status.get() != STATUS_DONE:
-                    result.append(self.row(item))
-        return result
+                    yield self.row(item)
 
 
 class AssetStatus(TaskStatusValue):

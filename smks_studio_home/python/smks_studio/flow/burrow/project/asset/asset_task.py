@@ -63,15 +63,16 @@ class AssetInputs(Inputs):
     _asset = flow.Parent(3)
 
     _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
-    update_from_casting = flow.Child(UpdateInputsFromCastingAction)
+    update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting...")
 
     def __init__(self, parent, name):
         super(AssetInputs, self).__init__(parent, name)
-        if self._task.enabled_casting_actor_types():
-            for item in self._asset.casting.mapped_items():
-                asset = item.asset.get()
-                if asset:
-                    self.add_input_from_asset(item.asset.get(), item.cast_id.get())
+
+    def update_from_casting(self):
+        for item in self._asset.casting.mapped_items():
+            asset = item.asset.get()
+            if asset:
+                self.add_input_from_asset(item.asset.get(), item.cast_id.get())
 
     def get_next_id(self, asset):
         names = self.mapped_names()
