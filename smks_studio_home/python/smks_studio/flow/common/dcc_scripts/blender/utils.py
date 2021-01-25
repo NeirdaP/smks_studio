@@ -692,3 +692,78 @@ def reset_normals(objects):
             normals.append(v.normal)
 
         object.data.normals_split_custom_set_from_vertices(normals)
+
+
+def create_cache_file(filepath):
+    """
+    create an alembic file cache object
+
+    Args:
+        filepath (str): alembic filepath
+
+    Returns:
+        file_cache object: the created cache file
+    """
+
+    if os.path.splitext(filepath)[-1] != ".abc":
+        print("filepath is not an alembic")
+        return
+
+    # check if exists
+    for cache_file in bpy.data.cache_files:
+        if bpy.path.abspath(cache_file.filepath) == filepath:
+            return cache_file
+
+    bpy.ops.cachefile.open(filepath=filepath)
+    cache_file = bpy.data.cache_files.get(os.path.basename(filepath))
+
+    # Init cache file for listing objects path
+    obj = bpy.data.objects.get('abc')
+    if not obj:
+        obj = bpy.data.objects.new('abc', None)
+    c = obj.constraints.new('TRANSFORM_CACHE')
+    c.cache_file = cache_file
+    bpy.context.view_layer.update()
+    bpy.data.objects.remove(obj)
+
+    return cache_file
+
+
+def assign_alembic_to_objects(obj_list, alembic_filepath, is_match,
+                              read_data={"VERT", "POLY", "UV", "COLOR"}):
+    """
+    assign an alembic to a list of objects
+
+    Args:
+        obj_list (list): a list of blender object on which apply the mesh sequence cache
+        alembic_filepath (string): alembic filepath
+        is_match (function): the function to see if alembic object path match with the current object
+        read_data (dict): which data will be used by alembic The value can be VERT, POLY, UV and COLOR
+            (Default is {"VERT", "POLY", "UV", "COLOR"})
+
+    Returns:
+        bool: true if succeeded
+    """
+
+    cache_file = create_cache_file(alembic_filepath)
+    if not cache_file:
+        return False
+
+    for obj in obj_list:
+        if obj.type not in ("MESH", "CURVE"):
+            continue
+
+        obj_path = next(abc_obj_path for abc_obj_path in cache_file.object_paths if is_match(obj, abc_obj_path))
+
+        modifier = obj.modifiers.new(name="MeshSequenceCache",
+                                     type='MESH_SEQUENCE_CACHE')
+
+        modifier.cache_file = cache_file
+        modifier.object_path = obj_path.path
+        modifier.read_data = read_data
+
+        # move modifier to top
+        for i in range(len(obj.modifiers)-1):
+            bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
+
+    return True
