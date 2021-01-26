@@ -30,21 +30,21 @@ def get_bake_range(messager, start=-1, end=-1):
 
 
 def has_keyframes(first, last):
-    cmds.select(cmds.ls('**:*'))
+    cmds.select(cmds.ls(["*", "**:*"]))
     return bool(cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
 
 
 def remove_keys(first, last, messager):
     messager('Remove keys from %r to %r' % (first, last))
 
-    cmds.select(cmds.ls("**:*"))
+    cmds.select(cmds.ls(["*", "**:*"]))
     cmds.currentTime(first - 1)
     cmds.cutKey(time=(first, last), option='keys')
 
 
 def animated_attributes(first, last):
     attributes = set()
-    for object in cmds.ls('**:*', transforms=True):
+    for object in cmds.ls(["*", "**:*"], transforms=True):
         animAttributes = cmds.listAnimatable(object)
         if not animAttributes:
             continue
@@ -142,17 +142,27 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     duration = last - first
     time_shift = start_frame_to_keep = end_frame_to_keep = 0
 
+    for namespace, to_load in references.items():
+        if not to_load:
+            utils.unload_reference(namespace, messager)
+        else:
+            try:
+                utils.ensure_reference(utils.reference_path(namespace), namespace, messager)
+            except Exception as e:
+                import traceback
+                messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))
+
     if shots_start_frame:
         time_shift = shots_start_frame - first
         start_frame_to_keep = int(original_first - duration + time_shift)
-        end_frame_to_keep = int(original_last + duration + time_shift)
+        end_frame_to_keep = int(original_last + duration - time_shift)
 
         if has_keyframes(start_frame_to_keep, end_frame_to_keep):
             try:
                 shift_keys(start_frame_to_keep, end_frame_to_keep, time_shift, messager)
             except RuntimeError as e:
                 messager("ERROR: %r" % e)
-        for node in cmds.ls(type="AlembicNode"):
+        for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
             offset_value = cmds.getAttr('{0}.offset'.format(node))
             camera_offset = offset_value + time_shift
             cmds.setAttr('{0}.offset'.format(node), camera_offset)
@@ -162,16 +172,6 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
         utils.set_range(first, last, messager)
 
     with utils.tempory_context():
-        for namespace, to_load in references.items():
-            if not to_load:
-                utils.unload_reference(namespace, messager)
-            else:
-                try:
-                    utils.ensure_reference(utils.reference_path(namespace), namespace, messager)
-                except Exception as e:
-                    import traceback
-                    messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))
-
         if to_delete:
             for object in to_delete:
                 try:
@@ -179,12 +179,16 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                     cmds.delete(object)
                 except Exception as e:
                     messager("Cannot remove %s: %s" % (object, e))
-
         utils.export_scene(anim_scene, messager)
+
+    try:
+        cmds.undo()
+    except RuntimeError:  # There are no more commands to undo.
+        pass
 
     if time_shift:
         shift_keys(start_frame_to_keep-duration, end_frame_to_keep + duration, -time_shift, messager)
-        for node in cmds.ls(type="AlembicNode"):
+        for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
             offset_value = cmds.getAttr('{0}.offset'.format(node))
             camera_offset = offset_value - time_shift
             cmds.setAttr('{0}.offset'.format(node), camera_offset)

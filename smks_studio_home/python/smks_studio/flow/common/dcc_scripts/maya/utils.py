@@ -738,8 +738,11 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
         returnNewNodes=True,
     )
     if parent and cmds.objExists(parent):
+        parented = []
         for root in reference_roots(namespace):
             cmds.parent(root, parent)
+            parented += cmds.listRelatives(root, allDescendents=True)
+        return parented
     return new_nodes
 
 
@@ -845,22 +848,28 @@ def reference_path(ref):
     return cmds.referenceQuery(node, filename=True)
 
 
-def reference_roots(ref):
-    ref_node = ref
-    if not ref_node.endswith('RN'):
-        ref_node += 'RN'
-
-    references_nodes = cmds.referenceQuery(ref_node, nodes=True, dagPath=True)
-    references_nodes = cmds.ls(references_nodes, transforms=True)
+def roots_of(objects):
+    objects = cmds.ls(objects, transforms=True)
     roots = []
-    for node in references_nodes:
+    for node in objects:
         parent = cmds.listRelatives(node, p=True, fullPath=True)
         if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
             roots.append(node)
     return roots
 
 
-def import_file(scene_path, namespace='', preserve_references=True, messager=None):
+def reference_roots(ref):
+    ref_node = ref
+    if not ref_node.endswith('RN'):
+        ref_node += 'RN'
+
+    try:
+        return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
+    except RuntimeError:
+        return []
+
+
+def import_file(scene_path, namespace='', preserve_references=True, parent=None, messager=None):
     from smks_studio.utils.file import compute_smart_path
     messager = messager or print_message
 
@@ -895,6 +904,12 @@ def import_file(scene_path, namespace='', preserve_references=True, messager=Non
             returnNewNodes=True,
             preserveReferences=preserve_references
         )
+    if parent and cmds.objExists(parent):
+        parented = []
+        for root in roots_of(new_nodes):
+            cmds.parent(root, parent)
+            parented += cmds.listRelatives(root, allDescendents=True)
+        return parented
     return new_nodes
 
 

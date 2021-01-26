@@ -687,6 +687,7 @@ class MayaEnvironment(Environment):
         self._env['XBMLANGPATH'] = script_root_path + "/Icons"
 
         self._env['MAYA_DISABLE_OPENCL'] = '1'
+        self._env["MAYA_ENABLE_LEGACY_VIEWPORT"] = '1'
 
         self._env['MAYA_SCRIPT_PATH'] = ';'.join([
             script_root_path + "/Scripts",

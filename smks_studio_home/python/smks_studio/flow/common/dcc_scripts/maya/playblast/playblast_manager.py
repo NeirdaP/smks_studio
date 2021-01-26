@@ -113,7 +113,7 @@ class _DisplayOption(object):
                 if int(maya.cmds.getAttr(_camera + '.rnd')):
                     camera = _camera
         else:
-            model_panel = maya.cmds.getPanel(wf=True)
+            model_panel = maya.cmds.getPanel(wf=True) or []
             if maya.cmds.getPanel(wf=True) not in maya.cmds.getPanel(type='modelPanel'):
                 raise PlayblastError("Please select a viewer !")
             camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
@@ -659,11 +659,11 @@ class PlayBlastManager(object):
     def _get_visible_model_panel(self):
         maya = self._get_maya()
 
-        model_panels = maya.cmds.getPanel(type='modelPanel')
+        model_panels = maya.cmds.getPanel(type='modelPanel') or []
         if maya.cmds.getPanel(wf=True) in model_panels:
             return maya.cmds.getPanel(wf=True)
 
-        visible_panel = maya.cmds.getPanel(visiblePanels=True)
+        visible_panel = maya.cmds.getPanel(visiblePanels=True) or []
         for panel in model_panels:
             if panel in visible_panel:
                 maya.cmds.setFocus(panel)
@@ -709,9 +709,8 @@ class PlayBlastManager(object):
             for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
                 maya.cmds.optionVar(intValue=('playblastShow%s'%type, type in display_types))
 
-            if not maya.cmds.about(batch=True):
-                for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
-                    maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
+            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
+                maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
         except RuntimeError as err:
             logging.getLogger('kabaret.organ.playblast').warning("RuntimeError cannot update display: %r" % err)
 
@@ -740,40 +739,39 @@ class PlayBlastManager(object):
         maya = self._get_maya()
         restore_data = {}
 
-        if not maya.cmds.about(batch=True):
-            model_panel = self._get_visible_model_panel()
-            if model_panel:
-                display_flags = (
-                    ('activeOnly', 0),
-                    ('wireframeOnShaded', 0),
-                    ('headsUpDisplay', 1),
-                    ('selectionHiliteDisplay', 0),
-                    ('nurbsCurves', 0),
-                    ('polymeshes', 1),
-                    ('lights', 0),
-                    ('cameras', 0),
-                    ('grid', 0),
-                    ('hulls', 0),
-                    ('joints', 0),
-                    ('ikHandles', 0),
-                    ('deformers', 0),
-                    ('fluids', 0),
-                    ('follicles', 0),
-                    ('dynamicConstraints', 0),
-                    ('locators', 0),
-                    ('manipulators', 0),
-                    ('dimensions', 0),
-                    ('handles', 0),
-                    ('pivots', 0),
-                )
-                changed_flags = []
-                for flag, value in display_flags:
-                    current_value = maya.cmds.modelEditor(model_panel, q=True, **{flag: True})
-                    if current_value != value:
-                        changed_flags.append((flag, current_value))
-                        maya.cmds.modelEditor(model_panel, e=True, **{flag: value})
-                restore_data['model_panel'] = model_panel
-                restore_data['changed_flags'] = changed_flags
+        model_panel = self._get_visible_model_panel()
+        if model_panel:
+            display_flags = (
+                ('activeOnly', 0),
+                ('wireframeOnShaded', 0),
+                ('headsUpDisplay', 1),
+                ('selectionHiliteDisplay', 0),
+                ('nurbsCurves', 0),
+                ('polymeshes', 1),
+                ('lights', 0),
+                ('cameras', 0),
+                ('grid', 0),
+                ('hulls', 0),
+                ('joints', 0),
+                ('ikHandles', 0),
+                ('deformers', 0),
+                ('fluids', 0),
+                ('follicles', 0),
+                ('dynamicConstraints', 0),
+                ('locators', 0),
+                ('manipulators', 0),
+                ('dimensions', 0),
+                ('handles', 0),
+                ('pivots', 0),
+            )
+            changed_flags = []
+            for flag, value in display_flags:
+                current_value = maya.cmds.modelEditor(model_panel, q=True, **{flag: True})
+                if current_value != value:
+                    changed_flags.append((flag, current_value))
+                    maya.cmds.modelEditor(model_panel, e=True, **{flag: value})
+            restore_data['model_panel'] = model_panel
+            restore_data['changed_flags'] = changed_flags
         return restore_data
 
     def _apply_playblast_display_options(self, display_options):
@@ -1222,10 +1220,13 @@ class PlayBlastManager(object):
             self._do_one_blast(*blast)
 
     def get_montage_range(self):
-        self.montage_range_value.touch()
-        ret = self.montage_range_value.get()
-        (first, last) = ret
-        return int(first), int(last)
+        from ..utils import get_range
+        if self.montage_range_value:
+            self.montage_range_value.touch()
+            ret = self.montage_range_value.get()
+            (first, last) = ret
+            return int(first), int(last)
+        return get_range()
 
     def get_render_size(self):
         maya = self._get_maya()

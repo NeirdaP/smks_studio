@@ -28,26 +28,30 @@ class BlenderSceneDescription(SceneDescriptionJson):
 
         found_objects = utils.find_objects("*%s*:MODEL*" % asset_name)
 
-        obj = None
+        asset_obj = None
         for obj in found_objects:
             if obj.instance_type != "COLLECTION":
                 continue
 
+            if not obj.instance_collection.library:
+                continue
+
             if obj['reference_id'] == reference_id:
+                asset_obj = obj
                 break
 
-        if not obj:
+        if not asset_obj:
             return dict()
         radian_to_degrees = 180.0/math.pi
-        btranslation = list(obj.matrix_world.to_translation())
-        brotation = [r*radian_to_degrees for r in list(obj.matrix_world.to_euler('XZY'))]
-        bscale = list(obj.matrix_world.to_scale())
+        btranslation = list(asset_obj.matrix_world.to_translation())
+        brotation = [r*radian_to_degrees for r in list(asset_obj.matrix_world.to_euler('XZY'))]
+        bscale = list(asset_obj.matrix_world.to_scale())
 
         return {
             'translation': [btranslation[0]*10, btranslation[2]*10, -btranslation[1]*10],
             'rotation': [brotation[0], brotation[2], -brotation[1]],
             'scale': [bscale[0], bscale[2], bscale[1]],
-            'blender_path': obj.instance_collection.library.filepath
+            'blender_path': asset_obj.instance_collection.library.filepath
         }
 
     @classmethod
