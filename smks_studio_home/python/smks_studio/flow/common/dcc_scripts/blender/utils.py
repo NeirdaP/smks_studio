@@ -829,12 +829,12 @@ def apply_render_settings(json_path):
 
         if attr == "view_layers":
             for view_layer in root_attr.values():
-                set_blender_attr(view_layer, data[attr])
+                set_attr(view_layer, data[attr])
         else:
-            set_blender_attr(root_attr, data[attr])
+            set_attr(root_attr, data[attr])
 
 
-def set_blender_attr(root, data):
+def set_attr(root, data):
     """
     set an attribute from a dict with recursivity
 
@@ -846,7 +846,7 @@ def set_blender_attr(root, data):
     for attr, value in data.items():
 
         if isinstance(value, dict):
-            set_blender_attr(attr, value)
+            set_attr(attr, value)
 
         elif "." in attr:
             attr_splitted = attr.split(".")
