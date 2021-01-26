@@ -859,6 +859,7 @@ def reference_roots(ref):
 
 
 def import_file(scene_path, namespace='', preserve_references=True, messager=None):
+    from smks_studio.utils.file import compute_smart_path
     messager = messager or print_message
 
     file_type = "mayaAscii"
@@ -872,7 +873,7 @@ def import_file(scene_path, namespace='', preserve_references=True, messager=Non
         file_type = "mayaBinary"
 
     messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
-    if not os.path.isfile(scene_path):
+    if not os.path.isfile(compute_smart_path(scene_path)):
         raise RuntimeError("%s (%s) is not a valid file to import" % (scene_path, file_type))
 
     if namespace:
@@ -1323,3 +1324,5 @@ def tear_off_clean_camera(shot_camera, w=1280, h=720, display_resolution=True, s
 def change_default_resolution(w=1920, h=1080):
     cmds.setAttr('defaultResolution.width', w)
     cmds.setAttr('defaultResolution.height', h)
+
+

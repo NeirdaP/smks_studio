@@ -221,8 +221,7 @@ class MayaAnimWork(MayaWork):
         return self._shot.get_casting()
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
-        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
-        from smks_studio.flow.supa_nexus.dpa.file.product import Product
+        from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         import maya.cmds as cmds
@@ -244,10 +243,8 @@ class MayaAnimWork(MayaWork):
                         anim_input._asset.ASSET_SHORT_TYPE,
                         anim_input._asset.name()
                     )))
-                    input_path = input_path.replace('\\', '/')
-                    for key, value in os.environ.items():
-                        if key.endswith("_PATH") and os.path.isdir(value):
-                            input_path = input_path.replace(value.replace('\\', '/')+'/', "$%s/" % key)
+                    input_path = make_smart_path(input_path.replace('\\', '/'))
+
                     if is_update and cmds.objExists(namespace+'RN'):
                         maya_utils.change_reference(namespace, input_path, messager=worker.message)
                     else:
@@ -271,7 +268,7 @@ class MayaAnimWork(MayaWork):
         pass
 
     def post_configure_scene(self, worker, is_update):
-        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+        from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from maya import cmds
 
@@ -343,7 +340,7 @@ class MayaAnimWork(MayaWork):
                         cmds.namespace(set=':')
 
                         camera_node_list = maya_utils.import_file(
-                            input_path, namespace=ns, messager=worker.message)
+                            make_smart_path(input_path), namespace=ns, messager=worker.message)
 
                         alembic_node = None
                         cam_node = None
@@ -368,7 +365,7 @@ class MayaAnimWork(MayaWork):
                             try:
                                 sound = sound.replace('\\', '/')
                                 sound_name = sound.split('/')[-1].split('.wav')[0]
-                                maya_utils.add_sound(sound, sound_name, shot_in)
+                                maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
                             except:
                                 continue
 
@@ -626,7 +623,7 @@ class SplitJob(MayaLocalJob):
                 layout_scene, work.file.path(), shots_start_frame, first, last,
                 references, original_first, original_last, to_delete=to_delete, messager=worker.message
             )
-            work.file.do_publish('Initialize', False)
+            work.file.do_publish('Split %s' % la, False)
 
 
 class SplitJobs(SingleRunningJobs):

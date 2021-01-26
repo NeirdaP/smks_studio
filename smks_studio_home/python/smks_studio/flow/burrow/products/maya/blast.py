@@ -65,11 +65,32 @@ class MayaBlastProduct(MayaProduct):
         else:
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
+        blast_folder = self._blast.folder
+
+        log_info = ['%r=%r' % (key, value) for key, value in blast_info.items()]
+        log.debug("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
+
+        # Publish the scene with the auto versions
+        anim_scene = self._blast.get_scene()
+
+        vs_system = self.root().project().versioning_system()
+        locker, is_you = vs_system.get_locker(anim_scene)
+        next_version = blast_folder.compute_new_version(default_prefix='B')
+        if locker:
+            try:
+                anim_scene.do_publish(publish_message, validate)
+            except Exception as e:
+                raise Exception('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: %r' % e)
+        log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
+
+        blast_folder.add_to_versioning()
+        blast_folder.create_new_version(next_version, True)
+        vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
+
         worker.set_progress(2, STEPS, 'Processing Scene.')
         self._blast(job, worker)
 
         worker.set_progress(3, STEPS, 'Publishing Scene.')
-        maya_assets_module.save_scene(product_file, worker.message)
         if job.do_publish.get():
             try:
                 message = job.publish_message.get()
@@ -79,9 +100,6 @@ class MayaBlastProduct(MayaProduct):
                 message = "Initialize Product"
             self.file.do_publish(message, job.do_validate.get())
             self.file.touch()
-
-    def generate(self, force=False, **kwargs):
-        pass
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

@@ -527,6 +527,7 @@ class PlayBlastParams(CtrlWidget):
         self.use_sequencer.setChecked(self.playblast_panel.manager.sequencer_is_available())
         default_camera = self.playblast_panel.manager.get_default_camera()
         for i in range(self.camera.count()):
+            print(self.camera.itemText(i), default_camera)
             if self.camera.itemText(i) == default_camera:
                 self.camera.setCurrentIndex(i)
                 break

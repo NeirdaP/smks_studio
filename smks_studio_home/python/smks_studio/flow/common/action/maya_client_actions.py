@@ -1350,6 +1350,7 @@ class ShowPlayBlastManager(flow.Action):
         return self._anim.get_casting().get_blast_camera_names()
 
     def run(self, button):
+        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_gui
 
         self.message.set(
@@ -1359,9 +1360,9 @@ class ShowPlayBlastManager(flow.Action):
         local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
 
         default_camera = ''
-        cameras = self.get_cameras()
+        cameras = cmds.ls(self.get_cameras(), cameras=True)
         if cameras:
-            default_camera = cameras[0]
+            default_camera = cmds.listRelatives(cameras[0], parent=True)[0]
 
         playblast_gui.show_panel(
             self.montage_range, self._play_sequence, self._play_mov,
