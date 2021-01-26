@@ -279,10 +279,10 @@ class MayaLayoutActor(MayaActor):
             to_keep.update(world_ctrl)
         else:
             if parents:
-                ctrls = actorize(list(parents), add_anim_grp=False, add_root_grp=True, add_bksn=False,
-                                 add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
+                ctrls = actorize(list(parents), add_anim_grp=False, add_root_grp=True, add_vray_attr=False,
+                                 add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             else:
-                ctrls = actorize(meshes, add_anim_grp=False, add_root_grp=True, add_bksn=False,
+                ctrls = actorize(meshes, add_anim_grp=False, add_root_grp=True, add_vray_attr=False, add_bksn=False,
                                  add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             to_keep.update(get_shapes_to_export(ctrls, worker.message))
         to_keep.update(cmds.ls("*c_rigAdd", l=True))
@@ -379,7 +379,7 @@ class MayaGPUActor(MayaActor):
             cmds.parent(node, parent)
         else:
             actorize([node], size=max(dimension[0], dimension[2]), add_anim_grp=False, add_root_grp=True,
-                     add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
+                     add_vray_attr=False, add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             cmds.delete(alembic_nodes)
 
         utils.save_scene(str(export_path), worker.message)
@@ -628,30 +628,11 @@ class AddActorsAction(SmksAction):
         super(AddActorsAction, self).__init__(parent, name)
         self._thread = None
 
-    def process(self, actors):
-        import time
-        for actor in actors:
-            time.sleep(1)
-            if not self._thread:
-                break
-            try:
-                actor.generate(do_publish=True, do_validate=True).wait()
-            except Exception as e:
-                print(e)
-
     def run(self, button):
-        import threading
         if button is self.CANCEL:
             return
-        actors = []
-        for type in self.actors.get_actors_type():
-            actor = self._task.outputs.get_product_of_type(type)
-            if not actor:
-                actor = self._task.outputs.add("", type)
-            actors.append(actor)
-        self._thread = threading.Thread(target=self.process, args=[actors])
-        self._thread.start()
-        self._task.outputs.touch()
+        self._task.add_actors(self.actors.get_actors_type(), build=True)
+
 
 
 class ExistingActorsChoices(flow.values.MultiChoiceValue):
@@ -739,8 +720,12 @@ class ActorizationTask(AssetProductTask):
     works = copy_child(AssetProductTask.works).ui(expanded=False, hidden=True)
     outputs = copy_child(AssetProductTask.outputs, ActorOutputs).ui(expanded=True)
 
-    add_actors = flow.Child(AddActorsAction)
-    build_actors = flow.Child(BuildActorsAction)
+    add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
+    build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
+
+    def __init__(self, parent, name):
+        super(ActorizationTask, self).__init__(parent, name)
+        self._thread = None
 
     def available_work_types(self):
         return []
@@ -751,3 +736,40 @@ class ActorizationTask(AssetProductTask):
     def available_product_types(self):
         return [BlenderActorRenderUHI, BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
                 BlenderActorRenderProxy, MayaAnimActor, MayaAssemblyActor, MayaGPUCacheActor, MayaGPUActor]
+
+    def process_actors(self, actors, build=True):
+        import time
+        for actor in actors:
+            time.sleep(1)
+            if not self._thread:
+                break
+            path = actors.get_direct_read_path()
+            if build or not os.path.exists(path):
+                try:
+                    actor.generate(do_publish=True, do_validate=True).wait()
+                except Exception as e:
+                    print(e)
+
+    def add_actors(self, actors_type, build=False):
+        import threading
+
+        actors = []
+        for type in actors_type:
+            actor = self.outputs.get_product_of_type(type)
+            if not actor:
+                actor = self.outputs.add("", type)
+            actors.append(actor)
+        self._thread = threading.Thread(target=self.process_actors, args=[actors, build])
+        self._thread.start()
+        self.outputs.touch()
+
+    def build_actors(self, actors_names):
+        import threading
+
+        actors = []
+        for name in actors_names:
+            actor = self.outputs.get_mapped(name)
+            actors.append(actor)
+        self._thread = threading.Thread(target=self.process_actors, args=[actors, True])
+        self._thread.start()
+        self.outputs.touch()
