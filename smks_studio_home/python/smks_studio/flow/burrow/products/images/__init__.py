@@ -128,7 +128,7 @@ class SendToProdTracker(SmksAction):
         import glob
         import json
         import tempfile
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
 
         if button is self.CANCEL:
             return
@@ -146,7 +146,7 @@ class SendToProdTracker(SmksAction):
                 product = product[0]
             source_path = get_sequence_pattern(product[1])
             start = product[2]
-            duration = product[3] - product[2]
+            duration = product[3] - product[2] + 1
 
             sounds = []
             fps = project.get_settings().image.frame_rate.get()

@@ -510,6 +510,7 @@ class PlayBlastManager(object):
         self.default_camera = default_camera
         self.local_path = local_path
         self.scene_path = os.path.abspath(scene_path)
+        print(self.default_camera)
     
     def _get_maya(self):
         try:
