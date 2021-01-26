@@ -79,6 +79,7 @@ def add_assets_to_shot(layout, shot, objects):
     shot.set_infos(shot_infos)
     shot.apply_edits()
 
+
 class ShotHandle(object):
     
     def __init__(self):
@@ -127,6 +128,7 @@ class ShotHandle(object):
         p.setPen(self.pen)
         p.setBrush(self.brush)
         p.drawChord(self.rect, 16*90, self.flipper*16*180)
+
 
 class Shot(object):
     
@@ -422,12 +424,13 @@ class ShotLine(QtWidgets.QWidget):
             
         if self._maya is None:
             self._shot_actions = (
-                ('Sorry, no actions (No in Maya)', lambda x:None),
+                ('Sorry, no actions (Maya Needed)', lambda x:None),
             )
         else:
             self._shot_actions = (
                 ('Set playback range', self._set_playback_range),
                 ('Select visibles asset', self._select_visible_assets),
+                ('Select casting in maya', self._select_casting),
                 ('Add selected to casting', self._add_selected_as_shot_casting),
             )
             
@@ -701,6 +704,19 @@ class ShotLine(QtWidgets.QWidget):
         self._set_playback_range(shot)
         select_visible_assets(self._maya, (scene_first*2+shot.first+shot.last)/2, self.layout_panel.layout_task, shot)
 
+    def _select_casting(self, shot):
+        import maya.cmds as cmds
+        from ..utils import list_objects_in_namespace
+
+        shot_infos = shot.shot_infos
+        casting = shot_infos['casting']
+        objects = []
+        for casted_item in casting:
+            asset_namespace = casted_item[4]
+            print(asset_namespace)
+            objects += list_objects_in_namespace(asset_namespace)
+        cmds.select(objects)
+
     def _add_selected_as_shot_casting(self, shot):
         add_selected_as_shot_casting(self._maya, shot, self.layout_panel.layout_task)
 
@@ -780,6 +796,23 @@ class ShotLineCtrls(QtWidgets.QToolBar):
         self.layout_panel.auto_arrange_shots()
 
 
+class CastingTree(QtWidgets.QTreeWidget):
+
+    def selectionChanged(self, selected, deselected):
+        super(CastingTree, self).selectionChanged(selected, deselected)
+
+        try:
+            import maya.cmds as cmds
+        except ImportError:
+            pass
+        else:
+            from ..utils import list_objects_in_namespace
+            selected_contents = []
+            for selected in self.selectedItems():
+                selected_contents += list_objects_in_namespace(selected.text(0))
+            cmds.select(selected_contents)
+
+
 class LayoutPanel(QtWidgets.QWidget):
 
     def __init__(self, parent, layout):
@@ -800,7 +833,7 @@ class LayoutPanel(QtWidgets.QWidget):
         
         self.title_lb = QtWidgets.QLabel(self)
 
-        self.casting_tree = QtWidgets.QTreeWidget(self)
+        self.casting_tree = CastingTree(self)
         self.casting_tree.setSortingEnabled(True)
         self.casting_tree.setHeaderLabels(('Asset', 'Type'))
         self.casting_tree.setSelectionMode(self.casting_tree.ExtendedSelection)
