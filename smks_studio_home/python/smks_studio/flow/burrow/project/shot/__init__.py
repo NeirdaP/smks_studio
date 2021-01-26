@@ -544,7 +544,13 @@ class ImportTimelineFile(SmksAction):
 class IngestAction(SmksAction):
     _shots = flow.Parent()
     source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\__TEST__UBI__")\
-        .ui(editor="path", mode="d")
+        .ui(editor="path", mode="d+")
+
+    edit = flow.BoolParam()
+    previz = flow.BoolParam()
+    board = flow.BoolParam()
+    sound = flow.BoolParam()
+    camera = flow.BoolParam()
 
     DEFAULT_MESSAGE = "Update Shots from receptions"
     OK = 'Ingest'
@@ -564,7 +570,15 @@ class IngestAction(SmksAction):
         if button is self.CANCEL:
             return
         folders = self.source_folder.get().split(';')
-        self._ingest_process = threading.Thread(target=self._shots.ingest, args=[folders, False])
+        self._ingest_process = threading.Thread(target=self._shots.ingest,
+                                                args=[folders, False],
+                                                kwargs=dict(
+                                                    ingest_edits=self.edit.get(),
+                                                    ingest_sounds=self.sound.get(),
+                                                    ingest_cameras=self.camera.get(),
+                                                    ingest_previz=self.previz.get(),
+                                                    ingest_boards=self.board.get()
+                                                ))
         self._ingest_process.start()
 
 
@@ -614,7 +628,8 @@ class UbiPrevizAlembicIngest(BlenderAlembicBaked):
             self.file.do_publish("Export Alembic from %s" % os.path.basename(source_path), job.do_validate.get())
 
 
-class UbiPrevizMayaBaked(MayaProduct):
+class UbiPrevizMayaBaked(MayaAlembicGPUCache):
+    FAMILY = 'GPUCacheRetimed'
 
     def pre_make_product(self):
         for product in self._task.outputs.mapped_items():
@@ -624,6 +639,7 @@ class UbiPrevizMayaBaked(MayaProduct):
     def build(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import bake
         self.file.add_to_versioning()
 
         main_source = self.main_source.get()
@@ -641,7 +657,7 @@ class UbiPrevizMayaBaked(MayaProduct):
             cmds.setAttr("%s.offset" % node, shots_start_frame-cmds.getAttr("%s.startFrame" % node))
 
         job.set_progress(75, 100, "Publish")
-        maya_utils.save_scene(product_path, worker.message)
+        bake.export_gpu_cache(product_path, messager=worker.message)
         if job.do_publish.get():
             self.file.do_publish("Export Alembic from %s" % os.path.basename(source_path), job.do_validate.get())
 
@@ -665,18 +681,18 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
         self.file.pull_empty()
         product_file = self.file.working_path()
 
-        # worker.set_progress(0, 2, 'Opening Scene.')
-        # maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
-        # maya_utils.import_file(source.file.working_path())
-        # first, last = self._asset.montage.get_scene_range()
-        #
-        # for node in maya_utils.ls(type="AlembicNode"):
-        #     cmds.setAttr("%s.offset" % node, first-cmds.getAttr("%s.startFrame" % node))
-        #
-        # maya_utils.set_range(first, last, worker.message)
-        #
-        # worker.set_progress(1, 2, 'Baking Scene.')
-        # export_gpu_cache(product_file, messager=worker.message)
+        worker.set_progress(0, 2, 'Opening Scene.')
+        maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
+        maya_utils.import_file(source.file.working_path())
+        first, last = self._asset.montage.get_scene_range()
+
+        for node in maya_utils.ls(type="AlembicNode"):
+            cmds.setAttr("%s.offset" % node, first-cmds.getAttr("%s.startFrame" % node))
+
+        maya_utils.set_range(first, last, worker.message)
+
+        worker.set_progress(1, 2, 'Baking Scene.')
+        export_gpu_cache(product_file, messager=worker.message)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
@@ -897,7 +913,7 @@ class Shots(Tasks):
                 timeline_file = os.path.join(edit_folder, file)
                 break
         if timeline_file:
-            # self.import_timeline_file(timeline_file, True)
+            self.import_timeline_file(timeline_file, True)
             return "Update shots montage"
         else:
             try:
@@ -922,7 +938,8 @@ class Shots(Tasks):
         cam_product.main_source.set(cam_work)
         jobs.append(cam_work.initialize(do_publish=True, do_validate=True))
 
-    def ingest(self, source_folders, wait_jobs=False):
+    def ingest(self, source_folders, ingest_edits=True, ingest_boards=True, ingest_cameras=True,
+               ingest_previz=True, ingest_sounds=True, wait_jobs=False):
         import tempfile
         from smks_studio.utils.file import file_size
 
@@ -961,7 +978,7 @@ class Shots(Tasks):
             logger.info("Ingest %s\nprogress:%d" % (os.path.basename(seq_folder), 100*step/steps))
 
             edit_folder = os.path.join(seq_folder, "Edit")
-            if os.path.isdir(edit_folder):
+            if ingest_edits and os.path.isdir(edit_folder):
                 logger.info("Ingest %s XML Edit\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
                 handled[timeline_file] = [self.ingest_edit(seq_folder, edit_folder, prod_tracker)]
 
@@ -973,9 +990,9 @@ class Shots(Tasks):
                     logger.info("Ingest %s\nprogress:%d" % (file, 100 * step / steps))
                     file_path = os.path.join(root, file)
                     handled[file_path] = []
-                    if "camera" in root.lower():
+                    if ingest_cameras and "camera" in root.lower():
                         handled[file_path] = [self.ingest_camera(file_path, file, shots, cam_shots)]
-                    elif "edit" in root.lower() and file.endswith(".mp4"):
+                    elif ingest_boards and "edit" in root.lower() and file.endswith(".mp4"):
                         handled[file_path] = self.ingest_sequence_preview(file_path, file, sequences, shots)
                     elif file.endswith(".xml"):
                         sequence = self.get_sequence_from_filename(sequences,
@@ -988,7 +1005,7 @@ class Shots(Tasks):
                             input = references.inputs.add_input_from_file(os.path.join(root, file), "Ubi_Montage", copy=True)
                             if file not in handled:
                                 handled[file_path] = [input.path()]
-                    elif file.endswith(".wav") or file.endswith(".mp3"):
+                    elif ingest_sounds and file.endswith(".wav") or file.endswith(".mp3"):
                         shot = self.get_shot_from_filename(shots, file)
                         if shot:
                             if file_size(file_path) > 1000:
@@ -996,19 +1013,19 @@ class Shots(Tasks):
                                 handled[file_path] = [path]
                             else:
                                 handled[file_path] = []
-                    elif file.endswith(".blend"):
+                    elif ingest_previz and file.endswith(".blend"):
                         if "PVZ" in file:
                             handled[file_path] = [self.ingest_previz(file_path, file, sequences, jobs)]
-
-            for shot in cam_shots:
-                cam_task = shot.get_task("Camera")
-                if len(cam_task.inputs.mapped_names()) < 2:
-                    if "Camera" not in handled:
-                        handled["Camera"] = []
-                    handled["Camera"].append("ERROR: missing one or more camera files for %s" % shot.name())
-                    continue
-                self.build_camera(cam_task, shot, jobs)
-                jobs[-1].wait(5)
+            if ingest_cameras:
+                for shot in cam_shots:
+                    cam_task = shot.get_task("Camera")
+                    if len(cam_task.inputs.mapped_names()) < 2:
+                        if "Camera" not in handled:
+                            handled["Camera"] = []
+                        handled["Camera"].append("ERROR: missing one or more camera files for %s" % shot.name())
+                        continue
+                    self.build_camera(cam_task, shot, jobs)
+                    jobs[-1].wait(5)
 
             if sequence and sequence[0]:
                 seq_name = sequence[0].name().upper()
@@ -1043,13 +1060,13 @@ class Shots(Tasks):
 
             for handled in handled_list:
                 for ubi_file, result in handled.items():
-                    if "Edit" in ubi_file and ubi_file.endswith(".xml"):
+                    if ingest_edits or "Edit" in ubi_file and ubi_file.endswith(".xml"):
                         has_xml = True
-                    if "camera" in ubi_file.lower() and ubi_file.endswith(".abc"):
+                    if ingest_cameras or "camera" in ubi_file.lower() and ubi_file.endswith(".abc"):
                         has_camera = True
-                    if "sound" in ubi_file.lower() and ubi_file.endswith(".wav"):
+                    if ingest_sounds or "sound" in ubi_file.lower() and ubi_file.endswith(".wav"):
                         has_sound = True
-                    if "PVZ" in ubi_file and ubi_file.endswith(".blend"):
+                    if ingest_previz or "PVZ" in ubi_file and ubi_file.endswith(".blend"):
                         has_previz = True
 
                     if result:
