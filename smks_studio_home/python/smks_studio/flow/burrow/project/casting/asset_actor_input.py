@@ -58,11 +58,14 @@ class ActorProductChoice(flow.values.ChoiceValue):
         self.compute_choices()
         return list(self._choices.keys())
 
-    def get_actor(self):
+    def get_actor(self, actor_type=None):
         from ..asset.actors import ActorizationTask
-        value = self.get()
-        if not value or value not in self._choices:
-            return None
+        if actor_type and actor_type in self._choices:
+            value = actor_type
+        else:
+            value = self.get()
+            if not value or value not in self._choices:
+                return None
         asset = self._input.asset.get()
         task = asset.get_task_of_type(ActorizationTask)
         return task.get_product_of_type(self._choices[value])

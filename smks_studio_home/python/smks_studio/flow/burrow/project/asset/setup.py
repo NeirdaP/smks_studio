@@ -181,3 +181,9 @@ class SetupTask(AssetProductTask):
 
     def get_default_product_type(self):
         return SetupProduct
+
+    def on_validate(self, product):
+        from .actors import ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
+        if isinstance(product, SetupProduct):
+            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor])

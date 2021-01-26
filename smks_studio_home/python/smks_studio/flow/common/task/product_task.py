@@ -354,3 +354,6 @@ class ProductTask(Task):
 
     def get_outputs(self):
         return self.outputs.mapped_items()
+
+    def on_validate(self, product):
+        pass

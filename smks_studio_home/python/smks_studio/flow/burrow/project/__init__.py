@@ -17,6 +17,7 @@ from smks_studio.flow.common.settings.image import (
 )
 from smks_studio.flow.common.jobs.batch import Batches
 
+from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
@@ -113,6 +114,12 @@ class LookdevRenderSet(BlenderScene):
 
     def path_dirname(self):
         return os.path.join(super(LookdevRenderSet, self).path_dirname(), "lookdev")
+
+
+class MayaMissingActor(MayaBinaryScene):
+
+    def path_dirname(self):
+        return os.path.join(super(MayaMissingActor, self).path_dirname(), "actors")
 
 
 class ProductTypes(flow.values.MultiChoiceValue):
@@ -223,6 +230,9 @@ class CommonResources(SmksObject, FolderMixin):
         lookdev_render_set = flow.Child(BlenderScene)
         rescaled_lookdev_render_set = flow.Child(BlenderScene)
         surfacing_base_file = flow.Child(SubstanceProject)
+
+    with flow.group("Actors"):
+        maya_missing_actor = flow.Child(MayaMissingActor)
 
     with flow.group("Scripts"):
         hook_scripts = flow.Child(HookScriptsMap)

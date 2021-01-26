@@ -30,7 +30,7 @@ from .actors import ActorizationTask
 class IngestAction(ActionMirror):
 
     _asset = flow.Parent()
-    source_folder = flow.Param("").ui(editor="path", mode="d")
+    source_folder = flow.Param("").ui(editor="path", mode="d+")
 
     def __init__(self, parent, name):
         super(IngestAction, self).__init__(parent, name)

@@ -36,7 +36,7 @@ def visible_assets_in_cameras(maya, camera, frame):
     activeView = mui.M3dView.active3dView()
 
     om.MGlobal.selectFromScreen(0, 0, activeView.portWidth(), activeView.portHeight(), om.MGlobal.kReplaceList)
-    items = cmds.ls("**:*", sl=True, objectsOnly=True, long=True)
+    items = cmds.ls(["*", "**:*"], sl=True, objectsOnly=True, long=True)
 
     return items
 
@@ -57,7 +57,7 @@ def select_visible_assets(maya, frame, layout, shot):
 
 
 def add_selected_as_shot_casting(maya, shot, layout):
-    objects = maya.cmds.ls("**:*", sl=True, objectsOnly=True)
+    objects = maya.cmds.ls(["*", "**:*"], sl=True, objectsOnly=True)
     add_assets_to_shot(layout, shot, objects)
 
 

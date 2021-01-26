@@ -182,6 +182,24 @@ class ShowEditShotAction(SmksAction):
         editor.show()
 
 
+class ImportPrevizAction(SmksAction):
+
+    _asset = flow.Parent(6)
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_reference
+        from . import UbiPrevizMayaBaked
+
+        try:
+            previz_task = self._asset.get_task("Previz")
+        except flow.MappedNameError:
+            return
+        previz = previz_task.get_product_of_type(UbiPrevizMayaBaked)
+        if previz:
+            add_reference(previz.get_direct_read_path(), namespace='UbiPreviz')
+
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
@@ -192,6 +210,7 @@ class BaseMayaContextTools(MayaContext):
     update_cameras = flow.Child(UpdateCamerasAction)
     import_board = flow.Child(ImportStoryboardAction)
     edit_shot = flow.Child(ShowEditShotAction)
+    import_previz = flow.Child(ImportPrevizAction)
 
 
 class MayaAnimWork(MayaWork):
@@ -223,10 +242,12 @@ class MayaAnimWork(MayaWork):
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         import maya.cmds as cmds
 
         input_path = input.get_direct_read_path()
+        missing_asset_path = self.root().project().common_resources.maya_missing_actor
 
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
@@ -236,25 +257,41 @@ class MayaAnimWork(MayaWork):
 
         if isinstance(input, AssetActorInput):
             anim_input = input.actor.get_actor()
-            if ext in ('.ma', '.mb', '.abc'):
-                if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                    parent = maya_utils.make_transforms('|'.join((
-                        "ASSETS",
-                        anim_input._asset.ASSET_SHORT_TYPE,
-                        anim_input._asset.name()
-                    )))
-                    input_path = make_smart_path(input_path.replace('\\', '/'))
+            try:
+                parent = maya_utils.make_transforms('|'.join((
+                    "ASSETS",
+                    anim_input._asset.ASSET_SHORT_TYPE,
+                    anim_input._asset.name()
+                )))
+                if ext in ('.ma', '.mb', '.abc'):
+                    if os.path.abspath(input_path) != os.path.abspath(main_source_path):
+                        input_path = make_smart_path(input_path.replace('\\', '/'))
 
-                    if is_update and cmds.objExists(namespace+'RN'):
-                        maya_utils.change_reference(namespace, input_path, messager=worker.message)
-                    else:
-                        try:
+                        if is_update and cmds.objExists(namespace+'RN'):
+                            try:
+                                maya_utils.change_reference(namespace, input_path, messager=worker.message)
+                            except RuntimeError as e:
+                                worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
+                                maya_utils.change_reference(namespace, missing_asset_path.path(),
+                                                            messager=worker.message)
+                        else:
                             maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace, messager=worker.message)
-                        except RuntimeError as e:
-                            print(e)
-                    reference = input_path
+                        reference = input_path
+                        handled = True
+                elif isinstance(anim_input, SceneDescriptionJson):
+                    def reparent_asset(namespace, asset):
+                        for root in maya_utils.reference_roots(namespace):
+                            try:
+                                cmds.parent(root, parent)
+                            except Exception:
+                                pass
+                    anim_input.read_and_apply(MayaSceneDescription, sd_version=input.version.get(), asset_visitor=reparent_asset)
+                    for groups in cmds.listRelatives("ASSETS", children=True):
+                        maya_utils.clean_unsed_transforms(cmds.listRelatives(groups, children=True) or [])
                     handled = True
-
+            except Exception as e:
+                worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
+                maya_utils.ensure_reference(missing_asset_path.path(), namespace=namespace, messager=worker.message)
         if reference:
             try:
                 self.file.dependencies.list.add_item_from(input_path, input.file)
@@ -300,6 +337,9 @@ class MayaAnimWork(MayaWork):
                 except:
                     cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
 
+            camera_parent = cmds.ls("CAMERAS") or maya_utils.make_transforms("CAMERAS")
+            if isinstance(camera_parent, list):
+                camera_parent = camera_parent[0]
             if self._shot.name().startswith('ACT'):
                 shot_list = self._shot.get_sequence_shots()
                 sequence_in = first
@@ -340,7 +380,8 @@ class MayaAnimWork(MayaWork):
                         cmds.namespace(set=':')
 
                         camera_node_list = maya_utils.import_file(
-                            make_smart_path(input_path), namespace=ns, messager=worker.message)
+                            make_smart_path(input_path), namespace=ns, parent=camera_parent, messager=worker.message)
+                        self.file.dependencies.list.add_item_from(make_smart_path(input_path), out.file)
 
                         alembic_node = None
                         cam_node = None
@@ -561,7 +602,7 @@ class SplitJob(MayaLocalJob):
         if shots_names:
             shots = [shots[name] for name in shots_names]
 
-        nb_steps = len(shots) + 1
+        nb_steps = len(shots)*2 + 1
         worker.set_progress(1, nb_steps, 'Split Layout.')
 
         shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
@@ -575,7 +616,7 @@ class SplitJob(MayaLocalJob):
 
         sequence_name = sequence.name().lower()
         sequence_elements = []
-        for object in cmds.ls('**:*'):
+        for object in cmds.ls(["*", "**:*"]):
             object_l = object.lower()
             if sequence_name in object_l:
                 sequence_elements.append(object)
@@ -608,7 +649,7 @@ class SplitJob(MayaLocalJob):
             for namespace in layout_casting_namespaces:
                 references[namespace] = namespace in anim_casting if anim_casting else True
 
-            worker.set_progress(i + 1, nb_steps, 'Split to %s' % shot.name())
+            worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
             work.file.add_to_versioning()
 
             to_delete = []
@@ -623,7 +664,11 @@ class SplitJob(MayaLocalJob):
                 layout_scene, work.file.path(), shots_start_frame, first, last,
                 references, original_first, original_last, to_delete=to_delete, messager=worker.message
             )
-            work.file.do_publish('Split %s' % la, False)
+            worker.message("Publish %s" % work.file.path())
+            work.file.do_publish('Split %s' % layout_scene, True)
+            blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
+            worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % blast.folder.path())
+            blast.generate(do_publish=True, do_validate=True, publish_message="Auto Blast from Split").wait(10)
 
 
 class SplitJobs(SingleRunningJobs):
