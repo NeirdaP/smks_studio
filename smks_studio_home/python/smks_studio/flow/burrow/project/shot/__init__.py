@@ -631,6 +631,9 @@ class UbiPrevizAlembicIngest(BlenderAlembicBaked):
 class UbiPrevizMayaBaked(MayaAlembicGPUCache):
     FAMILY = 'GPUCacheRetimed'
 
+    def type_name(cls):
+        return "Maya GPU Cache Retimed"
+
     def pre_make_product(self):
         for product in self._task.outputs.mapped_items():
             if isinstance(product, UbiPrevizAlembicIngest):

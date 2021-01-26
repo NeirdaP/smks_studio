@@ -758,6 +758,7 @@ class ActorizationTask(AssetProductTask):
             actor = self.outputs.get_product_of_type(type)
             if not actor:
                 actor = self.outputs.add("", type)
+            actor.pre_make_product()
             actors.append(actor)
         self._thread = threading.Thread(target=self.process_actors, args=[actors, build])
         self._thread.start()
