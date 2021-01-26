@@ -512,7 +512,7 @@ class PlayBlastParams(CtrlWidget):
             self.use_sequencer.setEnabled(True)
 
         self.camera.addItems(self.playblast_panel.manager.get_available_cameras())
-        self.sound.addItems([''] + self.playblast_panel.manager.get_available_audios())
+        self.sound.addItems(['*', ''] + self.playblast_panel.manager.get_available_audios())
 
         self.display_combo.addItems([ n for n, v in self.display_configs ])
 
@@ -661,7 +661,13 @@ class PlayBlastParams(CtrlWidget):
         except Exception as e:
             raise self.ParamError('Camera')
 
-        ret['sounds'] = [self.sound.currentText()]
+        sound = self.sound.currentText()
+        if not sound:
+            ret["sounds"] = []
+        elif sound == '*':
+            ret['sounds'] = self.playblast_panel.manager.get_available_audios()
+        else:
+            ret['sounds'] = [sound]
 
         if ret['start'] >= ret['end']:
             raise self.ParamError('Start Frame or End Frame')

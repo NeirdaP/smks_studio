@@ -1,6 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+
 
 from kabaret import flow
 
@@ -15,7 +17,7 @@ class MayaBlastProduct(MayaProduct):
 
     ICON = 'sequence'
 
-    _shot = flow.Parent(5)
+    _shot = flow.Parent(4)
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
@@ -38,6 +40,9 @@ class MayaBlastProduct(MayaProduct):
         except AttributeError:
             pass
 
+    def update_from_source(self, source):
+        return
+
     def _injection_provider(self, slot_name, default_type):
         from smks_studio.flow.common.file.versioning import Versionable
         from smks_studio.flow.common.file.reviewable import ReviewableFolder
@@ -46,13 +51,21 @@ class MayaBlastProduct(MayaProduct):
             return ReviewableFolder
         return super(MayaBlastProduct, self)._injection_provider(slot_name, default_type)
 
-    def _blast(self, job, worker):
-        pass
+    def _blast(self, job, worker, camera, sounds, blast_path, scene_path, start, end, width, height):
+        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
+        manager = playblast_manager.PlayBlastManager(None, None, None, None,
+                                                     camera, blast_path, scene_path)
+
+        return manager.blast(type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
+                      width=width, height=height, scale=1, bg_color=None, supa_distord_compatible=False,
+                      display_types='', display_options=[], hud_options=None)
 
     def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-
-        super(MayaBlastProduct, self).build(job, worker)
+        import tempfile
+        import shutil
+        import glob
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         source = self.main_source.get()
         product_file = self.file.path()
@@ -61,45 +74,77 @@ class MayaBlastProduct(MayaProduct):
 
         worker.set_progress(0, STEPS, 'Initializing Scene.')
         if source:
-            maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+            maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         else:
-            maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+            maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
-        blast_folder = self._blast.folder
-
-        log_info = ['%r=%r' % (key, value) for key, value in blast_info.items()]
-        log.debug("Publishing blast:\n\t-" + '\n\t-'.join(log_info))
-
+        blast_folder = self.folder
         # Publish the scene with the auto versions
-        anim_scene = self._blast.get_scene()
+        try:
+            anim_scene = source.get_work_file()
+        except AttributeError:
+            anim_scene = source
+
+        worker.set_progress(2, STEPS, 'Processing Scene.')
+        camera = ''
+        cameras = cmds.ls(self._shot.get_cameras(), cameras=True)
+        if cameras:
+            camera = cmds.listRelatives(cameras[0], parent=True)[0]
+        first, last = self._shot.montage.get_scene_range()
+        width, height = maya_utils.get_render_resolution()
+        sounds = maya_utils.get_all_audios(first, last)
+
+        local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(source.file_path()).split('.', 1)[0])
+        os.makedirs(local_path)
+        worker.message("Blast into %s" % local_path)
+        worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
+        blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first, last, width, height)
+        worker.message("Blast path: %s" % blast.path)
+
+        worker.set_progress(3, STEPS, 'Publishing Scene.')
+        sounds_files = blast.sounds_files or []
+        if sounds_files:
+            sounds_files = [file for file in sounds_files if os.path.isfile(file)]
 
         vs_system = self.root().project().versioning_system()
-        locker, is_you = vs_system.get_locker(anim_scene)
         next_version = blast_folder.compute_new_version(default_prefix='B')
-        if locker:
-            try:
-                anim_scene.do_publish(publish_message, validate)
-            except Exception as e:
-                raise Exception('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: %r' % e)
-        log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
+
+        worker.message('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
 
         blast_folder.add_to_versioning()
         blast_folder.create_new_version(next_version, True)
+        dst = blast_folder.get_version_path(next_version, in_repo=True)
         vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
 
-        worker.set_progress(2, STEPS, 'Processing Scene.')
-        self._blast(job, worker)
+        src_path = blast.seq_path()
+        src_pattern = blast.seq_pattern()
+        meta_file = blast.meta_file
+        worker.message('Listing Blast files to copy:')
+        worker.message(src_path)
+        worker.message(src_pattern)
+        if meta_file:
+            worker.message(meta_file)
+            if sounds_files:
+                worker.message(sounds_files)
 
-        worker.set_progress(3, STEPS, 'Publishing Scene.')
-        if job.do_publish.get():
+        to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)] + sounds_files
+        for copy_file in to_copy:
+            worker.message('Copying %s -> %s' % (copy_file, dst))
+            shutil.copy(copy_file, dst)
+        if meta_file:
+            worker.message('Copying %s -> %s' % (meta_file, dst))
+            shutil.copy(meta_file, dst)
+
+        if job.do_publish.get() and blast_folder.can_publish()[0]:
             try:
                 message = job.publish_message.get()
             except AttributeError:
                 message = ""
             if not message:
                 message = "Initialize Product"
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
+            blast_folder.do_publish(message, also_validate=True)
+            blast_folder.touch()
+        self._task.add_comment("Auto Blast %s" % next_version, status="Supervisor review")
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

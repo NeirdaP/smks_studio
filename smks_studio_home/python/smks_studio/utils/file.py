@@ -321,6 +321,14 @@ def get_sequence_pattern(frame_path):
     return frame_path
 
 
+def get_sequence_glob_pattern(frame_path):
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        return matcher.sub(r'%s%s.' % (match.group(1), '*'), frame_path)
+    return frame_path
+
+
 def get_app_data_folder(subfolder=''):
     import platform
 
@@ -364,6 +372,15 @@ def open_file_manager(filepath):
         return subprocess.Popen(args)
     else:
         raise NotImplementedError("Not implemented for other OS")
+
+
+def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
+    if environ is None:
+        environ = os.environ
+    for key, value in environ.items():
+        if key.endswith(path_key_suffix) and os.path.isdir(value):
+            path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
+    return path
 
 
 def compute_smart_path(path, environ=None):
