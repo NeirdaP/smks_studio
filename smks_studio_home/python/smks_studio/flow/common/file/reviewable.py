@@ -194,7 +194,8 @@ class ReviewableFolder(Folder):
 
     @classmethod
     def list_folder(cls, folder):
-        items = sorted(os.listdir(folder))
+        from smks_studio.utils.file import is_image
+        items = sorted([file for file in os.listdir(folder) if is_image(file)])
         if len(items) > 25:
             items = items[:10] + items[-10:]
         sub_files = (os.path.join(folder, sub_file) for sub_file in items if not sub_file.startswith('.'))

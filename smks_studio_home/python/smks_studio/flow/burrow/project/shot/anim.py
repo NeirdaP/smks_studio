@@ -482,7 +482,7 @@ class AnimTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [MayaGPUActor, SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor,MayaLayoutActor]
+        return [MayaGPUActor, SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaLayoutActor]
 
     def available_work_types(self):
         return [MayaAnimWork]
@@ -491,7 +491,7 @@ class AnimTask(ShotProductTask):
         return MayaAnimWork
 
     def available_product_types(self):
-        return [MayaAnimBaked, MayaSceneDescription, AttributesJsonProduct]
+        return [MayaAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaAnimBaked
@@ -702,7 +702,7 @@ class LayoutTask(AnimTask):
         split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
-        return [MayaLayoutProduct, MayaAnimBaked, MayaSceneDescription, AttributesJsonProduct]
+        return [MayaLayoutProduct, MayaAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaLayoutProduct

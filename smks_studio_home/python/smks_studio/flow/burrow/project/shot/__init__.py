@@ -251,6 +251,11 @@ class Shot(TasksGroupTask):
                 if task.enabled_casting_actor_types():
                     task.inputs.update_from_casting()
 
+    def get_cameras(self):
+        # TODO: set camera name from CameraTask
+        camera_task = self.get_task_of_type(CameraTask)
+        return ["*%s:CM*" % self.name()]
+
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
         id = self._prod_tracker_id.get()
@@ -357,6 +362,7 @@ class SyncWithProdTracker(SmksAction):
     _shots = flow.Parent()
 
     running = flow.BoolParam().ui(hidden=True)
+    only_missing = flow.BoolParam(True)
     update_montage = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = "Synchronise with production tracker:"
@@ -394,6 +400,8 @@ class SyncWithProdTracker(SmksAction):
                         logger.error("Cannot add %s as shot: %s" % (name, e))
                         continue
                 else:
+                    if self.only_missing.get():
+                        continue
                     shot_object = self._shots.get_mapped(name)
 
                 shot_object._prod_tracker_id.set(shot['id'])
