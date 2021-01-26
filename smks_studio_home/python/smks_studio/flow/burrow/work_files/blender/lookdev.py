@@ -291,6 +291,7 @@ class SynchronizeCasting(flow.Action):
         collection = utils.find_collection("*%s*:MODEL*" % main_asset.name())
         for object in collection.all_objects:
             if object.instance_collection:
+                print("Process %s" % object)
                 id = object.name.rsplit('.', 1)[-1]
                 try:
                     id = int(id)
@@ -310,7 +311,7 @@ class SynchronizeCasting(flow.Action):
                     object["reference_id"] = casted.namespace.get()
         main_asset.casting.notify_modification()
 
-        self._work._task.inputs.update_from_casting.run('')
+        self._work._task.inputs.update_from_casting()
         self._work.update()
 
 
