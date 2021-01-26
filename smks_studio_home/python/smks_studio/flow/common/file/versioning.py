@@ -1233,8 +1233,8 @@ class Versionable(SmksObject):
             else:
                 try:
                     session.cmds.Flow.set_value(parent_oid + '/dirty', True)
-                except (AttributeError, TypeError, flow.MissingRelationError):
-                    pass
+                except (AttributeError, TypeError, flow.MissingRelationError, flow.MappedNameError) as e:
+                    logging.getLogger("kabaret.smks_studio.file").debug(str(e))
         for oid in to_remove:
             class FakeObject:
                 @staticmethod
