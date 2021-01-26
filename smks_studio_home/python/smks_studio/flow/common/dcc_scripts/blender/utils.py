@@ -832,3 +832,29 @@ def apply_render_settings(json_path):
                 set_blender_attr(view_layer, data[attr])
         else:
             set_blender_attr(root_attr, data[attr])
+
+
+def set_blender_attr(root, data):
+    """
+    set an attribute from a dict with recursivity
+
+    Args:
+        root (object instance): the blender instance to start
+        data (dict): a dict as {'attr': 'value'}
+    """
+
+    for attr, value in data.items():
+
+        if isinstance(value, dict):
+            set_blender_attr(attr, value)
+
+        elif "." in attr:
+            attr_splitted = attr.split(".")
+            for n in range(len(attr_splitted) - 1):
+                sub_attr = getattr(root, attr_splitted[n])
+
+            attr = attr_splitted[-1]
+            setattr(sub_attr, attr, value)
+
+        else:
+            setattr(root, attr, value)
