@@ -488,8 +488,8 @@ class PlayBlastManager(object):
     the blast sound if one is used and its montage info (start, end, ...)
     """
     
-    def __init__(self, montage_range_value, play_seq_action, play_movie_action,
-                 publish_blast_action, default_camera, local_path, scene_path):
+    def __init__(self, montage_range_value, play_seq_action, play_movie_action, publish_blast_action,
+                 default_camera, local_path, scene_path):
         """
         :param montage_range_value: value which give the blast range or None,
                if set, the value must have a 'get' function which returns a float tuple
@@ -997,7 +997,7 @@ class PlayBlastManager(object):
             if verticalFilmOffset is not None:
                 maya.cmds.camera(cam, e=True, verticalFilmOffset=verticalFilmOffset)
 
-        safe_zone = restore_data['safe_zone']
+        safe_zone = restore_data.get('safe_zone')
         if safe_zone:
             maya.cmds.setAttr("%s.displaySafeAction" % cam, safe_zone)
 
@@ -1183,33 +1183,18 @@ class PlayBlastManager(object):
             )
 
     def _do_blast(self, type, blast):
-        import bisect
         '''
         type must be one of .cmds.MOV / .cmds.SEQ
         :param (BlastInfos) blast:
         '''
+        from ..utils import get_all_audios
         maya = self._get_maya()
         cmds = maya.cmds
         path = blast.get_file_path().split('.', 1)[0]  # maya will add the extension
 
         if blast.use_sequencer:
-            audios = []
-            for audio in cmds.ls(type="audio"):
-                start = maya.cmds.getAttr("%s.offset" % audio)
-                end = start + int(cmds.getAttr("%s.duration" % audio))
-                audios.append((audio, start, end))
-            audios = sorted(audios, key=lambda x: x[2])
-            keys = [audio[2] for audio in audios]
-
             blasts = []
-
-            audio_i = bisect.bisect_left(keys, blast.start)
-            sounds = []
-            if audio_i >= 0:
-                while audio_i < len(audios) and audios[audio_i][1] < blast.end:
-                    sounds.append(audios[audio_i][0])
-                    audio_i += 1
-            blast.sounds = sounds
+            blast.sounds = get_all_audios(blast.start, blast.sounds)
 
             for shot in maya.cmds.sequenceManager(listShots=True):
                 start = cmds.shot(shot, q=True, sequenceStartTime=True)

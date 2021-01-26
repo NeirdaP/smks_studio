@@ -361,7 +361,9 @@ def reap_references(messager=None):
         ref_paths = [path for path in paths if path not in visited]
 
 
-def list_objects_in_namespace(namespace, messager):
+def list_objects_in_namespace(namespace, messager=None):
+    if not messager:
+        messager = print_message
     try:
         return cmds.ls(
             cmds.namespaceInfo(namespace, lod=True, r=True, dp=True),
@@ -1326,3 +1328,27 @@ def change_default_resolution(w=1920, h=1080):
     cmds.setAttr('defaultResolution.height', h)
 
 
+def get_render_resolution():
+    w = cmds.getAttr('defaultResolution.width')
+    h = cmds.getAttr('defaultResolution.height')
+    return int(w), int(h)
+
+
+def get_all_audios(start, end):
+    import bisect
+
+    audios = []
+    for audio in cmds.ls(type="audio"):
+        start = cmds.getAttr("%s.offset" % audio)
+        end = start + int(cmds.getAttr("%s.duration" % audio))
+        audios.append((audio, start, end))
+    audios = sorted(audios, key=lambda x: x[2])
+    keys = [audio[2] for audio in audios]
+
+    audio_i = bisect.bisect_left(keys, start)
+    sounds = []
+    if audio_i >= 0:
+        while audio_i < len(audios) and audios[audio_i][1] < end:
+            sounds.append(audios[audio_i][0])
+            audio_i += 1
+    return sounds
