@@ -137,45 +137,146 @@ class CopyAssetsAction(SmksAction):
 
     destination_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Supa\RRSpecial") \
         .ui(editor="path", mode="d")
+    package_name = flow.Param("SmksDelivery")
     assets = flow.Param([], AssetsChoices)
 
     DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
     OK = 'Copy'
 
+    def _add_product_task(self, task, to_copy):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+        from smks_studio.flow.burrow.products.blender import BlenderProduct
+
+        for input in task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput):
+                asset = input.asset.get()
+                sub_task = asset.get_task_of_type(ActorizationTask)
+                for output in sub_task.outputs.mapped_items():
+                    # Tweak for Anima delivery
+                    if not isinstance(output, BlenderProduct):
+                        to_copy.append(output.get_direct_read_path())
+            else:
+                to_copy.append(input.get_direct_read_path())
+        for work in task.works.mapped_items():
+            to_copy.append(work.get_direct_read_path())
+            to_copy.append(work.file_path())
+        # for output in task.outputs.mapped_items():
+        #     to_copy.append(output.get_direct_read_path())
+        #     to_copy.append(output.file_path())
+
     def process(self):
+        import csv
         import shutil
         import logging
         import os
 
+        from smks_studio.utils.file import file_modification_date
+
         max = len(self.assets.get()*10)
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
+        package_name = self.package_name.get()
         src_path = self.root().project().path()
+        to_copy = set()
 
+        if not os.path.isdir(dst_folder):
+            os.makedirs(dst_folder)
+
+        package_csv = open(os.path.join(dst_folder, package_name) + '.csv', 'w')
+        package_html = open(os.path.join(dst_folder, package_name) + '.html', 'w')
+        csv_writer = csv.writer(package_csv, quotechar='|', quoting=csv.QUOTE_MINIMAL)
+        header = [self._assets.name().title(), "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
+        csv_writer.writerow([self._assets.name().title(), "Sequence", "Shot", "Scene Work", "Casting/Dependencies"])
+        package_html.write("""
+<style>
+h1, h5, th { text-align: center; }
+table { margin: auto; font-family: Segoe UI; border: thin ridge grey; }
+th { background: #0046c3; color: #fff; max-width: 400px; padding: 5px 10px; }
+td { vertical-align: top; font-size: 11px; padding: 5px 20px; color: #000; }
+tr { background: #b8d1f3; }
+tr:nth-child(even) { background: #dae5f4; }
+tr:nth-child(odd) { background: #b8d1f3; }
+</style>
+
+<table><tr>
+""")
+        for h in header:
+            package_html.write("<th scope=\"col\">%s</th>" % h)
+        package_html.write("</tr>")
+
+        copy_progress_coef = 25.0/max
         for i, asset_name in enumerate(self.assets.get()):
             logger.info("Asset copy %s %d/%d \nprogress:%s"
-                        % (asset_name, i + 1, max, 1000 * i / max))
+                        % (asset_name, i + 1, max, i * copy_progress_coef))
             asset = self._assets.get_mapped(asset_name)
-            to_copy = []
-            for root, folders, files in os.walk(asset.path()):
-                for file in files:
-                    if ".VALID." in file and not file.endswith('spp'):  # do not copy substance files
-                        to_copy.append(os.path.join(root, file))
-                        work_file = os.path.join(os.path.dirname(root), file.replace(".VALID", ""))
-                        if os.path.isfile(work_file):
-                            to_copy.append(work_file)
+            asset_files = []
+            for task in asset.tasks.mapped_items():
+                self._add_product_task(task, asset_files)
+            layout = asset.get_task("Layout").default_work()
+            if layout:
+                layout_path = layout.file_path()
+                for shot in asset.get_sequence_shots():
+                    if '_Sh' not in shot.name():
+                        continue
+                    shot_camera_task = shot.get_task('Camera')
+                    extra_folder = shot.extra_resources.path()
+                    for root, dirs, files in os.walk(extra_folder):
+                        if 'anim' not in os.path.relpath(root, extra_folder).lower():
+                            continue
+                        if os.path.basename(root).startswith('.'):
+                            continue
+                        for f in files:
+                            if f.endswith('.wav') and '_16b' not in f:
+                                asset_files.append(os.path.join(root, f))
 
-            if to_copy:
-                copy_progress_coef = 10.0/len(to_copy)
-                for j, src in enumerate(to_copy):
-                    dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-                    logger.info("File Copy %s -> %s \nprogress:%s"
-                                % (src, dst, 100 * (i * 10 + j * copy_progress_coef) / max))
-                    try:
-                        os.makedirs(os.path.dirname(dst))
-                    except OSError:
-                        pass
+                    for out in shot_camera_task.outputs.mapped_items():
+                        input_path = out.get_direct_read_path()
+                        if not input_path.endswith('.ma'):
+                            continue
+                        asset_files.append(input_path)
+
+                asset_files = sorted(set(file for file in asset_files if file and os.path.exists(file)))
+
+                line = [asset.name(), asset.sequence.get(), asset.shot.get(),
+                                     layout_path, ' - '.join(os.path.basename(file) for file in asset_files)]
+                csv_writer.writerow(line)
+                to_copy.update(asset_files)
+
+                package_html.write("<tr>")
+                for l in line:
+                    if ' - ' in l:
+                        package_html.write("<td><table>%s</table></td>" % ''.join('<tr><td>%s</td></tr>' % file for file in l.split(' - ')))
+                    else:
+                        package_html.write("<td>%s</td>" % l)
+                package_html.write("</tr>")
+        package_html.write("</table>")
+
+        csv_writer.writerow([])
+        csv_writer.writerow(["Delivered Files"])
+        package_html.write("<table><tr><th>Delivered Files</th></tr>")
+
+        copy_progress_coef = 75.0/len(to_copy)
+        for j, src in enumerate(sorted(to_copy)):
+            dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
+            logger.info("File Copy %s -> %s \nprogress:%s"
+                        % (src, dst, 25 + j * copy_progress_coef))
+            try:
+                os.makedirs(os.path.dirname(dst))
+            except OSError:
+                pass
+            try:
+                if file_modification_date(dst) + 50 < file_modification_date(src):
                     shutil.copyfile(src, dst)
+            except Exception as e:
+                print(e)
+            else:
+                csv_writer.writerow([dst])
+                package_html.write("<tr><td>%s</td></tr>" % dst)
+        package_html.write("</table>")
+
+        package_csv.close()
+        package_html.close()
         logging.getLogger("kabaret.smks_studio").info("Asset Ingesting\nprogress:100")
 
     def run(self, button):
