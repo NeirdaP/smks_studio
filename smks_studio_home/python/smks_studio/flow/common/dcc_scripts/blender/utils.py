@@ -1,6 +1,7 @@
 import os
 import logging
 import re
+import json
 
 try:
     import bpy
@@ -810,3 +811,24 @@ def create_aov(aov_name, objects=[], aov_library_file=None):
         aov_output.name = aov_name
 
         node_tree.links.new(aov_node_group.outputs[0], aov_output.inputs[0])
+
+
+def apply_render_settings(json_path):
+    """
+   use a json file to set render setting, aov, etc.
+
+   Args:
+       json_path (string): filepath of the json containing all attributes to set
+   """
+
+    with open(json_path) as settings_file:
+        data = json.load(settings_file)
+
+    for attr in data.keys():
+        root_attr = getattr(bpy.context.scene, attr)
+
+        if attr == "view_layers":
+            for view_layer in root_attr.values():
+                set_blender_attr(view_layer, data[attr])
+        else:
+            set_blender_attr(root_attr, data[attr])
