@@ -56,16 +56,26 @@ class MayaBlastProduct(MayaProduct):
         manager = playblast_manager.PlayBlastManager(None, None, None, None,
                                                      camera, blast_path, scene_path)
 
+        display_types = ('NURBSSurfaces', 'PolyMeshes', 'HUD')
+        display_options = [('AmbiantOcclusionDisplayOption', True), ('MotionBlurDisplayOption', False),
+                                 ('DepthOfFieldDisplayOption', False), ('AntiAliasingDisplayOption', False)]
+        hud_options = {'blockSize': u'small', 'text_color': (0.6, 0.6, 0.6), 'text_background': None,
+                             'labelFontSize': u'large'}
         return manager.blast(type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
                       width=width, height=height, scale=1, bg_color=None, supa_distord_compatible=False,
-                      display_types='', display_options=[], hud_options=None)
+                      display_types=display_types, display_options=display_options, hud_options=hud_options)
 
     def build(self, job, worker):
         import tempfile
         import shutil
         import glob
         import maya.cmds as cmds
+
+        from smks_studio.utils.file import make_smart_path
+
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaGPUCacheActor, MayaLayoutActor
 
         source = self.main_source.get()
         product_file = self.file.path()
@@ -86,6 +96,38 @@ class MayaBlastProduct(MayaProduct):
             anim_scene = source
 
         worker.set_progress(2, STEPS, 'Processing Scene.')
+
+        for input in self._task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput):
+                if not input.actor.get_actor_type() in (MayaGPUActor, MayaGPUCacheActor):
+                    continue
+                try:
+                    layout_actor = input.actor.get_actor(MayaLayoutActor.type_name())
+                except Exception as e:
+                    worker.message(str(e))
+                    continue
+
+                input_path = layout_actor.get_direct_read_path()
+                if not os.path.isfile(input_path):
+                    continue
+
+                ext = os.path.splitext(input_path)[1]
+                namespace = input.namespace.get()
+
+                input_path = make_smart_path(input_path.replace('\\', '/'))
+                if cmds.objExists(namespace + 'RN'):
+                    current_path = maya_utils.reference_path(namespace + 'RN')
+                    worker.message("Change input path from %s to %s" % (current_path, input_path))
+                    if 'GPU' in current_path:
+                        maya_utils.change_reference(namespace, input_path, messager=worker.message)
+
+        worker.message("Auto Lights")
+        cmds.ambientLight(intensity=0.5)
+        cmds.directionalLight(intensity=1.0, rotation=[-45, -45, -45])
+        # cmds.directionalLight(intensity=0.3, rotation=[45, 0, 45])
+        cmds.directionalLight(intensity=1.5, rotation=[0, 0, -45])
+        cmds.directionalLight(intensity=3, rotation=[0, -45, 0])
+
         camera = ''
         cameras = cmds.ls(self._shot.get_cameras(), cameras=True)
         if cameras:
