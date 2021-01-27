@@ -197,8 +197,19 @@ class ImportPrevizAction(SmksAction):
             previz_task = self._asset.get_task("Previz")
         except flow.MappedNameError:
             return
+
         previz = previz_task.get_product_of_type(UbiPrevizMayaBaked)
         if previz:
+            existing = cmds.ls("UBI_PREVIZ|Cache")
+            if existing:
+                cmds.delete(existing)
+                for reference in cmds.ls("UBI_CAM_*:*RN"):
+                    utils.remove_reference(reference)
+                try:
+                    cmds.delete("UBI_PREVIZ")
+                except Exception as e:
+                    print(e)
+
             parent = cmds.ls("UBI_PREVIZ|Cache") or utils.make_transforms("UBI_PREVIZ|Cache")
             node = bake.import_gpu_cache(previz.get_direct_read_path(), namespace='UbiPreviz')
             cmds.parent(node, parent)
@@ -210,13 +221,13 @@ class ImportPrevizAction(SmksAction):
                 shot_camera_task = shot.get_task('Camera')
                 for input in shot_camera_task.inputs.mapped_items():
                     input_path = input.get_direct_read_path()
-                    if not input_path.endswith('.ma'):
+                    if not input_path.endswith('.ma') or not "Camera" in input_path:
                         continue
 
+                    print("Import camera %s" % input)
                     ns = 'UBI_CAM_{0}'.format(shot.name())
                     cmds.namespace(set=':')
-
-                    utils.import_file(input_path, namespace=ns, parent=parent)
+                    utils.import_file(input_path, namespace=ns, parent=parent[0] if isinstance(parent, list) else parent)
 
 
 class BaseMayaContextTools(MayaContext):
@@ -356,7 +367,7 @@ class MayaAnimWork(MayaWork):
                 except:
                     cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
 
-            camera_parent = cmds.ls("CAMERAS") or maya_utils.make_transforms("CAMERAS")
+            camera_parent = cmds.ls("ASSETS|CM") or maya_utils.make_transforms("ASSETS|CM")
             if isinstance(camera_parent, list):
                 camera_parent = camera_parent[0]
             if self._shot.name().startswith('ACT'):
