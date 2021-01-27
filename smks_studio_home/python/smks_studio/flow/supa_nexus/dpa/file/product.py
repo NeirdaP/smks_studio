@@ -306,6 +306,10 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
                     print("Cannot update ", oid, e)
+        try:
+            self._task.on_validate(self)
+        except AttributeError as e:
+            print("Cannot update ", self._task.name(), e)
 
     def summary(self):
         return self.file.summary()

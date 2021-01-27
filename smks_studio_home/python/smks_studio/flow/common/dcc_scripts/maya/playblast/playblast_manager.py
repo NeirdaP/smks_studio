@@ -113,7 +113,7 @@ class _DisplayOption(object):
                 if int(maya.cmds.getAttr(_camera + '.rnd')):
                     camera = _camera
         else:
-            model_panel = maya.cmds.getPanel(wf=True)
+            model_panel = maya.cmds.getPanel(wf=True) or []
             if maya.cmds.getPanel(wf=True) not in maya.cmds.getPanel(type='modelPanel'):
                 raise PlayblastError("Please select a viewer !")
             camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
@@ -488,8 +488,8 @@ class PlayBlastManager(object):
     the blast sound if one is used and its montage info (start, end, ...)
     """
     
-    def __init__(self, montage_range_value, play_seq_action, play_movie_action,
-                 publish_blast_action, default_camera, local_path, scene_path):
+    def __init__(self, montage_range_value, play_seq_action, play_movie_action, publish_blast_action,
+                 default_camera, local_path, scene_path):
         """
         :param montage_range_value: value which give the blast range or None,
                if set, the value must have a 'get' function which returns a float tuple
@@ -510,6 +510,7 @@ class PlayBlastManager(object):
         self.default_camera = default_camera
         self.local_path = local_path
         self.scene_path = os.path.abspath(scene_path)
+        print(self.default_camera)
     
     def _get_maya(self):
         try:
@@ -658,11 +659,11 @@ class PlayBlastManager(object):
     def _get_visible_model_panel(self):
         maya = self._get_maya()
 
-        model_panels = maya.cmds.getPanel(type='modelPanel')
+        model_panels = maya.cmds.getPanel(type='modelPanel') or []
         if maya.cmds.getPanel(wf=True) in model_panels:
             return maya.cmds.getPanel(wf=True)
 
-        visible_panel = maya.cmds.getPanel(visiblePanels=True)
+        visible_panel = maya.cmds.getPanel(visiblePanels=True) or []
         for panel in model_panels:
             if panel in visible_panel:
                 maya.cmds.setFocus(panel)
@@ -708,9 +709,8 @@ class PlayBlastManager(object):
             for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
                 maya.cmds.optionVar(intValue=('playblastShow%s'%type, type in display_types))
 
-            if not maya.cmds.about(batch=True):
-                for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
-                    maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
+            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
+                maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
         except RuntimeError as err:
             logging.getLogger('kabaret.organ.playblast').warning("RuntimeError cannot update display: %r" % err)
 
@@ -739,40 +739,39 @@ class PlayBlastManager(object):
         maya = self._get_maya()
         restore_data = {}
 
-        if not maya.cmds.about(batch=True):
-            model_panel = self._get_visible_model_panel()
-            if model_panel:
-                display_flags = (
-                    ('activeOnly', 0),
-                    ('wireframeOnShaded', 0),
-                    ('headsUpDisplay', 1),
-                    ('selectionHiliteDisplay', 0),
-                    ('nurbsCurves', 0),
-                    ('polymeshes', 1),
-                    ('lights', 0),
-                    ('cameras', 0),
-                    ('grid', 0),
-                    ('hulls', 0),
-                    ('joints', 0),
-                    ('ikHandles', 0),
-                    ('deformers', 0),
-                    ('fluids', 0),
-                    ('follicles', 0),
-                    ('dynamicConstraints', 0),
-                    ('locators', 0),
-                    ('manipulators', 0),
-                    ('dimensions', 0),
-                    ('handles', 0),
-                    ('pivots', 0),
-                )
-                changed_flags = []
-                for flag, value in display_flags:
-                    current_value = maya.cmds.modelEditor(model_panel, q=True, **{flag: True})
-                    if current_value != value:
-                        changed_flags.append((flag, current_value))
-                        maya.cmds.modelEditor(model_panel, e=True, **{flag: value})
-                restore_data['model_panel'] = model_panel
-                restore_data['changed_flags'] = changed_flags
+        model_panel = self._get_visible_model_panel()
+        if model_panel:
+            display_flags = (
+                ('activeOnly', 0),
+                ('wireframeOnShaded', 0),
+                ('headsUpDisplay', 1),
+                ('selectionHiliteDisplay', 0),
+                ('nurbsCurves', 0),
+                ('polymeshes', 1),
+                ('lights', 0),
+                ('cameras', 0),
+                ('grid', 0),
+                ('hulls', 0),
+                ('joints', 0),
+                ('ikHandles', 0),
+                ('deformers', 0),
+                ('fluids', 0),
+                ('follicles', 0),
+                ('dynamicConstraints', 0),
+                ('locators', 0),
+                ('manipulators', 0),
+                ('dimensions', 0),
+                ('handles', 0),
+                ('pivots', 0),
+            )
+            changed_flags = []
+            for flag, value in display_flags:
+                current_value = maya.cmds.modelEditor(model_panel, q=True, **{flag: True})
+                if current_value != value:
+                    changed_flags.append((flag, current_value))
+                    maya.cmds.modelEditor(model_panel, e=True, **{flag: value})
+            restore_data['model_panel'] = model_panel
+            restore_data['changed_flags'] = changed_flags
         return restore_data
 
     def _apply_playblast_display_options(self, display_options):
@@ -996,7 +995,7 @@ class PlayBlastManager(object):
             if verticalFilmOffset is not None:
                 maya.cmds.camera(cam, e=True, verticalFilmOffset=verticalFilmOffset)
 
-        safe_zone = restore_data['safe_zone']
+        safe_zone = restore_data.get('safe_zone')
         if safe_zone:
             maya.cmds.setAttr("%s.displaySafeAction" % cam, safe_zone)
 
@@ -1182,33 +1181,18 @@ class PlayBlastManager(object):
             )
 
     def _do_blast(self, type, blast):
-        import bisect
         '''
         type must be one of .cmds.MOV / .cmds.SEQ
         :param (BlastInfos) blast:
         '''
+        from ..utils import get_all_audios
         maya = self._get_maya()
         cmds = maya.cmds
         path = blast.get_file_path().split('.', 1)[0]  # maya will add the extension
 
         if blast.use_sequencer:
-            audios = []
-            for audio in cmds.ls(type="audio"):
-                start = maya.cmds.getAttr("%s.offset" % audio)
-                end = start + int(cmds.getAttr("%s.duration" % audio))
-                audios.append((audio, start, end))
-            audios = sorted(audios, key=lambda x: x[2])
-            keys = [audio[2] for audio in audios]
-
             blasts = []
-
-            audio_i = bisect.bisect_left(keys, blast.start)
-            sounds = []
-            if audio_i >= 0:
-                while audio_i < len(audios) and audios[audio_i][1] < blast.end:
-                    sounds.append(audios[audio_i][0])
-                    audio_i += 1
-            blast.sounds = sounds
+            blast.sounds = get_all_audios(blast.start, blast.sounds)
 
             for shot in maya.cmds.sequenceManager(listShots=True):
                 start = cmds.shot(shot, q=True, sequenceStartTime=True)
@@ -1236,10 +1220,13 @@ class PlayBlastManager(object):
             self._do_one_blast(*blast)
 
     def get_montage_range(self):
-        self.montage_range_value.touch()
-        ret = self.montage_range_value.get()
-        (first, last) = ret
-        return int(first), int(last)
+        from ..utils import get_range
+        if self.montage_range_value:
+            self.montage_range_value.touch()
+            ret = self.montage_range_value.get()
+            (first, last) = ret
+            return int(first), int(last)
+        return get_range()
 
     def get_render_size(self):
         maya = self._get_maya()

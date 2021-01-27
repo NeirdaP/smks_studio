@@ -655,12 +655,21 @@ class ExportToAssetMod(flow.Action):
         os.remove(tmp_file)
 
 
+class CreateExtraAnimSetAction(SmksAction):
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
+        from .anim_bake import EXTRA_ANIM_SET_NAME
+        add_selection_to_set(EXTRA_ANIM_SET_NAME)
+
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     update_range = flow.Child(UpdateRangeClientAction)
     save_range = flow.Child(SaveRangeClientAction)
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
+    create_extra_anim_set = flow.Child(CreateExtraAnimSetAction)
     edit_casting = flow.Child(EditCastingAction)
     apply_casting = flow.Child(ApplyCastingAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')

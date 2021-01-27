@@ -250,7 +250,6 @@ def reference_external_scene(blender_path, library_override=False,
     messager("Reference %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
-        print(data_dst.collections)
 
     if not destination_scene:
         destination_scene = bpy.context.scene
@@ -271,9 +270,9 @@ def reference_external_scene(blender_path, library_override=False,
 
         int_id = 1
         try:
-            int_id = int(re.match(r"\d+").groups())
+            int_id = int(re.findall(r"\d+", col.name)[0])
         except Exception as e:
-            print("Cannot find id number: %s" % int_id)
+            print("Cannot find id number in %s: %s" % (col.name, e))
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
         print("Search for %s" % collection_name)
         try:
@@ -688,9 +687,9 @@ def reset_normals(objects):
     for object in objects:
         if not object.data:
             continue
-        for v in object.data.vertices:
-            normals.append(v.normal)
-
+        # all custom split normals pointing up.
+        normals = [(0, 0, 1) for v in object.data.vertices]
+        # make csn's all face up.
         object.data.normals_split_custom_set_from_vertices(normals)
 
 

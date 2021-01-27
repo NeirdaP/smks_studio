@@ -296,14 +296,14 @@ def save_scene(scene_filename='', messager=None):
         cmds.file(save=True, force=True)
 
 
-def export_scene(file_path, messager=None):
+def save_copy(file_path, messager=None):
     messager = messager or print_message
 
     try:
         os.makedirs(os.path.dirname(file_path))
     except OSError:
-
         pass
+
     ext = file_path.rsplit('.', 1)[-1]
     if ext not in ('ma', 'mb'):
         file_path = file_path + ".ma"
@@ -329,8 +329,48 @@ def export_scene(file_path, messager=None):
             break
         attempt = attempt + 1
     if attempt >= 3:
-        cmds.file(exportAll=True, force=True)
+        cmds.file(force=True, save=True)
     cmds.file(rename=original_path)
+
+
+def export_scene(file_path, objects=None, messager=None):
+    messager = messager or print_message
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    ext = file_path.rsplit('.', 1)[-1]
+    if ext not in ('ma', 'mb'):
+        file_path = file_path + ".ma"
+
+    if not objects:
+        objects = cmds.ls(transforms=True)
+
+    objects += get_relatives(objects)
+
+    attempt = 0
+    while attempt < 3:
+        cmds.select(cmds.ls(objects))
+        try:
+            if file_path.endswith('.ma'):
+                messager('Export ascii scene %r' % file_path)
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii")
+            else:
+                messager('Export binary scene %r' % file_path)
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary")
+        except Exception as e:
+            messager("Error when exporting %r" % e)
+            for node in cmds.ls(type="unknown"):
+                if cmds.objExists(node):
+                    cmds.lockNode(node, l=False)
+                    cmds.delete(node)
+        else:
+            break
+        attempt = attempt + 1
+    if attempt >= 3:
+        cmds.file(file_path, force=True, exportSelected=True)
 
 
 def reap_references(messager=None):
@@ -361,7 +401,9 @@ def reap_references(messager=None):
         ref_paths = [path for path in paths if path not in visited]
 
 
-def list_objects_in_namespace(namespace, messager):
+def list_objects_in_namespace(namespace, messager=None):
+    if not messager:
+        messager = print_message
     try:
         return cmds.ls(
             cmds.namespaceInfo(namespace, lod=True, r=True, dp=True),
@@ -578,6 +620,18 @@ def assert_selection_set_exists(selection_set_name, messager):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
+def ensure_selection_set_exists(selection_set_name, messager):
+    messager('Ensuring the selection set %r exists' % (selection_set_name,))
+
+    try:
+        cmds.select(selection_set_name)
+        selection = cmds.sets(selection_set_name, q=True)
+        if not selection:
+            raise Exception('There is no element in %r' % selection_set_name)
+    except ValueError:
+        raise Exception('Could not select the %r selection set.' % (selection_set_name,))
+
+
 def list_set_content(set_name):
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
@@ -736,8 +790,11 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
         returnNewNodes=True,
     )
     if parent and cmds.objExists(parent):
+        parented = []
         for root in reference_roots(namespace):
-            cmds.parent(root, parent)
+            new_root = cmds.parent(root, parent)
+            parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+        return parented + ls(new_nodes, transforms=False)
     return new_nodes
 
 
@@ -843,22 +900,29 @@ def reference_path(ref):
     return cmds.referenceQuery(node, filename=True)
 
 
-def reference_roots(ref):
-    ref_node = ref
-    if not ref_node.endswith('RN'):
-        ref_node += 'RN'
-
-    references_nodes = cmds.referenceQuery(ref_node, nodes=True, dagPath=True)
-    references_nodes = cmds.ls(references_nodes, transforms=True)
+def roots_of(objects):
+    objects = cmds.ls(objects, transforms=True)
     roots = []
-    for node in references_nodes:
+    for node in objects:
         parent = cmds.listRelatives(node, p=True, fullPath=True)
         if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
             roots.append(node)
     return roots
 
 
-def import_file(scene_path, namespace='', preserve_references=True, messager=None):
+def reference_roots(ref):
+    ref_node = ref
+    if not ref_node.endswith('RN'):
+        ref_node += 'RN'
+
+    try:
+        return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
+    except RuntimeError:
+        return []
+
+
+def import_file(scene_path, namespace='', preserve_references=True, parent=None, messager=None):
+    from smks_studio.utils.file import compute_smart_path
     messager = messager or print_message
 
     file_type = "mayaAscii"
@@ -872,7 +936,7 @@ def import_file(scene_path, namespace='', preserve_references=True, messager=Non
         file_type = "mayaBinary"
 
     messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
-    if not os.path.isfile(scene_path):
+    if not os.path.isfile(compute_smart_path(scene_path)):
         raise RuntimeError("%s (%s) is not a valid file to import" % (scene_path, file_type))
 
     if namespace:
@@ -892,6 +956,12 @@ def import_file(scene_path, namespace='', preserve_references=True, messager=Non
             returnNewNodes=True,
             preserveReferences=preserve_references
         )
+    if parent and cmds.objExists(parent):
+        parented = []
+        for root in roots_of(new_nodes):
+            new_root = cmds.parent(root, parent)
+            parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+        return parented + ls(new_nodes, transforms=False)
     return new_nodes
 
 
@@ -1323,3 +1393,29 @@ def tear_off_clean_camera(shot_camera, w=1280, h=720, display_resolution=True, s
 def change_default_resolution(w=1920, h=1080):
     cmds.setAttr('defaultResolution.width', w)
     cmds.setAttr('defaultResolution.height', h)
+
+
+def get_render_resolution():
+    w = cmds.getAttr('defaultResolution.width')
+    h = cmds.getAttr('defaultResolution.height')
+    return int(w), int(h)
+
+
+def get_all_audios(start, end):
+    import bisect
+
+    audios = []
+    for audio in cmds.ls(type="audio"):
+        start = cmds.getAttr("%s.offset" % audio)
+        end = start + int(cmds.getAttr("%s.duration" % audio))
+        audios.append((audio, start, end))
+    audios = sorted(audios, key=lambda x: x[2])
+    keys = [audio[2] for audio in audios]
+
+    audio_i = bisect.bisect_left(keys, start)
+    sounds = []
+    if audio_i >= 0:
+        while audio_i < len(audios) and audios[audio_i][1] < end:
+            sounds.append(audios[audio_i][0])
+            audio_i += 1
+    return sounds
