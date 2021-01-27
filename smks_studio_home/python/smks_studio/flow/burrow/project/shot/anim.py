@@ -188,8 +188,10 @@ class ImportPrevizAction(SmksAction):
     _work = flow.Parent(2)
 
     def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya.utils import add_reference
-        from . import UbiPrevizMayaBaked
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from . import UbiPrevizAlembicIngest, UbiPrevizMayaBaked
 
         try:
             previz_task = self._asset.get_task("Previz")
@@ -197,7 +199,24 @@ class ImportPrevizAction(SmksAction):
             return
         previz = previz_task.get_product_of_type(UbiPrevizMayaBaked)
         if previz:
-            add_reference(previz.get_direct_read_path(), namespace='UbiPreviz')
+            parent = cmds.ls("UBI_PREVIZ|Cache") or utils.make_transforms("UBI_PREVIZ|Cache")
+            node = bake.import_gpu_cache(previz.get_direct_read_path(), namespace='UbiPreviz')
+            cmds.parent(node, parent)
+            parent = cmds.ls("UBI_PREVIZ|Cameras") or utils.make_transforms("UBI_PREVIZ|Cameras")
+            shot_list = self._asset.get_sequence_shots()
+            for shot in shot_list:
+                if '_Sh' not in shot.name():
+                    continue
+                shot_camera_task = shot.get_task('Camera')
+                for input in shot_camera_task.inputs.mapped_items():
+                    input_path = input.get_direct_read_path()
+                    if not input_path.endswith('.ma'):
+                        continue
+
+                    ns = 'UBI_CAM_{0}'.format(shot.name())
+                    cmds.namespace(set=':')
+
+                    utils.import_file(input_path, namespace=ns, parent=parent)
 
 
 class BaseMayaContextTools(MayaContext):
