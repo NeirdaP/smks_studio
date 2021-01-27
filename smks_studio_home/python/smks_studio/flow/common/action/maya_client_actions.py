@@ -1347,6 +1347,7 @@ class ShowPlayBlastManager(flow.Action):
         return self._anim.scene
 
     def get_cameras(self):
+        print(self._anim, self._anim.get_casting(), self._anim.get_casting().get_blast_camera_names())
         return self._anim.get_casting().get_blast_camera_names()
 
     def run(self, button):
@@ -1360,9 +1361,19 @@ class ShowPlayBlastManager(flow.Action):
         local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
 
         default_camera = ''
-        cameras = cmds.ls(self.get_cameras(), cameras=True)
+        cameras = self.get_cameras()
+        print(cameras)
         if cameras:
-            default_camera = cmds.listRelatives(cameras[0], parent=True)[0]
+            for camera in cameras:
+                maya_cams = cmds.ls(camera)
+                maya_cam = cmds.ls(maya_cams, cameras=True)
+                if maya_cam:
+                    default_camera = cmds.listRelatives(maya_cam[0], parent=True)[0]
+                    break
+                maya_cam = cmds.ls(cmds.listRelatives(maya_cams, shapes=True), cameras=True)
+                if maya_cam:
+                    default_camera = maya_cams[0]
+                    break
 
         playblast_gui.show_panel(
             self.montage_range, self._play_sequence, self._play_mov,

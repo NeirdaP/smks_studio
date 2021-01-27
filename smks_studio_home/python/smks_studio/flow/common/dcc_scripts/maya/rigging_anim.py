@@ -179,7 +179,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                     cmds.delete(object)
                 except Exception as e:
                     messager("Cannot remove %s: %s" % (object, e))
-        utils.export_scene(anim_scene, messager)
+        utils.save_copy(anim_scene, messager)
 
     try:
         cmds.undo()
