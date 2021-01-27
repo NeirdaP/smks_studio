@@ -861,6 +861,35 @@ def apply_render_settings(json_path):
         create_output_tree(data["passes"])
 
 
+def create_output_tree(data_passes):
+
+    scene = bpy.context.scene
+    scene.use_nodes = True
+
+    node_tree = scene.node_tree
+
+    node_layers = get_nodes(node_tree, attr="type", value="R_LAYERS")
+    if not node_layers:
+        node_layers = node_tree.nodes.new("CompositorNodeRLayers")
+
+    node_outputs = get_nodes(node_tree, attr="type", value="OUTPUT_FILE")
+    if not node_outputs:
+        node_outputs = node_tree.nodes.new("CompositorNodeOutputFile")
+
+    for passe, settings in data_passes.items():
+
+        for view_layer in scene.view_layers.values():
+
+            if settings.get("attr"):
+                set_attr(view_layer, {settings["attr"]: settings["used"]})
+
+            input = node_outputs.file_slots.get(settings["output_name"])
+            if not input:
+                input = node_outputs.file_slots.new(settings["output_name"])
+
+            node_tree.links.new(node_layers.outputs[passe], input)
+
+
 def set_attr(root, data):
     """
     set an attribute from a dict with recursivity
