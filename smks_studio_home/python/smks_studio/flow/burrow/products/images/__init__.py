@@ -125,8 +125,10 @@ class SendToProdTracker(SmksAction):
         ui["icon"] = prod_tracker.ICON
 
     def run(self, button):
+        import glob
+        import json
         import tempfile
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
 
         if button is self.CANCEL:
             return
@@ -136,19 +138,7 @@ class SendToProdTracker(SmksAction):
             preset = self.conversion_preset.get_preset()
             prod_tracker = project.production_tracker_client()
 
-            frame_rate = project.get_settings().image.frame_rate.get()
-            format = 'mp4'
-            if preset:
-                parameters = preset.get_parameters()
-                if parameters.get('frame_rate'):
-                    frame_rate = parameters['frame_rate']
-                    del parameters['frame_rate']
-                if parameters.get('output_video_format'):
-                    format = parameters['output_video_format']
-                    del parameters['output_video_format']
-            else:
-                parameters = dict()
-            product = self._product.folder.default_product()
+            product = self._product.folder.default_product(force_update=True)
             if not product:
                 product = self._product.folder.products(True, True)
                 if not product:
@@ -156,10 +146,41 @@ class SendToProdTracker(SmksAction):
                 product = product[0]
             source_path = get_sequence_pattern(product[1])
             start = product[2]
-            duration = product[3] - product[2]
+            duration = product[3] - product[2] + 1
+
+            sounds = []
+            fps = project.get_settings().image.frame_rate.get()
+
+            directory = os.path.dirname(source_path)
+            meta_files = glob.glob1(directory, "*.meta")
+            meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+
+            data = {}
+            logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+            if os.path.exists(meta_file):
+                with open(meta_file) as fp:
+                    data = json.load(fp)
+                sounds = data.get("sounds", [])
+                if data.get("sound"):
+                    sounds.append(data.get("sound"))
+                for i in range(len(sounds)):
+                    sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
+                fps = data.get("frame_rate", fps)
+
+            if data:
+                duration = data.get('frame_count')
+
+            format = 'mp4'
+            if preset:
+                parameters = preset.get_parameters()
+                if parameters.get('output_video_format'):
+                    format = parameters['output_video_format']
+                    del parameters['output_video_format']
+            else:
+                parameters = dict()
 
             preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-            ConvertVideo.convert_sequence(source_path, start, duration, frame_rate, preview, format, **parameters)
+            ConvertVideo.convert_sequence(source_path, start, duration, fps, preview, format, sounds=sounds, **parameters)
             try:
                 prod_tracker.add_preview(id, preview)
             except:

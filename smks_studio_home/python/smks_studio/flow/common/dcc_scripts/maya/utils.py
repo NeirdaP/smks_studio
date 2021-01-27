@@ -29,11 +29,11 @@ SMKS_ATTRIBUTE = 'smks_asset_namespace'
 TRANSFORM_ATTRS = ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz')
 
 
-def print_message(text, *args):
+def print_message(*args):
     global logger
     if logger is None:
         logger = logging.getLogger('kabaret.smks_studio.maya')
-    logger.info(text, *args)
+    logger.info(' '.join(str(a) for a in args))
 
 
 @contextlib.contextmanager
@@ -271,7 +271,7 @@ def save_scene(scene_filename='', messager=None):
             scene_filename = scene_filename + ".ma"
         if os.path.abspath(scene_filename) != os.path.abspath(cmds.file(q=True, sn=True)):
             cmds.file(rename=scene_filename)
-            
+
     file_path = scene_filename or cmds.file(q=True, sn=True)
 
     attempt = 0
@@ -294,6 +294,83 @@ def save_scene(scene_filename='', messager=None):
         attempt = attempt + 1
     if attempt >= 3:
         cmds.file(save=True, force=True)
+
+
+def save_copy(file_path, messager=None):
+    messager = messager or print_message
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    ext = file_path.rsplit('.', 1)[-1]
+    if ext not in ('ma', 'mb'):
+        file_path = file_path + ".ma"
+
+    attempt = 0
+    original_path = cmds.file(q=True, sn=True) or "Untitled.ma"
+    cmds.file(rename=file_path)
+    while attempt < 3:
+        try:
+            if file_path.endswith('.ma'):
+                messager('Export ascii scene %r' % file_path)
+                cmds.file(force=True, save=True, type="mayaAscii")
+            else:
+                messager('Export binary scene %r' % file_path)
+                cmds.file(force=True, save=True, type="mayaBinary")
+        except Exception as e:
+            messager("Error when exporting %r" % e)
+            for node in cmds.ls(type="unknown"):
+                if cmds.objExists(node):
+                    cmds.lockNode(node, l=False)
+                    cmds.delete(node)
+        else:
+            break
+        attempt = attempt + 1
+    if attempt >= 3:
+        cmds.file(force=True, save=True)
+    cmds.file(rename=original_path)
+
+
+def export_scene(file_path, objects=None, messager=None):
+    messager = messager or print_message
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    ext = file_path.rsplit('.', 1)[-1]
+    if ext not in ('ma', 'mb'):
+        file_path = file_path + ".ma"
+
+    if not objects:
+        objects = cmds.ls(transforms=True)
+
+    objects += get_relatives(objects)
+
+    attempt = 0
+    while attempt < 3:
+        cmds.select(cmds.ls(objects))
+        try:
+            if file_path.endswith('.ma'):
+                messager('Export ascii scene %r' % file_path)
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii")
+            else:
+                messager('Export binary scene %r' % file_path)
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary")
+        except Exception as e:
+            messager("Error when exporting %r" % e)
+            for node in cmds.ls(type="unknown"):
+                if cmds.objExists(node):
+                    cmds.lockNode(node, l=False)
+                    cmds.delete(node)
+        else:
+            break
+        attempt = attempt + 1
+    if attempt >= 3:
+        cmds.file(file_path, force=True, exportSelected=True)
 
 
 def reap_references(messager=None):
@@ -324,7 +401,9 @@ def reap_references(messager=None):
         ref_paths = [path for path in paths if path not in visited]
 
 
-def list_objects_in_namespace(namespace, messager):
+def list_objects_in_namespace(namespace, messager=None):
+    if not messager:
+        messager = print_message
     try:
         return cmds.ls(
             cmds.namespaceInfo(namespace, lod=True, r=True, dp=True),
@@ -541,6 +620,18 @@ def assert_selection_set_exists(selection_set_name, messager):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
+def ensure_selection_set_exists(selection_set_name, messager):
+    messager('Ensuring the selection set %r exists' % (selection_set_name,))
+
+    try:
+        cmds.select(selection_set_name)
+        selection = cmds.sets(selection_set_name, q=True)
+        if not selection:
+            raise Exception('There is no element in %r' % selection_set_name)
+    except ValueError:
+        raise Exception('Could not select the %r selection set.' % (selection_set_name,))
+
+
 def list_set_content(set_name):
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
@@ -699,8 +790,11 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
         returnNewNodes=True,
     )
     if parent and cmds.objExists(parent):
+        parented = []
         for root in reference_roots(namespace):
-            cmds.parent(root, parent)
+            new_root = cmds.parent(root, parent)
+            parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+        return parented + ls(new_nodes, transforms=False)
     return new_nodes
 
 
@@ -806,22 +900,29 @@ def reference_path(ref):
     return cmds.referenceQuery(node, filename=True)
 
 
-def reference_roots(ref):
-    ref_node = ref
-    if not ref_node.endswith('RN'):
-        ref_node += 'RN'
-
-    references_nodes = cmds.referenceQuery(ref_node, nodes=True, dagPath=True)
-    references_nodes = cmds.ls(references_nodes, transforms=True)
+def roots_of(objects):
+    objects = cmds.ls(objects, transforms=True)
     roots = []
-    for node in references_nodes:
+    for node in objects:
         parent = cmds.listRelatives(node, p=True, fullPath=True)
         if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
             roots.append(node)
     return roots
 
 
-def import_file(scene_path, namespace='', preserve_references=True, messager=None):
+def reference_roots(ref):
+    ref_node = ref
+    if not ref_node.endswith('RN'):
+        ref_node += 'RN'
+
+    try:
+        return roots_of(cmds.referenceQuery(ref_node, nodes=True, dagPath=True))
+    except RuntimeError:
+        return []
+
+
+def import_file(scene_path, namespace='', preserve_references=True, parent=None, messager=None):
+    from smks_studio.utils.file import compute_smart_path
     messager = messager or print_message
 
     file_type = "mayaAscii"
@@ -835,7 +936,7 @@ def import_file(scene_path, namespace='', preserve_references=True, messager=Non
         file_type = "mayaBinary"
 
     messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
-    if not os.path.isfile(scene_path):
+    if not os.path.isfile(compute_smart_path(scene_path)):
         raise RuntimeError("%s (%s) is not a valid file to import" % (scene_path, file_type))
 
     if namespace:
@@ -855,6 +956,12 @@ def import_file(scene_path, namespace='', preserve_references=True, messager=Non
             returnNewNodes=True,
             preserveReferences=preserve_references
         )
+    if parent and cmds.objExists(parent):
+        parented = []
+        for root in roots_of(new_nodes):
+            new_root = cmds.parent(root, parent)
+            parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+        return parented + ls(new_nodes, transforms=False)
     return new_nodes
 
 
@@ -1124,15 +1231,29 @@ def unlock_all(messager):
     messager("Unlock all nodes")
     cmds.lockNode(cmds.ls('*'), lock=False)
 
+
 def get_alembic_start_frame(alembic_node):
     start_frame = cmds.getAttr('{0}.startFrame'.format(alembic_node))
     return start_frame
 
+
 def edit_alembic_node_offset(alembic_node, offset_value):
     cmds.setAttr('{0}.offset'.format(alembic_node), int(offset_value))
 
-def organize_sequencer(shot_cam, sequence_in, sequence_out):
 
+def clean_sequencer():
+    if cmds.ls(type='shot'):
+        for sh in cmds.ls(type='shot'):
+            cmds.shot(sh, edit=True, lock=False)
+            cmds.shot(sh, edit=True, unlinkAudio=True)
+            cmds.delete(sh)
+
+
+def organize_sequencer(shot_cam, sequence_in, sequence_out, messager=None):
+    if not messager:
+        messager = print_message
+
+    messager('Add Shot to Sequencer:', shot_cam, sequence_in, sequence_out)
     cmds.shot(
         shot_cam,
         shotName=shot_cam.split(':')[0],
@@ -1143,14 +1264,28 @@ def organize_sequencer(shot_cam, sequence_in, sequence_out):
         sequenceEndTime = sequence_out
         )
 
-def add_sound(sound_path, sound_name, shot_in):
+
+def add_sound(sound_path, sound_name, shot_in, messager=None):
     import maya.mel
+
+    if not messager:
+        messager = print_message
+
+    messager("Adding sound %s:%s at %s" % (sound_name, sound_path, shot_in))
+
     if cmds.ls(sound_name):
+        messager("\tDeleting existing")
         cmds.delete(sound_name)
 
     cmds.sound(name=sound_name, offset=shot_in, file=sound_path)
     gPlayBackSlider = maya.mel.eval('$tmpVar=$gPlayBackSlider')
     cmds.timeControl(gPlayBackSlider, edit=True, sound=sound_name)
+
+
+def clear_sound_files():
+    for s in cmds.ls(type='audio'):
+        cmds.delete(s)
+
 
 def lock_selected_asset_transforms(asset):
     for attr in TRANSFORM_ATTRS:
@@ -1165,3 +1300,122 @@ def all_parents(objects):
             parent += '|' + part
             parents.add(parent)
     return parents
+
+
+def convert_mp4_to_mov(path):
+    import shutil
+    if path.endswith('.mp4'):
+        dest = path.replace('.mp4', '.mov')
+        if os.path.exists(dest):
+            return dest
+        else:
+            shutil.copy2(path, dest)
+            return dest
+
+
+def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_in='', frame_out=''):
+    from maya import mel
+    if cmds.objExists('BOARD_CAM*'):
+        cmds.delete('BOARD_CAM*')
+
+    sh_camera = cmds.camera(name='BOARD_CAM')
+    cmds.setAttr('{0}.visibility'.format(sh_camera[0]), False)
+
+    if is_mov:
+        type_id = 2
+        if board_path.endswith('.mp4'):
+            board_path = convert_mp4_to_mov(board_path)
+    else:
+        type_id = 0
+
+    ip_node_list = cmds.imagePlane(
+        name='{0}_ip'.format(sh_camera[0]),
+        camera=sh_camera[0],
+        lookThrough=sh_camera[0],
+        fileName=board_path
+        )
+
+    for ip_node in ip_node_list:
+        if 'ipShape' in ip_node:
+            cmds.setAttr('{0}.useFrameExtension'.format(ip_node), True)
+            cmds.setAttr('{0}.type'.format(ip_node), type_id)
+            if offset != 0:
+                cmds.setAttr('{0}.frameOffset'.format(ip_node), offset)
+            if frame_in:
+                cmds.setAttr('{0}.frameIn'.format(ip_node), frame_in)
+            if frame_out:
+                cmds.setAttr('{0}.frameOut'.format(ip_node), frame_out)
+
+            # For some reasons, displayOnlyIfCurrent does not toggle the UI 'looking through camera' its connected to
+            # (but it works nonetheless...)
+            cmds.setAttr('{0}.displayOnlyIfCurrent'.format(ip_node), True)
+
+    if parent:
+        cmds.parent(sh_camera[0], parent)
+
+    return sh_camera[0]
+
+
+def tear_off_clean_camera(shot_camera, w=1280, h=720, display_resolution=True, safe_action=True, safe_title=True):
+
+    global WIN
+
+    if 'WIN' in globals():
+        try:
+            cmds.deleteUI(WIN)
+        except:
+            pass
+
+    change_default_resolution(w, h)
+
+    camera_label = 'BOARD_CAM'
+    WIN = cmds.window(w=1280, h=720)
+    fra = cmds.frameLayout(lv=0)
+    mod = cmds.modelPanel(l=camera_label)
+    sho = cmds.showWindow()
+
+    if 'Shape' not in shot_camera:
+        camera_shape = cmds.listRelatives(shot_camera, children=True, type='camera')
+
+    cmds.lookThru(camera_shape, mod)
+
+    cmds.modelEditor(mod, edit=True, allObjects=False)
+    cmds.modelEditor(mod, edit=True, imagePlane=True)
+    cmds.modelEditor(mod, edit=True, grid=False)
+
+    shot_cam_shape = cmds.listRelatives(shot_camera, children=True)
+    for shape in shot_cam_shape:
+        cmds.camera(shape, edit=True, displayResolution=display_resolution)
+        cmds.camera(shape, edit=True, displaySafeAction=safe_action)
+        cmds.camera(shape, edit=True, displaySafeTitle=safe_title)
+
+
+def change_default_resolution(w=1920, h=1080):
+    cmds.setAttr('defaultResolution.width', w)
+    cmds.setAttr('defaultResolution.height', h)
+
+
+def get_render_resolution():
+    w = cmds.getAttr('defaultResolution.width')
+    h = cmds.getAttr('defaultResolution.height')
+    return int(w), int(h)
+
+
+def get_all_audios(start, end):
+    import bisect
+
+    audios = []
+    for audio in cmds.ls(type="audio"):
+        start = cmds.getAttr("%s.offset" % audio)
+        end = start + int(cmds.getAttr("%s.duration" % audio))
+        audios.append((audio, start, end))
+    audios = sorted(audios, key=lambda x: x[2])
+    keys = [audio[2] for audio in audios]
+
+    audio_i = bisect.bisect_left(keys, start)
+    sounds = []
+    if audio_i >= 0:
+        while audio_i < len(audios) and audios[audio_i][1] < end:
+            sounds.append(audios[audio_i][0])
+            audio_i += 1
+    return sounds

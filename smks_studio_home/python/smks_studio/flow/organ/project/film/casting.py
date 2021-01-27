@@ -139,7 +139,7 @@ class DuplicateCastingItemAction(SmksAction):
             return self.get_result(close=False)
 
         casting = self._casting_item._casting
-        casting.add_assets(self._casting_item.asset.get(), count)
+        casting.add_assets_duplicates(self._casting_item.asset.get(), count)
         casting.touch()
 
 
@@ -256,7 +256,7 @@ class CastingItem(SmksObject):
         else:
             super(CastingItem, self).compute_child_value(child_value)
 
-    def get_anim_casting_infos(self):
+    def get_anim_casting_info(self):
         '''
         Returns:
             (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
@@ -618,7 +618,7 @@ class BaseCasting(SmksMap):
         casting_item = self.add(asset.name(), cast_id)
         casting_item.asset.set(asset)
 
-    def add_assets(self, asset, count):
+    def add_assets_duplicates(self, asset, count):
         if not self.accepts_asset(asset):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
         casting_items = self.multi_add(asset.name(), count)
@@ -668,7 +668,7 @@ class BaseCasting(SmksMap):
                 return True
         return False
     
-    def get_anim_casting_infos(self, usable_only=True):
+    def get_anim_casting_info(self, usable_only=True):
         '''
         Returns a list of:
             (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
@@ -676,7 +676,7 @@ class BaseCasting(SmksMap):
         '''
         force_usable = self.force_usable.get()
         ret = [ 
-            casting_item.get_anim_casting_infos() 
+            casting_item.get_anim_casting_info()
             for casting_item in self.mapped_items()
             if force_usable or (not usable_only or casting_item.get_usable()) 
         ]

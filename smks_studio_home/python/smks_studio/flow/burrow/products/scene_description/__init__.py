@@ -103,12 +103,15 @@ class SceneDescriptionJson(Product):
             self._scene_description = json.load(fp)
         return self._scene_description
 
-    def read_and_apply(self, reader, sd_version=None):
+    def read_and_apply(self, reader, sd_version=None, asset_visitor=None):
         """
         :param reader: SceneDescription Reader implementing apply functions for a specific DCC
         :type reader: () -> SceneDescriptionJson
+        :param asset_visitor: function called for each asset
         """
         scene_description = self.read_sd(sd_version)
         reader.apply_scene_info(scene_description["scene_info"])
         for reference_id, asset in scene_description["casting"].items():
             reader.apply_asset_info(reference_id, asset)
+            if asset_visitor and callable(asset_visitor):
+                asset_visitor(reference_id, asset)

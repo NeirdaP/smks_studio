@@ -10,13 +10,16 @@ from smks_kabaret.flow import SmksObject
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.file.alembic import AlembicArchive
 
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, \
     RunJobAction, OrganLocalJob, GoToLastJobAction
 
 from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions
+
+
+EXTRA_ANIM_SET_NAME = "EXTRA_ANIM"
 
 
 class AnimCacheArchive(AlembicArchive):
@@ -37,7 +40,27 @@ class AnimCacheArchive(AlembicArchive):
         seq_name = seq.name()
         film_name = film.name()
         
-        return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext 
+        return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext
+
+
+class AnimMayaExtraAnim(MayaShotTaskScene):
+    _bake = flow.Parent()
+
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+
+        task_name = self.name()
+
+        shot = self._bake.shot
+        seq = shot.sequence
+        film = seq.film
+
+        shot_name = shot.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name + '_' + seq_name + '_' + shot_name + '-' + task_name + ext
 
 
 class BakeJob(MayaLocalJob):
@@ -74,6 +97,8 @@ class BakeJob(MayaLocalJob):
         alembic.pull_empty()
         alembic_write_path = alembic.local_path()
 
+        extra_anim_scene = self._bake_group.bake_task.extra_anim
+
         settings = self._bake_group.bake_task.get_settings()
         maya_settings = settings.get_maya_settings_dict()
 
@@ -103,40 +128,43 @@ class BakeJob(MayaLocalJob):
 
         utils.store_smks_attributes(attributes, worker.message)
 
-        for set in utils.ls(sets=True):
-            set_name = set.rsplit(':', 1)[-1]
+        for maya_set in utils.ls(sets=True):
+            set_name = maya_set.rsplit(':', 1)[-1]
             if set_name.startswith('vray_sel_'):
                 value = set_name.replace('vray_sel_', '')
-                utils.set_vray_selection_attributes(utils.list_set_content(set), dict({value: "sel"}),
+                utils.set_vray_selection_attributes(utils.list_set_content(maya_set), dict({value: "sel"}),
                                                     worker.message)
 
+        bksn_shapes = set()
+        for pattern in ["*:*_BKSN", "ADDITIONAL_BKSN"]:
+            bksn_shapes.update(utils.get_shapes(utils.list_set_content(pattern)))
+
+        extra_anim = utils.ls(EXTRA_ANIM_SET_NAME, sets=True, l=True)
+        if extra_anim:
+            extra_anim_objects = utils.list_set_content(extra_anim)
+            bksn_shapes.difference_update(utils.get_shapes(extra_anim_objects))
+            extra_anim_scene.add_to_versioning()
+            utils.export_scene(extra_anim_scene.path(), objects=extra_anim_objects, messager=worker.message)
+
+        objects = list(bksn_shapes)
         bake.export_alembic_cache(
             os.path.abspath(alembic_write_path).replace('\\', '/'),
-            set_names=["*:*_BKSN", "ADDITIONAL_BKSN"],
+            objects=objects,
             start=first, end=last,
             messager=worker.message, samples=samples, progress_visitor=progress_visitor
         )
 
-        worker.set_progress(90, NB_STEPS, 'Pushing to Server.')
+        worker.set_progress(90, NB_STEPS, 'Pushing to Server + Publish.')
         if pulled:
             anim_scene.trash_local()
 
         alembic.push_to_remote(remove_local=True)
         alembic.do_publish('(Re)Baked', do_validate)
         alembic.touch()
+        if extra_anim:
+            extra_anim_scene.do_publish("Export Extra", do_validate)
+            extra_anim_scene.touch()
         self._bake_group.bake_task.touch()
-
-    def get_alembic_write_path(self):
-        archive = self._bake_group.bake_task.archive
-        vs_system = self.root().project().versioning_system()
-
-        vs_system.add_to_versioning(archive)
-        try:
-            os.mknod(archive.path())
-        except AttributeError:
-            os.close(os.open(archive.path(), os.O_WRONLY))
-
-        return vs_system.get_direct_write_path(archive)
 
     def get_maya_settings(self):
         return self._bake_group.bake_task.get_maya_settings_dict()
@@ -192,7 +220,7 @@ class BakeGroup(SmksObject):
     bake_task = flow.Parent()
 
     submit = flow.Child(SubmitBakeAction)
-    jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class OnValidateArchiveParams(OnValidateOptions):
@@ -304,6 +332,10 @@ class CookJob(MayaLocalJob):
                         )
                         replacements.append(('', namespaced_cfx))
 
+        extra_anim = self._cook_group.bake_task.extra_anim.get_direct_read_path()
+        if extra_anim and os.path.isfile(extra_anim):
+            inputs.append({'path': extra_anim, 'namespace': None, 'position': (0, 0, 0)})
+
         return inputs, replacements
     
     def get_namespace_to_alembic_override_cache(self):
@@ -367,7 +399,7 @@ class CookGroup(SmksObject):
     bake_task = flow.Parent()
     
     submit = flow.Child(SubmitCookAction)
-    jobs = flow.Child(CookJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(CookJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class OnValidateCookParams(OnValidateOptions):
@@ -486,6 +518,7 @@ class AnimBake(ShotTask):
     update_cook_action = flow.Child(SubmitCookActionMirror).ui(label="Cook")
 
     archive = flow.Child(AnimCacheArchive)
+    extra_anim = flow.Child(AnimMayaExtraAnim)
     scene = flow.Child(MayaShotTaskScene).ui(label='Cooked')
 
     with flow.group("Pipe Stuff"):
@@ -634,7 +667,7 @@ class RumbaBakeGroup(SmksObject):
     bake_task = flow.Parent()
 
     submit = flow.Child(SubmitBakeAction)
-    jobs = flow.Child(RumbaBakeJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(RumbaBakeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class GoToLastRumbaJobAction(GoToLastJobAction):

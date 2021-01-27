@@ -58,11 +58,12 @@ class LookdevTask(AssetProductTask):
 
     ICON = "lookdev"
 
-    _asset = flow.Parent()
+    _asset = flow.Parent(2)
 
     LOOKDEV_INPUT = "LookdevSet"
 
     def __init__(self, parent, name):
+        from . import SetTask
         super(LookdevTask, self).__init__(parent, name)
         try:
             lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
@@ -75,9 +76,12 @@ class LookdevTask(AssetProductTask):
         if not len(self.works.mapped_names()):
             self.works.add('', BlenderLookdevWork)
 
-        if len(self.outputs.mapped_names()) < 2:
-            self.get_product_of_type(LookdevBlenderProduct, create=True)
-            self.get_product_of_type(BlenderModellingFBX, create=True)
+        if isinstance(self._asset, SetTask):
+            self.get_product_of_type(BlenderSceneDescription, create=True)
+        else:
+            if len(self.outputs.mapped_names()) < 2:
+                self.get_product_of_type(LookdevBlenderProduct, create=True)
+                self.get_product_of_type(BlenderModellingFBX, create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -97,7 +101,23 @@ class LookdevTask(AssetProductTask):
         return BlenderLookdevWork
 
     def get_default_product_type(self):
-        return LookdevBlenderProduct
+        from . import SetTask
+        if isinstance(self._asset, SetTask):
+            return BlenderSceneDescription
+        else:
+            return LookdevBlenderProduct
 
     def available_product_types(self):
         return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, LookdevBlenderProduct, BlenderSceneDescription]
+
+    def on_validate(self, product):
+        from .actors import (
+            ActorizationTask, MayaGPUCacheActor, MayaLayoutActor,
+            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO
+        )
+        if isinstance(product, BlenderModellingFBX):
+            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor])
+        elif isinstance(product, LookdevBlenderProduct):
+            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+            actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])

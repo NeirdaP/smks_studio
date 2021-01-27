@@ -291,22 +291,27 @@ class SynchronizeCasting(flow.Action):
         collection = utils.find_collection("*%s*:MODEL*" % main_asset.name())
         for object in collection.all_objects:
             if object.instance_collection:
+                print("Process %s" % object)
                 id = object.name.rsplit('.', 1)[-1]
                 try:
                     id = int(id)
-                except (TypeError, ValueError):
+                except (TypeError, ValueError) as e:
+                    print(e)
                     id = 1
                 sub_asset = object.name.split('_', 1)[-1].split(':')[0]
-                if not main_asset.casting.find(sub_asset, id):
+                casted = main_asset.casting.find(sub_asset, id)
+                if not casted:
                     try:
                         sub_asset = self.root().project().assets.get_mapped(sub_asset)
                     except Exception as e:
                         print(e)
                     else:
                         casted = main_asset.casting.add(sub_asset, id)
-                        object["reference_id"] = casted.namespace.get()
+                if casted:
+                    object["reference_id"] = casted.namespace.get()
+        main_asset.casting.notify_modification()
 
-        self._work._task.inputs.update_from_casting.run('')
+        self._work._task.inputs.update_from_casting()
         self._work.update()
 
 
@@ -469,7 +474,7 @@ class RescaleJobs(SingleRunningJobs):
 class RescaleJobsGroup(flow.Object):
 
     done = flow.BoolParam()
-    jobs = flow.Child(RescaleJobs)
+    jobs = flow.Child(RescaleJobs).ui(expanded=True)
     submit = flow.Child(SubmitRescaleJob)
 
 

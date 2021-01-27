@@ -49,7 +49,7 @@ HOW TO
 
     class MyGroup(flow.Object):
         run = flow.Child(RunMyJobAction)
-        my_jobs = flow.Child(MyJobs).ui(sort_by="Date", sort_order="desc")
+        my_jobs = flow.Child(MyJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 """
 

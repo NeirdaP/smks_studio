@@ -2,6 +2,7 @@
 Based on https://github.com/mottosso/maya-capture/blob/master/capture.py
 """
 
+
 def run(blast_info_path, scene, type, auto_framing):
     """
     Open the given scene and run a playblast with the parameters described in blast_info file

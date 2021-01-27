@@ -49,8 +49,19 @@ class PathEditor(QtWidgets.QWidget, Editor_Interface):
         dialog = QtWidgets.QFileDialog(self, "", self._path_line_edit.text())
         dialog.setOption(QtWidgets.QFileDialog.DontUseNativeDialog, True)
 
-        if self._mode == 'd':
-                dialog.setFileMode(QtWidgets.QFileDialog.Directory)
+        if 'd' in self._mode:
+            dialog.setFileMode(QtWidgets.QFileDialog.Directory)
+            if '+' in self._mode or self._multi:
+                dialog.setFileMode(QtWidgets.QFileDialog.DirectoryOnly)
+                dialog.setOption(QtWidgets.QFileDialog.DontUseNativeDialog, True)
+                file_view = dialog.findChild(QtWidgets.QListView, 'listView')
+
+                # to make it possible to select multiple directories:
+                if file_view:
+                    file_view.setSelectionMode(QtWidgets.QAbstractItemView.MultiSelection)
+                f_tree_view = dialog.findChild(QtWidgets.QTreeView)
+                if f_tree_view:
+                    f_tree_view.setSelectionMode(QtWidgets.QAbstractItemView.MultiSelection)
         else:
             if 'w' in self._mode:
                 dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptSave)

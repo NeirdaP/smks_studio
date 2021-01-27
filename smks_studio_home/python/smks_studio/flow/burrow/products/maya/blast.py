@@ -1,6 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+
 
 from kabaret import flow
 
@@ -15,7 +17,7 @@ class MayaBlastProduct(MayaProduct):
 
     ICON = 'sequence'
 
-    _shot = flow.Parent(5)
+    _shot = flow.Parent(4)
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
@@ -33,7 +35,13 @@ class MayaBlastProduct(MayaProduct):
 
     def update_products(self):
         self.folder.update_products_list()
-        self.get_shot().sequence.update_bab()
+        try:
+            self.get_shot().sequence.update_bab()
+        except AttributeError:
+            pass
+
+    def update_from_source(self, source):
+        return
 
     def _injection_provider(self, slot_name, default_type):
         from smks_studio.flow.common.file.versioning import Versionable
@@ -43,13 +51,31 @@ class MayaBlastProduct(MayaProduct):
             return ReviewableFolder
         return super(MayaBlastProduct, self)._injection_provider(slot_name, default_type)
 
-    def _blast(self, job, worker):
-        pass
+    def _blast(self, job, worker, camera, sounds, blast_path, scene_path, start, end, width, height):
+        from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
+        manager = playblast_manager.PlayBlastManager(None, None, None, None,
+                                                     camera, blast_path, scene_path)
+
+        display_types = ('NURBSSurfaces', 'PolyMeshes', 'HUD')
+        display_options = [('AmbiantOcclusionDisplayOption', True), ('MotionBlurDisplayOption', False),
+                                 ('DepthOfFieldDisplayOption', False), ('AntiAliasingDisplayOption', False)]
+        hud_options = {'blockSize': u'small', 'text_color': (0.6, 0.6, 0.6), 'text_background': None,
+                             'labelFontSize': u'large'}
+        return manager.blast(type=playblast_manager.SEQ, camera=camera, sounds=sounds, start=start, end=end,
+                      width=width, height=height, scale=1, bg_color=None, supa_distord_compatible=False,
+                      display_types=display_types, display_options=display_options, hud_options=hud_options)
 
     def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
+        import tempfile
+        import shutil
+        import glob
+        import maya.cmds as cmds
 
-        super(MayaBlastProduct, self).build(job, worker)
+        from smks_studio.utils.file import make_smart_path
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaGPUCacheActor, MayaLayoutActor
 
         source = self.main_source.get()
         product_file = self.file.path()
@@ -58,27 +84,109 @@ class MayaBlastProduct(MayaProduct):
 
         worker.set_progress(0, STEPS, 'Initializing Scene.')
         if source:
-            maya_assets_module.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+            maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         else:
-            maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+            maya_utils.open_new_scene(product_file, self.get_maya_settings(), worker.message)
+
+        blast_folder = self.folder
+        # Publish the scene with the auto versions
+        try:
+            anim_scene = source.get_work_file()
+        except AttributeError:
+            anim_scene = source
 
         worker.set_progress(2, STEPS, 'Processing Scene.')
-        self._blast(job, worker)
+
+        for input in self._task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput):
+                if not input.actor.get_actor_type() in (MayaGPUActor, MayaGPUCacheActor):
+                    continue
+                try:
+                    layout_actor = input.actor.get_actor(MayaLayoutActor.type_name())
+                except Exception as e:
+                    worker.message(str(e))
+                    continue
+
+                input_path = layout_actor.get_direct_read_path()
+                if not os.path.isfile(input_path):
+                    continue
+
+                ext = os.path.splitext(input_path)[1]
+                namespace = input.namespace.get()
+
+                input_path = make_smart_path(input_path.replace('\\', '/'))
+                if cmds.objExists(namespace + 'RN'):
+                    current_path = maya_utils.reference_path(namespace + 'RN')
+                    worker.message("Change input path from %s to %s" % (current_path, input_path))
+                    if 'GPU' in current_path:
+                        maya_utils.change_reference(namespace, input_path, messager=worker.message)
+
+        worker.message("Auto Lights")
+        cmds.ambientLight(intensity=0.5)
+        cmds.directionalLight(intensity=1.0, rotation=[-45, -45, -45])
+        # cmds.directionalLight(intensity=0.3, rotation=[45, 0, 45])
+        cmds.directionalLight(intensity=1.5, rotation=[0, 0, -45])
+        cmds.directionalLight(intensity=3, rotation=[0, -45, 0])
+
+        camera = ''
+        cameras = cmds.ls(self._shot.get_cameras(), cameras=True)
+        if cameras:
+            camera = cmds.listRelatives(cameras[0], parent=True)[0]
+        first, last = self._shot.montage.get_scene_range()
+        width, height = maya_utils.get_render_resolution()
+        sounds = maya_utils.get_all_audios(first, last)
+
+        local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(source.file_path()).split('.', 1)[0])
+        os.makedirs(local_path)
+        worker.message("Blast into %s" % local_path)
+        worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
+        blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first, last, width, height)
+        worker.message("Blast path: %s" % blast.path)
 
         worker.set_progress(3, STEPS, 'Publishing Scene.')
-        maya_assets_module.save_scene(product_file, worker.message)
-        if job.do_publish.get():
+        sounds_files = blast.sounds_files or []
+        if sounds_files:
+            sounds_files = [file for file in sounds_files if os.path.isfile(file)]
+
+        vs_system = self.root().project().versioning_system()
+        next_version = blast_folder.compute_new_version(default_prefix='B')
+
+        worker.message('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
+
+        blast_folder.add_to_versioning()
+        blast_folder.create_new_version(next_version, True)
+        dst = blast_folder.get_version_path(next_version, in_repo=True)
+        vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
+
+        src_path = blast.seq_path()
+        src_pattern = blast.seq_pattern()
+        meta_file = blast.meta_file
+        worker.message('Listing Blast files to copy:')
+        worker.message(src_path)
+        worker.message(src_pattern)
+        if meta_file:
+            worker.message(meta_file)
+            if sounds_files:
+                worker.message(sounds_files)
+
+        to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)] + sounds_files
+        for copy_file in to_copy:
+            worker.message('Copying %s -> %s' % (copy_file, dst))
+            shutil.copy(copy_file, dst)
+        if meta_file:
+            worker.message('Copying %s -> %s' % (meta_file, dst))
+            shutil.copy(meta_file, dst)
+
+        if job.do_publish.get() and blast_folder.can_publish()[0]:
             try:
                 message = job.publish_message.get()
             except AttributeError:
                 message = ""
             if not message:
                 message = "Initialize Product"
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
-
-    def generate(self, force=False, **kwargs):
-        pass
+            blast_folder.do_publish(message, also_validate=True)
+            blast_folder.touch()
+        self._task.add_comment("Auto Blast %s" % next_version, status="Supervisor review")
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

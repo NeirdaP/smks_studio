@@ -10,7 +10,7 @@ from smks_kabaret.flow import SmksAction
 
 # smks_studio.flow.organ imports
 from .shot_task import ShotTask, MayaShotTaskScene
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
@@ -130,7 +130,7 @@ class InitRumbaSceneJob(OrganLocalJob):
                     value = os.path.realpath(value)
                     if value in input:
                         input = input.replace(value, "$(%s)" % key)
-            result.append(list(casting_item.get_anim_casting_infos()) + [input])
+            result.append(list(casting_item.get_anim_casting_info()) + [input])
         return result
 
     def get_maya_settings(self):
@@ -273,7 +273,7 @@ class InitAnimJob(MayaLocalJob):
 
     def get_casting_asset_infos(self):
         casting = self._anim.get_casting()
-        return casting.get_anim_casting_infos()
+        return casting.get_anim_casting_info()
 
     def get_maya_settings(self):
         return self._anim.get_maya_settings_dict()
@@ -481,7 +481,7 @@ class ApplyCastingAction(SmksAction):
 
     def get_casting_asset_infos(self):
         casting = self._anim.get_casting()
-        return casting.get_anim_casting_infos()
+        return casting.get_anim_casting_info()
 
 
 def _do_update_range(first, last):
@@ -655,12 +655,21 @@ class ExportToAssetMod(flow.Action):
         os.remove(tmp_file)
 
 
+class CreateExtraAnimSetAction(SmksAction):
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
+        from .anim_bake import EXTRA_ANIM_SET_NAME
+        add_selection_to_set(EXTRA_ANIM_SET_NAME)
+
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     update_range = flow.Child(UpdateRangeClientAction)
     save_range = flow.Child(SaveRangeClientAction)
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
+    create_extra_anim_set = flow.Child(CreateExtraAnimSetAction)
     edit_casting = flow.Child(EditCastingAction)
     apply_casting = flow.Child(ApplyCastingAction)
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')

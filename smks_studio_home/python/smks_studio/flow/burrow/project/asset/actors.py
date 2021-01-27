@@ -87,6 +87,8 @@ class BlenderActor(BlenderProduct):
         if main_source:
             utils.append_blender_objects(main_source.get_direct_read_path(),
                                          collection_pattern="*%s*:MODEL*" % self._asset.name())
+        else:
+            raise RuntimeError("Cannot make Actor: there is no main source !")
 
         self.switch_material_quality()
         self.configure_actor()
@@ -255,7 +257,9 @@ class MayaLayoutActor(MayaActor):
         if world_ctrl:
             for ctrl in world_ctrl:
                 if not cmds.objExists(ctrl):
+                    world_ctrl.remove(ctrl)
                     continue
+                utils.unlock_transforms(ctrl)
                 try:
                     cmds.setAttr("%s.visibility" % ctrl, 1)
                 except:
@@ -266,6 +270,9 @@ class MayaLayoutActor(MayaActor):
             if parents:
                 parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
                 for mesh_parent in parents:
+                    if not cmds.objExists(mesh_parent):
+                        continue
+                    utils.unlock_transforms(mesh_parent)
                     try:
                         to_keep.add(cmds.parent(mesh_parent, parent))
                     except Exception:
@@ -275,10 +282,10 @@ class MayaLayoutActor(MayaActor):
             to_keep.update(world_ctrl)
         else:
             if parents:
-                ctrls = actorize(list(parents), add_anim_grp=False, add_root_grp=True,
-                                 add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
+                ctrls = actorize(list(parents), add_anim_grp=False, add_root_grp=True, add_vray_attr=False,
+                                 add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             else:
-                ctrls = actorize(meshes, add_anim_grp=False, add_root_grp=True,
+                ctrls = actorize(meshes, add_anim_grp=False, add_root_grp=True, add_vray_attr=False, add_bksn=False,
                                  add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             to_keep.update(get_shapes_to_export(ctrls, worker.message))
         to_keep.update(cmds.ls("*c_rigAdd", l=True))
@@ -341,14 +348,13 @@ class MayaGPUActor(MayaActor):
             utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
         alembic_nodes = utils.import_file(source_path)
-        dimension = None
-        if alembic_nodes:
-            for shape in cmds.ls(alembic_nodes, shapes=True, long=True):
-                parent_node = shape[0][1:].split('|')[0]
-                try:
-                    dimension = get_node_dimensions(parent_node)
-                except Exception:
-                    pass
+        dimension = [1, 1, 1]
+        for shape in cmds.ls(alembic_nodes, shapes=True, long=True):
+            parent_node = shape[0][1:].split('|')[0] or shape[0]
+            try:
+                dimension = get_node_dimensions(parent_node)
+            except Exception as e:
+                worker.message("Cannot process dimension of %s: %r" % (parent_node, e))
 
         node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
         cmds.setAttr("%s.overrideEnabled" % node, True)
@@ -376,7 +382,7 @@ class MayaGPUActor(MayaActor):
             cmds.parent(node, parent)
         else:
             actorize([node], size=max(dimension[0], dimension[2]), add_anim_grp=False, add_root_grp=True,
-                     add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
+                     add_vray_attr=False, add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             cmds.delete(alembic_nodes)
 
         utils.save_scene(str(export_path), worker.message)
@@ -625,30 +631,11 @@ class AddActorsAction(SmksAction):
         super(AddActorsAction, self).__init__(parent, name)
         self._thread = None
 
-    def process(self, actors):
-        import time
-        for actor in actors:
-            time.sleep(1)
-            if not self._thread:
-                break
-            try:
-                actor.generate(do_publish=True, do_validate=True).wait()
-            except Exception as e:
-                print(e)
-
     def run(self, button):
-        import threading
         if button is self.CANCEL:
             return
-        actors = []
-        for type in self.actors.get_actors_type():
-            actor = self._task.outputs.get_product_of_type(type)
-            if not actor:
-                actor = self._task.outputs.add("", type)
-            actors.append(actor)
-        self._thread = threading.Thread(target=self.process, args=[actors])
-        self._thread.start()
-        self._task.outputs.touch()
+        self._task.add_actors(self.actors.get_actors_type(), build=True)
+
 
 
 class ExistingActorsChoices(flow.values.MultiChoiceValue):
@@ -736,8 +723,12 @@ class ActorizationTask(AssetProductTask):
     works = copy_child(AssetProductTask.works).ui(expanded=False, hidden=True)
     outputs = copy_child(AssetProductTask.outputs, ActorOutputs).ui(expanded=True)
 
-    add_actors = flow.Child(AddActorsAction)
-    build_actors = flow.Child(BuildActorsAction)
+    add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
+    build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
+
+    def __init__(self, parent, name):
+        super(ActorizationTask, self).__init__(parent, name)
+        self._thread = None
 
     def available_work_types(self):
         return []
@@ -748,3 +739,41 @@ class ActorizationTask(AssetProductTask):
     def available_product_types(self):
         return [BlenderActorRenderUHI, BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
                 BlenderActorRenderProxy, MayaAnimActor, MayaAssemblyActor, MayaGPUCacheActor, MayaGPUActor]
+
+    def process_actors(self, actors, build=True):
+        import time
+        for actor in actors:
+            time.sleep(1)
+            if not self._thread:
+                break
+            path = actor.get_direct_read_path()
+            if build or not os.path.exists(path):
+                try:
+                    actor.generate(do_publish=True, do_validate=True).wait()
+                except Exception as e:
+                    print(e)
+
+    def add_actors(self, actors_type, build=False):
+        import threading
+
+        actors = []
+        for type in actors_type:
+            actor = self.outputs.get_product_of_type(type)
+            if not actor:
+                actor = self.outputs.add("", type)
+            actor.pre_make_product()
+            actors.append(actor)
+        self._thread = threading.Thread(target=self.process_actors, args=[actors, build])
+        self._thread.start()
+        self.outputs.touch()
+
+    def build_actors(self, actors_names):
+        import threading
+
+        actors = []
+        for name in actors_names:
+            actor = self.outputs.get_mapped(name)
+            actors.append(actor)
+        self._thread = threading.Thread(target=self.process_actors, args=[actors, True])
+        self._thread.start()
+        self.outputs.touch()

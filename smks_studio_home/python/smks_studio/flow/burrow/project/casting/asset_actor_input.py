@@ -23,10 +23,19 @@ class ActorProductChoice(flow.values.ChoiceValue):
 
     def compute_choices(self):
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+        from smks_studio.flow.common.task.tasks import TasksGroupTask
+
         from ..asset import SetTask
         from ..asset.actors import ActorizationTask
+
         asset = self._input.asset.get()
-        task = asset.get_task_of_type(ActorizationTask)
+        if not asset:
+            return []
+        if isinstance(asset, TasksGroupTask):
+            task = asset.get_task_of_type(ActorizationTask)
+        else:
+            task = asset
+
         available = set(output.type_name() for output in task.outputs.mapped_items())
         choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
         choices = [type for type in choices if type[0] in available]
@@ -40,19 +49,23 @@ class ActorProductChoice(flow.values.ChoiceValue):
                     default_choice = task.get_product_of_type(SceneDescriptionJson)
                     if default_choice:
                         default_choice = default_choice.type_name()
-                self.set_default_value(default_choice)
-                self.set(default_choice)
+                if self._default_value != default_choice:
+                    self.set_default_value(default_choice)
+                    self.set(default_choice)
         return self._choices
 
     def choices(self):
         self.compute_choices()
         return list(self._choices.keys())
 
-    def get_actor(self):
+    def get_actor(self, actor_type=None):
         from ..asset.actors import ActorizationTask
-        value = self.get()
-        if not value or value not in self._choices:
-            return None
+        if actor_type and actor_type in self._choices:
+            value = actor_type
+        else:
+            value = self.get()
+            if not value or value not in self._choices:
+                return None
         asset = self._input.asset.get()
         task = asset.get_task_of_type(ActorizationTask)
         return task.get_product_of_type(self._choices[value])

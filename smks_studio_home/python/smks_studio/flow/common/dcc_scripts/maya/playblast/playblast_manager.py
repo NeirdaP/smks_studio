@@ -113,7 +113,7 @@ class _DisplayOption(object):
                 if int(maya.cmds.getAttr(_camera + '.rnd')):
                     camera = _camera
         else:
-            model_panel = maya.cmds.getPanel(wf=True)
+            model_panel = maya.cmds.getPanel(wf=True) or []
             if maya.cmds.getPanel(wf=True) not in maya.cmds.getPanel(type='modelPanel'):
                 raise PlayblastError("Please select a viewer !")
             camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
@@ -261,7 +261,7 @@ class BlastInfos(object):
         'height',
         'scale',
         'bg_color',
-        'sound',
+        'sounds',
         'camera',
         'supa_distord_compatible',
         'display_types',
@@ -270,7 +270,7 @@ class BlastInfos(object):
         'timestamp',
         'published_version',
         'meta_file',
-        'sound_file',
+        'sounds_files',
         'use_sequencer'
     )
 
@@ -304,7 +304,7 @@ class BlastInfos(object):
         return blasts
     
     @classmethod
-    def create(cls, blast_path, scene_path, type, camera, sound,
+    def create(cls, blast_path, scene_path, type, camera, sounds,
                start, end, width, height, scale, bg_color,
                supa_distord_compatible, display_types, display_options, hud_options, use_sequencer=False):
         path = blast_path
@@ -327,7 +327,7 @@ class BlastInfos(object):
         blast.type = type
         blast.published_version = None
         blast.camera = camera
-        blast.sound = sound
+        blast.sounds = sounds
         blast.start = start
         blast.end = end
         blast.width = width
@@ -357,8 +357,9 @@ class BlastInfos(object):
 
         self.start = self.end = self.width = self.height = self.scale = self.timestamp = 0
         self.bg_color = (160, 160, 160)
-        self.display_types = self.camera = self.sound = ''
-        self.sound_file = self.meta_file = None
+        self.display_types = self.camera = ''
+        self.sounds = []
+        self.sounds_files = self.meta_file = None
         self.display_options = []
         self.hud_options = {}
         self.published_version = None
@@ -381,12 +382,12 @@ class BlastInfos(object):
         self.timestamp = 0
         self.published_version = None
         self.camera = ''
-        self.sound = ''
+        self.sounds = []
         self.seq_disk_range = (-1, -1)
         self.has_mov = False
         self.has_seq = False
         self.scene_path = ''
-        self.sound_file = None
+        self.sounds_files = None
         self.meta_file = None
 
     def info_name(self):
@@ -487,8 +488,8 @@ class PlayBlastManager(object):
     the blast sound if one is used and its montage info (start, end, ...)
     """
     
-    def __init__(self, montage_range_value, play_seq_action, play_movie_action,
-                 publish_blast_action, default_camera, local_path, scene_path):
+    def __init__(self, montage_range_value, play_seq_action, play_movie_action, publish_blast_action,
+                 default_camera, local_path, scene_path):
         """
         :param montage_range_value: value which give the blast range or None,
                if set, the value must have a 'get' function which returns a float tuple
@@ -509,6 +510,7 @@ class PlayBlastManager(object):
         self.default_camera = default_camera
         self.local_path = local_path
         self.scene_path = os.path.abspath(scene_path)
+        print(self.default_camera)
     
     def _get_maya(self):
         try:
@@ -585,7 +587,7 @@ class PlayBlastManager(object):
         self._assert_current_scene()
         return BlastInfos.get_history(self.local_path)
 
-    def check_context(self, type, camera, sound, start, end, width, height,
+    def check_context(self, type, camera, sounds, start, end, width, height,
                       scale, bg_color, supa_distord_compatible,
                       display_types, display_options, hud_options, use_sequencer=False):
         maya = self._get_maya()
@@ -618,15 +620,15 @@ class PlayBlastManager(object):
 
         return True, ""
 
-    def blast(self, type, camera, sound, start, end, width, height, scale, bg_color, supa_distord_compatible,
+    def blast(self, type, camera, sounds, start, end, width, height, scale, bg_color, supa_distord_compatible,
               display_types, display_options, hud_options, use_sequencer=False):
         """
         Make a new blast into the defined local path.
         :param type: Blast type, can be playblast_manager.MOV or playblast_manager.SEQ. the first one make a video blast and
         the second one make a image sequence
         :param camera: The name of the camera from which we make the blast
-        :param sound: The maya sound object which contains the sound file. Can be None, otherwise the sound will be
-        integrated to the video if the type is MOV or specified in the meta file in the other case.
+        :param sounds: list of maya sounds objects which contains the sounds files. Can be None,
+        otherwise the sounds will be integrated to the video if the type is MOV or specified in the meta file in the other case.
         :param start: first frame number
         :param end: last frame number
         :param width: output resolution
@@ -643,7 +645,7 @@ class PlayBlastManager(object):
         :return: the created blast info (see BlastInfo)
         """
         scene_name = self._assert_current_scene()
-        blast = BlastInfos.create(self.local_path, scene_name, type, camera, sound,
+        blast = BlastInfos.create(self.local_path, scene_name, type, camera, sounds,
                                   start, end, width, height, scale, bg_color,
                                   supa_distord_compatible, display_types,
                                   display_options, hud_options, use_sequencer)
@@ -657,11 +659,11 @@ class PlayBlastManager(object):
     def _get_visible_model_panel(self):
         maya = self._get_maya()
 
-        model_panels = maya.cmds.getPanel(type='modelPanel')
+        model_panels = maya.cmds.getPanel(type='modelPanel') or []
         if maya.cmds.getPanel(wf=True) in model_panels:
             return maya.cmds.getPanel(wf=True)
 
-        visible_panel = maya.cmds.getPanel(visiblePanels=True)
+        visible_panel = maya.cmds.getPanel(visiblePanels=True) or []
         for panel in model_panels:
             if panel in visible_panel:
                 maya.cmds.setFocus(panel)
@@ -707,9 +709,8 @@ class PlayBlastManager(object):
             for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
                 maya.cmds.optionVar(intValue=('playblastShow%s'%type, type in display_types))
 
-            if not maya.cmds.about(batch=True):
-                for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
-                    maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
+            for type, menu_name in _DISPLAY_TYPE_TO_MENU_NAME.items():
+                maya.mel.eval('updatePlayblastMenus("playblastShow%s", "show%s");' % (type,menu_name))
         except RuntimeError as err:
             logging.getLogger('kabaret.organ.playblast').warning("RuntimeError cannot update display: %r" % err)
 
@@ -738,40 +739,39 @@ class PlayBlastManager(object):
         maya = self._get_maya()
         restore_data = {}
 
-        if not maya.cmds.about(batch=True):
-            model_panel = self._get_visible_model_panel()
-            if model_panel:
-                display_flags = (
-                    ('activeOnly', 0),
-                    ('wireframeOnShaded', 0),
-                    ('headsUpDisplay', 1),
-                    ('selectionHiliteDisplay', 0),
-                    ('nurbsCurves', 0),
-                    ('polymeshes', 1),
-                    ('lights', 0),
-                    ('cameras', 0),
-                    ('grid', 0),
-                    ('hulls', 0),
-                    ('joints', 0),
-                    ('ikHandles', 0),
-                    ('deformers', 0),
-                    ('fluids', 0),
-                    ('follicles', 0),
-                    ('dynamicConstraints', 0),
-                    ('locators', 0),
-                    ('manipulators', 0),
-                    ('dimensions', 0),
-                    ('handles', 0),
-                    ('pivots', 0),
-                )
-                changed_flags = []
-                for flag, value in display_flags:
-                    current_value = maya.cmds.modelEditor(model_panel, q=True, **{flag: True})
-                    if current_value != value:
-                        changed_flags.append((flag, current_value))
-                        maya.cmds.modelEditor(model_panel, e=True, **{flag: value})
-                restore_data['model_panel'] = model_panel
-                restore_data['changed_flags'] = changed_flags
+        model_panel = self._get_visible_model_panel()
+        if model_panel:
+            display_flags = (
+                ('activeOnly', 0),
+                ('wireframeOnShaded', 0),
+                ('headsUpDisplay', 1),
+                ('selectionHiliteDisplay', 0),
+                ('nurbsCurves', 0),
+                ('polymeshes', 1),
+                ('lights', 0),
+                ('cameras', 0),
+                ('grid', 0),
+                ('hulls', 0),
+                ('joints', 0),
+                ('ikHandles', 0),
+                ('deformers', 0),
+                ('fluids', 0),
+                ('follicles', 0),
+                ('dynamicConstraints', 0),
+                ('locators', 0),
+                ('manipulators', 0),
+                ('dimensions', 0),
+                ('handles', 0),
+                ('pivots', 0),
+            )
+            changed_flags = []
+            for flag, value in display_flags:
+                current_value = maya.cmds.modelEditor(model_panel, q=True, **{flag: True})
+                if current_value != value:
+                    changed_flags.append((flag, current_value))
+                    maya.cmds.modelEditor(model_panel, e=True, **{flag: value})
+            restore_data['model_panel'] = model_panel
+            restore_data['changed_flags'] = changed_flags
         return restore_data
 
     def _apply_playblast_display_options(self, display_options):
@@ -947,6 +947,10 @@ class PlayBlastManager(object):
             except RuntimeError:
                 pass  # I don't know why but Maya say 'headsUpDisplayLabels' is an unknown display color name
 
+        if hud_options.get('safe_zone') and camera:
+            restore_data['safe_zone'] = maya.cmds.getAttr("%s.displaySafeAction" % camera)
+            maya.cmds.setAttr("%s.displaySafeAction" % camera, True)
+
         self.display_lower_left_hud(display_class, hud_options)
         self.display_lower_right_hud(display_class, hud_options, start, end)
         self.display_upper_right_hud(display_class, hud_options, camera)
@@ -990,7 +994,11 @@ class PlayBlastManager(object):
             verticalFilmOffset = restore_data.get('cam.verticalFilmOffset')
             if verticalFilmOffset is not None:
                 maya.cmds.camera(cam, e=True, verticalFilmOffset=verticalFilmOffset)
-        
+
+        safe_zone = restore_data.get('safe_zone')
+        if safe_zone:
+            maya.cmds.setAttr("%s.displaySafeAction" % cam, safe_zone)
+
     def _restore_display_overrides(self, restore_data):
         model_panel = restore_data.get('model_panel')
         if not model_panel:
@@ -1098,33 +1106,41 @@ class PlayBlastManager(object):
             os.makedirs(directory)
         except OSError:
             pass
-        if not blast.use_sequencer and blast.sound:
-            sound_file = maya.cmds.sound(blast.sound, q=True, file=True)
-            filename = os.path.basename(sound_file)
-            if not os.path.exists(sound_file):
-                maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !" % sound_file, button=['Ok'],
-                                        defaultButton='Ok', dismissString='Ok')
-            else:
-                dest_sound_file = os.path.join(directory, filename)
+        if blast.sounds:
+            meta_data["sounds"] = []
+            blast.sounds_files = []
+            for sound in blast.sounds:
+                try:
+                    sound_file = maya.cmds.sound(sound, q=True, file=True)
+                except Exception as e:
+                    print("Cannot load sound %s: %s" % (sound, e))
+                    continue
+                filename = os.path.basename(sound_file)
+                if not os.path.exists(sound_file):
+                    maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !" % sound_file, button=['Ok'],
+                                            defaultButton='Ok', dismissString='Ok')
+                else:
+                    dest_sound_file = os.path.join(directory, filename)
+                    print(dest_sound_file)
 
-                shutil.copyfile(sound_file, dest_sound_file)
-                source_start = maya.cmds.sound(blast.sound, q=True, sourceStart=True)
-                source_end = maya.cmds.sound(blast.sound, q=True, sourceEnd=True)
-                offset = maya.cmds.sound(blast.sound, q=True, offset=True) - blast.start - source_start
-                meta_data["sound"] = {
-                    "filename": filename,
-                    "offset": offset,
-                    "source_start": source_start,
-                    "source_end": source_end
-                }
-                blast.sound_file = dest_sound_file
+                    shutil.copyfile(sound_file, dest_sound_file)
+                    source_start = maya.cmds.sound(sound, q=True, sourceStart=True)
+                    source_end = maya.cmds.sound(sound, q=True, sourceEnd=True)
+                    offset = maya.cmds.sound(sound, q=True, offset=True) - blast.start - source_start
+                    meta_data["sounds"].append({
+                        "filename": filename,
+                        "offset": offset,
+                        "source_start": source_start,
+                        "source_end": source_end
+                    })
+                    blast.sounds_files.append(dest_sound_file)
         with open(meta_file, 'w') as fp:
             dump(meta_data, fp)
         blast.meta_file = meta_file
         blast.write_info(True)
         return meta_file
 
-    def _do_one_blast(self, path, type, camera, sound, start, end, display_types, bg_color,
+    def _do_one_blast(self, path, type, camera, sounds, start, end, display_types, bg_color,
                       supa_distord_compatible, display_options, hud_options, width, height, scale):
         maya = self._get_maya()
 
@@ -1153,7 +1169,7 @@ class PlayBlastManager(object):
                 sequenceTime=0,
                 clearCache=1,
                 viewer=0,
-                sound=sound,
+                sound=sounds[0] if sounds else None,
                 showOrnaments=1,
                 offScreen=True,
                 fp=4,
@@ -1169,16 +1185,24 @@ class PlayBlastManager(object):
         type must be one of .cmds.MOV / .cmds.SEQ
         :param (BlastInfos) blast:
         '''
+        from ..utils import get_all_audios
         maya = self._get_maya()
         cmds = maya.cmds
         path = blast.get_file_path().split('.', 1)[0]  # maya will add the extension
 
         if blast.use_sequencer:
             blasts = []
+            blast.sounds = get_all_audios(blast.start, blast.sounds)
+
             for shot in maya.cmds.sequenceManager(listShots=True):
+                start = cmds.shot(shot, q=True, sequenceStartTime=True)
+                end = cmds.shot(shot, q=True, sequenceEndTime=True)
+                if start >= blast.end or end < blast.start:
+                    continue
+
                 blasts.append((
-                    path, type, maya.cmds.shot(shot, q=True, currentCamera=True), None,
-                    cmds.shot(shot, q=True, sequenceStartTime=True),
+                    path, type, maya.cmds.shot(shot, q=True, currentCamera=True),
+                    None, cmds.shot(shot, q=True, sequenceStartTime=True),
                     cmds.shot(shot, q=True, sequenceEndTime=True),
                     blast.display_types, blast.bg_color,
                     blast.supa_distord_compatible, blast.display_options, blast.hud_options,
@@ -1187,7 +1211,7 @@ class PlayBlastManager(object):
                 ))
         else:
             blasts = [(
-                path, type, blast.camera, blast.sound, blast.start, blast.end, blast.display_types,
+                path, type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
                 blast.bg_color, blast.supa_distord_compatible, blast.display_options,
                 blast.hud_options, blast.width, blast.height, blast.scale
             )]
@@ -1196,10 +1220,13 @@ class PlayBlastManager(object):
             self._do_one_blast(*blast)
 
     def get_montage_range(self):
-        self.montage_range_value.touch()
-        ret = self.montage_range_value.get()
-        (first, last) = ret
-        return int(first), int(last)
+        from ..utils import get_range
+        if self.montage_range_value:
+            self.montage_range_value.touch()
+            ret = self.montage_range_value.get()
+            (first, last) = ret
+            return int(first), int(last)
+        return get_range()
 
     def get_render_size(self):
         maya = self._get_maya()
@@ -1292,7 +1319,7 @@ class PlayBlastManager(object):
             'blast_path': blast.seq_path(),
             'blast_pattern': blast.seq_pattern(),
             'meta_file': blast.meta_file,
-            'sound_file': blast.sound_file,
+            'sounds_files': blast.sounds_files,
         }
 
         blast.published_version = '(publish in progress)'

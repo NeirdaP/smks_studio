@@ -39,9 +39,9 @@ class MayaSceneDescription(SceneDescriptionJson):
         translation, rotation, scale = utils.get_world_transformations(object)
 
         return {
-            'translation': [translation[0], translation[2], translation[1]],
-            'rotation': [rotation[0], rotation[2], rotation[1]],
-            'scale': [scale[0], scale[2], scale[1]],
+            'translation': [translation[0], translation[1], translation[2]],
+            'rotation': [rotation[0], rotation[1], rotation[2]],
+            'scale': [scale[0], scale[1], scale[2]],
             'maya_path': utils.reference_path(reference_id)
         }
 

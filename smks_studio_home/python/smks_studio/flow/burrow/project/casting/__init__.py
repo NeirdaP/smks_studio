@@ -38,7 +38,7 @@ class DuplicateCastingItemAction(SmksAction):
             return self.get_result(close=False)
 
         casting = self._casting_item._casting
-        casting.add_assets(self._casting_item.asset.get(), count)
+        casting.add_assets_duplicates(self._casting_item.asset.get(), count)
         casting.touch()
 
 
@@ -94,19 +94,7 @@ class ImportSubCastingAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        casted = self._casting_item.casted.get()
-        sub_casting = casted.casting.mapped_items()
-
-        if button is self.OK_MISSING:
-            existing = set(self._casting.mapped_names())
-        else:
-            existing = set()
-
-        for sub_item in sub_casting:
-            if sub_item.name() in existing:
-                continue
-            self._casting.add_asset(sub_item.casted.get(), sub_item.cast_id.get())
-        self._casting.touch()
+        self._casting_item.import_sub_casting(button is self.OK_MISSING)
 
 
 class CastingItem(SmksObject):
@@ -124,7 +112,7 @@ class CastingItem(SmksObject):
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
     remove_this_asset = flow.Child(RemoveCastingItemAction).ui(hidden=True)
 
-    import_sub_casting = flow.Child(ImportSubCastingAction)
+    import_sub_casting_action = flow.Child(ImportSubCastingAction).ui(label="Import Sub Casting")
 
     _is_static_override = flow.Param(None)
     _use_shading_scene_override = flow.Param(None)
@@ -136,8 +124,41 @@ class CastingItem(SmksObject):
         if self.casted.get() and not self.reference_id.get():
             self.reference_id.set("%s_id%s" % (self.casted.get().name(), self.cast_id.get()))
 
+    def get_casting_info(self):
+        ref_namespace = self.namespace.get()
+        ref_index = self.cast_id.get()
+
+        asset = self.casted.get()
+        return (
+            'Bank',
+            asset.__class__.__name__,
+            asset.name(),
+            ref_index,
+            ref_namespace,
+            asset.path(),
+        )
+
     def get_namespace(self, suffix=''):
         return self.namespace.get() + suffix
+
+    def import_sub_casting(self, only_missing=True):
+        casted = self.casted.get()
+        sub_casting = casted.casting.mapped_items()
+
+        if only_missing:
+            existing = set(self._casting.mapped_names())
+        else:
+            existing = set()
+
+        to_cast = []
+        for sub_item in sub_casting:
+            if not sub_item.casted.get() or sub_item.name() in existing:
+                continue
+            to_cast.append((sub_item.casted.get(), sub_item.cast_id.get()))
+
+        if to_cast:
+            self._casting.add_assets(to_cast)
+        self._casting.touch()
 
 
 class AddSetAndContentToCasting(flow.ConnectAction):
@@ -355,12 +376,30 @@ class Casting(SmksMap):
         super(Casting, self).__init__(*args, **kwargs)
         self._extended_infos = False
 
+    def get_casting_info(self):
+        '''
+        Returns a list of:
+            (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
+        per casted asset.
+        '''
+        ret = []
+        for item in self.mapped_items():
+            ret.append(item.get_casting_info())
+        return ret
+
+    def notify_modification(self):
+        try:
+            self._group.casting_modified()
+        except AttributeError:
+            pass
+
     def do_toggle_more_infos(self):
         self._extended_infos = not self._extended_infos
 
     def remove_assets(self, names):
         for name in names:
             self.remove(name)
+        self.notify_modification()
         self.touch()
 
     def columns(self):
@@ -425,6 +464,7 @@ class Casting(SmksMap):
         casting_items = []
         for i in range(count):
             casting_items.append(self.add(asset_name, cast_id + i))
+        self.notify_modification()
         return casting_items
 
     def accepts_asset(self, asset):
@@ -435,13 +475,27 @@ class Casting(SmksMap):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
         casting_item = self.add(asset.name(), cast_id)
         casting_item.asset.set(asset)
+        self.notify_modification()
+        return casting_item
 
-    def add_assets(self, asset, count):
+    def add_assets(self, assets):
+        """
+        :param assets: list of tuples (asset, cast_id)
+        """
+        for asset, cast_id in assets:
+            if not self.accepts_asset(asset):
+                raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
+            casting_item = self.add(asset.name(), cast_id)
+            casting_item.asset.set(asset)
+        self.notify_modification()
+
+    def add_assets_duplicates(self, asset, count):
         if not self.accepts_asset(asset):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
         casting_items = self.multi_add(asset.name(), count)
         for item in casting_items:
             item.asset.set(asset)
+        self.notify_modification()
 
     def remove_asset(self, asset):
         next_id = self.get_next_id(asset.name())
@@ -450,6 +504,7 @@ class Casting(SmksMap):
         casting_item = self.get_mapped(namespace)
         casting_item.asset.set(None)
         self.remove(namespace)
+        self.notify_modification()
 
     def add_casting(self, casting):
         errors = []
@@ -460,12 +515,14 @@ class Casting(SmksMap):
                 errors.append("%s: %s" % (casted.cast_id.get(), e))
         if errors:
             raise RuntimeError('\n'.join(errors))
+        self.notify_modification()
 
     def clear(self):
         for namespace in self.mapped_names():
             casting_item = self.get_mapped(namespace)
             casting_item.asset.set(None)
             self.remove(namespace)
+        self.notify_modification()
 
     def make_namespace(self, asset_name, cast_id):
         return '%s_id%s' % (asset_name, cast_id)

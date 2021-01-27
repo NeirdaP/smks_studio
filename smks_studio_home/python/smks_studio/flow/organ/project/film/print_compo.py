@@ -13,7 +13,7 @@ from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllCh
 
 from .shot_task import ShotTask
 from .render import RenderFolders, RenderFolder, RenderChoice, LayerChoice
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.photoshop import PhotoshopDocument
 

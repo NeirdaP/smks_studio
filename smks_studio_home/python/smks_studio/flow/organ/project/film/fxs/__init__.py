@@ -153,7 +153,7 @@ assets_module.maya: a module with maya pipeline tools.
 worker.message: should be used in pipeline tools as the 'messager' argument.
 worker.set_progress(current_step_number, nb_total_steps, step_message): to show progress in other clients.
 worker.action.get_script_oid(): return the kabaret objectslib id of the executed script.
-worker.action.get_anim_casting_infos(usable_only=True): return detailed informations about the anim casting of this shot.
+worker.action.get_anim_casting_info(usable_only=True): return detailed informations about the anim casting of this shot.
 client: the kabaret studio client. All commands are in client.cmds.<ActorName>
 '''
                        )
@@ -190,8 +190,8 @@ class MayaPyJob(MayaLocalJob):
     def get_script_oid(self):
         return self._script.oid()
 
-    def get_anim_casting_infos(self, usable_only=True):
-        return self._script._shot.casting.get_anim_casting_infos(usable_only)
+    def get_anim_casting_info(self, usable_only=True):
+        return self._script._shot.casting.get_anim_casting_info(usable_only)
 
     def get_project_tools_path(self):
         project = self.root().project()
@@ -233,7 +233,7 @@ class MayaPyScript(FxFile):
     ICON = 'mayapy'
 
     execute = flow.Child(SubmitMayaPyAction)
-    jobs = flow.Child(MayaPyJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(MayaPyJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
     def path_extension(self):
         return 'py'

@@ -12,7 +12,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
     AddToStaticBKSNAction, RemoveFromStaticBKSNAction, AddVRAYSelectionSet
 )
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll

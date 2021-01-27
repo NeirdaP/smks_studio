@@ -51,7 +51,8 @@ def render_blast(
     try:
         worker.set_progress(2, NB_STEPS, 'Render Blast')
         manager = playblast_manager.PlayBlastManager(None, None, None, None, None, None, camera_name, blast_path, anim_scene)
-        blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, sound=sound_name, start=first, end=last, width=width, height=height,
+        blast = manager.blast(type=playblast_manager.SEQ, camera=camera_name, sound=sound_name, start=first, end=last,
+                              width=width, height=height,
                               scale=scale, bg_color=bg_color, supa_distord_compatible=False,
                               display_types=display_types, display_options=display_options, hud_options=[])
         blast_path = blast.seq_path()
@@ -602,6 +603,9 @@ class PublishBlastAction(flow.Action):
             version: the name of the version added to the new blast (and anim scene)
             published_path: the path of the published folder
         '''
+        import glob
+        import shutil
+
         log = logging.getLogger('kabaret.organ.blast')
         handler = logging.FileHandler(os.path.join(os.path.dirname(self._blast.get_scene().filename.get()), 'blast_log.txt'))
         stream_formatter = logging.Formatter("%(asctime)s: %(name)s - %(levelname)s: %(message)s",
@@ -616,9 +620,9 @@ class PublishBlastAction(flow.Action):
         meta_file = blast_info.get('meta_file')
         if meta_file and not os.path.isfile(meta_file):
             meta_file = None
-        sound_file = blast_info.get('sound_file')
-        if sound_file and not os.path.isfile(sound_file):
-            sound_file = None
+        sounds_files = blast_info.get('sounds_files') or []
+        if sounds_files:
+            sounds_files = [file for file in sounds_files if os.path.isfile(file)]
 
         blast_folder = self._blast.folder
 
@@ -638,7 +642,8 @@ class PublishBlastAction(flow.Action):
                 raise Exception('ERROR WHILE PUBLISHING ANIM SCENE WITH BLAST: %r' % e)
         log.debug('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
 
-        blast_folder.create_new_version(next_version, True, message=publish_message)
+        blast_folder.add_to_versioning()
+        blast_folder.create_new_version(next_version, True)
         vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
 
         log.debug('Listing Blast files to copy:')
@@ -646,21 +651,21 @@ class PublishBlastAction(flow.Action):
         log.debug(src_pattern)
         if meta_file:
             log.debug(meta_file)
-            if sound_file:
-                log.debug(sound_file)
+            if sounds_files:
+                log.debug(sounds_files)
 
         dst = blast_folder.get_version_path(next_version, in_repo=True)
-        import glob, shutil
-        to_copy = glob.glob1(src_path, src_pattern)
-        for name in to_copy:
-            log.info('Copying %s -> %s' % ('%s/%s' % (src_path, name), dst))
-            shutil.copy('%s/%s' % (src_path, name), dst)
+
+        to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)] + sounds_files
+        for copy_file in to_copy:
+            log.info('Copying %s -> %s' % (copy_file, dst))
+            shutil.copy(copy_file, dst)
         if meta_file:
             log.info('Copying %s -> %s' % (meta_file, dst))
             shutil.copy(meta_file, dst)
-            if sound_file:
-                log.info('Copying %s -> %s' % (sound_file, dst))
-                shutil.copy(sound_file, dst)
+
+        if blast_folder.can_publish()[0]:
+            blast_folder.do_publish(publish_message, also_validate=True)
 
         return {
             'version': next_version,

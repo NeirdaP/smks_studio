@@ -2,7 +2,6 @@
 CFX (Cloth FX) Module
 """
 import os
-import logging
 
 import kabaret.flow as flow
 
@@ -10,7 +9,7 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksAction
 from .asset_task import AssetTask, MayaTaskScene
-from ...event_log import EventLog
+from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
@@ -211,7 +210,7 @@ class OpenSceneAction(ActionMirror):
 
 class CFXMayaScene(MayaTaskScene):
     initialize = flow.Child(InitializeCFXAction)
-    init_with_mod_jobs = flow.Child(InitCFXSetupWithModJobs).ui(hidden=True)
+    init_with_mod_jobs = flow.Child(InitCFXSetupWithModJobs).ui(hidden=True, expanded=True)
 
 
 class InitializeShortcut(ActionMirror):

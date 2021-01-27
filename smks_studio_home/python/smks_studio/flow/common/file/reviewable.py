@@ -194,7 +194,8 @@ class ReviewableFolder(Folder):
 
     @classmethod
     def list_folder(cls, folder):
-        items = sorted(os.listdir(folder))
+        from smks_studio.utils.file import is_image
+        items = sorted([file for file in os.listdir(folder) if is_image(file)])
         if len(items) > 25:
             items = items[:10] + items[-10:]
         sub_files = (os.path.join(folder, sub_file) for sub_file in items if not sub_file.startswith('.'))
@@ -285,11 +286,11 @@ class ReviewableFolder(Folder):
                 result[paths_corresponding[product[0]]] = product[1]
         return result
 
-    def default_product(self, direct_path=False):
+    def default_product(self, direct_path=False, force_update=False):
         """
         :return: [layer_name, first_frame_path, start, end, oid]
         """
-        if not self._products_info.get():
+        if not self._products_info.get() or force_update:
             self.update_products_list()
 
         products = self._products_info.get()

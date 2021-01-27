@@ -176,7 +176,7 @@ class ApplyCastingAction(SmksAction):
             if not item.get_usable():
                 continue
             bank_name, asset_type, asset_name, \
-            ref_index, ref_namespace, for_anim = item.get_anim_casting_infos()
+            ref_index, ref_namespace, for_anim = item.get_anim_casting_info()
             for_cfx_corresponding = assets_module.ls(FOR_CFX_NAMESPACE + ':*%s*' % asset_name)
 
             if not for_cfx_corresponding and not job:

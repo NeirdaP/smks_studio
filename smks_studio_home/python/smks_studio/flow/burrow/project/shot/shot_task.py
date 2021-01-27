@@ -53,7 +53,7 @@ class UpdateInputsFromCastingAction(SmksAction):
         return self._task.enabled_casting_actor_types() and self._shot.casting.mapped_names()
 
     def run(self, button):
-        self._task.update_from_casting()
+        self._inputs.update_from_casting()
 
 
 class ShotInputs(Inputs):
@@ -92,12 +92,14 @@ class ShotInputs(Inputs):
         return max_index + 1
 
     def add_input_from_asset(self, asset, cast_id=None):
-        for input in self.mapped_items():
-            if isinstance(input, AssetActorInput):
-                if cast_id:
-                    if cast_id != input.cast_id.get():
-                        continue
-                if input.asset.get() == asset:
+        cast_id = str(cast_id) if cast_id else ''
+        for existing_name in self.mapped_names():
+            if cast_id and cast_id in existing_name:
+                if cast_id != self.get_mapped(existing_name).cast_id.get():
+                    continue
+            if asset.name() in existing_name:
+                input = self.get_mapped(existing_name)
+                if isinstance(input, AssetActorInput) and input.asset.get() == asset:
                     return input
         input_name = asset.name()
         if cast_id:
@@ -144,3 +146,6 @@ class ShotProductTask(ProductTask):
 
     def title(self):
         return "%s %s" % (self._shot.name().title(), self.name().title())
+
+    def get_shot(self):
+        return self._shot

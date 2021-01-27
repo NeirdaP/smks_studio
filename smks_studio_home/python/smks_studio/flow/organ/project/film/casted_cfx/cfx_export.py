@@ -98,7 +98,7 @@ class ExportCFXGroup(SmksObject):
     cfx_task = flow.Parent()
     
     submit = flow.Child(SubmitExportCFXAction)
-    jobs = flow.Child(ExportCFXJobs).ui(sort_by="Date", sort_order="desc")
+    jobs = flow.Child(ExportCFXJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class CFXExportCache(CastedTaskAlembicArchive):

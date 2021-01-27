@@ -182,20 +182,20 @@ class Layout(Anim):
     def get_image_settings(self):
         return self.get_settings().image
 
-    def get_casting_infos(self):
+    def get_casting_info(self):
         '''
         Return a list of:
             [bank, asset_type, name, index, namespace, for_anim]
 
         Used by some clients with client.cmds.Projects.call()
         '''
-        return self.get_casting().get_anim_casting_infos(usable_only=False)
+        return self.get_casting().get_anim_casting_info(usable_only=False)
 
-    def get_shot_infos(self):
+    def get_shots_info(self):
         '''
         Returns a list of:
-            {'name': str, 'first': int, 'last': int, 'casting': <casting_infos>, 'anim_scene':str}
-        where <casting_infos> is the same format as returned by self.get_casting_infos()
+            {'name': str, 'first': int, 'last': int, 'casting': <casting_info>, 'anim_scene':str}
+        where <casting_info> is the same format as returned by self.get_casting_info()
 
         Used by some clients with client.cmds.Projects.call()
         '''
@@ -208,16 +208,16 @@ class Layout(Anim):
                     'name': name,
                     'first': shot.montage.first.get(),
                     'last': shot.montage.last.get(),
-                    'casting': shot.casting.get_anim_casting_infos(usable_only=False),
+                    'casting': shot.casting.get_anim_casting_info(usable_only=False),
                     'anim_scene': shot.anim.scene.filename.get(),
                 }
             )
         return ret
 
-    def set_shot_infos(self, infos):
+    def set_shots_info(self, infos):
         '''
         Update some Montage objectslib.
-        the 'infos' argument must match the return value of self.get_shot_infos()
+        the 'infos' argument must match the return value of self.get_shots_info()
         (the anim_scene key is not used and can be missing)
         '''
         seq = self.sequence
@@ -275,6 +275,10 @@ class Layout(Anim):
         lo_montage.last.set(max)
         if errors:
             logger.error("Following errors occurred:\n - " + '\n - '.join(errors))
+
+    def get_shot_cameras(self):
+        casting = self.get_casting()
+        return [item.name() for item in casting.mapped_items() if item.get_render_cam_name()]
 
     def on_validate(self, rvs_file):
         if rvs_file == self.scene:
