@@ -823,13 +823,18 @@ def get_nodes(node_tree, attr=None, value=None):
         value (function): the value the attribute have to match
 
     Returns:
-        list: all nodes found
+        list or node obj: all nodes found
     """
 
     if not hasattr(node_tree.nodes[0], attr):
         raise ValueError("this attribute %s does not exist for node object" % attr)
 
-    return [node for node in node_tree.nodes if getattr(node, type) == value]
+    all_nodes = [node for node in node_tree.nodes if getattr(node, type) == value]
+
+    if len(all_nodes) == 1:
+        return all_nodes[0]
+
+    return all_nodes
 
 
 def apply_render_settings(json_path):
