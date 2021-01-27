@@ -824,14 +824,17 @@ def apply_render_settings(json_path):
     with open(json_path) as settings_file:
         data = json.load(settings_file)
 
-    for attr in data.keys():
+    for attr in data["settings"].keys():
         root_attr = getattr(bpy.context.scene, attr)
 
-        if attr == "view_layers":
+        if attr in ("view_layers"):
             for view_layer in root_attr.values():
-                set_attr(view_layer, data[attr])
+                set_attr(view_layer, data["settings"][attr])
         else:
-            set_attr(root_attr, data[attr])
+            set_attr(root_attr, data["settings"][attr])
+
+    if data.get("passes"):
+        create_output_tree(data["passes"])
 
 
 def set_attr(root, data):
