@@ -12,4 +12,5 @@ class MayaTests(sqarf.QATest):
             import maya.cmds
         except ImportError:
             return False, "Not inside maya."
+        return True, "Let's do it."
         

@@ -6,6 +6,7 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 from smks_kabaret.flow import SmksObject
 
+from smks_studio.flow.common.qa import QARun
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
 
@@ -13,6 +14,8 @@ class BlenderContext(SmksObject):
 
     _task = flow.Parent(4)
     _blender_edit = flow.Parent()
+
+    QA = flow.Child(QARun)
 
     def load(self):
         """

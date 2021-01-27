@@ -20,7 +20,7 @@ class SupaQATests(sqarf.QATest):
             tested = context['TESTED']
         except KeyError:
             return False, 'Nothing to test in context.'
-        except:
+        else:
             return True, 'Testing {}'.format(tested.oid())
 
 class QARun(sqarf_flow.QARun):

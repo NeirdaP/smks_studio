@@ -13,4 +13,4 @@ class BlenderTests(sqarf.QATest):
             import bpy
         except ImportError:
             return False, "Not inside blender."
-        
+        return True, "Let's do it."
