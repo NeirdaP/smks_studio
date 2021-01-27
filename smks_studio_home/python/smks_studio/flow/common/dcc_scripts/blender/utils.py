@@ -687,9 +687,9 @@ def reset_normals(objects):
     for object in objects:
         if not object.data:
             continue
-        for v in object.data.vertices:
-            normals.append(v.normal)
-
+        # all custom split normals pointing up.
+        normals = [(0, 0, 1) for v in object.data.vertices]
+        # make csn's all face up.
         object.data.normals_split_custom_set_from_vertices(normals)
 
 
