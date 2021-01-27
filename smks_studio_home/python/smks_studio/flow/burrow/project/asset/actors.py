@@ -257,6 +257,7 @@ class MayaLayoutActor(MayaActor):
         if world_ctrl:
             for ctrl in world_ctrl:
                 if not cmds.objExists(ctrl):
+                    world_ctrl.remove(ctrl)
                     continue
                 utils.unlock_transforms(ctrl)
                 try:
@@ -269,6 +270,8 @@ class MayaLayoutActor(MayaActor):
             if parents:
                 parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
                 for mesh_parent in parents:
+                    if not cmds.objExists(mesh_parent):
+                        continue
                     utils.unlock_transforms(mesh_parent)
                     try:
                         to_keep.add(cmds.parent(mesh_parent, parent))
