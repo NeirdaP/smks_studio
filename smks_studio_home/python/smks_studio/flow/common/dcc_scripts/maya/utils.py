@@ -740,9 +740,9 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
     if parent and cmds.objExists(parent):
         parented = []
         for root in reference_roots(namespace):
-            cmds.parent(root, parent)
-            parented += cmds.listRelatives(root, allDescendents=True)
-        return parented
+            new_root = cmds.parent(root, parent)
+            parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+        return parented + ls(new_nodes, transforms=False)
     return new_nodes
 
 
@@ -907,9 +907,9 @@ def import_file(scene_path, namespace='', preserve_references=True, parent=None,
     if parent and cmds.objExists(parent):
         parented = []
         for root in roots_of(new_nodes):
-            cmds.parent(root, parent)
-            parented += cmds.listRelatives(root, allDescendents=True)
-        return parented
+            new_root = cmds.parent(root, parent)
+            parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+        return parented + ls(new_nodes, transforms=False)
     return new_nodes
 
 
