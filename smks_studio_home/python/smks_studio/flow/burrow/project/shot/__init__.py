@@ -19,7 +19,7 @@ from smks_studio.flow.common.task.tasks import Tasks
 from smks_studio.flow.common.browsing.browser import Browser
 
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
-from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaProduct
+from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaProduct, MayaAlembicBaked
 from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
@@ -571,7 +571,7 @@ class IngestAction(SmksAction):
             return
         folders = self.source_folder.get().split(';')
         self._ingest_process = threading.Thread(target=self._shots.ingest,
-                                                args=[folders, False],
+                                                args=[folders],
                                                 kwargs=dict(
                                                     ingest_edits=self.edit.get(),
                                                     ingest_sounds=self.sound.get(),
@@ -628,11 +628,11 @@ class UbiPrevizAlembicIngest(BlenderAlembicBaked):
             self.file.do_publish("Export Alembic from %s" % os.path.basename(source_path), job.do_validate.get())
 
 
-class UbiPrevizMayaBaked(MayaAlembicGPUCache):
-    FAMILY = 'GPUCacheRetimed'
+class UbiPrevizMayaBaked(MayaAlembicBaked):
+    FAMILY = 'Bake Retimed'
 
     def type_name(cls):
-        return "Maya GPU Cache Retimed"
+        return "Bake Retimed"
 
     def pre_make_product(self):
         for product in self._task.outputs.mapped_items():
@@ -653,14 +653,15 @@ class UbiPrevizMayaBaked(MayaAlembicGPUCache):
         job.set_progress(0, 100, "Open Scene")
 
         maya_utils.open_new_scene(product_path, self.get_maya_settings(), worker.message)
-        new_nodes = maya_utils.add_reference(source_path)
+        new_nodes = maya_utils.import_file(source_path)
 
         job.set_progress(50, 100, "Configure")
         for node in cmds.ls(new_nodes, type="AlembicNode"):
             cmds.setAttr("%s.offset" % node, shots_start_frame-cmds.getAttr("%s.startFrame" % node))
 
         job.set_progress(75, 100, "Publish")
-        bake.export_gpu_cache(product_path, messager=worker.message)
+        # maya_utils.save_scene(product_path, messager=worker.message)
+        bake.export_alembic_cache(product_path, messager=worker.message)
         if job.do_publish.get():
             self.file.do_publish("Export Alembic from %s" % os.path.basename(source_path), job.do_validate.get())
 
@@ -1037,6 +1038,8 @@ class Shots(Tasks):
                 sequence_ingested[seq_name].append(handled)
 
         for sequence, handled_list in sequence_ingested.items():
+            if not sequence or not handled_list:
+                continue
             messages = []
 
             try:
