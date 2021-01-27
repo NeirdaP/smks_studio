@@ -163,12 +163,14 @@ class ImportStoryboardAction(flow.Action):
         board_path_list = board.inputs.mapped_items()
         for board_path in board_path_list:
             import_path = board_path.get_direct_read_path()
+            if import_path.endswith('.xml'):
+                continue
             if 'WithInfo' in import_path:
                 continue
 
             maya_utils.change_default_resolution(w=1920, h=1080)
             cam = maya_utils.create_camera_for_board(
-                import_path, parent='ANIMATIC', frame_in=first, frame_out=last, offset=-1001)
+                import_path, parent='ANIMATIC', frame_in=first, frame_out=last, offset=-1000)
             maya_utils.tear_off_clean_camera(cam)
 
 
@@ -508,6 +510,19 @@ class UbiCamWork(MayaAnimWork):
 
             # near / far clip x10
             for attr in ['nearClipPlane', 'farClipPlane']:
+                # query connections
+                for c in cmds.listConnections('{0}.{1}'.format(cam, attr)):
+                    attr_list = cmds.listAttr(c)
+                    for at in attr_list:
+                        if at != 'outCamera':
+                            continue
+                        for i in range(len(cmds.listConnections('{0}.{1}'.format(c, at)))):
+                            try:
+                                '{0}.outCamera[{1}]'.format(c, i)
+                                cmds.disconnectAttr('{0}.outCamera[{1}]'.format(c, i), '{0}.{1}'.format(cam, attr))
+                            except:
+                                continue
+
                 try:
                     cmds.setAttr('{0}.{1}'.format(cam, attr), lock=False)
                     value = cmds.getAttr('{0}.{1}'.format(cam, attr))
