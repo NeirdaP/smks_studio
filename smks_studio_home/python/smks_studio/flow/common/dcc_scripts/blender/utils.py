@@ -683,13 +683,12 @@ def all_children(object):
 
 
 def reset_normals(objects):
-    normals = []
     for object in objects:
         if not object.data:
             continue
-        # all custom split normals pointing up.
-        normals = [(0, 0, 1) for v in object.data.vertices]
-        # make csn's all face up.
+        normals = []
+        for v in object.data.vertices:
+            normals.append(v.normal)
         object.data.normals_split_custom_set_from_vertices(normals)
 
 
