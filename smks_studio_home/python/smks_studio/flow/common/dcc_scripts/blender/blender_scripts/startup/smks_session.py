@@ -41,7 +41,7 @@ class SMKS_OT_Report(bpy.types.Operator):
         return self.execute(context)
 
 
-class MessageBoxLogger(logging.Handler):
+class BlenderMessageBoxLogger(logging.Handler):
 
     LEVEL_TO_ICON = {
         logging.NOTSET: "NONE",
@@ -53,7 +53,7 @@ class MessageBoxLogger(logging.Handler):
     }
 
     def __init__(self, session):
-        super(MessageBoxLogger, self).__init__()
+        super(BlenderMessageBoxLogger, self).__init__()
         bpy.utils.register_class(SMKS_OT_Report)
         self.session = session
 
@@ -189,7 +189,7 @@ def install_kabaret_client():
             if not bpy.app.background:
                 smks_logger = logging.getLogger('kabaret.smks_studio')
                 smks_logger.setLevel(logging.DEBUG)
-                # handler = MessageBoxLogger(self)
+                # handler = BlenderMessageBoxLogger(self)
                 # handler.setLevel(logging.INFO)
                 # smks_logger.addHandler(handler)
 

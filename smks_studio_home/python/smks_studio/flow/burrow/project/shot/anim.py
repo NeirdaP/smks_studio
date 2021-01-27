@@ -511,7 +511,7 @@ class UbiCamWork(MayaAnimWork):
                 try:
                     cmds.setAttr('{0}.{1}'.format(cam, attr), lock=False)
                     value = cmds.getAttr('{0}.{1}'.format(cam, attr))
-                    value = value *10
+                    value = value * 10
                     cmds.setAttr('{0}.{1}'.format(cam, attr), value)
                     # cmds.setAttr('{0}.{1}'.format(cam, attr), lock=True)
                 except RuntimeError:

@@ -19,7 +19,7 @@ bl_info = {
 }
 
 
-class MessageBoxLogger(logging.Handler):
+class BlenderMessageBoxLogger(logging.Handler):
 
     LEVEL_TO_ICON = {
         logging.NOTSET: "NONE",
@@ -33,7 +33,7 @@ class MessageBoxLogger(logging.Handler):
     def __init__(self, session):
         import re
 
-        super(MessageBoxLogger, self).__init__()
+        super(BlenderMessageBoxLogger, self).__init__()
         self.session = session
         self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
 

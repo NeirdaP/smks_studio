@@ -187,4 +187,5 @@ class SendToProdTracker(SmksAction):
                 asset_status = self._tasks.get_mapped("Asset_status")
                 if asset_status._prod_tracker_id.get():
                     prod_tracker.add_preview(asset_status._prod_tracker_id.get(), preview)
-
+            logging.getLogger("kabaret.smks_studio.blast").info("Blast %s has been sended to prod tracker !" %
+                                                                self._product.folder.get_valid_versions())
