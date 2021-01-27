@@ -161,12 +161,14 @@ class ImportStoryboardAction(flow.Action):
         board_path_list = board.inputs.mapped_items()
         for board_path in board_path_list:
             import_path = board_path.get_direct_read_path()
+            if import_path.endswith('.xml'):
+                continue
             if 'WithInfo' in import_path:
                 continue
 
             maya_utils.change_default_resolution(w=1920, h=1080)
             cam = maya_utils.create_camera_for_board(
-                import_path, parent='ANIMATIC', frame_in=first, frame_out=last, offset=-1001)
+                import_path, parent='ANIMATIC', frame_in=first, frame_out=last, offset=-1000)
             maya_utils.tear_off_clean_camera(cam)
 
 
