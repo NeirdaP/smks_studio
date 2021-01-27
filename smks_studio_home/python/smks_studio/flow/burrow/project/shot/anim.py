@@ -356,7 +356,7 @@ class MayaAnimWork(MayaWork):
                 except:
                     cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
 
-            camera_parent = cmds.ls("CAMERAS") or maya_utils.make_transforms("CAMERAS")
+            camera_parent = cmds.ls("ASSETS|CM") or maya_utils.make_transforms("ASSETS|CM")
             if isinstance(camera_parent, list):
                 camera_parent = camera_parent[0]
             if self._shot.name().startswith('ACT'):
