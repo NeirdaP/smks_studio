@@ -296,14 +296,14 @@ def save_scene(scene_filename='', messager=None):
         cmds.file(save=True, force=True)
 
 
-def export_scene(file_path, messager=None):
+def save_copy(file_path, messager=None):
     messager = messager or print_message
 
     try:
         os.makedirs(os.path.dirname(file_path))
     except OSError:
-
         pass
+
     ext = file_path.rsplit('.', 1)[-1]
     if ext not in ('ma', 'mb'):
         file_path = file_path + ".ma"
@@ -329,8 +329,48 @@ def export_scene(file_path, messager=None):
             break
         attempt = attempt + 1
     if attempt >= 3:
-        cmds.file(exportAll=True, force=True)
+        cmds.file(force=True, save=True)
     cmds.file(rename=original_path)
+
+
+def export_scene(file_path, objects=None, messager=None):
+    messager = messager or print_message
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    ext = file_path.rsplit('.', 1)[-1]
+    if ext not in ('ma', 'mb'):
+        file_path = file_path + ".ma"
+
+    if not objects:
+        objects = cmds.ls(transforms=True)
+
+    objects += get_relatives(objects)
+
+    attempt = 0
+    while attempt < 3:
+        cmds.select(cmds.ls(objects))
+        try:
+            if file_path.endswith('.ma'):
+                messager('Export ascii scene %r' % file_path)
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii")
+            else:
+                messager('Export binary scene %r' % file_path)
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary")
+        except Exception as e:
+            messager("Error when exporting %r" % e)
+            for node in cmds.ls(type="unknown"):
+                if cmds.objExists(node):
+                    cmds.lockNode(node, l=False)
+                    cmds.delete(node)
+        else:
+            break
+        attempt = attempt + 1
+    if attempt >= 3:
+        cmds.file(file_path, force=True, exportSelected=True)
 
 
 def reap_references(messager=None):
@@ -569,6 +609,18 @@ def add_objects_to_set(objects, set_name, messager):
 
 
 def assert_selection_set_exists(selection_set_name, messager):
+    messager('Ensuring the selection set %r exists' % (selection_set_name,))
+
+    try:
+        cmds.select(selection_set_name)
+        selection = cmds.sets(selection_set_name, q=True)
+        if not selection:
+            raise Exception('There is no element in %r' % selection_set_name)
+    except ValueError:
+        raise Exception('Could not select the %r selection set.' % (selection_set_name,))
+
+
+def ensure_selection_set_exists(selection_set_name, messager):
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
     try:
