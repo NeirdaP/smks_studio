@@ -813,6 +813,25 @@ def create_aov(aov_name, objects=[], aov_library_file=None):
         node_tree.links.new(aov_node_group.outputs[0], aov_output.inputs[0])
 
 
+def get_nodes(node_tree, attr=None, value=None):
+    """
+    get all nodes you want
+
+    Args:
+        node_tree (blender node tree): the node tree where you want to search for nodes
+        attr (string): the attribute used to search
+        value (function): the value the attribute have to match
+
+    Returns:
+        list: all nodes found
+    """
+
+    if not hasattr(node_tree.nodes[0], attr):
+        raise ValueError("this attribute %s does not exist for node object" % attr)
+
+    return [node for node in node_tree.nodes if getattr(node, type) == value]
+
+
 def apply_render_settings(json_path):
     """
    use a json file to set render setting, aov, etc.
