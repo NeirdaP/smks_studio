@@ -819,8 +819,8 @@ def get_nodes(node_tree, attr=None, value=None):
 
     Args:
         node_tree (blender node tree): the node tree where you want to search for nodes
-        attr (string): the attribute used to search
-        value (function): the value the attribute have to match
+        attr (str): the attribute used to search
+        value (str): the value the attribute have to match
 
     Returns:
         list or node obj: all nodes found
@@ -829,7 +829,7 @@ def get_nodes(node_tree, attr=None, value=None):
     if not hasattr(node_tree.nodes[0], attr):
         raise ValueError("this attribute %s does not exist for node object" % attr)
 
-    all_nodes = [node for node in node_tree.nodes if getattr(node, type) == value]
+    all_nodes = [node for node in node_tree.nodes if getattr(node, attr) == value]
 
     if len(all_nodes) == 1:
         return all_nodes[0]
