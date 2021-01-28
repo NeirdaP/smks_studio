@@ -4,7 +4,10 @@
 import os
 import contextlib
 
-from sqarf import QATest
+try:
+    from sqarf import QATest
+except ImportError:
+    QATest = object
 
 from kabaret import flow
 from smks_studio.utils.flow_utils import ActionMirror
@@ -402,6 +405,7 @@ class BlenderQARun(flow.Action):
 
         return self.get_result(close=False)
 
+
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
@@ -641,7 +645,8 @@ class SceneContentTests(QATest):
             )
         else:
             return True, ""
-        
+
+
 class LookdevQATests(QATest):
     """
     Ensuring and Fixing LookDev work scene.
@@ -658,6 +663,7 @@ class LookdevQATests(QATest):
     def test(self, context):
         context.set_allow_auto_fix(True)
         return True, ""
+
 
 class BlenderLookdevWork(BlenderWork):
 
