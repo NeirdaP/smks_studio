@@ -290,9 +290,10 @@ class Shot(TasksGroupTask):
                     except flow.MappedNameError:
                         logger.warning("Cannot find asset %s" % asset_name)
                     else:
-                        self.casting.add_asset(asset)
+                        self.casting.add_asset(asset, notify=False)
                 else:
                     current_casting[asset_name] -= 1
+        self.casting.notify_modification()
         for item in self.casting.mapped_items():
             item.import_sub_casting(only_missing=True)
 
@@ -804,8 +805,8 @@ class Shots(Tasks):
 
         references.update_from_prod_tracker()
 
-        # if references.status.get() != "TODO":
-        #     return
+        if references.status.get() != "TODO":
+            return
 
         file_basename = os.path.basename(preview_file)
         shot_preview = tempfile.NamedTemporaryFile(suffix=file_basename, delete=False).name
@@ -823,7 +824,7 @@ class Shots(Tasks):
                 os.remove(input.path())
 
         references.inputs.clear()
-        references.inputs.add_input_from_file(shot_preview2, input_name=shot.name() + "WithInfo", copy=True)
+        references.inputs.add_input_from_file(shot_preview, input_name=shot.name() + "WithInfo", copy=True)
         references.inputs.add_input_from_file(shot_preview2, input_name=shot.name(), copy=True)
 
         if references.status.get() != "TODO":
@@ -918,7 +919,7 @@ class Shots(Tasks):
                 break
         if timeline_file:
             self.import_timeline_file(timeline_file, True)
-            return "Update shots montage"
+            return timeline_file, "Update shots montage"
         else:
             try:
                 sequence = self.get_mapped(sequence)
@@ -929,7 +930,7 @@ class Shots(Tasks):
                                            tasks=["Shot Status", "Ingest S", "Reference S"])
             sequence._prod_tracker_id.set(seq_id)
             sequence.update_from_prod_tracker()
-            return "ERROR: Cannot find timeline file for %s" % sequence
+        return timeline_file, "ERROR: Cannot find timeline file for %s" % sequence
 
     def build_camera(self, cam_task, shot, jobs):
         from .anim import UbiCamWork, MayaAlembicBaked
@@ -977,14 +978,13 @@ class Shots(Tasks):
 
         for seq_folder, folders in seq_folders.items():
             handled = dict()
-            timeline_file = None
-
             logger.info("Ingest %s\nprogress:%d" % (os.path.basename(seq_folder), 100*step/steps))
 
             edit_folder = os.path.join(seq_folder, "Edit")
             if ingest_edits and os.path.isdir(edit_folder):
                 logger.info("Ingest %s XML Edit\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
-                handled[timeline_file] = [self.ingest_edit(seq_folder, edit_folder, prod_tracker)]
+                timeline_file, result = self.ingest_edit(seq_folder, edit_folder, prod_tracker)
+                handled[timeline_file] = [result]
 
             sequence = None
             cam_shots = set()
@@ -1153,7 +1153,7 @@ class Shots(Tasks):
                                                frames=duration.value)
                 seq.montage.last.set(duration.value)
                 seq._prod_tracker_id.set(seq_id)
-                # seq.update_from_prod_tracker()
+                seq.update_from_prod_tracker()
 
         shot_count = 0
         for track in tl.video_tracks():

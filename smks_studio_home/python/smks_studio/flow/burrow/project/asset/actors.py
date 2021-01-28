@@ -746,7 +746,7 @@ class ActorizationTask(AssetProductTask):
             time.sleep(1)
             if not self._thread:
                 break
-            path = actors.get_direct_read_path()
+            path = actor.get_direct_read_path()
             if build or not os.path.exists(path):
                 try:
                     actor.generate(do_publish=True, do_validate=True).wait()
