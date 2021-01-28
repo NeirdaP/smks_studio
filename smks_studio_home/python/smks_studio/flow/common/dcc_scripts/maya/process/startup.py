@@ -21,6 +21,51 @@ def install_kabaret_ui_client():
 
     global _SESSION
 
+    class MayaMessageBoxLogger(logging.Handler):
+
+        def __init__(self, window_manager=None):
+            import re
+
+            super(MayaMessageBoxLogger, self).__init__()
+            self.window_parent = window_manager
+            self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
+
+        def message_box(self, msg, info_level, namespace):
+            import datetime
+            match = self.progress_finder.search(msg)
+            if match:
+                msg = msg.replace(match.group(), '')
+                progress = float(match.group(1))
+            else:
+                progress = None
+
+            msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
+            self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
+
+        def emit(self, record):
+            import threading
+            """
+            Emit a record.
+            """
+            try:
+                try:
+                    msg = record.message % record.args
+                except:
+                    try:
+                        msg = record.message
+                    except:
+                        msg = self.format(record)
+
+                if record.threadName != threading.current_thread().name:
+                    return
+                self.message_box(msg, record.levelno, record.name)
+
+            except (KeyboardInterrupt, SystemExit):
+                raise
+            except:
+                self.handleError(record)
+                raise
+
     class SmksMayaSession(KabaretSession):
 
         SAVE_DELAYS = [3600, 4000, 5000, 6000, 7000]
@@ -170,12 +215,62 @@ def install_kabaret_ui_client():
                 self.register_view_type(BrowserView)
             self.install_kabaret_menu()
 
+        def start_log(self, debug):
+            import logging
+            import sys
+
+            smks_logger = logging.getLogger('kabaret.smks_studio')
+
+            if not debug:  # not debug
+                handler = MayaMessageBoxLogger(self.main_window_manager)
+                handler.setLevel(logging.INFO)
+                smks_logger.addHandler(handler)
+            else:
+                class ExceptionRaiser(logging.StreamHandler):
+
+                    def __init__(self):
+                        super(ExceptionRaiser, self).__init__(sys.stderr)
+                        self.setLevel(logging.WARN)
+
+                    def emit(self, record):
+                        super(ExceptionRaiser, self).emit(record)
+                        raise RuntimeWarning(record)
+
+                class DebugStreamLog(logging.StreamHandler):
+
+                    def __init__(self, file_path=None):
+                        if file_path is None:
+                            file_path = sys.stderr
+                        super(DebugStreamLog, self).__init__(file_path)
+                        self.setLevel(logging.DEBUG)
+
+                    def emit(self, record):
+                        super(DebugStreamLog, self).emit(record)
+                        try:
+                            print(record.traceback)
+                        except AttributeError:
+                            pass
+
+                formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
+                smks_logger.setLevel(logging.DEBUG)
+
+                default_log_handler = logging.StreamHandler(sys.stdout)
+                default_log_handler.setFormatter(formatter)
+                smks_logger.addHandler(default_log_handler)
+
+                handler = DebugStreamLog()
+                handler.setLevel(logging.WARN)
+                handler.setFormatter(formatter)
+            smks_logger.debug("Start smks logging !")
+
         def start(self):
             from qtpy import QtCore
 
             if not self.main_window_manager:
                 self.main_window_manager = MayaWindowManager(self)
                 self.main_window_manager.install()
+
+            self.start_log(False)
 
             view = show_kabaret_context()
             if self.kabaret_context:
@@ -192,6 +287,10 @@ def install_kabaret_ui_client():
             current_user = getpass.getuser()
             if current_user not in self.REMINDER_BLACK_LIST:
                 self.call_save_reminder(0)
+
+        def tick(self):
+            super(SmksMayaSession, self).tick()
+            self.main_window_manager.show_messages()
 
         def _on_cluster_connected(self):
             super(SmksMayaSession, self)._on_cluster_connected()

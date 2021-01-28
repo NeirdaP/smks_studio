@@ -507,9 +507,9 @@ class Inputs(SmksMap, FolderMixin):
         page_num = self.current_page_num()
         page_size = self.page_size()
         filter = filter.lower()
-        for item in self.mapped_items(page_num, page_size):
-            if not filter or filter in item.name().lower():
-                yield self.row(item)
+        for name in self.mapped_names(page_num, page_size):
+            if not filter or filter in name:
+                yield self.row(self.get_mapped(name))
 
     def add(self, name, object_type=None):
         input = super(Inputs, self).add(name, object_type)
