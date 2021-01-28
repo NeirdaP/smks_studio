@@ -4,8 +4,12 @@ import logging
 
 from kabaret import flow
 
-from sqarf import QATest
-from kabaret.sqarf_flow import QARun
+try:
+    from sqarf import QATest
+    from kabaret.sqarf_flow import QARun
+except ImportError:
+    QATest = object
+    QARun = flow.Action
 
 from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
@@ -238,6 +242,7 @@ class WorkQARun(QARun):
 
     def get_test_types(self):
         return self._work.get_scarf_test_types()
+
 
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
