@@ -3,6 +3,9 @@
 # """
 import os
 import contextlib
+
+from sqarf import QATest
+
 from kabaret import flow
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -358,10 +361,52 @@ class OpenSubstanceAction(flow.Action):
         work.edit.run(work.edit.OK)
 
 
+class BlenderQARun(flow.Action):
+
+    _ctx = flow.Parent()
+
+    def _qa(self):
+        return self._ctx._work.QA
+
+    def needs_dialog(self):
+        return True
+    
+    def get_buttons(self):
+        return [self._qa()._BUTTON_RUN_TEST]
+    
+    def run(self, button):
+        self.message.set('Running tests...')
+        r = self._qa().run(button)
+
+        self.message.set('Exporting report...')
+        report_oid = r and r.get('goto') or None
+        if report_oid is not None:
+            import tempfile, webbrowser
+
+            # this is so uggly :/
+            report = self.root()._mng.get_object(report_oid)
+
+            report._display_config.set({'show_logs':True})
+            html = report.get_html_report()
+            fd, filename = tempfile.mkstemp(
+                prefix="QAReport",
+                suffix='.html',
+            )
+            with os.fdopen(fd, 'w') as fp:
+                fp.write(html)
+            IN_SAME_TAB = 0
+            webbrowser.open(filename, new=IN_SAME_TAB)
+            self.message.set('Report Exported.')
+        else:
+            self.message.set('Error getting Report :/')
+
+        return self.get_result(close=False)
+
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
 
+    QA = flow.Child(BlenderQARun).ui(label='QA')
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
@@ -478,6 +523,142 @@ class RescaleJobsGroup(flow.Object):
     submit = flow.Child(SubmitRescaleJob)
 
 
+class FlowTests(QATest):
+    """
+    LookDev work tests.
+
+    Checks/Fixes flow stuff that are really really
+    important but I can't tell what because I have
+    poney right now but let's have a beer someday
+    and I'll tell you everything !
+    
+    """
+    def can_fix(self, context):
+        return False, "We gonna need a bigger boat."
+
+    def test_someting_right(self, file):
+        if 0: # Do something clever here...
+            return False, "Something is wrong."
+        self.log.info("Somethin is nice.")
+        return True, ""
+
+    def test_something_place(self, file):
+        if 0: # Do something clever here...
+            return False, "Something should be somewhere."
+        self.log.info("Somethin is in place.")
+        return True, ""
+
+    def test(self, context):
+        work = context.get('TESTED')
+        if work is None:
+            return False, "Lookdev work oject not found in context."
+        
+        passed = True
+        why = 'GG !'
+        with self.log.section('Checking Work file'):
+            b, s = self.test_someting_right(work.file)
+            if not b:
+                passed, why = b, s
+            b, s = self.test_something_place(work.file)
+            if not b:
+                passed, why = b, s
+        return passed, why
+
+
+class SceneIsSaved(QATest):
+
+    def can_fix(self, context):
+        return False, "Save your scene yourself !"
+
+    def test(self, context):
+        import bpy
+        if not bpy.data.is_saved or bpy.data.is_dirty:
+            return False, "File not saved."
+        return True, ""
+
+class DefaultCollectionExists(QATest):
+    """
+    Blender LookDev work content tests/fixes.
+
+    Only relevant when run from inside blender.
+
+    Checks default collection exists, etc...
+    Should check/fix anything related to the current blender
+    scene content.
+    """
+
+    def can_fix(self, context):
+        return True, ""
+    
+    def fix(self, context):
+        import bpy
+        collection_name = context['TESTED'].default_collection_name()
+        collection = bpy.data.collections.new(collection_name)
+        bpy.context.scene.collection.children.link(collection)
+                
+        return True, "Mattafix !"
+
+    def test(self, context):
+        import bpy
+        
+        work = context['TESTED']
+
+        collection_name = work.default_collection_name()
+        collection = bpy.data.collections.get(collection_name)
+        if collection is None:
+            return (
+                False,
+                "Collection '{}' not found !".format(collection_name)
+            )
+        else:
+            self.log.info("Collection '{}' exists.".format(collection_name))
+
+        return True, 'GG !'
+
+class SceneContentTests(QATest):
+    """
+    Tests to perform while inside Blender.
+    """ 
+
+    @classmethod
+    def test_name(self):
+        return "Scene Content"
+
+    @classmethod
+    def get_sub_test_types(cls):
+        return [
+            DefaultCollectionExists,
+            SceneIsSaved,
+        ]
+
+    def relevant_for(self, context):
+        try:
+            import bpy
+        except ImportError:
+            return (
+                False, 
+                "Scene content can only be tested from inside blender."
+            )
+        else:
+            return True, ""
+        
+class LookdevQATests(QATest):
+    """
+    Ensuring and Fixing LookDev work scene.
+    """
+
+    @classmethod
+    def test_name(cls):
+        return "LookDev Work"
+
+    @classmethod
+    def get_sub_test_types(cls):
+        return [FlowTests, SceneContentTests]
+
+    def test(self, context):
+        context.set_allow_auto_fix(True)
+        return True, ""
+
 class BlenderLookdevWork(BlenderWork):
 
     _context = flow.Child(LookdevContext)
@@ -553,3 +734,6 @@ class BlenderLookdevWork(BlenderWork):
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
+
+    def get_scarf_test_types(self):
+        return [LookdevQATests]
