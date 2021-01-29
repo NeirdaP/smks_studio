@@ -17,7 +17,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.blender import BlenderScene
 from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
-from smks_studio.flow.common.file.video import QuickTime
+from smks_studio.flow.common.action.video import QuickTime
 
 from smks_studio.flow.common.action.images import BABImageType
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext

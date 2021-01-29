@@ -174,13 +174,16 @@ class KitsuClient(ProdTrackerClient):
         return path
 
     @handle_route_error
-    def add_preview(self, task, preview_file, is_main_preview=False):
+    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None):
         if not is_main_preview:
             is_main_preview = len(self.get_previews(task)) == 0
 
         if not isinstance(task, dict):
             task = gazu.task.get_task(task)
-        task_status = task['task_status_id']
+        if not task_status:
+            task_status = task['task_status_id']
+        else:
+            task_status = gazu.task.get_task_status_by_name(task_status)
         comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s" % preview_file, self._current_user)
         preview_file = gazu.task.add_preview(task, comment, preview_file)
         if is_main_preview:
@@ -190,7 +193,7 @@ class KitsuClient(ProdTrackerClient):
     def add_previews(self, task, preview_files, is_main_preview=False, status=None):
         import tempfile
         from smks_studio.utils.file import is_video
-        from smks_studio.flow.common.file.video import ConvertVideo
+        from smks_studio.flow.common.action.video import ConvertVideo
 
         previews = self.get_previews(task)
         existing_files = [preview['file']['name'] for preview in previews if 'file' in preview]

@@ -630,6 +630,8 @@ class PublishBlastAction(flow.Action):
 
         if blast_folder.can_publish()[0]:
             blast_folder.do_publish(publish_message, also_validate=True)
+        else:
+            blast_folder.do_validate_last_version()
 
         log.info("Publish succeed !")
     

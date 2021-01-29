@@ -9,7 +9,9 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, BaseInput
-from smks_studio.flow.common.file.video import ConvertVideo, ConversionPreset
+from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
+from smks_studio.flow.common.file.video import Video
+from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 
 from smks_studio.flow.common.task.product_task import ProductTask
 
@@ -112,7 +114,7 @@ class ShotInputs(Inputs):
             if asset.name() in existing_name:
                 input = self.get_mapped(existing_name)
                 if isinstance(input, AssetActorInput) and input.asset.get() == asset\
-                        and (not cast_id or cast_id != self.get_mapped(existing_name).cast_id.get()):
+                        and (not cast_id or cast_id == self.get_mapped(existing_name).cast_id.get()):
                     return input
         input_name = asset.name()
         if cast_id:
@@ -126,114 +128,124 @@ class ShotInputs(Inputs):
         return input
 
 
-class SendToProdTracker(SmksAction):
+class MakeBAB(SmksAction):
+
+    icon = 'sequence'
 
     _sequence = flow.Parent(4)
     _task = flow.Parent(2)
+    _bab = flow.Parent()
 
+    send_to_prod_tracker = flow.BoolParam(True)
+    change_status = flow.BoolParam(False)
     conversion_preset = flow.Param("", ConversionPreset).watched()
 
     OK = "Launch the rabbid !"
     DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
 
-    def _fill_ui(self, ui):
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-        ui["icon"] = prod_tracker.ICON
-
     def run(self, button):
-        raise NotImplementedError()
-        import glob
-        import json
-        import tempfile
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
-
         if button is self.CANCEL:
             return
-        id = self._task._prod_tracker_id.get()
-
-        if id:
-            images = []
-            project = self.root().project()
-            preset = self.conversion_preset.get_preset()
-            prod_tracker = project.production_tracker_client()
-            for shot in self._sequence.get_sequence_shots():
-                try:
-                    shot_task = shot.get_task(self._task.name())
-                except flow.MappedNameError:
-                    continue
-                shot_images = None
-                for product in shot_task.products.mapped_items():
-                    try:
-                        shot_images = product.folder.default_product(force_update=True)
-                        if not shot_images:
-                            shot_images = product.folder.products(True, True)[0]
-                    except (AttributeError, IndexError):
-                        continue
-                    if shot_images:
-                        break
-
-                if not shot_images:
-                    continue
-                source_path = get_sequence_pattern(shot_images[1])
-                start = shot_images[2]
-                duration = shot_images[3] - shot_images[2] + 1
-
-                sounds = []
-                fps = project.get_settings().image.frame_rate.get()
-
-                directory = os.path.dirname(source_path)
-                meta_files = glob.glob1(directory, "*.meta")
-                meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
-
-                data = {}
-                logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
-                if os.path.exists(meta_file):
-                    with open(meta_file) as fp:
-                        data = json.load(fp)
-                    sounds = data.get("sounds", [])
-                    if data.get("sound"):
-                        sounds.append(data.get("sound"))
-                    for i in range(len(sounds)):
-                        sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
-                    fps = data.get("frame_rate", fps)
-
-                if data:
-                    duration = data.get('frame_count')
-
-                format = 'mp4'
-                if preset:
-                    parameters = preset.get_parameters()
-                    if parameters.get('output_video_format'):
-                        format = parameters['output_video_format']
-                        del parameters['output_video_format']
-                else:
-                    parameters = dict()
-
-            preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-            ConvertVideo.convert_sequence(source_path, start, duration, fps, preview, format, sounds=sounds, **parameters)
-            try:
-                prod_tracker.add_preview(id, preview)
-            except:
-                asset_status = self._tasks.get_mapped("Asset_status")
-                if asset_status._prod_tracker_id.get():
-                    prod_tracker.add_preview(asset_status._prod_tracker_id.get(), preview)
-            logging.getLogger("kabaret.smks_studio.blast").info("Blast %s has been sended to prod tracker !" %
-                                                                self._product.folder.get_valid_versions())
+        self._bab.build()
+        if self.send_to_prod_tracker.get():
+            self._bab.send_to_prod_tracker(self.change_status.get())
 
 
-class BABGroup(flow.Object):
+class BABGroup(Video):
 
     ICON = 'sequence'
 
     _task = flow.Parent()
-    _shot = flow.Parent(3)
+    _sequence = flow.Parent(3)
 
-    send_to_prod_tracker = flow.Child(SendToProdTracker)
+    make_bab = flow.Child(MakeBAB)
 
     def _fill_ui(self, ui):
-        if not self._task.allow_bab() or self._shot.shot.get():
+        if not self._task.allow_bab() or self._sequence.shot.get():
             ui['hidden'] = True
+
+    def build(self):
+        import glob
+        import json
+        import tempfile
+        import shutil
+        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+
+        images = []
+        project = self.root().project()
+        preset = ''
+        for shot in self._sequence.get_sequence_shots():
+            try:
+                shot_task = shot.get_task(self._task.name())
+            except flow.MappedNameError:
+                continue
+            shot_images = None
+            for product in shot_task.products.mapped_items():
+                try:
+                    shot_images = product.folder.default_product(force_update=True)
+                    if not shot_images:
+                        shot_images = product.folder.products(True, True)[0]
+                except (AttributeError, IndexError):
+                    continue
+                if shot_images:
+                    break
+
+            if not shot_images:
+                continue
+            source_path = get_sequence_pattern(shot_images[1])
+            start = shot_images[2]
+            duration = shot_images[3] - shot_images[2] + 1
+
+            sounds = []
+            fps = project.get_settings().image.frame_rate.get()
+
+            directory = os.path.dirname(source_path)
+            meta_files = glob.glob1(directory, "*.meta")
+            meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+
+            data = {}
+            logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+            if os.path.exists(meta_file):
+                with open(meta_file) as fp:
+                    data = json.load(fp)
+                sounds = data.get("sounds", [])
+                if data.get("sound"):
+                    sounds.append(data.get("sound"))
+                for i in range(len(sounds)):
+                    sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
+                fps = data.get("frame_rate", fps)
+
+            if data:
+                duration = data.get('frame_count')
+
+            images.append(dict(
+                path=source_path,
+                start=start, duration=duration, fps=fps
+            ))
+
+        format = 'mp4'
+        if preset:
+            parameters = preset.get_parameters()
+            if parameters.get('output_video_format'):
+                format = parameters['output_video_format']
+                del parameters['output_video_format']
+        else:
+            parameters = dict()
+        preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+        ConvertVideo.convert_multi_sequences(images, preview, format, **parameters)
+
+        self.add_to_versioning()
+        shutil.copyfile(preview, self.path())
+        self.do_publish("New BAB", True)
+
+    def send_to_prod_tracker(self, change_status=False):
+        project = self.root().project()
+        id = self._task._prod_tracker_id.get()
+        prod_tracker = project.production_tracker_client()
+
+        task_status = "Supervisor review" if change_status else None
+        prod_tracker.add_preview(id, self.path(), task_status=task_status)
+        logging.getLogger("kabaret.smks_studio.blast").info("Blast has been sended to prod tracker !")
 
 
 class ShotProductTask(ProductTask):
