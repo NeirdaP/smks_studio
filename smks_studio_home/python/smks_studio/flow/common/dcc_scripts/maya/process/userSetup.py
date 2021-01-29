@@ -17,7 +17,7 @@ import logging
 #
 #
 try:
-    logging.debug("Initialize Organ Embedded")
+    logging.debug("Initialize SMKS Embedded")
     try:
         import smks_studio
     except ImportError:

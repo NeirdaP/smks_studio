@@ -511,17 +511,19 @@ class UbiCamWork(MayaAnimWork):
             # near / far clip x10
             for attr in ['nearClipPlane', 'farClipPlane']:
                 # query connections
-                for c in cmds.listConnections('{0}.{1}'.format(cam, attr)):
-                    attr_list = cmds.listAttr(c)
-                    for at in attr_list:
-                        if at != 'outCamera':
-                            continue
-                        for i in range(len(cmds.listConnections('{0}.{1}'.format(c, at)))):
-                            try:
-                                '{0}.outCamera[{1}]'.format(c, i)
-                                cmds.disconnectAttr('{0}.outCamera[{1}]'.format(c, i), '{0}.{1}'.format(cam, attr))
-                            except:
+                connections = cmds.listConnections('{0}.{1}'.format(cam, attr))
+                if connections:
+                    for c in connections:
+                        attr_list = cmds.listAttr(c)
+                        for at in attr_list:
+                            if at != 'outCamera':
                                 continue
+                            for i in range(len(cmds.listConnections('{0}.{1}'.format(c, at)))):
+                                try:
+                                    '{0}.outCamera[{1}]'.format(c, i)
+                                    cmds.disconnectAttr('{0}.outCamera[{1}]'.format(c, i), '{0}.{1}'.format(cam, attr))
+                                except:
+                                    continue
 
                 try:
                     cmds.setAttr('{0}.{1}'.format(cam, attr), lock=False)
