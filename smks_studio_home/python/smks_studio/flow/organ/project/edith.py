@@ -14,7 +14,7 @@ from smks_studio.flow.common.file.afterfx import AfterFXScript, InitializeScript
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
-from smks_studio.flow.common.file.video import ConvertVideoAction, ConvertVideo, VideoPlayerChoice
+from smks_studio.flow.common.action.video import ConvertVideoAction, ConvertVideo, VideoPlayerChoice
 from .settings import Settings
 
 from smks_studio.flow.organ.project.film.shot import Shot
