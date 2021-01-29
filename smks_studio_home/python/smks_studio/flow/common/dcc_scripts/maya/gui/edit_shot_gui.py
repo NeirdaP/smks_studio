@@ -403,6 +403,7 @@ class ShotLine(QtWidgets.QWidget):
         self._edited = None
         self._edit_pos = None
         self._panning = False
+        self._shot_clipboard = None
         self._time_offset = 0
         
         self.dirty = True
@@ -430,6 +431,8 @@ class ShotLine(QtWidgets.QWidget):
             self._shot_actions = (
                 ('Set playback range', self._set_playback_range),
                 ('Select visibles asset', self._select_visible_assets),
+                ('Copy casting', self._copy_shot_casting),
+                ('Paste casting', self._paste_shot_casting),
                 ('Select casting in maya', self._select_casting),
                 ('Add selected to casting', self._add_selected_as_shot_casting),
             )
@@ -716,6 +719,15 @@ class ShotLine(QtWidgets.QWidget):
             print(asset_namespace)
             objects += list_objects_in_namespace(asset_namespace)
         cmds.select(objects)
+
+    def _copy_shot_casting(self, shot):
+        self._shot_clipboard = shot.shot_infos['casting']
+
+    def _paste_shot_casting(self, shot):
+        shot_infos = shot.shot_infos
+        shot_infos['casting'] = self._shot_clipboard
+        shot.set_infos(shot_infos)
+        shot.apply_edits()
 
     def _add_selected_as_shot_casting(self, shot):
         add_selected_as_shot_casting(self._maya, shot, self.layout_panel.layout_task)
