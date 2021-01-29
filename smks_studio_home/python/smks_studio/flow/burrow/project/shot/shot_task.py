@@ -172,6 +172,8 @@ class BABGroup(Video):
         from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
 
         images = []
+        sounds = []
+
         project = self.root().project()
         preset = ''
         for shot in self._sequence.get_sequence_shots():
@@ -196,7 +198,6 @@ class BABGroup(Video):
             start = shot_images[2]
             duration = shot_images[3] - shot_images[2] + 1
 
-            sounds = []
             fps = project.get_settings().image.frame_rate.get()
 
             directory = os.path.dirname(source_path)
@@ -208,11 +209,10 @@ class BABGroup(Video):
             if os.path.exists(meta_file):
                 with open(meta_file) as fp:
                     data = json.load(fp)
-                sounds = data.get("sounds", [])
-                if data.get("sound"):
-                    sounds.append(data.get("sound"))
-                for i in range(len(sounds)):
-                    sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
+                shot_sounds = data.get("sounds", [])
+                for sound in shot_sounds:
+                    sound["path"] = os.path.join(directory, sound["filename"])
+                    sounds.append(sound)
                 fps = data.get("frame_rate", fps)
 
             if data:
@@ -232,7 +232,7 @@ class BABGroup(Video):
         else:
             parameters = dict()
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-        ConvertVideo.convert_multi_sequences(images, preview, format, **parameters)
+        ConvertVideo.convert_multi_sequences(images, preview, format, sounds=sounds, **parameters)
 
         self.add_to_versioning()
         shutil.copyfile(preview, self.path())

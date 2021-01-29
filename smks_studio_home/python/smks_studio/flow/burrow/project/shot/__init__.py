@@ -23,7 +23,7 @@ from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, May
 from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
-from .anim import AnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct
+from .anim import BaseAnimTask, LayoutTaskBase, CameraTaskBase, CameraBaked, CameraMayaProduct
 
 
 class Montage(SmksObject):
@@ -119,6 +119,8 @@ class ExtraResources(Browser):
 
 
 class SequenceShots(SmksDynamicMap):
+
+    _shots = flow.Parent(2)
     _shot = flow.Parent()
 
     def _fill_ui(self, ui):
@@ -126,16 +128,19 @@ class SequenceShots(SmksDynamicMap):
             ui["hidden"] = True
 
     def mapped_names(self, page_num=0, page_size=None):
-        return [self._shot.sequence]
+        return self._shot.get_sequence_shots_name()
+
+    def get_mapped(self, name):
+        return self._shots.get_mapped(name)
 
 
 class Shot(TasksGroupTask):
 
     TASK_TYPES = {
-        "Layout": LayoutTask,
-        "Camera": CameraTask,
-        "Animation": AnimTask,
-        "Confo_Layout": LayoutTask,
+        "Layout": LayoutTaskBase,
+        "Camera": CameraTaskBase,
+        "Animation": BaseAnimTask,
+        "Confo_Layout": LayoutTaskBase,
     }
 
     SHOT_TYPE = 'Shot'
@@ -154,6 +159,7 @@ class Shot(TasksGroupTask):
     casting = flow.Child(Casting)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     extra_resources = flow.Child(ExtraResources)
+    shots = flow.Child(SequenceShots).ui(expanded=True)
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
@@ -253,7 +259,7 @@ class Shot(TasksGroupTask):
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
-        camera_task = self.get_task_of_type(CameraTask)
+        camera_task = self.get_task_of_type(CameraTaskBase)
         return ["*%s:CM*" % self.name()]
 
     def update_casting_from_prod_tracker(self):
@@ -346,6 +352,17 @@ class Shot(TasksGroupTask):
         for shot in self._shots.mapped_names():
             if shot.startswith(seq_shot_name) and shot != self.name():
                 seq_shot_list.append(self._shots.get_mapped(shot))
+
+        return seq_shot_list
+
+    def get_sequence_shots_name(self):
+        seq_shot_list = []
+
+        seq_shot_name = self.name().replace('ACT', 'Act').replace('SEQ', 'Seq')
+
+        for shot in self._shots.mapped_names():
+            if shot.startswith(seq_shot_name) and shot != self.name():
+                seq_shot_list.append(shot)
 
         return seq_shot_list
 
@@ -807,7 +824,6 @@ class Shots(Tasks):
             references = shot.add_task("Reference S", ProductTask)
 
         references.update_from_prod_tracker()
-
         if references.status.get() != "TODO":
             return
 
@@ -829,9 +845,6 @@ class Shots(Tasks):
         references.inputs.clear()
         references.inputs.add_input_from_file(shot_preview, input_name=shot.name() + "WithInfo", copy=True)
         references.inputs.add_input_from_file(shot_preview2, input_name=shot.name(), copy=True)
-
-        if references.status.get() != "TODO":
-            return
 
         try:
             references.references
@@ -856,7 +869,7 @@ class Shots(Tasks):
             try:
                 layout = sequence[0].get_task("Layout")
             except flow.MappedNameError:
-                layout = sequence[0].add_task("Layout", LayoutTask)
+                layout = sequence[0].add_task("Layout", LayoutTaskBase)
 
             input = references.inputs.add_input_from_file(file_path, "Ubi_Previz", copy=True)
 
@@ -885,7 +898,7 @@ class Shots(Tasks):
             try:
                 cam_task = shot.get_task("Camera")
             except flow.MappedNameError:
-                cam_task = shot.add_task("Camera", CameraTask)
+                cam_task = shot.add_task("Camera", CameraTaskBase)
             input = cam_task.inputs.add_input_from_file(file_path, copy=True)
             cam_shots.add(shot)
             return input.path()
