@@ -281,6 +281,7 @@ def import_gpu_cache(file_path, namespace, messager=None):
     transform = cmds.group(empty=True, n=namespace)
     node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=transform)
     cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
+    messager(transform)
     return transform
 
 

@@ -107,11 +107,12 @@ class ShotInputs(Inputs):
         cast_id = str(cast_id) if cast_id else ''
         for existing_name in self.mapped_names():
             if cast_id:
-                if cast_id not in existing_name or cast_id != self.get_mapped(existing_name).cast_id.get():
+                if cast_id not in existing_name:
                     continue
             if asset.name() in existing_name:
                 input = self.get_mapped(existing_name)
-                if isinstance(input, AssetActorInput) and input.asset.get() == asset:
+                if isinstance(input, AssetActorInput) and input.asset.get() == asset\
+                        and (not cast_id or cast_id != self.get_mapped(existing_name).cast_id.get()):
                     return input
         input_name = asset.name()
         if cast_id:
