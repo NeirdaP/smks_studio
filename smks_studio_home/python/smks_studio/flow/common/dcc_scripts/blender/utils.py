@@ -1,6 +1,7 @@
 import os
 import logging
 import re
+import json
 
 try:
     import bpy
