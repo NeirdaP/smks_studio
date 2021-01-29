@@ -584,6 +584,9 @@ class AnimTask(ShotProductTask):
     def get_default_product_type(self):
         return MayaAnimBaked
 
+    def allow_bab(self):
+        return True
+
 
 class CameraBaked(MayaAnimBaked):
 
@@ -613,10 +616,40 @@ class CameraBaked(MayaAnimBaked):
 
 
 class CameraMayaProduct(MayaProduct):
-    pass
+
+    def _process_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.reap_references(worker.message)
+        utils.save_scene(self.file.path())
+
+
+class ResetCamAction(SmksAction):
+
+    _cam = flow.Parent()
+
+    def run(self, button):
+        self._cam.reset_camera()
 
 
 class CameraTask(AnimTask):
+
+    reset_camera_action = flow.Child(ResetCamAction).ui(label="Reset Camera")
+
+    def __init__(self, parent, name):
+        super(CameraTask, self).__init__(parent, name)
+        if not len(self.inputs):
+            self.reset_camera()
+
+    def reset_camera(self, create=False):
+        self.inputs.clear()
+        input = self.inputs.add_input_from_file(self.root().project().assets.get_default_cam())
+        self.works.clear()
+        work = self.works.works.add_work_from(input, MayaAnimWork)
+        self.products.clear()
+        self.products.add_product_from(work, CameraMayaProduct)
+
+        if create:
+            work.initialize(do_publish=True, do_validate=True)
 
     def available_product_types(self):
         return [CameraMayaProduct, CameraBaked]
@@ -629,6 +662,7 @@ class SplitJob(MayaLocalJob):
 
     _split_group = flow.Parent(2)
     _layout = flow.Parent(3)
+    _sequence = flow.Parent(5)
     split_only_shots = flow.Param(None).ui(editable=False)
 
     def run_job(self, worker):
@@ -716,6 +750,14 @@ class SplitJob(MayaLocalJob):
             blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
             worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % blast.folder.path())
             blast.generate(do_publish=True, do_validate=True, publish_message="Auto Blast from Split").wait(10)
+
+        try:
+            confo = self._sequence.get_task("Confo_Layout")
+        except flow.MappedNameError:
+            pass
+        else:
+            confo.bab.build()
+            confo.bab.send_to_prod_tracker(True)
 
 
 class SplitJobs(SingleRunningJobs):

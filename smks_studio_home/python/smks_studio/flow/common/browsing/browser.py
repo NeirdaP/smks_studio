@@ -16,10 +16,9 @@ from smks_studio.flow.common.file import url_to_path
 from smks_studio.flow.common.action.edit_action import \
     ExploreEditAction, ExtensionBasedEditAction, TextEditorsAction
 from smks_studio.flow.common.action.images import PDPlayer, MrViewer
+from smks_studio.flow.common.action.video import VLC, QuickTime, MediaPlayerClassic, ConvertVideoAction
 
 from ..file.path import FolderMixin
-
-from ..file.video import VLC, QuickTime, MediaPlayerClassic, ConvertVideoAction
 from ..file.image import MakeTXUIAction
 
 

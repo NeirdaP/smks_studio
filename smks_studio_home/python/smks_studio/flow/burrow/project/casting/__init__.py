@@ -511,7 +511,7 @@ class Casting(SmksMap):
         errors = []
         for casted in casting.mapped_items():
             try:
-                self.add_asset(casted.asset.get(), casted.cast_id.get())
+                self.add_asset(casted.asset.get(), casted.cast_id.get(), notify=False)
             except Exception as e:
                 errors.append("%s: %s" % (casted.cast_id.get(), e))
         if errors:

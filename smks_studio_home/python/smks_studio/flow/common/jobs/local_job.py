@@ -174,6 +174,7 @@ class LocalJob(SmksObject):
         return self.root().project().get_environment(namespace)
 
     def get_environment_dict(self):
+        import re
         from .worker import worker
         import smks_studio
 
@@ -181,9 +182,17 @@ class LocalJob(SmksObject):
         env_dict = os.environ.copy()
         if env:
             env_dict = env.get_env(self, base_environment=env_dict)
-        env_dict["PYTHONPATH"] = env_dict.get("PYTHONPATH", '') +\
-                                 ';%s;%s' % (os.path.dirname(os.path.dirname(smks_studio.__file__)),
-                                             os.path.dirname(worker.__file__))
+        python_path = []
+
+        python_dir = os.path.dirname(re.__file__)
+        for path in env_dict.get("PYTHONPATH", '').split(';'):
+            if path not in python_dir and not 'python3' in path.lower():  # sad tweak sorry
+                python_path.append(path)
+
+        python_path.append(os.path.dirname(os.path.dirname(smks_studio.__file__)))
+        python_path.append(os.path.dirname(worker.__file__))
+
+        env_dict["PYTHONPATH"] = ';'.join(python_path)
         return env_dict
 
     def get_log_filename(self):

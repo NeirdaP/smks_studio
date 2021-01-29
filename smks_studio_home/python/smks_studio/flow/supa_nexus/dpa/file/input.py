@@ -513,7 +513,7 @@ class Inputs(SmksMap, FolderMixin):
 
     def add(self, name, object_type=None):
         input = super(Inputs, self).add(name, object_type)
-        input.priority.set(10 + len(self.mapped_names()))
+        input.priority.set(10 + len(self))
         return input
 
     def add_input_from_file(self, file, input_name='', priority=-1, copy=False):

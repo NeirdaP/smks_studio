@@ -293,9 +293,12 @@ class Shot(TasksGroupTask):
                         self.casting.add_asset(asset, notify=False)
                 else:
                     current_casting[asset_name] -= 1
-        self.casting.notify_modification()
         for item in self.casting.mapped_items():
             item.import_sub_casting(only_missing=True)
+        self.casting.notify_modification()
+        for shot in self.get_sequence_shots():
+            if not len(shot.casting):
+                shot.casting.add_casting(self.casting)
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
@@ -341,7 +344,7 @@ class Shot(TasksGroupTask):
         seq_shot_name = self.name().replace('ACT', 'Act').replace('SEQ', 'Seq')
 
         for shot in self._shots.mapped_names():
-            if shot.startswith(seq_shot_name):
+            if shot.startswith(seq_shot_name) and shot != self.name():
                 seq_shot_list.append(self._shots.get_mapped(shot))
 
         return seq_shot_list
@@ -797,7 +800,7 @@ class Shots(Tasks):
 
     def ingest_preview(self, shot, preview_file, range):
         import tempfile
-        from smks_studio.flow.common.file.video import ConvertVideo
+        from smks_studio.flow.common.action.video import ConvertVideo
         try:
             references = shot.get_task("Reference S")
         except flow.MappedNameError:
