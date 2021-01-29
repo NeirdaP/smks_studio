@@ -267,9 +267,14 @@ class MayaLayoutActor(MayaActor):
                     cmds.setAttr("%s.visibility" % ctrl, 1)
                 except:
                     pass
-                to_delete = [child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
-                             if child not in world_ctrl
-                             and not any(sub_child not in parents for sub_child in cmds.listRelatives(child, allDescendents=True))]
+                to_delete = []
+
+                for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True):
+                    if child not in world_ctrl:
+                        sub_children = cmds.listRelatives(child, allDescendents=True)
+                        if not sub_children or not any(sub_child not in parents for sub_child in sub_children):
+                            to_delete.append(child)
+
                 worker.message("DELETE", to_delete)
                 cmds.delete(to_delete)
             if parents:
@@ -346,6 +351,7 @@ class MayaGPUActor(MayaActor):
         super(MayaProduct, self).build(job, worker)
         main_source = self.main_source.get()
         source_path = main_source.get_direct_read_path()
+        self.file.trash_local()
         export_path = self.file.path()
 
         setup_input = self.get_setup_input()
@@ -767,6 +773,8 @@ class ActorizationTask(AssetProductTask):
 
         actors = []
         for type in actors_type:
+            if isinstance(type, str):
+                type = ActorsChoices.CHOICES.get(type)
             actor = self.outputs.get_product_of_type(type)
             if not actor:
                 actor = self.outputs.add("", type)

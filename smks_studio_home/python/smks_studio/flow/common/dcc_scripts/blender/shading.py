@@ -94,3 +94,27 @@ def connect_material_nodes(material, src_node, output_name, dst_node, input_name
     :return:
     """
     return material.node_tree.links.new(dst_node.inputs[input_name], src_node.outputs[output_name])
+
+
+def get_nodes(node_tree, attr=None, value=None):
+    """
+    get all nodes you want
+
+    Args:
+        node_tree (blender node tree): the node tree where you want to search for nodes
+        attr (str): the attribute used to search
+        value (str): the value the attribute have to match
+
+    Returns:
+        list or node obj: all nodes found
+    """
+
+    if not hasattr(node_tree.nodes[0], attr):
+        raise ValueError("this attribute %s does not exist for node object" % attr)
+
+    all_nodes = [node for node in node_tree.nodes if getattr(node, attr) == value]
+
+    if len(all_nodes) == 1:
+        return all_nodes[0]
+
+    return all_nodes
