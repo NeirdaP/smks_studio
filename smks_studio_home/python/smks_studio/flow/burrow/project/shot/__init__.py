@@ -966,14 +966,18 @@ class Shots(Tasks):
         logger.info("Search sequences\nprogress:0")
 
         for source_folder in source_folders:
+            folder = os.path.basename(source_folder)
+            if 'Act' in folder and 'Seq' in folder:
+                seq_folders[source_folder] = dict()
             for root, folders, files in os.walk(source_folder):
                 for folder in folders:
                     if 'Act' in folder and 'Seq' in folder:
-                        seq_folder = os.path.join(root, folder)
-                        seq_folders[seq_folder] = dict()
-                        for sub_root, sub_folders, sub_files in os.walk(seq_folder):
-                            seq_folders[seq_folder][sub_root] = sub_files
-                            steps += len(sub_files)
+                        seq_folders[os.path.join(root, folder)] = dict()
+
+        for seq_folder in seq_folders:
+            for sub_root, sub_folders, sub_files in os.walk(seq_folder):
+                seq_folders[seq_folder][sub_root] = sub_files
+                steps += len(sub_files)
             step += 1
 
         for seq_folder, folders in seq_folders.items():
