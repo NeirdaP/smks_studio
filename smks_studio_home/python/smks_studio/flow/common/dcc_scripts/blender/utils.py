@@ -367,6 +367,10 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             col.make_local()
             col.name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
+            for child in col.children:
+                child.make_local()
+                child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
+
             for obj in col.all_objects:
                 obj.select_set(True)
                 obj.name = obj.name.rsplit('.', 1)[0] + ".%03d" % int_id
