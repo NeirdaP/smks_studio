@@ -4,6 +4,7 @@ import re
 
 try:
     import bpy
+    from bpy_types import Collection
 except ImportError:
     logging.getLogger("kabaret.smks_studio.blender").warning("Cannot import bpy ! You should use this module in Blender")
     bpy = None
@@ -240,40 +241,83 @@ def link_external_scene(blender_path, collection_pattern='*', destination_scene=
     return imported
 
 
-def reference_external_scene(blender_path, library_override=False,
-                             collection_pattern='*', id=None, destination_scene=None, messager=None):
-    import fnmatch
+def get_id(id):
     import re
+
+    int_id = 1
+
+    try:
+        int_id = int(re.findall(r"\d+", id)[0])
+    except Exception as e:
+        print("Cannot find id number in %s: %s" % (id, e))
+
+    return int_id
+
+
+def reference_external_scene(blender_path, library_override=False, collection_pattern='*',
+                             instanciate=True, id=None, destination_scene=None, messager=None):
+    """
+    Link an external collection
+
+    Args:
+        blender_path (str): Blender filepath to link
+        library_override (bool): (Default is False)
+        collection_pattern (str): the collection to link (Default is "*")
+        instanciate (bool): to import a collection instance (Default is False)
+        id (str): the id of the collection, usefull to numerotate (Default is None)
+        destination_scene (blender scene): the scene to link the collection (Default is None)
+
+    Returns:
+        list: all collections or collection instances imported
+    """
+
+    import fnmatch
+    import os
+
     if not messager:
         messager = print_message
-
     messager("Reference %s" % blender_path)
-    with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
-        data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
+
+    cols = set()
+    imported = []
 
     if not destination_scene:
         destination_scene = bpy.context.scene
-        destination_collection = bpy.context.collection
 
-    imported = []
+    # if lib already exists for instance collection, use the already linked collection
+    if blender_path in [lib.filepath for lib in bpy.data.libraries] and instanciate:
 
-    cols = set()
-    for col in data_dst.collections:
+        lib = bpy.data.libraries.get(os.path.basename(blender_path))
+
+        external_cols = [user for user in lib.users_id if isinstance(user, Collection) if
+                            fnmatch.fnmatch(user.name, collection_pattern)]
+
+    else:
+        with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
+            data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
+
+            if instanciate:
+                external_cols = [col for col in data_dst.collections if not get_collection_parent(col, data_dst)]
+            else:
+                external_cols = data_dst.collections
+
+    for col in external_cols:
         print("reference", col)
-        if get_collection_parent(col, data_dst):
-            continue
+
         unselect_all()
         instance = None
 
+        # Set the id number to the collection name
         if not id:
             id = col.name
 
         int_id = 1
         try:
-            int_id = int(re.findall(r"\d+", col.name)[0])
+            int_id = int(re.findall(r"\d+", id)[0])
         except Exception as e:
-            print("Cannot find id number in %s: %s" % (col.name, e))
+            print("Cannot find id number in %s: %s" % (id, e))
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
+
         print("Search for %s" % collection_name)
         try:
             instance = bpy.data.objects[collection_name]
@@ -290,29 +334,48 @@ def reference_external_scene(blender_path, library_override=False,
                 except KeyError:
                     pass
 
-        if not instance or instance.instance_type != "COLLECTION":
-            instance = bpy.data.objects.new(col.name, None)
-            instance.instance_type = "COLLECTION"
+        if instanciate:
 
-        try:
-            existing_collection = bpy.data.collections[col.name]
-        except KeyError:
-            pass
+            if not instance or instance.instance_type != "COLLECTION":
+                instance = bpy.data.objects.new(collection_name, None)
+                instance.instance_type = "COLLECTION"
+
+            try:
+                existing_collection = bpy.data.collections[col.name]
+            except KeyError:
+                pass
+            else:
+                if existing_collection.library is None:
+                    root = [object for object in existing_collection.objects if "ROOT" in object.name]
+                    if root and root[0].location.length > 1:
+                        instance.location = root[0].location
+                        instance.rotation_quaternion = root[0].rotation_quaternion
+
+            instance.instance_collection = col
+            instance["reference_id"] = id
+            try:
+                print(destination_scene, destination_scene.collection)
+                destination_scene.collection.objects.link(instance)
+            except RuntimeError as e:
+                print(e)
+
+            cols.add(instance)
+
         else:
-            if existing_collection.library is None:
-                root = [object for object in existing_collection.objects if "ROOT" in object.name]
-                if root and root[0].location.length > 1:
-                    instance.location = root[0].location
-                    instance.rotation_quaternion = root[0].rotation_quaternion
+            destination_scene.collection.children.link(col)
 
-        instance.instance_collection = col
-        instance["reference_id"] = id
-        try:
-            print(destination_scene, destination_scene.collection)
-            destination_scene.collection.objects.link(instance)
-        except RuntimeError as e:
-            print(e)
-        cols.add(instance)
+            col.make_local()
+            col.name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
+
+            for obj in col.all_objects:
+                obj.select_set(True)
+                obj.name = obj.name.rsplit('.', 1)[0] + ".%03d" % int_id
+                # obj.id_data.make_local()
+
+            bpy.ops.object.make_local(type='SELECT_OBJECT')
+            unselect_all()
+
+            cols.add(col)
 
     for col in cols:
         if library_override:
@@ -321,7 +384,7 @@ def reference_external_scene(blender_path, library_override=False,
             bpy.context.view_layer.objects.active = col
             bpy.ops.object.make_override_library()
         try:
-            imported += col.instance_collection.all_objects
+            imported.append(col)
         except ReferenceError:
             pass
 
