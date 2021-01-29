@@ -2,7 +2,7 @@
 import bpy
 import json
 
-from smks_studio.flow.common.dcc_scripts.blender.utils import get_nodes
+from smks_studio.flow.common.dcc_scripts.blender.shading import get_nodes
 
 
 def create_aov(aov_name, view_layer=None):
@@ -18,7 +18,7 @@ def create_aov(aov_name, view_layer=None):
     return aov
 
 
-def assign_aov(aov_name, objects=[], aov_library_file=None):
+def assign_aov(aov_name, objects=None, aov_library_file=None):
     """
     assign a custom aov on objects materials
 
@@ -36,7 +36,7 @@ def assign_aov(aov_name, objects=[], aov_library_file=None):
             continue
         create_aov(aov_name, view_layer=view_layer)
 
-    if not aov_name in [nd_grp.name for nd_grp in bpy.data.node_groups]:
+    if aov_name not in [nd_grp.name for nd_grp in bpy.data.node_groups]:
         with bpy.data.libraries.load(filepath=aov_library_file, link=False) as (data_src, data_dst):
             data_dst.node_groups = [nd_grp for nd_grp in data_src.node_groups if aov_name in nd_grp]
 
