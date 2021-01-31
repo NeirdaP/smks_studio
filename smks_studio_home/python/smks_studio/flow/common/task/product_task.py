@@ -328,6 +328,19 @@ class ProductTask(Task):
     def get_default_work_type(self, for_basename=''):
         return None
 
+    def get_default_work(self, create=False):
+        type = self.get_default_work_type()
+        if type is not None:
+            for work in self.works.mapped_items():
+                if isinstance(work, type):
+                    return work
+            if create:
+                return self.add_work_file('', type)
+        try:
+            return next(self.works.mapped_items())
+        except:
+            return self.add_work_file('', None)
+
     def get_default_work_name(self):
         try:
             return "%s-%s" % (self._group.files_prefix(), self.name())
@@ -356,4 +369,16 @@ class ProductTask(Task):
         return self.outputs.mapped_items()
 
     def on_validate(self, product):
-        pass
+        try:
+            file = product.file
+        except AttributeError:
+            return
+        vs_system = self.root().project().versioning_system()
+        rev_id = vs_system.get_version_revision(file, version_id="VALID")
+        message = vs_system.get_revision_entry(file, rev_id)[3]
+        if "status:" in message:
+            message, status = message.split('status:')
+        else:
+            status = None
+        self.add_comment("%s has been validated with message:\n\n%s" %
+                         (os.path.basename(product.file_path()), message), status)

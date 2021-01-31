@@ -315,6 +315,9 @@ class Tasks(SmksMap, FolderMixin):
             if isinstance(item, type):
                 return item
         if create:
+            if self.has_mapped_name(type.TYPENAME):
+                self.change_type(type.TYPENAME, type)
+                return self.get_mapped(type.TYPENAME)
             return self.add(type.TYPENAME, type)
         return None
 
