@@ -36,28 +36,26 @@ def visible_assets_in_cameras(maya, camera, frame):
     activeView = mui.M3dView.active3dView()
 
     om.MGlobal.selectFromScreen(0, 0, activeView.portWidth(), activeView.portHeight(), om.MGlobal.kReplaceList)
-    items = cmds.ls(["*", "**:*"], sl=True, objectsOnly=True, long=True)
+    items = cmds.ls(["*", "*::*"], sl=True, objectsOnly=True, long=True)
 
     return items
 
 
 def select_visible_assets(maya, frame, layout, shot):
-    model_panel = maya.cmds.getPanel(wf=True)
-    if maya.cmds.getPanel(wf=True) not in maya.cmds.getPanel(type='modelPanel'):
-        raise RuntimeError("Please select a viewer !")
-    camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
-    # render_cameras = layout.get_shot_cameras()
-    # maya_cameras = maya.cmds.ls(long=True, cameras=True)
-    # cameras = []
-    # for render_cam in render_cameras:
-    #     cameras = cameras + [cam_name for cam_name in maya_cameras if render_cam in cam_name]
+    if shot.camera:
+        camera = shot.camera
+    else:
+        model_panel = maya.cmds.getPanel(wf=True)
+        if maya.cmds.getPanel(wf=True) not in maya.cmds.getPanel(type='modelPanel'):
+            raise RuntimeError("Please select a viewer !")
+        camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
 
     objects = visible_assets_in_cameras(maya, camera, frame)
     # add_assets_to_shot(layout, shot, objects)
 
 
 def add_selected_as_shot_casting(maya, shot, layout):
-    objects = maya.cmds.ls(["*", "**:*"], sl=True, objectsOnly=True)
+    objects = maya.cmds.ls(["*", "*::*"], sl=True, objectsOnly=True)
     add_assets_to_shot(layout, shot, objects)
 
 
@@ -139,10 +137,20 @@ class Shot(object):
         
     def __init__(self, shot_infos, save_callback):
         super(Shot, self).__init__()
+
+        try:
+            import maya
+            import maya.cmds
+        except ImportError:
+            self._maya = None
+        else:
+            self._maya = maya
+
         self._save_callback = save_callback
         self.shot_infos = None
         self._edited_infos = {}
         self.casting = None
+        self.camera = None
         self.first = self.last = self.nb_frames = 0
         self.shot_name = self.label = ''
 
@@ -188,6 +196,11 @@ class Shot(object):
         self.shot_name = self.shot_infos.get('name')
         self.first = self.shot_infos.get('first')
         self.last = self.shot_infos.get('last')
+        cameras = self.shot_infos.get('cameras')
+        if cameras and self._maya:
+            cameras = self._maya.cmds.ls(self.camera, cameras=True)[0]
+            if cameras:
+                self.camera = cameras
         self.nb_frames = self.last-self.first+1
 
         self.update_label()
