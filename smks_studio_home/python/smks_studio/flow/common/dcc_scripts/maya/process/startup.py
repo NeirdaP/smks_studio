@@ -219,7 +219,7 @@ def install_kabaret_ui_client():
             import logging
             import sys
 
-            smks_logger = logging.getLogger('kabaret.smks_studio')
+            smks_logger = logging.getLogger('kabaret.smks_studio.maya')
 
             if not debug:  # not debug
                 handler = MayaMessageBoxLogger(self.main_window_manager)

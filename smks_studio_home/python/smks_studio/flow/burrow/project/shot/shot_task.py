@@ -176,6 +176,9 @@ class BABGroup(Video):
 
         project = self.root().project()
         preset = ''
+        fps = project.get_settings().image.frame_rate.get()
+        resolution = project.get_settings().image.get_resolution()
+
         for shot in self._sequence.get_sequence_shots():
             try:
                 shot_task = shot.get_task(self._task.name())
@@ -187,7 +190,7 @@ class BABGroup(Video):
                     shot_images = product.folder.default_product(force_update=True)
                     if not shot_images:
                         shot_images = product.folder.products(True, True)[0]
-                except (AttributeError, IndexError):
+                except (AttributeError, IndexError, KeyError):
                     continue
                 if shot_images:
                     break
@@ -197,8 +200,6 @@ class BABGroup(Video):
             source_path = get_sequence_pattern(shot_images[1])
             start = shot_images[2]
             duration = shot_images[3] - shot_images[2] + 1
-
-            fps = project.get_settings().image.frame_rate.get()
 
             directory = os.path.dirname(source_path)
             meta_files = glob.glob1(directory, "*.meta")
@@ -211,6 +212,7 @@ class BABGroup(Video):
                     data = json.load(fp)
                 shot_sounds = data.get("sounds", [])
                 for sound in shot_sounds:
+                    sound["offset"] += shot.montage.first.get()
                     sound["path"] = os.path.join(directory, sound["filename"])
                     sounds.append(sound)
                 fps = data.get("frame_rate", fps)
@@ -220,7 +222,8 @@ class BABGroup(Video):
 
             images.append(dict(
                 path=source_path,
-                start=start, duration=duration, fps=fps
+                images_start=start, duration=duration, fps=fps,
+                edit_start=shot.montage.first.get()
             ))
 
         format = 'mp4'
@@ -232,7 +235,8 @@ class BABGroup(Video):
         else:
             parameters = dict()
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-        ConvertVideo.convert_multi_sequences(images, preview, format, sounds=sounds, **parameters)
+        ConvertVideo.convert_multi_sequences(images, preview, format, resolution=resolution,
+                                             sounds=sounds, **parameters)
 
         self.add_to_versioning()
         shutil.copyfile(preview, self.path())
@@ -245,7 +249,7 @@ class BABGroup(Video):
 
         task_status = "Supervisor review" if change_status else None
         prod_tracker.add_preview(id, self.path(), task_status=task_status)
-        logging.getLogger("kabaret.smks_studio.blast").info("Blast has been sended to prod tracker !")
+        logging.getLogger("kabaret.smks_studio.maya").info("Blast has been sended to prod tracker !")
 
 
 class ShotProductTask(ProductTask):

@@ -594,7 +594,7 @@ class PublishBlastAction(flow.Action):
     def _publish_process(self, blast_info, blast_folder, next_version, dst):
         import glob
         import shutil
-        log = logging.getLogger('kabaret.smks_studio.blast')
+        log = logging.getLogger('kabaret.smks_studio.maya')
 
         publish_message = blast_info['publish_message']
         src_path = blast_info['blast_path']
