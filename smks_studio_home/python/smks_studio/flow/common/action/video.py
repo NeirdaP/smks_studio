@@ -292,6 +292,8 @@ class ConvertVideo(object):
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
     AUDIO_EXT = ['.wav', '.mp3', '.flac']
 
+    PLACEHOLDER_IMAGE = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_small.png"
+
     @classmethod
     def executable(cls):
         return r"I:\bin\ffmpeg\2021-ga423bc9dc2-win64\bin\ffmpeg.exe"
@@ -539,6 +541,7 @@ class ConvertVideo(object):
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
         input_id = 1
+
         if sound_file:
             args += ['-i', sound_file]
             maps += ['-map', '%s:a' % input_id]
@@ -549,26 +552,28 @@ class ConvertVideo(object):
 
         if sounds:
             filter = ''
-            mixout = ''.join('[s%d]' % (input_id+id) for id in range(len(sounds))) + \
-                     "amix=inputs=%d:dropout_transition=0,volume=%d[mixout]" % (len(sounds), len(sounds))
+            nb_sounds = len(sounds)
+            mixout = ''.join('[l%d][r%d]' % (input_id+id, input_id+id) for id in range(nb_sounds)) + \
+                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds*2, nb_sounds*2+1)
             for sound in sounds:
                 offset = int(1000 * sound["offset"] / frame_rate)
                 source_start = frames_to_timecode(sound["source_start"], frame_rate)
                 source_end = frames_to_timecode(sound["source_end"], frame_rate)
                 # if sum(offset) > 1:
                 #     args += ['-itsoffset', '%02d:%02d:%02d.%02d' % offset]
-                args += ['-i', os.path.relpath(sound["path"], directory)]
+                args += ['-i', sound["path"]]
                 if sum(source_start) > 1:
                     args += ["-ss", "%02d:%02d:%02d.%02d" % source_start]
                     if sum(source_end) > 1:
                         args += ["-to", "%02d:%02d:%02d.%02d" % source_end]
-                filter += "[%d]adelay=%d|%d[s%d];" % (input_id, offset, offset, input_id)
+                filter += "[%d]adelay=%d|%d,channelsplit[l%d][r%d];" % \
+                          (input_id, offset, offset, input_id, input_id)
                 input_id += 1
 
             filter += mixout
             maps += ['-filter_complex', filter]
-            maps += ['-map', '[mixout]']
-            input_id += len(sounds)
+            # maps += ['-map', '[mixout]']
+            maps += ['-metadata:s:a', 'language=fra']
 
         args += maps
         args += ['-f', output_video_format]
@@ -630,16 +635,23 @@ class ConvertVideo(object):
         input_id = 0
 
         frame_rate = 24
+        end = next(iter(sequences)).get("edit_start", 0) - 1
         for sequence in sequences:
             frame_rate = sequence.get('fps', frame_rate)
+            start = sequence.get("edit_start", 0)
+            if start > end + 1:
+                offset = (start - end - 1) / frame_rate
+                args += ['-loop', '1', '-t', str(offset), '-i', cls.PLACEHOLDER_IMAGE]
+                input_id += 1
+            end = start + sequence.get("duration", 1)
             args += ['-f', 'image2', '-r', str(frame_rate)]
-            args += ['-start_number', str(sequence.get('start', 1))]
+            args += ['-start_number', str(sequence.get('images_start', 1))]
             args += ['-i', sequence.get('path', 24)]
             input_id += 1
 
         videos_params = []
         videos_ids = []
-        for i in range(len(sequences)):
+        for i in range(input_id):
             if resolution[0] + resolution[1] > 0:
                 videos_params.append("[%s]scale=%s:%s,pad=%s:%s:(ow-iw)/2:(oh-ih)/2,setsar=1[v%s]"
                                   % (i, resolution[0], resolution[1], resolution[0], resolution[1], i))
@@ -648,7 +660,7 @@ class ConvertVideo(object):
             videos_ids.append('[v%s]' % i)
 
         maps += ['-filter_complex', "%s;%sconcat=n=%s:v=1[v]"
-                 % (';'.join(videos_params), ''.join(videos_ids), len(sequences))]
+                 % (';'.join(videos_params), ''.join(videos_ids), input_id)]
         maps += ['-map', '[v]']
 
         if input_decode_mode:
@@ -664,8 +676,9 @@ class ConvertVideo(object):
 
         if sounds:
             filter = ''
-            mixout = ''.join('[s%d]' % (input_id+id) for id in range(len(sounds))) + \
-                     "amix=inputs=%d:dropout_transition=0,volume=%d[mixout]" % (len(sounds), len(sounds))
+            nb_sounds = len(sounds)
+            mixout = ''.join('[l%d][r%d]' % (input_id + id, input_id + id) for id in range(nb_sounds)) + \
+                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds * 2, nb_sounds * 2 + 1)
             for sound in sounds:
                 offset = int(1000 * sound["offset"] / frame_rate)
                 source_start = frames_to_timecode(sound["source_start"], frame_rate)
@@ -677,13 +690,14 @@ class ConvertVideo(object):
                     args += ["-ss", "%02d:%02d:%02d.%02d" % source_start]
                     if sum(source_end) > 1:
                         args += ["-to", "%02d:%02d:%02d.%02d" % source_end]
-                filter += "[%d]adelay=%d|%d[s%d];" % (input_id, offset, offset, input_id)
+                filter += "[%d]adelay=%d|%d,channelsplit[l%d][r%d];" % \
+                          (input_id, offset, offset, input_id, input_id)
                 input_id += 1
 
             filter += mixout
             maps += ['-filter_complex', filter]
-            maps += ['-map', '[mixout]']
-            input_id += len(sounds)
+            # maps += ['-map', '[mixout]']
+            maps += ['-metadata:s:a', 'language=fra']
 
         args += maps
         args += ['-f', output_video_format]
@@ -901,8 +915,15 @@ class ConversionPreset(flow.values.ChoiceValue):
     def get_preset(self):
         if not self.get():
             return None
-        admin = self.root().project().admin
-        return admin.conversion_presets.get_mapped(self.get())
+        try:
+            admin = self.root().project().admin
+            return admin.conversion_presets.get_mapped(self.get())
+        except AttributeError:
+            try:
+                return self.root().project().conversion_presets.get_mapped(self.get())
+            except AttributeError:
+                pass
+        return None
 
     def default(self):
         return self.choices()[0]

@@ -65,6 +65,31 @@ class MayaBlastProduct(MayaProduct):
                       width=width, height=height, scale=1, bg_color=None, supa_distord_compatible=False,
                       display_types=display_types, display_options=display_options, hud_options=hud_options)
 
+    def load_shot_sound(self):
+        from smks_studio.utils.file import make_smart_path
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from maya import cmds
+
+        shot_in, shot_out = self._shot.montage.get_scene_range()
+
+        extra_folder = self._shot.extra_resources.path()
+        sounds_list = []
+        for root, dirs, files in os.walk(extra_folder):
+            if 'anim' not in os.path.relpath(root, extra_folder).lower():
+                continue
+            if os.path.basename(root).startswith('.'):
+                continue
+            for f in files:
+                if f.endswith('.wav') and '_16b' not in f:
+                    sounds_list.append('/'.join([root, f]))
+        for sound in sounds_list:
+            try:
+                sound = sound.replace('\\', '/')
+                sound_name = sound.split('/')[-1].split('.wav')[0]
+                maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
+            except:
+                continue
+
     def build(self, job, worker):
         import tempfile
         import shutil
@@ -121,12 +146,18 @@ class MayaBlastProduct(MayaProduct):
                     if 'GPU' in current_path:
                         maya_utils.change_reference(namespace, input_path, messager=worker.message)
 
+        self.load_shot_sound()
+
         worker.message("Auto Lights")
-        cmds.ambientLight(intensity=0.5)
-        cmds.directionalLight(intensity=1.0, rotation=[-45, -45, -45])
-        # cmds.directionalLight(intensity=0.3, rotation=[45, 0, 45])
-        cmds.directionalLight(intensity=1.5, rotation=[0, 0, -45])
-        cmds.directionalLight(intensity=3, rotation=[0, -45, 0])
+        cmds.ambientLight(intensity=0.6)
+        cmds.directionalLight(intensity=0.4)
+
+        light = cmds.createNode("transform")
+        light = cmds.createNode("areaLight", p=light)
+        cmds.setAttr("%s.intensity" % light, 0.2)
+        light = cmds.createNode("transform")
+        light = cmds.createNode("volumeLight", p=light)
+        cmds.setAttr("%s.intensity" % light, 0.2)
 
         camera = ''
         cameras = cmds.ls(self._shot.get_cameras(), cameras=True)
@@ -154,7 +185,7 @@ class MayaBlastProduct(MayaProduct):
         worker.message('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
 
         blast_folder.add_to_versioning()
-        blast_folder.create_new_version(next_version, True)
+        blast_folder.create_new_version(next_version, False)
         dst = blast_folder.get_version_path(next_version, in_repo=True)
         vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
 
@@ -177,14 +208,18 @@ class MayaBlastProduct(MayaProduct):
             worker.message('Copying %s -> %s' % (meta_file, dst))
             shutil.copy(meta_file, dst)
 
-        if job.do_publish.get() and blast_folder.can_publish()[0]:
+        if job.do_publish.get():
+            worker.message("Publishing Blast")
             try:
                 message = job.publish_message.get()
             except AttributeError:
                 message = ""
             if not message:
                 message = "Initialize Product"
-            blast_folder.do_publish(message, also_validate=True)
+            if blast_folder.can_publish()[0]:
+                blast_folder.do_publish(message, also_validate=True)
+            else:
+                blast_folder.do_validate_last_version()
             blast_folder.touch()
         self._task.add_comment("Auto Blast %s" % next_version, status="Supervisor review")
 
@@ -194,6 +229,8 @@ class MayaBlastProduct(MayaProduct):
     def on_validate(self, rvs_file):
         import threading
         import time
+
+        print("ON VALIDATE")
 
         self.send_to_prod_tracker.run('')
         time.sleep(2)

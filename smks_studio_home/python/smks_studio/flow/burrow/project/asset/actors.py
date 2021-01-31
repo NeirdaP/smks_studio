@@ -279,16 +279,19 @@ class MayaLayoutActor(MayaActor):
                 cmds.delete(to_delete)
             if parents:
                 parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
-                worker.message(parent)
-                worker.message(world_ctrl)
                 for mesh_parent in parents:
+
                     if not cmds.objExists(mesh_parent):
                         continue
+                    worker.message("Move %s" % mesh_parent)
                     utils.unlock_transforms(mesh_parent)
                     try:
-                        to_keep.add(cmds.parent(mesh_parent, parent))
+                        new_parent = cmds.parent(mesh_parent, parent)
                     except Exception:
                         pass
+                    else:
+                        to_keep.update(new_parent)
+
             else:
                 to_keep.update(meshes)
             worker.message(to_keep)

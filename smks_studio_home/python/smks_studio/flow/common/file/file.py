@@ -1799,6 +1799,7 @@ class Folder(Versionable, FolderMixin):
         return self.create_new_versions([version], also_validate, in_repo, message)
 
     def create_new_versions(self, versions, also_validate, in_repo=False, message=''):
+        # TODO: remove also_validate option
         path = self.path()
         if not os.path.isdir(path):
             os.makedirs(path)
@@ -1812,7 +1813,7 @@ class Folder(Versionable, FolderMixin):
             if also_validate:
                 vs_system.add_version_to_version(self, valid_version, head_version)
         else:
-            vs_system.publish(self, message or "New Version", also_validate)
+            vs_system.publish(self, message or "New Version", False)
 
         head_rev = vs_system.get_version_revision(self, head_version)
         work_rev = vs_system.get_version_revision(self, "WORK")

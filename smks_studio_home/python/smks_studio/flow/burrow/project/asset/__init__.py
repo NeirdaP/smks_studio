@@ -8,7 +8,7 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -218,6 +218,7 @@ class Asset(TasksGroupTask):
                 self.casting.remove(item.name())
             else:
                 item.import_sub_casting(only_missing=True)
+
 
 class LibraryTask(Asset):
     ICON = "prop"
@@ -531,6 +532,8 @@ class Assets(Tasks):
     TYPENAME = "Bank Production"
 
     settings = flow.Child(AssetsSettings)
+    default_cam = SmksConnection(CamTask)
+
     edit_settings = flow.Child(GoToSettings)
     ingest = flow.Child(IngestAssets)
     add_task = copy_child(Tasks.add_task).ui(label="Add Asset")
@@ -544,6 +547,16 @@ class Assets(Tasks):
             SetTask.TYPENAME: SetTask,
             CamTask.TYPENAME: CamTask,
         }
+
+    def get_default_cam(self):
+        cam = self.default_cam.get()
+        if cam:
+            return cam
+        for asset in self.mapped_items():
+            if isinstance(asset, CamTask):
+                self.default_cam.set(asset)
+                return asset
+        raise RuntimeError("There is no default camera in banks !")
 
     def get_settings(self):
         return self.settings
