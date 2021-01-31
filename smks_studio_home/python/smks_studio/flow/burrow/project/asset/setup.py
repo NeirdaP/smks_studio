@@ -183,6 +183,7 @@ class SetupTask(AssetProductTask):
         return SetupProduct
 
     def on_validate(self, product):
+        super(SetupTask, self).on_validate(product)
         from .actors import ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)

@@ -30,21 +30,21 @@ def get_bake_range(messager, start=-1, end=-1):
 
 
 def has_keyframes(first, last):
-    cmds.select(cmds.ls(["*", "**:*"]))
+    cmds.select(cmds.ls(["*", "*::*"]))
     return bool(cmds.keyframe(time=(first, last), query=True, valueChange=True, timeChange=True))
 
 
 def remove_keys(first, last, messager):
     messager('Remove keys from %r to %r' % (first, last))
 
-    cmds.select(cmds.ls(["*", "**:*"]))
+    cmds.select(cmds.ls(["*", "*::*"]))
     cmds.currentTime(first - 1)
     cmds.cutKey(time=(first, last), option='keys')
 
 
 def animated_attributes(first, last):
     attributes = set()
-    for object in cmds.ls(["*", "**:*"], transforms=True):
+    for object in cmds.ls(["*", "*::*"], transforms=True):
         animAttributes = cmds.listAnimatable(object)
         if not animAttributes:
             continue
@@ -62,14 +62,10 @@ def shift_keys(first, last, time_shift, messager):
 
     first, last, time_shift = int(first), int(last), int(time_shift)
     for attr in animated_attributes(first, last):
-        if 'world' in attr.lower():
-            messager(attr, cmds.keyframe(attr, time=(first, last), query=True))
         try:
             cmds.keyframe(attr, edit=True, relative=True, timeChange=time_shift, time=(first, last))
         except Exception as e:
             messager("\t Cannot shift %s: %s" % (attr, e))
-        if 'world' in attr.lower():
-            messager(attr, cmds.keyframe(attr, time=(first+time_shift, last-time_shift), query=True))
 
 
 def add_to_bksn(objects, bksn_set_name, messager=None):

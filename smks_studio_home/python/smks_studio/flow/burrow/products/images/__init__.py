@@ -133,59 +133,58 @@ class SendToProdTracker(SmksAction):
         if button is self.CANCEL:
             return
         id = self._task._prod_tracker_id.get()
-        if id:
-            project = self.root().project()
-            preset = self.conversion_preset.get_preset()
-            prod_tracker = project.production_tracker_client()
+        project = self.root().project()
+        preset = self.conversion_preset.get_preset()
+        prod_tracker = project.production_tracker_client()
 
-            product = self._product.folder.default_product(force_update=True)
+        product = self._product.folder.default_product(force_update=True)
+        if not product:
+            product = self._product.folder.products(True, True)
             if not product:
-                product = self._product.folder.products(True, True)
-                if not product:
-                    raise RuntimeError("Cannot find images !")
-                product = product[0]
-            source_path = get_sequence_pattern(product[1])
-            start = product[2]
-            duration = product[3] - product[2] + 1
+                raise RuntimeError("Cannot find images !")
+            product = product[0]
+        source_path = get_sequence_pattern(product[1])
+        start = product[2]
+        duration = product[3] - product[2] + 1
 
-            sounds = []
-            fps = project.get_settings().image.frame_rate.get()
+        sounds = []
+        fps = project.get_settings().image.frame_rate.get()
 
-            directory = os.path.dirname(source_path)
-            meta_files = glob.glob1(directory, "*.meta")
-            meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+        directory = os.path.dirname(source_path)
+        meta_files = glob.glob1(directory, "*.meta")
+        meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
 
-            data = {}
-            logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
-            if os.path.exists(meta_file):
-                with open(meta_file) as fp:
-                    data = json.load(fp)
-                sounds = data.get("sounds", [])
-                if data.get("sound"):
-                    sounds.append(data.get("sound"))
-                for i in range(len(sounds)):
-                    sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
-                fps = data.get("frame_rate", fps)
+        data = {}
+        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+        if os.path.exists(meta_file):
+            with open(meta_file) as fp:
+                data = json.load(fp)
+            sounds = data.get("sounds", [])
+            if data.get("sound"):
+                sounds.append(data.get("sound"))
+            for i in range(len(sounds)):
+                sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
+            fps = data.get("frame_rate", fps)
 
-            if data:
-                duration = data.get('frame_count')
+        if data:
+            duration = data.get('frame_count')
 
-            format = 'mp4'
-            if preset:
-                parameters = preset.get_parameters()
-                if parameters.get('output_video_format'):
-                    format = parameters['output_video_format']
-                    del parameters['output_video_format']
-            else:
-                parameters = dict()
+        format = 'mp4'
+        if preset:
+            parameters = preset.get_parameters()
+            if parameters.get('output_video_format'):
+                format = parameters['output_video_format']
+                del parameters['output_video_format']
+        else:
+            parameters = dict()
 
-            preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-            ConvertVideo.convert_sequence(source_path, start, duration, fps, preview, format, sounds=sounds, **parameters)
-            try:
-                prod_tracker.add_preview(id, preview)
-            except:
-                asset_status = self._tasks.get_mapped("Asset_status")
-                if asset_status._prod_tracker_id.get():
-                    prod_tracker.add_preview(asset_status._prod_tracker_id.get(), preview)
-            logging.getLogger("kabaret.smks_studio.blast").info("Blast %s has been sended to prod tracker !" %
-                                                                self._product.folder.get_valid_versions())
+        preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+        ConvertVideo.convert_sequence(source_path, start, duration, fps, preview, format, sounds=sounds, **parameters)
+        try:
+            prod_tracker.add_preview(id, preview)
+        except:
+            asset_status = self._tasks.get_mapped("Asset_status")
+            if asset_status._prod_tracker_id.get():
+                prod_tracker.add_preview(asset_status._prod_tracker_id.get(), preview)
+        logging.getLogger("kabaret.smks_studio.maya").info("Blast %s has been sended to prod tracker !" %
+                                                            self._product.folder.get_valid_versions())

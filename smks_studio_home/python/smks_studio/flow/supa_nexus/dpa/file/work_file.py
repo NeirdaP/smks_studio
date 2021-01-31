@@ -388,15 +388,10 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
                     print("Cannot update ", parent_oid, e)
-        vs_system = self.root().project().versioning_system()
-        rev_id = vs_system.get_version_revision(file, version_id="VALID")
-        message = vs_system.get_revision_entry(file, rev_id)[3]
-        if "status:" in message:
-            message, status = message.split('status:')
-        else:
-            status = None
-        self._task.add_comment("%s has been validated with message:\n\n%s" %
-                               (os.path.basename(file.path()), message), status)
+        try:
+            self._task.on_validate(self)
+        except AttributeError as e:
+            print("Cannot update ", self._task.name(), e)
 
     def get_scarf_test_types(self):
         return [NoQATest]
