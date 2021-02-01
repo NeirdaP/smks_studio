@@ -395,6 +395,23 @@ class MayaAnimWork(MayaWork):
                 shot_list = self._shot.get_sequence_shots()
                 sequence_in = first
 
+                ns_set = set()
+                for cam in cmds.ls(type='camera'):
+                    if 'CM_Main' not in cam:
+                        continue
+                    camera_transform = cmds.listRelatives(cam, parent=True)[0]
+                    cmds.delete(camera_transform)
+
+                for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
+                    if ns.startswith(':CM_Act'):
+                        ns_set.add(ns)
+
+                for ns in ns_set:
+                    try:
+                        cmds.namespace(removeNamespace=ns, mergeNamesapceWithRoot=True)
+                    except:
+                        cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
+
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
                         continue
@@ -441,9 +458,9 @@ class MayaAnimWork(MayaWork):
                                 alembic_node = node
                             elif cmds.objectType(node, isType='camera') and shot_name_l in node.lower():
                                 cam_node = node
-                            elif not cmds.listRelatives(node, shapes=True):
-                                cmds.lockNode(node, l=False)
-                                cmds.delete(node)
+                            # elif not cmds.listRelatives(node, shapes=True):
+                            #     cmds.lockNode(node, l=False)
+                            #     cmds.delete(node)
 
                         if alembic_node:
                             offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
@@ -674,8 +691,9 @@ class MayaCamWork(MayaAnimWork):
         worker.set_progress(0, max, 'Initializing Scene.')
 
         maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
+        camera_parent = maya_utils.make_transforms("CM_Main")
         if source_path and os.path.isfile(source_path):
-            maya_utils.add_reference(source_path, namespace='CM_%s' % self._shot.name())
+            maya_utils.add_reference(source_path, namespace='CM_%s' % self._shot.name(), parent=camera_parent)
         maya_utils.save_scene(work_file, worker.message)
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
@@ -714,6 +732,10 @@ class CameraTask(BaseAnimTask):
 
     def get_default_product_type(self):
         return CameraMayaProduct
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        return []
 
 
 class SplitJob(MayaLocalJob):

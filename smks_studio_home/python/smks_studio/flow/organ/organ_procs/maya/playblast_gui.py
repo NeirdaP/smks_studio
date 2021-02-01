@@ -303,7 +303,7 @@ class PlayBlastHUDParams(object):
 
     def on_foreground_changed(self, index):
         self.hud_foreground.setStyleSheet(
-            'color: %(col)s;'%{
+            'color: %(col)s;'% {
                 'col': QtGui.QColor(*[i*255 for i in self.hud_foreground_values[index][1]]).name()
             }
         )
