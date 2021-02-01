@@ -102,7 +102,7 @@ class ShotInputs(Inputs):
         return max_index + 1
 
     def has_asset(self, asset, cast_id):
-        input_name = "%s_id%s" % (asset.name, cast_id)
+        input_name = "%s_id%s" % (asset.name(), cast_id)
         return self.has_mapped_name(input_name)
 
     def add_input_from_asset(self, asset, cast_id=None):
