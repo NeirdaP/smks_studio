@@ -54,7 +54,8 @@ class UpdateInputsFromCastingAction(SmksAction):
     def run(self, button):
         if self._task.enabled_casting_actor_types():
             for item in self._asset.casting.mapped_items():
-                self._inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
+                if not self._inputs.has_asset(item.asset.get(), item.cast_id.get()):
+                    self._inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
             self._inputs.touch()
 
 
@@ -75,7 +76,7 @@ class AssetInputs(Inputs):
                 self.add_input_from_asset(item.asset.get(), item.cast_id.get())
 
     def has_asset(self, asset, cast_id):
-        input_name = "%s_id%s" % (asset.name, cast_id)
+        input_name = "%s_id%s" % (asset.name(), cast_id)
         return self.has_mapped_name(input_name)
 
     def get_next_id(self, asset):
