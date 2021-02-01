@@ -7,7 +7,8 @@ from smks_studio.flow.common.dcc_scripts.blender.shading import get_nodes
 
 def create_aov(aov_name, view_layer=None):
     if bpy.context.scene.render.engine != 'CYCLES':
-        raise ValueError("Render engine must be Cycles")
+        print("Render engine must be Cycles")
+        bpy.context.scene.render.engine = "CYCLES"
 
     if not view_layer:
         view_layer = bpy.context.scene.view_layers[0]
@@ -29,7 +30,8 @@ def assign_aov(aov_name, objects=None, aov_library_file=None):
     """
 
     if bpy.context.scene.render.engine != 'CYCLES':
-        raise ValueError("Render engine must be Cycles")
+        print("Render engine must be Cycles")
+        bpy.context.scene.render.engine = "CYCLES"
 
     for view_layer in bpy.context.scene.view_layers:
         if view_layer.cycles.aovs.get(aov_name):
