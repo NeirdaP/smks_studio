@@ -159,5 +159,5 @@ def switch_material(obj, target="OBJECT", make_local=False):
         slot.link = target
         slot.material = mat
 
-    if make_local:
-        mat.make_local()
+        if make_local:
+            mat.make_local()
