@@ -260,7 +260,11 @@ class MayaAnimWork(MayaWork):
         return self._shot.set_shots_info(info)
 
     def pre_build_work(self):
-        pass
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        for input in self._task.inputs.mapped_items():
+            if isinstance(input, ProductRefInput):
+                self.main_source.set(input)
+                break
 
     def get_context_node(self):
         return self._maya_context
@@ -372,7 +376,10 @@ class MayaAnimWork(MayaWork):
 
         maya_utils.set_range(first, last, messager)
 
-        ##
+        if not self._shot.shot.get():
+            return
+
+        ##  Layout init
         if not is_update:
             maya_utils.clean_sequencer()
             maya_utils.clear_sound_files()
@@ -482,7 +489,6 @@ class MayaAnimWork(MayaWork):
                 if is_update and cmds.ls(folder):
                     continue
                 maya_utils.make_transforms(folder)
-
 
     def update_is_available(self):
         return True
