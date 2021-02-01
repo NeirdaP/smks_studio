@@ -291,7 +291,10 @@ class MayaAnimWork(MayaWork):
         handled = False
         reference = ''
 
-        if not self._shot.shot.get() and isinstance(input, AssetActorInput):
+        if self._shot.shot.get():
+            return
+
+        if isinstance(input, AssetActorInput):
             anim_input = input.actor.get_actor()
             try:
                 parent = maya_utils.make_transforms('|'.join((
@@ -377,29 +380,13 @@ class MayaAnimWork(MayaWork):
         maya_utils.set_range(first, last, messager)
 
         if self._shot.shot.get():
+            self.load_shot_sound()
             return
 
         ##  Layout init
         if not is_update:
             maya_utils.clean_sequencer()
             maya_utils.clear_sound_files()
-
-            ns_set = set()
-            for cam in cmds.ls(type='camera'):
-                if 'CM_Main' not in cam:
-                    continue
-                camera_transform = cmds.listRelatives(cam, parent=True)[0]
-                cmds.delete(camera_transform)
-
-            for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
-                if ns.startswith(':CM_Act'):
-                    ns_set.add(ns)
-
-            for ns in ns_set:
-                try:
-                    cmds.namespace(removeNamespace=ns, mergeNamesapceWithRoot=True)
-                except:
-                    cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
 
             camera_parent = cmds.ls("ASSETS|CM") or maya_utils.make_transforms("ASSETS|CM")
             if isinstance(camera_parent, list):
