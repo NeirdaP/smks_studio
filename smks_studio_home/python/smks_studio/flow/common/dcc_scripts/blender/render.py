@@ -144,7 +144,7 @@ def set_attr(root, data):
             setattr(root, attr, value)
 
 
-def switch_material(obj, target="OBJECT", make_local=False):
+def switch_material_slot(obj, target="OBJECT", make_local=False):
     """
     link materials object on DATA or OBJECT slot
 
