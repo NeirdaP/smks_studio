@@ -237,7 +237,7 @@ def generateAlembic(asset_name, objects, path):
     if isinstance(objects, list):
         meshList = objects
     else:
-        meshList = cmds.ls(utils.list_set_content(objects), transforms=True)
+        meshList = utils.get_shapes_transforms(cmds.ls(utils.list_set_content(objects)))
 
     if not meshList:  # if empty:
         meshList = list_all_msh()
