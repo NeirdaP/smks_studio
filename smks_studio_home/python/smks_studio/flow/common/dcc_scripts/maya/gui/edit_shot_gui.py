@@ -54,11 +54,6 @@ def select_visible_assets(maya, frame, layout, shot):
     # add_assets_to_shot(layout, shot, objects)
 
 
-def add_selected_as_shot_casting(maya, shot, layout):
-    objects = maya.cmds.ls(["*", "*::*"], sl=True, objectsOnly=True)
-    add_assets_to_shot(layout, shot, objects)
-
-
 def add_assets_to_shot(layout, shot, objects):
     shot_infos = shot.shot_infos
     casting = shot_infos['casting']
@@ -66,13 +61,34 @@ def add_assets_to_shot(layout, shot, objects):
         asset_namespace = object.split(':')[0]
         try:
             casted_item = layout.get_casting().get_mapped(asset_namespace)
+            info = casted_item.get_casting_info()
         except Exception as e:
             print(e)
             continue
-        if any(casted_item[4] == existing[4] for existing in casting):
+        if any(info[4] == existing[4] for existing in casting):
             continue
         print(asset_namespace)
-        casting.append(casted_item.get_casting_info())
+        casting.append(info)
+    shot_infos['casting'] = casting
+    shot.set_infos(shot_infos)
+    shot.apply_edits()
+
+
+def set_assets_to_shot(layout, shot, objects):
+    shot_infos = shot.shot_infos
+    casting = []
+    for object in objects:
+        asset_namespace = object.split(':')[0]
+        try:
+            casted_item = layout.get_casting().get_mapped(asset_namespace)
+            info = casted_item.get_casting_info()
+        except Exception as e:
+            print(e)
+            continue
+        if any(info[4] == existing[4] for existing in casting):
+            continue
+        print(asset_namespace)
+        casting.append(info)
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
@@ -198,9 +214,10 @@ class Shot(object):
         self.last = self.shot_infos.get('last')
         cameras = self.shot_infos.get('cameras')
         if cameras and self._maya:
-            cameras = self._maya.cmds.ls(self.camera, cameras=True)[0]
+            print(cameras, self._maya.cmds.ls(cameras, cameras=True))
+            cameras = self._maya.cmds.ls(cameras, cameras=True)
             if cameras:
-                self.camera = cameras
+                self.camera = cameras[0]
         self.nb_frames = self.last-self.first+1
 
         self.update_label()
@@ -448,6 +465,7 @@ class ShotLine(QtWidgets.QWidget):
                 ('Paste casting', self._paste_shot_casting),
                 ('Select casting in maya', self._select_casting),
                 ('Add selected to casting', self._add_selected_as_shot_casting),
+                ('Define casting from selected', self._set_selected_as_shot_casting),
             )
             
     def set_edit_mode(self, mode):
@@ -743,7 +761,12 @@ class ShotLine(QtWidgets.QWidget):
         shot.apply_edits()
 
     def _add_selected_as_shot_casting(self, shot):
-        add_selected_as_shot_casting(self._maya, shot, self.layout_panel.layout_task)
+        objects = self._maya.cmds.ls(["*", "*::*"], sl=True, objectsOnly=True)
+        add_assets_to_shot(self.layout_panel.layout_task, shot, objects)
+
+    def _set_selected_as_shot_casting(self, shot):
+        objects = self._maya.cmds.ls(["*", "*::*"], sl=True, objectsOnly=True)
+        set_assets_to_shot(self.layout_panel.layout_task, shot, objects)
 
 
 class ShotLineCtrls(QtWidgets.QToolBar):
