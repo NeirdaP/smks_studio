@@ -291,7 +291,7 @@ class MayaAnimWork(MayaWork):
         handled = False
         reference = ''
 
-        if self._shot.shot.get():
+        if not is_update and self._shot.shot.get():
             return
 
         if isinstance(input, AssetActorInput):
