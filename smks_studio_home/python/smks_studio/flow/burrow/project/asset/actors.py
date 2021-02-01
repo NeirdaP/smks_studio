@@ -77,7 +77,7 @@ class BlenderActor(BlenderProduct):
                 object["Actor_Version"] = version
 
             object.select_set(True)
-            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            bpy.ops.object.transforms_to_deltas(mode='ALL')
             object.select_set(False)
 
         lib_aov = "Q:/RRSpecial/COMMON_RESOURCES/lighting/lighting_custom_aovs.blend"
