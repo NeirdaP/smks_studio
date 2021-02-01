@@ -291,7 +291,7 @@ class MayaAnimWork(MayaWork):
         handled = False
         reference = ''
 
-        if isinstance(input, AssetActorInput):
+        if not self._shot.shot.get() and isinstance(input, AssetActorInput):
             anim_input = input.actor.get_actor()
             try:
                 parent = maya_utils.make_transforms('|'.join((
@@ -376,7 +376,7 @@ class MayaAnimWork(MayaWork):
 
         maya_utils.set_range(first, last, messager)
 
-        if not self._shot.shot.get():
+        if self._shot.shot.get():
             return
 
         ##  Layout init
