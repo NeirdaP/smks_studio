@@ -2,7 +2,7 @@
 import bpy
 import json
 
-from smks_studio.flow.common.dcc_scripts.blender.shading import get_nodes
+from smks_studio.flow.common.dcc_scripts.blender.shading import get_nodes, find_material_output_node
 
 
 def create_aov(aov_name, view_layer=None):
@@ -56,13 +56,22 @@ def assign_aov(aov_name, objects=None, aov_library_file=None):
         if not node_tree:
             continue
 
+        posx = 0
+        posy = 0
+        output_node, links = find_material_output_node(mat)
+        if output_node:
+            posx = output_node.location[0]
+            posy = output_node.location[1]
+
         # create the node group
         aov_node_group = node_tree.nodes.new("ShaderNodeGroup")
         aov_node_group.node_tree = bpy.data.node_groups.get(aov_name)
+        aov_node_group.location = (posx - 200, posy + 200)
 
         # create the output aov node
         aov_output = node_tree.nodes.new("ShaderNodeOutputAOV")
         aov_output.name = aov_name
+        aov_output.location = (posx, posy + 200)
 
         node_tree.links.new(aov_node_group.outputs[0], aov_output.inputs[0])
 
