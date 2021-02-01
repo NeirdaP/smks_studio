@@ -923,12 +923,12 @@ def reference_path(ref):
     return cmds.referenceQuery(node, filename=True)
 
 
-def roots_of(objects):
+def roots_of(objects, reference=True):
     objects = cmds.ls(objects, transforms=True)
     roots = []
     for node in objects:
         parent = cmds.listRelatives(node, p=True, fullPath=True)
-        if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
+        if not parent or (reference and not cmds.referenceQuery(parent, isNodeReferenced=True)):
             roots.append(node)
     return roots
 
@@ -981,10 +981,10 @@ def import_file(scene_path, namespace='', preserve_references=True, parent=None,
         )
     if parent and cmds.objExists(parent):
         parented = []
-        for root in roots_of(new_nodes):
+        for root in roots_of(new_nodes, False):
             new_root = cmds.parent(root, parent)
-            parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
-        return parented + ls(new_nodes, transforms=False)
+            parented += new_root + (cmds.listRelatives(new_root, allDescendents=True, fullPath=True) or [])
+        return parented + ls(new_nodes, transforms=False, l=True)
     return new_nodes
 
 
