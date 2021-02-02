@@ -1,4 +1,5 @@
 import maya.cmds as cmds
+from . import utils
 
 
 def first_lower(s):
@@ -17,17 +18,13 @@ def append_value(dict_obj, key, value):
         dict_obj[key] = value
 
 
-def fix_rig_add():
-<<<<<<< HEAD
-    fileName = maya.cmds.file(query=True, sceneName=True, shortName=True)
+def fix_rig_add(messager=None):
+    if messager is None :
+        messager = utils.print_message
 
-    ''' If 'CH_' in the title is a CHARACTERS file --> Do this '''
-=======
- 
     fileName = cmds.file(query=True, sceneName=True, shortName=True)
-    
-    ''' If 'CH_' in the title is a CHARACTERS file --> Do this '''  
->>>>>>> a0074f6ce9bbce837e5af3b6ccd6778f9f3ceea9
+
+    # If 'CH_' in the title is a CHARACTERS file --> Do this
     if 'CH_' in fileName:
 
         NODE_SUPA = '*|c_rigAdd'
@@ -157,7 +154,8 @@ def fix_rig_add():
 
         NODE_UBI = '*|ForSetup_VALID:ROOT|ForSetup_VALID:C_rigAdd'
         if cmds.objExists(NODE_UBI) is False:
-            raise RuntimeError('Error the node "{0}" do not exist'.format(NODE_UBI))
+            messager('Error the node "{0}" do not exist'.format(NODE_UBI))
+            return
 
         listAttrUbi = []
         cmds.select(NODE_UBI, replace=True)
@@ -166,7 +164,8 @@ def fix_rig_add():
 
         NODE_SUPA = '*|C_rigAdd'
         if cmds.objExists(NODE_SUPA) is False:
-            raise RuntimeError('Error the node "{0}" do not exist'.format(NODE_SUPA))
+            messager('Error the node "{0}" do not exist'.format(NODE_SUPA))
+            return
 
         listAttrSupa = []
         cmds.select(NODE_SUPA, replace=True)
@@ -181,13 +180,5 @@ def fix_rig_add():
                 print('ok on ajoute l attribut')
                 cmds.addAttr(NODE_SUPA, minValue=0, maxValue=1, longName=attr, attributeType='double', k=True)
             else:
-                # print('non c pas la peine')
                 pass
 
-    else:
-
-        print('Warning this file is not correct')
-
-
-if __name__ == '__main__':
-    fix_rig_add()
