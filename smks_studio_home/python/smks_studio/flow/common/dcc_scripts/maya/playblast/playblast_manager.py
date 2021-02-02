@@ -1203,7 +1203,7 @@ class PlayBlastManager(object):
         path = blast.get_file_path().split('.', 1)[0]  # maya will add the extension
         if blast.use_sequencer:
             blasts = []
-            blast.sounds = get_all_audios(blast.start, blast.sounds)
+            blast.sounds = get_all_audios(blast.start, blast.end)
 
             for shot in maya.cmds.sequenceManager(listShots=True):
                 start = cmds.shot(shot, q=True, sequenceStartTime=True)
@@ -1222,7 +1222,7 @@ class PlayBlastManager(object):
                 ))
         else:
             if '*' in blast.sounds:
-                blast.sounds = get_all_audios(blast.start, blast.sounds)
+                blast.sounds = get_all_audios(blast.start, blast.end)
             blasts = [(
                 path, type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
                 blast.bg_color, blast.supa_distord_compatible, blast.display_options,
