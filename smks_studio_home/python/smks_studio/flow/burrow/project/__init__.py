@@ -222,6 +222,11 @@ class HookScriptsMap(SmksMap, FolderMixin):
         return hooks
 
 
+class LightingRessources(SmksMap, FolderMixin):
+    ICON = "folder"
+    aov_library = flow.Child(BlenderScene)
+
+
 class CommonResources(SmksObject, FolderMixin):
 
     ICON = 'bank'
