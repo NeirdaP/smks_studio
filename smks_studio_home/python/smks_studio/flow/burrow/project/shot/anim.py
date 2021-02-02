@@ -260,7 +260,11 @@ class MayaAnimWork(MayaWork):
         return self._shot.set_shots_info(info)
 
     def pre_build_work(self):
-        pass
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        for input in self._task.inputs.mapped_items():
+            if isinstance(input, ProductRefInput):
+                self.main_source.set(input)
+                break
 
     def get_context_node(self):
         return self._maya_context
@@ -286,6 +290,9 @@ class MayaAnimWork(MayaWork):
 
         handled = False
         reference = ''
+
+        if not is_update and self._shot.shot.get():
+            return
 
         if isinstance(input, AssetActorInput):
             anim_input = input.actor.get_actor()
@@ -336,6 +343,31 @@ class MayaAnimWork(MayaWork):
     def get_shot_cameras(self):
         pass
 
+    def load_shot_sound(self):
+        from smks_studio.utils.file import make_smart_path
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from maya import cmds
+
+        shot_in, shot_out = self._shot.montage.get_scene_range()
+
+        extra_folder = self._shot.extra_resources.path()
+        sounds_list = []
+        for root, dirs, files in os.walk(extra_folder):
+            if 'anim' not in os.path.relpath(root, extra_folder).lower():
+                continue
+            if os.path.basename(root).startswith('.'):
+                continue
+            for f in files:
+                if f.endswith('.wav') and '_16b' not in f:
+                    sounds_list.append('/'.join([root, f]))
+        for sound in sounds_list:
+            try:
+                sound = sound.replace('\\', '/')
+                sound_name = sound.split('/')[-1].split('.wav')[0]
+                maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
+            except:
+                continue
+
     def post_configure_scene(self, worker, is_update):
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -347,34 +379,38 @@ class MayaAnimWork(MayaWork):
 
         maya_utils.set_range(first, last, messager)
 
-        ##
+        if self._shot.shot.get():
+            self.load_shot_sound()
+            return
+
+        ##  Layout init
         if not is_update:
             maya_utils.clean_sequencer()
             maya_utils.clear_sound_files()
 
-            ns_set = set()
-            for cam in cmds.ls(type='camera'):
-                if 'CM_Main' not in cam:
-                    continue
-                camera_transform = cmds.listRelatives(cam, parent=True)[0]
-                cmds.delete(camera_transform)
-
-            for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
-                if ns.startswith(':CM_Act'):
-                    ns_set.add(ns)
-
-            for ns in ns_set:
-                try:
-                    cmds.namespace(removeNamespace=ns, mergeNamesapceWithRoot=True)
-                except:
-                    cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
-
             camera_parent = cmds.ls("ASSETS|CM") or maya_utils.make_transforms("ASSETS|CM")
             if isinstance(camera_parent, list):
                 camera_parent = camera_parent[0]
-            if self._shot.name().startswith('ACT'):
+            if not self._shot.shot.get():
                 shot_list = self._shot.get_sequence_shots()
                 sequence_in = first
+
+                ns_set = set()
+                for cam in cmds.ls(type='camera'):
+                    if 'CM_Main' not in cam:
+                        continue
+                    camera_transform = cmds.listRelatives(cam, parent=True)[0]
+                    cmds.delete(camera_transform)
+
+                for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
+                    if ns.startswith(':CM_Act'):
+                        ns_set.add(ns)
+
+                for ns in ns_set:
+                    try:
+                        cmds.namespace(removeNamespace=ns, mergeNamesapceWithRoot=True)
+                    except:
+                        cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
 
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
@@ -422,9 +458,9 @@ class MayaAnimWork(MayaWork):
                                 alembic_node = node
                             elif cmds.objectType(node, isType='camera') and shot_name_l in node.lower():
                                 cam_node = node
-                            elif not cmds.listRelatives(node, shapes=True):
-                                cmds.lockNode(node, l=False)
-                                cmds.delete(node)
+                            # elif not cmds.listRelatives(node, shapes=True):
+                            #     cmds.lockNode(node, l=False)
+                            #     cmds.delete(node)
 
                         if alembic_node:
                             offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
@@ -441,6 +477,8 @@ class MayaAnimWork(MayaWork):
                                 maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
                             except:
                                 continue
+            else:
+                self.load_shot_sound()
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
@@ -455,7 +493,6 @@ class MayaAnimWork(MayaWork):
                 if is_update and cmds.ls(folder):
                     continue
                 maya_utils.make_transforms(folder)
-
 
     def update_is_available(self):
         return True
@@ -564,9 +601,9 @@ class MayaLayoutProduct(MayaProduct):
     FAMILY = "LayoutProduct"
 
 
-class AnimTask(ShotProductTask):
-    TYPENAME = 'Setup'
-    ICON = 'setup'
+class BaseAnimTask(ShotProductTask):
+    TYPENAME = 'Animation'
+    ICON = 'anim'
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -583,6 +620,13 @@ class AnimTask(ShotProductTask):
 
     def get_default_product_type(self):
         return MayaAnimBaked
+
+    def allow_bab(self):
+        return True
+
+
+class AnimTask(BaseAnimTask):
+    pass
 
 
 class CameraBaked(MayaAnimBaked):
@@ -613,10 +657,75 @@ class CameraBaked(MayaAnimBaked):
 
 
 class CameraMayaProduct(MayaProduct):
-    pass
+
+    def _process_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.reap_references(worker.message)
+        utils.save_scene(self.file.path())
 
 
-class CameraTask(AnimTask):
+class ResetCamAction(SmksAction):
+
+    _cam = flow.Parent()
+
+    def run(self, button):
+        self._cam.reset_camera(create=True)
+
+
+class MayaCamWork(MayaAnimWork):
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        super(MayaWork, self).build(job, worker)
+
+        is_update = job.update.get()
+        source = self.main_source.get()
+        source_path = ''
+
+        if source:
+            source_path = source.get_direct_read_path()
+        work_file = self.file.working_path()
+
+        max = 2 + len(self._task.inputs.mapped_names())
+
+        worker.set_progress(0, max, 'Initializing Scene.')
+
+        maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
+        camera_parent = maya_utils.make_transforms("CM_Main")
+        if source_path and os.path.isfile(source_path):
+            maya_utils.add_reference(source_path, namespace='CM_%s' % self._shot.name(), parent=camera_parent)
+        maya_utils.save_scene(work_file, worker.message)
+        if job.do_publish.get():
+            worker.set_progress(2, 2, 'Publishing Scene.')
+            message = job.publish_message.get() or ("Update Work" if is_update else "Build Work")
+            self.file.do_publish(message, job.do_validate.get())
+
+
+class CameraTask(BaseAnimTask):
+    TYPENAME = 'Camera'
+
+    reset_camera_action = flow.Child(ResetCamAction).ui(label="Reset Camera")
+
+    def __init__(self, parent, name):
+        super(CameraTask, self).__init__(parent, name)
+        if not len(self.inputs):
+            self.reset_camera()
+
+    def reset_camera(self, create=False):
+        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+        self.inputs.clear()
+
+        cam = self.root().project().assets.get_default_cam()
+        cam = cam.get_task_of_type(ActorizationTask)
+        if cam:
+            input = self.inputs.add_input_from_product(cam.get_product_of_type(MayaAnimActor, create=True))
+            self.works.clear()
+            work = self.works.add_work_from(input, MayaCamWork)
+            self.products.clear()
+            self.products.add_product_from(work, CameraMayaProduct)
+
+            if create:
+                work.initialize(do_publish=True, do_validate=True)
 
     def available_product_types(self):
         return [CameraMayaProduct, CameraBaked]
@@ -624,11 +733,16 @@ class CameraTask(AnimTask):
     def get_default_product_type(self):
         return CameraMayaProduct
 
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        return []
+
 
 class SplitJob(MayaLocalJob):
 
     _split_group = flow.Parent(2)
     _layout = flow.Parent(3)
+    _sequence = flow.Parent(5)
     split_only_shots = flow.Param(None).ui(editable=False)
 
     def run_job(self, worker):
@@ -663,7 +777,7 @@ class SplitJob(MayaLocalJob):
 
         sequence_name = sequence.name().lower()
         sequence_elements = []
-        for object in cmds.ls(["*", "**:*"]):
+        for object in cmds.ls(["*", "*::*"]):
             object_l = object.lower()
             if sequence_name in object_l:
                 sequence_elements.append(object)
@@ -687,7 +801,7 @@ class SplitJob(MayaLocalJob):
                     confo_task = task
                     break
             if not confo_task:
-                confo_task = shot.add_task("Confo_Layout", AnimTask)
+                confo_task = shot.add_task("Confo_Layout", LayoutTask)
 
             work = confo_task.default_work()
             confo_task.inputs.add_input_from_product(product)
@@ -715,7 +829,15 @@ class SplitJob(MayaLocalJob):
             work.file.do_publish('Split %s' % layout_scene, True)
             blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
             worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % blast.folder.path())
-            blast.generate(do_publish=True, do_validate=True, publish_message="Auto Blast from Split").wait(10)
+            blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split").wait(10)
+
+        try:
+            confo = self._sequence.get_task("Confo_Layout")
+        except flow.MappedNameError:
+            pass
+        else:
+            confo.bab.build()
+            confo.bab.send_to_prod_tracker(True)
 
 
 class SplitJobs(SingleRunningJobs):
@@ -786,7 +908,8 @@ class SplitMirror(ActionMirror):
         return super(SplitMirror, self).run(button)
 
 
-class LayoutTask(AnimTask):
+class LayoutTask(BaseAnimTask):
+    TYPENAME = 'Layout'
 
     split = flow.Child(SplitMirror)
 
@@ -799,5 +922,20 @@ class LayoutTask(AnimTask):
     def get_default_product_type(self):
         return MayaLayoutProduct
 
-    def get_sequence_shots(self):
-        return self._shot.get_sequence_shots()
+    def get_sequence_shots(self, sorted=True):
+        return self._shot.get_sequence_shots(sorted)
+
+    def on_validate(self, product):
+        super(LayoutTask, self).on_validate(product)
+        if isinstance(product, MayaWork):
+            new_product = self.get_product_of_type(MayaLayoutProduct, create=True)
+            if not new_product.main_source.get() or not os.path.isfile(new_product.file_path()):
+                new_product.main_source.set(new_product)
+                new_product.generate(force=True, do_publish=True, do_validate=True)
+        if isinstance(product, MayaLayoutProduct):
+            anim_task = self.get_shot().get_task_of_type(AnimTask, create=True)
+            input = anim_task.inputs.add_input_from_product(product)
+            work = anim_task.get_default_work(create=True)
+            work.main_source.set(input)
+            if not os.path.isfile(work.file_path()):
+                work.initialize(do_publish=True, do_validate=False)

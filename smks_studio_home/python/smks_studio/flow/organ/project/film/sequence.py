@@ -18,7 +18,7 @@ from smks_studio.flow.common.user import UserDepartments
 from smks_studio.flow.common.file.vrak import VrakStage
 from smks_studio.flow.common.file.blender import BlenderBAB
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.file.video import QuickTime
+from smks_studio.flow.common.action.video import QuickTime
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 from smks_studio.flow.common.action.images import BABPDPlayer, BABImageType

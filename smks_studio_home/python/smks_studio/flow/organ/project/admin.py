@@ -15,7 +15,7 @@ from smks_kabaret.flow import SmksObject
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.file.video import ConversionPresets
+from smks_studio.flow.common.action.video import ConversionPresets
 
 
 def map_linux_path(path):

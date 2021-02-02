@@ -234,6 +234,8 @@ class ItemsToBatch(flow.Map):
     _add_item = flow.Child(AddBatchItem)
     _count = flow.IntParam(0)
 
+    # clear = flow.Child()
+
     @classmethod
     def mapped_type(cls):
         return BatchItem
@@ -292,7 +294,7 @@ class Batch(SmksObject):
     script = flow.Param("# item=current Batch Item (item.status.set('DONE'))\n"
                         "# flow_object=current Flow Object (print(flow_object.name()))\n"
                         "# outputs= list of generated output (outputs.append('C:\\tmp\\yolo.ma'))\n"
-                        ).ui(editor="pyscript")
+                        ).ui(editor="textarea")
     items = flow.Child(ItemsToBatch).ui(expanded=True)
     execute = flow.Child(SubmitBatchJob)
     jobs = flow.Child(BatchJobs).ui(sort_by="Date", sort_order="desc", expanded=True)

@@ -3,7 +3,7 @@ from qtpy import QtCore, QtGui, QtWidgets
 # Interface Import
 from . import view
 from . import controller
-from smks_studio.flow.common.dcc_scripts.maya.gui import find_main_window
+from .maya_functions import find_main_window
 
 
 def run(assembly_controller=None):

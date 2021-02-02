@@ -26,7 +26,8 @@ _to_unit = {
 }
 _to_rate = dict([(value, key) for key, value in _to_unit.items()])
 SMKS_ATTRIBUTE = 'smks_asset_namespace'
-TRANSFORM_ATTRS = ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz')
+AXES_TRANSFORM_ATTRS = ('tx', 'ty', 'tz', 'rx', 'ry', 'rz', 'sx', 'sy', 'sz')
+TRANSFORM_ATTRS = ('translate', 'rotate', 'scale')
 
 
 def print_message(*args):
@@ -54,7 +55,7 @@ def tempory_context():
 
 def remove_transforms(objects):
     for object in objects:
-        for attr in TRANSFORM_ATTRS:
+        for attr in AXES_TRANSFORM_ATTRS:
             if not cmds.attributeQuery(attr, node=object, exists=True):
                 continue
             cmds.setAttr("%s.%s" % (object, attr), lock=False)
@@ -68,10 +69,19 @@ def remove_transforms(objects):
 
 
 def unlock_transforms(object):
+    for attr in AXES_TRANSFORM_ATTRS:
+        if not cmds.attributeQuery(attr, node=object, exists=True):
+            continue
+        cmds.setAttr("%s.%s" % (object, attr), lock=False)
     for attr in TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
             continue
         cmds.setAttr("%s.%s" % (object, attr), lock=False)
+    try:
+        cmds.setAttr("%s.inheritsTransform" % object, lock=False)
+        cmds.setAttr("%s.inheritsTransform" % object, True)
+    except Exception:
+        pass
 
 
 def clean_transforms(objects):
@@ -497,6 +507,19 @@ def get_world_transformations(object):
     return translates, rotates, scales
 
 
+def get_transformations(object):
+    translates = cmds.xform(object, query=True, t=True)
+    rotates = cmds.xform(object, query=True, ro=True)
+    scales = cmds.xform(object, query=True, s=True)
+    return translates, rotates, scales
+
+
+def set_transformations(object, translates, rotates, scales):
+    cmds.xform(object, t=translates)
+    cmds.xform(object, ro=rotates)
+    cmds.xform(object, s=scales)
+
+
 def delete_all_leaves(to_keep=None, clean_transforms=True):
     if not to_keep:
         to_keep = []
@@ -900,12 +923,12 @@ def reference_path(ref):
     return cmds.referenceQuery(node, filename=True)
 
 
-def roots_of(objects):
+def roots_of(objects, reference=True):
     objects = cmds.ls(objects, transforms=True)
     roots = []
     for node in objects:
         parent = cmds.listRelatives(node, p=True, fullPath=True)
-        if not parent or not cmds.referenceQuery(parent, isNodeReferenced=True):
+        if not parent or (reference and not cmds.referenceQuery(parent, isNodeReferenced=True)):
             roots.append(node)
     return roots
 
@@ -958,10 +981,10 @@ def import_file(scene_path, namespace='', preserve_references=True, parent=None,
         )
     if parent and cmds.objExists(parent):
         parented = []
-        for root in roots_of(new_nodes):
+        for root in roots_of(new_nodes, False):
             new_root = cmds.parent(root, parent)
-            parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
-        return parented + ls(new_nodes, transforms=False)
+            parented += new_root + (cmds.listRelatives(new_root, allDescendents=True, fullPath=True) or [])
+        return parented + ls(new_nodes, transforms=False, l=True)
     return new_nodes
 
 
@@ -1288,7 +1311,7 @@ def clear_sound_files():
 
 
 def lock_selected_asset_transforms(asset):
-    for attr in TRANSFORM_ATTRS:
+    for attr in AXES_TRANSFORM_ATTRS:
         cmds.setAttr('{0}.{1}'.format(asset, attr), lock=True)
 
 
@@ -1406,18 +1429,20 @@ def get_all_audios(start, end):
 
     audios = []
     for audio in cmds.ls(type="audio"):
-        start = cmds.getAttr("%s.offset" % audio)
-        end = start + int(cmds.getAttr("%s.duration" % audio))
-        audios.append((audio, start, end))
+        audio_start = cmds.getAttr("%s.offset" % audio)
+        audio_end = start + int(cmds.getAttr("%s.duration" % audio))
+        audios.append((audio, audio_start, audio_end))
     audios = sorted(audios, key=lambda x: x[2])
     keys = [audio[2] for audio in audios]
 
+    print(keys, start)
     audio_i = bisect.bisect_left(keys, start)
     sounds = []
     if audio_i >= 0:
         while audio_i < len(audios) and audios[audio_i][1] < end:
             sounds.append(audios[audio_i][0])
             audio_i += 1
+    print(sounds)
     return sounds
 
 

@@ -305,6 +305,7 @@ class StaticDependencyBrowser(flow.Map):
     _files = flow.HashParam()
     _display_mode = flow.Param(DisplayModeChoice.default(), DisplayModeChoice)
     _filter = flow.Param('')
+    _last_id = flow.Param(0)
 
     @classmethod
     def mapped_type(cls):
@@ -360,12 +361,14 @@ class StaticDependencyBrowser(flow.Map):
         self.clear()
         if isinstance(dependencies, dict):
             dependencies = dependencies.items()
+        i = 0
         for i, (path, positions) in enumerate(dependencies):
-            entry_name = 'C%04i' % (i,)
+            entry_name = 'C%04i' % i
             self._files.set_key(entry_name, path)
             entry = self.add(entry_name)
             entry.configure_from_path(path)
             entry.positions.set(positions)
+        self._last_id.set(i)
 
     def get_item(self, path):
         path = os.path.realpath(path)
@@ -382,26 +385,32 @@ class StaticDependencyBrowser(flow.Map):
         entry = None
 
         for item in self.mapped_items():
-            if item.corresponding_object.get() is flow_object:
-                entry = item
-                break
+            try:
+                if item.corresponding_object.get() is flow_object:
+                    entry = item
+                    break
+            except flow.RefSourceError:
+                self.remove(item.name())
 
         if not entry:
-            i = len(self.mapped_names()) + 1
+            i = max(self._last_id.get(), len(self.mapped_names()))  + 1
             entry_name = 'C%04i' % i
-            self._files.set_key(entry_name, path)
             attempt = 0
-            while attempt < 3:
+            while attempt < 50:
                 try:
+                    self._files.set_key(entry_name, path)
                     entry = self.add(entry_name)
                 except ValueError as e:
                     print(e)
+                    self._files.del_key(entry_name)
                     i += 1
                     attempt += 1
                     entry_name = 'C%04i' % i
                 else:
                     break
-
+            self._last_id.set(i)
+            if not entry:
+                return None
         else:
             self._files.set_key(entry.name(), path)
         entry.configure_from_path(path)
@@ -1799,6 +1808,7 @@ class Folder(Versionable, FolderMixin):
         return self.create_new_versions([version], also_validate, in_repo, message)
 
     def create_new_versions(self, versions, also_validate, in_repo=False, message=''):
+        # TODO: remove also_validate option
         path = self.path()
         if not os.path.isdir(path):
             os.makedirs(path)
@@ -1812,7 +1822,7 @@ class Folder(Versionable, FolderMixin):
             if also_validate:
                 vs_system.add_version_to_version(self, valid_version, head_version)
         else:
-            vs_system.publish(self, message or "New Version", also_validate)
+            vs_system.publish(self, message or "New Version", False)
 
         head_rev = vs_system.get_version_revision(self, head_version)
         work_rev = vs_system.get_version_revision(self, "WORK")
