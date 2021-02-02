@@ -394,7 +394,7 @@ class StaticDependencyBrowser(flow.Map):
             entry_name = 'C%04i' % i
             self._files.set_key(entry_name, path)
             attempt = 0
-            while attempt < 3:
+            while attempt < 50:
                 try:
                     entry = self.add(entry_name)
                 except ValueError as e:
@@ -404,7 +404,8 @@ class StaticDependencyBrowser(flow.Map):
                     entry_name = 'C%04i' % i
                 else:
                     break
-
+            if not entry:
+                return
         else:
             self._files.set_key(entry.name(), path)
         entry.configure_from_path(path)
