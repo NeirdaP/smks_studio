@@ -382,9 +382,12 @@ class StaticDependencyBrowser(flow.Map):
         entry = None
 
         for item in self.mapped_items():
-            if item.corresponding_object.get() is flow_object:
-                entry = item
-                break
+            try:
+                if item.corresponding_object.get() is flow_object:
+                    entry = item
+                    break
+            except flow.RefSourceError:
+                self.remove(item.name())
 
         if not entry:
             i = len(self.mapped_names()) + 1
