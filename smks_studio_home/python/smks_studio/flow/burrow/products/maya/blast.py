@@ -7,9 +7,65 @@ import os
 from kabaret import flow
 
 from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastAction
+from smks_studio.flow.common.file.versioning import Versionable
 
 from ..images import SendToProdTracker
 from . import MakeMayaProductJob, MayaProduct
+
+
+class SendBlastToProdTracker(SendToProdTracker):
+
+    _blast = flow.Parent()
+    burn_in = flow.BoolParam(True)
+
+    def get_product_images_info(self):
+        import tempfile
+        import shutil
+        import glob
+        import json
+        import logging
+
+        from smks_studio.utils.image import burn_text, is_image
+        from smks_studio.utils.file import get_frame_id
+
+        source_path, start, duration = super(SendBlastToProdTracker, self).get_product_images_info()
+        source_dir, source_pattern = os.path.split(source_path)
+        if not self.burn_in.get() or not os.path.isdir(source_dir):
+            return source_path, start, duration
+
+        directory = os.path.dirname(source_path)
+        meta_files = glob.glob1(directory, "*.meta")
+        meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+
+        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+        camera = 'unknown'
+        lens = 'unknown'
+        user = 'unknown'
+        if os.path.exists(meta_file):
+            with open(meta_file) as fp:
+                data = json.load(fp)
+            camera = data.get("camera", camera)
+            lens = data.get("camera_focal", lens)
+            user = data.get("user", user)
+
+        burned_path = tempfile.mkdtemp(suffix="BURNED")
+        logger = logging.getLogger("kabaret.smks_studio.images")
+        logger.info("Burning metadata\nprogress:0")
+        max = len(os.listdir(source_dir))
+        for i, file in enumerate(os.listdir(source_dir)):
+            logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
+            dst = os.path.join(burned_path, file)
+            shutil.copyfile(os.path.join(source_dir, file), dst)
+            if is_image(file):
+                info = [
+                    "Shot:%s" % self._blast._shot.name(), "Start:%s" % start,
+                    "Frame:%s" % get_frame_id(file), "End:%s" % (start+duration),
+                    "Camera:%s" % camera, "Lens:%s" % lens, 'User:%s' % user
+                ]
+                burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
+        logger.info("Burning metadata\nprogress:100")
+
+        return os.path.join(burned_path, source_pattern), start, duration
 
 
 class MayaBlastProduct(MayaProduct):
@@ -21,7 +77,7 @@ class MayaBlastProduct(MayaProduct):
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
-    send_to_prod_tracker = flow.Child(SendToProdTracker)
+    send_to_prod_tracker = flow.Child(SendBlastToProdTracker)
 
     def __init__(self, parent, name):
         super(MayaBlastProduct, self).__init__(parent, name)
@@ -92,6 +148,7 @@ class MayaBlastProduct(MayaProduct):
 
     def build(self, job, worker):
         import tempfile
+        import time
         import shutil
         import glob
         import maya.cmds as cmds
@@ -158,6 +215,8 @@ class MayaBlastProduct(MayaProduct):
         light = cmds.createNode("transform")
         light = cmds.createNode("volumeLight", p=light)
         cmds.setAttr("%s.intensity" % light, 0.2)
+
+        time.sleep(5)
 
         camera = ''
         cameras = cmds.ls(self._shot.get_cameras(), cameras=True)

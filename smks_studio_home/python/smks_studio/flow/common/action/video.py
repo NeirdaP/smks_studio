@@ -292,7 +292,7 @@ class ConvertVideo(object):
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
     AUDIO_EXT = ['.wav', '.mp3', '.flac']
 
-    PLACEHOLDER_IMAGE = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_small.png"
+    PLACEHOLDER_IMAGE = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-STUDIO-LOGO-2014.png"
 
     @classmethod
     def executable(cls):

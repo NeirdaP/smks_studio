@@ -1098,9 +1098,18 @@ class PlayBlastManager(object):
 
         unit = maya.cmds.currentUnit(q=True, time=True)
         frame_count = (blast.end - blast.start)
+        focal = maya.cmds.getAttr(blast.camera + ".focalLength")
         meta_data = {
             "frame_rate": get_maya_frame_rate(unit),
-            "frame_count": frame_count
+            "frame_data": [
+                dict(frame=frame)
+                for frame in range(blast.start, blast.end)
+            ],
+            "camera": blast.camera,
+            "scene": blast.scene_path,
+            "camera_focal": focal,
+            "frame_count": frame_count,
+            "user": getpass.getuser(),
         }
         meta_file = blast.seq_meta_file_path()
         directory = os.path.dirname(meta_file)

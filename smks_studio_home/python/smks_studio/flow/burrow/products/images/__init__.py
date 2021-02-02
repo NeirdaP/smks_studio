@@ -124,30 +124,12 @@ class SendToProdTracker(SmksAction):
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
 
-    def run(self, button):
+    def send_to_prod_traker(self, source_path, project, prod_tracker_id, start, duration, preset=None):
         import glob
         import json
         import tempfile
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
 
-        if button is self.CANCEL:
-            return
-        id = self._task._prod_tracker_id.get()
-        project = self.root().project()
-        preset = self.conversion_preset.get_preset()
         prod_tracker = project.production_tracker_client()
-
-        product = self._product.folder.default_product(force_update=True)
-        if not product:
-            product = self._product.folder.products(True, True)
-            if not product:
-                raise RuntimeError("Cannot find images !")
-            product = product[0]
-        source_path = get_sequence_pattern(product[1])
-        start = product[2]
-        duration = product[3] - product[2] + 1
-
-        sounds = []
         fps = project.get_settings().image.frame_rate.get()
 
         directory = os.path.dirname(source_path)
@@ -155,6 +137,8 @@ class SendToProdTracker(SmksAction):
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
 
         data = {}
+        sounds = []
+
         logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
         if os.path.exists(meta_file):
             with open(meta_file) as fp:
@@ -181,10 +165,42 @@ class SendToProdTracker(SmksAction):
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
         ConvertVideo.convert_sequence(source_path, start, duration, fps, preview, format, sounds=sounds, **parameters)
         try:
-            prod_tracker.add_preview(id, preview)
+            prod_tracker.add_preview(prod_tracker_id, preview)
         except:
-            asset_status = self._tasks.get_mapped("Asset_status")
-            if asset_status._prod_tracker_id.get():
-                prod_tracker.add_preview(asset_status._prod_tracker_id.get(), preview)
-        logging.getLogger("kabaret.smks_studio.maya").info("Blast %s has been sended to prod tracker !" %
-                                                            self._product.folder.get_valid_versions())
+            pass
+
+    def get_product_images_info(self):
+        """
+        :return: tuple (sequence directory, start frame, duration)
+        """
+        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+        folder = self._product.folder
+
+        product = folder.default_product(force_update=True)
+        if not product:
+            product = self._product.folder.products(True, True)
+            if not product:
+                raise RuntimeError("Cannot find images !")
+            product = product[0]
+        source_path = get_sequence_pattern(product[1])
+        start = product[2]
+        duration = product[3] - product[2] + 1
+        return source_path, start, duration
+
+    def _process(self):
+        id = self._task._prod_tracker_id.get()
+        project = self.root().project()
+        preset = self.conversion_preset.get_preset()
+        prod_tracker = project.production_tracker_client()
+
+        folder = self._product.folder
+        source_path, start, duration = self.get_product_images_info()
+        self.send_to_prod_traker(source_path, project, id, start, duration, preset)
+        logging.getLogger("kabaret.smks_studio.maya").info("%s:%s has been sended to prod tracker !" %
+                                                           (self._product.name(), folder.get_valid_versions()))
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        import threading
+        threading.Thread(target=self._process).start()
