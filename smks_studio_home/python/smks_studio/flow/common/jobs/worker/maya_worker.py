@@ -3,10 +3,11 @@ from __future__ import print_function
 
 if __name__ == '__main__':
     import sys
+    import os
     import logging
     import traceback
 
-    logger = logging.getLogger('kabaret.worker.maya')
+    logger = logging.getLogger('kabaret.smks_studio.maya')
     try:
         import maya.standalone; maya.standalone.initialize()  # NB: this must be done before anything else:
     except:
@@ -14,6 +15,8 @@ if __name__ == '__main__':
                      traceback.format_exc(),
                      '-------------------------------------------']
         logger.error('\n'.join(error_msg))
+        print('\n'.join(error_msg))
+        print(sys.executable, "\n".join("%s=%s" % (key, value) for key, value in os.environ.items()))
         raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
 
     import pymel.core  # init pymel

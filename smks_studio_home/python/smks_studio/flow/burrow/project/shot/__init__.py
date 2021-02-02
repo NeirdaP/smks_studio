@@ -23,7 +23,7 @@ from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, May
 from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
-from .anim import AnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct
+from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct
 
 
 class Montage(SmksObject):
@@ -119,6 +119,8 @@ class ExtraResources(Browser):
 
 
 class SequenceShots(SmksDynamicMap):
+
+    _shots = flow.Parent(2)
     _shot = flow.Parent()
 
     def _fill_ui(self, ui):
@@ -126,7 +128,10 @@ class SequenceShots(SmksDynamicMap):
             ui["hidden"] = True
 
     def mapped_names(self, page_num=0, page_size=None):
-        return [self._shot.sequence]
+        return self._shot.get_sequence_shots_name()
+
+    def get_mapped(self, name):
+        return self._shots.get_mapped(name)
 
 
 class Shot(TasksGroupTask):
@@ -134,7 +139,7 @@ class Shot(TasksGroupTask):
     TASK_TYPES = {
         "Layout": LayoutTask,
         "Camera": CameraTask,
-        "Animation": AnimTask,
+        "Animation": BaseAnimTask,
         "Confo_Layout": LayoutTask,
     }
 
@@ -154,6 +159,7 @@ class Shot(TasksGroupTask):
     casting = flow.Child(Casting)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     extra_resources = flow.Child(ExtraResources)
+    shots = flow.Child(SequenceShots).ui(expanded=True)
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
@@ -192,6 +198,7 @@ class Shot(TasksGroupTask):
                     'first': shot.montage.first.get(),
                     'last': shot.montage.last.get(),
                     'casting': shot.get_casting_info(),
+                    'cameras': shot.get_cameras(),
                     'anim_scene': shot.path(),
                 }
             )
@@ -254,7 +261,7 @@ class Shot(TasksGroupTask):
     def get_cameras(self):
         # TODO: set camera name from CameraTask
         camera_task = self.get_task_of_type(CameraTask)
-        return ["*%s:CM*" % self.name()]
+        return ["*%s*:CM*" % self.name(), "*%s*::CM*" % self.name()]
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
@@ -290,11 +297,15 @@ class Shot(TasksGroupTask):
                     except flow.MappedNameError:
                         logger.warning("Cannot find asset %s" % asset_name)
                     else:
-                        self.casting.add_asset(asset)
+                        self.casting.add_asset(asset, notify=False)
                 else:
                     current_casting[asset_name] -= 1
         for item in self.casting.mapped_items():
             item.import_sub_casting(only_missing=True)
+        self.casting.notify_modification()
+        for shot in self.get_sequence_shots():
+            if not len(shot.casting):
+                shot.casting.add_casting(self.casting)
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():
@@ -302,7 +313,7 @@ class Shot(TasksGroupTask):
             self.tasks.change_type(name, type)
 
     def available_task_types(self):
-        return dict((task.TYPENAME, task) for task in self.TASK_TYPES.values())
+        return self.TASK_TYPES
 
     def path_dirname(self):
         return os.path.join(super(Shot, self).path_dirname(), self.FOLDER)
@@ -334,14 +345,28 @@ class Shot(TasksGroupTask):
     def get_range_with_preroll(self):
         return self.montage.get_range_with_preroll()
 
-    def get_sequence_shots(self):
+    def get_sequence_shots(self, get_sorted=True):
         seq_shot_list = []
 
         seq_shot_name = self.name().replace('ACT', 'Act').replace('SEQ', 'Seq')
 
         for shot in self._shots.mapped_names():
-            if shot.startswith(seq_shot_name):
+            if shot.startswith(seq_shot_name) and shot != self.name():
                 seq_shot_list.append(self._shots.get_mapped(shot))
+
+        if get_sorted:
+            return sorted(seq_shot_list, key=lambda shot: shot.montage.first.get())
+
+        return seq_shot_list
+
+    def get_sequence_shots_name(self):
+        seq_shot_list = []
+
+        seq_shot_name = self.name().replace('ACT', 'Act').replace('SEQ', 'Seq')
+
+        for shot in self._shots.mapped_names():
+            if shot.startswith(seq_shot_name) and shot != self.name():
+                seq_shot_list.append(shot)
 
         return seq_shot_list
 
@@ -796,16 +821,15 @@ class Shots(Tasks):
 
     def ingest_preview(self, shot, preview_file, range):
         import tempfile
-        from smks_studio.flow.common.file.video import ConvertVideo
+        from smks_studio.flow.common.action.video import ConvertVideo
         try:
             references = shot.get_task("Reference S")
         except flow.MappedNameError:
             references = shot.add_task("Reference S", ProductTask)
 
         references.update_from_prod_tracker()
-
-        # if references.status.get() != "TODO":
-        #     return
+        if references.status.get() != "TODO":
+            return
 
         file_basename = os.path.basename(preview_file)
         shot_preview = tempfile.NamedTemporaryFile(suffix=file_basename, delete=False).name
@@ -823,11 +847,8 @@ class Shots(Tasks):
                 os.remove(input.path())
 
         references.inputs.clear()
-        references.inputs.add_input_from_file(shot_preview2, input_name=shot.name() + "WithInfo", copy=True)
+        references.inputs.add_input_from_file(shot_preview, input_name=shot.name() + "WithInfo", copy=True)
         references.inputs.add_input_from_file(shot_preview2, input_name=shot.name(), copy=True)
-
-        if references.status.get() != "TODO":
-            return
 
         try:
             references.references
@@ -889,23 +910,18 @@ class Shots(Tasks):
     def ingest_sequence_preview(self, preview_file, basename, sequences, shots):
         sequence = self.get_sequence_from_filename(sequences, basename)
         handled = []
-        try:
-            shot = self.get_shot_from_filename(shots, basename)
-        except RuntimeError:
-            shot = None
-        if not shot:
-            if sequence[0]:
-                self.ingest_preview(sequence[0], preview_file, range=None)
-                handled.append("Update Kitsu: %s" % sequence[0].name())
+        if sequence[0] and sequence[0].name().lower() == basename.split('.', 1)[0].lower():
+            self.ingest_preview(sequence[0], preview_file, range=None)
+            handled.append("Update Kitsu: %s" % sequence[0].name())
 
-                for shot in sequence[1]:
-                    try:
-                        self.ingest_preview(shot, preview_file,
-                                            range=(shot.montage.first.get(), shot.montage.last.get() + 1))
-                    except Exception:
-                        handled.append("Cannot Update Kitsu for %s" % shot.name())
-                    else:
-                        handled.append("Update Kitsu: %s" % shot.name())
+            for shot in sequence[1]:
+                try:
+                    self.ingest_preview(shot, preview_file,
+                                        range=(shot.montage.first.get(), shot.montage.last.get() + 1))
+                except Exception:
+                    handled.append("Cannot Update Kitsu for %s" % shot.name())
+                else:
+                    handled.append("Update Kitsu: %s" % shot.name())
         return handled
 
     def ingest_edit(self, seq_folder, edit_folder, prod_tracker):
@@ -918,7 +934,7 @@ class Shots(Tasks):
                 break
         if timeline_file:
             self.import_timeline_file(timeline_file, True)
-            return "Update shots montage"
+            return timeline_file, "Update shots montage"
         else:
             try:
                 sequence = self.get_mapped(sequence)
@@ -929,7 +945,7 @@ class Shots(Tasks):
                                            tasks=["Shot Status", "Ingest S", "Reference S"])
             sequence._prod_tracker_id.set(seq_id)
             sequence.update_from_prod_tracker()
-            return "ERROR: Cannot find timeline file for %s" % sequence
+        return timeline_file, "ERROR: Cannot find timeline file for %s" % sequence
 
     def build_camera(self, cam_task, shot, jobs):
         from .anim import UbiCamWork, MayaAlembicBaked
@@ -965,31 +981,34 @@ class Shots(Tasks):
         logger.info("Search sequences\nprogress:0")
 
         for source_folder in source_folders:
+            folder = os.path.basename(source_folder)
+            if 'Act' in folder and 'Seq' in folder:
+                seq_folders[source_folder] = dict()
             for root, folders, files in os.walk(source_folder):
                 for folder in folders:
                     if 'Act' in folder and 'Seq' in folder:
-                        seq_folder = os.path.join(root, folder)
-                        seq_folders[seq_folder] = dict()
-                        for sub_root, sub_folders, sub_files in os.walk(seq_folder):
-                            seq_folders[seq_folder][sub_root] = sub_files
-                            steps += len(sub_files)
+                        seq_folders[os.path.join(root, folder)] = dict()
+
+        for seq_folder in seq_folders:
+            for sub_root, sub_folders, sub_files in os.walk(seq_folder):
+                seq_folders[seq_folder][sub_root] = sub_files
+                steps += len(sub_files)
             step += 1
 
         for seq_folder, folders in seq_folders.items():
             handled = dict()
-            timeline_file = None
-
             logger.info("Ingest %s\nprogress:%d" % (os.path.basename(seq_folder), 100*step/steps))
 
             edit_folder = os.path.join(seq_folder, "Edit")
             if ingest_edits and os.path.isdir(edit_folder):
                 logger.info("Ingest %s XML Edit\nprogress:%d" % (os.path.basename(seq_folder), 100 * step / steps))
-                handled[timeline_file] = [self.ingest_edit(seq_folder, edit_folder, prod_tracker)]
+                timeline_file, result = self.ingest_edit(seq_folder, edit_folder, prod_tracker)
+                handled[timeline_file] = [result]
 
             sequence = None
             cam_shots = set()
             for root, files in folders.items():
-                for file in files:
+                for file in sorted(files):
                     step += 1
                     logger.info("Ingest %s\nprogress:%d" % (file, 100 * step / steps))
                     file_path = os.path.join(root, file)
@@ -1153,7 +1172,7 @@ class Shots(Tasks):
                                                frames=duration.value)
                 seq.montage.last.set(duration.value)
                 seq._prod_tracker_id.set(seq_id)
-                # seq.update_from_prod_tracker()
+                seq.update_from_prod_tracker()
 
         shot_count = 0
         for track in tl.video_tracks():

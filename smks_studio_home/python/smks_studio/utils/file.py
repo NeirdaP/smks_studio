@@ -329,6 +329,14 @@ def get_sequence_glob_pattern(frame_path):
     return frame_path
 
 
+def get_frame_id(frame_path):
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        return int(match.group(2))
+    raise ValueError("Cannot find frame id")
+
+
 def get_app_data_folder(subfolder=''):
     import platform
 

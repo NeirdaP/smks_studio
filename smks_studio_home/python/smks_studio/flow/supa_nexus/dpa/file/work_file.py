@@ -4,6 +4,13 @@ import logging
 
 from kabaret import flow
 
+try:
+    from sqarf import QATest
+    from kabaret.sqarf_flow import QARun
+except ImportError:
+    QATest = object
+    QARun = flow.Action
+
 from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -215,6 +222,28 @@ class UpdateWorkAction(SmksAction):
         self._work.update(do_publish=self.publish.get(), do_validate=self.validate.get())
 
 
+class NoQATest(QATest):
+
+    def relevant_for(self, context):
+        tested = context.get('TESTED')
+        self.log.warning(
+            (
+                "No Quality Test defined for {}, please ask your beloved pipliners "
+                "to create some :)"
+            ).format(tested.oid())
+        )
+        return False, 'No Quality Test defined for "{}"'.format(
+            tested.oid()
+        )
+
+class WorkQARun(QARun):
+
+    _work = flow.Parent()
+
+    def get_test_types(self):
+        return self._work.get_scarf_test_types()
+
+
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     ICON = 'work'
@@ -228,6 +257,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
     edit = flow.Child(EditFile)
+    QA = flow.Child(WorkQARun)
     publish = flow.Child(PublishAll)
 
     with flow.group("Files"):
@@ -358,16 +388,13 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
                     print("Cannot update ", parent_oid, e)
-        vs_system = self.root().project().versioning_system()
-        rev_id = vs_system.get_version_revision(file, version_id="VALID")
-        message = vs_system.get_revision_entry(file, rev_id)[3]
-        if "status:" in message:
-            message, status = message.split('status:')
-        else:
-            status = None
-        self._task.add_comment("%s has been validated with message:\n\n%s" %
-                               (os.path.basename(file.path()), message), status)
+        try:
+            self._task.on_validate(self)
+        except AttributeError as e:
+            print("Cannot update ", self._task.name(), e)
 
+    def get_scarf_test_types(self):
+        return [NoQATest]
 
 class CopyInputsIntoWorks(SmksAction):
 

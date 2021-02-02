@@ -241,6 +241,9 @@ class MayaLayoutActor(MayaActor):
 
         meshes = utils.list_set_content(get_bksn_name(self._asset.name())) or cmds.ls(geometry=True, l=True)
         meshes = [mesh for mesh in meshes if 'c_rigadd' not in mesh.lower()]
+        if not meshes:
+            raise RuntimeError("Cannot find any meshes in %s" % get_bksn_name(self._asset.name()))
+
         unlock_assets_from_list(meshes)
         unlockChildrenOf("ALL", ["msh_specu"])
 
@@ -264,21 +267,34 @@ class MayaLayoutActor(MayaActor):
                     cmds.setAttr("%s.visibility" % ctrl, 1)
                 except:
                     pass
-                to_delete = [child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
-                             if child not in world_ctrl and child not in parents]
+                to_delete = []
+
+                for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True):
+                    if child not in world_ctrl:
+                        sub_children = cmds.listRelatives(child, allDescendents=True)
+                        if not sub_children or not any(sub_child not in parents for sub_child in sub_children):
+                            to_delete.append(child)
+
+                worker.message("DELETE", to_delete)
                 cmds.delete(to_delete)
             if parents:
                 parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
                 for mesh_parent in parents:
+
                     if not cmds.objExists(mesh_parent):
                         continue
+                    worker.message("Move %s" % mesh_parent)
                     utils.unlock_transforms(mesh_parent)
                     try:
-                        to_keep.add(cmds.parent(mesh_parent, parent))
+                        new_parent = cmds.parent(mesh_parent, parent)
                     except Exception:
                         pass
+                    else:
+                        to_keep.update(new_parent)
+
             else:
                 to_keep.update(meshes)
+            worker.message(to_keep)
             to_keep.update(world_ctrl)
         else:
             if parents:
@@ -338,6 +354,7 @@ class MayaGPUActor(MayaActor):
         super(MayaProduct, self).build(job, worker)
         main_source = self.main_source.get()
         source_path = main_source.get_direct_read_path()
+        self.file.trash_local()
         export_path = self.file.path()
 
         setup_input = self.get_setup_input()
@@ -372,9 +389,10 @@ class MayaGPUActor(MayaActor):
                     pass
             to_keep = set(world_ctrl)
             to_keep.update(utils.all_parents(world_ctrl))
-            worker.message(sorted(to_keep, key=lambda x:len(x)))
+            to_keep.update(utils.get_relatives(node) + cmds.ls(node, l=True))
+            worker.message(sorted(to_keep, key=lambda x: len(x)))
             for object in cmds.ls("*", transforms=True, l=True):
-                if not cmds.objExists(object) or object in to_keep or object.endswith('Cache'):
+                if not cmds.objExists(object) or object in to_keep:
                     continue
                 worker.message("Delete %s" % object)
                 cmds.delete(object)
@@ -758,6 +776,8 @@ class ActorizationTask(AssetProductTask):
 
         actors = []
         for type in actors_type:
+            if isinstance(type, str):
+                type = ActorsChoices.CHOICES.get(type)
             actor = self.outputs.get_product_of_type(type)
             if not actor:
                 actor = self.outputs.add("", type)

@@ -9,7 +9,7 @@ except ImportError:
     from shiboken2 import wrapInstance
 from qtpy import QtCore, QtWidgets
 
-from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
+from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
 
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView as _FlowContextView, FlowView
 from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageHost, FlowDialogView
@@ -21,10 +21,10 @@ def exec_instruction(instruction_string, locals):
     exec(instruction_string, globals(), locals)
 
 
-class MayaWindowManager(MainWindowManager):
+class MayaWindowManager(SmksWindowManager):
 
     def __init__(self, session):
-        MainWindowManager.__init__(self, session, self.find_main_window(), True)
+        SmksWindowManager.__init__(self, session, self.find_main_window(), True)
 
     def find_main_window(self):
         from maya import OpenMayaUI as omui

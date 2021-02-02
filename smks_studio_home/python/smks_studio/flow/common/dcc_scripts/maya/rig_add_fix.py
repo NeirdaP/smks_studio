@@ -18,9 +18,16 @@ def append_value(dict_obj, key, value):
 
 
 def fix_rig_add():
+<<<<<<< HEAD
     fileName = maya.cmds.file(query=True, sceneName=True, shortName=True)
 
     ''' If 'CH_' in the title is a CHARACTERS file --> Do this '''
+=======
+ 
+    fileName = cmds.file(query=True, sceneName=True, shortName=True)
+    
+    ''' If 'CH_' in the title is a CHARACTERS file --> Do this '''  
+>>>>>>> a0074f6ce9bbce837e5af3b6ccd6778f9f3ceea9
     if 'CH_' in fileName:
 
         NODE_SUPA = '*|c_rigAdd'

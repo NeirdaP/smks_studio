@@ -318,7 +318,7 @@ class ShotTaskPSDocument(PhotoshopDocument):
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
     def available_inputs(self):
-        from smks_studio.flow.common.file import get_sequence_pattern
+        from smks_studio.utils.file import get_sequence_pattern
         shot = self._shot_task.shot
 
         result = dict()

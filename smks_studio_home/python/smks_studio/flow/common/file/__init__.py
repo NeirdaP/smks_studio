@@ -303,13 +303,3 @@ def get_nuke_sequence_pattern(frame_path):
         frame_str = match.group(2)
         return matcher.sub(r'%s%s.' % (match.group(1), '#' * len(frame_str)), frame_path)
     return frame_path
-
-
-def get_sequence_pattern(frame_path):
-    matcher = seq_matcher()
-    match = matcher.search(frame_path)
-    if match:
-        frame_str = match.group(2)
-        return matcher.sub(r'%s%s.' % (match.group(1), '%%0%dd' % len(frame_str)), frame_path)
-    return frame_path
-

@@ -9,8 +9,9 @@ from kabaret import flow
 
 from ..file.file import Folder
 from smks_studio.flow.common.action.images import PDPlayer
+from smks_studio.flow.common.action.video import ConvertVideoAction, ConvertVideo
+
 from .image import InputSpaceChoice, DeliverySpaceChoice, ColorSpaceConvertAction
-from .video import ConvertVideoAction, ConvertVideo
 from .krita import KritaDocument
 
 
@@ -91,7 +92,7 @@ class ExportSequenceAction(ConvertVideoAction):
         return ConvertVideo.get_sequence_info(path, frame_rate, product[2], product[3])
 
     def _get_command_args(self, button):
-        from . import get_sequence_pattern
+        from smks_studio.utils.file import get_sequence_pattern
         from datetime import datetime
 
         export_path = os.path.join(self.export_path.get(), datetime.now().strftime("Export_%y_%m_%d__%H_%M"),
@@ -114,7 +115,7 @@ class ExportSequenceAction(ConvertVideoAction):
 
     def color_spaced_run(self):
         import subprocess
-        from . import get_sequence_pattern
+        from smks_studio.utils.file import get_sequence_pattern
         from datetime import datetime
         import tempfile
 

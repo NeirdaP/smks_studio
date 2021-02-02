@@ -136,6 +136,9 @@ class ImageSettings(BaseSettings):
         self.width.set(1920)
         self.height.set(1080)
 
+    def get_resolution(self):
+        return self.width.get(), self.height.get()
+
     def as_dict(self):
         ret = dict(
             frame_rate=self.frame_rate.get(),

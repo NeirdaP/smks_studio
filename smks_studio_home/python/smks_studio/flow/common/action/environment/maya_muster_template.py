@@ -33,6 +33,7 @@ def install_python_environment(job=None):
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
         if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
             smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
+
     sys.path.append(smks_path)
     return smks_path
 
@@ -105,7 +106,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
                 with open(log_file, 'a') as fp:
                     fp.write("%s: OS: %s" % (sys.executable, platform.platform()))
                     if message:
-                        fp.write(message)
+                        fp.write(str(message))
                         fp.write('\n')
 
             def get_executable(self, job):
@@ -115,6 +116,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
                 try:
                     executable = os.path.abspath(os.path.join(self.env.install_path.get(), 'bin', 'render.exe'))
                     self.muster_log(executable, job)
+                    self.muster_log(smks_path)
                     return executable
                 except Exception as err:
                     import traceback
@@ -573,6 +575,7 @@ class KabaretTemplate(MTemplateAPI.MTemplate):
         if existingEnvironment.hasValue('PYTHONPATH'):
             PYTHONPATH = existingEnvironment.getValue('PYTHONPATH').split(';')
         userSetup_path = os.path.dirname(maya_startup.__file__)
+
         PYTHONPATH.append(smks_path)
         PYTHONPATH.append(os.path.abspath(userSetup_path))
         PATH = [path for path in os.environ.get("PATH", '').split(';') if 'python' not in path.lower()]
