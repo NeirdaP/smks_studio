@@ -426,8 +426,9 @@ class MayaGPUCacheActor(MayaActor):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+        # from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+        # from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+        from smks_studio.flow.common.dcc_scripts.maya import generate_double_export_abc
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -445,8 +446,9 @@ class MayaGPUCacheActor(MayaActor):
         worker.set_progress(1, 2, 'Baking Scene.')
 
         asset_name = self._asset.name()
-        generate_alembic.generateAlembic(asset_name, get_bksn_name(asset_name),
-                                         self.file.working_path())
+        # generate_alembic.generateAlembic(asset_name, get_bksn_name(asset_name),
+        #                                  self.file.working_path())
+        generate_double_export_abc.generate_double_export_alembic(asset_name, self.file.working_path())
 
         bake.export_gpu_cache(self.file.working_path(),
                               objects=utils.list_set_content(bake.get_bksn_name(asset_name)),
