@@ -271,9 +271,9 @@ def reference_external_scene(blender_path, library_override=False,
 
         int_id = 1
         try:
-            int_id = int(re.findall(r"\d+", col.name)[0])
+            int_id = int(re.findall(r"\d+", id)[0])
         except Exception as e:
-            print("Cannot find id number in %s: %s" % (col.name, e))
+            print("Cannot find id number in %s: %s" % (id, e))
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
         print("Search for %s" % collection_name)
         try:
