@@ -1429,16 +1429,18 @@ def get_all_audios(start, end):
 
     audios = []
     for audio in cmds.ls(type="audio"):
-        start = cmds.getAttr("%s.offset" % audio)
-        end = start + int(cmds.getAttr("%s.duration" % audio))
-        audios.append((audio, start, end))
+        audio_start = cmds.getAttr("%s.offset" % audio)
+        audio_end = start + int(cmds.getAttr("%s.duration" % audio))
+        audios.append((audio, audio_start, audio_end))
     audios = sorted(audios, key=lambda x: x[2])
     keys = [audio[2] for audio in audios]
 
+    print(keys, start)
     audio_i = bisect.bisect_left(keys, start)
     sounds = []
     if audio_i >= 0:
         while audio_i < len(audios) and audios[audio_i][1] < end:
             sounds.append(audios[audio_i][0])
             audio_i += 1
+    print(sounds)
     return sounds
