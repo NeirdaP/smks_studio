@@ -96,7 +96,10 @@ class BaseInput(flow.Object):
             return "%s" % os.path.basename(path)
 
     def _fill_ui(self, ui):
-        extension = os.path.splitext(self.path())[-1]
+        try:
+            extension = os.path.splitext(self.path())[-1]
+        except NotImplementedError:
+            return
         ui['icon'] = self.EXTENSIONS.get(extension, "file")
 
 
