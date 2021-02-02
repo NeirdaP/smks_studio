@@ -80,9 +80,11 @@ class BlenderActor(BlenderProduct):
             bpy.ops.object.transforms_to_deltas(mode='ALL')
             object.select_set(False)
 
-        lib_aov = "Q:/RRSpecial/COMMON_RESOURCES/lighting/lighting_custom_aovs.blend"
+        project = self.root().project()
+        lib_aov = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
+
         for aov in ("normal_camera", "position_world"):
-            lighting.assign_aov(aov, aov_library_file=lib_aov)
+            lighting.assign_aov(aov, aov_library_file=lib_aov.path())
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
