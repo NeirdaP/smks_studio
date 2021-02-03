@@ -98,7 +98,7 @@ class ShotTasks(Tasks):
         from smks_studio.flow.common.task import STATUS_DONE
         page_num = self.current_page_num()
         page_size = self.page_size()
-        filter = filter.lower()
+        filter = str(filter).lower()
         result = []
         for name in self.mapped_names(page_num, page_size):
             if name.lower() in ('shot_status', 'shot_statut', 'breakdown', 'spline', 'blocking'):
@@ -771,7 +771,7 @@ class Shots(Tasks):
         from smks_studio.flow.common.task import STATUS_DONE
         page_num = self.current_page_num()
         page_size = self.page_size()
-        filter = filter.lower()
+        filter = str(filter).lower()
         for name in self.mapped_names(page_num, page_size):
             if not filter or filter in name.lower():
                 item = self.get_mapped(name)

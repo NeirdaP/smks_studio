@@ -52,10 +52,10 @@ class SmksMultiChoice(flow.values.MultiChoiceValue):
         """
         Do not modify this function, override unfiltered_choices
         """
-        filter = self._filter.get()
+        filter = str(self._filter.get())
         choices = self.unfiltered_choices()
         if filter:
-            filter = filter.lower()
+            filter = str(filter).lower()
             return [name for name in choices if filter in name.lower()]
         else:
             return choices
