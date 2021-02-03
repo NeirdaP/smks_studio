@@ -1442,3 +1442,21 @@ def get_all_audios(start, end):
             sounds.append(audios[audio_i][0])
             audio_i += 1
     return sounds
+
+
+def fix_broken_shader():
+
+    import maya.cmds as cmds
+    from smks_core.utils.maya.surfacing import shading
+
+    if cmds.ls('lambert1', materials=True):
+        material = cmds.ls('lambert1', materials=True)[0]
+    else:
+        material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
+
+    for my_referenced_object in cmds.ls(type='mesh'):
+        # print(myReferencedObject)
+        shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
+
+        if not shadingGrps:
+            shading.assign_shader(material, [my_referenced_object])
