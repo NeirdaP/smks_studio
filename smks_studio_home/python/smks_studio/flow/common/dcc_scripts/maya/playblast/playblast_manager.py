@@ -1210,6 +1210,7 @@ class PlayBlastManager(object):
                 end = cmds.shot(shot, q=True, sequenceEndTime=True)
                 if start >= blast.end or end < blast.start:
                     continue
+                blast.camera = maya.cmds.shot(shot, q=True, currentCamera=True)
 
                 blasts.append((
                     path, type, maya.cmds.shot(shot, q=True, currentCamera=True),
