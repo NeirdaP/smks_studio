@@ -49,6 +49,7 @@ class MayaWork(Work):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import shading
 
         input_path = input.get_direct_read_path()
 
@@ -67,7 +68,7 @@ class MayaWork(Work):
             if isinstance(input, SceneDescriptionJson):
                 input.read_and_apply(MayaSceneDescription, sd_version=version)
             elif isinstance(input, TexturesFolderProduct):
-                maya_utils.repath_texture(input_path, worker.message)
+                shading.repath_texture(input_path, worker.message)
                 reference = input_path
             elif ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):

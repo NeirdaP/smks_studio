@@ -67,8 +67,7 @@ class ForSetupInput(VersionableInput):
     def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
-
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from  smks_studio.flow.common.dcc_scripts.maya import shading
 
         input_path = input.get_direct_read_path()
 
@@ -78,7 +77,7 @@ class ForSetupInput(VersionableInput):
                 if isinstance(product, TexturesFolderProduct):
                     input_path = product.get_direct_read_path(product.LOW_DIR)
                     worker.message("Input %r:%s" % (product, input_path))
-                    maya_utils.repath_texture(input_path, worker.message)
+                    shading.repath_texture(input_path, worker.message)
                     return
 
     def configure_scene(self, job, worker):

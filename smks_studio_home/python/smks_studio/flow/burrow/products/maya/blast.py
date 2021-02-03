@@ -33,9 +33,8 @@ class SendBlastToProdTracker(SendToProdTracker):
         if not self.burn_in.get() or not os.path.isdir(source_dir):
             return source_path, start, duration
 
-        directory = os.path.dirname(source_path)
-        meta_files = glob.glob1(directory, "*.meta")
-        meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+        meta_files = glob.glob1(source_dir, "*.meta")
+        meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
 
         logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
         camera = 'unknown'
@@ -59,7 +58,7 @@ class SendBlastToProdTracker(SendToProdTracker):
             if is_image(file):
                 info = [
                     "Shot:%s" % self._blast._shot.name(), "Start:%s" % start,
-                    "Frame:%s" % get_frame_id(file), "End:%s" % (start+duration),
+                    "Frame:%s" % get_frame_id(file), "End:%s" % (start+duration-1),
                     "Camera:%s" % camera, "Lens:%s" % lens, 'User:%s' % user
                 ]
                 burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
@@ -153,7 +152,7 @@ class MayaBlastProduct(MayaProduct):
         import glob
         import maya.cmds as cmds
 
-        from smks_studio.utils.file import make_smart_path
+        from smks_studio.utils.file import make_smart_path, get_frame_id
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -205,18 +204,24 @@ class MayaBlastProduct(MayaProduct):
 
         self.load_shot_sound()
 
+        cmds.setAttr("defaultRenderGlobals.currentRenderer", "mayaHardware2", type="string")
+        cmds.setAttr("hardwareRenderingGlobals.lightingMode", 0)
+
         worker.message("Auto Lights")
-        cmds.ambientLight(intensity=0.6)
-        cmds.directionalLight(intensity=0.4)
+        cmds.ambientLight(intensity=0.5)
+        cmds.directionalLight(intensity=0.6, rotation=[-45, -45, -45])
+        # cmds.directionalLight(intensity=0.3, rotation=[45, 0, 45])
+        cmds.directionalLight(intensity=0.6, rotation=[0, 0, -45])
+        cmds.directionalLight(intensity=0.1, rotation=[0, -45, 0])
 
         light = cmds.createNode("transform")
         light = cmds.createNode("areaLight", p=light)
-        cmds.setAttr("%s.intensity" % light, 0.2)
+        cmds.setAttr("%s.intensity" % light, 0.1)
         light = cmds.createNode("transform")
         light = cmds.createNode("volumeLight", p=light)
-        cmds.setAttr("%s.intensity" % light, 0.2)
+        cmds.setAttr("%s.intensity" % light, 0.1)
 
-        time.sleep(5)
+        time.sleep(len(self._task.inputs))
 
         camera = ''
         cameras = cmds.ls(self._shot.get_cameras(), cameras=True)
@@ -230,7 +235,8 @@ class MayaBlastProduct(MayaProduct):
         os.makedirs(local_path)
         worker.message("Blast into %s" % local_path)
         worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
-        blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first, last, width, height)
+        self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first, first+1, width, height)
+        blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-2, last+2, width, height)
         worker.message("Blast path: %s" % blast.path)
 
         worker.set_progress(3, STEPS, 'Publishing Scene.')
@@ -259,7 +265,8 @@ class MayaBlastProduct(MayaProduct):
             if sounds_files:
                 worker.message(sounds_files)
 
-        to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)] + sounds_files
+        to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)
+                   if first <= get_frame_id(file) <= last] + sounds_files
         for copy_file in to_copy:
             worker.message('Copying %s -> %s' % (copy_file, dst))
             shutil.copy(copy_file, dst)
