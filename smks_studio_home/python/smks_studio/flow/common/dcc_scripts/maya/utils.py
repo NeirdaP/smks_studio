@@ -12,7 +12,7 @@ try:
     import maya.mel as mel
 except ImportError as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
-        "Cannot import cmds ! You should use this module in Maya", exc_info=1
+        "Cannot import cmds ! You should use this module in Maya", exc_info=1,
     )
     cmds = None
     mel = None
@@ -1015,23 +1015,6 @@ def remove_selection_from_set(name, messager=None):
         cmds.sets(name=name)
 
 
-def repath_texture(new_texture_folder_path, messager):
-    file_nodes = cmds.ls(type='file')
-    textures = dict()
-
-    for root, folders, files in os.walk(new_texture_folder_path):
-        for file in files:
-            textures[os.path.splitext(file)[0]] = os.path.join(root, file).replace('\\', '/')
-
-    for node in file_nodes:
-        old_path = cmds.getAttr(node + '.fileTextureName')
-        basename = os.path.basename(old_path)
-        new_path = textures.get(os.path.splitext(basename)[0])
-        if new_path:
-            messager("Repath from %s to %s" % (old_path, new_path))
-            cmds.setAttr(node + '.fileTextureName', new_path, type='string')
-
-
 def ensure_yeti_loaded(messager=None):
     messager('Ensuring Yeti plugins is loaded.')
 
@@ -1337,7 +1320,6 @@ def convert_mp4_to_mov(path):
 
 
 def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_in='', frame_out=''):
-    from maya import mel
     if cmds.objExists('BOARD_CAM*'):
         cmds.delete('BOARD_CAM*')
 

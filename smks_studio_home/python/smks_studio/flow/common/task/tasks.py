@@ -348,7 +348,7 @@ class Tasks(SmksMap, FolderMixin):
         from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
         page_num = self.current_page_num()
         page_size = self.page_size()
-        filter = filter.lower()
+        filter = str(filter).lower()
         for name in self.mapped_names(page_num, page_size):
             if filter and filter not in name.lower():
                 continue

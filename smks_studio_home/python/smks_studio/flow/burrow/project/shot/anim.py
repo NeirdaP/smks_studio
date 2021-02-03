@@ -415,9 +415,8 @@ class MayaAnimWork(MayaWork):
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
                         continue
-                    nb_frames = shot.montage.nb_frames.get()
                     shot_in = sequence_in + shot.montage.first.get()
-                    shot_out = shot_in + nb_frames - 1
+                    shot_out = sequence_in + shot.montage.last.get()
                     shot_name_l = shot.name().lower()
 
                     shot_camera_task = shot.get_task('Camera')
@@ -520,15 +519,16 @@ class UbiCamWork(MayaAnimWork):
                 worker.message(str(e))
 
     def post_configure_scene(self, worker, is_update):
+        from smks_studio.utils.file import make_smart_path
+
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         import maya.cmds as cmds
-        """        
         for input in self._task.inputs.mapped_items():
             input_path = input.get_direct_read_path()
 
             ext = os.path.splitext(input_path)[1]
             if ext == ".abc":
-                alembic_name = os.path.basename(input_path)
+                alembic_name = make_smart_path(os.path.basename(input_path))
                 worker.message("Get Alembic %s" % alembic_name)
                 for node in cmds.ls(type="AlembicNode"):
                     path = cmds.getAttr("%s.abc_File" % node)
@@ -536,8 +536,6 @@ class UbiCamWork(MayaAnimWork):
                     if not os.path.exists(path) and os.path.basename(path) == alembic_name:
                         worker.message("Replace path %s to %s" % (path, input_path))
                         cmds.setAttr("%s.abc_File" % node, input_path, type="string")
-        super(UbiCamWork, self).post_configure_scene(job, worker)
-        """
         maya_utils.reap_references()
 
         cam_list = cmds.ls(type='camera')
