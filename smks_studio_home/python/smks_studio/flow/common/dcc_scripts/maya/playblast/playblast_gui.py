@@ -421,7 +421,7 @@ class PlayBlastParams(CtrlWidget):
 
         self.default_scale_config_index = 0
         self.default_bg_color_index = 5
-        self.default_display_config_index = 0
+        self.default_display_config_index = 1
 
         self._build_controls()
         self._setup_and_connect()

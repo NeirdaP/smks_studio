@@ -110,11 +110,20 @@ def replace_reference(ref, actor=''):
     cmds.file(new_filepath, lr=ref)
 
 
-def execute_in_maya():
-    geo, ctrl = get_selection(all=1)
-    print(geo)
-    print(ctrl)
+def error_message_box(title, message):
+    cmds.confirmDialog(title=title, message=message, icon="warning",
+                       button=['Ok'], defaultButton='Ok', dismissString='Ok')
 
 
-if __name__ == '__main__':
-    execute_in_maya()
+def find_main_window():
+    try:
+        from shiboken import wrapInstance
+    except ImportError:
+        from shiboken2 import wrapInstance
+
+    import maya.OpenMayaUI as omui
+    from qtpy import QtWidgets
+
+    main_window_ptr = omui.MQtUtil.mainWindow()
+    main_window = wrapInstance(long(main_window_ptr), QtWidgets.QMainWindow)
+    return main_window

@@ -67,6 +67,7 @@ class BlenderActor(BlenderProduct):
     def configure_actor(self):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
+        from smks_studio.flow.common.dcc_scripts.blender import lighting
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -74,6 +75,16 @@ class BlenderActor(BlenderProduct):
             utils.set_maya_name_attribute([object])
             if ("%s:ROOT" % self._asset.name()) in object.name:
                 object["Actor_Version"] = version
+
+            object.select_set(True)
+            bpy.ops.object.transforms_to_deltas(mode='ALL')
+            object.select_set(False)
+
+        project = self.root().project()
+        lib_aov = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
+
+        for aov in ("normal_camera", "position_world"):
+            lighting.assign_aov(aov, aov_library_file=lib_aov.path())
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
