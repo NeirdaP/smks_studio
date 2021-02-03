@@ -51,13 +51,19 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
         if not actor:
             return
 
+        errors = []
         for ref in mf.get_reference(selection=is_selection):
             namespace = cmds.referenceQuery(ref, namespace=True)
             available_actors = self.controller.available_actors_types_for(namespace)
-            if actor in available_actors:
-                self.controller.switch_actor(ref, namespace, actor)
-            else:
-                raise RuntimeError("Cannot find this actor for %s" % namespace)
+            try:
+                if actor in available_actors:
+                    self.controller.switch_actor(ref, namespace, actor)
+                else:
+                    errors.append("Cannot find this actor for %s" % namespace)
+            except Exception as e:
+                errors.append("Error when changing actor %s: %s" % (namespace, str(e)))
+        if errors:
+            mf.error_message_box("Error", '\n'.join(errors))
 
     def switch_visibility(self):
         get_all = self.rb_all.isChecked()

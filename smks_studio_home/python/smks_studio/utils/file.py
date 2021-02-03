@@ -385,6 +385,7 @@ def open_file_manager(filepath):
 def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     if environ is None:
         environ = os.environ
+    path = path.replace('\\', '/')
     for key, value in environ.items():
         if key.endswith(path_key_suffix) and os.path.isdir(value):
             path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
