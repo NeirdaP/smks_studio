@@ -143,6 +143,7 @@ class MakeBAB(SmksAction):
     _bab = flow.Parent()
 
     send_to_prod_tracker = flow.BoolParam(True)
+    burn_in = flow.BoolParam(True)
     change_status = flow.BoolParam(False)
     conversion_preset = flow.Param("", ConversionPreset).watched()
 
@@ -152,7 +153,7 @@ class MakeBAB(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._bab.build()
+        self._bab.build(self.burn_in.get())
         if self.send_to_prod_tracker.get():
             self._bab.send_to_prod_tracker(self.change_status.get())
 
@@ -170,12 +171,15 @@ class BABGroup(Video):
         if not self._task.allow_bab() or self._sequence.shot.get():
             ui['hidden'] = True
 
-    def build(self):
+    def build(self, burn_in=True):
         import glob
         import json
         import tempfile
         import shutil
         from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+
+        from smks_studio.utils.image import burn_text, is_image
+        from smks_studio.utils.file import get_frame_id
 
         images = []
         sounds = []
@@ -184,6 +188,7 @@ class BABGroup(Video):
         preset = ''
         fps = project.get_settings().image.frame_rate.get()
         resolution = project.get_settings().image.get_resolution()
+        logger = logging.getLogger("kabaret.smks_studio.images")
 
         for shot in self._sequence.get_sequence_shots():
             try:
@@ -207,24 +212,46 @@ class BABGroup(Video):
             start = shot_images[2]
             duration = shot_images[3] - shot_images[2] + 1
 
-            directory = os.path.dirname(source_path)
-            meta_files = glob.glob1(directory, "*.meta")
-            meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+            source_dir, source_pattern = os.path.split(source_path)
+            meta_files = glob.glob1(source_dir, "*.meta")
+            meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
 
             data = {}
             logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+            camera = 'unknown'
+            lens = 'unknown'
+            user = 'unknown'
+
             if os.path.exists(meta_file):
                 with open(meta_file) as fp:
                     data = json.load(fp)
                 shot_sounds = data.get("sounds", [])
                 for sound in shot_sounds:
                     sound["offset"] += shot.montage.first.get()
-                    sound["path"] = os.path.join(directory, sound["filename"])
+                    sound["path"] = os.path.join(source_dir, sound["filename"])
                     sounds.append(sound)
                 fps = data.get("frame_rate", fps)
 
             if data:
                 duration = data.get('frame_count')
+
+            if burn_in:
+                burned_path = tempfile.mkdtemp(suffix="BURNED")
+                logger.info("Burning metadata\nprogress:0")
+                max = len(os.listdir(source_dir))
+                for i, file in enumerate(os.listdir(source_dir)):
+                    logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
+                    dst = os.path.join(burned_path, file)
+                    shutil.copyfile(os.path.join(source_dir, file), dst)
+                    if is_image(file):
+                        info = [
+                            "Shot:%s" % shot.name(), "Start:%s" % start,
+                            "Frame:%s" % get_frame_id(file), "End:%s" % (start + duration),
+                            "Camera:%s" % camera, "Lens:%s" % lens, 'User:%s' % user
+                        ]
+                        burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
+                logger.info("Burning metadata\nprogress:100")
+                source_path = os.path.join(burned_path, os.path.basename(source_path))
 
             images.append(dict(
                 path=source_path,
