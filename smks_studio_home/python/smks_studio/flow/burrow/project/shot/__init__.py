@@ -983,11 +983,11 @@ class Shots(Tasks):
 
         for source_folder in source_folders:
             folder = os.path.basename(source_folder)
-            if 'Act' in folder and 'Seq' in folder:
+            if folder.startswith('Act') and 'Seq' in folder:
                 seq_folders[source_folder] = dict()
             for root, folders, files in os.walk(source_folder):
                 for folder in folders:
-                    if 'Act' in folder and 'Seq' in folder:
+                    if folder.startswith('Act') and 'Seq' in folder:
                         seq_folders[os.path.join(root, folder)] = dict()
 
         for seq_folder in seq_folders:
