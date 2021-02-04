@@ -533,9 +533,9 @@ class UbiCamWork(MayaAnimWork):
                 for node in cmds.ls(type="AlembicNode"):
                     path = cmds.getAttr("%s.abc_File" % node)
                     worker.message(path)
-                    if not os.path.exists(path) and os.path.basename(path) == alembic_name:
+                    if os.path.basename(path) == alembic_name:
                         worker.message("Replace path %s to %s" % (path, input_path))
-                        cmds.setAttr("%s.abc_File" % node, input_path, type="string")
+                        cmds.setAttr("%s.abc_File" % node, make_smart_path(input_path), type="string")
         maya_utils.reap_references()
 
         cam_list = cmds.ls(type='camera')
