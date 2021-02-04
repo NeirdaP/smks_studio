@@ -256,19 +256,16 @@ class MayaActor(MayaProduct):
     def post_configure_scene(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import compute_smart_path, make_smart_path
 
         textures_path_cache = dict()
-        print(os.environ['PROJECT_ASSETS_PATH'])
-        print(os.environ['PROJECT_SHOTS_PATH'])
-        print(os.environ['PROJECT_PATH'])
         for texture_attr, path in shading.textures_path():
             path = compute_smart_path(path)
             if not os.path.exists(path):
-                print(path)
                 path = self.find_texture_path(path, textures_path_cache, worker.message) or path
-                print(path)
             cmds.setAttr(texture_attr, make_smart_path(path), type="string")
+        utils.fix_broken_shader()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils

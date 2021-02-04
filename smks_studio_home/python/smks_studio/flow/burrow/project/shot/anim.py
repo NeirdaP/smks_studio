@@ -46,7 +46,7 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
     def get_cameras(self):
         # TODO: set camera name from CameraTask
         camera_task = self._asset.get_task_of_type(CameraTask)
-        return ["*%s:CM*" % self._asset.name()]
+        return ["*%s*:CM*" % self.name(), "*%s*::CM*" % self.name(), "*%s*:supa_cam*" % self.name()]
 
 
 class KabaretAssemblyController(controller.AssemblyController):
