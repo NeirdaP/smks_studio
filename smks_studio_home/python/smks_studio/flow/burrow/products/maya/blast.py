@@ -47,19 +47,27 @@ class SendBlastToProdTracker(SendToProdTracker):
             lens = data.get("camera_focal", lens)
             user = data.get("user", user)
 
+        frames_info = data.get('frame_data', dict())
+
         burned_path = tempfile.mkdtemp(suffix="BURNED")
         logger = logging.getLogger("kabaret.smks_studio.images")
         logger.info("Burning metadata\nprogress:0")
         max = len(os.listdir(source_dir))
-        for i, file in enumerate(os.listdir(source_dir)):
+        for i, file in enumerate(sorted(os.listdir(source_dir))):
             logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
             dst = os.path.join(burned_path, file)
             shutil.copyfile(os.path.join(source_dir, file), dst)
             if is_image(file):
+                try:
+                    frame = get_frame_id(file)
+                except ValueError:
+                    continue
+                frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
                 info = [
                     "Shot:%s" % self._blast._shot.name(), "Start:%s" % start,
-                    "Frame:%s" % get_frame_id(file), "End:%s" % (start+duration-1),
-                    "Camera:%s" % camera, "Lens:%s" % lens, 'User:%s' % user
+                    "Frame:%s" % frame, "End:%s" % (start+duration-1),
+                    "Camera:%s" % frame_info.get('camera', camera),
+                    "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
                 ]
                 burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
         logger.info("Burning metadata\nprogress:100")
@@ -209,9 +217,9 @@ class MayaBlastProduct(MayaProduct):
 
         worker.message("Auto Lights")
         cmds.ambientLight(intensity=0.5)
-        cmds.directionalLight(intensity=0.6, rotation=[-45, -45, -45])
+        cmds.directionalLight(intensity=1.0, rotation=[-75, 0, 0])
         # cmds.directionalLight(intensity=0.3, rotation=[45, 0, 45])
-        cmds.directionalLight(intensity=0.6, rotation=[0, 0, -45])
+        cmds.directionalLight(intensity=0.1, rotation=[0, 0, -45])
         cmds.directionalLight(intensity=0.1, rotation=[0, -45, 0])
 
         light = cmds.createNode("transform")
@@ -237,6 +245,8 @@ class MayaBlastProduct(MayaProduct):
         worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
         self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first, first+1, width, height)
         blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-2, last+2, width, height)
+        blast.start = first
+        blast.end = last
         worker.message("Blast path: %s" % blast.path)
 
         worker.set_progress(3, STEPS, 'Publishing Scene.')

@@ -771,7 +771,7 @@ class BuildActorsAction(SmksAction):
             time.sleep(1)
             if not self._thread:
                 break
-            actor.generate(do_publish=True, do_validate=True).wait()
+            actor.generate(do_publish=True, do_validate=True).wait(1)
 
     def run(self, button):
         import threading
