@@ -166,55 +166,15 @@ class BlenderLightingWork(BlenderWork):
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 
-        # TODO: should be in project.asset.looked
 
-        input_path = input.file_path()
-
-        ext = os.path.splitext(input_path)[1]
-        asset_name = self._asset.name()
-        asset_type = self._asset.ASSET_SHORT_TYPE
-
-        namespace = ''
-        try:
-            namespace = input.namespace.get()
-        except AttributeError as e:
-            namespace = input.name()
-
-        handled = False
-
-        if isinstance(input, AssetActorInput):
-            if ext == ".blend":
-                try:
-                    blender_utils.reference_external_scene(input_path, id=namespace,
-                                                           library_override=input.overridable.get(),
-                                                           messager=worker.message)
-
-                except Exception as e:
-                    logging.getLogger("kabaret.smks_studio.lookdev").info(
-                        "Error when importing %s: %s" % (input_path, str(e))
-                    )
-                handled = True
-        elif isinstance(input, ProductRefInput):
-            if isinstance(input.product.get(), AttributesJsonProduct):
-                import_attributes_in_blender.execute_in_blender(input_path)
-                handled = True
-        if not handled:
-            if ext == ".abc":
-                if not is_update:
-                    objects = blender_utils.import_alembic(input_path)
-                    createLookdev.rename_root(asset_type, asset_name)
-                    createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
-            else:
-                super(BlenderLightingWork
-                      , self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import adjust_camera_frame
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
 
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
-        collection = bpy.data.collections[self.default_collection_name()+".001"]
-        adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
+
+        apply_render_settings()
 
     def load(self):
         import bpy
