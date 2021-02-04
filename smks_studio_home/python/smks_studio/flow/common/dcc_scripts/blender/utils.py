@@ -205,6 +205,10 @@ def libraries_path():
 
 
 def get_collection_parent(collection, data=None):
+
+    if isinstance(collection, str):
+        collection = bpy.data.collections.get(collection)
+
     if not data:
         data = bpy.data
     for parent in data.collections:
