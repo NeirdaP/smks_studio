@@ -17,6 +17,7 @@ from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task.tasks import Tasks
 
 from smks_studio.flow.common.browsing.browser import Browser
+from smks_studio.flow.common.task.tasks import CopyAssetsAction
 
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaProduct, MayaAlembicBaked
@@ -98,7 +99,7 @@ class ShotTasks(Tasks):
         from smks_studio.flow.common.task import STATUS_DONE
         page_num = self.current_page_num()
         page_size = self.page_size()
-        filter = filter.lower()
+        filter = str(filter).lower()
         result = []
         for name in self.mapped_names(page_num, page_size):
             if name.lower() in ('shot_status', 'shot_statut', 'breakdown', 'spline', 'blocking'):
@@ -261,7 +262,7 @@ class Shot(TasksGroupTask):
     def get_cameras(self):
         # TODO: set camera name from CameraTask
         camera_task = self.get_task_of_type(CameraTask)
-        return ["*%s*:CM*" % self.name(), "*%s*::CM*" % self.name()]
+        return ["*%s*:CM*" % self.name(), "*%s*::CM*" % self.name(), "*%s*:supa_cam*" % self.name()]
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
@@ -771,7 +772,7 @@ class Shots(Tasks):
         from smks_studio.flow.common.task import STATUS_DONE
         page_num = self.current_page_num()
         page_size = self.page_size()
-        filter = filter.lower()
+        filter = str(filter).lower()
         for name in self.mapped_names(page_num, page_size):
             if not filter or filter in name.lower():
                 item = self.get_mapped(name)

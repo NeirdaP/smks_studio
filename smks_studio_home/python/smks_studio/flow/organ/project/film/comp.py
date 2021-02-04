@@ -47,7 +47,7 @@ class CompInputChoices(flow.values.MultiChoiceValue):
     def choices(self):
         if not self._choices:
             self._choices.update(self._nuke_script.available_inputs())
-        filter = self._filter.get()
+        filter = str(self._filter.get())
         return sorted(key for key in self._choices.keys() if filter in key)
 
     def set(self, value):

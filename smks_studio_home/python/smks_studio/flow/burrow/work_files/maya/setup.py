@@ -40,4 +40,4 @@ class MayaSetupWork(MayaWork):
             if not cmds.listRelatives(mesh, p=True):
                 cmds.parent(mesh, geo)
 
-        fix_rig_add()
+        fix_rig_add(worker.message)

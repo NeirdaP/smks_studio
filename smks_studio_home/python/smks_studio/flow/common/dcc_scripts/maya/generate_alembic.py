@@ -153,7 +153,8 @@ def move_geo(geos, parentGroup):
     move all geo from listAllMsh() into the input parentGroup
     """
     for asset in geos:
-        cmds.parent(asset, parentGroup)
+        if cmds.objExists(asset):
+            cmds.parent(asset, parentGroup)
 
 
 def get_frame_range_from_playback_options():

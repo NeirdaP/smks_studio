@@ -12,7 +12,7 @@ try:
     import maya.mel as mel
 except ImportError as e:
     logging.getLogger("kabaret.smks_studio.maya").error(
-        "Cannot import cmds ! You should use this module in Maya", exc_info=1
+        "Cannot import cmds ! You should use this module in Maya", exc_info=1,
     )
     cmds = None
     mel = None
@@ -1627,3 +1627,21 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
     mel.eval(mel_cmd)
 
     return filepath
+
+def fix_broken_shader():
+
+    import maya.cmds as cmds
+    from smks_core.utils.maya.surfacing import shading
+
+    if cmds.ls('lambert1', materials=True):
+        material = cmds.ls('lambert1', materials=True)[0]
+    else:
+        material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
+
+    for my_referenced_object in cmds.ls(type='mesh'):
+        # print(myReferencedObject)
+        shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
+
+        if not shadingGrps:
+            shading.assign_shader(material, [my_referenced_object])
+

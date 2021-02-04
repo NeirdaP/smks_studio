@@ -14,6 +14,8 @@ from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 
+SUPA_LOGO = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
+
 
 class GenerateMultiResolutions(SmksAction):
     _product = flow.Parent()
@@ -173,7 +175,8 @@ class SendToProdTracker(SmksAction):
         """
         :return: tuple (sequence directory, start frame, duration)
         """
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+        import shutil
+        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern, get_frame_id
         folder = self._product.folder
 
         product = folder.default_product(force_update=True)
@@ -185,6 +188,19 @@ class SendToProdTracker(SmksAction):
         source_path = get_sequence_pattern(product[1])
         start = product[2]
         duration = product[3] - product[2] + 1
+        current_frame = start
+        directory = os.path.dirname(source_path)
+        for file in sorted(os.listdir(directory)):
+            try:
+                frame = get_frame_id(file)
+            except ValueError:
+                pass
+            else:
+                while frame > current_frame + 1:
+                    shutil.copyfile(SUPA_LOGO,
+                                    os.path.join(directory, "missing_frame.%s.png" % current_frame))
+                    current_frame += 1
+                current_frame = frame
         return source_path, start, duration
 
     def _process(self):

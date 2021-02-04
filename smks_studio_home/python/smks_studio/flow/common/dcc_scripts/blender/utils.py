@@ -205,8 +205,13 @@ def libraries_path():
 
 
 def get_collection_parent(collection, data=None):
+
     if not data:
         data = bpy.data
+
+    if isinstance(collection, str):
+        collection = data.collections.get(collection)
+
     for parent in data.collections:
         if collection.name in parent.children.keys():
             return parent
@@ -297,10 +302,10 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
             data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
-            if instanciate:
-                external_cols = [col for col in data_dst.collections if not get_collection_parent(col, data_dst)]
-            else:
-                external_cols = data_dst.collections
+        if instanciate:
+            external_cols = [col for col in data_dst.collections if not get_collection_parent(col, data_dst)]
+        else:
+            external_cols = data_dst.collections
 
     for col in external_cols:
         print("reference", col)
