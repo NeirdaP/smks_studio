@@ -20,7 +20,7 @@ import kabaret.flow as flow
 from kabaret.app import resources
 
 from smks_kabaret.values import UserValue
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksConnection
 
 from . import _void_progress_visitor
 from .path import FileMixin, FolderMixin
@@ -115,7 +115,7 @@ class DependencyItem(BrowserItem):
     positions = flow.Param([]).ui(editable=False)
     dirty = flow.Param(False).ui(editor='bool', editable=False)
 
-    corresponding_object = flow.Connection(flow.Object)
+    corresponding_object = SmksConnection(flow.Object)
 
     SEQ_MATCHER = None
 
