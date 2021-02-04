@@ -400,6 +400,13 @@ class MayaAnimWork(MayaWork):
                     if 'CM_Main' not in cam:
                         continue
                     camera_transform = cmds.listRelatives(cam, parent=True)[0]
+                    camera_long_name = cmds.ls(camera_transform, long=True)[0]
+                    if camera_long_name.split('|')[2] == 'CH':
+                        continue
+
+                    if len(camera_long_name.split('|')) > 5:
+                        continue
+
                     cmds.delete(camera_transform)
 
                 for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
@@ -458,9 +465,6 @@ class MayaAnimWork(MayaWork):
                                 alembic_node = node
                             elif cmds.objectType(node, isType='camera') and shot_name_l in node.lower():
                                 cam_node = node
-                            # elif not cmds.listRelatives(node, shapes=True):
-                            #     cmds.lockNode(node, l=False)
-                            #     cmds.delete(node)
 
                         if alembic_node:
                             offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))

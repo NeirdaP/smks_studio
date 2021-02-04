@@ -34,5 +34,5 @@ def generate_double_export_alembic(asset, alembic_path):
     utils.import_mcx_cacheList(bksn_list, temp_file)
 
     # GET KABARET PUBLISH
-    utils.generate_alembic_for_asset(filepath=alembic_path, root=root_loc, one_frame=True, is_temp=False)
+    utils.generate_alembic_for_asset(filepath=alembic_path, root=root_loc[0], one_frame=True, is_temp=False)
 
