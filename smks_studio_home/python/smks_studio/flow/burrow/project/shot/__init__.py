@@ -761,8 +761,10 @@ class MakeDelivery(CopyAssetsAction):
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
         from smks_studio.flow.burrow.products.blender import BlenderProduct
 
+        # get all pertinent files from task
         for input in task.inputs.mapped_items():
             if isinstance(input, AssetActorInput):
+                # if the input is an actor, get all actors types
                 asset = input.asset.get()
                 if not asset:
                     continue
@@ -798,6 +800,7 @@ class MakeDelivery(CopyAssetsAction):
         if not os.path.isdir(dst_folder):
             os.makedirs(dst_folder)
 
+        # Init CSV and HTML
         package_csv = open(os.path.join(dst_folder, package_name) + '.csv', 'w')
         package_html = open(os.path.join(dst_folder, package_name) + '.html', 'w')
         csv_writer = csv.writer(package_csv, quotechar='|', quoting=csv.QUOTE_MINIMAL)
@@ -808,15 +811,18 @@ class MakeDelivery(CopyAssetsAction):
             package_html.write("<th scope=\"col\">%s</th>" % h)
         package_html.write("</tr>")
 
+        # traval all assets/shots selected by the user
         copy_progress_coef = 25.0 / max
         project_path = self.root().project().path()
-
         for i, shot_name in enumerate(self.assets.get()):
+            # process the corresponding shot
             logger.info("shot copy %s %d/%d \nprogress:%s"
                         % (shot_name, i + 1, max, 10 * i * copy_progress_coef))
             shot = self._shots.get_mapped(shot_name)
             camera_product = None
             camera = None
+
+            # get camera files
             try:
                 camera = shot.get_task("Camera")
             except flow.MappedNameError:
@@ -826,6 +832,7 @@ class MakeDelivery(CopyAssetsAction):
                 camera_product = camera.default_product()
 
             for j, task in enumerate(shot.tasks.mapped_names()):
+                # process animation task
                 logger.info("shot copy %s:%s %d/%d \nprogress:%s"
                             % (shot_name, task, i + 1, max, (10 * i+j) * copy_progress_coef))
                 shot_files = set()
@@ -833,13 +840,19 @@ class MakeDelivery(CopyAssetsAction):
                 if task not in ['Animation', 'Confo_Layout', 'Layout', 'Previz', 'Reference_S']:
                     continue
                 task = shot.tasks.get_mapped(task)
-                self._add_product_task(task, shot_files, dependencies, task.name() in ['Confo_Layout', 'Layout', 'Previz', 'Reference_S'])
+
+                # get input/work/output files from this task
+                # get output from some task (blast or cache)
+                self._add_product_task(task, shot_files, dependencies,
+                                       task.name() in ['Confo_Layout', 'Layout', 'Previz', 'Reference_S'])
                 default_work = task.get_default_work()
                 if not default_work:
                     continue
                 if camera_product:
                     dependencies.add(camera_product)
                 dependencies.add(shot.extra_resources)
+
+                # write report
                 line = [shot.name(), shot.sequence.get(), shot.shot.get(),
                         default_work.file_path(),
                         ' - '.join("%s:%s" % (dep.name(), os.path.relpath(dep.path(), project_path)) for dep in dependencies)]
@@ -857,6 +870,7 @@ class MakeDelivery(CopyAssetsAction):
                         package_html.write("<td>%s</td>" % l)
                         package_html.write("</tr>")
 
+            # Layout dependencies
             for shot in shot.get_sequence_shots():
                 shot_camera_task = shot.get_task('Camera')
                 extra_folder = shot.extra_resources.path()
@@ -882,6 +896,7 @@ class MakeDelivery(CopyAssetsAction):
         package_html.write("<table><tr><th>Delivered Files</th></tr>")
 
         copy_progress_coef = 75.0 / len(to_copy)
+        # copy all files
         for j, src in enumerate(sorted(to_copy)):
             if not src or not os.path.exists(src):
                 continue
