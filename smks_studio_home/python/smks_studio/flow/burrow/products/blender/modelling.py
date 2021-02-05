@@ -7,7 +7,7 @@ from smks_studio.flow.common.file.fbx import FBXScene
 
 
 class BlenderModellingFBX(BlenderProduct):
-    FAMILY = 'MeshExport'
+    FAMILY = 'Mesh_Export'
 
     def child_value_changed(self, child_value):
         if child_value is self.basename:

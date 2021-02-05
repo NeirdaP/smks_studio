@@ -125,7 +125,8 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
 
 
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
-                 references, original_first=None, original_last=None, to_delete=None, messager=None):
+                 references, original_first=None, original_last=None,
+                 to_delete=None, messager=None):
     messager = messager or utils.print_message
 
     messager(
@@ -161,6 +162,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
         for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
             offset_value = cmds.getAttr('{0}.offset'.format(node))
             camera_offset = offset_value + time_shift
+            messager("Offset %s = %s" % (node, camera_offset))
             cmds.setAttr('{0}.offset'.format(node), camera_offset)
 
         utils.set_range(shots_start_frame, shots_start_frame + duration, messager)

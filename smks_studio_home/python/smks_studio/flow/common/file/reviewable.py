@@ -226,7 +226,7 @@ class ReviewableFolder(Folder):
         try:
             items = os.listdir(root)
             if not items:
-                raise Exception()
+                raise Exception("No images found")
         except:
             root = self.path()
             items = os.listdir(root)
@@ -292,7 +292,11 @@ class ReviewableFolder(Folder):
         :return: [layer_name, first_frame_path, start, end, oid]
         """
         if not self._products_info.get() or force_update:
-            self.update_products_list()
+            try:
+                self.update_products_list()
+            except Exception as e:
+                print(e)
+                return []
 
         products = self._products_info.get()
         default_layers = ('Render_RGB', 'rgb', 'rgba')
@@ -327,7 +331,11 @@ class ReviewableFolder(Folder):
         :return: [layer_name, first_frame_path, start, end, oid]
         """
         if not self._products_info.get() and update:
-            self.update_products_list()
+            try:
+                self.update_products_list()
+            except Exception as e:
+                print(e)
+                return []
 
         products = self._products_info.get()
         if direct_path:

@@ -69,15 +69,28 @@ class AssetInputs(Inputs):
     def __init__(self, parent, name):
         super(AssetInputs, self).__init__(parent, name)
 
+    def make_name(self, asset, id):
+        return "%s_id%s" % (asset.name(), id)
+
     def update_from_casting(self):
-        for item in self._asset.casting.mapped_items():
-            asset = item.asset.get()
-            if asset and not self.has_asset(item.asset.get(), item.cast_id.get()):
-                self.add_input_from_asset(item.asset.get(), item.cast_id.get())
+        existing = set(self.mapped_names())
+        if self._task.enabled_casting_actor_types():
+            for item in self._asset.casting.mapped_items():
+                asset = item.asset.get()
+                if asset:
+                    if self.make_name(asset, item.cast_id.get()) in existing:
+                        existing.remove(self.make_name(asset, item.cast_id.get()))
+                    else:
+                        try:
+                            existing.remove(self.add_input_from_asset(asset, item.cast_id.get()).name())
+                        except (ValueError, KeyError):
+                            pass
+        for name in existing:
+            if isinstance(self.get_mapped(name), AssetActorInput):
+                self.remove(name)
 
     def has_asset(self, asset, cast_id):
-        input_name = "%s_id%s" % (asset.name(), cast_id)
-        return self.has_mapped_name(input_name)
+        return self.has_mapped_name(self.make_name(asset, cast_id))
 
     def get_next_id(self, asset):
         names = self.mapped_names()
