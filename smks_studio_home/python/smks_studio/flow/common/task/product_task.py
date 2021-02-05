@@ -339,7 +339,8 @@ class ProductTask(Task):
         try:
             return next(self.works.mapped_items())
         except:
-            return self.add_work_file('', None)
+            if create:
+                return self.add_work_file('', None)
 
     def get_default_work_name(self):
         try:
