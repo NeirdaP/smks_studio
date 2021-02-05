@@ -158,6 +158,7 @@ class BlenderLightingWork(BlenderWork):
         return self._context
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        import bpy
         import logging
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -166,7 +167,62 @@ class BlenderLightingWork(BlenderWork):
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 
+        from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+        from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
 
+        # create "BG", "PR", "CH", "MT", "LT", "CM" collections
+
+        # read scene description
+        # import and place asset
+
+        input_path = input.get_direct_read_path()
+
+        ext = os.path.splitext(input_path)[1]
+        namespace = input.namespace.get()
+
+        handled = False
+        reference = ''
+
+        if not is_update and self._shot.shot.get():
+            return
+
+        if isinstance(input, AssetActorInput):
+            lighting_input = input.actor.get_actor()
+            try:
+                if ext == '.blend':
+                    if os.path.abspath(input_path) != os.path.abspath(main_source_path):
+
+                        if is_update and input_path in [lib.filepath for lib in bpy.data.libraries]:
+                            blender_utils.update_cache_alembic()
+                        else:
+                            maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
+                                                        messager=worker.message)
+                        reference = input_path
+                        handled = True
+                elif isinstance(lighting_input, SceneDescriptionJson):
+                    def reparent_asset(namespace, asset):
+                        for root in maya_utils.reference_roots(namespace):
+                            try:
+                                cmds.parent(root, parent)
+                            except Exception:
+                                pass
+
+                    anim_input.read_and_apply(MayaSceneDescription, sd_version=input.version.get(),
+                                              asset_visitor=reparent_asset)
+                    for groups in cmds.listRelatives("ASSETS", children=True):
+                        maya_utils.clean_unsed_transforms(cmds.listRelatives(groups, children=True) or [])
+                    handled = True
+            except Exception as e:
+                worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
+                maya_utils.ensure_reference(missing_asset_path.path(), namespace=namespace, messager=worker.message)
+        if reference:
+            try:
+                self.file.dependencies.list.add_item_from(input_path, input.file)
+            except AttributeError:
+                self.file.dependencies.list.add_item_from(input_path, input)
+
+        if not handled:
+            super(MayaAnimWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
         import bpy
