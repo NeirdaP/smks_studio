@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 import contextlib
 
 try:
@@ -292,9 +293,15 @@ class SynchronizeCasting(flow.Action):
 
     def run(self, button):
         import bpy
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.blender import utils
         main_asset = self._work._asset
         collection = utils.find_collection("*%s*:MODEL*" % main_asset.name())
+
+        existing = set(main_asset.casting.mapped_names())
+
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
         for object in collection.all_objects:
             if object.instance_collection:
                 print("Process %s" % object)
@@ -318,10 +325,17 @@ class SynchronizeCasting(flow.Action):
                 if casted:
                     print("Found %s" % casted.reference_id.get())
                     object["reference_id"] = casted.reference_id.get()
-        main_asset.casting.notify_modification()
+                existing.remove(casted.name())
 
+        for name in existing:
+            print("Remove %s" % name)
+            main_asset.casting.remove(name)
+
+        main_asset.casting.notify_modification()
         self._work._task.inputs.update_from_casting()
         self._work.update()
+        logger.info("Synchronize Ended")
+        print("\nSynchronize Ended\n\n")
 
 
 class OpenSubstanceAction(flow.Action):
@@ -712,6 +726,7 @@ class BlenderLookdevWork(BlenderWork):
                 try:
                     blender_utils.reference_external_scene(input_path, id=namespace,
                                                            library_override=input.overridable.get(),
+                                                           collection_pattern="*%s*:MODEL*" % input.asset.get(),
                                                            messager=worker.message)
 
                 except Exception as e:

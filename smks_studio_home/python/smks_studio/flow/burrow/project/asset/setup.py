@@ -29,8 +29,60 @@ class MayaModAlembic(MayaAlembicBaked):
 
 class SetupProduct(MayaProduct):
 
+    def find_texture_path(self, original_path, textures_path_cache, messager):
+        """
+        :param original_path:
+        :param textures_path_cache: dict storing textures already found according to theirs basenames
+        :return:
+        """
+        from smks_studio.utils.python.string import titlelized
+        from .surfacing import SurfacingTask
+
+        basename = os.path.basename(original_path)
+
+        if basename in textures_path_cache:
+            return textures_path_cache[basename]
+
+        asset_path = original_path.split('assets/', 1)[-1]
+        try:
+            type, name, texture_path = asset_path.split('/', 2)
+        except ValueError:
+            messager("Cannot determine new path, %s (%s) does not correspond to scripted rules"
+                     % (asset_path, original_path))
+            return
+        name = titlelized(name)
+        new_path = ''
+        try:
+            asset = self.root().project().assets.get_mapped(name)
+        except flow.MappedNameError:
+            pass
+        else:
+            surfacing = asset.get_task_of_type(SurfacingTask)
+            if surfacing:
+                for output in surfacing.outputs.mapped_items():
+                    output_path = output.file.path()
+                    if not os.path.isdir(output_path):
+                        continue
+                    for root, folders, files in os.walk(output_path):
+                        for file in files:
+                            textures_path_cache[file] = os.path.join(root, file)
+            if basename in textures_path_cache:
+                return textures_path_cache[basename]
+        return new_path
+
     def _process_scene(self, job, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import shading
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.utils.file import compute_smart_path, make_smart_path
+
+        textures_path_cache = dict()
+        for texture_attr, path in shading.textures_path():
+            path = compute_smart_path(path)
+            if not os.path.exists(path):
+                path = self.find_texture_path(path, textures_path_cache, worker.message) or path
+            cmds.setAttr(texture_attr, make_smart_path(path), type="string")
+        utils.fix_broken_shader()
         utils.reap_references(worker.message)
         utils.save_scene(self.file.path())
 

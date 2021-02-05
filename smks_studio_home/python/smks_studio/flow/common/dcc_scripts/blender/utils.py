@@ -14,7 +14,7 @@ logger = logging.getLogger('kabaret.smks_studio.blender')
 
 
 def print_message(text, *args):
-    logger.info(text, *args)
+    logger.debug(text, *args)
 
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
@@ -212,9 +212,12 @@ def get_collection_parent(collection, data=None):
     if isinstance(collection, str):
         collection = data.collections.get(collection)
 
-    for parent in data.collections:
-        if collection.name in parent.children.keys():
-            return parent
+    col_stack = list(data.collections)
+    while col_stack:
+        collection_parent = col_stack.pop(0)
+        if collection.name in collection_parent.children.keys():
+            return collection_parent
+        col_stack += list(collection_parent.children.values())
     return None
 
 
@@ -304,6 +307,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
         if instanciate:
             external_cols = [col for col in data_dst.collections if not get_collection_parent(col, data_dst)]
+            print("COLLECTIONS", data_dst.collections, external_cols)
         else:
             external_cols = data_dst.collections
 
