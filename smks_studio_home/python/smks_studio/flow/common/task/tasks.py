@@ -315,6 +315,9 @@ class Tasks(SmksMap, FolderMixin):
             if isinstance(item, type):
                 return item
         if create:
+            if self.has_mapped_name(type.TYPENAME):
+                self.change_type(type.TYPENAME, type)
+                return self.get_mapped(type.TYPENAME)
             return self.add(type.TYPENAME, type)
         return None
 
@@ -345,7 +348,7 @@ class Tasks(SmksMap, FolderMixin):
         from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
         page_num = self.current_page_num()
         page_size = self.page_size()
-        filter = filter.lower()
+        filter = str(filter).lower()
         for name in self.mapped_names(page_num, page_size):
             if filter and filter not in name.lower():
                 continue

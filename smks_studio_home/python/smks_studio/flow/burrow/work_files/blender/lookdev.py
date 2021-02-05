@@ -4,7 +4,10 @@
 import os
 import contextlib
 
-from sqarf import QATest
+try:
+    from sqarf import QATest
+except ImportError:
+    QATest = object
 
 from kabaret import flow
 from smks_studio.utils.flow_utils import ActionMirror
@@ -302,6 +305,7 @@ class SynchronizeCasting(flow.Action):
                     print(e)
                     id = 1
                 sub_asset = object.name.split('_', 1)[-1].split(':')[0]
+                print("Find %s %s" % (sub_asset, id))
                 casted = main_asset.casting.find(sub_asset, id)
                 if not casted:
                     try:
@@ -309,9 +313,11 @@ class SynchronizeCasting(flow.Action):
                     except Exception as e:
                         print(e)
                     else:
+                        print("Not Found, add %s" % sub_asset)
                         casted = main_asset.casting.add(sub_asset, id)
                 if casted:
-                    object["reference_id"] = casted.namespace.get()
+                    print("Found %s" % casted.reference_id.get())
+                    object["reference_id"] = casted.reference_id.get()
         main_asset.casting.notify_modification()
 
         self._work._task.inputs.update_from_casting()
@@ -401,6 +407,7 @@ class BlenderQARun(flow.Action):
             self.message.set('Error getting Report :/')
 
         return self.get_result(close=False)
+
 
 class LookdevContext(BlenderContext):
 
@@ -576,6 +583,7 @@ class SceneIsSaved(QATest):
             return False, "File not saved."
         return True, ""
 
+
 class DefaultCollectionExists(QATest):
     """
     Blender LookDev work content tests/fixes.
@@ -615,6 +623,7 @@ class DefaultCollectionExists(QATest):
 
         return True, 'GG !'
 
+
 class SceneContentTests(QATest):
     """
     Tests to perform while inside Blender.
@@ -641,7 +650,8 @@ class SceneContentTests(QATest):
             )
         else:
             return True, ""
-        
+
+
 class LookdevQATests(QATest):
     """
     Ensuring and Fixing LookDev work scene.
@@ -658,6 +668,7 @@ class LookdevQATests(QATest):
     def test(self, context):
         context.set_allow_auto_fix(True)
         return True, ""
+
 
 class BlenderLookdevWork(BlenderWork):
 

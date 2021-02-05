@@ -43,7 +43,7 @@ class CompInputChoices(flow.values.MultiChoiceValue):
     def choices(self):
         if not self._choices:
             self._choices.update(self._document.available_inputs())
-        filter = self._filter.get()
+        filter = str(self._filter.get())
         return sorted(key for key in self._choices.keys() if filter in key)
 
     def set(self, value):
@@ -318,7 +318,7 @@ class ShotTaskPSDocument(PhotoshopDocument):
         return os.path.join(os.path.dirname(dirname), "__dependencies__")
 
     def available_inputs(self):
-        from smks_studio.flow.common.file import get_sequence_pattern
+        from smks_studio.utils.file import get_sequence_pattern
         shot = self._shot_task.shot
 
         result = dict()

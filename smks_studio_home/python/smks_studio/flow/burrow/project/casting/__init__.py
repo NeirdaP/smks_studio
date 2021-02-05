@@ -470,12 +470,13 @@ class Casting(SmksMap):
     def accepts_asset(self, asset):
         return True
 
-    def add_asset(self, asset, cast_id=None):
+    def add_asset(self, asset, cast_id=None, notify=True):
         if not self.accepts_asset(asset):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
         casting_item = self.add(asset.name(), cast_id)
         casting_item.asset.set(asset)
-        self.notify_modification()
+        if notify:
+            self.notify_modification()
         return casting_item
 
     def add_assets(self, assets):
@@ -510,7 +511,7 @@ class Casting(SmksMap):
         errors = []
         for casted in casting.mapped_items():
             try:
-                self.add_asset(casted.asset.get(), casted.cast_id.get())
+                self.add_asset(casted.asset.get(), casted.cast_id.get(), notify=False)
             except Exception as e:
                 errors.append("%s: %s" % (casted.cast_id.get(), e))
         if errors:

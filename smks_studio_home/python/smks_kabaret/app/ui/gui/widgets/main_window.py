@@ -100,7 +100,6 @@ class SmksWindowManager(MainWindowManager):
 
     def _message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
         from qtpy import QtWidgets
-
         icon = self.level_to_icon[info_level]
 
         if progress is not None:

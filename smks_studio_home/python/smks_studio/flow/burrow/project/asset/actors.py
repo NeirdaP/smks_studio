@@ -67,6 +67,7 @@ class BlenderActor(BlenderProduct):
     def configure_actor(self):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
+        from smks_studio.flow.common.dcc_scripts.blender import lighting
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -74,6 +75,17 @@ class BlenderActor(BlenderProduct):
             utils.set_maya_name_attribute([object])
             if ("%s:ROOT" % self._asset.name()) in object.name:
                 object["Actor_Version"] = version
+
+            object.select_set(True)
+            #bpy.ops.object.transforms_to_deltas(mode='ALL')
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        utils.unselect_all()
+
+        project = self.root().project()
+        lib_aov = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
+
+        for aov in ("normal_camera", "position_world"):
+            lighting.assign_aov(aov, aov_library_file=lib_aov.path())
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
@@ -196,15 +208,72 @@ class MayaActor(MayaProduct):
         if lookdev_input:
             self.main_source.set(lookdev_input)
 
-    def configure_scene(self, job, worker):
+    def pre_configure_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.remove_smooth_preview()
+        utils.reap_references(worker.message)
+
+    def find_texture_path(self, original_path, textures_path_cache, messager):
+        """
+        :param original_path:
+        :param textures_path_cache: dict storing textures already found according to theirs basenames
+        :return:
+        """
+        from smks_studio.utils.python.string import titlelized
+        from .surfacing import SurfacingTask
+
+        basename = os.path.basename(original_path)
+
+        if basename in textures_path_cache:
+            return textures_path_cache[basename]
+
+        asset_path = original_path.split('assets/', 1)[-1]
+        try:
+            type, name, texture_path = asset_path.split('/', 2)
+        except ValueError:
+            messager("Cannot determine new path, %s (%s) does not correspond to scripted rules"
+                     % (asset_path, original_path))
+            return
+        name = titlelized(name)
+        new_path = ''
+        try:
+            asset = self.root().project().assets.get_mapped(name)
+        except flow.MappedNameError:
+            pass
+        else:
+            surfacing = asset.get_task_of_type(SurfacingTask)
+            if surfacing:
+                for output in surfacing.outputs.mapped_items():
+                    output_path = output.file.path()
+                    if not os.path.isdir(output_path):
+                        continue
+                    for root, folders, files in os.walk(output_path):
+                        for file in files:
+                            textures_path_cache[file] = os.path.join(root, file)
+            if basename in textures_path_cache:
+                return textures_path_cache[basename]
+        return new_path
+
+    def post_configure_scene(self, job, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.utils.file import compute_smart_path, make_smart_path
+
+        textures_path_cache = dict()
+        for texture_attr, path in shading.textures_path():
+            path = compute_smart_path(path)
+            if not os.path.exists(path):
+                path = self.find_texture_path(path, textures_path_cache, worker.message) or path
+            cmds.setAttr(texture_attr, make_smart_path(path), type="string")
+        utils.fix_broken_shader()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
         super(MayaProduct, self).build(job, worker)
         main_source = self.main_source.get()
+        self.file.trash_local()
 
         job.set_progress(0, 100, "Initialize")
         if main_source:
@@ -213,7 +282,9 @@ class MayaActor(MayaProduct):
             raise RuntimeError("No setup source found")
 
         utils.reap_references(worker.message)
-        self.configure_scene(job, worker)
+        self.pre_configure_scene(job, worker)
+
+        self.post_configure_scene(job, worker)
         utils.save_scene(self.file.path())
         if job.do_publish.get():
             try:
@@ -229,7 +300,7 @@ class MayaActor(MayaProduct):
 class MayaLayoutActor(MayaActor):
     FAMILY = 'ActorLayout'
 
-    def configure_scene(self, job, worker):
+    def pre_configure_scene(self, job, worker):
         import maya.cmds as cmds
         from smks_core.rigging.actor import actorize
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -237,10 +308,13 @@ class MayaLayoutActor(MayaActor):
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import unlockChildrenOf, unlock_assets_from_list
         from smks_core.rigging.name import RABBIDS_NAMING_CONVENTION
 
-        super(MayaLayoutActor, self).configure_scene(job, worker)
+        super(MayaLayoutActor, self).pre_configure_scene(job, worker)
 
         meshes = utils.list_set_content(get_bksn_name(self._asset.name())) or cmds.ls(geometry=True, l=True)
         meshes = [mesh for mesh in meshes if 'c_rigadd' not in mesh.lower()]
+        if not meshes:
+            raise RuntimeError("Cannot find any meshes in %s" % get_bksn_name(self._asset.name()))
+
         unlock_assets_from_list(meshes)
         unlockChildrenOf("ALL", ["msh_specu"])
 
@@ -264,21 +338,34 @@ class MayaLayoutActor(MayaActor):
                     cmds.setAttr("%s.visibility" % ctrl, 1)
                 except:
                     pass
-                to_delete = [child for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True)
-                             if child not in world_ctrl and child not in parents]
+                to_delete = []
+
+                for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True):
+                    if child not in world_ctrl:
+                        sub_children = cmds.listRelatives(child, allDescendents=True)
+                        if not sub_children or not any(sub_child not in parents for sub_child in sub_children):
+                            to_delete.append(child)
+
+                worker.message("DELETE", to_delete)
                 cmds.delete(to_delete)
             if parents:
                 parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
                 for mesh_parent in parents:
+
                     if not cmds.objExists(mesh_parent):
                         continue
+                    worker.message("Move %s" % mesh_parent)
                     utils.unlock_transforms(mesh_parent)
                     try:
-                        to_keep.add(cmds.parent(mesh_parent, parent))
+                        new_parent = cmds.parent(mesh_parent, parent)
                     except Exception:
                         pass
+                    else:
+                        to_keep.update(new_parent)
+
             else:
                 to_keep.update(meshes)
+            worker.message(to_keep)
             to_keep.update(world_ctrl)
         else:
             if parents:
@@ -338,6 +425,7 @@ class MayaGPUActor(MayaActor):
         super(MayaProduct, self).build(job, worker)
         main_source = self.main_source.get()
         source_path = main_source.get_direct_read_path()
+        self.file.trash_local()
         export_path = self.file.path()
 
         setup_input = self.get_setup_input()
@@ -372,9 +460,10 @@ class MayaGPUActor(MayaActor):
                     pass
             to_keep = set(world_ctrl)
             to_keep.update(utils.all_parents(world_ctrl))
-            worker.message(sorted(to_keep, key=lambda x:len(x)))
+            to_keep.update(utils.get_relatives(node) + cmds.ls(node, l=True))
+            worker.message(sorted(to_keep, key=lambda x: len(x)))
             for object in cmds.ls("*", transforms=True, l=True):
-                if not cmds.objExists(object) or object in to_keep or object.endswith('Cache'):
+                if not cmds.objExists(object) or object in to_keep:
                     continue
                 worker.message("Delete %s" % object)
                 cmds.delete(object)
@@ -384,6 +473,8 @@ class MayaGPUActor(MayaActor):
             actorize([node], size=max(dimension[0], dimension[2]), add_anim_grp=False, add_root_grp=True,
                      add_vray_attr=False, add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             cmds.delete(alembic_nodes)
+
+        self.post_configure_scene(job, worker)
 
         utils.save_scene(str(export_path), worker.message)
 
@@ -432,7 +523,8 @@ class MayaGPUCacheActor(MayaActor):
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
-        maya_utils.reap_references(worker.message)
+        self.pre_configure_scene(job, worker)
+        self.post_configure_scene(job, worker)
         worker.set_progress(1, 2, 'Baking Scene.')
 
         asset_name = self._asset.name()
@@ -462,13 +554,13 @@ class MayaGeoActor(MayaActor):
     def type_name(cls):
         return "Maya GEO Actor"
 
-    def configure_scene(self, job, worker):
+    def pre_configure_scene(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import unlockChildrenOf, unlock_assets_from_list
 
-        super(MayaGeoActor, self).configure_scene(job, worker)
+        super(MayaGeoActor, self).pre_configure_scene(job, worker)
 
         meshes = utils.list_set_content(get_bksn_name(self._asset.name()))
         unlock_assets_from_list(meshes)
@@ -506,7 +598,7 @@ class MayaAssemblyActor(MayaActor):
 
         super(MayaProduct, self).build(job, worker)
         job.set_progress(0, 100, "Initialize")
-        self.configure_scene(job, worker)
+        self.pre_configure_scene(job, worker)
 
         cmds.loadPlugin('sceneAssembly.mll')
         assembly = cmds.assembly(type="assemblyDefinition", name="%s_Assembly" % self._asset.name())
@@ -677,7 +769,7 @@ class BuildActorsAction(SmksAction):
             time.sleep(1)
             if not self._thread:
                 break
-            actor.generate(do_publish=True, do_validate=True).wait()
+            actor.generate(do_publish=True, do_validate=True).wait(1)
 
     def run(self, button):
         import threading
@@ -746,7 +838,7 @@ class ActorizationTask(AssetProductTask):
             time.sleep(1)
             if not self._thread:
                 break
-            path = actors.get_direct_read_path()
+            path = actor.get_direct_read_path()
             if build or not os.path.exists(path):
                 try:
                     actor.generate(do_publish=True, do_validate=True).wait()
@@ -758,6 +850,8 @@ class ActorizationTask(AssetProductTask):
 
         actors = []
         for type in actors_type:
+            if isinstance(type, str):
+                type = ActorsChoices.CHOICES.get(type)
             actor = self.outputs.get_product_of_type(type)
             if not actor:
                 actor = self.outputs.add("", type)

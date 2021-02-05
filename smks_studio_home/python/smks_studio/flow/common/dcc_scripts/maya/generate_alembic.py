@@ -153,7 +153,8 @@ def move_geo(geos, parentGroup):
     move all geo from listAllMsh() into the input parentGroup
     """
     for asset in geos:
-        cmds.parent(asset, parentGroup)
+        if cmds.objExists(asset):
+            cmds.parent(asset, parentGroup)
 
 
 def get_frame_range_from_playback_options():
@@ -237,7 +238,7 @@ def generateAlembic(asset_name, objects, path):
     if isinstance(objects, list):
         meshList = objects
     else:
-        meshList = cmds.ls(utils.list_set_content(objects), transforms=True)
+        meshList = utils.get_shapes_transforms(cmds.ls(utils.list_set_content(objects)))
 
     if not meshList:  # if empty:
         meshList = list_all_msh()

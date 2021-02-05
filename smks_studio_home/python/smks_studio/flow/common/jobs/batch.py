@@ -234,6 +234,8 @@ class ItemsToBatch(flow.Map):
     _add_item = flow.Child(AddBatchItem)
     _count = flow.IntParam(0)
 
+    # clear = flow.Child()
+
     @classmethod
     def mapped_type(cls):
         return BatchItem

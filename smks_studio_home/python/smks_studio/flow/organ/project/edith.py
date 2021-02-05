@@ -14,7 +14,7 @@ from smks_studio.flow.common.file.afterfx import AfterFXScript, InitializeScript
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
-from smks_studio.flow.common.file.video import ConvertVideoAction, ConvertVideo, VideoPlayerChoice
+from smks_studio.flow.common.action.video import ConvertVideoAction, ConvertVideo, VideoPlayerChoice
 from .settings import Settings
 
 from smks_studio.flow.organ.project.film.shot import Shot
@@ -305,7 +305,7 @@ class LayerChoices(flow.values.MultiChoiceValue):
     def choices(self, update=False):
         if not self._choices:
             self._choices.update(self._casting_item.shot_task.get().products(update=update))
-        filter = self._filter.get()
+        filter = str(self._filter.get())
         return sorted(key for key in self._choices.keys() if filter in key)
 
     def set(self, value):
@@ -347,7 +347,7 @@ class CastingLayerChoices(flow.values.MultiChoiceValue):
         if not self._choices and len(names):
             for name in names:
                 self._choices.update(self._casting.get_mapped(name).shot_task.get().products(update))
-        filter = self._filter.get()
+        filter = str(self._filter.get())
         return sorted(key for key in self._choices.keys() if filter in key)
 
     def set(self, value):

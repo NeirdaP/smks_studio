@@ -1,11 +1,17 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+import logging
+
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, BaseInput
+from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
+from smks_studio.flow.common.file.video import Video
+from smks_studio.flow.common.file.path import FileMixin, FolderMixin
 
 from smks_studio.flow.common.task.product_task import ProductTask
 
@@ -68,15 +74,25 @@ class ShotInputs(Inputs):
         if len(self) < len(self._shot.casting):
             self.update_from_casting()
 
+    def make_name(self, asset, id):
+        return "%s_id%s" % (asset.name(), id)
+
     def update_from_casting(self):
-        for input in list(self.mapped_items()):
-            if isinstance(input, AssetActorInput):
-                self.remove(input.name())
+        existing = set(self.mapped_names())
         if self._task.enabled_casting_actor_types():
             for item in self._shot.casting.mapped_items():
                 asset = item.asset.get()
                 if asset:
-                    self.add_input_from_asset(item.asset.get(), item.cast_id.get())
+                    if self.has_asset(asset, item.cast_id.get()):
+                        existing.remove(self.make_name(asset, item.cast_id.get()))
+                    else:
+                        try:
+                            existing.remove(self.add_input_from_asset(asset, item.cast_id.get()).name())
+                        except (ValueError, KeyError):
+                            pass
+        for name in existing:
+            if isinstance(self.get_mapped(name), AssetActorInput):
+                self.remove(name)
 
     def get_next_id(self, asset):
         names = self.mapped_names()
@@ -91,13 +107,20 @@ class ShotInputs(Inputs):
             max_index = max(max_index, index)
         return max_index + 1
 
+    def has_asset(self, asset, cast_id):
+        input_name = "%s_id%s" % (asset.name(), cast_id)
+        return self.has_mapped_name(input_name)
+
     def add_input_from_asset(self, asset, cast_id=None):
-        for input in self.mapped_items():
-            if isinstance(input, AssetActorInput):
-                if cast_id:
-                    if cast_id != input.cast_id.get():
-                        continue
-                if input.asset.get() == asset:
+        cast_id = str(cast_id) if cast_id else ''
+        for existing_name in self.mapped_names():
+            if cast_id:
+                if cast_id not in existing_name:
+                    continue
+            if asset.name() in existing_name:
+                input = self.get_mapped(existing_name)
+                if isinstance(input, AssetActorInput) and input.asset.get() == asset\
+                        and (not cast_id or cast_id == self.get_mapped(existing_name).cast_id.get()):
                     return input
         input_name = asset.name()
         if cast_id:
@@ -111,10 +134,162 @@ class ShotInputs(Inputs):
         return input
 
 
+class MakeBAB(SmksAction):
+
+    icon = 'sequence'
+
+    _sequence = flow.Parent(4)
+    _task = flow.Parent(2)
+    _bab = flow.Parent()
+
+    send_to_prod_tracker = flow.BoolParam(True)
+    burn_in = flow.BoolParam(True)
+    change_status = flow.BoolParam(False)
+    conversion_preset = flow.Param("", ConversionPreset).watched()
+
+    OK = "Launch the rabbid !"
+    DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._bab.build(self.burn_in.get())
+        if self.send_to_prod_tracker.get():
+            self._bab.send_to_prod_tracker(self.change_status.get())
+
+
+class BABGroup(Video):
+
+    ICON = 'sequence'
+
+    _task = flow.Parent()
+    _sequence = flow.Parent(3)
+
+    make_bab = flow.Child(MakeBAB)
+
+    def _fill_ui(self, ui):
+        if not self._task.allow_bab() or self._sequence.shot.get():
+            ui['hidden'] = True
+
+    def build(self, burn_in=True):
+        import glob
+        import json
+        import tempfile
+        import shutil
+        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+
+        from smks_studio.utils.image import burn_text, is_image
+        from smks_studio.utils.file import get_frame_id
+
+        images = []
+        sounds = []
+
+        project = self.root().project()
+        preset = ''
+        fps = project.get_settings().image.frame_rate.get()
+        resolution = project.get_settings().image.get_resolution()
+        logger = logging.getLogger("kabaret.smks_studio.images")
+
+        for shot in self._sequence.get_sequence_shots():
+            try:
+                shot_task = shot.get_task(self._task.name())
+            except flow.MappedNameError:
+                continue
+            shot_images = None
+            for product in shot_task.products.mapped_items():
+                try:
+                    shot_images = product.folder.default_product(force_update=True)
+                    if not shot_images:
+                        shot_images = product.folder.products(True, True)[0]
+                except (AttributeError, IndexError, KeyError):
+                    continue
+                if shot_images:
+                    break
+
+            if not shot_images:
+                continue
+            source_path = get_sequence_pattern(shot_images[1])
+            start = shot_images[2]
+            duration = shot_images[3] - shot_images[2] + 1
+
+            source_dir, source_pattern = os.path.split(source_path)
+            meta_files = glob.glob1(source_dir, "*.meta")
+            meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
+
+            data = {}
+            logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+            camera = 'unknown'
+            lens = 'unknown'
+            user = 'unknown'
+
+            if os.path.exists(meta_file):
+                with open(meta_file) as fp:
+                    data = json.load(fp)
+                shot_sounds = data.get("sounds", [])
+                for sound in shot_sounds:
+                    sound["offset"] += shot.montage.first.get()
+                    sound["path"] = os.path.join(source_dir, sound["filename"])
+                    sounds.append(sound)
+                fps = data.get("frame_rate", fps)
+
+            if data:
+                duration = data.get('frame_count')
+
+            if burn_in:
+                burned_path = tempfile.mkdtemp(suffix="BURNED")
+                logger.info("Burning metadata\nprogress:0")
+                max = len(os.listdir(source_dir))
+                for i, file in enumerate(os.listdir(source_dir)):
+                    logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
+                    dst = os.path.join(burned_path, file)
+                    shutil.copyfile(os.path.join(source_dir, file), dst)
+                    if is_image(file):
+                        info = [
+                            "Shot:%s" % shot.name(), "Start:%s" % start,
+                            "Frame:%s" % get_frame_id(file), "End:%s" % (start + duration),
+                            "Camera:%s" % camera, "Lens:%s" % lens, 'User:%s' % user
+                        ]
+                        burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
+                logger.info("Burning metadata\nprogress:100")
+                source_path = os.path.join(burned_path, os.path.basename(source_path))
+
+            images.append(dict(
+                path=source_path,
+                images_start=start, duration=duration, fps=fps,
+                edit_start=shot.montage.first.get()
+            ))
+
+        format = 'mp4'
+        if preset:
+            parameters = preset.get_parameters()
+            if parameters.get('output_video_format'):
+                format = parameters['output_video_format']
+                del parameters['output_video_format']
+        else:
+            parameters = dict()
+        preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+        ConvertVideo.convert_multi_sequences(images, preview, format, resolution=resolution,
+                                             sounds=sounds, **parameters)
+
+        self.add_to_versioning()
+        shutil.copyfile(preview, self.path())
+        self.do_publish("New BAB", True)
+
+    def send_to_prod_tracker(self, change_status=False):
+        project = self.root().project()
+        id = self._task._prod_tracker_id.get()
+        prod_tracker = project.production_tracker_client()
+
+        task_status = "Supervisor review" if change_status else None
+        prod_tracker.add_preview(id, self.path(), task_status=task_status)
+        logging.getLogger("kabaret.smks_studio.maya").info("Blast has been sended to prod tracker !")
+
+
 class ShotProductTask(ProductTask):
 
     _shot = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, ShotInputs)
+    bab = flow.Child(BABGroup)
     
     def __init__(self, parent, name):
         super(ShotProductTask, self).__init__(parent, name)
@@ -130,6 +305,9 @@ class ShotProductTask(ProductTask):
     @classmethod
     def enabled_casting_actor_types(cls):
         return []
+
+    def allow_bab(self):
+        return False
 
     def env_namespace(self):
         return 'Default'

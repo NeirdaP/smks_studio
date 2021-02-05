@@ -96,7 +96,10 @@ class BaseInput(flow.Object):
             return "%s" % os.path.basename(path)
 
     def _fill_ui(self, ui):
-        extension = os.path.splitext(self.path())[-1]
+        try:
+            extension = os.path.splitext(self.path())[-1]
+        except NotImplementedError:
+            return
         ui['icon'] = self.EXTENSIONS.get(extension, "file")
 
 
@@ -506,14 +509,14 @@ class Inputs(SmksMap, FolderMixin):
     def rows(self, filter=''):
         page_num = self.current_page_num()
         page_size = self.page_size()
-        filter = filter.lower()
-        for item in self.mapped_items(page_num, page_size):
-            if not filter or filter in item.name().lower():
-                yield self.row(item)
+        filter = str(filter).lower()
+        for name in self.mapped_names(page_num, page_size):
+            if not filter or filter in name.lower():
+                yield self.row(self.get_mapped(name))
 
     def add(self, name, object_type=None):
         input = super(Inputs, self).add(name, object_type)
-        input.priority.set(10 + len(self.mapped_names()))
+        input.priority.set(10 + len(self))
         return input
 
     def add_input_from_file(self, file, input_name='', priority=-1, copy=False):

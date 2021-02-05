@@ -654,7 +654,44 @@ class PlayBlastManager(object):
         return blast
 
     def blast_missing_range(self, blast):
-        raise PlayblastError('This function is not yet implemented')
+        '''
+        type must be one of .cmds.MOV / .cmds.SEQ
+        :param (BlastInfos) blast:
+        '''
+        from ..utils import get_all_audios
+        maya = self._get_maya()
+        cmds = maya.cmds
+        path = blast.get_file_path().split('.', 1)[0]  # maya will add the extension
+        if blast.use_sequencer:
+            blasts = []
+            blast.sounds = get_all_audios(blast.start, blast.end)
+
+            for shot in maya.cmds.sequenceManager(listShots=True):
+                start = cmds.shot(shot, q=True, sequenceStartTime=True)
+                end = cmds.shot(shot, q=True, sequenceEndTime=True)
+                if start >= blast.end or end < blast.start:
+                    continue
+                blast.camera = maya.cmds.shot(shot, q=True, currentCamera=True)
+
+                blasts.append((
+                    path, type, maya.cmds.shot(shot, q=True, currentCamera=True),
+                    None, start, end,
+                    blast.display_types, blast.bg_color,
+                    blast.supa_distord_compatible, blast.display_options, blast.hud_options,
+                    blast.width, blast.height,
+                    cmds.shot(shot, q=True, scale=True)
+                ))
+        else:
+            if '*' in blast.sounds:
+                blast.sounds = get_all_audios(blast.start, blast.end)
+            blasts = [(
+                path, type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
+                blast.bg_color, blast.supa_distord_compatible, blast.display_options,
+                blast.hud_options, blast.width, blast.height, blast.scale
+            )]
+        self._make_meta_data_file(blast)
+        for blast in blasts:
+            self._do_one_blast(*blast)
 
     def _get_visible_model_panel(self):
         maya = self._get_maya()
@@ -1090,15 +1127,37 @@ class PlayBlastManager(object):
     def _make_meta_data_file(self, blast):
         import shutil
         from json import dump
+
+        from smks_studio.utils.file import compute_smart_path
         from ..utils import get_maya_frame_rate
 
         maya = self._get_maya()
 
         unit = maya.cmds.currentUnit(q=True, time=True)
-        frame_count = (blast.end - blast.start)
+        frame_count = (blast.end - blast.start + 1)
+        focal = maya.cmds.getAttr(blast.camera + ".focalLength")
+        frame_data = dict()
+
+        for frame in range(blast.start, blast.end):
+            frame_data[frame] = dict(frame=frame)
+
+        for shot in (maya.cmds.sequenceManager(listShots=True) or []):
+            start = int(maya.cmds.shot(shot, q=True, sequenceStartTime=True))
+            end = int(maya.cmds.shot(shot, q=True, sequenceEndTime=True))
+            for frame in range(start, end):
+                camera = maya.cmds.shot(shot, q=True, currentCamera=True)
+                if camera and frame in frame_data:
+                    frame_data[frame]['camera'] = camera
+                    frame_data[frame]['camera_focal'] = maya.cmds.getAttr(camera + ".focalLength")
+
         meta_data = {
             "frame_rate": get_maya_frame_rate(unit),
-            "frame_count": frame_count
+            "frame_data": frame_data,
+            "camera": blast.camera,
+            "scene": blast.scene_path,
+            "camera_focal": focal,
+            "frame_count": frame_count,
+            "user": getpass.getuser(),
         }
         meta_file = blast.seq_meta_file_path()
         directory = os.path.dirname(meta_file)
@@ -1111,14 +1170,15 @@ class PlayBlastManager(object):
             blast.sounds_files = []
             for sound in blast.sounds:
                 try:
-                    sound_file = maya.cmds.sound(sound, q=True, file=True)
+                    sound_file = compute_smart_path(maya.cmds.sound(sound, q=True, file=True))
                 except Exception as e:
                     print("Cannot load sound %s: %s" % (sound, e))
                     continue
                 filename = os.path.basename(sound_file)
                 if not os.path.exists(sound_file):
-                    maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !" % sound_file, button=['Ok'],
-                                            defaultButton='Ok', dismissString='Ok')
+                    if not maya.cmds.about(batch=True):
+                        maya.cmds.confirmDialog(title='Sound', message="Cannot find %r !" % sound_file, button=['Ok'],
+                                                defaultButton='Ok', dismissString='Ok')
                 else:
                     dest_sound_file = os.path.join(directory, filename)
                     print(dest_sound_file)
@@ -1161,6 +1221,7 @@ class PlayBlastManager(object):
                 if not os.path.exists(dir):
                     os.makedirs(dir)
 
+            print("BLAST: %s -> %s" % (start, end))
             maya.cmds.playblast(
                 startTime=start,
                 endTime=end,
@@ -1189,27 +1250,28 @@ class PlayBlastManager(object):
         maya = self._get_maya()
         cmds = maya.cmds
         path = blast.get_file_path().split('.', 1)[0]  # maya will add the extension
-
         if blast.use_sequencer:
             blasts = []
-            blast.sounds = get_all_audios(blast.start, blast.sounds)
+            blast.sounds = get_all_audios(blast.start, blast.end)
 
             for shot in maya.cmds.sequenceManager(listShots=True):
                 start = cmds.shot(shot, q=True, sequenceStartTime=True)
                 end = cmds.shot(shot, q=True, sequenceEndTime=True)
                 if start >= blast.end or end < blast.start:
                     continue
+                blast.camera = maya.cmds.shot(shot, q=True, currentCamera=True)
 
                 blasts.append((
                     path, type, maya.cmds.shot(shot, q=True, currentCamera=True),
-                    None, cmds.shot(shot, q=True, sequenceStartTime=True),
-                    cmds.shot(shot, q=True, sequenceEndTime=True),
+                    None, start, end,
                     blast.display_types, blast.bg_color,
                     blast.supa_distord_compatible, blast.display_options, blast.hud_options,
                     blast.width, blast.height,
                     cmds.shot(shot, q=True, scale=True)
                 ))
         else:
+            if '*' in blast.sounds:
+                blast.sounds = get_all_audios(blast.start, blast.end)
             blasts = [(
                 path, type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
                 blast.bg_color, blast.supa_distord_compatible, blast.display_options,
@@ -1253,14 +1315,7 @@ class PlayBlastManager(object):
         return bool(maya.cmds.sequenceManager(listShots=True))
 
     def get_default_audio(self):
-        try:
-            maya = self._get_maya()
-        except PlayblastError:
-            return ''
-        for audio in maya.cmds.ls(type='audio'):
-            if not maya.cmds.sound(audio, q=True, mute=True):
-                return audio
-        return ''
+        return '*'
 
     def get_available_audios(self):
         try:

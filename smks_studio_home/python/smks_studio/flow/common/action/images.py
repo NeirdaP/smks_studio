@@ -334,7 +334,7 @@ class PDPlayerVersions(PDPlayer):
 
     def _get_edited_path(self, button):
         folder = self._get_versioned_folder()
-        if self.version.get_default_value():
+        if self.version.get_default_value() and self.version.get():
             return folder.get_version_path(version=self.version.get(), in_repo=True)
         return ''
 

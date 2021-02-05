@@ -65,13 +65,6 @@ class LookdevTask(AssetProductTask):
     def __init__(self, parent, name):
         from . import SetTask
         super(LookdevTask, self).__init__(parent, name)
-        try:
-            lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
-        except flow.MappedNameError:
-            project = self.root().project()
-            lookdev_set = self.inputs.add_input_from_file(project.common_resources.lookdev_render_set,
-                                                          self.LOOKDEV_INPUT)
-        lookdev_set.namespace.set("Lookdev Set")
 
         if not len(self.works.mapped_names()):
             self.works.add('', BlenderLookdevWork)
@@ -79,6 +72,13 @@ class LookdevTask(AssetProductTask):
         if isinstance(self._asset, SetTask):
             self.get_product_of_type(BlenderSceneDescription, create=True)
         else:
+            try:
+                lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
+            except flow.MappedNameError:
+                project = self.root().project()
+                lookdev_set = self.inputs.add_input_from_file(project.common_resources.lookdev_render_set,
+                                                              self.LOOKDEV_INPUT)
+            lookdev_set.namespace.set("Lookdev Set")
             if len(self.outputs.mapped_names()) < 2:
                 self.get_product_of_type(LookdevBlenderProduct, create=True)
                 self.get_product_of_type(BlenderModellingFBX, create=True)
@@ -111,6 +111,7 @@ class LookdevTask(AssetProductTask):
         return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, LookdevBlenderProduct, BlenderSceneDescription]
 
     def on_validate(self, product):
+        super(LookdevTask, self).on_validate(product)
         from .actors import (
             ActorizationTask, MayaGPUCacheActor, MayaLayoutActor,
             MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO

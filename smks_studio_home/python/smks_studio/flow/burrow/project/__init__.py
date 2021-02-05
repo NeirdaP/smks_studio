@@ -21,7 +21,7 @@ from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
-from smks_studio.flow.common.file.video import ConversionPresets
+from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceProject
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
@@ -222,6 +222,11 @@ class HookScriptsMap(SmksMap, FolderMixin):
         return hooks
 
 
+class LightingRessources(SmksMap, FolderMixin):
+    ICON = "folder"
+    aov_library = flow.Child(BlenderScene)
+
+
 class CommonResources(SmksObject, FolderMixin):
 
     ICON = 'bank'
@@ -230,6 +235,9 @@ class CommonResources(SmksObject, FolderMixin):
         lookdev_render_set = flow.Child(BlenderScene)
         rescaled_lookdev_render_set = flow.Child(BlenderScene)
         surfacing_base_file = flow.Child(SubstanceProject)
+
+    with flow.group("Lighting"):
+        lighting = flow.Child(LightingRessources)
 
     with flow.group("Actors"):
         maya_missing_actor = flow.Child(MayaMissingActor)

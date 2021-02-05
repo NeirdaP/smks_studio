@@ -203,7 +203,7 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
 
     if not objects:
         messager("Export All")
-        objects = cmds.listRelatives(cmds.ls(["**:*", "*"], geometry=True), p=True, fullPath=True) or []
+        objects = cmds.listRelatives(cmds.ls(["*::*", "*"], geometry=True), p=True, fullPath=True) or []
     messager("Export %s objects" % len(objects))
     try:
         os.makedirs(os.path.dirname(alembic_path))
@@ -281,6 +281,7 @@ def import_gpu_cache(file_path, namespace, messager=None):
     transform = cmds.group(empty=True, n=namespace)
     node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=transform)
     cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
+    messager(transform)
     return transform
 
 
