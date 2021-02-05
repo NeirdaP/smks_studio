@@ -5,7 +5,7 @@ import logging
 from kabaret import flow
 
 from sqarf import QATest
-from kabaret.sqarf_flow import QARun
+from kabaret.sqarf_flow import QAGroup
 
 from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
@@ -232,12 +232,20 @@ class NoQATest(QATest):
             tested.oid()
         )
 
-class WorkQARun(QARun):
+class WorkQAGroup(QAGroup):
 
     _work = flow.Parent()
 
-    def get_test_types(self):
-        return self._work.get_scarf_test_types()
+    # This is the default, no need to override:
+    # def get_test_types(self):
+    #     return self._work.get_scarf_test_types()
+
+    def _configure_session(self, session):
+        title = "{} {}".format(
+            self._work._asset.name(),
+            self._work._task.name(),
+        )
+        session.set_title(title)
 
 class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
@@ -252,8 +260,9 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
     edit = flow.Child(EditFile)
-    QA = flow.Child(WorkQARun)
     publish = flow.Child(PublishAll)
+
+    quality_assurance = flow.Child(WorkQAGroup).ui(expandable=False)
 
     with flow.group("Files"):
         file = indexed_relation(flow.Child(File), 50).injectable(True).ui(expanded=True)
