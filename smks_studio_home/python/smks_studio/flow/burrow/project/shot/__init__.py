@@ -833,10 +833,10 @@ class MakeDelivery(CopyAssetsAction):
                 if task not in ['Animation', 'Confo_Layout', 'Layout', 'Previz', 'Reference_S']:
                     continue
                 task = shot.tasks.get_mapped(task)
+                self._add_product_task(task, shot_files, dependencies, task.name() in ['Confo_Layout', 'Layout', 'Previz', 'Reference_S'])
                 default_work = task.get_default_work()
                 if not default_work:
                     continue
-                self._add_product_task(task, shot_files, dependencies, task in ['Confo_Layout', 'Layout', 'Previz'])
                 if camera_product:
                     dependencies.add(camera_product)
                 dependencies.add(shot.extra_resources)
@@ -893,8 +893,11 @@ class MakeDelivery(CopyAssetsAction):
             except OSError:
                 pass
             try:
-                if file_modification_date(dst) + 50 < file_modification_date(src):
-                    shutil.copyfile(src, dst)
+                if os.path.isfile(src):
+                    if file_modification_date(dst) + 50 < file_modification_date(src):
+                        shutil.copyfile(src, dst)
+                else:
+                    shutil.copytree(src, dst)
             except Exception as e:
                 print(e)
             else:
