@@ -2,7 +2,12 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
-
+import tempfile
+import shutil
+import glob
+import json
+import datetime
+import logging
 
 from kabaret import flow
 
@@ -19,14 +24,8 @@ class SendBlastToProdTracker(SendToProdTracker):
     burn_in = flow.BoolParam(True)
 
     def get_product_images_info(self):
-        import tempfile
-        import shutil
-        import glob
-        import json
-        import logging
-
         from smks_studio.utils.image import burn_text, is_image
-        from smks_studio.utils.file import get_frame_id
+        from smks_studio.utils.file import get_frame_id, file_modification_date
 
         source_path, start, duration = super(SendBlastToProdTracker, self).get_product_images_info()
         source_dir, source_pattern = os.path.split(source_path)
@@ -56,13 +55,16 @@ class SendBlastToProdTracker(SendToProdTracker):
         for i, file in enumerate(sorted(os.listdir(source_dir))):
             logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
             dst = os.path.join(burned_path, file)
-            shutil.copyfile(os.path.join(source_dir, file), dst)
+            src = os.path.join(source_dir, file)
+            shutil.copyfile(src, dst)
             if is_image(file):
                 try:
                     frame = get_frame_id(file)
                 except ValueError:
                     continue
                 frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
+                date = datetime.datetime.fromtimestamp(file_modification_date(src)).strftime('%Y/%m/%d %Hh%M')
+
                 info = [
                     "Shot:%s" % self._blast._shot.name(), "Start:%s" % start,
                     "Frame:%s" % frame, "End:%s" % (start+duration-1),
@@ -128,30 +130,8 @@ class MayaBlastProduct(MayaProduct):
                       width=width, height=height, scale=1, bg_color=None, supa_distord_compatible=False,
                       display_types=display_types, display_options=display_options, hud_options=hud_options)
 
-    def load_shot_sound(self):
-        from smks_studio.utils.file import make_smart_path
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from maya import cmds
-
-        shot_in, shot_out = self._shot.montage.get_scene_range()
-
-        extra_folder = self._shot.extra_resources.path()
-        sounds_list = []
-        for root, dirs, files in os.walk(extra_folder):
-            if 'anim' not in os.path.relpath(root, extra_folder).lower():
-                continue
-            if os.path.basename(root).startswith('.'):
-                continue
-            for f in files:
-                if f.endswith('.wav') and '_16b' not in f:
-                    sounds_list.append('/'.join([root, f]))
-        for sound in sounds_list:
-            try:
-                sound = sound.replace('\\', '/')
-                sound_name = sound.split('/')[-1].split('.wav')[0]
-                maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
-            except:
-                continue
+    def load_shot_sounds(self):
+        self._shot.load_shot_sounds_in_maya()
 
     def build(self, job, worker):
         import tempfile
@@ -210,7 +190,7 @@ class MayaBlastProduct(MayaProduct):
                     if 'GPU' in current_path:
                         maya_utils.change_reference(namespace, input_path, messager=worker.message)
 
-        self.load_shot_sound()
+        self.load_shot_sounds()
 
         cmds.setAttr("defaultRenderGlobals.currentRenderer", "mayaHardware2", type="string")
         cmds.setAttr("hardwareRenderingGlobals.lightingMode", 0)
