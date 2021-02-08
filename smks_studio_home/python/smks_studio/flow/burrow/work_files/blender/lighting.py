@@ -186,35 +186,31 @@ class BlenderLightingWork(BlenderWork):
         if not is_update and self._shot.shot.get():
             return
 
+
+
+
+
         if isinstance(input, AssetActorInput):
             lighting_input = input.actor.get_actor()
+
             try:
-                if ext == '.blend':
-                    if os.path.abspath(input_path) != os.path.abspath(main_source_path):
 
-                        if is_update and input_path in [lib.filepath for lib in bpy.data.libraries]:
-                            blender_utils.update_cache_alembic()
-                        else:
-                            maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
-                                                        messager=worker.message)
-                        reference = input_path
-                        handled = True
+                if ext == ".blend":
+                    # TODO cas des actors render
+
+                elif ext == ".abc":
+                    # TODO cas des alembics à mettre sur les actors
+
                 elif isinstance(lighting_input, SceneDescriptionJson):
-                    def reparent_asset(namespace, asset):
-                        for root in maya_utils.reference_roots(namespace):
-                            try:
-                                cmds.parent(root, parent)
-                            except Exception:
-                                pass
+                    # TODO
+                    lighting_input.read_and_apply(BlenderSceneDescription,
+                                                  sd_version=input.version.get(),
+                                                  asset_visitor=None)
 
-                    anim_input.read_and_apply(MayaSceneDescription, sd_version=input.version.get(),
-                                              asset_visitor=reparent_asset)
-                    for groups in cmds.listRelatives("ASSETS", children=True):
-                        maya_utils.clean_unsed_transforms(cmds.listRelatives(groups, children=True) or [])
-                    handled = True
+
             except Exception as e:
                 worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
-                maya_utils.ensure_reference(missing_asset_path.path(), namespace=namespace, messager=worker.message)
+
         if reference:
             try:
                 self.file.dependencies.list.add_item_from(input_path, input.file)
