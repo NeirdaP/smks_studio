@@ -371,54 +371,33 @@ class BlenderQARun(flow.Action):
 
     _ctx = flow.Parent()
 
-    def _qa(self):
-        return self._ctx._work.QA
+    def _run_test_action(self):
+        return self._ctx._work.quality_assurance.run_tests
 
     def needs_dialog(self):
-        return True
+        return False
     
     def get_buttons(self):
-        return [self._qa()._BUTTON_RUN_TEST]
+        return self._run_test_action().get_buttons()
     
     def run(self, button):
-        self.message.set('Running tests...')
-        r = self._qa().run(button)
-
-        self.message.set('Exporting report...')
-        report_oid = r and r.get('goto') or None
-        if report_oid is not None:
-            import tempfile, webbrowser
-
-            # this is so uggly :/
-            report = self.root()._mng.get_object(report_oid)
-
-            report._display_config.set({'show_logs':True})
-            html = report.get_html_report()
-            fd, filename = tempfile.mkstemp(
-                prefix="QAReport",
-                suffix='.html',
-            )
-            with os.fdopen(fd, 'w') as fp:
-                fp.write(html)
-            IN_SAME_TAB = 0
-            webbrowser.open(filename, new=IN_SAME_TAB)
-            self.message.set('Report Exported.')
-        else:
-            self.message.set('Error getting Report :/')
-
-        return self.get_result(close=False)
+        action = self._run_test_action()
+        action.also_export_report.set(True)
+        action.also_open_report_in_browser.set(True)
+        action.goto_report_page.set(False)
+        return action.run(button)
 
 
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
 
-    QA = flow.Child(BlenderQARun).ui(label='QA')
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
     muster = flow.Child(LookdevContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
+    run_qa_tests = flow.Child(BlenderQARun).ui(label="Run QA Tests")
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
