@@ -56,10 +56,33 @@ class BlenderSceneDescription(SceneDescriptionJson):
 
     @classmethod
     def apply_scene_info(cls, scene_info):
-        # TODO:
-        pass
+        import bpy
+        bpy.context.scene.frame_start = scene_info["frame_in"]
+        bpy.context.scene.frame_end = scene_info["frame_out"]
 
     @classmethod
     def apply_asset_info(cls, reference_id, asset_dict):
-        # TODO:
-        pass
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        asset_root = blender_utils.get_root_from_reference(reference_id)
+
+        btransforms = cls.transforms_to_blender(asset_dict["translation"],
+                                                asset_dict["rotation"],
+                                                asset_dict["scale"])
+
+        asset_root.location += btransforms["translation"]
+        asset_root.rotation_euler += btransforms["rotation"]
+        asset_root.scale += btransforms["scale"]
+
+    def transforms_to_blender(self, location, rotation, scale):
+        import math
+        from mathutils import Euler
+
+        degres_to_radian = math.pi / 180.0
+        rotation = [rotation[0] * degres_to_radian, -rotation[2] * degres_to_radian, rotation[1] * degres_to_radian]
+
+        return {
+            'translation': [location[0] * 0.1, -location[2] * 0.1, location[1] * 0.1],
+            'rotation': Euler(rotation, "XZY").to_quaternion().to_euler("XYZ"),
+            'scale': [scale[0], scale[2], scale[1]],
+        }
