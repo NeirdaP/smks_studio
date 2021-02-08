@@ -489,8 +489,7 @@ class Works(flow.Map, FolderMixin):
         current_works = self.mapped_items()
 
         if not object_type:
-
-            return self.get_default_work_type(for_basename=basename)
+            return self._task.get_default_work_type(for_basename=basename)
 
         try:
             new_entry = super(Works, self).add(basename, object_type)

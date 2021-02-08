@@ -197,8 +197,9 @@ class SendToProdTracker(SmksAction):
                 pass
             else:
                 while frame > current_frame + 1:
+                    basename = file.split('.')[0]
                     shutil.copyfile(SUPA_LOGO,
-                                    os.path.join(directory, "missing_frame.%s.png" % current_frame))
+                                    os.path.join(directory, "%s.%s.png" % (basename, current_frame+1)))
                     current_frame += 1
                 current_frame = frame
         return source_path, start, duration

@@ -3,6 +3,11 @@
 # """
 import os
 import logging
+import glob
+import json
+import tempfile
+import shutil
+import datetime
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -83,7 +88,7 @@ class ShotInputs(Inputs):
             for item in self._shot.casting.mapped_items():
                 asset = item.asset.get()
                 if asset:
-                    if self.has_asset(asset, item.cast_id.get()):
+                    if self.make_name(asset, item.cast_id.get()) in existing:
                         existing.remove(self.make_name(asset, item.cast_id.get()))
                     else:
                         try:
@@ -172,11 +177,7 @@ class BABGroup(Video):
             ui['hidden'] = True
 
     def build(self, burn_in=True):
-        import glob
-        import json
-        import tempfile
-        import shutil
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
+        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern, file_modification_date
 
         from smks_studio.utils.image import burn_text, is_image
         from smks_studio.utils.file import get_frame_id
@@ -236,18 +237,32 @@ class BABGroup(Video):
                 duration = data.get('frame_count')
 
             if burn_in:
+                frames_info = data.get('frame_data', dict())
+                if not isinstance(frames_info, dict):
+                    frames_info = dict()
+
                 burned_path = tempfile.mkdtemp(suffix="BURNED")
+                logger = logging.getLogger("kabaret.smks_studio.images")
                 logger.info("Burning metadata\nprogress:0")
                 max = len(os.listdir(source_dir))
-                for i, file in enumerate(os.listdir(source_dir)):
+                for i, file in enumerate(sorted(os.listdir(source_dir))):
                     logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
                     dst = os.path.join(burned_path, file)
-                    shutil.copyfile(os.path.join(source_dir, file), dst)
+                    src = os.path.join(source_dir, file)
+                    shutil.copyfile(src, dst)
                     if is_image(file):
+                        try:
+                            frame = get_frame_id(file)
+                        except ValueError:
+                            continue
+                        frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
+                        date = datetime.datetime.fromtimestamp(file_modification_date(src)).strftime('%Y/%m/%d %Hh%M')
                         info = [
                             "Shot:%s" % shot.name(), "Start:%s" % start,
                             "Frame:%s" % get_frame_id(file), "End:%s" % (start + duration),
-                            "Camera:%s" % camera, "Lens:%s" % lens, 'User:%s' % user
+                            "Camera:%s" % frame_info.get('camera', camera),
+                            "Date:%s" % date,
+                            "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
                         ]
                         burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
                 logger.info("Burning metadata\nprogress:100")

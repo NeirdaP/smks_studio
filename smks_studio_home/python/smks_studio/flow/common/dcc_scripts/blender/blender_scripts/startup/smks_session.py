@@ -38,7 +38,7 @@ class SMKS_OT_Report(bpy.types.Operator):
         return {"FINISHED"}
 
     def invoke(self, context, event):
-        return self.execute(context)
+        return context.window_manager.invoke_props_dialog(self)
 
 
 class BlenderMessageBoxLogger(logging.Handler):
@@ -189,9 +189,9 @@ def install_kabaret_client():
             if not bpy.app.background:
                 smks_logger = logging.getLogger('kabaret.smks_studio')
                 smks_logger.setLevel(logging.DEBUG)
-                # handler = BlenderMessageBoxLogger(self)
-                # handler.setLevel(logging.INFO)
-                # smks_logger.addHandler(handler)
+                handler = BlenderMessageBoxLogger(self)
+                handler.setLevel(logging.INFO)
+                smks_logger.addHandler(handler)
 
             kabaret.session = self
             print("Kabaret session registered with Context %s" % self.home_oid)

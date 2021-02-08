@@ -916,11 +916,11 @@ def reload_reference(ref_scene_path, namespace, messager=None):
         return cmds.file(ref_scene_path, selectAll=True)
 
 
-def reference_path(ref):
+def reference_path(ref, resolved=False):
     node = ref
     if not node.endswith('RN'):
         node += 'RN'
-    return cmds.referenceQuery(node, filename=True)
+    return cmds.referenceQuery(node, filename=True, unresolvedName=not resolved)
 
 
 def roots_of(objects, reference=True):
@@ -1628,10 +1628,13 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 
     return filepath
 
-def fix_broken_shader():
 
+def fix_broken_shader(messager=None):
     import maya.cmds as cmds
     from smks_core.utils.maya.surfacing import shading
+
+    if not messager:
+        messager = print_message
 
     if cmds.ls('lambert1', materials=True):
         material = cmds.ls('lambert1', materials=True)[0]
@@ -1643,5 +1646,29 @@ def fix_broken_shader():
         shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
 
         if not shadingGrps:
+            messager("Fix %s shader" % my_referenced_object)
             shading.assign_shader(material, [my_referenced_object])
 
+
+def repath_all_with_smart_paths():
+    from smks_studio.utils.file import make_smart_path
+
+    for node in cmds.ls(type="AlembicNode"):
+        path = cmds.getAttr("%s.abc_File" % node)
+        if os.path.exists(path):
+            cmds.setAttr("%s.abc_File" % node, make_smart_path(path), type="string")
+    for node in cmds.ls(type="audio"):
+        path = cmds.getAttr("%s.filename" % node)
+        if os.path.exists(path):
+            cmds.setAttr("%s.filename" % node, make_smart_path(path), type="string")
+    for node in cmds.ls(type='file'):
+        path = cmds.getAttr("%s.fileTextureName" % node)
+        if os.path.exists(path):
+            cmds.setAttr("%s.fileTextureName" % node, make_smart_path(path), type="string")
+    for reference in cmds.ls(type='reference'):
+        try:
+            path = cmds.referenceQuery(reference, filename=True, unresolvedName=True)
+        except RuntimeError:
+            continue
+        if os.path.exists(path):
+            change_reference(reference, path)

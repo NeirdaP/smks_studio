@@ -343,30 +343,8 @@ class MayaAnimWork(MayaWork):
     def get_shot_cameras(self):
         pass
 
-    def load_shot_sound(self):
-        from smks_studio.utils.file import make_smart_path
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from maya import cmds
-
-        shot_in, shot_out = self._shot.montage.get_scene_range()
-
-        extra_folder = self._shot.extra_resources.path()
-        sounds_list = []
-        for root, dirs, files in os.walk(extra_folder):
-            if 'anim' not in os.path.relpath(root, extra_folder).lower():
-                continue
-            if os.path.basename(root).startswith('.'):
-                continue
-            for f in files:
-                if f.endswith('.wav') and '_16b' not in f:
-                    sounds_list.append('/'.join([root, f]))
-        for sound in sounds_list:
-            try:
-                sound = sound.replace('\\', '/')
-                sound_name = sound.split('/')[-1].split('.wav')[0]
-                maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
-            except:
-                continue
+    def load_shot_sounds(self):
+        self._shot.load_shot_sounds_in_maya()
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.utils.file import make_smart_path
@@ -380,7 +358,7 @@ class MayaAnimWork(MayaWork):
         maya_utils.set_range(first, last, messager)
 
         if self._shot.shot.get():
-            self.load_shot_sound()
+            self.load_shot_sounds()
             return
 
         ##  Layout init
@@ -481,7 +459,7 @@ class MayaAnimWork(MayaWork):
                             except:
                                 continue
             else:
-                self.load_shot_sound()
+                self.load_shot_sounds()
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
@@ -749,6 +727,7 @@ class SplitJob(MayaLocalJob):
 
     def run_job(self, worker):
         import maya.cmds as cmds
+        from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
@@ -792,6 +771,8 @@ class SplitJob(MayaLocalJob):
             cmds.lockNode(object, l=False)
             cmds.delete(object)
 
+        utils.repath_all_with_smart_paths()
+
         for i, shot in enumerate(shots):
             first, last = shot.montage.get_range()
             first, last = first + original_first, last + original_first
@@ -823,6 +804,7 @@ class SplitJob(MayaLocalJob):
                     print("DELETE")
                     to_delete.append(object)
 
+            shot.load_shot_sounds_in_maya()
             rigging_anim.split_layout(
                 layout_scene, work.file.path(), shots_start_frame, first, last,
                 references, original_first, original_last, to_delete=to_delete, messager=worker.message
