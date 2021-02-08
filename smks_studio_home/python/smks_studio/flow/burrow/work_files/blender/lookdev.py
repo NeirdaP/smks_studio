@@ -325,7 +325,8 @@ class SynchronizeCasting(flow.Action):
                 if casted:
                     print("Found %s" % casted.reference_id.get())
                     object["reference_id"] = casted.reference_id.get()
-                existing.remove(casted.name())
+                if casted.name() in existing:
+                    existing.remove(casted.name())
 
         for name in existing:
             print("Remove %s" % name)
