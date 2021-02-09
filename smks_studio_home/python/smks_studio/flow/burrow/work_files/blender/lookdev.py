@@ -325,7 +325,8 @@ class SynchronizeCasting(flow.Action):
                 if casted:
                     print("Found %s" % casted.reference_id.get())
                     object["reference_id"] = casted.reference_id.get()
-                existing.remove(casted.name())
+                if casted.name() in existing:
+                    existing.remove(casted.name())
 
         for name in existing:
             print("Remove %s" % name)
@@ -723,10 +724,11 @@ class BlenderLookdevWork(BlenderWork):
 
         if isinstance(input, AssetActorInput):
             if ext == ".blend":
+
                 try:
                     blender_utils.reference_external_scene(input_path, id=namespace,
                                                            library_override=input.overridable.get(),
-                                                           collection_pattern="*%s*:MODEL*" % input.asset.get(),
+                                                           collection_pattern="*%s*:MODEL*" % input.asset.get().name(),
                                                            messager=worker.message)
 
                 except Exception as e:
@@ -752,8 +754,9 @@ class BlenderLookdevWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender import adjust_camera_frame
 
         super(BlenderLookdevWork, self).configure_scene(worker, source_path)
-        collection = bpy.data.collections[self.default_collection_name()+".001"]
-        adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
+        if self._asset.ASSET_TYPE != "Background":
+            collection = bpy.data.collections[self.default_collection_name()+".001"]
+            adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
 
     def load(self):
         import bpy
