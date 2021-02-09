@@ -76,11 +76,6 @@ class BlenderActor(BlenderProduct):
             if ("%s:ROOT" % self._asset.name()) in object.name:
                 object["Actor_Version"] = version
 
-            object.select_set(True)
-            #bpy.ops.object.transforms_to_deltas(mode='ALL')
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-        utils.unselect_all()
-
         project = self.root().project()
         lib_aov = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
 
