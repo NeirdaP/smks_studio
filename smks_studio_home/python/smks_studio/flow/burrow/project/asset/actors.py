@@ -294,7 +294,6 @@ class MayaActor(MayaProduct):
 
 
 class MayaLayoutActor(MayaActor):
-
     FAMILY = 'ActorLayout'
 
     def pre_configure_scene(self, job, worker):
@@ -384,101 +383,7 @@ class MayaLayoutActor(MayaActor):
         utils.clean_unsed_transforms(to_keep=to_keep)
 
 
-    FAMILY = 'ActorLayout'
-    products = flow.Parent()
-
-    @classmethod
-    def type_name(cls):
-        return "Maya Layout Actor"
-
-    def pre_make_product(self):
-        from .setup import SetupTask
-        from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-        alembic_file = self.products.get_product_of_type(MayaGPUCacheActor)
-        if alembic_file:
-            self.main_source.set(alembic_file)
-            return
-
-        product = self._asset.get_task_of_type(SetupTask).get_product_of_type(MayaAlembicBaked)
-        if product and not self.main_source.get():
-            input = self._task.inputs.add_input_from_product(product)
-            self.main_source.set(input)
-
-    def build(self, job, worker):
-        import maya.cmds as cmds
-        from smks_core.rigging.name import RABBIDS_NAMING_CONVENTION
-
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.rigging.actor import actorize
-        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
-
-        super(MayaProduct, self).build(job, worker)
-        main_source = self.main_source.get()
-        source_path = main_source.get_direct_read_path()
-        self.file.trash_local()
-        export_path = self.file.path()
-
-        setup_input = self.get_setup_input()
-
-        if setup_input and os.path.exists(setup_input.get_direct_read_path()):
-            utils.open_scene(setup_input.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        else:
-            utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
-
-        nodes = utils.import_file(source_path)
-        # node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
-
-        for node in nodes:
-            print(node)
-            cmds.setAttr("%s.overrideEnabled" % node, True)
-            cmds.setAttr("%s.overrideDisplayType" % node, 2)
-            parent_node = '|{0}'.format(node.split('|')[1])
-
-        dimension = get_node_dimensions(parent_node)
-
-        world_ctrl = []
-        for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
-            world_ctrl += cmds.ls(ctrl, l=True)
-
-        if world_ctrl:
-            for ctrl in world_ctrl:
-                try:
-                    cmds.setAttr("%s.visibility" % ctrl, 1)
-                except RuntimeError:
-                    pass
-            to_keep = set(world_ctrl)
-            to_keep.update(nodes)
-            to_keep.update(utils.all_parents(world_ctrl))
-            to_keep.update(utils.get_relatives(parent_node) + cmds.ls(node, l=True))
-            worker.message(sorted(to_keep, key=lambda x: len(x)))
-            for object in cmds.ls("*", transforms=True, l=True):
-                if not cmds.objExists(object) or object in to_keep:
-                    continue
-                worker.message("Delete %s" % object)
-                cmds.delete(object)
-            parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
-            cmds.parent(parent_node, parent)
-        else:
-            actorize([parent_node], size=max(dimension[0], dimension[2]), add_anim_grp=False, add_root_grp=True,
-                     add_vray_attr=False, add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
-
-        utils.save_scene(str(export_path), worker.message)
-
-        if job.do_publish.get():
-            worker.message("Publish")
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product From %s:%s" % (main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
-
-
-class MayaAnimActor(MayaActor):
+ class MayaAnimActor(MayaActor):
     FAMILY = 'ActorAnim'
 
 
