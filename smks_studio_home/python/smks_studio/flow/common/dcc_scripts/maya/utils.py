@@ -1015,6 +1015,23 @@ def remove_selection_from_set(name, messager=None):
         cmds.sets(name=name)
 
 
+def repath_texture(new_texture_folder_path, messager):
+    file_nodes = cmds.ls(type='file')
+    textures = dict()
+
+    for root, folders, files in os.walk(new_texture_folder_path):
+        for file in files:
+            textures[os.path.splitext(file)[0]] = os.path.join(root, file).replace('\\', '/')
+
+    for node in file_nodes:
+        old_path = cmds.getAttr(node + '.fileTextureName')
+        basename = os.path.basename(old_path)
+        new_path = textures.get(os.path.splitext(basename)[0])
+        if new_path:
+            messager("Repath from %s to %s" % (old_path, new_path))
+            cmds.setAttr(node + '.fileTextureName', new_path, type='string')
+
+
 def ensure_yeti_loaded(messager=None):
     messager('Ensuring Yeti plugins is loaded.')
 
@@ -1320,6 +1337,7 @@ def convert_mp4_to_mov(path):
 
 
 def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_in='', frame_out=''):
+    from maya import mel
     if cmds.objExists('BOARD_CAM*'):
         cmds.delete('BOARD_CAM*')
 
@@ -1426,6 +1444,189 @@ def get_all_audios(start, end):
             audio_i += 1
     print(sounds)
     return sounds
+
+
+def delete_history(asset_list):
+    for asset in asset_list:
+        cmds.delete(asset, constructionHistory=True)
+
+
+def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timeline=False, file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True):
+    '''
+    :return geo: List of geometry to cache
+    :rtype geo: list
+    :return cache_file: Output file name
+    :rtype cache_file: str
+    :return start_frame: Start frame for cache output
+    :rtype start_frame: int
+    :return end_frame: End frame for cache output
+    :rtype end_frame: int
+    :return use_timeline: Get start and end from from the timeline
+    :rtype use_timeline: bool
+    :return file_per_frame: Write file per frame or single file
+    :rtype file_per_frame: bool
+    :return cache_per_peo: Write file per shape or single file
+    :rtype cache_per_geo: bool
+    :return force_export: Force export even if it overwrites existing files
+    :rtype force_export: bool
+    '''
+    from maya import mel
+    import tempfile
+
+    if is_temp:
+        temp_filepath = os.path.join(tempfile.gettempdir(),
+                                     "RR",
+                                     "mcx",
+                                     "from_maya.mcx"
+                                     )
+
+        temp_filepath = temp_filepath.replace('\\', '/')
+
+        if not os.path.exists(os.path.dirname(temp_filepath)):
+            os.makedirs(os.path.dirname(temp_filepath))
+
+        cache_file = temp_filepath
+
+    # Constant values needed
+    # Need to use int for bool instead of True / False, because it will be translated into a string for mel eval
+    # version :
+    version = 6
+    # Refresh while caching
+    refresh = 1
+    # Use Name as prefix
+    use_prefix = 0
+    # Cache action ("add", "replace", "merge", "mergeDelete" or "export")
+    cache_action = "export"
+    # frame rate
+    sim_rate = 1
+
+    # Frame range
+    if use_timeline:
+        start_frame = cmds.playbackOptions(query=True, animationStartTime=True)
+        end_frame = cmds.playbackOptions(query=True, animationEndTime=True)
+
+    # Cache file distribution
+    if file_per_frame:
+        cache_dist = "OneFilePerFrame"
+    else:
+        cache_dist = "OneFile"
+
+    # Determine destination directory and file
+    file_name = cache_file.split('/')[-1]
+    cache_dir = cache_file.replace(file_name, '')
+    base_name = file_name.replace('.' + file_name.split('.')[-1], '')
+
+    # Export cache
+    cmds.select(geo)
+
+    mel_cmd = 'doCreateGeometryCache %s {"3", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "1", "1", "0", "1", "mcx"};' % (
+            version, start_frame, end_frame, cache_dist, refresh, cache_dir, int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export))
+
+    mel.eval(mel_cmd)
+
+    return cache_file
+
+
+def import_mcx_cacheList(geo_list, cache_path, cache_file_list=[]):
+    import os
+    '''
+    Import and connect geometry cache files from a specified path to the input geometry list
+    :return geo: List of geometry to load cache onto
+    :rtype geo: list
+    :return cache_path: Directory path to load cache files from
+    :rtype cache_path: str
+    :return cache_file_list: List of cache_files to load. If empty, use geometry shape names (Optional)
+    :rtype cache_file_list: list
+    '''
+    # Check source directory path
+    if not os.path.isdir(os.path.dirname(cache_path)):
+        raise Exception('Cache path "{0}" does not exist!'.format(cache_path))
+    if not cache_path.endswith('/'):
+        cache_path = '{0}/'.format(cache_path)
+
+    # Check cacheFile list
+    if cache_file_list and not (len(cache_file_list) == len(geo_list)):
+        raise Exception('Cache file and geometry list does not match!')
+
+    # For each geometry in list
+    for i in range(len(geo_list)):
+        # Check geo
+        if not cmds.objExists(geo_list[i]):
+            continue
+            # raise Exception('Geometry "{0}" does not exist'.format(geo_list[i]))
+
+        # Determine cache file
+        if cache_file_list:
+            cache_file = '{0}{1}.mcx'.format(cache_path, cache_file_list[i])
+
+        else:
+            # Get geometry shape
+            shape_list = cmds.listRelatives(geo_list[i], shapes=True, noIntermediate=True, parent=True)
+            if not shape_list:
+                raise Exception('No valid shape found for geometry!')
+            geo_shape = shape_list[0]
+            cache_file = '{0}{1}.mcx'.format(cache_path, geo_shape)
+
+        # Check file
+        if not os.path.isfile(cache_file):
+            raise Exception('Cache file "{0}" does not exist!'.format(cache_file))
+
+        # Import cache
+        import_mcx_cache(geo_list[i], cache_file)
+
+
+def import_mcx_cache(geo, cache_file):
+    '''
+    Import and connect geometry cache file to the specified geometry
+    :return geo: Geometry to load cache to
+    :rtype geo: str
+    :return cacheFile: Geometry cache file path to load
+    :rtype cacheFile: str
+    '''
+    import os
+    from maya import mel
+
+    # Check geo
+    if not cmds.objExists(geo):
+        raise Exception('Geometry "{0}" does not exist!'.format(geo))
+
+    # Check file
+    if not os.path.isfile(cache_file):
+        raise Exception('Cache file "{0}" does not exist!'.format(cache_file))
+
+    # Load cache
+    mel_cmd = 'doImportCacheFile "%s" "" {"%s"} {};' % (cache_file, geo)
+    mm.eval(mel_cmd)
+
+
+def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame=True, is_temp=True):
+    from maya import mel
+    import tempfile
+
+    # ensure_alembic_loaded()
+
+    if is_temp:
+        temp_filepath = os.path.join(tempfile.gettempdir(),
+                                     "RR",
+                                     "abc",
+                                     "from_maya.abc")
+
+        temp_filepath = temp_filepath.replace('\\', '/')
+
+        if not os.path.exists(os.path.dirname(temp_filepath)):
+            os.makedirs(os.path.dirname(temp_filepath))
+
+        filepath = temp_filepath
+
+    if one_frame:
+        start = end = 1
+    mel_cmd = 'AbcExport -j "-frameRange {0} {1} -dataFormat ogawa -root {2} -file {3}";'.format(
+        start, end, root, filepath)
+    print('CMD : ', mel_cmd)
+
+    mel.eval(mel_cmd)
+
+    return filepath
 
 
 def fix_broken_shader(messager=None):
