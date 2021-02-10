@@ -1041,7 +1041,7 @@ class Shots(Tasks):
     ingest_folder = flow.Child(IngestAction)
 
     with flow.group("Delivery"):
-        make_delivery: Child = flow.Child(MakeDelivery)
+        make_delivery = flow.Child(MakeDelivery)
 
     copy_files_to = flow.Child(SmksAction).ui(hidden=True)
 
