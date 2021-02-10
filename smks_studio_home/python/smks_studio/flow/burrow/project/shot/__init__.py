@@ -5,6 +5,7 @@ import os
 import logging
 
 from kabaret import flow
+from kabaret.flow import Child
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.values.user_value import UserValue
@@ -759,6 +760,8 @@ class MakeDelivery(CopyAssetsAction):
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        from smks_studio.flow.burrow.project.asset.setup import SetupTask
         from smks_studio.flow.burrow.products.blender import BlenderProduct
 
         # get all pertinent files from task
@@ -769,6 +772,37 @@ class MakeDelivery(CopyAssetsAction):
                 if not asset:
                     continue
                 asset_dependencies.add(asset)
+                # camera_task = asset.get_task_of_type(CameraTask)
+                # if camera_task:
+                #     for input in camera_task.inputs.mapped_items():
+                #         if not input.endwith('.mp4'):
+                #             continue
+                #         to_copy.add(input.get_direct_read_path())
+                #     for output in camera_task.outputs.mapped_items():
+                #         to_copy.add(output.get_direct_read_path())
+
+                lookdev_task = asset.get_task_of_type(LookdevTask)
+                if lookdev_task:
+                    for input in lookdev_task.inputs.mapped_items():
+                        if not isinstance(input, BlenderProduct):
+                            if input.get_direct_read_path().endswith('lo'):
+                                to_copy.add(input.get_direct_read_path())
+                            if input.get_direct_read_path().endswith('hi'):
+                                to_copy.add(input.get_direct_read_path())
+                            else:
+                                continue
+
+                setup_task = asset.get_task_of_type(SetupTask)
+                if setup_task:
+                    for input in setup_task.inputs.mapped_items():
+                        if not isinstance(input, BlenderProduct):
+                            if input.get_direct_read_path().endswith('lo'):
+                                to_copy.add(input.get_direct_read_path())
+                            if input.get_direct_read_path().endswith('hi'):
+                                to_copy.add(input.get_direct_read_path())
+                            else:
+                                continue
+
                 sub_task = asset.get_task_of_type(ActorizationTask)
                 for output in sub_task.outputs.mapped_items():
                     if not isinstance(output, BlenderProduct):
@@ -922,8 +956,79 @@ class MakeDelivery(CopyAssetsAction):
 
         package_csv.close()
         package_html.close()
+        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process")
+
+        self._post_process()
+
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
         logging.getLogger("kabaret.smks_studio").info("Shots Packaged !")
+
+    def _post_process(self):
+        """
+        Replace every Q:/RRSpecial with $PROJECT_PATH in every .ma
+        !!! TEMP METHOD. To be deleted (when paths are modified in scene generation) !!!
+        """
+        import os
+        import shutil
+        import logging
+        dst_folder = self.destination_folder.get()
+
+        for root, dirs, files in os.walk(dst_folder):
+            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT")
+            if 'Layout' in str(root):
+                seq = root.split('shots')[-1].split('Layout')[0]
+                seq_len = seq.split('_')
+                if len(seq_len) > 2:
+                    shutil.rmtree(root, ignore_errors=True)
+                    # os.rmdir(root)
+
+            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT : DONE")
+
+            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT")
+            if 'Confo_Layout' in str(root):
+                if 'VERSIONS' in str(root):
+                    if root:
+                        shutil.rmtree(root, ignore_errors=True)
+                        # os.rmdir(root)
+                if '-Blast' in str(root):
+                    if root:
+                        shutil.rmtree(root, ignore_errors=True)
+                        # os.rmdir(root)
+                for f in files:
+                    if f.endswith('.ma'):
+                        os.remove(f)
+                    if f.endswith('.png'):
+                        os.remove(f)
+            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT : DONE")
+            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA")
+            if 'Camera' in str(root):
+                if 'inputs' in str(root):
+                    if root:
+                        shutil.rmtree(root, ignore_errors=True)
+                        # os.rmdir(root)
+                if 'WORKS' in str(root):
+                    if root:
+                        shutil.rmtree(root, ignore_errors=True)
+                        # os.rmdir(root)
+                if 'VERSIONS' in str(root):
+                    if root:
+                        shutil.rmtree(root, ignore_errors=True)
+                        # os.rmdir(root)
+            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA : DONE")
+
+        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES")
+        for root, dirs, files in os.walk(dst_folder):
+            for f in files:
+                if not f.endswith('.ma'):
+                    continue
+                file_path = r'{0}\{1}'.format(root, f)
+                with open(file_path, 'r') as read_stream:
+                    lines = read_stream.read()
+                    if 'Q:/RRSpecial' in str(lines):
+                        with open(file_path, 'w') as write_stream:
+                            write_stream.write(str(lines).replace('Q:/RRSpecial', '$PROJECT_PATH'))
+        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES : DONE")
+
 
 class Shots(Tasks):
     ICON = 'sequence'
@@ -936,7 +1041,7 @@ class Shots(Tasks):
     ingest_folder = flow.Child(IngestAction)
 
     with flow.group("Delivery"):
-        make_delivery = flow.Child(MakeDelivery)
+        make_delivery: Child = flow.Child(MakeDelivery)
 
     copy_files_to = flow.Child(SmksAction).ui(hidden=True)
 
