@@ -4,7 +4,6 @@ kabaret
 kabaret.flow_button_pages
 kabaret.ingrid
 kabaret.script-view
-kabaret.sqarf_flow >= 1.0.0
 pywin32; python_version >= '3.6'
 gazu
 opentimelineio==0.11.0

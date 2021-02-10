@@ -325,7 +325,8 @@ class SynchronizeCasting(flow.Action):
                 if casted:
                     print("Found %s" % casted.reference_id.get())
                     object["reference_id"] = casted.reference_id.get()
-                existing.remove(casted.name())
+                if casted.name() in existing:
+                    existing.remove(casted.name())
 
         for name in existing:
             print("Remove %s" % name)
@@ -385,33 +386,54 @@ class BlenderQARun(flow.Action):
 
     _ctx = flow.Parent()
 
-    def _run_test_action(self):
-        return self._ctx._work.quality_assurance.run_tests
+    def _qa(self):
+        return self._ctx._work.QA
 
     def needs_dialog(self):
-        return False
+        return True
     
     def get_buttons(self):
-        return self._run_test_action().get_buttons()
+        return [self._qa()._BUTTON_RUN_TEST]
     
     def run(self, button):
-        action = self._run_test_action()
-        action.also_export_report.set(True)
-        action.also_open_report_in_browser.set(True)
-        action.goto_report_page.set(False)
-        return action.run(button)
+        self.message.set('Running tests...')
+        r = self._qa().run(button)
+
+        self.message.set('Exporting report...')
+        report_oid = r and r.get('goto') or None
+        if report_oid is not None:
+            import tempfile, webbrowser
+
+            # this is so uggly :/
+            report = self.root()._mng.get_object(report_oid)
+
+            report._display_config.set({'show_logs':True})
+            html = report.get_html_report()
+            fd, filename = tempfile.mkstemp(
+                prefix="QAReport",
+                suffix='.html',
+            )
+            with os.fdopen(fd, 'w') as fp:
+                fp.write(html)
+            IN_SAME_TAB = 0
+            webbrowser.open(filename, new=IN_SAME_TAB)
+            self.message.set('Report Exported.')
+        else:
+            self.message.set('Error getting Report :/')
+
+        return self.get_result(close=False)
 
 
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
 
+    QA = flow.Child(BlenderQARun).ui(label='QA')
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
     muster = flow.Child(LookdevContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
-    run_qa_tests = flow.Child(BlenderQARun).ui(label="Run QA Tests")
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
@@ -702,10 +724,11 @@ class BlenderLookdevWork(BlenderWork):
 
         if isinstance(input, AssetActorInput):
             if ext == ".blend":
+
                 try:
                     blender_utils.reference_external_scene(input_path, id=namespace,
                                                            library_override=input.overridable.get(),
-                                                           collection_pattern="*%s*:MODEL*" % input.asset.get(),
+                                                           collection_pattern="*%s*:MODEL*" % input.asset.get().name(),
                                                            messager=worker.message)
 
                 except Exception as e:
@@ -731,8 +754,9 @@ class BlenderLookdevWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender import adjust_camera_frame
 
         super(BlenderLookdevWork, self).configure_scene(worker, source_path)
-        collection = bpy.data.collections[self.default_collection_name()+".001"]
-        adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
+        if self._asset.ASSET_TYPE != "Background":
+            collection = bpy.data.collections[self.default_collection_name()+".001"]
+            adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
 
     def load(self):
         import bpy

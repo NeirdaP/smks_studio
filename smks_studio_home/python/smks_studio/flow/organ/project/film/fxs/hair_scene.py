@@ -86,7 +86,7 @@ class InitHairSceneJob(MayaLocalJob):
                                                               worker.message, 'SmksHair')
 
         worker.set_progress(8, NB_STEPS, 'Saving.')
-        maya_module.save_scene(messager)
+        maya_module.save_scene(messager=messager)
         hair_scene.do_publish('Initialized.', also_validate=False)
         self._hair.scene.touch()
         self._hair.touch()
