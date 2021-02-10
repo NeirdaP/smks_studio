@@ -38,7 +38,8 @@ class BakeHairJob(MayaLocalJob):
         return self._jobs.hair_task.hair_cache.get_vrak_basename()
 
     def run_job(self, worker):
-        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
+        #import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
+        import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
 
         from .hair_scene import HAIR_SETUP_PREFIX
 
