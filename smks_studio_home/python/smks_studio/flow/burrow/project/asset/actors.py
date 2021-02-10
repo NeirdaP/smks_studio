@@ -383,7 +383,7 @@ class MayaLayoutActor(MayaActor):
         utils.clean_unsed_transforms(to_keep=to_keep)
 
 
- class MayaAnimActor(MayaActor):
+class MayaAnimActor(MayaActor):
     FAMILY = 'ActorAnim'
 
 
