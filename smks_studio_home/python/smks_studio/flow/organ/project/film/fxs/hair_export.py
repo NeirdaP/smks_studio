@@ -38,8 +38,7 @@ class BakeHairJob(MayaLocalJob):
         return self._jobs.hair_task.hair_cache.get_vrak_basename()
 
     def run_job(self, worker):
-        #import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
-        import smks_studio.flow.organ.organ_procs.assets.maya as maya_module
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
 
         from .hair_scene import HAIR_SETUP_PREFIX
 
@@ -75,7 +74,11 @@ class BakeHairJob(MayaLocalJob):
             namespace = HAIR_SETUP_PREFIX + asset_namespace
 
             messager("Checking hairs of %s" % namespace)
-            exported = maya_module.bake_hair(namespace, first, last, export_path, asset_namespace, messager)
+            try:
+                exported = maya_module.bake_hair(namespace, first, last, export_path, asset_namespace, messager)
+            except:
+                messager("cannot find exported")
+                exported = []
             messager("\t%d nodes found" % len(exported))
             for cache_path, yeti_node_name in exported:
                 epath = 'ASSETS/%s/%s/%s/FUR_CACHE/%s' % (asset_type, asset_name, asset_namespace, yeti_node_name)
