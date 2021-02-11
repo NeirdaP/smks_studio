@@ -14,9 +14,10 @@ def append_value(dict_obj, key, value):
     else:
         dict_obj[key] = value
 
-def fix_rig_add():
+def fix_rig_add(messager):
+    messager("fixing rig add")
  
-    fileName = maya.cmds.file(query=True, sceneName=True, shortName=True)
+    fileName = cmds.file(query=True, sceneName=True, shortName=True)
     ''' If 'CH_' in the title is a CHARACTERS file --> Do this '''
 
     if 'CH_' in fileName:
