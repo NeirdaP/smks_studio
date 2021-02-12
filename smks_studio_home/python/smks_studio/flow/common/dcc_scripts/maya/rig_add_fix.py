@@ -23,8 +23,9 @@ def fix_rig_add(messager):
     if 'CH_' in fileName:
 
         NODE_SUPA = '*|c_rigAdd'
+        NODE_UBI = '*|ForSetup_VALID:ROOT|ForSetup_VALID:C_rigAdd'
 
-        if cmds.objExists(NODE_SUPA):
+        if cmds.objExists(NODE_UBI) and cmds.objExists(NODE_SUPA):
 
             listAttrSupa = []
             cmds.select(NODE_SUPA, replace=True)
@@ -34,9 +35,8 @@ def fix_rig_add(messager):
             #print('-------------- nb element de la liste supa : ' + str(len(listAttrSupa)) + ' --------------------- ')
             #print('liste attribut Supa: ' + str(listAttrSupa))
 
-            NODE_UBI = '*|ForSetup_VALID:ROOT|ForSetup_VALID:C_rigAdd'
-            listAttrUbi = []
 
+            listAttrUbi = []
             cmds.select( NODE_UBI, replace=True)
             for attr in cmds.listAttr(userDefined=True, hasData=True, output=True):
                 if attr[0].isupper() == True:
@@ -143,15 +143,16 @@ def fix_rig_add(messager):
     elif 'LB_' in fileName:
 
         NODE_UBI = '*|ForSetup_VALID:ROOT|ForSetup_VALID:C_rigAdd'
+        NODE_SUPA = '*|c_rigAdd'
 
-        if cmds.objExists(NODE_UBI):
+        if cmds.objExists(NODE_UBI) and cmds.objExists(NODE_SUPA):
+
             listAttrUbi = []
             cmds.select(NODE_UBI, replace=True)
             for attr in cmds.listAttr(userDefined=True, hasData=True, output=True):
                 listAttrUbi.append(str(attr))
 
 
-            NODE_SUPA = '*|c_rigAdd'
             listAttrSupa = []
             cmds.select(NODE_SUPA, replace=True)
             for attr in cmds.listAttr(userDefined=True, hasData=True, output=True):
