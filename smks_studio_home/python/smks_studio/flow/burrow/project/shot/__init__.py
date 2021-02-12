@@ -961,7 +961,7 @@ class MakeDelivery(CopyAssetsAction):
         self._post_process()
 
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
-        logging.getLogger("kabaret.smks_studio").info("Shots Packaged !")
+
 
     def _post_process(self):
         """
@@ -1002,10 +1002,10 @@ class MakeDelivery(CopyAssetsAction):
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT : DONE")
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA")
             if 'Camera' in str(root):
-                if 'inputs' in str(root):
-                    if root:
-                        shutil.rmtree(root, ignore_errors=True)
-                        # os.rmdir(root)
+                # if 'inputs' in str(root):
+                #     if root:
+                #         shutil.rmtree(root, ignore_errors=True)
+                #         # os.rmdir(root)
                 if 'WORKS' in str(root):
                     if root:
                         shutil.rmtree(root, ignore_errors=True)
