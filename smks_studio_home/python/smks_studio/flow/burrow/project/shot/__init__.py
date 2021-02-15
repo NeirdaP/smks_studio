@@ -816,7 +816,7 @@ class MakeDelivery(CopyAssetsAction):
                 to_copy.add(output.get_direct_read_path())
                 to_copy.add(output.file_path())
 
-    def process(self):
+    def process(self, process_assets=True):
         import csv
         import shutil
         import logging
@@ -862,7 +862,8 @@ class MakeDelivery(CopyAssetsAction):
             except flow.MappedNameError:
                 pass
             else:
-                self._add_product_task(camera, to_copy, set(), True)
+                if process_assets:
+                    self._add_product_task(camera, to_copy, set(), True)
                 camera_product = camera.default_product()
 
             for j, task in enumerate(shot.tasks.mapped_names()):
@@ -959,11 +960,29 @@ class MakeDelivery(CopyAssetsAction):
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process")
 
         self._post_process()
-
+        os.makedirs("{0}/PACKAGING_DONE".format(dst_folder))
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
 
+    def _force_surfacing(self):
+        import os
+        import shutil
+        dst_folder = self.destination_folder.get()
+        dst_asset_folder = '{0}/ASSETS'.format(dst_folder)
+        local_root = r'Q:\RRSpecial'
 
-    def _post_process(self):
+        for root, dirs, files in os.walk(dst_asset_folder):
+            if 'Surfacing' not in root:
+                continue
+
+            to_copy = '{0}/OUTPUTS'.format(root.replace(dst_folder, local_root))
+            dest = '{0}/OUTPUTS'.format(root)
+
+            try:
+                shutil.copytree(to_copy, dest)
+            except:
+                continue
+
+    def _post_process(self, force_surfacing=True):
         """
         Replace every Q:/RRSpecial with $PROJECT_PATH in every .ma
         !!! TEMP METHOD. To be deleted (when paths are modified in scene generation) !!!
@@ -1015,6 +1034,10 @@ class MakeDelivery(CopyAssetsAction):
                         shutil.rmtree(root, ignore_errors=True)
                         # os.rmdir(root)
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA : DONE")
+
+        logging.getLogger("kabaret.smks_studio").info("Force surfacing : {0}".format(str(force_surfacing)))
+        if force_surfacing:
+            self._force_surfacing()
 
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES")
         for root, dirs, files in os.walk(dst_folder):
