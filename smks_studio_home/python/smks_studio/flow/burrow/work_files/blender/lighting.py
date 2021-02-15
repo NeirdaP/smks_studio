@@ -75,8 +75,12 @@ class BlenderLightingWork(BlenderWork):
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
+
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
+        from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
+
 
         input_path = input.get_direct_read_path()
         ext = os.path.splitext(input_path)[1]
@@ -135,6 +139,10 @@ class BlenderLightingWork(BlenderWork):
                     lighting_input.read_and_apply(BlenderSceneDescription,
                                                   sd_version=input.version.get(),
                                                   asset_visitor=None)
+
+                elif isinstance(lighting_input, AttributesJsonProduct):
+                    # apply json attributes on object
+                    import_attributes_in_blender.execute_in_blender(lighting_input.get_direct_read_path())
 
 
             except Exception as e:
