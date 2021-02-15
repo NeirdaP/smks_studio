@@ -601,7 +601,6 @@ def get_root_from_reference(reference_id, get_type="object"):
             return element
 
 
-
 def save_scene(filepath=None, messager=None):
     """
     save scene as new version.
@@ -854,3 +853,37 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match,
             bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
 
     return True
+
+
+def load_new_filecache(objects, new_abc_filepath=None):
+    """
+    Replace all alembic by new version
+
+    Args:
+        objects (list of blender objects): all objects to update alembic
+        new_abc_filepath (str): new alembic filepath
+
+    Returns:
+        list: list of caches changed
+    """
+
+    changed = []
+
+    all_abc = [m for obj in objects for m in obj.modifiers
+               if m.type == "MESH_SEQUENCE_CACHE"]
+
+    for abc in all_abc:
+
+        # get all original alembic attributes
+        current_read_data = abc.read_data
+        current_object_path = abc.object_path
+
+        new_cache_file = create_cache_file(new_abc_filepath)
+        abc.cache_file = new_cache_file
+        abc.object_path = current_object_path
+        abc.read_data = current_read_data
+
+        if new_cache_file.name not in changed:
+            changed.append(new_cache_file.name)
+
+    return changed
