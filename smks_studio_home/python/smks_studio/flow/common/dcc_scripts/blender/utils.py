@@ -590,6 +590,23 @@ def find_objects(pattern):
     return objList
 
 
+def get_root_from_reference(reference_id):
+    import fnmatch
+
+    id = get_id(reference_id)
+    basename = "".join([i for i in reference_id if not i.isdigit()])
+    asset_name = "*%s:ROOT.%3d" % (basename, id)
+    asset_collection = "*%s:MODEL.%3d" % (basename, id)
+
+    for obj in bpy.data.objects:
+        if fnmatch.fnmatch(obj.name, asset_collection) and obj["reference_id"] == reference_id:
+            return obj
+
+        elif fnmatch.fnmatch(obj.name, asset_name):
+            return obj
+
+
+
 def save_scene(filepath=None, messager=None):
     """
     save scene as new version.
