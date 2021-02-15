@@ -463,7 +463,7 @@ def import_alembic(alembic_path, namespace=""):
     return collection.all_objects
 
 
-def create_collection(collectionName, parent=None, objects=None):
+def create_collection(collectionName, parent=None, objects=None, suffix=True):
     """
     Create a collection if doesn't exists
 
@@ -473,8 +473,9 @@ def create_collection(collectionName, parent=None, objects=None):
     Returns:
         blender object: the collection
     """
-    if not collectionName.rsplit('.', 1)[-1].startswith('0'):
+    if suffix and not collectionName.rsplit('.', 1)[-1].startswith('0'):
         collectionName += '.001'
+
     try:
         collection = bpy.data.collections[collectionName]
     except KeyError:
