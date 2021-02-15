@@ -101,7 +101,7 @@ class BlenderLightingWork(BlenderWork):
                     # cas des actors render
                     # TODO identifier le type d'actor maya
 
-                    asset_col = blender_utils.create_collection(lighting_input._asset.ASSET_SHORT_TYPE)
+                    asset_col = blender_utils.create_collection(lighting_input._asset.ASSET_SHORT_TYPE, suffix=False)
                     blender_utils.set_active_collection(asset_col.name)
 
                     if lighting_input == "Anim":
@@ -158,6 +158,7 @@ class BlenderLightingWork(BlenderWork):
             super(BlenderLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
 
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
@@ -165,6 +166,11 @@ class BlenderLightingWork(BlenderWork):
         project = self.root().project()
         json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
         apply_render_settings(json_file.path())
+
+        blender_utils.create_collection("Hologram", suffix=False)
+
+        holdout_col = blender_utils.create_collection("Holdout", suffix=False)
+        blender_utils.find_layer_collection(holdout_col.name).holdout = True
 
     def load(self):
         import bpy
