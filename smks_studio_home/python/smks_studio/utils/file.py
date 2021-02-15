@@ -2,6 +2,8 @@ import os
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
+AUD_EXTS = ['.mp3', '.wav', '.flac', '.aac']
+
 
 REPLACE_IF_EXISTS = 1
 UPDATE_IF_EXISTS = 2
@@ -16,6 +18,10 @@ def is_image(file):
 
 def is_video(file):
     return any(file[-6:].lower().endswith(ext) for ext in VID_EXTS)
+
+
+def is_audio(file):
+    return any(file[-6:].lower().endswith(ext) for ext in AUD_EXTS)
 
 
 def _void_progress_visitor(progress, message):

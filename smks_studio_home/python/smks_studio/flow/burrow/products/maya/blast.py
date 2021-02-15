@@ -11,8 +11,11 @@ import logging
 
 from kabaret import flow
 
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+
 from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastAction
 from smks_studio.flow.common.file.versioning import Versionable
+from smks_studio.flow.common.file.video import Video
 
 from ..images import SendToProdTracker
 from . import MakeMayaProductJob, MayaProduct
@@ -39,6 +42,8 @@ class SendBlastToProdTracker(SendToProdTracker):
         camera = 'unknown'
         lens = 'unknown'
         user = 'unknown'
+
+        data = dict()
         if os.path.exists(meta_file):
             with open(meta_file) as fp:
                 data = json.load(fp)
@@ -77,6 +82,10 @@ class SendBlastToProdTracker(SendToProdTracker):
         return os.path.join(burned_path, source_pattern), start, duration
 
 
+class BlastFolder(ReviewableFolder):
+    pass
+
+
 class MayaBlastProduct(MayaProduct):
     FAMILY = "Blast"
 
@@ -88,9 +97,16 @@ class MayaBlastProduct(MayaProduct):
     _publish_blast = flow.Child(PublishBlastAction)
     send_to_prod_tracker = flow.Child(SendBlastToProdTracker)
 
+    movie = flow.Child(Video)
+
     def __init__(self, parent, name):
         super(MayaBlastProduct, self).__init__(parent, name)
         self.folder = self.file
+
+    def _injection_provider(self, slot_name, default_type):
+        if default_type is Versionable:
+            return ReviewableFolder
+        return super(MayaBlastProduct, self)._injection_provider(slot_name, default_type)
 
     def get_shot(self):
         return self._shot
@@ -107,14 +123,6 @@ class MayaBlastProduct(MayaProduct):
 
     def update_from_source(self, source):
         return
-
-    def _injection_provider(self, slot_name, default_type):
-        from smks_studio.flow.common.file.versioning import Versionable
-        from smks_studio.flow.common.file.reviewable import ReviewableFolder
-
-        if default_type is Versionable:
-            return ReviewableFolder
-        return super(MayaBlastProduct, self)._injection_provider(slot_name, default_type)
 
     def _blast(self, job, worker, camera, sounds, blast_path, scene_path, start, end, width, height):
         from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_manager
@@ -288,8 +296,9 @@ class MayaBlastProduct(MayaProduct):
 
         print("ON VALIDATE")
 
-        self.send_to_prod_tracker.run('')
-        time.sleep(2)
-        threading.Thread(target=self.update_products).start()
-        time.sleep(2)
-        super(MayaBlastProduct, self).on_validate(rvs_file)
+        if rvs_file is self.folder:
+            self.send_to_prod_tracker.run('')
+            time.sleep(2)
+            threading.Thread(target=self.update_products).start()
+            time.sleep(2)
+            super(MayaBlastProduct, self).on_validate(rvs_file)
