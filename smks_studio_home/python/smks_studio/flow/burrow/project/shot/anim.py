@@ -266,6 +266,9 @@ class MayaAnimWork(MayaWork):
                 self.main_source.set(input)
                 break
 
+    def pre_configure_scene(self, worker, is_update):
+        pass
+
     def get_context_node(self):
         return self._maya_context
 
@@ -343,8 +346,81 @@ class MayaAnimWork(MayaWork):
     def get_shot_cameras(self):
         pass
 
-    def load_shot_sounds(self):
-        self._shot.load_shot_sounds_in_maya()
+    def load_shot_sounds(self, shot=None, sequence_in=0):
+        from smks_studio.utils.file import make_smart_path
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        if not shot:
+            self._shot.load_shot_sounds_in_maya()
+        else:
+            shot_in = sequence_in + shot.montage.first.get()
+            extra_folder = shot.extra_resources.path()
+            sounds_list = []
+            for root, dirs, files in os.walk(extra_folder):
+                if 'anim' not in os.path.relpath(root, extra_folder).lower():
+                    continue
+                if os.path.basename(root).startswith('.'):
+                    continue
+                for f in files:
+                    if f.endswith('.wav') and '_16b' not in f:
+                        sounds_list.append('/'.join([root, f]))
+
+            for sound in sounds_list:
+                try:
+                    sound = sound.replace('\\', '/')
+                    sound_name = sound.split('/')[-1].split('.wav')[0]
+                    maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
+                except:
+                    continue
+
+    def load_shot_camera(self, shot, sequence_in, camera_parent, messager):
+        from smks_studio.utils.file import make_smart_path
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from maya import cmds
+
+        shot_in = sequence_in + shot.montage.first.get()
+        shot_out = sequence_in + shot.montage.last.get()
+        shot_name_l = shot.name().lower()
+        shot_camera_task = shot.get_task_of_type(CameraTask, create=True)
+        camera_product = None
+
+        for out in shot_camera_task.outputs.mapped_items():
+            input_path = out.get_direct_read_path()
+            if not input_path.endswith('.ma'):
+                continue
+            camera_product = out
+
+        if not camera_product:
+            camera_product = shot_camera_task.reset_camera(create=True, wait=True)
+
+        camera_path = camera_product.get_direct_read_path()
+        path_done = []
+        # IMPORT SHOT FOR SHOT IN SEQUENCE
+        if camera_path not in path_done:
+            camera_path = camera_path.replace('\\', '/')
+            path_done.append(camera_path)
+
+        ns = 'CM_{0}'.format(shot.name())
+        cmds.namespace(set=':')
+
+        camera_node_list = maya_utils.import_file(
+            make_smart_path(camera_path), namespace=ns, parent=camera_parent, messager=messager)
+        self.file.dependencies.list.add_item_from(make_smart_path(camera_path), camera_product.file)
+
+        alembic_node = None
+        cam_node = None
+        for node in camera_node_list:
+            if cmds.objectType(node, isType='AlembicNode'):
+                alembic_node = node
+            elif cmds.objectType(node, isType='camera') and shot_name_l in node.lower():
+                cam_node = node
+
+        if alembic_node:
+            offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
+            camera_offset = offset_value + shot.montage.first.get()
+            cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
+
+        if cam_node:
+            maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.utils.file import make_smart_path
@@ -400,64 +476,8 @@ class MayaAnimWork(MayaWork):
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
                         continue
-                    shot_in = sequence_in + shot.montage.first.get()
-                    shot_out = sequence_in + shot.montage.last.get()
-                    shot_name_l = shot.name().lower()
-
-                    shot_camera_task = shot.get_task('Camera')
-
-                    extra_folder = shot.extra_resources.path()
-                    sounds_list = []
-                    for root, dirs, files in os.walk(extra_folder):
-                        if 'anim' not in os.path.relpath(root, extra_folder).lower():
-                            continue
-                        if os.path.basename(root).startswith('.'):
-                            continue
-                        for f in files:
-                            if f.endswith('.wav') and '_16b' not in f:
-                                sounds_list.append('/'.join([root, f]))
-
-                    for out in shot_camera_task.outputs.mapped_items():
-                        input_path = out.get_direct_read_path()
-                        if not input_path.endswith('.ma'):
-                            continue
-
-                        path_done = []
-                        # IMPORT SHOT FOR SHOT IN SEQUENCE
-                        if input_path not in path_done:
-                            input_path = input_path.replace('\\', '/')
-                            path_done.append(input_path)
-
-                        ns = 'CM_{0}'.format(shot.name())
-                        cmds.namespace(set=':')
-
-                        camera_node_list = maya_utils.import_file(
-                            make_smart_path(input_path), namespace=ns, parent=camera_parent, messager=worker.message)
-                        self.file.dependencies.list.add_item_from(make_smart_path(input_path), out.file)
-
-                        alembic_node = None
-                        cam_node = None
-                        for node in camera_node_list:
-                            if cmds.objectType(node, isType='AlembicNode'):
-                                alembic_node = node
-                            elif cmds.objectType(node, isType='camera') and shot_name_l in node.lower():
-                                cam_node = node
-
-                        if alembic_node:
-                            offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
-                            camera_offset = offset_value + shot.montage.first.get()
-                            cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
-
-                        if cam_node:
-                            maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
-
-                        for sound in sounds_list:
-                            try:
-                                sound = sound.replace('\\', '/')
-                                sound_name = sound.split('/')[-1].split('.wav')[0]
-                                maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
-                            except:
-                                continue
+                    self.load_shot_sounds(shot, sequence_in)
+                    self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
             else:
                 self.load_shot_sounds()
 
@@ -688,10 +708,11 @@ class CameraTask(BaseAnimTask):
 
     def __init__(self, parent, name):
         super(CameraTask, self).__init__(parent, name)
-        if not len(self.inputs):
-            self.reset_camera()
+        # if not len(self.inputs):
+        #     self.reset_camera()
 
-    def reset_camera(self, create=False):
+    def reset_camera(self, create=False, wait=False):
+        import time
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
         self.inputs.clear()
 
@@ -702,10 +723,20 @@ class CameraTask(BaseAnimTask):
             self.works.clear()
             work = self.works.add_work_from(input, MayaCamWork)
             self.products.clear()
-            self.products.add_product_from(work, CameraMayaProduct)
+            output = self.products.add_product_from(work, CameraMayaProduct)
 
             if create:
-                work.initialize(do_publish=True, do_validate=True)
+                job = work.initialize(do_publish=True, do_validate=True)
+                if wait:
+                    job.wait()
+                    time.sleep(3.5)
+                    output_job = output.make_product_jobs.running_job.get()
+                    if output_job:
+                        output_job.wait()
+                    else:
+                        output.generate(force=True, do_publish=True, do_validate=True).wait()
+            return output
+        return None
 
     def available_product_types(self):
         return [CameraMayaProduct, CameraBaked]
