@@ -349,6 +349,10 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         return job
 
     def pre_build_work(self):
+        """
+        Called before running building job (subprocess)
+        :return:
+        """
         pass
 
     def initialize(self, **kwargs):
