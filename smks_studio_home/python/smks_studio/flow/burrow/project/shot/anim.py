@@ -259,6 +259,9 @@ class MayaAnimWork(MayaWork):
     def set_shots_info(self, info):
         return self._shot.set_shots_info(info)
 
+    def pre_build_work(self):
+        self.main_source.set(None)
+
     def get_context_node(self):
         return self._maya_context
 
