@@ -64,7 +64,7 @@ class MayaSceneDescription(SceneDescriptionJson):
 
         assetRoot = assetRoot[0]
         for rel in maya_utils.get_relatives(assetRoot):
-            if rel.endswith('WORLD'):
+            if rel.endswith('%s:WORLD' % reference_id):
                 assetRoot = rel
                 break
 

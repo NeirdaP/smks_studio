@@ -5,6 +5,7 @@ import os
 from collections import OrderedDict
 from kabaret import flow
 
+
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 
@@ -75,11 +76,6 @@ class BlenderActor(BlenderProduct):
             utils.set_maya_name_attribute([object])
             if ("%s:ROOT" % self._asset.name()) in object.name:
                 object["Actor_Version"] = version
-
-            object.select_set(True)
-            #bpy.ops.object.transforms_to_deltas(mode='ALL')
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-        utils.unselect_all()
 
         project = self.root().project()
         lib_aov = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
@@ -466,6 +462,7 @@ class MayaGPUActor(MayaActor):
                 if not cmds.objExists(object) or object in to_keep:
                     continue
                 worker.message("Delete %s" % object)
+                worker.message("Delete %s" % object)
                 cmds.delete(object)
             parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
             cmds.parent(node, parent)
@@ -509,7 +506,7 @@ class MayaGPUCacheActor(MayaActor):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
+        from smks_studio.flow.common.dcc_scripts.maya import generate_double_export_abc
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -528,8 +525,11 @@ class MayaGPUCacheActor(MayaActor):
         worker.set_progress(1, 2, 'Baking Scene.')
 
         asset_name = self._asset.name()
-        generate_alembic.generateAlembic(asset_name, get_bksn_name(asset_name),
-                                         self.file.working_path())
+        if ActorizationTask.alembic_from_double_export is True:
+            generate_double_export_abc.generate_double_export_alembic(asset_name, self.file.working_path())
+        else:
+            generate_alembic.generateAlembic(asset_name, get_bksn_name(asset_name),
+                                             self.file.working_path())
 
         bake.export_gpu_cache(self.file.working_path(),
                               objects=utils.list_set_content(bake.get_bksn_name(asset_name)),
@@ -817,6 +817,8 @@ class ActorizationTask(AssetProductTask):
 
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
+    alembic_from_double_export = flow.BoolParam().ui(icon="actor")
+
 
     def __init__(self, parent, name):
         super(ActorizationTask, self).__init__(parent, name)
@@ -871,3 +873,4 @@ class ActorizationTask(AssetProductTask):
         self._thread = threading.Thread(target=self.process_actors, args=[actors, True])
         self._thread.start()
         self.outputs.touch()
+
