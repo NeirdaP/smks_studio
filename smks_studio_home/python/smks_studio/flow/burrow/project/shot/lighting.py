@@ -35,6 +35,7 @@ class BlenderLightingWork(BlenderWork):
         return self._shot.set_shots_info(info)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        import bpy
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
@@ -50,24 +51,23 @@ class BlenderLightingWork(BlenderWork):
         if not is_update and self._shot.shot.get():
             return
 
-        # create "BG", "PR", "CH", "MT", "LT", "CM" collections
-
-
-
-
         if isinstance(input, AssetActorInput):
             lighting_input = input.actor.get_actor()
 
             try:
 
                 if ext == ".blend":
-                    # TODO cas des actors render
+                    # cas des actors render
+                    # TODO identifier le type d'actor maya
+
+                    asset_col = blender_utils.create_collection(lighting_input._asset.ASSET_SHORT_TYPE)
+                    blender_utils.set_active_collection(asset_col.name)
+
                     if lighting_input == "Anim":
                         blender_utils.append_blender_objects(lighting_input.get_direct_read_path(),
                                                              collection_pattern='*:MODEL*')
 
                     elif lighting_input in ("GPU", "Layout"):
-
                         blender_utils.reference_external_scene(lighting_input.get_direct_read_path(),
                                                                library_override=False,
                                                                id=namespace,
@@ -77,16 +77,15 @@ class BlenderLightingWork(BlenderWork):
                         raise ValueError("actor type must be GPU, Layout or Anim")
 
                 elif ext == ".abc":
-                    # TODO cas des alembics à mettre sur les actors
 
                     blender_utils.assign_alembic_to_objects(
-                        bpy.data.collections.get("CH_Franck_Nebula:MODEL.001").objects,
+                        bpy.data.collections.get("*%s:MODEL.*" % lighting_input._asset.name()).objects,
                         lighting_input.get_direct_read_path(),
                         is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
                         read_data={"VERT", "POLY"})
 
                 elif isinstance(lighting_input, SceneDescriptionJson):
-                    # TODO
+
                     lighting_input.read_and_apply(BlenderSceneDescription,
                                                   sd_version=input.version.get(),
                                                   asset_visitor=None)
