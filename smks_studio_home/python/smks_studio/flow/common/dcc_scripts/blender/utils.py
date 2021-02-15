@@ -1,7 +1,7 @@
 import os
 import logging
 import re
-import json
+import fnmatch
 
 try:
     import bpy
@@ -581,20 +581,24 @@ def find_objects(pattern):
     return objList
 
 
-def get_root_from_reference(reference_id):
-    import fnmatch
+def get_root_from_reference(reference_id, get_type="object"):
 
     id = get_id(reference_id)
     basename = "".join([i for i in reference_id if not i.isdigit()])
     asset_name = "*%s:ROOT.%3d" % (basename, id)
     asset_collection = "*%s:MODEL.%3d" % (basename, id)
 
-    for obj in bpy.data.objects:
-        if fnmatch.fnmatch(obj.name, asset_collection) and obj["reference_id"] == reference_id:
-            return obj
+    if get_type == "object":
+        all = bpy.data.objects
+    elif get_type == "collection":
+        all = bpy.data.collections
 
-        elif fnmatch.fnmatch(obj.name, asset_name):
-            return obj
+    for element in all:
+        if fnmatch.fnmatch(element.name, asset_collection) or element["reference_id"] == reference_id:
+            return element
+
+        elif fnmatch.fnmatch(element.name, asset_name):
+            return element
 
 
 
@@ -850,19 +854,3 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match,
             bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
 
     return True
-
-
-def get_root_from_reference(reference_id):
-    import fnmatch
-
-    id = get_id(reference_id)
-    basename = "".join([i for i in reference_id if not i.isdigit()])
-    asset_name = "*%s:ROOT.%3d" % (basename, id)
-    asset_collection = "*%s:MODEL.%3d" % (basename, id)
-
-    for obj in bpy.data.objects:
-        if fnmatch.fnmatch(obj.name, asset_collection) and obj["reference_id"] == reference_id:
-            return obj
-
-        elif fnmatch.fnmatch(obj.name, asset_name):
-            return obj
