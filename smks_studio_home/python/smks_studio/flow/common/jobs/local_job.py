@@ -680,7 +680,7 @@ class RunJobAction(SmksAction):
 
         jobs = self._get_jobs(button)
         if isinstance(jobs, SingleRunningJobs):
-            if jobs.locked():
+            if jobs.locked() and not jobs.ALLOW_MULTIPLE_RUNNING:
                 if self.force.get():
                     self._get_jobs(button).unlock(1)
                 else:
