@@ -379,7 +379,8 @@ class MayaAnimWork(MayaWork):
                 continue
             camera_product = out
 
-        camera_product = shot_camera_task.reset_camera(create=True, wait=True)
+        if not camera_product:
+            camera_product = shot_camera_task.reset_camera(create=True, wait=True)
 
         camera_path = camera_product.get_direct_read_path()
         path_done = []
