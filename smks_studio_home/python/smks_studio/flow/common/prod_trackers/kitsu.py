@@ -80,6 +80,9 @@ class KitsuClient(ProdTrackerClient):
                 pass
         return person
 
+    def find_asset_id(self, name=''):
+        return gazu.asset.get_asset_by_name(self.project, name)["id"]
+
     def get_assets(self):
         assets = []
         for asset in gazu.asset.all_assets_for_project(self.project):
@@ -141,23 +144,18 @@ class KitsuClient(ProdTrackerClient):
 
         all_previews = dict()
         i = 0
-        if len(comments) > 30:
-            for comment in comments[30:]:
-                gazu.task.remove_comment(comment)
-            return []
-        else:
-            for comment in comments:
-                previews = comment['previews']
-                if previews:
-                    i += 1
-                    attachments = comment["attachment_files"]
-                    if attachments and len(attachments) == len(previews):
-                        for preview, attachment in zip(previews, attachments):
-                            preview['file'] = attachment
-                            all_previews[attachment['name']] = preview
-                    if i >= max_comments:
-                        break
-            return all_previews.values()
+        for comment in comments:
+            previews = comment['previews']
+            if previews:
+                i += 1
+                attachments = comment["attachment_files"]
+                if attachments and len(attachments) == len(previews):
+                    for preview, attachment in zip(previews, attachments):
+                        preview['file'] = attachment
+                        all_previews[attachment['name']] = preview
+                if i >= max_comments:
+                    break
+        return all_previews.values()
 
     def download_preview(self, preview):
         import tempfile
