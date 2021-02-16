@@ -259,9 +259,6 @@ class MayaAnimWork(MayaWork):
     def set_shots_info(self, info):
         return self._shot.set_shots_info(info)
 
-    def pre_build_work(self):
-        self.main_source.set(None)
-
     def get_context_node(self):
         return self._maya_context
 
@@ -667,6 +664,9 @@ class ResetCamAction(SmksAction):
 
 class MayaCamWork(MayaAnimWork):
 
+    def pre_build_work(self):
+        pass
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         super(MayaWork, self).build(job, worker)
@@ -749,8 +749,9 @@ class SplitJob(MayaLocalJob):
     _sequence = flow.Parent(5)
     split_only_shots = flow.Param(None).ui(editable=False)
     split_only_blasts = flow.BoolParam().ui(editable=False)
+    skip_blasts = flow.BoolParam().ui(editable=False)
 
-    def split_blast(self, sequence_blast, shot):
+    def split_blast(self, worker, sequence_blast, shot):
         from smks_studio.flow.common.action.video import ConvertVideo
 
         shot_layout = None
@@ -760,11 +761,14 @@ class SplitJob(MayaLocalJob):
                 break
         if not shot_layout:
             shot_layout = shot.add_task("Layout", LayoutTask)
+
         shot_blast = shot_layout.get_product_of_type(MayaBlastProduct, create=True)
+        worker.message("Split blast to %s" % shot_blast.folder.path())
         original_first, original_last = self._layout.get_shot().montage.get_scene_range()
         first, last = shot.montage.get_range()
 
         if os.path.isfile(sequence_blast.movie.get_direct_read_path()):
+            worker.message("Splitting video for %s" % shot_blast.movie.path())
             ConvertVideo.convert(sequence_blast.movie.get_direct_read_path(), shot_blast.movie.path(), "mp4",
                                  range=(first, last))
 
@@ -775,41 +779,45 @@ class SplitJob(MayaLocalJob):
         blast_version = sequence_blast.folder.get_valid_versions()[0]
         blast_folder.create_new_version(blast_version, False)
         dst = blast_folder.get_version_path(blast_version, in_repo=True)
+        worker.message("Send %s to %s" % (sequence_blast.folder.path(), dst))
         sequence_blast.folder.copy_to(dst, first, last)
         blast_folder.do_publish("Split from Layout", also_validate=True)
 
     def run_job(self, worker):
         import maya.cmds as cmds
+        import math
         from smks_studio.utils.file import make_smart_path
+        from smks_studio.utils.python import profiling
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
+        # with profiling("MAYA_SPLIT"):
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(0, 1, 'Split Layout.')
 
+        # INIT
         product = self._layout.default_product()
         layout_scene = product.get_direct_read_path()
         sequence = self._layout.get_shot()
         layout_casting = sequence.casting
         sequence_blast = self._layout.get_product_of_type(MayaBlastProduct)
+        blast_job = None
 
         shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
         shots_names = self.split_only_shots.get()
         if shots_names:
             shots = [shots[name] for name in shots_names]
 
+        # GET SEQ MONTAGE INFO
         nb_steps = len(shots)*2 + 1
         worker.set_progress(1, nb_steps, 'Split Layout.')
         shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
         original_first, original_last = sequence.montage.get_scene_range()
 
         if not self.split_only_blasts.get():
-            layout_casting_namespaces = set()
-            for item in layout_casting.mapped_items():
-                layout_casting_namespaces.add(item.namespace.get())
-            worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
             utils.open_scene(layout_scene)
 
+            # Get all objects relatives to sequence/shot (e.g. sounds and cameras)
             sequence_name = sequence.name().lower()
             sequence_elements = []
             for object in cmds.ls(["*", "*::*"]):
@@ -817,6 +825,7 @@ class SplitJob(MayaLocalJob):
                 if sequence_name in object_l:
                     sequence_elements.append(object)
 
+            # Delete seq manager and Trash objects
             for shot in cmds.sequenceManager(listShots=True):
                 cmds.lockNode(shot, l=False)
                 cmds.delete(shot)
@@ -841,6 +850,10 @@ class SplitJob(MayaLocalJob):
             first, last = shot.montage.get_range()
             first, last = first + original_first, last + original_first
 
+            layout_casting_namespaces = set()
+            for item in layout_casting.mapped_items():
+                layout_casting_namespaces.add(item.namespace.get())
+            worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
             if not self.split_only_blasts.get():
                 anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
 
@@ -851,6 +864,7 @@ class SplitJob(MayaLocalJob):
                 worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
                 work.file.add_to_versioning()
 
+                # Keep only elements of this shot
                 to_delete = []
                 for object in sequence_elements:
                     object_l = object.lower()
@@ -869,11 +883,17 @@ class SplitJob(MayaLocalJob):
 
             if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
-                self.split_blast(sequence_blast, shot)
+                self.split_blast(worker, sequence_blast, shot)
 
-            shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
-            worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
-            shot_blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split").wait(10)
+            if blast_job:
+                sleep_time = 5*math.log(last-first)
+                worker.message("Waiting for previous blast: %s" % sleep_time)
+                blast_job.wait(sleep_time)
+
+            if not self.skip_blasts.get():
+                shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
+                worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
+                blast_job = shot_blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split")
 
         try:
             confo = self._sequence.get_task("Confo_Layout")
@@ -885,6 +905,8 @@ class SplitJob(MayaLocalJob):
 
 
 class SplitJobs(SingleRunningJobs):
+
+    ALLOW_MULTIPLE_RUNNING = True
 
     @classmethod
     def mapped_type(cls):
@@ -903,6 +925,7 @@ class SubmitSplitAction(RunJobAction):
 
     shots = flow.Param([], ShotsChoiceValue).ui(default_height=200)
     only_blasts = flow.BoolParam()
+    skip_blasts = flow.BoolParam()
 
     CANCEL, OK, SPLIT_ALL = 'Cancel', 'Split Magueule', 'SPLIT ALL'
 
@@ -916,6 +939,7 @@ class SubmitSplitAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.split_only_blasts.set(self.only_blasts.get())
+        job.skip_blasts.set(self.skip_blasts.get())
         if button == self.OK:
             job.split_only_shots.set(self.shots.get())
         elif button == self.SPLIT_ALL:
@@ -942,6 +966,7 @@ class SplitMirror(ActionMirror):
     _layout = flow.Parent()
     shots = flow.Param([], ShotsChoiceValueMirror).ui(default_height=200)
     only_blasts = flow.BoolParam()
+    skip_blasts = flow.BoolParam()
 
     def __init__(self, parent, name):
         super(SplitMirror, self).__init__(parent, name)
@@ -953,6 +978,7 @@ class SplitMirror(ActionMirror):
     def run(self, button):
         self._mirrored.shots.set(self.shots.get())
         self._mirrored.only_blasts.set(self.only_blasts.get())
+        self._mirrored.skip_blasts.set(self.skip_blasts.get())
         return super(SplitMirror, self).run(button)
 
 

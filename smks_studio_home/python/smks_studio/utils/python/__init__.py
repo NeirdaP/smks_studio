@@ -1,4 +1,5 @@
 import inspect
+import contextlib
 
 
 def rreload(module, loaded=None):
@@ -119,3 +120,37 @@ def load_source_as_module(source, module_name, import_it=True):
 
     sys.path.remove(path)
     return module
+
+
+@contextlib.contextmanager
+def profiling(profile_file=None):
+    import cProfile
+    import getpass
+    import time
+    import os
+    import io
+    import pstats
+
+    if not profile_file:
+        profile_file = os.path.join("./.profiling", "%s_%s_.log" % (getpass.getuser(), int(time.time())))
+    try:
+        os.makedirs(os.path.dirname(profile_file))
+    except OSError:
+        pass
+
+    pr = cProfile.Profile()
+    pr.enable()
+    yield
+    pr.disable()
+
+    s = io.StringIO()
+    try:
+        from pstats import SortKey
+    except ImportError:
+        pass
+    else:
+        sortby = SortKey.CUMULATIVE
+        ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
+        ps.print_stats()
+        with open(profile_file, 'w') as fd:
+            fd.write(s.getvalue())

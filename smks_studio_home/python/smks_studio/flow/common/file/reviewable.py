@@ -200,7 +200,9 @@ class ReviewableFolder(Folder):
 
         read_path = self.get_direct_read_path()
 
-        for root, files, folder in os.walk(read_path):
+        print("Copying %s to %s" % (read_path, dst_folder))
+
+        for root, folder, files in os.walk(read_path):
             for file in files:
                 if is_audio(file) or file.endswith('.meta'):
                     file = os.path.join(root, file)

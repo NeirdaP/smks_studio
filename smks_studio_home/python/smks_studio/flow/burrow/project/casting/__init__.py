@@ -97,18 +97,38 @@ class ImportSubCastingAction(SmksAction):
         self._casting_item.import_sub_casting(button is self.OK_MISSING)
 
 
+class ToggleCastingItemAction(SmksAction):
+
+    _casted = flow.Parent()
+
+    def _fill_ui(self, ui):
+        if self._casted.enabled.get():
+            ui["label"] = "Disable %s" % self._casted.name()
+            ui["icon"] = "uncheck"
+        else:
+            ui["label"] = "Enable %s" % self._casted.name()
+            ui["icon"] = "check"
+
+    def run(self, button):
+        self._casted.enabled.set(not self._casted.enabled.get())
+
+
 class CastingItem(SmksObject):
     ICON = 'asset'
 
     _casting = flow.Parent()
 
     casted = flow.Connection(flow.Object).ui(editable=False)
-    enabled = flow.BoolParam(True).ui(hidden=True)
+    enabled = flow.BoolParam(True)
 
     cast_id = flow.Param(1).ui(editable=False, hidden=True)
     reference_id = flow.Param('').ui(editable=False)
     comment = flow.Param('').ui(hidden=True)
 
+    origin = flow.Param('')
+    parent = flow.Connection(flow.Object)
+
+    toggle_this_asset = flow.Child(ToggleCastingItemAction).ui(hidden=True)
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
     remove_this_asset = flow.Child(RemoveCastingItemAction).ui(hidden=True)
 
@@ -142,7 +162,11 @@ class CastingItem(SmksObject):
         return self.namespace.get() + suffix
 
     def import_sub_casting(self, only_missing=True):
+        from ..asset import SetTask
         casted = self.casted.get()
+
+        enabled = isinstance(casted, SetTask)
+
         sub_casting = casted.casting.mapped_items()
 
         if only_missing:
@@ -152,12 +176,19 @@ class CastingItem(SmksObject):
 
         to_cast = []
         for sub_item in sub_casting:
-            if not sub_item.casted.get() or sub_item.name() in existing:
+            if not sub_item.casted.get():
+                continue
+            if sub_item.name() in existing:
+                existing_item = self._casting.get_mapped(sub_item.name())
+                existing_item.enabled.set(enabled)
+                if not existing_item.origin.get():
+                    existing_item.origin.set("%s Casting" % self.name())
+                    existing_item.parent.set(self)
                 continue
             to_cast.append((sub_item.casted.get(), sub_item.cast_id.get()))
 
         if to_cast:
-            self._casting.add_assets(to_cast)
+            self._casting.add_assets(to_cast, origin="%s Casting" % self.name(), parent=self, enabled=enabled)
         self._casting.touch()
 
 
@@ -212,7 +243,7 @@ class AddAssetToCasting(flow.ConnectAction):
                 elif isinstance(o, Asset):
                     asset = o
                 if asset:
-                    self._casting.add_asset(asset, cast_id=cast_id)
+                    self._casting.add_asset(asset, cast_id=cast_id, origin="User DnD")
         self._casting.touch()
 
 
@@ -254,7 +285,7 @@ class AddMissingAssetToCasting(flow.ConnectAction):
                 elif isinstance(o, Asset):
                     asset = o
                 if asset and not asset.name() in existing_assets:
-                    self._casting.add_asset(asset, cast_id=cast_id)
+                    self._casting.add_asset(asset, cast_id=cast_id, origin="User DnD")
         self._casting.touch()
 
 
@@ -403,11 +434,13 @@ class Casting(SmksMap):
         self.touch()
 
     def columns(self):
-        return ["Namespace"]
+        return ["Namespace", "Origin", "Parent"]
 
     def _fill_row_cells(self, row, item):
         row.update(dict(
             Namespace=item.namespace.get(),
+            Origin=item.origin.get(),
+            Parent=item.parent.get().name() if item.parent.get() else ''
         ))
 
     def _fill_row_style(self, style, item, row):
@@ -443,7 +476,7 @@ class Casting(SmksMap):
                 return self.get_mapped(name)
         return None
 
-    def add(self, asset, cast_id=None):
+    def add(self, asset, cast_id=None, origin='', parent=None, enabled=True):
         if isinstance(asset, flow.Object):
             asset_name = asset.name()
         else:
@@ -457,43 +490,47 @@ class Casting(SmksMap):
         casting_item.cast_id.set(cast_id)
         casting_item.namespace.set(namespace)
         casting_item.asset.set(asset)
+        casting_item.origin.set(origin)
+        casting_item.parent.set(parent)
+        casting_item.enabled.set(enabled)
+
         return casting_item
 
-    def multi_add(self, asset_name, count):
+    def multi_add(self, asset_name, count, origin='', parent=None):
         cast_id = self.get_next_id(asset_name)
         casting_items = []
         for i in range(count):
-            casting_items.append(self.add(asset_name, cast_id + i))
+            casting_items.append(self.add(asset_name, cast_id + i, origin=origin, parent=parent))
         self.notify_modification()
         return casting_items
 
     def accepts_asset(self, asset):
         return True
 
-    def add_asset(self, asset, cast_id=None, notify=True):
+    def add_asset(self, asset, cast_id=None, origin='', parent=None, notify=True):
         if not self.accepts_asset(asset):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
-        casting_item = self.add(asset.name(), cast_id)
+        casting_item = self.add(asset.name(), cast_id, origin=origin, parent=parent)
         casting_item.asset.set(asset)
         if notify:
             self.notify_modification()
         return casting_item
 
-    def add_assets(self, assets):
+    def add_assets(self, assets, origin='', parent=None, enabled=True):
         """
         :param assets: list of tuples (asset, cast_id)
         """
         for asset, cast_id in assets:
             if not self.accepts_asset(asset):
                 raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
-            casting_item = self.add(asset.name(), cast_id)
+            casting_item = self.add(asset.name(), cast_id, origin=origin, parent=parent, enabled=enabled)
             casting_item.asset.set(asset)
         self.notify_modification()
 
-    def add_assets_duplicates(self, asset, count):
+    def add_assets_duplicates(self, asset, count, origin='', parent=None):
         if not self.accepts_asset(asset):
             raise ValueError('Asset %r not from project bank nor from this film bank.' % (asset.name(),))
-        casting_items = self.multi_add(asset.name(), count)
+        casting_items = self.multi_add(asset.name(), count, origin=origin, parent=parent)
         for item in casting_items:
             item.asset.set(asset)
         self.notify_modification()
@@ -509,9 +546,11 @@ class Casting(SmksMap):
 
     def add_casting(self, casting):
         errors = []
+        casting_parent = casting._mng.parent
         for casted in casting.mapped_items():
             try:
-                self.add_asset(casted.asset.get(), casted.cast_id.get(), notify=False)
+                self.add_asset(casted.asset.get(), casted.cast_id.get(), origin="%s Casting" % casting_parent.name(),
+                               parent=casting_parent, notify=False)
             except Exception as e:
                 errors.append("%s: %s" % (casted.cast_id.get(), e))
         if errors:

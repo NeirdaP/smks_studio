@@ -417,18 +417,23 @@ class LocalJob(SmksObject):
 
     def wait(self, timeout=-1, raise_error=False):
         import time
-        time.sleep(1)
-        if self._process:
-            if self._process.poll() is None:
-                self._process.wait()
-        else:
-            timeout = 10
+        time.sleep(0.2)
         elapsed = 0
+        if self._process:
+            while self._process.poll() is None:
+                time.sleep(1)
+                elapsed = elapsed + 1
+                print("Wait: %s" % elapsed)
+                if elapsed > timeout > 0:
+                    break
+
         while self.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
                                         OrganLocalJob.CANCELLED_STATUS):
             time.sleep(1)
             elapsed = elapsed + 1
+            print("Wait: %s" % elapsed)
             if elapsed > timeout > 0:
+                print("Delay elapsed, stop waiting...")
                 return
         if raise_error and self.status.get() in (OrganLocalJob.ERROR_STATUS, OrganLocalJob.CANCELLED_STATUS):
             raise RuntimeError("Job ends with error: %s" % self.message.get())
@@ -675,7 +680,7 @@ class RunJobAction(SmksAction):
 
         jobs = self._get_jobs(button)
         if isinstance(jobs, SingleRunningJobs):
-            if jobs.locked():
+            if jobs.locked() and not jobs.ALLOW_MULTIPLE_RUNNING:
                 if self.force.get():
                     self._get_jobs(button).unlock(1)
                 else:
@@ -734,11 +739,14 @@ class SingleRunningJobs(Jobs):
     Jobs which forbids many jobs to run at the same time
     """
 
+    ALLOW_MULTIPLE_RUNNING = False
+
     running_job = flow.relations.Connection(LocalJob).ui(editable=False)
     stop_current_job = flow.Child(StopCurrentJobAction)
 
     def create_job(self, show_console=False, force=False):
-        if not force and self.running_job.get() and self.running_job.get().is_running():
+        if not self.ALLOW_MULTIPLE_RUNNING and not force and self.running_job.get()\
+                and self.running_job.get().is_running():
             raise RuntimeError("Cannot run a new Job when another is currently running")
         job = super(SingleRunningJobs, self).create_job(show_console, force)
         return job
@@ -781,7 +789,8 @@ class SingleRunningJobs(Jobs):
 
     def lock(self, job):
         if job != self.running_job.get():
-            self.unlock(5)
+            if not self.ALLOW_MULTIPLE_RUNNING:
+                self.unlock(5)
             self.running_job.set(job)
 
     def locked(self):

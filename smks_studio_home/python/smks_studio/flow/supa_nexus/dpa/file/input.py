@@ -70,6 +70,7 @@ class BaseInput(flow.Object):
     _inputs = flow.Parent()
     _task = flow.Parent(2)
 
+    enabled = flow.BoolParam(True)
     priority = flow.Param(0)
     namespace = flow.Param('')
     set_priority = flow.Child(SetPriorityAction)
