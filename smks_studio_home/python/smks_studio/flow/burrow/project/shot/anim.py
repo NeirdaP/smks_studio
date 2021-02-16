@@ -259,9 +259,6 @@ class MayaAnimWork(MayaWork):
     def set_shots_info(self, info):
         return self._shot.set_shots_info(info)
 
-    def pre_build_work(self):
-        self.main_source.set(None)
-
     def get_context_node(self):
         return self._maya_context
 
@@ -382,8 +379,7 @@ class MayaAnimWork(MayaWork):
                 continue
             camera_product = out
 
-        if not camera_product:
-            camera_product = shot_camera_task.reset_camera(create=True, wait=True)
+        camera_product = shot_camera_task.reset_camera(create=True, wait=True)
 
         camera_path = camera_product.get_direct_read_path()
         path_done = []
@@ -666,6 +662,9 @@ class ResetCamAction(SmksAction):
 
 
 class MayaCamWork(MayaAnimWork):
+
+    def pre_build_work(self):
+        pass
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
