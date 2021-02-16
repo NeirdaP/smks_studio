@@ -951,6 +951,7 @@ class SplitMirror(ActionMirror):
     _layout = flow.Parent()
     shots = flow.Param([], ShotsChoiceValueMirror).ui(default_height=200)
     only_blasts = flow.BoolParam()
+    skip_blasts = flow.BoolParam()
 
     def __init__(self, parent, name):
         super(SplitMirror, self).__init__(parent, name)
@@ -962,6 +963,7 @@ class SplitMirror(ActionMirror):
     def run(self, button):
         self._mirrored.shots.set(self.shots.get())
         self._mirrored.only_blasts.set(self.only_blasts.get())
+        self._mirrored.skip_blasts.set(self.skip_blasts.get())
         return super(SplitMirror, self).run(button)
 
 
