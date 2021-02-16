@@ -619,7 +619,32 @@ class BaseAnimTask(ShotProductTask):
 
 
 class AnimTask(BaseAnimTask):
-    pass
+    TYPENAME = 'Animation'
+
+    with flow.group("Pipe Stuff"):
+        split_group = flow.Child(ExportToLighting)
+
+    def available_product_types(self):
+        return [MayaAnimProduct, MayaAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
+
+    def get_default_product_type(self):
+        return MayaAnimProduct
+
+    def on_validate(self, product):
+        super(AnimTask, self).on_validate(product)
+
+
+        self.get_product_of_type(MayaSceneDescription, create=True)
+        self.get_product_of_type(AttributesJsonProduct, create=True)
+        self.get_product_of_type(MayaAnimBaked, create=True)
+
+        if isinstance(product, MayaAnimProduct):
+            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
+            input = lighting_task.inputs.add_input_from_product(product)
+            work = lighting_task.get_default_work(create=True)
+            work.main_source.set(input)
+            if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
+                work.initialize(do_publish=True, do_validate=False)
 
 
 class CameraBaked(MayaAnimBaked):
