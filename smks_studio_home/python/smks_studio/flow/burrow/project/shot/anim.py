@@ -260,14 +260,7 @@ class MayaAnimWork(MayaWork):
         return self._shot.set_shots_info(info)
 
     def pre_build_work(self):
-        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        for input in self._task.inputs.mapped_items():
-            if isinstance(input, ProductRefInput):
-                self.main_source.set(input)
-                break
-
-    def pre_configure_scene(self, worker, is_update):
-        pass
+        self.main_source.set(None)
 
     def get_context_node(self):
         return self._maya_context
@@ -726,7 +719,7 @@ class CameraTask(BaseAnimTask):
             output = self.products.add_product_from(work, CameraMayaProduct)
 
             if create:
-                job = work.initialize(do_publish=True, do_validate=True)
+                job = work.initialize(force=True, do_publish=True, do_validate=True)
                 if wait:
                     job.wait()
                     time.sleep(3.5)
@@ -755,6 +748,35 @@ class SplitJob(MayaLocalJob):
     _layout = flow.Parent(3)
     _sequence = flow.Parent(5)
     split_only_shots = flow.Param(None).ui(editable=False)
+    split_only_blasts = flow.BoolParam().ui(editable=False)
+
+    def split_blast(self, sequence_blast, shot):
+        from smks_studio.flow.common.action.video import ConvertVideo
+
+        shot_layout = None
+        for task in shot.tasks.mapped_items():
+            if task.name().lower() == "layout":
+                shot_layout = task
+                break
+        if not shot_layout:
+            shot_layout = shot.add_task("Layout", LayoutTask)
+        shot_blast = shot_layout.get_product_of_type(MayaBlastProduct, create=True)
+        original_first, original_last = self._layout.get_shot().montage.get_scene_range()
+        first, last = shot.montage.get_range()
+
+        if os.path.isfile(sequence_blast.movie.get_direct_read_path()):
+            ConvertVideo.convert(sequence_blast.movie.get_direct_read_path(), shot_blast.movie.path(), "mp4",
+                                 range=(first, last))
+
+        first, last = first + original_first, last + original_first
+        blast_folder = shot_blast.folder
+
+        blast_folder.add_to_versioning()
+        blast_version = sequence_blast.folder.get_valid_versions()[0]
+        blast_folder.create_new_version(blast_version, False)
+        dst = blast_folder.get_version_path(blast_version, in_repo=True)
+        sequence_blast.folder.copy_to(dst, first, last)
+        blast_folder.do_publish("Split from Layout", also_validate=True)
 
     def run_job(self, worker):
         import maya.cmds as cmds
@@ -769,6 +791,7 @@ class SplitJob(MayaLocalJob):
         layout_scene = product.get_direct_read_path()
         sequence = self._layout.get_shot()
         layout_casting = sequence.casting
+        sequence_blast = self._layout.get_product_of_type(MayaBlastProduct)
 
         shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
         shots_names = self.split_only_shots.get()
@@ -777,38 +800,34 @@ class SplitJob(MayaLocalJob):
 
         nb_steps = len(shots)*2 + 1
         worker.set_progress(1, nb_steps, 'Split Layout.')
-
         shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
-
-        layout_casting_namespaces = set()
-        for item in layout_casting.mapped_items():
-            layout_casting_namespaces.add(item.namespace.get())
-        worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
-        utils.open_scene(layout_scene)
         original_first, original_last = sequence.montage.get_scene_range()
 
-        sequence_name = sequence.name().lower()
-        sequence_elements = []
-        for object in cmds.ls(["*", "*::*"]):
-            object_l = object.lower()
-            if sequence_name in object_l:
-                sequence_elements.append(object)
+        if not self.split_only_blasts.get():
+            layout_casting_namespaces = set()
+            for item in layout_casting.mapped_items():
+                layout_casting_namespaces.add(item.namespace.get())
+            worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
+            utils.open_scene(layout_scene)
 
-        for shot in cmds.sequenceManager(listShots=True):
-            cmds.lockNode(shot, l=False)
-            cmds.delete(shot)
+            sequence_name = sequence.name().lower()
+            sequence_elements = []
+            for object in cmds.ls(["*", "*::*"]):
+                object_l = object.lower()
+                if sequence_name in object_l:
+                    sequence_elements.append(object)
 
-        for object in cmds.ls("TRASH"):
-            cmds.lockNode(object, l=False)
-            cmds.delete(object)
+            for shot in cmds.sequenceManager(listShots=True):
+                cmds.lockNode(shot, l=False)
+                cmds.delete(shot)
 
-        utils.repath_all_with_smart_paths()
+            for object in cmds.ls("TRASH"):
+                cmds.lockNode(object, l=False)
+                cmds.delete(object)
+
+            utils.repath_all_with_smart_paths()
 
         for i, shot in enumerate(shots):
-            first, last = shot.montage.get_range()
-            first, last = first + original_first, last + original_first
-            anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
-
             confo_task = None
             for task in shot.tasks.mapped_items():
                 if task.name().lower() == "confo_layout":
@@ -819,32 +838,42 @@ class SplitJob(MayaLocalJob):
 
             work = confo_task.default_work()
             confo_task.inputs.add_input_from_product(product)
+            first, last = shot.montage.get_range()
+            first, last = first + original_first, last + original_first
 
-            references = dict()
-            for namespace in layout_casting_namespaces:
-                references[namespace] = namespace in anim_casting if anim_casting else True
+            if not self.split_only_blasts.get():
+                anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
 
-            worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
-            work.file.add_to_versioning()
+                references = dict()
+                for namespace in layout_casting_namespaces:
+                    references[namespace] = namespace in anim_casting if anim_casting else True
 
-            to_delete = []
-            for object in sequence_elements:
-                object_l = object.lower()
-                print(object_l)
-                if shot.name().lower() not in object_l:
-                    print("DELETE")
-                    to_delete.append(object)
+                worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
+                work.file.add_to_versioning()
 
-            shot.load_shot_sounds_in_maya()
-            rigging_anim.split_layout(
-                layout_scene, work.file.path(), shots_start_frame, first, last,
-                references, original_first, original_last, to_delete=to_delete, messager=worker.message
-            )
-            worker.message("Publish %s" % work.file.path())
-            work.file.do_publish('Split %s' % layout_scene, True)
-            blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
-            worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % blast.folder.path())
-            blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split").wait(10)
+                to_delete = []
+                for object in sequence_elements:
+                    object_l = object.lower()
+                    print(object_l)
+                    if shot.name().lower() not in object_l:
+                        print("DELETE")
+                        to_delete.append(object)
+
+                shot.load_shot_sounds_in_maya()
+                rigging_anim.split_layout(
+                    layout_scene, work.file.path(), shots_start_frame, first, last,
+                    references, original_first, original_last, to_delete=to_delete, messager=worker.message
+                )
+                worker.message("Publish %s" % work.file.path())
+                work.file.do_publish('Split %s' % layout_scene, True)
+
+            if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
+                worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
+                self.split_blast(sequence_blast, shot)
+
+            shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
+            worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
+            shot_blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split").wait(10)
 
         try:
             confo = self._sequence.get_task("Confo_Layout")
@@ -873,6 +902,7 @@ class SubmitSplitAction(RunJobAction):
     _layout = flow.Parent(2)
 
     shots = flow.Param([], ShotsChoiceValue).ui(default_height=200)
+    only_blasts = flow.BoolParam()
 
     CANCEL, OK, SPLIT_ALL = 'Cancel', 'Split Magueule', 'SPLIT ALL'
 
@@ -885,6 +915,7 @@ class SubmitSplitAction(RunJobAction):
         return [self.CANCEL, self.OK, self.SPLIT_ALL]
 
     def _configure_job(self, job, button):
+        job.split_only_blasts.set(self.only_blasts.get())
         if button == self.OK:
             job.split_only_shots.set(self.shots.get())
         elif button == self.SPLIT_ALL:
@@ -910,6 +941,7 @@ class SplitMirror(ActionMirror):
 
     _layout = flow.Parent()
     shots = flow.Param([], ShotsChoiceValueMirror).ui(default_height=200)
+    only_blasts = flow.BoolParam()
 
     def __init__(self, parent, name):
         super(SplitMirror, self).__init__(parent, name)
@@ -920,6 +952,7 @@ class SplitMirror(ActionMirror):
 
     def run(self, button):
         self._mirrored.shots.set(self.shots.get())
+        self._mirrored.only_blasts.set(self.only_blasts.get())
         return super(SplitMirror, self).run(button)
 
 
@@ -952,5 +985,6 @@ class LayoutTask(BaseAnimTask):
             input = anim_task.inputs.add_input_from_product(product)
             work = anim_task.get_default_work(create=True)
             work.main_source.set(input)
-            if not os.path.isfile(work.file_path()):
+            if not os.path.isfile(work.file_path())\
+                    or anim_task.status.get() in ("TODO", "WTS"):
                 work.initialize(do_publish=True, do_validate=False)
