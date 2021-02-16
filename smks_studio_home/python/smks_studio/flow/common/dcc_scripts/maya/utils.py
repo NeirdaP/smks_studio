@@ -5,6 +5,7 @@ import os
 import datetime
 import logging
 import contextlib
+from six import text_type as unicode
 
 
 try:
@@ -1651,6 +1652,10 @@ def fix_broken_shader(messager=None):
 
 
 def repath_all_with_smart_paths():
+    """
+    Repath all maya path with env variables
+    :return:
+    """
     from smks_studio.utils.file import make_smart_path
 
     for node in cmds.ls(type="AlembicNode"):
@@ -1672,3 +1677,46 @@ def repath_all_with_smart_paths():
             continue
         if os.path.exists(path):
             change_reference(reference, path)
+
+
+def bake_hair(namespace, first, last, export_path, name, messager):
+    messager('Exporting Hair Cache to %r' % (export_path,))
+
+    samples = 3
+    exported = []
+
+    try:
+        nodes = cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
+    except RuntimeError:
+        return exported
+    yeti_nodes = cmds.ls(nodes, type='pgYetiMaya')
+    for yeti_node in yeti_nodes:
+        messager('  Baking Yeti Node %r' % yeti_node)
+        try:
+            yeti_node_tr = yeti_node.split('Shape')[0]  # Ugly shit !!!!
+            if cmds.getAttr(yeti_node_tr + '.visibility') is not True:
+                continue
+            short_name = name + '_' + yeti_node.split(':', 1)[-1]
+            ppath = os.path.join(export_path, short_name)
+            if not os.path.exists(ppath):
+                os.makedirs(ppath)
+            cache_name = os.path.join(ppath, short_name + '.%04d.fur')
+            cache_name = cache_name.replace('\\', '/')
+            cmds.setAttr(yeti_node + '.fileMode', 0)
+            messager('  Baking to cache: %r' % cache_name)
+            cmd = 'pgYetiCommand -writeCache "%s" -range %i %i -samples %i -sampleTimes "-1 0 1" %s ' % (
+                cache_name, first, last, samples, yeti_node
+            )
+            messager('    (%s)' % (cmd,))
+            mel.eval(cmd)
+        except Exception as err:
+            import traceback
+            traceback.print_exc()
+            error_msg = str(err)
+            messager('  !!! WARNING !!! Error baking yeti node %s: %s' % (yeti_node, error_msg))
+        else:
+            exported.append((cache_name, short_name))
+
+    messager('Hair Cache export done.')
+    return exported
+
