@@ -146,6 +146,8 @@ class MayaBlastProduct(MayaProduct):
         import time
         import shutil
         import glob
+        import math
+
         import maya.cmds as cmds
 
         from smks_studio.utils.file import make_smart_path, get_frame_id
@@ -202,9 +204,12 @@ class MayaBlastProduct(MayaProduct):
 
         cmds.setAttr("defaultRenderGlobals.currentRenderer", "mayaHardware2", type="string")
         cmds.setAttr("hardwareRenderingGlobals.lightingMode", 0)
+        cmds.setAttr("hardwareRenderingGlobals.textureMaxResMode", 1)
+        cmds.setAttr("hardwareRenderingGlobals.textureMaxResolution", 512)
+        cmds.setAttr("hardwareRenderingGlobals.enableTextureMaxRes", 1)
 
         worker.message("Auto Lights")
-        cmds.ambientLight(intensity=0.5)
+        cmds.ambientLight(intensity=0.8)
         cmds.directionalLight(intensity=1.0, rotation=[-75, 0, 0])
         # cmds.directionalLight(intensity=0.3, rotation=[45, 0, 45])
         cmds.directionalLight(intensity=0.1, rotation=[0, 0, -45])
@@ -217,7 +222,9 @@ class MayaBlastProduct(MayaProduct):
         light = cmds.createNode("volumeLight", p=light)
         cmds.setAttr("%s.intensity" % light, 0.1)
 
-        time.sleep(len(self._task.inputs))
+        worker.message("Sleeping to ensure asset loading")
+        sleep_time = 10*math.log(len(self._task.inputs))
+        time.sleep(sleep_time)
 
         camera = ''
         cameras = cmds.ls(self._shot.get_cameras(), cameras=True)
