@@ -429,6 +429,7 @@ class LocalJob(SmksObject):
             time.sleep(1)
             elapsed = elapsed + 1
             if elapsed > timeout > 0:
+                print("Delay elapsed, stop waiting...")
                 return
         if raise_error and self.status.get() in (OrganLocalJob.ERROR_STATUS, OrganLocalJob.CANCELLED_STATUS):
             raise RuntimeError("Job ends with error: %s" % self.message.get())
