@@ -158,7 +158,7 @@ class Shot(TasksGroupTask):
 
     explore = flow.Child(ExploreEditAction)
     montage = flow.Child(Montage)
-    casting = flow.Child(Casting)
+    casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     extra_resources = flow.Child(ExtraResources)
     shots = flow.Child(SequenceShots).ui(expanded=True)
