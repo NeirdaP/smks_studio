@@ -142,7 +142,7 @@ class Asset(TasksGroupTask):
     status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
 
-    casting = flow.Child(Casting)
+    casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
     def __init__(self, parent, name):
@@ -174,6 +174,26 @@ class Asset(TasksGroupTask):
 
     def files_prefix(self):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
+
+    def update_from_prod_tracker(self):
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+        task_id = self._prod_tracker_id.get()
+        prod_tracker = self.root().project().production_tracker_client()
+        try:
+            prod_tracker.get_asset_tasks(task_id)
+        except InvalidIDError:
+            task_id = 0
+
+        if not task_id:
+            try:
+                task_id = prod_tracker.find_asset_id(self.name())
+            except Exception:
+                pass
+            else:
+                self._prod_tracker_id.set(task_id)
+        super(Asset, self).update_from_prod_tracker()
+
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
@@ -573,3 +593,27 @@ class Assets(Tasks):
 
         asset_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
         ui['expanded'] = any(dpt in current_user['departments'] for dpt in asset_departments)
+
+    def object_from_path(self, path):
+        from kabaret import flow
+
+        self_path = os.path.realpath(self.path())
+
+        if self_path in path:
+            if self_path == path:
+                return self
+            else:
+                asset_name = path[len(self_path):]
+                if asset_name.startswith(os.sep):
+                    asset_name = asset_name[1:]
+                asset_name = asset_name.split(os.sep, 2)[1]
+
+                try:
+                    child = self.get_mapped(asset_name)
+                    result = child.object_from_path(path)
+                except (AttributeError, TypeError, flow.MappedNameError):
+                    pass
+                else:
+                    if result:
+                        return result
+        return None
