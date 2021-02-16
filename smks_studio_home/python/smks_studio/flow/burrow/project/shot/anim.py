@@ -751,7 +751,7 @@ class SplitJob(MayaLocalJob):
     split_only_blasts = flow.BoolParam().ui(editable=False)
     skip_blasts = flow.BoolParam().ui(editable=False)
 
-    def split_blast(self, sequence_blast, shot):
+    def split_blast(self, worker, sequence_blast, shot):
         from smks_studio.flow.common.action.video import ConvertVideo
 
         shot_layout = None
@@ -761,11 +761,14 @@ class SplitJob(MayaLocalJob):
                 break
         if not shot_layout:
             shot_layout = shot.add_task("Layout", LayoutTask)
+
         shot_blast = shot_layout.get_product_of_type(MayaBlastProduct, create=True)
+        worker.message("Split blast to %s" % shot_blast.folder.path())
         original_first, original_last = self._layout.get_shot().montage.get_scene_range()
         first, last = shot.montage.get_range()
 
         if os.path.isfile(sequence_blast.movie.get_direct_read_path()):
+            worker.message("Splitting video for %s" % shot_blast.movie.path())
             ConvertVideo.convert(sequence_blast.movie.get_direct_read_path(), shot_blast.movie.path(), "mp4",
                                  range=(first, last))
 
@@ -776,15 +779,19 @@ class SplitJob(MayaLocalJob):
         blast_version = sequence_blast.folder.get_valid_versions()[0]
         blast_folder.create_new_version(blast_version, False)
         dst = blast_folder.get_version_path(blast_version, in_repo=True)
+        worker.message("Send %s to %s" % (sequence_blast.folder.path(), dst))
         sequence_blast.folder.copy_to(dst, first, last)
         blast_folder.do_publish("Split from Layout", also_validate=True)
 
     def run_job(self, worker):
         import maya.cmds as cmds
+        import math
         from smks_studio.utils.file import make_smart_path
+        from smks_studio.utils.python import profiling
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
+        # with profiling("MAYA_SPLIT"):
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(0, 1, 'Split Layout.')
 
@@ -794,6 +801,7 @@ class SplitJob(MayaLocalJob):
         sequence = self._layout.get_shot()
         layout_casting = sequence.casting
         sequence_blast = self._layout.get_product_of_type(MayaBlastProduct)
+        blast_job = None
 
         shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
         shots_names = self.split_only_shots.get()
@@ -875,12 +883,17 @@ class SplitJob(MayaLocalJob):
 
             if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
-                self.split_blast(sequence_blast, shot)
+                self.split_blast(worker, sequence_blast, shot)
+
+            if blast_job:
+                sleep_time = 5*math.log(last-first)
+                worker.message("Waiting for previous blast: %s" % sleep_time)
+                blast_job.wait(sleep_time)
 
             if not self.skip_blasts.get():
                 shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
-                shot_blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split").wait(10)
+                blast_job = shot_blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split")
 
         try:
             confo = self._sequence.get_task("Confo_Layout")
@@ -892,6 +905,8 @@ class SplitJob(MayaLocalJob):
 
 
 class SplitJobs(SingleRunningJobs):
+
+    ALLOW_MULTIPLE_RUNNING = True
 
     @classmethod
     def mapped_type(cls):
