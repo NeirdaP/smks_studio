@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 from kabaret import flow
+from smks_kabaret.flow import SmksConnection
 from smks_studio.flow.supa_nexus.dpa.file.input import BaseInput
 
 
@@ -81,7 +82,7 @@ class AssetActorInput(BaseInput):
 
     ICON = "asset"
 
-    asset = flow.Connection(flow.Object)
+    asset = SmksConnection(flow.Object)
     cast_id = flow.Param(1)
     actor = flow.Param("", ActorProductChoice)
     version = flow.Param("VALID")

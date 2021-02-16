@@ -757,6 +757,15 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 class MakeDelivery(CopyAssetsAction):
     _shots = flow.Parent()
 
+    # with flow.group("Delivery options"):
+    #     shots = flow.BoolParam().ui()
+    #     assets = flow.BoolParam().ui()
+
+    with flow.group("Post process"):
+        force_surfacing = flow.BoolParam().ui()
+        force_relative_paths = flow.BoolParam().ui()
+        clean_dispensable_files = flow.BoolParam().ui()
+
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
@@ -772,14 +781,6 @@ class MakeDelivery(CopyAssetsAction):
                 if not asset:
                     continue
                 asset_dependencies.add(asset)
-                # camera_task = asset.get_task_of_type(CameraTask)
-                # if camera_task:
-                #     for input in camera_task.inputs.mapped_items():
-                #         if not input.endwith('.mp4'):
-                #             continue
-                #         to_copy.add(input.get_direct_read_path())
-                #     for output in camera_task.outputs.mapped_items():
-                #         to_copy.add(output.get_direct_read_path())
 
                 lookdev_task = asset.get_task_of_type(LookdevTask)
                 if lookdev_task:
@@ -955,17 +956,35 @@ class MakeDelivery(CopyAssetsAction):
                 package_html.write("<tr><td>%s</td></tr>" % dst)
         package_html.write("</table>")
 
-        package_csv.close()
-        package_html.close()
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process")
 
-        self._post_process()
-        os.makedirs("{0}/PACKAGING_DONE".format(dst_folder))
+
+        if self.force_surfacing.get() is True:
+            self._force_surfacing()
+        else:
+            logging.getLogger("kabaret.smks_studio").info("No force surfacing post process, continue.")
+
+        if self.force_relative_paths.get() is True:
+            self._force_relative_paths()
+        else:
+            logging.getLogger("kabaret.smks_studio").info("No force relatives paths post process, continue.")
+
+        if self.clean_dispensable_files.get() is True:
+            self._clean_dispensable_files()
+        else:
+            logging.getLogger("kabaret.smks_studio").info("No clean dispensable files post process, continue.")
+
+        package_csv.close()
+        package_html.close()
+
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
+        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress : DONE")
 
     def _force_surfacing(self):
         import os
         import shutil
+        import logging
+
         dst_folder = self.destination_folder.get()
         dst_asset_folder = '{0}/ASSETS'.format(dst_folder)
         local_root = r'Q:\RRSpecial'
@@ -982,7 +1001,10 @@ class MakeDelivery(CopyAssetsAction):
             except:
                 continue
 
-    def _post_process(self, force_surfacing=True):
+        logging.getLogger("kabaret.smks_studio").info("Force surfacing : DONE")
+
+
+    def _clean_dispensable_files(self):
         """
         Replace every Q:/RRSpecial with $PROJECT_PATH in every .ma
         !!! TEMP METHOD. To be deleted (when paths are modified in scene generation) !!!
@@ -1020,7 +1042,7 @@ class MakeDelivery(CopyAssetsAction):
                         os.remove(f)
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT : DONE")
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA")
-            if 'Camera' in str(root):
+            if '\\Camera\\' in str(root):
                 # if 'inputs' in str(root):
                 #     if root:
                 #         shutil.rmtree(root, ignore_errors=True)
@@ -1035,10 +1057,9 @@ class MakeDelivery(CopyAssetsAction):
                         # os.rmdir(root)
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA : DONE")
 
-        logging.getLogger("kabaret.smks_studio").info("Force surfacing : {0}".format(str(force_surfacing)))
-        if force_surfacing:
-            self._force_surfacing()
 
+    def _force_relative_paths(self):
+        dst_folder = self.destination_folder.get()
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES")
         for root, dirs, files in os.walk(dst_folder):
             for f in files:
