@@ -287,9 +287,10 @@ class UpdateInputsAction(flow.Action):
 
 class SynchronizeCasting(flow.Action):
     _work = flow.Parent(2)
+    do_update = flow.BoolParam(False)
 
     def needs_dialog(self):
-        return False
+        return True
 
     def run(self, button):
         import bpy
@@ -334,7 +335,10 @@ class SynchronizeCasting(flow.Action):
 
         main_asset.casting.notify_modification()
         self._work._task.inputs.update_from_casting()
-        self._work.update()
+
+        if self.do_update.get():
+            self._work.update()
+
         logger.info("Synchronize Ended")
         print("\nSynchronize Ended\n\n")
 
