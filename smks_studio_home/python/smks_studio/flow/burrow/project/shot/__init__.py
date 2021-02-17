@@ -1015,17 +1015,18 @@ class MakeDelivery(CopyAssetsAction):
         dst_folder = self.destination_folder.get()
 
         for root, dirs, files in os.walk(dst_folder):
-            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT")
-            if 'Layout' in str(root):
-                seq = root.split('shots')[-1].split('Layout')[0]
-                seq_len = seq.split('_')
-                if len(seq_len) > 2:
-                    shutil.rmtree(root, ignore_errors=True)
-                    # os.rmdir(root)
-
-            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT : DONE")
+            # logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT")
+            # if 'Layout' in str(root):
+            #     seq = root.split('shots')[-1].split('Layout')[0]
+            #     seq_len = seq.split('_')
+            #     if len(seq_len) > 2:
+            #         shutil.rmtree(root, ignore_errors=True)
+            #         # os.rmdir(root)
+            #
+            # logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT : DONE")
 
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT")
+
             if 'Confo_Layout' in str(root):
                 if 'VERSIONS' in str(root):
                     if root:
@@ -1037,11 +1038,15 @@ class MakeDelivery(CopyAssetsAction):
                         # os.rmdir(root)
                 for f in files:
                     if f.endswith('.ma'):
-                        os.remove(f)
+                        if f:
+                            os.remove(f)
                     if f.endswith('.png'):
-                        os.remove(f)
+                        if f:
+                            os.remove(f)
+
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT : DONE")
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA")
+
             if '\\Camera\\' in str(root):
                 # if 'inputs' in str(root):
                 #     if root:
@@ -1055,6 +1060,7 @@ class MakeDelivery(CopyAssetsAction):
                     if root:
                         shutil.rmtree(root, ignore_errors=True)
                         # os.rmdir(root)
+
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA : DONE")
 
 
