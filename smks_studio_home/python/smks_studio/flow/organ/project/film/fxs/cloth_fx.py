@@ -190,15 +190,15 @@ class ApplyCastingAction(SmksAction):
                     namespace = CFX_SETUP_PREFIX+ref_namespace
                     new_nodes = cmds.listRelatives(assets_module.ensure_is_casted(
                         bank_name, asset_type, asset_name, ref_index,
-                        namespace, path, messager=self._log, namespaced_group=True
+                        namespace, path, namespaced_group=True, messager=self._log
                     ), allDescendents=True) or []
 
                     nodes_to_export = set(assets_module.list_set_content(namespace+':'+SKIP_AUTO_BS_SET) or [])
                     assets_module.set_smks_attribute(new_nodes, '', self._log)
                     assets_module.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace, self._log)
                     substitution.process_replacement_by_attr('', namespace+':mod',
-                                                              False, visited, True, False,
-                                                              self._log, 'SmksCFX')
+                                                              False, visited, True, False, 'SmksCFX',
+                                                              messager=self._log)
                     assets_module.set_smks_attribute(list(nodes_to_export), ref_namespace, self._log)
                 except Exception as e:
                     import traceback
