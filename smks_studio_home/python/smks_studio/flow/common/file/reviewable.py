@@ -195,47 +195,25 @@ class ReviewableFolder(Folder):
 
     def copy_to(self, dst_folder, start=-1, end=-1):
         import shutil
-        import json
+
         from smks_studio.utils.file import is_image, is_audio, get_frame_id
 
         read_path = self.get_direct_read_path()
 
         print("Copying %s to %s" % (read_path, dst_folder))
+
         for root, folder, files in os.walk(read_path):
-            for file in sorted(files):
-                if is_audio(file):
+            for file in files:
+                if is_audio(file) or file.endswith('.meta'):
                     file = os.path.join(root, file)
                     dst = os.path.join(dst_folder, os.path.relpath(file, read_path))
                     shutil.copyfile(file, dst)
-                if file.endswith('.meta'):
-                    file = os.path.join(root, file)
-                    dst = os.path.join(dst_folder, os.path.relpath(file, read_path))
-                    with open(file) as fp:
-                        data = json.load(fp)
-                        if start > 0 and end > 0:
-                            frame_data = data.get("frame_data", dict())
-                            original_start = min((int(frame) for frame in frame_data))
-                            frame_data = dict((frame, f_data) for frame, f_data in frame_data.items() if start < int(frame) < end)
-                            data["frame_data"] = frame_data
-                            sounds = data.get("sounds", [])
-                            data["sounds"] = []
-                            for sound in sounds:
-                                if start <= float(sound["offset"]+original_start) <= end:
-                                    print(start, float(sound["offset"] + original_start), end, sound)
-                                    sound["offset"] -= (start-original_start)
-                                    data["sounds"].append(sound)
-                            data["frame_count"] = (end-start) + 1
-
-                    print("COPY metadata %s" % data)
-                    with open(dst, 'w') as fp:
-                        json.dump(data, fp)
                 elif is_image(file):
                     frame = get_frame_id(file)
-                    if 0 <= frame < start:
+                    if 0 <= frame <= start:
                         continue
-                    if 0 <= end < frame:
+                    if 0 <= end <= frame:
                         continue
-                    print("COPY Frame %s %s" % (file, frame))
                     file = os.path.join(root, file)
                     dst = os.path.join(dst_folder, os.path.relpath(file, read_path))
                     shutil.copyfile(file, dst)

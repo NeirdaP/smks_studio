@@ -304,7 +304,6 @@ class MayaBlastProduct(MayaProduct):
         print("ON VALIDATE")
 
         if rvs_file is self.folder:
-            self.send_to_prod_tracker.force.set(True)
             self.send_to_prod_tracker.run('')
             time.sleep(2)
             threading.Thread(target=self.update_products).start()

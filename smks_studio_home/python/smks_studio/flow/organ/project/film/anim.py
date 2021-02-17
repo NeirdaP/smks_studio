@@ -250,7 +250,7 @@ class InitAnimJob(MayaLocalJob):
                 assets_module.ensure_is_casted(
                     bank, asset_type, asset_name, ref_index,
                     ref_namespace, for_anim_scene,
-                    messager=worker.message
+                    worker.message
                 )
             except Exception as err:
                 worker.message('Error adding %s %r: %s' % (asset_type, asset_name, err))
@@ -386,7 +386,7 @@ def apply_casting(message, status, asset_infos):
             assets_module.ensure_is_casted(
                 bank, asset_type, asset_name, ref_index,
                 ref_namespace, for_anim_scene,
-                messager=log
+                log
             )
         except Exception as err:
             import traceback

@@ -177,7 +177,7 @@ class SendToProdTracker(SmksAction):
                 fps = data.get("frame_rate", fps)
 
             if data:
-                duration = min(data.get('frame_count'), duration)
+                duration = data.get('frame_count')
 
             format = 'mp4'
             if preset:

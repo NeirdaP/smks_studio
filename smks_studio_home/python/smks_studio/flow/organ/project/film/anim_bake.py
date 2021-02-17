@@ -274,9 +274,9 @@ class CookJob(MayaLocalJob):
             path = input["path"]
             namespace = input.get('namespace')
             if input.get('as_reference', False):
-                new_nodes = utils.add_reference(path, namespace=namespace, messager=worker.message)
+                new_nodes = utils.add_reference(path, namespace, worker.message)
             else:
-                new_nodes = utils.import_file(path, namespace=namespace, messager=worker.message)
+                new_nodes = utils.import_file(path, namespace, messager=worker.message)
             self._anim_bake.on_cook_input_added(path, namespace)
 
         visited = set()
