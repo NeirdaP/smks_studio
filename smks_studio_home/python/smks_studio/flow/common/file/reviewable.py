@@ -194,6 +194,11 @@ class ReviewableFolder(Folder):
         return key
 
     def copy_to(self, dst_folder, start=-1, end=-1):
+        try:  # Tweak to remove old file.json module
+            os.remove(os.path.join(os.path.dirname(__file__), 'json.pyc'))
+        except:
+            pass
+
         import shutil
         import json
         from smks_studio.utils.file import is_image, is_audio, get_frame_id
