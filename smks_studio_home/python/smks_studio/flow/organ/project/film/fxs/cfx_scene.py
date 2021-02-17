@@ -171,7 +171,7 @@ class InitCFXSceneJob(MayaLocalJob):
             raise Exception('A VALID For-Cfx scene does not exists, cannot create Cfx scene (%r)' % (for_cfx_scene,))
 
         worker.set_progress(5, nb_steps, 'Open For CFX.')
-        utils.add_reference(path, namespace=FOR_CFX_NAMESPACE, messager=worker.message)
+        utils.add_reference(path, FOR_CFX_NAMESPACE, worker.message)
         utils.set_range(first, last, worker.message)
 
         visited = set()
@@ -188,7 +188,7 @@ class InitCFXSceneJob(MayaLocalJob):
                     namespace = CFX_SETUP_PREFIX + ref_namespace
                     new_nodes = cmds.listRelatives(utils.ensure_is_casted(
                         bank_name, asset_type, asset_name, ref_index,
-                        namespace, path, namespaced_group=True, messager=worker.message
+                        namespace, path, messager=worker.message, namespaced_group=True
                     ), allDescendents=True) or []
                     # assets_module.reload_reference(path)
 
@@ -197,8 +197,8 @@ class InitCFXSceneJob(MayaLocalJob):
                     utils.set_smks_attribute(list(set(new_nodes) - nodes_to_export), ref_namespace,
                                                      worker.message)
                     substitution.process_replacement_by_attr('', namespace+':mod',
-                                                              False, visited, True, False, 'SmksCFX',
-                                                              messager=worker.message)
+                                                              False, visited, True, False,
+                                                              worker.message, 'SmksCFX')
                     utils.set_smks_attribute(list(nodes_to_export), ref_namespace, worker.message)
 
         cfx.init_nucleus_initial_states(first, worker.message)

@@ -3,7 +3,7 @@
 # """
 from kabaret import flow
 
-from smks_studio.flow.common.file.json_file import JsonFile
+from smks_studio.flow.common.file.json import JsonFile
 
 from . import SceneDescriptionJson
 from ..maya import MakeMayaProductJob
