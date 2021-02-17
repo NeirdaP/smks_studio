@@ -3,7 +3,7 @@
 # """
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.common.file.json_file import JsonFile
+from smks_studio.flow.common.file.json import JsonFile
 
 
 class AttributesJsonProduct(MayaProduct):
