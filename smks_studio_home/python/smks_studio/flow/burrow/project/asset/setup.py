@@ -235,7 +235,7 @@ class SetupTask(AssetProductTask):
 
     def on_validate(self, product):
         super(SetupTask, self).on_validate(product)
-        from .actors import ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
+        from .actors import ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor])
+            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])

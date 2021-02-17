@@ -274,6 +274,12 @@ class MayaActor(MayaProduct):
         job.set_progress(0, 100, "Initialize")
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
+
+            if main_source.get_direct_read_path().endswith(".fbx"):
+                utils.clean_transforms(utils.ls("|*"))
+                utils.remove_transforms(utils.ls("*"))
+                utils.clean_transforms(utils.ls("*"))
+                utils.conform_objects_names(messager=worker.message)
         else:
             raise RuntimeError("No setup source found")
 
