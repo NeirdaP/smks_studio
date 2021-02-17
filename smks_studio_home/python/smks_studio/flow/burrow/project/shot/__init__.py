@@ -757,6 +757,15 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 class MakeDelivery(CopyAssetsAction):
     _shots = flow.Parent()
 
+    # with flow.group("Delivery options"):
+    #     shots = flow.BoolParam().ui()
+    #     assets = flow.BoolParam().ui()
+
+    with flow.group("Post process"):
+        force_surfacing = flow.BoolParam().ui()
+        force_relative_paths = flow.BoolParam().ui()
+        clean_dispensable_files = flow.BoolParam().ui()
+
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
@@ -772,14 +781,6 @@ class MakeDelivery(CopyAssetsAction):
                 if not asset:
                     continue
                 asset_dependencies.add(asset)
-                # camera_task = asset.get_task_of_type(CameraTask)
-                # if camera_task:
-                #     for input in camera_task.inputs.mapped_items():
-                #         if not input.endwith('.mp4'):
-                #             continue
-                #         to_copy.add(input.get_direct_read_path())
-                #     for output in camera_task.outputs.mapped_items():
-                #         to_copy.add(output.get_direct_read_path())
 
                 lookdev_task = asset.get_task_of_type(LookdevTask)
                 if lookdev_task:
@@ -816,7 +817,7 @@ class MakeDelivery(CopyAssetsAction):
                 to_copy.add(output.get_direct_read_path())
                 to_copy.add(output.file_path())
 
-    def process(self):
+    def process(self, process_assets=True):
         import csv
         import shutil
         import logging
@@ -862,7 +863,8 @@ class MakeDelivery(CopyAssetsAction):
             except flow.MappedNameError:
                 pass
             else:
-                self._add_product_task(camera, to_copy, set(), True)
+                if process_assets:
+                    self._add_product_task(camera, to_copy, set(), True)
                 camera_product = camera.default_product()
 
             for j, task in enumerate(shot.tasks.mapped_names()):
@@ -954,16 +956,55 @@ class MakeDelivery(CopyAssetsAction):
                 package_html.write("<tr><td>%s</td></tr>" % dst)
         package_html.write("</table>")
 
-        package_csv.close()
-        package_html.close()
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process")
 
-        self._post_process()
+
+        if self.force_surfacing.get() is True:
+            self._force_surfacing()
+        else:
+            logging.getLogger("kabaret.smks_studio").info("No force surfacing post process, continue.")
+
+        if self.force_relative_paths.get() is True:
+            self._force_relative_paths()
+        else:
+            logging.getLogger("kabaret.smks_studio").info("No force relatives paths post process, continue.")
+
+        if self.clean_dispensable_files.get() is True:
+            self._clean_dispensable_files()
+        else:
+            logging.getLogger("kabaret.smks_studio").info("No clean dispensable files post process, continue.")
+
+        package_csv.close()
+        package_html.close()
 
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
+        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress : DONE")
+
+    def _force_surfacing(self):
+        import os
+        import shutil
+        import logging
+
+        dst_folder = self.destination_folder.get()
+        dst_asset_folder = '{0}/ASSETS'.format(dst_folder)
+        local_root = r'Q:\RRSpecial'
+
+        for root, dirs, files in os.walk(dst_asset_folder):
+            if 'Surfacing' not in root:
+                continue
+
+            to_copy = '{0}/OUTPUTS'.format(root.replace(dst_folder, local_root))
+            dest = '{0}/OUTPUTS'.format(root)
+
+            try:
+                shutil.copytree(to_copy, dest)
+            except:
+                continue
+
+        logging.getLogger("kabaret.smks_studio").info("Force surfacing : DONE")
 
 
-    def _post_process(self):
+    def _clean_dispensable_files(self):
         """
         Replace every Q:/RRSpecial with $PROJECT_PATH in every .ma
         !!! TEMP METHOD. To be deleted (when paths are modified in scene generation) !!!
@@ -974,17 +1015,18 @@ class MakeDelivery(CopyAssetsAction):
         dst_folder = self.destination_folder.get()
 
         for root, dirs, files in os.walk(dst_folder):
-            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT")
-            if 'Layout' in str(root):
-                seq = root.split('shots')[-1].split('Layout')[0]
-                seq_len = seq.split('_')
-                if len(seq_len) > 2:
-                    shutil.rmtree(root, ignore_errors=True)
-                    # os.rmdir(root)
-
-            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT : DONE")
+            # logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT")
+            # if 'Layout' in str(root):
+            #     seq = root.split('shots')[-1].split('Layout')[0]
+            #     seq_len = seq.split('_')
+            #     if len(seq_len) > 2:
+            #         shutil.rmtree(root, ignore_errors=True)
+            #         # os.rmdir(root)
+            #
+            # logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT : DONE")
 
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT")
+
             if 'Confo_Layout' in str(root):
                 if 'VERSIONS' in str(root):
                     if root:
@@ -996,12 +1038,16 @@ class MakeDelivery(CopyAssetsAction):
                         # os.rmdir(root)
                 for f in files:
                     if f.endswith('.ma'):
-                        os.remove(f)
+                        if f:
+                            os.remove(f)
                     if f.endswith('.png'):
-                        os.remove(f)
+                        if f:
+                            os.remove(f)
+
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT : DONE")
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA")
-            if 'Camera' in str(root):
+
+            if '\\Camera\\' in str(root):
                 # if 'inputs' in str(root):
                 #     if root:
                 #         shutil.rmtree(root, ignore_errors=True)
@@ -1014,8 +1060,12 @@ class MakeDelivery(CopyAssetsAction):
                     if root:
                         shutil.rmtree(root, ignore_errors=True)
                         # os.rmdir(root)
+
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA : DONE")
 
+
+    def _force_relative_paths(self):
+        dst_folder = self.destination_folder.get()
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES")
         for root, dirs, files in os.walk(dst_folder):
             for f in files:

@@ -177,8 +177,8 @@ def process_replacement(to_replace_namespace, replacer_namespace,
 
 
 def process_replacement_by_attr(to_replace_namespace, replacer_namespace,
-                                delete_existing, visited, blend_with_existing, merge_hierarchy, messager,
-                                connections_basename='', handle_lo_to_hi=False):
+                                delete_existing, visited, blend_with_existing, merge_hierarchy,
+                                connections_basename='', handle_lo_to_hi=False, messager=None):
     messager = messager or utils.print_message
 
     replacer_list = utils.list_objects_in_namespace(replacer_namespace, messager)

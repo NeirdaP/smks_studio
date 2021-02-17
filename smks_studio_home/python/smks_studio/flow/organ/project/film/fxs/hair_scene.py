@@ -56,14 +56,14 @@ class InitHairSceneJob(MayaLocalJob):
         messager = worker.message
         messager('====> cook_hair_scene %r' % hair_scene.path())
 
-        maya_module.open_new_scene(hair_scene.path(), maya_settings.as_dict(), messager)
+        maya_module.open_new_scene(hair_scene.path(), maya_settings.as_dict(), messager=messager)
         maya_module.ensure_yeti_loaded(worker.message)
 
         first, last = self._hair.get_shot().get_range_with_preroll()
 
         maya_module.set_range(first, last, messager)
         worker.set_progress(2, NB_STEPS, 'Adding Anim Bake.')
-        maya_module.add_reference(cooked_scene, 'AnimBake', messager)
+        maya_module.add_reference(cooked_scene, namespace='AnimBake', messager=messager)
 
         worker.set_progress(4, NB_STEPS, 'Cooking.')
 
@@ -78,12 +78,12 @@ class InitHairSceneJob(MayaLocalJob):
 
                     new_nodes = assets_module.ensure_is_casted(
                         bank_name, asset_type, asset_name, ref_index,
-                        namespace, path, namespaced_group=True
+                        namespace, path, namespaced_group=True, messager=worker.message
                     )
                     assets_module.set_smks_attribute(new_nodes, ref_namespace)
                     substitution.process_replacement_by_attr(ref_namespace, namespace,
-                                                              False, visited, True, True,
-                                                              worker.message, 'SmksHair')
+                                                              False, visited, True, True, 'SmksHair',
+                                                              messager=worker.message)
 
         worker.set_progress(8, NB_STEPS, 'Saving.')
         maya_module.save_scene(messager=messager)
