@@ -109,6 +109,9 @@ class UpdateInputsAction(flow.Action):
 
     _work = flow.Parent(2)
 
+    only_missing = flow.BoolParam()
+    apply_set_dress = flow.BoolParam(True)
+
     CANCEL, OK = 'Cancel', 'Update'
 
     def needs_dialog(self):
@@ -120,7 +123,7 @@ class UpdateInputsAction(flow.Action):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.update()
+        self._work.update(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
 
 
 class UpdateCamerasAction(flow.Action):
@@ -249,6 +252,37 @@ class MayaAnimWork(MayaWork):
 
     _shot = flow.Parent(4)
     _maya_context = flow.Child(BaseMayaContextTools)
+
+    def update(self, **kwargs):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
+
+        try:
+            import maya.cmds
+        except ImportError:
+            super(MayaWork, self).update(**kwargs)
+        else:
+            source = self.main_source.get()
+            source_path = ''
+            if source:
+                source_path = source.get_direct_read_path()
+
+            worker = FakeMayaWorker()
+
+            self.file.dependencies.clear()
+            for i, input in enumerate(self._task.inputs.mapped_items()):
+                if kwargs.get("only_missing"):
+                    print(len(maya_utils.list_objects_in_namespace(input.namespace.get())))
+                    if len(maya_utils.list_objects_in_namespace(input.namespace.get())):
+                        continue
+                if not kwargs.get("apply_set_dress", True):
+                    if isinstance(input, AssetActorInput):
+                        print(input.actor.get_actor())
+                        if isinstance(input.actor.get_actor(), SceneDescriptionActor):
+                            continue
+                self._ingest_input(worker, source_path, input, True)
+            self.file.dependencies.lock.set(True)
+            self.post_configure_scene(worker, True)
 
     def get_casting_info(self):
         return self._shot.get_casting_info()
@@ -766,11 +800,12 @@ class SplitJob(MayaLocalJob):
         worker.message("Split blast to %s" % shot_blast.folder.path())
         original_first, original_last = self._layout.get_shot().montage.get_scene_range()
         first, last = shot.montage.get_range()
+        fps = self._sequence.get_settings().image.frame_rate.get()
 
         if os.path.isfile(sequence_blast.movie.get_direct_read_path()):
             worker.message("Splitting video for %s" % shot_blast.movie.path())
             ConvertVideo.convert(sequence_blast.movie.get_direct_read_path(), shot_blast.movie.path(), "mp4",
-                                 range=(first, last))
+                                 range=(first, last), frame_rate=fps)
 
         first, last = first + original_first, last + original_first
         blast_folder = shot_blast.folder
@@ -1013,4 +1048,4 @@ class LayoutTask(BaseAnimTask):
             work.main_source.set(input)
             if not os.path.isfile(work.file_path())\
                     or anim_task.status.get() in ("TODO", "WTS"):
-                work.initialize(do_publish=True, do_validate=False)
+                work.initialize(force=True, do_publish=True, do_validate=False)
