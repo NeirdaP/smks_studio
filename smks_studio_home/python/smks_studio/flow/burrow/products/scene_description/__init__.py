@@ -1,5 +1,5 @@
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
-from smks_studio.flow.common.file.json import JsonFile
+from smks_studio.flow.common.file.json_file import JsonFile
 from kabaret import flow
 
 

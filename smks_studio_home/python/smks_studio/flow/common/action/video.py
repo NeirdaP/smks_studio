@@ -750,7 +750,7 @@ class ConvertVideo(object):
                                                        crop_width, crop_height)
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
 
-        environ = os.environ.copy()
+        environ = dict((str(key), str(value)) for key, value in os.environ.items())
         subprocess.check_call(command_args, env=environ)
 
     @classmethod
