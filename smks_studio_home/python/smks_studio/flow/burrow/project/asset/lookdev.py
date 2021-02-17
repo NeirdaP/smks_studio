@@ -113,12 +113,12 @@ class LookdevTask(AssetProductTask):
     def on_validate(self, product):
         super(LookdevTask, self).on_validate(product)
         from .actors import (
-            ActorizationTask, MayaGPUCacheActor, MayaLayoutActor,
+            ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
             MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO
         )
         if isinstance(product, BlenderModellingFBX):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor])
+            actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
         elif isinstance(product, LookdevBlenderProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
             actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])
