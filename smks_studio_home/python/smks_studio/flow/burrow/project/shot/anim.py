@@ -800,7 +800,7 @@ class SplitJob(MayaLocalJob):
         worker.message("Split blast to %s" % shot_blast.folder.path())
         original_first, original_last = self._layout.get_shot().montage.get_scene_range()
         first, last = shot.montage.get_range()
-        fps = self._sequence.get_settings().frame_rate.get()
+        fps = self._sequence.get_settings().image.frame_rate.get()
 
         if os.path.isfile(sequence_blast.movie.get_direct_read_path()):
             worker.message("Splitting video for %s" % shot_blast.movie.path())
