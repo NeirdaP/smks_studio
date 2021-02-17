@@ -585,11 +585,11 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
             cmds.delete(to_delete)
 
 
-def get_smks_attribute(object, max_level=3):
+def get_smks_attribute(object, max_level=-1):
     i = 0
     parent = object
     smks_namespace = None
-    while cmds.ls(parent) and i < max_level:
+    while cmds.ls(parent) and (max_level < 0 or i < max_level):
         try:
             smks_namespace = cmds.getAttr('%s.%s' % (parent, SMKS_ATTRIBUTE))
         except:
@@ -620,6 +620,7 @@ def set_smks_attribute(nodes, ref_namespace, messager=None):
 
 
 def check_smks_attribute(object, value):
+    print(object, get_smks_attribute(object), value)
     return get_smks_attribute(object) == value
 
 
@@ -694,7 +695,7 @@ def ensure_group_exists(group_path, messager):
 
 
 def ensure_is_casted(bank_name, asset_type, asset_name, ref_index,
-                     ref_namespace, for_anim_scene, messager=None, namespaced_group=False):
+                     ref_namespace, for_anim_scene, namespaced_group=False, messager=None):
     messager = messager or print_message
     messager('Ensuring is casted: %r' % asset_name)
     messager('Adding asset for anim: %r' % (for_anim_scene,))
@@ -1221,7 +1222,7 @@ def store_smks_attributes(attributes_per_namespace, messager):
             attributes = attributes_per_namespace.get(namespace) or dict()
             asset_name = attributes.get("ASSETNAME", namespace.rsplit('_id', 1)[0])
             attributes[asset_name] = "sel"
-            set_smks_attribute(roots, asset_name, messager)
+            set_smks_attribute(roots, namespace, messager)
             set_vray_selection_attributes(roots, attributes, messager)
 
 
