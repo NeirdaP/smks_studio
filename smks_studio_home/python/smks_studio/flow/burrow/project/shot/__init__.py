@@ -1038,11 +1038,15 @@ class MakeDelivery(CopyAssetsAction):
                         # os.rmdir(root)
                 for f in files:
                     if f.endswith('.ma'):
-                        if f:
+                        try:
                             os.remove(f)
+                        except:
+                            continue
                     if f.endswith('.png'):
-                        if f:
+                        try:
                             os.remove(f)
+                        except:
+                            continue
 
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT : DONE")
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA")
