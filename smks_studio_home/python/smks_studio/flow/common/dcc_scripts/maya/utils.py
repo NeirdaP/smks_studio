@@ -1451,6 +1451,26 @@ def delete_history(asset_list):
         cmds.delete(asset, constructionHistory=True)
 
 
+def get_all_actors_by_type(actor_type):
+
+    ref_paths = [path for path in cmds.file(query=True, reference=True) if actor_type in path]
+
+    all_actors = []
+
+    for path in ref_paths:
+        namespace = cmds.referenceQuery(path, namespace=True)
+
+        root = "%s:ALL" % namespace
+
+        if not cmds.objExists(root):
+            continue
+            print("%s not found" % root)
+
+        all_actors.append(cmds.ls(root, l=True))
+
+    return all_actors
+
+
 def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timeline=False, file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True):
     '''
     :return geo: List of geometry to cache
