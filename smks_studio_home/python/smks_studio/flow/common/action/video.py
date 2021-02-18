@@ -816,7 +816,7 @@ class ConvertVideo(object):
         command_args = ConvertVideo.build_multi_sequences_conversion_command_args(
             sequences, destination_path,
             output_video_format,
-            resolution, duration, sound_file, input_decode_mode,
+            duration, resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
             output_encode_mode, video_bits_rate, output_audio_codec,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds
