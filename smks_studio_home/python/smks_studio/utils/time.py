@@ -14,7 +14,11 @@ def frames_to_timecode(frames, frame_rate):
     minutes = int(seconds / 60)
     seconds = seconds % 60
 
-    return hours, minutes, seconds, frames
+    return hours, minutes, seconds, frames / frame_rate * 100
+
+
+def str_timecode(timecode):
+    return "%02d:%02d:%02d.%02d" % timecode
 
 
 def friendly_day_delta(ts1, ts2):
