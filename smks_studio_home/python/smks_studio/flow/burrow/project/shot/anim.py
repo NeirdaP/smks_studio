@@ -903,9 +903,8 @@ class SplitJob(MayaLocalJob):
                 to_delete = []
                 for object in sequence_elements:
                     object_l = object.lower()
-                    print(object_l)
                     if shot.name().lower() not in object_l:
-                        print("DELETE")
+                        print("DELETE %s" % object_l)
                         to_delete.append(object)
 
                 shot.load_shot_sounds_in_maya()
@@ -929,14 +928,14 @@ class SplitJob(MayaLocalJob):
                 shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
                 blast_job = shot_blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split")
-        #
-        # try:
-        #     confo = self._sequence.get_task("Confo_Layout")
-        # except flow.MappedNameError:
-        #     pass
-        # else:
-        #     confo.bab.build()
-        #     confo.bab.send_to_prod_tracker(True)
+
+        try:
+            confo = self._sequence.get_task("Confo_Layout")
+        except flow.MappedNameError:
+            pass
+        else:
+            confo.bab.build()
+            confo.bab.send_to_prod_tracker(True)
 
 
 class SplitJobs(SingleRunningJobs):

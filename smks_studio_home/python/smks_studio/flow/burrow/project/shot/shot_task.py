@@ -214,6 +214,8 @@ class BABGroup(Video):
             duration = shot_images[3] - shot_images[2] + 1
 
             source_dir, source_pattern = os.path.split(source_path)
+            if not os.path.isdir(source_dir):
+                continue
             meta_files = glob.glob1(source_dir, "*.meta")
             meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
 
@@ -284,6 +286,7 @@ class BABGroup(Video):
             parameters = dict()
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
         ConvertVideo.convert_multi_sequences(images, preview, format, resolution=resolution,
+                                             duration=self._sequence.montage.nb_frames.get(),
                                              sounds=sounds, **parameters)
 
         self.add_to_versioning()

@@ -225,7 +225,7 @@ class ReviewableFolder(Folder):
                             sounds = data.get("sounds", [])
                             data["sounds"] = []
                             for sound in sounds:
-                                if start <= float(sound["offset"]+original_start) <= end:
+                                if start <= float(sound["offset"]+original_start) < end:
                                     print(start, float(sound["offset"] + original_start), end, sound)
                                     sound["offset"] -= (start-original_start)
                                     data["sounds"].append(sound)
@@ -238,7 +238,7 @@ class ReviewableFolder(Folder):
                     frame = get_frame_id(file)
                     if 0 <= frame < start:
                         continue
-                    if 0 <= end < frame:
+                    if 0 <= end <= frame:
                         continue
                     print("COPY Frame %s %s" % (file, frame))
                     file = os.path.join(root, file)
