@@ -238,7 +238,7 @@ class ReviewableFolder(Folder):
                     frame = get_frame_id(file)
                     if 0 <= frame < start:
                         continue
-                    if 0 <= end < frame:
+                    if 0 <= end <= frame:
                         continue
                     print("COPY Frame %s %s" % (file, frame))
                     file = os.path.join(root, file)
