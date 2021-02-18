@@ -423,7 +423,6 @@ class LocalJob(SmksObject):
             while self._process.poll() is None:
                 time.sleep(1)
                 elapsed = elapsed + 1
-                print("Wait: %s" % elapsed)
                 if elapsed > timeout > 0:
                     break
 
@@ -431,9 +430,7 @@ class LocalJob(SmksObject):
                                         OrganLocalJob.CANCELLED_STATUS):
             time.sleep(1)
             elapsed = elapsed + 1
-            print("Wait: %s" % elapsed)
             if elapsed > timeout > 0:
-                print("Delay elapsed, stop waiting...")
                 return
         if raise_error and self.status.get() in (OrganLocalJob.ERROR_STATUS, OrganLocalJob.CANCELLED_STATUS):
             raise RuntimeError("Job ends with error: %s" % self.message.get())
@@ -778,7 +775,6 @@ class SingleRunningJobs(Jobs):
                     logger = logging.getLogger("kabaret.smks_studio.%s" % self.__class__.__name__)
                     logger.info("The job %s (PID: %s) has been killed" %
                                 (current_job.name(), current_job.pid.get()))
-
 
         self.running_job.set(None)
 
