@@ -755,9 +755,36 @@ class UbiCamWork(MayaAnimWork):
 class MayaAnimBaked(MayaAlembicBaked):
     FAMILY = 'AnimBaked'
 
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.generate_double_export_abc import generate_double_export_alembic
+
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
+        source = self.main_source.get()
+        product_file = self.file.path()
+
+        worker.set_progress(0, 2, 'Opening Scene.')
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        maya_utils.reap_references(worker.message)
+        worker.set_progress(1, 2, 'Baking Scene.')
+
+        for asset in maya_utils.get_all_actors_by_type("ActorAnim"):
+            generate_double_export_alembic(asset, product_file)
+
+        worker.set_progress(2, 2, 'Publishing Bake.')
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
+
 
 class MayaLayoutProduct(MayaProduct):
     FAMILY = "LayoutProduct"
+
+
+class MayaAnimProduct(MayaProduct):
+    FAMILY = "AnimProduct"
 
 
 class BaseAnimTask(ShotProductTask):
@@ -787,9 +814,6 @@ class BaseAnimTask(ShotProductTask):
 class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
-    with flow.group("Pipe Stuff"):
-        split_group = flow.Child(ExportToLighting)
-
     def available_product_types(self):
         return [MayaAnimProduct, MayaAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
 
@@ -797,20 +821,30 @@ class AnimTask(BaseAnimTask):
         return MayaAnimProduct
 
     def on_validate(self, product):
+        """
+        Process run when task is validate
+        :product is the object on which you process validation (work or product)
+        """
         super(AnimTask, self).on_validate(product)
 
+        if isinstance(product, MayaAnimWork):
+            # if work scene is validate --> generate all product
+            for sub_product in self.available_product_types():
+                if not self.get_product_of_type(sub_product):
+                    new_product = self.get_product_of_type(sub_product, create=True)
+                    new_product.generate(force=True, do_publish=True, do_validate=True)
 
-        self.get_product_of_type(MayaSceneDescription, create=True)
-        self.get_product_of_type(AttributesJsonProduct, create=True)
-        self.get_product_of_type(MayaAnimBaked, create=True)
-
-        if isinstance(product, MayaAnimProduct):
+        elif isinstance(product, MayaAnimProduct):
+            # create the lighting task when anim product is validate
             lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
             input = lighting_task.inputs.add_input_from_product(product)
             work = lighting_task.get_default_work(create=True)
             work.main_source.set(input)
             if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
                 work.initialize(do_publish=True, do_validate=False)
+
+        else:
+            product.generate(force=True, do_publish=True, do_validate=True)
 
 
 class CameraBaked(MayaAnimBaked):
