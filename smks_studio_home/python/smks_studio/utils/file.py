@@ -392,9 +392,13 @@ def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     if environ is None:
         environ = os.environ
     path = path.replace('\\', '/')
+    env_paths = []
     for key, value in environ.items():
         if key.endswith(path_key_suffix) and os.path.isdir(value):
-            path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
+            env_paths.append((key, value))
+
+    for key, value in sorted(env_paths, key=lambda x: -len(x[1])):
+        path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)
     return path
 
 
