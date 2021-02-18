@@ -427,6 +427,7 @@ class ConvertVideo(object):
                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True,
                            crop_width=0, crop_height=0):
         import subprocess
+        from smks_studio.utils.time import frames_to_timecode, str_timecode
 
         args = [cls.executable(), '-hide_banner']
         if os.path.isdir(source_path):
@@ -444,9 +445,9 @@ class ConvertVideo(object):
         args += ['-i', source_path]
         if range:
             if range[0] >= 0:
-                args += ['-ss', str(range[0] / frame_rate)]
+                args += ['-ss', str_timecode(frames_to_timecode(range[0], frame_rate))]
             if range[1] >= 0:
-                args += ['-to', str((range[1]+1) / frame_rate)]
+                args += ['-to', str_timecode(frames_to_timecode(range[1], frame_rate))]
         if input_decode_mode:
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
