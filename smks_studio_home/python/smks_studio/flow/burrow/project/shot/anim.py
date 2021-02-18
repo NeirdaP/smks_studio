@@ -903,9 +903,8 @@ class SplitJob(MayaLocalJob):
                 to_delete = []
                 for object in sequence_elements:
                     object_l = object.lower()
-                    print(object_l)
                     if shot.name().lower() not in object_l:
-                        print("DELETE")
+                        print("DELETE %s" % object_l)
                         to_delete.append(object)
 
                 shot.load_shot_sounds_in_maya()

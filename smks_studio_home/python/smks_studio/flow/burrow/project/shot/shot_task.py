@@ -286,7 +286,7 @@ class BABGroup(Video):
             parameters = dict()
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
         ConvertVideo.convert_multi_sequences(images, preview, format, resolution=resolution,
-                                             duration=self._sequence.montage.duration.get(),
+                                             duration=self._sequence.montage.nb_frames.get(),
                                              sounds=sounds, **parameters)
 
         self.add_to_versioning()
