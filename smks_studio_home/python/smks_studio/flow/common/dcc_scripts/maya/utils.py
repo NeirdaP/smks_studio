@@ -885,7 +885,7 @@ def remove_reference(ref, messager=None):
         messager("\tCannot remove it: %s" % e)
 
 
-def ensure_reference(ref_scene_path, namespace, parent=None, messager=None):
+def ensure_reference(ref_scene_path, namespace, parent=None, reload=False, messager=None):
     messager = messager or print_message
 
     messager('Ensuring Reference to (%s:)%s' % (namespace, ref_scene_path,))
@@ -897,7 +897,9 @@ def ensure_reference(ref_scene_path, namespace, parent=None, messager=None):
     except RuntimeError as e:
         return add_reference(ref_scene_path, parent=parent, namespace=namespace, messager=messager)
     else:
-        cmds.file(ref_scene_path, loadReference=node)
+        if reload or not cmds.referenceQuery(node, isLoaded=True) \
+                or os.path.abspath(cmds.referenceQuery(node, filename=True)) != os.path.abspath(ref_scene_path):
+            cmds.file(ref_scene_path, loadReference=node)
         return nodes
 
 
