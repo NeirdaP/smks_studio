@@ -444,6 +444,7 @@ class ConvertVideo(object):
 
         args += ['-i', source_path]
         if range:
+            print("SPLIT %s %s" % range)
             if range[0] >= 0:
                 args += ['-ss', str_timecode(frames_to_timecode(range[0], frame_rate))]
             if range[1] >= 0:
@@ -793,6 +794,10 @@ class ConvertVideo(object):
 
         if not one_directory:
             cwd = os.path.join(tempfile.tempdir, "SMKS_BAB_CACHE")
+            try:
+                os.makedirs(cwd)
+            except OSError:
+                pass
             for sequence in sequences:
                 seq_dir = os.path.dirname(sequence['path'])
                 for file in os.listdir(seq_dir):
@@ -811,7 +816,7 @@ class ConvertVideo(object):
         command_args = ConvertVideo.build_multi_sequences_conversion_command_args(
             sequences, destination_path,
             output_video_format,
-            resolution, duration, sound_file, input_decode_mode,
+            duration, resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
             output_encode_mode, video_bits_rate, output_audio_codec,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds
