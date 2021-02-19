@@ -26,7 +26,7 @@ from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, May
 from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
-from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct
+from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct, AnimTask
 
 
 class Montage(SmksObject):
@@ -144,7 +144,7 @@ class Shot(TasksGroupTask):
     TASK_TYPES = {
         "Layout": LayoutTask,
         "Camera": CameraTask,
-        "Animation": BaseAnimTask,
+        "Animation": AnimTask,
         "Confo_Layout": LayoutTask,
     }
 
