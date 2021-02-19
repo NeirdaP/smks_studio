@@ -771,7 +771,9 @@ class MayaAssetAnimBaked(MayaAlembicBaked):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        namespace = self.name().replace("_%s" % self.FAMILY, "").replace("%s_" % self._task._shot.name(), "")
+        namespace = next(asset for asset in self._task._shot.casting.mapped_names()
+                         if asset in self.name())
+        #namespace = self.name().replace("_%s" % self.FAMILY, "").replace("%s_" % self._task._shot.name(), "")
         id = int(re.sub("\D", "", namespace))-1
         base_name = namespace.split("_id")[0]
 
@@ -831,7 +833,7 @@ class AnimTask(BaseAnimTask):
 
     def available_product_types(self):
         #return [MayaAnimProduct, MayaAssetAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct, CameraBaked]
-        return [MayaAnimProduct, MayaAssetAnimBaked]
+        return [MayaAnimProduct, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaAnimProduct
