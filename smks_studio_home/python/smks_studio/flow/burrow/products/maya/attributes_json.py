@@ -33,3 +33,32 @@ class AttributesJsonProduct(MayaProduct):
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
+
+
+class ShotAttributesJsonProduct(AttributesJsonProduct):
+    INGEST_PRIORITY = 150
+    FAMILY = 'ShotAttributes'
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+
+        source = self.main_source.get()
+        product_file = self.file.path()
+
+        casting = self._task._shot.casting.mapped_names()
+
+        maya_utils.open_scene(source.get_direct_read_path())
+
+        meshes = []
+        for asset in self._task._shot.casting.mapped_names():
+            meshes += maya_utils.list_set_content(get_bksn_name(asset))
+
+        meshes += maya_utils.ls("*:c_rigAdd")
+
+        execute_in_maya(meshes, product_file)
+
+        worker.set_progress(2, 2, 'Publishing Scene.')
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
