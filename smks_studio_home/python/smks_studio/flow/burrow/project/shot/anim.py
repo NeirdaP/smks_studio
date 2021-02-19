@@ -755,8 +755,14 @@ class UbiCamWork(MayaAnimWork):
 class MayaAnimBaked(MayaAlembicBaked):
     FAMILY = 'AnimBaked'
 
+
+class MayaAssetAnimBaked(MayaAlembicBaked):
+    FAMILY = 'AssetAnimBaked'
+
     def build(self, job, worker):
+        import re
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.double_abc_export import first_export
         from smks_studio.flow.common.dcc_scripts.maya.generate_double_export_abc import generate_double_export_alembic
 
         self.file.add_to_versioning()
@@ -766,13 +772,24 @@ class MayaAnimBaked(MayaAlembicBaked):
         source = self.main_source.get()
         product_file = self.file.path()
 
+        namespace = self.name().replace("_%s" % self.FAMILY, "").replace("%s_" % self._task._shot.name(), "")
+        id = re.sub("\D", "", namespace)
+        base_name = namespace.split("_id")[0]
+
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        maya_utils.reap_references(worker.message)
-        worker.set_progress(1, 2, 'Baking Scene.')
 
-        for asset in maya_utils.get_all_actors_by_type("ActorAnim"):
-            generate_double_export_alembic(asset, product_file)
+        root = maya_utils.reference_roots(namespace)
+        if not root:
+            worker.message("%s is not found in maya" % namespace)
+
+        maya_utils.reap_references(worker.message)
+
+        worker.set_progress(1, 2, 'exporting alembic %s.' % namespace)
+
+        # first_export.run(root[0], product_file)
+        range = maya_utils.get_range()
+        generate_double_export_alembic(base_name, product_file, start=range[0], end=range[1], id=id, scale=0.1)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
@@ -815,7 +832,7 @@ class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
     def available_product_types(self):
-        return [MayaAnimProduct, MayaAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
+        return [MayaAnimProduct, MayaAssetAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaAnimProduct
@@ -825,11 +842,35 @@ class AnimTask(BaseAnimTask):
         Process run when task is validate
         :product is the object on which you process validation (work or product)
         """
+
+        print("/...........................................................................")
+        print(product)
+
         super(AnimTask, self).on_validate(product)
 
         if isinstance(product, MayaAnimWork):
             # if work scene is validate --> generate all product
+
+            # GENERATE ASSET ABC
+            anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
+                          and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
+
+            for input in anim_actor:
+                asset_abc_name = "%s_%s" % (self._shot.name(), input.name())
+
+                if asset_abc_name in [opt.name() for opt in self.outputs.mapped_items()]:
+                    asset_abc = self.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaAssetAnimBaked.FAMILY))
+                else:
+                    asset_abc = self.outputs.add(asset_abc_name, object_type=MayaAssetAnimBaked)
+
+                asset_abc.input = input
+                asset_abc.generate(force=True, do_publish=True, do_validate=True)
+
+            # GENERATE ALL PRODUCT
             for sub_product in self.available_product_types():
+                if isinstance(sub_product, MayaAssetAnimBaked):
+                    continue
+
                 if not self.get_product_of_type(sub_product):
                     new_product = self.get_product_of_type(sub_product, create=True)
                     new_product.generate(force=True, do_publish=True, do_validate=True)
@@ -837,9 +878,13 @@ class AnimTask(BaseAnimTask):
         elif isinstance(product, MayaAnimProduct):
             # create the lighting task when anim product is validate
             lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
-            input = lighting_task.inputs.add_input_from_product(product)
+
+            for product in self.products.mapped_items():
+                if not product.name() in lighting_task.inputs.mapped_items():
+                    lighting_task.inputs.add_input_from_product(product)
+
             work = lighting_task.get_default_work(create=True)
-            work.main_source.set(input)
+
             if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
                 work.initialize(do_publish=True, do_validate=False)
 

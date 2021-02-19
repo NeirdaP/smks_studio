@@ -1519,13 +1519,13 @@ def get_all_actors_by_type(actor_type):
     for path in ref_paths:
         namespace = cmds.referenceQuery(path, namespace=True)
 
-        root = "%s:ALL" % namespace
+        root = "%s:GEO" % namespace
 
         if not cmds.objExists(root):
             continue
             print("%s not found" % root)
 
-        all_actors.append(cmds.ls(root, l=True))
+        all_actors.append(cmds.ls(root, l=True)[0])
 
     return all_actors
 
