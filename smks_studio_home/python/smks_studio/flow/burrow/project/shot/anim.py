@@ -762,8 +762,7 @@ class MayaAssetAnimBaked(MayaAlembicBaked):
     def build(self, job, worker):
         import re
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya.double_abc_export import first_export
-        from smks_studio.flow.common.dcc_scripts.maya.generate_double_export_abc import generate_double_export_alembic
+        from smks_studio.flow.common.dcc_scripts.maya.generate_double_export_abc import double_alembic_export
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
@@ -773,7 +772,7 @@ class MayaAssetAnimBaked(MayaAlembicBaked):
         product_file = self.file.path()
 
         namespace = self.name().replace("_%s" % self.FAMILY, "").replace("%s_" % self._task._shot.name(), "")
-        id = re.sub("\D", "", namespace)
+        id = int(re.sub("\D", "", namespace))-1
         base_name = namespace.split("_id")[0]
 
         worker.set_progress(0, 2, 'Opening Scene.')
@@ -787,9 +786,8 @@ class MayaAssetAnimBaked(MayaAlembicBaked):
 
         worker.set_progress(1, 2, 'exporting alembic %s.' % namespace)
 
-        # first_export.run(root[0], product_file)
         range = maya_utils.get_range()
-        generate_double_export_alembic(base_name, product_file, start=range[0], end=range[1], id=id, scale=0.1)
+        double_alembic_export(base_name, product_file, start=range[0], end=range[1], id=id, scale=0.1)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
@@ -832,7 +830,8 @@ class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
     def available_product_types(self):
-        return [MayaAnimProduct, MayaAssetAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
+        #return [MayaAnimProduct, MayaAssetAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct, CameraBaked]
+        return [MayaAnimProduct, MayaAssetAnimBaked]
 
     def get_default_product_type(self):
         return MayaAnimProduct
@@ -876,6 +875,8 @@ class AnimTask(BaseAnimTask):
                     new_product.generate(force=True, do_publish=True, do_validate=True)
 
         elif isinstance(product, MayaAnimProduct):
+            from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+
             # create the lighting task when anim product is validate
             lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
 
@@ -888,9 +889,10 @@ class AnimTask(BaseAnimTask):
             if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
                 work.initialize(do_publish=True, do_validate=False)
 
+        """
         else:
             product.generate(force=True, do_publish=True, do_validate=True)
-
+        """
 
 class CameraBaked(MayaAnimBaked):
 

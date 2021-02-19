@@ -1668,9 +1668,6 @@ def import_mcx_cache(geo, cache_file):
     if not os.path.isfile(cache_file):
         raise Exception('Cache file "{0}" does not exist!'.format(cache_file))
 
-    print("....................")
-    print(geo)
-    print(cache_file)
     # Load cache
     mel_cmd = 'doImportCacheFile "%s" "" {"%s"} {};' % (cache_file, geo)
     print (mel_cmd)
@@ -1678,23 +1675,11 @@ def import_mcx_cache(geo, cache_file):
     mel.eval(mel_cmd)
 
 
-def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame=True, is_temp=True, scale=1, freeze=True):
+def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame=True, is_temp=True):
     from maya import mel
     import tempfile
 
     # ensure_alembic_loaded()
-
-    if freeze:
-        clean_transforms(cmds.ls(sl=True))
-
-    if scale != 1:
-        cmds.select(root, hi=True)
-
-        cmds.setAttr("%s.scaleX" % root, scale)
-        cmds.setAttr("%s.scaleY" % root, scale)
-        cmds.setAttr("%s.scaleZ" % root, scale)
-
-        clean_transforms(cmds.ls(sl=True))
 
     if is_temp:
         temp_filepath = os.path.join(tempfile.gettempdir(),
