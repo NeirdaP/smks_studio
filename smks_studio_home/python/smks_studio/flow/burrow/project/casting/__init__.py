@@ -161,6 +161,31 @@ class CastingItem(SmksObject):
     def get_namespace(self, suffix=''):
         return self.namespace.get() + suffix
 
+    def sub_casting_modified(self, items, type):
+        if self._casting.enable_auto_casting_update():
+            if type == 'added':
+                from ..asset import SetTask
+                casted = self.casted.get()
+                enabled = isinstance(casted, SetTask)
+                sub_casting = casted.casting.mapped_items()
+
+                to_cast = []
+                for sub_item in items:
+                    if not sub_item.casted.get():
+                        continue
+                    if self._casting.is_casted(sub_item.casted.get(), sub_item.cast_id.get()):
+                        existing_item = self._casting.get_mapped(sub_item.name())
+                        existing_item.enabled.set(enabled)
+                        if not existing_item.origin.get():
+                            existing_item.origin.set("%s Casting" % self.name())
+                            existing_item.parent.set(self)
+                        continue
+                    to_cast.append((sub_item.casted.get(), sub_item.cast_id.get()))
+
+                if to_cast:
+                    self._casting.add_assets(to_cast, origin="%s Casting" % self.name(), parent=self, enabled=enabled)
+                self._casting.touch()
+
     def import_sub_casting(self, only_missing=True):
         from ..asset import SetTask
         casted = self.casted.get()
@@ -418,9 +443,12 @@ class Casting(SmksMap):
             ret.append(item.get_casting_info())
         return ret
 
-    def notify_modification(self):
+    def enable_auto_casting_update(self):
+        return True
+
+    def notify_modification(self, items, type):
         try:
-            self._group.casting_modified()
+            self._group.casting_modified(items, type)
         except AttributeError:
             pass
 
@@ -463,6 +491,17 @@ class Casting(SmksMap):
                 index = int(index)
             max_index = max(max_index, index)
         return max_index + 1
+
+    def is_casted(self, asset_name, cast_id=None):
+        if isinstance(asset_name, flow.Object):
+            asset_name = asset_name.name()
+        if cast_id:
+            namespace = self.make_namespace(asset_name, cast_id)
+            return self.has_mapped_name(namespace)
+        for name in self.mapped_names():
+            if asset_name in name:
+                return True
+        return False
 
     def find(self, asset_name, cast_id=None):
         if cast_id:
