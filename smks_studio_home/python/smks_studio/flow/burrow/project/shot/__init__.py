@@ -773,6 +773,7 @@ class MakeDelivery(CopyAssetsAction):
         force_surfacing = flow.BoolParam().ui()
         force_relative_paths = flow.BoolParam().ui()
         clean_dispensable_files = flow.BoolParam().ui()
+        copy_movies = flow.BoolParam().ui()
 
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -968,19 +969,24 @@ class MakeDelivery(CopyAssetsAction):
 
 
         if self.force_surfacing.get() is True:
-            self._force_surfacing()
+            self.do_force_surfacing()
         else:
             logging.getLogger("kabaret.smks_studio").info("No force surfacing post process, continue.")
 
         if self.force_relative_paths.get() is True:
-            self._force_relative_paths()
+            self.do_force_relative_paths()
         else:
             logging.getLogger("kabaret.smks_studio").info("No force relatives paths post process, continue.")
 
         if self.clean_dispensable_files.get() is True:
-            self._clean_dispensable_files()
+            self.do_clean_dispensable_files()
         else:
             logging.getLogger("kabaret.smks_studio").info("No clean dispensable files post process, continue.")
+
+        if self.copy_movies.get() is True:
+            self.do_copy_movies()
+        else:
+            logging.getLogger("kabaret.smks_studio").info("No movie to copy, continue.")
 
         package_csv.close()
         package_html.close()
@@ -988,7 +994,7 @@ class MakeDelivery(CopyAssetsAction):
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress : DONE")
 
-    def _force_surfacing(self):
+    def do_force_surfacing(self):
         import os
         import shutil
         import logging
@@ -1012,7 +1018,7 @@ class MakeDelivery(CopyAssetsAction):
         logging.getLogger("kabaret.smks_studio").info("Force surfacing : DONE")
 
 
-    def _clean_dispensable_files(self):
+    def do_clean_dispensable_files(self):
         """
         Replace every Q:/RRSpecial with $PROJECT_PATH in every .ma
         !!! TEMP METHOD. To be deleted (when paths are modified in scene generation) !!!
@@ -1075,8 +1081,7 @@ class MakeDelivery(CopyAssetsAction):
 
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA : DONE")
 
-
-    def _force_relative_paths(self):
+    def do_force_relative_paths(self):
         dst_folder = self.destination_folder.get()
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES")
         for root, dirs, files in os.walk(dst_folder):
@@ -1090,6 +1095,55 @@ class MakeDelivery(CopyAssetsAction):
                         with open(file_path, 'w') as write_stream:
                             write_stream.write(str(lines).replace('Q:/RRSpecial', '$PROJECT_PATH'))
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES : DONE")
+
+    def do_copy_movies(self):
+        import os
+        import shutil
+
+        # ftp_shot_path = r'\\192.168.1.203\ftpubisoftanima\anima\From_Supa\20210217_SequenceDelivery-70\SHOTS\shots'
+        ftp_shot_path = '{0}/SHOTS/shots'.format(self.destination_folder.get())
+        local_shot_path = r'Q:\RRSpecial\SHOTS\shots'
+
+        shot_list = []
+
+        for sh in os.listdir(ftp_shot_path):
+            shot_list.append(sh)
+
+        root_list = []
+
+        for sh in shot_list:
+            local_sh = sh.replace(ftp_shot_path, local_shot_path)
+            for root, dirs, files in os.walk(local_shot_path+'/'+local_sh):
+                if 'Reference_S' in root:
+                    try:
+                        dest = root.replace(local_shot_path, ftp_shot_path)
+                        shutil.copytree(root, dest)
+                    except:
+                        continue
+
+                if 'Confo_Layout' in root:
+                    continue
+                if 'Layout' not in root:
+                    continue
+                if 'OUTPUTS' not in root:
+                    continue
+                if not root.endswith('VERSIONS'):
+                    continue
+
+                for f in files:
+                    if 'movie.VALID.mp4' in f:
+                        shot_name = root.split('/')[-1].split('\\')[0]
+                        source_path = root+'/'+f
+                        dest_dir_path = root.replace(local_shot_path, ftp_shot_path)
+                        dest_path = root.replace(local_shot_path, ftp_shot_path)+'/'+f
+                        if not os.path.exists(dest_path):
+                            try:
+                                os.makedirs(dest_dir_path)
+                            except:
+                                pass
+                        shutil.copy(source_path, dest_dir_path)
+                        new_name = dest_path.replace('movie', shot_name)
+                        os.rename(dest_path, new_name)
 
 
 class Shots(Tasks):
