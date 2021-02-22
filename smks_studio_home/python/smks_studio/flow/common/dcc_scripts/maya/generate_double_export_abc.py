@@ -10,7 +10,7 @@ def create_root_locator():
     return cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])
 
 
-def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1):
+def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1.0):
 
     if not os.path.exists(os.path.dirname(alembic_filepath)):
         os.makedirs(os.path.dirname(alembic_filepath))
@@ -41,9 +41,10 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     cmds.AbcExport(j=cmd)
 
 
-def double_alembic_export(asset, alembic_path, id=0, start=None, end=None, scale=1):
-    id = id if id else ""
-    bksn = '{0}_BKSN{1}'.format(asset, id)
+def double_alembic_export(asset, alembic_path, start=None, end=None, scale=1.0):
+    from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+
+    bksn = get_bksn_name(asset)
 
     if not start or not end:
         start = cmds.playbackOptions(min=True, q=True)
@@ -51,7 +52,8 @@ def double_alembic_export(asset, alembic_path, id=0, start=None, end=None, scale
 
     bksn_list = []
     for mesh in cmds.sets(bksn, q=True):
-        bksn_list.append(cmds.listRelatives(mesh, shapes=True, f=True)[0])
+        shape = next(child for child in cmds.listRelatives(mesh, shapes=True, f=True) if child.endswith("Shape"))
+        bksn_list.append(shape)
 
     # export temp abc
     temp_filepath = os.path.join(tempfile.gettempdir(), "RR", "abc", "from_maya_%s.abc" % bksn)
@@ -60,7 +62,7 @@ def double_alembic_export(asset, alembic_path, id=0, start=None, end=None, scale
     # import temp abc and rescale it
     root_loc = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
     cmds.AbcImport(temp_filepath, m="import", reparent=root_loc)
-    export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=0.1)
+    export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale)
 
     cmds.select(root_loc, hi=True)
     cmds.delete()
