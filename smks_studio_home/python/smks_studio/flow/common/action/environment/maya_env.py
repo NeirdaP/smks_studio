@@ -79,10 +79,12 @@ class CustomPluginEnvironment(PluginEnvironment):
             get_path("plug-ins/win64/%s/" % maya_version + self.plugin_module.get()),
             get_path("plug-ins/maya%s_win/" % maya_version + self.plugin_module.get()),
             get_path("plug-ins/" + self.plugin_module.get()),
+            get_path("plugins/" + self.plugin_module.get()),
+            get_path("plugin/" + self.plugin_module.get()),
         ]
         for path in paths:
             if path:
-                logging.getLogger('kabaret.organ.maya').debug("Plugin found: %r" % path)
+                logging.getLogger('kabaret.organ.maya').info("Plugin found: %r" % path)
                 self.add_environment_path('MAYA_MODULE_PATH', os.path.dirname(path))
                 self.add_environment_path('MAYA_PLUG_IN_PATH', os.path.dirname(path))
 
@@ -369,6 +371,57 @@ class SOuPEnvironment(PluginEnvironment):
         return True, "Ready (Directory: %s)" % soup_root
 
 
+class StickerFaceEnvironment(PluginEnvironment):
+
+    _maya_env = flow.Parent(2)
+
+    custom_root = CustomizableParam('')
+    stickerface_root = flow.Computed()
+
+    def compute_child_value(self, child_value):
+        if child_value is self.stickerface_root:
+            stickerface_root = self.custom_root.get()
+            if not stickerface_root or not os.path.exists(stickerface_root):
+                stickerface_root = os.path.join(self._maya_env.script_root_path.get(), "supa/third_party/stickerface")
+            self.stickerface_root.set(stickerface_root)
+        else:
+            return super(StickerFaceEnvironment, self).compute_child_value(child_value)
+
+    def _install_plugin(self, maya_version):
+        stickerface_root = self.stickerface_root.get()
+
+        def get_path(filename):
+            path = os.path.join(stickerface_root, filename)
+            if not os.path.exists(path):
+                print("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            return path
+
+        self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("maya/stickerface/plugin"))
+        self.add_environment_path('MAYA_PLUG_IN_PATH', get_path("maya/stickerface/cgfx"))
+
+    def _load_plugin(self, maya_version):
+        pass
+
+    def status(self, editor_version):
+        stickerface_root = self.stickerface_root.get()
+
+        if not stickerface_root or not os.path.exists(stickerface_root):
+            return False, "Cannot find %r" % stickerface_root
+
+        def get_path(filename):
+            path = os.path.join(stickerface_root, filename)
+            if not os.path.exists(path):
+                print("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            return path
+
+        if not get_path('maya'):
+            return False, "Cannot find %r" % os.path.join(stickerface_root, 'maya')
+
+        return True, "Ready (Directory: %s)" % stickerface_root
+
+
 class GolaemEnvironment(PluginEnvironment):
     golaem_root = CustomizableParam('I:/bin/Golaem/Golaem')
 
@@ -474,6 +527,7 @@ class PluginChoices(flow.values.ChoiceValue):
         'BCS': BCSEnvironment,
         'Yeti': YetiEnvironment,
         'SOuP': SOuPEnvironment,
+        'Stickerface': StickerFaceEnvironment,
         'Custom': CustomPluginEnvironment
     }
 
