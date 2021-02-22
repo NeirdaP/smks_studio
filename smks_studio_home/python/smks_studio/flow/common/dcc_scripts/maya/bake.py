@@ -157,6 +157,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
     jobArgs += [
         '-pythonPerFrameCallback %s' % (cb_script,),
         '-selection',
+        '-dataFormat ogawa',
         '-writeVisibility',
         '-uv',
         '-autoSubd',

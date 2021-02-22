@@ -136,6 +136,14 @@ class SequenceShots(SmksDynamicMap):
         return self._shots.get_mapped(name)
 
 
+class ShotCasting(Casting):
+
+    _shot = flow.Parent()
+
+    def enable_auto_casting_update(self):
+        return self._shot.is_sequence()
+
+
 class Shot(TasksGroupTask):
 
     TASK_TYPES = {
