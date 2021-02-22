@@ -47,8 +47,6 @@ class ShotAttributesJsonProduct(AttributesJsonProduct):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        casting = self._task._shot.casting.mapped_names()
-
         maya_utils.open_scene(source.get_direct_read_path())
 
         meshes = []
