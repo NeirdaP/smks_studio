@@ -19,7 +19,8 @@ from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct, ShotAttributesJsonProduct
+from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct, ShotAttributesJsonProduct, \
+    CameraAttributesJsonProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
 from .shot_task import ShotProductTask
@@ -889,6 +890,7 @@ class AnimTask(BaseAnimTask):
             cam_work = camera_task.add_work_file("%s-CameraAnim" % self._shot.name(), MayaCamWork)
             cam_work.main_source.set(product)
             cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
+            cam_work.file.do_publish("Auto publish from animation", also_validate=True)
 
             # GENERATE LIGHTING
             lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
@@ -1038,7 +1040,7 @@ class CameraTask(BaseAnimTask):
         return None
 
     def available_product_types(self):
-        return [CameraMayaProduct, CameraBaked]
+        return [CameraMayaProduct, CameraBaked, CameraAttributesJsonProduct]
 
     def get_default_product_type(self):
         return CameraMayaProduct
@@ -1050,15 +1052,18 @@ class CameraTask(BaseAnimTask):
     def on_validate(self, product):
         super(CameraTask, self).on_validate(product)
 
-        if isinstance(product, CameraBaked):
+        if isinstance(product, CameraBaked) or isinstance(product, CameraAttributesJsonProduct):
             from smks_studio.flow.burrow.project.shot.lighting import LightingTask
             lighting_task = self.get_shot().get_task_of_type(LightingTask)
             lighting_task.inputs.add_input_from_product(product)
 
         if isinstance(product, CameraMayaProduct):
-            new_product = self.get_product_of_type(CameraBaked, create=True)
-            if not new_product.main_source.get() or not os.path.isfile(new_product.file_path()):
-                new_product.generate(force=True, do_publish=True, do_validate=True)
+            for product_type in self.available_product_types():
+                if product_type is CameraMayaProduct:
+                    continue
+                new_product = self.get_product_of_type(product_type, create=True)
+                if not new_product.main_source.get() or not os.path.isfile(new_product.file_path()):
+                    new_product.generate(force=True, do_publish=True, do_validate=True)
 
 
 class SplitJob(MayaLocalJob):

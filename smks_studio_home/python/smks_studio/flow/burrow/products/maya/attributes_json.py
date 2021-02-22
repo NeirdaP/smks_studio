@@ -60,3 +60,24 @@ class ShotAttributesJsonProduct(AttributesJsonProduct):
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
+
+
+class CameraAttributesJsonProduct(AttributesJsonProduct):
+    INGEST_PRIORITY = 130
+    FAMILY = 'CameraAttributes'
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_for_camera
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        source = self.main_source.get()
+        product_file = self.file.path()
+
+        maya_utils.open_scene(source.get_direct_read_path())
+
+        range = maya_utils.get_range()
+        execute_for_camera(product_file, range[0], range[1])
+
+        worker.set_progress(2, 2, 'Publishing Scene.')
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
