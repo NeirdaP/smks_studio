@@ -61,6 +61,7 @@ class LookdevTask(AssetProductTask):
     _asset = flow.Parent(2)
 
     LOOKDEV_INPUT = "LookdevSet"
+    TYPENAME = "Lookdev"
 
     def __init__(self, parent, name):
         from . import SetTask
