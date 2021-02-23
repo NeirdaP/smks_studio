@@ -740,6 +740,10 @@ class BlenderLookdevWork(BlenderWork):
                         "Error when importing %s: %s" % (input_path, str(e))
                     )
                 handled = True
+
+                layer_col = blender_utils.find_layer_collection("*%s*:MODEL*" % input.asset.get().name())
+                layer_col.exclude = not input.enabled()
+
         elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 import_attributes_in_blender.execute_in_blender(input_path)
