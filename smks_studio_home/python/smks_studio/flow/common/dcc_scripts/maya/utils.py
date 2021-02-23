@@ -425,7 +425,9 @@ def list_objects_in_namespace(namespace, messager=None):
     return []
 
 
-def list_root_in_namespaces(namespace, messager):
+def list_root_in_namespaces(namespace, messager=None):
+    if not messager:
+        messager = print_message
     try:
         objects = cmds.ls(cmds.namespaceInfo(namespace, lod=True, r=True, dp=True), transforms=True, l=True)
     except RuntimeError:
@@ -836,9 +838,11 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
             return
 
     if not loaded:
-        cmds.file(unloadReference=loaded)
+        cmds.file(unloadReference=ref_node)
 
-    if os.path.abspath(cmds.referenceQuery(ref_node, filename=True)) == os.path.abspath(scene_path):
+    current_path = os.path.abspath(cmds.referenceQuery(ref_node, filename=True, unresolvedName=True)).rsplit('{', 1)[0]
+    messager("%s %s" % (current_path, os.path.abspath(scene_path)))
+    if current_path == os.path.abspath(scene_path):
         messager("\tReference is already from %s" % scene_path)
         return
 
@@ -894,7 +898,7 @@ def remove_reference(ref, messager=None):
         messager("\tCannot remove it: %s" % e)
 
 
-def ensure_reference(ref_scene_path, namespace, parent=None, reload=False, messager=None):
+def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload=False, messager=None):
     messager = messager or print_message
 
     messager('Ensuring Reference to (%s:)%s' % (namespace, ref_scene_path,))
@@ -902,14 +906,15 @@ def ensure_reference(ref_scene_path, namespace, parent=None, reload=False, messa
     if not node.endswith('RN'):
         node += 'RN'
     try:
-        nodes = cmds.referenceQuery(node, nodes=True, dagPath=True)
+        existing_path = cmds.referenceQuery(node, filename=True)
     except RuntimeError as e:
-        return add_reference(ref_scene_path, parent=parent, namespace=namespace, messager=messager)
+        return add_reference(ref_scene_path, parent=parent, namespace=namespace, loaded=loaded, messager=messager)
     else:
-        if reload or not cmds.referenceQuery(node, isLoaded=True) \
-                or os.path.abspath(cmds.referenceQuery(node, filename=True)) != os.path.abspath(ref_scene_path):
+        if loaded and (reload
+                       or not cmds.referenceQuery(node, isLoaded=True)
+                       or os.path.abspath(existing_path) != os.path.abspath(ref_scene_path)):
             cmds.file(ref_scene_path, loadReference=node)
-        return nodes
+        return cmds.referenceQuery(node, nodes=True, dagPath=True)
 
 
 def reload_reference(ref_scene_path, namespace, messager=None):
@@ -1656,11 +1661,16 @@ def fix_broken_shader(messager=None):
 
     for my_referenced_object in cmds.ls(type='mesh'):
         # print(myReferencedObject)
+        messager("Check %s shader" % my_referenced_object)
         shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
 
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             shading.assign_shader(material, [my_referenced_object])
+
+
+def clean_renders_nodes():
+    cmds.unloadPlugin('mtoa', force=True)
 
 
 def repath_all_with_smart_paths():

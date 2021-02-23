@@ -328,7 +328,7 @@ class MayaAnimWork(MayaWork):
         from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
 
         try:
-            import maya.cmds
+            import maya.cmds as cmds
         except ImportError:
             super(MayaWork, self).update(**kwargs)
         else:
@@ -340,17 +340,28 @@ class MayaAnimWork(MayaWork):
             worker = FakeMayaWorker()
 
             self.file.dependencies.clear()
+            existing = [namespace for namespace in cmds.namespaceInfo(listOnlyNamespaces=True) if '_id' in namespace]
             for i, input in enumerate(self._task.inputs.mapped_items()):
+                try:
+                    existing.remove(input.namespace.get())
+                except ValueError:
+                    pass
                 if kwargs.get("only_missing"):
-                    print(len(maya_utils.list_objects_in_namespace(input.namespace.get())))
                     if len(maya_utils.list_objects_in_namespace(input.namespace.get())):
                         continue
                 if not kwargs.get("apply_set_dress", True):
                     if isinstance(input, AssetActorInput):
-                        print(input.actor.get_actor())
                         if isinstance(input.actor.get_actor(), SceneDescriptionActor):
                             continue
                 self._ingest_input(worker, source_path, input, True)
+            trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
+            for namespace in existing:
+                for root in maya_utils.list_root_in_namespaces(namespace):
+                    try:
+                        root = cmds.parent(root, trash)
+                    except RuntimeError:
+                        pass
+                    cmds.hide(root)
             self.file.dependencies.lock.set(True)
             self.post_configure_scene(worker, True)
 
@@ -414,9 +425,7 @@ class MayaAnimWork(MayaWork):
                                                             messager=worker.message)
                         else:
                             maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
-                                                        messager=worker.message)
-                        if not enabled and cmds.objExists(namespace+'RN'):
-                            maya_utils.unload_reference(namespace + 'RN')
+                                                        loaded=enabled, messager=worker.message)
                         reference = input_path
                         handled = True
                 elif isinstance(anim_input, SceneDescriptionJson) and enabled:
