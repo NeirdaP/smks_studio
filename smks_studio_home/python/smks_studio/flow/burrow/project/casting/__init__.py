@@ -5,7 +5,7 @@ import getpass
 
 from kabaret import flow
 from six import string_types as basestring
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject, SmksAction, SmksConnection
 
 from smks_kabaret.flow import SmksMap
 
@@ -129,7 +129,7 @@ class CastingItem(SmksObject):
 
     _casting = flow.Parent()
 
-    casted = flow.Connection(flow.Object).ui(editable=False)
+    casted = SmksConnection(flow.Object).ui(editable=False)
     enabled = flow.BoolParam(True)
 
     cast_id = flow.Param(1).ui(editable=False, hidden=True)
@@ -137,7 +137,7 @@ class CastingItem(SmksObject):
     comment = flow.Param('').ui(hidden=True)
 
     origin = flow.Param('')
-    parent = flow.Connection(flow.Object)
+    parent = SmksConnection(flow.Object)
 
     toggle_this_asset = flow.Child(ToggleCastingItemAction).ui(hidden=True)
     duplicate_this_asset = flow.Child(DuplicateCastingItemAction).ui(hidden=True)
