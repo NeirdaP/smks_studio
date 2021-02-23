@@ -277,7 +277,8 @@ class SynchronizeCasting(flow.Action):
                     print(e)
                 else:
                     print("Not Found, add %s" % sub_asset)
-                    casted = main_asset.casting.add(sub_asset, id)
+                    casted = main_asset.casting.add(sub_asset, id,
+                                                    origin="Synchro Casting of %s" % self._work.file.path_basename())
                     added.append(casted)
             if casted:
                 print("Found %s" % casted.reference_id.get())
