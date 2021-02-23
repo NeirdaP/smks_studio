@@ -207,9 +207,6 @@ class UpdateFromProdTracker(SmksAction):
         return super(UpdateFromProdTracker, self).allow_context(context)
 
     def run(self, button):
-        id = self._task._prod_tracker_id.get()
-        if not id:
-            return
         self._task.update_from_prod_tracker()
         self._task.touch()
 

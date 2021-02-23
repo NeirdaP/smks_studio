@@ -107,7 +107,11 @@ class KitsuClient(ProdTrackerClient):
     @handle_route_error
     def get_asset_tasks(self, asset):
         tasks = []
-        for task in gazu.task.all_tasks_for_asset(asset):
+        try:
+            prod_tracker_tasks = gazu.task.all_tasks_for_asset(asset)
+        except ValueError:
+            raise InvalidIDError(asset)
+        for task in prod_tracker_tasks:
             type = task["task_type_name"]
             if type not in self._task_types:
                 self._task_types[type] = gazu.task.get_task_type_by_name(type)
