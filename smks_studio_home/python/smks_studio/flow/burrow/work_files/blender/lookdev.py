@@ -287,7 +287,7 @@ class UpdateInputsAction(flow.Action):
 
 class SynchronizeCasting(flow.Action):
     _work = flow.Parent(2)
-    do_update = flow.BoolParam(False)
+    do_update_scene = flow.BoolParam(False)
 
     def needs_dialog(self):
         return True
@@ -300,6 +300,8 @@ class SynchronizeCasting(flow.Action):
         collection = utils.find_collection("*%s*:MODEL*" % main_asset.name())
 
         existing = set(main_asset.casting.mapped_names())
+        added = []
+        removed = []
 
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
@@ -323,20 +325,25 @@ class SynchronizeCasting(flow.Action):
                     else:
                         print("Not Found, add %s" % sub_asset)
                         casted = main_asset.casting.add(sub_asset, id)
+                        added.append(casted)
                 if casted:
                     print("Found %s" % casted.reference_id.get())
                     object["reference_id"] = casted.reference_id.get()
-                if casted.name() in existing:
-                    existing.remove(casted.name())
+                    if casted.name() in existing:
+                        existing.remove(casted.name())
 
         for name in existing:
             print("Remove %s" % name)
+            removed.append(name)
             main_asset.casting.remove(name)
 
-        main_asset.casting.notify_modification()
+        if removed:
+            main_asset.casting.notify_modification(removed, 'remove')
+        if added:
+            main_asset.casting.notify_modification(added, 'add')
         self._work._task.inputs.update_from_casting()
 
-        if self.do_update.get():
+        if self.do_update_scene.get():
             self._work.update()
 
         logger.info("Synchronize Ended")
@@ -431,6 +438,7 @@ class BlenderQARun(flow.Action):
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
+    _asset = flow.Parent(5)
 
     QA = flow.Child(BlenderQARun).ui(label='QA')
     update_inputs = flow.Child(UpdateInputsAction)
