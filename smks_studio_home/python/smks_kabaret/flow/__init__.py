@@ -560,13 +560,44 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             except flow.MissingChildError:
                 pass
 
-    def rows(self, filter=''):
+    def _filter_item(self, item_name, filters, extra_filters):
+        """
+        return the corresponding item if it match to the filters, else return None
+        :param item_name:
+        :param (list) filters: list of string filtering the name
+        :param (dict) extra_filters: extra dict defined by rows_extra_filters method
+        :return:
+        """
+        if not filters or any(filter in item_name.lower() for filter in filters):
+            return self.get_mapped(item_name)
+        return None
+
+    def rows_extra_filters(self):
+        return dict()
+
+    def rows(self, filter='', page_size=None):
         page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        for name in self.mapped_names(page_num, page_size):
-            if not filter or filter in name.lower():
-                yield self.row(self.get_mapped(name))
+        page_size = page_size or self.page_size()
+        filters = str(filter).lower().split(' ')
+        extra_filters = self.rows_extra_filters()
+        map_length = len(self)
+        count = 0
+
+        if page_size:
+            while count < page_size:
+                if page_num * page_size > map_length:
+                    return
+                for name in self.mapped_names(page_num, page_size):
+                    item = self._filter_item(name, filters, extra_filters)
+                    if item:
+                        yield self.row(item)
+                        count += 1
+                page_num += 1
+        else:
+            for name in self.mapped_names(page_num, page_size):
+                item = self._filter_item(name, filters, extra_filters)
+                if item:
+                    yield self.row(item)
 
     def change_type(self, mapped_name, object_type):
         mapped_names = []
@@ -651,13 +682,44 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
 
 class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDocumented)):
 
-    def rows(self, filter=''):
+    def _filter_item(self, item_name, filters, extra_filters):
+        """
+        return the corresponding item if it match to the filters, else return None
+        :param item_name:
+        :param (list) filters: list of string filtering the name
+        :param (dict) extra_filters: extra dict defined by rows_extra_filters method
+        :return:
+        """
+        if not filters or any(filter in item_name.lower() for filter in filters):
+            return self.get_mapped(item_name)
+        return None
+
+    def rows_extra_filters(self):
+        return dict()
+
+    def rows(self, filter='', page_size=None):
         page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        for name in self.mapped_names(page_num, page_size):
-            if not filter or filter in name.lower():
-                yield self.row(self.get_mapped(name))
+        page_size = page_size or self.page_size()
+        filters = str(filter).lower().split(' ')
+        extra_filters = self.rows_extra_filters()
+        map_length = len(self)
+        count = 0
+
+        if page_size:
+            while count < page_size:
+                if page_num * page_size > map_length:
+                    return
+                for name in self.mapped_names(page_num, page_size):
+                    item = self._filter_item(name, filters, extra_filters)
+                    if item:
+                        yield self.row(item)
+                        count += 1
+                page_num += 1
+        else:
+            for name in self.mapped_names(page_num, page_size):
+                item = self._filter_item(name, filters, extra_filters)
+                if item:
+                    yield self.row(item)
 
     def unit_test(self):
         raise NotImplementedError()

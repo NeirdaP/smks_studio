@@ -507,14 +507,6 @@ class Inputs(SmksMap, FolderMixin):
         items = super(Inputs, self).mapped_items(page_num, page_size)
         return sorted(items, key=lambda x: x.get_priority())
 
-    def rows(self, filter=''):
-        page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        for name in self.mapped_names(page_num, page_size):
-            if not filter or filter in name.lower():
-                yield self.row(self.get_mapped(name))
-
     def add(self, name, object_type=None):
         input = super(Inputs, self).add(name, object_type)
         input.priority.set(10 + len(self))

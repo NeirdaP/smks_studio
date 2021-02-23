@@ -57,6 +57,7 @@ class MayaWork(Work):
         version = None
         namespace = input.namespace.get()
         reference = ''
+        enabled = input.enabled.get()
 
         if isinstance(input, AssetActorInput):
             input = input.actor.get_actor()
@@ -65,17 +66,19 @@ class MayaWork(Work):
             input = input.product.get()
 
         if isinstance(input, Product) or isinstance(input, VersionableInput):
-            if isinstance(input, SceneDescriptionJson):
-                input.read_and_apply(MayaSceneDescription, sd_version=version)
-            elif isinstance(input, TexturesFolderProduct):
-                shading.repath_texture(input_path, worker.message)
-                reference = input_path
-            elif ext in ('.ma', '.mb', '.abc'):
+            if ext in ('.ma', '.mb', '.abc'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                    maya_utils.add_reference(input_path, namespace=namespace)
+                    maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
+                                             messager=worker.message)
+                    reference = input_path
+            elif enabled:
+                if isinstance(input, SceneDescriptionJson):
+                    input.read_and_apply(MayaSceneDescription, sd_version=version)
+                elif isinstance(input, TexturesFolderProduct):
+                    shading.repath_texture(input_path, worker.message)
                     reference = input_path
 
-        elif ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
+        elif enabled and ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
             # for files not handled by smks_studio (which is not versioned)
             try:
                 maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)

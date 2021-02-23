@@ -796,7 +796,7 @@ def import_files(files_by_namespace, messager=None):
                 import_file(file, namespace=namespace, messager=messager)
 
 
-def add_reference(scene_path, parent=None, namespace='', messager=None):
+def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None):
     messager = messager or print_message
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
 
@@ -820,10 +820,12 @@ def add_reference(scene_path, parent=None, namespace='', messager=None):
             new_root = cmds.parent(root, parent)
             parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
         return parented + ls(new_nodes, transforms=False)
+    if not loaded:
+        cmds.file(unloadReference='%sRN' % namespace)
     return new_nodes
 
 
-def change_reference(ref_node, scene_path, messager=None):
+def change_reference(ref_node, scene_path, loaded=True, messager=None):
     messager = messager or print_message
     messager('Change reference of %s:%s' % (ref_node, scene_path))
 
@@ -832,6 +834,13 @@ def change_reference(ref_node, scene_path, messager=None):
         if not ref_node:
             messager("Cannot find reference %s" % ref_node)
             return
+
+    if not loaded:
+        cmds.file(unloadReference=loaded)
+
+    if os.path.abspath(cmds.referenceQuery(ref_node, filename=True)) == os.path.abspath(scene_path):
+        messager("\tReference is already from %s" % scene_path)
+        return
 
     file_type = "mayaAscii"
     if scene_path.endswith('.abc'):

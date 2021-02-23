@@ -222,7 +222,7 @@ class MayaBlastProduct(MayaProduct):
         light = cmds.createNode("volumeLight", p=light)
         cmds.setAttr("%s.intensity" % light, 0.1)
 
-        sleep_time = 10*math.log(len(self._task.inputs))
+        sleep_time = 20*math.log(len(self._task.inputs))
         worker.message("Sleeping to ensure asset loading %s" % sleep_time)
         time.sleep(sleep_time)
 
@@ -238,7 +238,7 @@ class MayaBlastProduct(MayaProduct):
         os.makedirs(local_path)
         worker.message("Blast into %s" % local_path)
         worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
-        self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first, first+1, width, height)
+        self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-2, first+5, width*0.5, height*0.5)
         blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-2, last+2, width, height)
         blast.start = first
         blast.end = last
