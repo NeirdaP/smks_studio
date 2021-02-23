@@ -116,6 +116,19 @@ class ShotInputs(Inputs):
         input_name = "%s_id%s" % (asset.name(), cast_id)
         return self.has_mapped_name(input_name)
 
+    def remove_asset(self, asset, cast_id):
+        cast_id = str(cast_id)
+        asset_name = asset.name() if isinstance(asset, flow.Object) else asset
+        for existing_name in self.mapped_names():
+            if cast_id not in existing_name:
+                continue
+            if asset_name in existing_name:
+                input = self.get_mapped(existing_name)
+                if isinstance(input, AssetActorInput) and input.asset.get().name() == asset_name\
+                        and (not cast_id or cast_id == self.get_mapped(existing_name).cast_id.get()):
+                    self.remove(existing_name)
+                    return
+
     def add_input_from_asset(self, asset, cast_id=None):
         cast_id = str(cast_id) if cast_id else ''
         for existing_name in self.mapped_names():

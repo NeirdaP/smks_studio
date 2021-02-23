@@ -19,6 +19,7 @@ from smks_studio.flow.common.task.tasks import Tasks
 
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
+from smks_studio.flow.common.task import STATUS_DONE
 
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaProduct, MayaAlembicBaked
@@ -96,20 +97,14 @@ class ShotTasks(Tasks):
             Title=task.name()
         ))
 
-    def rows(self, filter=''):
-        from smks_studio.flow.common.task import STATUS_DONE
-        page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        result = []
-        for name in self.mapped_names(page_num, page_size):
-            if name.lower() in ('shot_status', 'shot_statut', 'breakdown', 'spline', 'blocking'):
-                continue
-            if not filter or filter in name.lower():
-                item = self.get_mapped(name)
-                if self._show_done or item.status.get() != STATUS_DONE:
-                    result.append(self.row(item))
-        return result
+    def _filter_item(self, item_name, filters, extra_filters):
+        if item_name.lower() in ('shot_status', 'shot_statut', 'breakdown', 'spline', 'blocking'):
+            return None
+        item = super(ShotTasks, self)._filter_item(item_name, filters, extra_filters)
+        if item:
+            if not self._show_done and item.status.get() == STATUS_DONE:
+                return None
+        return item
 
 
 class ExtraResources(Browser):
@@ -166,7 +161,7 @@ class Shot(TasksGroupTask):
 
     explore = flow.Child(ExploreEditAction)
     montage = flow.Child(Montage)
-    casting = flow.Child(Casting).ui(show_filter=True)
+    casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     extra_resources = flow.Child(ExtraResources)
     shots = flow.Child(SequenceShots).ui(expanded=True)
@@ -261,12 +256,16 @@ class Shot(TasksGroupTask):
         if errors:
             logger.error("Following errors occurred:\n - " + '\n - '.join(errors))
 
-    def casting_modified(self):
+    def casting_modified(self, items, type):
         from .shot_task import ShotProductTask
         for task in self.tasks.mapped_items():
             if isinstance(task, ShotProductTask):
                 if task.enabled_casting_actor_types():
-                    task.inputs.update_from_casting()
+                    for item in items:
+                        if type == 'add':
+                            task.inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
+                        elif type == 'remove':
+                            task.inputs.remove_asset(item.asset.get(), item.cast_id.get())
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
@@ -291,6 +290,7 @@ class Shot(TasksGroupTask):
             self._prod_tracker_id.set(0)
             return
         logger = logging.getLogger("kabaret.smks_studio.burrow")
+        added = []
 
         if casting:
             current_casting = dict()
@@ -307,12 +307,12 @@ class Shot(TasksGroupTask):
                     except flow.MappedNameError:
                         logger.warning("Cannot find asset %s" % asset_name)
                     else:
-                        self.casting.add_asset(asset, notify=False)
+                        added.append(self.casting.add_asset(asset, notify=False))
                 else:
                     current_casting[asset_name] -= 1
         for item in self.casting.mapped_items():
             item.import_sub_casting(only_missing=True)
-        self.casting.notify_modification()
+        self.casting.notify_modification(added, 'add')
         for shot in self.get_sequence_shots():
             if not len(shot.casting):
                 shot.casting.add_casting(self.casting)
@@ -1190,17 +1190,17 @@ class Shots(Tasks):
         shot_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
         ui['expanded'] = any(dpt in current_user['departments'] for dpt in shot_departments)
 
-    def rows(self, filter=''):
-        from smks_studio.flow.common.task import STATUS_DONE
-        page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        for name in self.mapped_names(page_num, page_size):
-            if not filter or filter in name.lower():
-                item = self.get_mapped(name)
-                if (self._show_done or item.status.get() != STATUS_DONE)\
-                        and (self._show_sequences.get() or not item.is_sequence()):
-                    yield self.row(item)
+    def rows_extra_filters(self):
+        return dict(show_sequences=self._show_sequences.get())
+
+    def _filter_item(self, item_name, filters, extra_filters):
+        item = super(Shots, self)._filter_item(item_name, filters, extra_filters)
+        if item:
+            if not self._show_done and item.status.get() == STATUS_DONE:
+                return None
+            if not extra_filters["show_sequences"] and item.is_sequence():
+                return None
+        return item
 
     def columns(self):
         return ['Title', 'Montage', 'Status']

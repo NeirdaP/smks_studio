@@ -14,7 +14,6 @@ from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingF
 from .asset_task import AssetProductTask
 
 
-
 class LookdevBlenderProduct(BlenderProduct):
     FAMILY = 'LookdevProduct'
 
