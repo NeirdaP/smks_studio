@@ -61,7 +61,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     cmds.AbcExport(j=cmd)
 
 
-def export_transforms(namespaces, alembic_path, scale=1.0, message=None):
+def export_transforms(namespaces, alembic_path, scale=1.0, messager=None):
     """
     Export an alembic with just transforms animation
     :param namespace: namespace lisf of asset you want to export
@@ -72,7 +72,8 @@ def export_transforms(namespaces, alembic_path, scale=1.0, message=None):
     for namespace in namespaces:
 
         if not cmds.objExists(namespace+':c_FLY'):
-            message("%s does not exists, it won't be exported" % namespace)
+            if messager:
+                messager("%s does not exists, it won't be exported" % namespace)
             continue
 
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
