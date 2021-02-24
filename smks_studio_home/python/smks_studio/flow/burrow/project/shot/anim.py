@@ -359,7 +359,7 @@ class MayaAnimWork(MayaWork):
                 for root in maya_utils.list_root_in_namespaces(namespace):
                     try:
                         root = cmds.parent(root, trash)
-                    except RuntimeError:
+                    except:
                         pass
                     cmds.hide(root)
             self.file.dependencies.lock.set(True)
@@ -428,7 +428,7 @@ class MayaAnimWork(MayaWork):
                                                         loaded=enabled, messager=worker.message)
                         reference = input_path
                         handled = True
-                elif isinstance(anim_input, SceneDescriptionJson) and enabled:
+                elif isinstance(anim_input, SceneDescriptionJson):
                     def reparent_asset(namespace, asset):
                         for root in maya_utils.reference_roots(namespace):
                             try:
@@ -510,25 +510,60 @@ class MayaAnimWork(MayaWork):
         ns = 'CM_{0}'.format(shot.name())
         cmds.namespace(set=':')
 
-        camera_node_list = maya_utils.import_file(
-            make_smart_path(camera_path), namespace=ns, parent=camera_parent, messager=messager)
+        # CLEAN IMPORTED CAMS:
+        if cmds.listRelatives('ASSETS|CM', children=True):
+            for asset in cmds.listRelatives('ASSETS|CM', children=True):
+                try:
+                    cmds.delete(asset)
+                except:
+                    print('{0} is a ref, do not delete'.format(asset))
+
+        camera_node_list = None
+
+        if cmds.namespace(exists=ns):
+            asset_list = []
+            cmds.namespace(set=ns)
+            for asset in cmds.namespaceInfo(listNamespace=True):
+                asset_list.append(asset)
+
+            for asset in asset_list:
+                if cmds.referenceQuery(asset, isNodeReferenced=True):
+                    messager('EXISTS AND IS REFERENCED : {0}'.format(ns))
+                    camera_node_list = maya_utils.reload_reference(camera_path, namespace=ns, messager=messager)
+                else:
+                    messager('EXISTS BUT NOT REFERENCED : {0}'.format(ns))
+                    cmds.namespace(set=':')
+                    camera_node_list = maya_utils.add_reference(
+                        camera_path, namespace=ns, parent=camera_parent, messager=messager)
+
+        else:
+            messager('DO NOT EXISTS : {0}'.format(ns))
+            camera_node_list = maya_utils.add_reference(
+                camera_path, namespace=ns, parent=camera_parent, messager=messager)
+
+        # camera_node_list = maya_utils.import_file(
+        #     make_smart_path(camera_path), namespace=ns, parent=camera_parent, messager=messager)
         self.file.dependencies.list.add_item_from(make_smart_path(camera_path), camera_product.file)
 
-        alembic_node = None
-        cam_node = None
-        for node in camera_node_list:
-            if cmds.objectType(node, isType='AlembicNode'):
-                alembic_node = node
-            elif cmds.objectType(node, isType='camera') and shot_name_l in node.lower():
-                cam_node = node
+        alembic_node_list = None
+        cam_node_list = None
 
-        if alembic_node:
-            offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
-            camera_offset = offset_value + shot.montage.first.get()
-            cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
+        if camera_node_list:
+            for node in camera_node_list:
+                if cmds.ls(node, type='AlembicNode'):
+                    alembic_node_list = cmds.ls(node, type='AlembicNode')
+                elif cmds.ls(node, type='camera') and shot_name_l in node.lower():
+                    cam_node_list = cmds.ls(node, type='AlembicNode')
 
-        if cam_node:
-            maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
+        if alembic_node_list:
+            for alembic_node in alembic_node_list:
+                offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
+                camera_offset = offset_value + shot.montage.first.get()
+                cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
+
+        if cam_node_list:
+            for cam_node in camera_node_list:
+                maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.utils.file import make_smart_path
@@ -561,15 +596,17 @@ class MayaAnimWork(MayaWork):
                 for cam in cmds.ls(type='camera'):
                     if 'CM_Main' not in cam:
                         continue
-                    camera_transform = cmds.listRelatives(cam, parent=True)[0]
-                    camera_long_name = cmds.ls(camera_transform, long=True)[0]
-                    if camera_long_name.split('|')[2] == 'CH':
-                        continue
+                    camera_transform = cmds.listRelatives(cam, parent=True)[0] or []
+                    if camera_transform:
+                        camera_long_name = cmds.ls(camera_transform, long=True)[0]
+                        if camera_long_name:
+                            if camera_long_name.split('|')[2] == 'CH':
+                                continue
 
-                    if len(camera_long_name.split('|')) > 5:
-                        continue
+                            if len(camera_long_name.split('|')) > 5:
+                                continue
 
-                    cmds.delete(camera_transform)
+                        cmds.delete(camera_transform)
 
                 for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
                     if ns.startswith(':CM_Act'):
