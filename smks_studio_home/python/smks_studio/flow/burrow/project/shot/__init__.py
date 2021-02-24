@@ -274,6 +274,7 @@ class Shot(TasksGroupTask):
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
+        from smks_studio.flow.common.task import STATUS_CANCELLED
         id = self._prod_tracker_id.get()
 
         if not id:
@@ -301,15 +302,21 @@ class Shot(TasksGroupTask):
                 current_casting[asset_name] += 1
 
             for asset_name, asset_id in casting:
-                if not current_casting.get(asset_name):
-                    try:
-                        asset = self.root().project().assets.get_mapped(asset_name)
-                    except flow.MappedNameError:
-                        logger.warning("Cannot find asset %s" % asset_name)
-                    else:
+                try:
+                    asset = self.root().project().assets.get_mapped(asset_name)
+                except flow.MappedNameError:
+                    logger.warning("Cannot find asset %s" % asset_name)
+                    continue
+                asset.update_from_prod_tracker()
+                if asset.status.get() != STATUS_CANCELLED:
+                    if not current_casting.get(asset_name):
                         added.append(self.casting.add_asset(asset, notify=False))
+                    else:
+                        current_casting[asset_name] -= 1
                 else:
-                    current_casting[asset_name] -= 1
+                    if current_casting.get(asset_name):
+                        self.casting.remove_assets(asset)
+                        current_casting[asset_name] = 0
         for item in self.casting.mapped_items():
             item.import_sub_casting(only_missing=True)
         self.casting.notify_modification(added, 'add')

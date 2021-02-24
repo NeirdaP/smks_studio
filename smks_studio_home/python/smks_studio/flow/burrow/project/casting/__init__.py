@@ -465,6 +465,27 @@ class ClearCastingAction(flow.Action):
         self._casting.touch()
 
 
+class CleanCastingAction(SmksAction):
+
+    _casting = flow.Parent()
+
+    DEFAULT_MESSAGE = "Clean broken casted or omit assets"
+    OK = "Clean"
+
+    def run(self, button):
+        from smks_studio.flow.common.task import STATUS_CANCELLED
+        if button is self.CANCEL:
+            return
+        for item in self._casting.mapped_items():
+            if not item.casted.get():
+                self._casting.remove(item.name())
+                continue
+            asset = item.casted.get()
+            asset.update_from_prod_tracker()
+            if asset.status.get() == STATUS_CANCELLED:
+                self._casting.remove(item.name())
+
+
 class Casting(SmksMap):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/casting"
     ICON = 'casting'
@@ -476,6 +497,7 @@ class Casting(SmksMap):
     _remove_asset = flow.Child(RemoveAssetFromCasting)
     _add_missing = flow.Child(AddMissingAssetToCasting)
 
+    clean_casting = flow.Child(CleanCastingAction)
     remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
     force_usable = flow.Param(False).ui(editor='bool')
@@ -488,6 +510,24 @@ class Casting(SmksMap):
         super(Casting, self).__init__(*args, **kwargs)
         self._extended_infos = False
 
+    def mapped_items(self, page_num=0, page_size=None):
+        from smks_studio.flow.common.task import STATUS_CANCELLED
+
+        items = []
+        for item in super(Casting, self).mapped_items():
+            if not item.casted.get():
+                print("BROKEN casted %s" % item.name())
+                self.remove(item.name())
+                continue
+            asset = item.casted.get()
+            asset.update_from_prod_tracker()
+            if asset.status.get() == STATUS_CANCELLED:
+                print("BROKEN casted %s" % item.name())
+                self.remove(item.name())
+                continue
+            items.append(item)
+        return items
+
     def get_casting_info(self):
         '''
         Returns a list of:
@@ -496,6 +536,9 @@ class Casting(SmksMap):
         '''
         ret = []
         for item in self.mapped_items():
+            if not item.casted.get():
+                print("%s asset is broken" % item.name())
+                continue
             ret.append(item.get_casting_info())
         return ret
 
@@ -516,7 +559,7 @@ class Casting(SmksMap):
 
     def _fill_row_cells(self, row, item):
         row.update(dict(
-            Namespace=item.namespace.get(),
+            Namespace=item.namespace.get() if item.casted.get() else '/!\\ GHOST /!\\',
             Origin=item.origin.get(),
             Parent=item.parent.get().name() if item.parent.get() else ''
         ))
