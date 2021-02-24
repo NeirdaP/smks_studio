@@ -1,8 +1,10 @@
 """
 Create a clean asset hierarchy from ingest asset and export it to alembic for lookdev
 """
-from maya import cmds, mel
 
+import os
+
+from maya import cmds, mel
 from . import utils
 
 
