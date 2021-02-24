@@ -27,6 +27,12 @@ class BlenderActor(BlenderProduct):
     def _update_main_source(self):
         pass
 
+    def update_from_source(self, source):
+        from . import SetTask
+        if isinstance(self._asset, SetTask):
+            return
+        super(BlenderActor, self).update_from_source(source)
+
     def pre_make_product(self):
         try:
             product = self._asset.get_task("Lookdev").default_product()
@@ -685,7 +691,8 @@ class SceneDescriptionActor(SceneDescriptionJson):
         from .lookdev import LookdevTask
 
         product_l = self._asset.get_task_of_type(LookdevTask).get_product_of_type(SceneDescriptionJson)
-        product_s = self._asset.get_task_of_type(SetupTask).get_product_of_type(SceneDescriptionJson)
+        setup_task = self._asset.get_task_of_type(SetupTask)
+        product_s = setup_task.get_product_of_type(SceneDescriptionJson) if setup_task else None
 
         product = None
         file_date = 0
