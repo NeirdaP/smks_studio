@@ -340,6 +340,7 @@ class Product(BaseProduct):
 
     def __init__(self, parent, name):
         super(Product, self).__init__(parent, name)
+
         if self.main_source.get():
             return
 
