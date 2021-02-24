@@ -211,10 +211,10 @@ def execute_for_camera(json_path, start, end):
 
         for frame, value in enumerate(key_values or []):
             if frame == 0:
-                data[short_attr][start + frame] = value
+                data[short_attr][int(start + frame)] = value
                 continue
             if value != key_values[frame - 1]:
-                data[short_attr][end + frame] = value
+                data[short_attr][int(start + frame)] = value
 
     with open(json_path, "w") as file:
         json.dump(data, file, indent=4)
