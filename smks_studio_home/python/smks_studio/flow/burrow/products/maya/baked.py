@@ -166,7 +166,7 @@ class MayaActorLayoutBaked(MayaAlembicBaked):
                           or isinstance(ipt.actor.get_actor(), MayaGPUActor))]
 
         worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
-        export_transforms(namespaces, product_file, worker.message)
+        export_transforms(namespaces, product_file, messager=worker.message)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
