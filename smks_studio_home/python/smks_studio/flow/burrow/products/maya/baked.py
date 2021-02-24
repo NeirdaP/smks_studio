@@ -160,12 +160,13 @@ class MayaActorLayoutBaked(MayaAlembicBaked):
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
 
-        namespaces = [ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
-                     and (isinstance(ipt.actor.get_actor(), MayaLayoutActor)
+        namespaces = [ipt.namespace.get() for ipt in self._task.inputs.mapped_items()
+                      if isinstance(ipt, AssetActorInput)
+                      and (isinstance(ipt.actor.get_actor(), MayaLayoutActor)
                           or isinstance(ipt.actor.get_actor(), MayaGPUActor))]
 
         worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
-        export_transforms(namespaces, product_file)
+        export_transforms(namespaces, product_file, worker.message)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
