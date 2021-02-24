@@ -41,6 +41,17 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     cmds.AbcExport(j=cmd)
 
 
+def export_transforms(namespaces, alembic_path):
+    locators = []
+    for namespace in namespaces:
+        locator = cmds.spaceLocator(name=namespace + ':locator')[0]
+        locators.append(locator)
+        parent = cmds.parentConstraint(namespace+':c_FLY', locator)[0]
+        scale = cmds.scaleConstraint(namespace+':c_FLY', locator)[0]
+    export_alembic(alembic_path, objects_list=locators)
+    cmds.delete(locators)
+
+
 def double_alembic_export(asset, alembic_path, start=None, end=None, scale=1.0):
     from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
@@ -102,4 +113,3 @@ def generate_double_export_alembic(asset, alembic_path, start=1, end=1, id=1):
                                      is_temp=False,
                                      start=start,
                                      end=end)
-
