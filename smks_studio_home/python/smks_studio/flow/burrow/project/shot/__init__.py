@@ -265,7 +265,7 @@ class Shot(TasksGroupTask):
                         if type == 'add':
                             task.inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
                         elif type == 'remove':
-                            task.inputs.remove_asset(item.asset.get(), item.cast_id.get())
+                            task.inputs.remove(item)
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
