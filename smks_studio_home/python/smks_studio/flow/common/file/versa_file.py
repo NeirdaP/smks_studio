@@ -146,7 +146,7 @@ class VersaSystem(VersioningSystem):
             return self.files_id[file] > 0
         except KeyError:
             result = self.send_command('file_id "%s"' % file)
-            return result > 0
+            return result and result > 0
 
     def add_to_versioning(self, file):
         try:

@@ -86,7 +86,7 @@ def get_reference(selection=True):
     for asset in cmds.ls(sl=True):
         namespace = asset.split(':')[0]
         for ref in cmds.ls(rf=True):
-            if namespace in ref:
+            if ref.startswith("%sRN" % namespace):
                 references.append(ref)
 
     if not references:

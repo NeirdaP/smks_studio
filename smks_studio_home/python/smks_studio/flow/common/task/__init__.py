@@ -380,6 +380,10 @@ class Task(SmksObject, FolderMixin):
         raise NotImplementedError()
 
     def add_comment(self, message, status=None):
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
         if self._prod_tracker_id.get():
             prod_tracker = self.root().project().production_tracker_client()
-            prod_tracker.post_task_comment(self._prod_tracker_id.get(), message, status=status)
+            try:
+                prod_tracker.post_task_comment(self._prod_tracker_id.get(), message, status=status)
+            except InvalidIDError:
+                print("Cannot post comment !")

@@ -1,9 +1,88 @@
 """
 Create a clean asset hierarchy from ingest asset and export it to alembic for lookdev
 """
-from maya import cmds, mel
 
+import os
+
+from maya import cmds, mel
 from . import utils
+
+
+def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1.0):
+    """
+    Export an alembic
+    :param alembic_filepath: alembic output filepath
+    :param root: object from with alembic meshes is exported
+    :param objects_list: all objects to export
+    :param start: first frame
+    :param end: last frame
+    :param scale: scale to apply before to export
+    """
+
+    if not os.path.exists(os.path.dirname(alembic_filepath)):
+        os.makedirs(os.path.dirname(alembic_filepath))
+
+    if not start or not end:
+        start = cmds.playbackOptions(min=True, q=True)
+        end = cmds.playbackOptions(max=True, q=True)
+
+    if int(scale) != 1 and root:
+        cmds.select(root, hi=True)
+        utils.clean_transforms(cmds.ls(sl=True))
+
+        cmds.setAttr("%s.scaleX" % root, scale)
+        cmds.setAttr("%s.scaleY" % root, scale)
+        cmds.setAttr("%s.scaleZ" % root, scale)
+
+        utils.clean_transforms(cmds.ls(sl=True))
+
+    if int(scale) != 1 and objects_list:
+
+        all = cmds.ls("|*|")
+        locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+
+        for ob in all:
+            if ob not in objects_list:
+                cmds.parent(ob, locator)
+
+        cmds.setAttr("%s.scaleX" % locator, scale)
+        cmds.setAttr("%s.scaleY" % locator, scale)
+        cmds.setAttr("%s.scaleZ" % locator, scale)
+
+    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -selection" % (alembic_filepath, start, end)
+
+    if root:
+        cmd += " -root %s" % root
+
+    if objects_list :
+        cmds.select(objects_list)
+        cmd += " -selection"
+
+    cmds.AbcExport(j=cmd)
+
+
+def export_transforms(namespaces, alembic_path, scale=1.0, messager=None):
+    """
+    Export an alembic with just transforms animation
+    :param namespace: namespace lisf of asset you want to export
+    :param alembic_path: alembic output filepath
+    :param scale : a scale value to apply before export
+    """
+    locators = []
+    for namespace in namespaces:
+
+        if not cmds.objExists(namespace+':c_FLY'):
+            if messager:
+                messager("%s does not exists, it won't be exported" % namespace)
+            continue
+
+        locator = cmds.spaceLocator(name=namespace + ':locator')[0]
+        locators.append(locator)
+        cmds.parentConstraint(namespace+':c_FLY', locator)
+        cmds.scaleConstraint(namespace+':c_FLY', locator)
+
+    export_alembic(alembic_path, objects_list=locators, scale=scale)
+    cmds.delete(locators)
 
 
 def error_warning(message='', raiseError=False):
@@ -153,7 +232,8 @@ def move_geo(geos, parentGroup):
     move all geo from listAllMsh() into the input parentGroup
     """
     for asset in geos:
-        cmds.parent(asset, parentGroup)
+        if cmds.objExists(asset):
+            cmds.parent(asset, parentGroup)
 
 
 def get_frame_range_from_playback_options():

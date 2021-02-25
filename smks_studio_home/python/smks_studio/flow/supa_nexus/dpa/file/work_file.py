@@ -334,14 +334,14 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
             with open(self.file.path(), 'w'):
                 pass
 
-    def run_build_work_job(self, **kwargs):
+    def run_build_work_job(self, force=False, **kwargs):
         """
         Run a building job
         :param kwargs: values which configure the job flow.Parameters. The job type should have "do_publish" and
         "do_validate" parameters
         :return: the creating job, you can use job.wait() to wait for the job process ending
         """
-        job = self.build_work_jobs.create_job(force=kwargs.get("force", False))
+        job = self.build_work_jobs.create_job(force=force)
         self.configure_work_job(job, **kwargs)
         job.submit()
         self.build_work_jobs.touch()
@@ -349,11 +349,15 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
         return job
 
     def pre_build_work(self):
+        """
+        Called before running building job (subprocess)
+        :return:
+        """
         pass
 
-    def initialize(self, **kwargs):
+    def initialize(self, force=False, **kwargs):
         self.pre_build_work()
-        return self.run_build_work_job(**kwargs)
+        return self.run_build_work_job(force=force, **kwargs)
 
     def update_is_available(self):
         """
@@ -489,8 +493,7 @@ class Works(flow.Map, FolderMixin):
         current_works = self.mapped_items()
 
         if not object_type:
-
-            return self.get_default_work_type(for_basename=basename)
+            return self._task.get_default_work_type(for_basename=basename)
 
         try:
             new_entry = super(Works, self).add(basename, object_type)

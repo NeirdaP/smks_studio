@@ -4,10 +4,17 @@ from smks_studio.flow.common.action.video import VideoPlayersAction
 from .file import File
 
 
+class VideoExtension(flow.values.ChoiceValue):
+
+    CHOICES = ['mp4', 'mov', 'avi']
+
+
 class Video(File):
 
+    ICON = 'sequence'
+
     play = flow.Child(VideoPlayersAction)
+    type = flow.Param(VideoExtension.CHOICES[0], VideoExtension)
 
     def path_extension(self):
-        # TODO: have a param to make dynamic extension
-        return 'mp4'
+        return self.type.get()

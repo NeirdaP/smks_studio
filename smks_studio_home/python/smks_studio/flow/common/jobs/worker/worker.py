@@ -10,6 +10,7 @@ from six import text_type as unicode
 
 
 from kabaret.app.session import KabaretSession
+from smks_kabaret.flow.actors import SmksFlow
 
 
 class WriteTee(object):
@@ -77,6 +78,14 @@ class WorkerSession(KabaretSession):
         time.sleep(3)
         if self.job.is_running():
             self.job.cancel()
+
+    def _create_actors(self):
+        '''
+        Instanciate the session actors.
+        Subclasses can override this to install customs actors or
+        replace default ones.
+        '''
+        SmksFlow(self)
 
     def execute_job(self):
         import sys

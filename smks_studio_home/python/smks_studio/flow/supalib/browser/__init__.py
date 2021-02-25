@@ -630,7 +630,7 @@ class AssetList(flow.DynamicMap):
         self._set(key, data)
 
     def make_matchers(self, filter):
-        filters = filter.lower().strip().split(' ')
+        filters = str(filter).lower().strip().split(' ')
         matchers = []
         attribute, value = None, None
         for i, filter_component in enumerate(filters):
