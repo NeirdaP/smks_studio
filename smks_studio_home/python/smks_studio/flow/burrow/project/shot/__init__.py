@@ -26,6 +26,7 @@ from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
 from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct, AnimTask
+from .lighting import LightingTask
 
 
 class Montage(SmksObject):
@@ -140,9 +141,11 @@ class Shot(TasksGroupTask):
 
     TASK_TYPES = {
         "Layout": LayoutTask,
+        "Confo_Layout": LayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
-        "Confo_Layout": LayoutTask,
+        "Lighting": LightingTask,
+
     }
 
     SHOT_TYPE = 'Shot'
