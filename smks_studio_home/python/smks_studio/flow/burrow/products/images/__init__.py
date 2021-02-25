@@ -95,7 +95,7 @@ class TexturesFolderProduct(FolderProduct):
             threading.Thread(target=self.generate_multi_resolutions, args=[]).start()
             return
 
-        from smks_studio.utils.image import resize_images_from_folder
+        from smks_studio.utils.image import reduce_images_from_folder
         src_path = self.folder.get_version_path("VALID")
         logger = logging.getLogger("kabaret.smks_studio.image")
 
@@ -103,9 +103,9 @@ class TexturesFolderProduct(FolderProduct):
         if not os.path.exists(sources_path):
             sources_path = src_path
 
-        resize_images_from_folder(sources_path, os.path.join(src_path, self.MIDDLE_DIR),
+        reduce_images_from_folder(sources_path, os.path.join(src_path, self.MIDDLE_DIR),
                                   2048, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
-        resize_images_from_folder(sources_path, os.path.join(src_path, self.LOW_DIR),
+        reduce_images_from_folder(sources_path, os.path.join(src_path, self.LOW_DIR),
                                   512, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50+progress * 50)))
         logger.info("Multi resolution textures created\nprogress:100")
 
