@@ -637,7 +637,7 @@ def add_objects_to_set(objects, set_name, messager=None):
 
 def remove_objects_from_set(objects, set_name, messager=None):
     cmds.select(objects)
-    remove_selection_from_set(set_name, messager)
+    remove_selection_from_set(set_name, messager=messager)
 
 
 def assert_selection_set_exists(selection_set_name, messager):
@@ -1048,6 +1048,8 @@ def add_selection_to_set(name, messager=None):
 
 
 def remove_selection_from_set(name, messager=None):
+    messager = messager or print_message
+
     messager('Ensuring the %r set exists.' % name)
     try:
         selected = cmds.ls(sl=True) or []
