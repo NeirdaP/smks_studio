@@ -79,7 +79,9 @@ class AssetInputs(Inputs):
                 asset = item.asset.get()
                 if asset:
                     if self.make_name(asset, item.cast_id.get()) in existing:
-                        existing.remove(self.make_name(asset, item.cast_id.get()))
+                        input = self.get_mapped(self.make_name(asset, item.cast_id.get()))
+                        input.enabled.set(item.enabled.get())
+                        existing.remove(input.name())
                     else:
                         try:
                             existing.remove(self.add_input_from_asset(asset, item.cast_id.get()).name())
