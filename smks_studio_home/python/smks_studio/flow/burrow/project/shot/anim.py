@@ -336,6 +336,7 @@ class MayaAnimWork(MayaWork):
                         pass
                     cmds.hide(root)
                 if cmds.objExists(ref_node):
+                    maya_utils.remove_selection_from_set([ref_node], "%s_Casting" % self._shot.name())
                     maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                     maya_utils.unload_reference(ref_node)
             self.file.dependencies.lock.set(True)
@@ -388,30 +389,28 @@ class MayaAnimWork(MayaWork):
                     anim_input._asset.name()
                 )))
                 if ext in ('.ma', '.mb', '.abc'):
-                    if os.path.abspath(input_path) != os.path.abspath(main_source_path):
+                    ref_node = namespace + 'RN'
+                    if is_update and cmds.objExists(ref_node) and maya_utils.reference_roots(ref_node):
+                        if not enabled:
+                            maya_utils.unload_reference(ref_node)
+                        worker.message("%s is already loaded" % ref_node)
+                        # SKIP to avoid losing anim keys
+                        # try:
+                        #     maya_utils.change_reference(namespace, input_path, loaded=enabled,
+                        #                                 messager=worker.message)
+                        # except RuntimeError as e:
+                        #     worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
+                        #     maya_utils.change_reference(namespace, missing_asset_path.path(), loaded=enabled,
+                        #                                 messager=worker.message)
+                    else:
                         input_path = make_smart_path(input_path.replace('\\', '/'))
-                        ref_node = namespace+'RN'
-
-                        if is_update and cmds.objExists(ref_node) and maya_utils.reference_roots(ref_node):
-                            if not enabled:
-                                maya_utils.unload_reference(ref_node)
-                            worker.message("%s is already loaded" % ref_node)
-                            pass
-                            # SKIP to avoid losing anim keys
-                            # try:
-                            #     maya_utils.change_reference(namespace, input_path, loaded=enabled,
-                            #                                 messager=worker.message)
-                            # except RuntimeError as e:
-                            #     worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
-                            #     maya_utils.change_reference(namespace, missing_asset_path.path(), loaded=enabled,
-                            #                                 messager=worker.message)
-                        else:
-                            maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
-                                                        loaded=enabled, messager=worker.message)
+                        maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
+                                                    loaded=enabled, messager=worker.message)
                         if cmds.objExists(ref_node):
+                            maya_utils.remove_selection_from_set([ref_node], "%s_Uncasted" % self._shot.name())
                             maya_utils.add_objects_to_set([ref_node], '%s_Casting' % self._asset.name())
                         reference = input_path
-                        handled = True
+                    handled = True
                 elif isinstance(anim_input, SceneDescriptionJson):
                     def reparent_asset(namespace, asset):
                         for root in maya_utils.reference_roots(namespace):

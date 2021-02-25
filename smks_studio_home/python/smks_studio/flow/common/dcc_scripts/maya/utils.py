@@ -635,6 +635,11 @@ def add_objects_to_set(objects, set_name, messager=None):
     add_selection_to_set(set_name, messager)
 
 
+def remove_objects_from_set(objects, set_name, messager=None):
+    cmds.select(objects)
+    remove_selection_from_set(set_name, messager)
+
+
 def assert_selection_set_exists(selection_set_name, messager):
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
