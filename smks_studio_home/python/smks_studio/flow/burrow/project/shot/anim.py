@@ -630,7 +630,7 @@ class AssetAnimBakedJob(MayaLocalJob):
             double_alembic_export(namespace, filepath, start=range[0], end=range[1], scale=0.1)
 
             worker.set_progress(3+n, max, 'Publishing Bake.')
-            product.file.do_publish("Product Generation", True)
+            #product.file.do_publish("Product Generation", True)
 
 
 class ActorAnimChoices(SmksMultiChoice):
@@ -716,7 +716,7 @@ class AnimTask(BaseAnimTask):
     def on_validate(self, product):
         """
         Process run when task is validate
-        :product is the object on which you process validation (work or product)
+        :param  product: object on which you process validation (work or product)
         """
 
         from smks_studio.flow.burrow.project.shot.lighting import LightingTask
@@ -733,7 +733,6 @@ class AnimTask(BaseAnimTask):
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
         if isinstance(product, MayaAnimProduct):
-
             # GENERATE ANIM ASSET ABC
             anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
                           and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
@@ -745,6 +744,7 @@ class AnimTask(BaseAnimTask):
                     product_abc = self.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaActorAnimBaked.FAMILY))
                 else:
                     product_abc = self.outputs.add(asset_abc_name, object_type=MayaActorAnimBaked)
+                product_abc.main_source.set(product)
                 product_abc.asset_namespace.set(input.namespace.get())
 
             job = self.asset_to_bake.jobs.create_job()
@@ -754,8 +754,7 @@ class AnimTask(BaseAnimTask):
 
             # GENERATE LAYOUT ABC
             product_layout = self.get_product_of_type(MayaActorLayoutBaked, create=True)
-            if not product_layout.main_source.get() or not os.path.isfile(product_layout.file_path()):
-                product_layout.main_source.set(product_layout)
+            product_layout.main_source.set(product)
             product_layout.generate(force=True, do_publish=True, do_validate=True)
 
             # GENERATE CAMERA ABC
@@ -763,7 +762,7 @@ class AnimTask(BaseAnimTask):
             file_name = "%s-CameraAnim" % self._shot.name()
             cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
             if not cam_work:
-                cam_work = camera_task.add_work_file(file_name, MayaCamWork)
+                cam_work = camera_task.add_work_file(file_name, MayaAnimCamWork)
             else:
                 cam_work = cam_work[0]
 
@@ -772,8 +771,7 @@ class AnimTask(BaseAnimTask):
             cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
 
             # GENERATE LIGHTING
-            """
-            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
+            """lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
 
             for product in self.products.mapped_items():
                 if not product.name() in lighting_task.inputs.mapped_items():
@@ -785,14 +783,17 @@ class AnimTask(BaseAnimTask):
                 work.initialize(do_publish=True, do_validate=False)"""
 
 
-
-
 class CameraMayaProduct(MayaProduct):
 
     def _process_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.reap_references(worker.message)
         utils.save_scene(self.file.path())
+
+
+class CameraAnimMayaProduct(CameraMayaProduct):
+
+    FAMILY = "CameraAnim"
 
 
 class ResetCamAction(SmksAction):
@@ -804,9 +805,6 @@ class ResetCamAction(SmksAction):
 
 
 class MayaCamWork(MayaAnimWork):
-
-    def get_build_work_job_type(self):
-        return BuildCameraMayaWorkJob
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -851,8 +849,13 @@ class MayaCamWork(MayaAnimWork):
             self.file.do_publish(message, job.do_validate.get())
 
 
-class BuildCameraMayaWorkJob(BuildMayaWorkJob):
+class MayaAnimCamWork(MayaCamWork):
 
+    def get_build_work_job_type(self):
+        return BuildCameraMayaWorkJob
+
+
+class BuildCameraMayaWorkJob(BuildMayaWorkJob):
     is_anim = flow.BoolParam()
 
 
@@ -894,7 +897,7 @@ class CameraTask(BaseAnimTask):
         return None
 
     def available_product_types(self):
-        return [CameraMayaProduct, CameraBaked, CameraAttributesJsonProduct]
+        return [CameraMayaProduct, CameraAnimMayaProduct, CameraBaked, CameraAttributesJsonProduct]
 
     def get_default_product_type(self):
         return CameraMayaProduct
@@ -904,33 +907,27 @@ class CameraTask(BaseAnimTask):
         return []
 
     def on_validate(self, product):
-        super(CameraTask, self).on_validate(product)
-
-        anim_cam_work = None
-        for work in self.works.mapped_items():
-            if "CameraAnim" in work.basename.get():
-                anim_cam_work = work
 
         if isinstance(product, MayaCamWork):
-            new_product = self.get_product_of_type(CameraMayaProduct, create=True)
+            if isinstance(product, MayaAnimCamWork):
+                new_product = self.get_product_of_type(CameraAnimMayaProduct, create=True)
+            else:
+                new_product = self.get_product_of_type(CameraMayaProduct, create=True)
+            new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
-        if isinstance(product, CameraBaked) or isinstance(product, CameraAttributesJsonProduct):
+        if isinstance(product, CameraAnimMayaProduct):
             from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 
-            product.main_source.set(anim_cam_work)
-            lighting_task = self.get_shot().get_task_of_type(LightingTask)
-            lighting_task.inputs.add_input_from_product(product)
+            # generate cameraBaked and Json products
+            for product_type in (CameraBaked, CameraAttributesJsonProduct):
 
-        if isinstance(product, CameraMayaProduct):
-            for product_type in self.available_product_types():
-                if product_type is CameraMayaProduct:
-                    continue
                 new_product = self.get_product_of_type(product_type, create=True)
-                if not new_product:
-                    new_product = self.outputs.add('', object_type=product_type)
+                new_product.main_source.set(product)
 
-                new_product.main_source.set(anim_cam_work)
+                lighting_task = self.get_shot().get_task_of_type(LightingTask)
+                lighting_task.inputs.add_input_from_product(new_product)
+
                 new_product.generate(force=True, do_publish=True, do_validate=True)
 
 
