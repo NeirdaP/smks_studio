@@ -630,7 +630,7 @@ def smks_attribute_match(object1, object2):
     return get_smks_attribute(object1) == get_smks_attribute(object2)
 
 
-def add_objects_to_set(objects, set_name, messager):
+def add_objects_to_set(objects, set_name, messager=None):
     cmds.select(objects)
     add_selection_to_set(set_name, messager)
 
@@ -878,6 +878,25 @@ def unload_reference(ref, messager=None):
             messager("ERROR when unloading %r: %r" % (node, e))
             return
     cmds.file(ref_scene_path, unloadReference=node)
+
+
+def load_reference(ref, messager=None):
+    messager = messager or print_message
+
+    messager('Unloading Reference %s' % ref)
+    if os.path.dirname(ref):  # is path
+        node = cmds.referenceQuery(ref, referenceNode=True)
+        ref_scene_path = ref
+    else:  # is namespace
+        node = ref
+        if not node.endswith('RN'):
+            node += 'RN'
+        try:
+            ref_scene_path = cmds.referenceQuery(node, filename=True)
+        except Exception as e:
+            messager("ERROR when unloading %r: %r" % (node, e))
+            return
+    cmds.file(ref_scene_path, loadReference=node)
 
 
 def remove_reference(ref, messager=None):
