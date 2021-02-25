@@ -148,6 +148,30 @@ class UpdateCamerasAction(flow.Action):
         self._work.post_configure_scene(worker, is_update=False)
 
 
+class UpdateSoundsAction(SmksAction):
+
+    _work = flow.Parent(2)
+    _shot = flow.Parent(6)
+
+    CANCEL, OK = 'Cancel', 'Update'
+    DEFAULT_MESSAGE = 'Update sounds'
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        if self._shot.shot.get():
+            self._work.load_shot_sounds()
+        else:
+            shot_list = self._shot.get_sequence_shots()
+            sequence_in = self._shot.montage.get_scene_range()[0]
+
+            for shot in shot_list:
+                if '_Sh' not in shot.name():
+                    continue
+                self._work.load_shot_sounds(shot, sequence_in)
+
+
 class ImportStoryboardAction(flow.Action):
 
     _shot = flow.Parent(6)
@@ -236,75 +260,16 @@ class ImportPrevizAction(SmksAction):
 
 class SynchronizeCasting(flow.Action):
     _work = flow.Parent(2)
+    _anim = flow.Parent(4)
     do_update_scene = flow.BoolParam(False)
 
     def needs_dialog(self):
         return True
 
     def run(self, button):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        main_asset = self._work._asset
-        references = utils.ls(rf=True)
-
-        existing = set(main_asset.casting.mapped_names())
-        logger = logging.getLogger("kabaret.smks_studio.blender")
-
-        added = []
-        removed = []
-
-        for ref in references:
-            print("Process %s" % ref)
-
-            try:
-                namespace = cmds.referenceQuery(ref, namespace=True)
-            except RuntimeError:
-                continue
-            if namespace.startswith(':'):
-                namespace = namespace[1:]
-            namespace = namespace.split(':')[0]
-            sub_asset, id = namespace.rsplit('_id', 1)
-            try:
-                id = int(id)
-            except ValueError:
-                continue
-            print("Find %s %s" % (sub_asset, id))
-            casted = main_asset.casting.find(sub_asset, id)
-            if not casted:
-                try:
-                    sub_asset = self.root().project().assets.get_mapped(sub_asset)
-                except Exception as e:
-                    print(e)
-                else:
-                    print("Not Found, add %s" % sub_asset)
-                    casted = main_asset.casting.add(sub_asset, id,
-                                                    origin="Synchro Casting of %s" % self._work.file.path_basename())
-                    added.append(casted)
-            if casted:
-                print("Found %s" % casted.reference_id.get())
-                try:
-                    cmds.rename(ref, "%sRN" % casted.reference_id.get())
-                except RuntimeError:
-                    pass
-                if casted.name() in existing:
-                    existing.remove(casted.name())
-
-        for name in existing:
-            print("Remove %s" % name)
-            removed.append(name)
-            main_asset.casting.remove(name)
-
-        if removed:
-            main_asset.casting.notify_modification(removed, 'remove')
-        if added:
-            main_asset.casting.notify_modification(added, 'add')
-
-        self._work._task.inputs.update_from_casting()
+        self._work.synchronize_casting_from_scene()
         if self.do_update_scene.get():
             self._work.update()
-
-        logger.info("Synchronize Ended")
-        print("\nSynchronize Ended\n\n")
 
 
 class BaseMayaContextTools(MayaContext):
@@ -316,6 +281,7 @@ class BaseMayaContextTools(MayaContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     actors_manager = flow.Child(ShowActorsManager)
     update_cameras = flow.Child(UpdateCamerasAction)
+    update_sounds = flow.Child(UpdateSoundsAction)
     import_board = flow.Child(ImportStoryboardAction)
     edit_shot = flow.Child(ShowEditShotAction)
     import_previz = flow.Child(ImportPrevizAction)
@@ -344,7 +310,9 @@ class MayaAnimWork(MayaWork):
 
             self.file.dependencies.clear()
             existing = [namespace for namespace in cmds.namespaceInfo(listOnlyNamespaces=True) if '_id' in namespace]
+            print("EXISTING %s" % existing)
             for i, input in enumerate(self._task.inputs.mapped_items()):
+                print(input.namespace.get())
                 try:
                     existing.remove(input.namespace.get())
                 except ValueError:
@@ -359,12 +327,17 @@ class MayaAnimWork(MayaWork):
                 self._ingest_input(worker, source_path, input, True)
             trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
             for namespace in existing:
+                print("REMOVE %s" % namespace)
+                ref_node = namespace+'RN'
                 for root in maya_utils.list_root_in_namespaces(namespace):
                     try:
                         root = cmds.parent(root, trash)
                     except:
                         pass
                     cmds.hide(root)
+                if cmds.objExists(ref_node):
+                    maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
+                    maya_utils.unload_reference(ref_node)
             self.file.dependencies.lock.set(True)
             self.post_configure_scene(worker, True)
 
@@ -417,18 +390,26 @@ class MayaAnimWork(MayaWork):
                 if ext in ('.ma', '.mb', '.abc'):
                     if os.path.abspath(input_path) != os.path.abspath(main_source_path):
                         input_path = make_smart_path(input_path.replace('\\', '/'))
+                        ref_node = namespace+'RN'
 
-                        if is_update and cmds.objExists(namespace+'RN'):
-                            try:
-                                maya_utils.change_reference(namespace, input_path, loaded=enabled,
-                                                            messager=worker.message)
-                            except RuntimeError as e:
-                                worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
-                                maya_utils.change_reference(namespace, missing_asset_path.path(), loaded=enabled,
-                                                            messager=worker.message)
+                        if is_update and cmds.objExists(ref_node) and maya_utils.reference_roots(ref_node):
+                            if not enabled:
+                                maya_utils.unload_reference(ref_node)
+                            worker.message("%s is already loaded" % ref_node)
+                            pass
+                            # SKIP to avoid losing anim keys
+                            # try:
+                            #     maya_utils.change_reference(namespace, input_path, loaded=enabled,
+                            #                                 messager=worker.message)
+                            # except RuntimeError as e:
+                            #     worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
+                            #     maya_utils.change_reference(namespace, missing_asset_path.path(), loaded=enabled,
+                            #                                 messager=worker.message)
                         else:
                             maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
                                                         loaded=enabled, messager=worker.message)
+                        if cmds.objExists(ref_node):
+                            maya_utils.add_objects_to_set([ref_node], '%s_Casting' % self._asset.name())
                         reference = input_path
                         handled = True
                 elif isinstance(anim_input, SceneDescriptionJson):
