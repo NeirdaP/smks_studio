@@ -394,21 +394,17 @@ class MayaAnimWork(MayaWork):
                         if not enabled:
                             maya_utils.unload_reference(ref_node)
                         worker.message("%s is already loaded" % ref_node)
-                        # SKIP to avoid losing anim keys
-                        # try:
-                        #     maya_utils.change_reference(namespace, input_path, loaded=enabled,
-                        #                                 messager=worker.message)
-                        # except RuntimeError as e:
-                        #     worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
-                        #     maya_utils.change_reference(namespace, missing_asset_path.path(), loaded=enabled,
-                        #                                 messager=worker.message)
                     else:
                         input_path = make_smart_path(input_path.replace('\\', '/'))
                         maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
                                                     loaded=enabled, messager=worker.message)
-                        if cmds.objExists(ref_node):
+                    if cmds.objExists(ref_node):
+                        if enabled:
                             maya_utils.remove_selection_from_set([ref_node], "%s_Uncasted" % self._shot.name())
                             maya_utils.add_objects_to_set([ref_node], '%s_Casting' % self._asset.name())
+                        else:
+                            maya_utils.remove_selection_from_set([ref_node], "%s_Casting" % self._shot.name())
+                            maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                         reference = input_path
                     handled = True
                 elif isinstance(anim_input, SceneDescriptionJson):
