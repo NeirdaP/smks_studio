@@ -724,15 +724,15 @@ class AnimTask(BaseAnimTask):
         print("/...........................................................................")
         print(product)
 
-        super(AnimTask, self).on_validate(product)
-
         if isinstance(product, MayaAnimWork):
             new_product = self.get_product_of_type(MayaAnimProduct, create=True)
-            if not new_product.main_source.get() or not os.path.isfile(new_product.file_path()):
-                new_product.main_source.set(new_product)
+            new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
         if isinstance(product, MayaAnimProduct):
+
+            jobs_list = []
+
             # GENERATE ANIM ASSET ABC
             anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
                           and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
@@ -755,7 +755,8 @@ class AnimTask(BaseAnimTask):
             # GENERATE LAYOUT ABC
             product_layout = self.get_product_of_type(MayaActorLayoutBaked, create=True)
             product_layout.main_source.set(product)
-            product_layout.generate(force=True, do_publish=True, do_validate=True)
+            job = product_layout.generate(force=True, do_publish=True, do_validate=True)
+            job.wait()
 
             # GENERATE CAMERA ABC
             camera_task = self.get_shot().get_task_of_type(CameraTask)
@@ -768,10 +769,11 @@ class AnimTask(BaseAnimTask):
 
             anim_input = camera_task.inputs.add_input_from_product(product)
             cam_work.main_source.set(anim_input)
-            cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
+            job = cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
+            job.wait()
 
             # GENERATE LIGHTING
-            """lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
+            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
 
             for product in self.products.mapped_items():
                 if not product.name() in lighting_task.inputs.mapped_items():
@@ -780,7 +782,7 @@ class AnimTask(BaseAnimTask):
             work = lighting_task.get_default_work(create=True)
 
             if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
-                work.initialize(do_publish=True, do_validate=False)"""
+                work.initialize(do_publish=True, do_validate=False)
 
 
 class CameraMayaProduct(MayaProduct):
