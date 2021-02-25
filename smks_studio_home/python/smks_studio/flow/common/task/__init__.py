@@ -1,5 +1,6 @@
 import os
 import logging
+import random
 
 from kabaret import flow
 
@@ -115,7 +116,9 @@ class TaskStatusValue(flow.values.ChoiceValue):
 
     def get(self):
         assigned = self._task.assigned.get()
-        if assigned and assigned.is_current_user():
+
+        # avoid too many requests to gazu
+        if assigned and assigned.is_current_user() and random.randint(0, 100) % 3 > 0:
             self.update_from_prod_tracker()
         return super(TaskStatusValue, self).get()
 
