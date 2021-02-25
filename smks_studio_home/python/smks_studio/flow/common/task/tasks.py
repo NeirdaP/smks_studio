@@ -133,6 +133,16 @@ class AssetsChoices(SmksMultiChoice):
 
 
 class CopyAssetsAction(SmksAction):
+    REPORT_STYLE = """
+        h1, h5, th { text-align: center; }
+        table { margin: auto; font-family: Segoe UI; border: thin ridge grey; }
+        th { background: #0046c3; color: #fff; max-width: 400px; padding: 5px 10px; }
+        td { vertical-align: top; font-size: 11px; padding: 5px 20px; color: #000; }
+        tr { background: #b8d1f3; }
+        tr:nth-child(even) { background: #dae5f4; }
+        tr:nth-child(odd) { background: #b8d1f3; }
+    """
+
     _assets = flow.Parent()
 
     destination_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Supa\RRSpecial") \
@@ -143,7 +153,7 @@ class CopyAssetsAction(SmksAction):
     DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
     OK = 'Copy'
 
-    def _add_product_task(self, task, to_copy):
+    def _add_product_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
         from smks_studio.flow.burrow.products.blender import BlenderProduct
@@ -153,17 +163,15 @@ class CopyAssetsAction(SmksAction):
                 asset = input.asset.get()
                 sub_task = asset.get_task_of_type(ActorizationTask)
                 for output in sub_task.outputs.mapped_items():
-                    # Tweak for Anima delivery
-                    if not isinstance(output, BlenderProduct):
-                        to_copy.append(output.get_direct_read_path())
+                    to_copy.append(output.get_direct_read_path())
             else:
                 to_copy.append(input.get_direct_read_path())
         for work in task.works.mapped_items():
             to_copy.append(work.get_direct_read_path())
             to_copy.append(work.file_path())
-        # for output in task.outputs.mapped_items():
-        #     to_copy.append(output.get_direct_read_path())
-        #     to_copy.append(output.file_path())
+        for output in task.outputs.mapped_items():
+            to_copy.append(output.get_direct_read_path())
+            to_copy.append(output.file_path())
 
     def process(self):
         import csv
@@ -172,8 +180,9 @@ class CopyAssetsAction(SmksAction):
         import os
 
         from smks_studio.utils.file import file_modification_date
+        # TODO: this function was for RR delivery, we have to clean it to make it generic
 
-        max = len(self.assets.get()*10)
+        max = len(self.assets*10)
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
         package_name = self.package_name.get()
@@ -213,43 +222,6 @@ tr:nth-child(odd) { background: #b8d1f3; }
             asset_files = []
             for task in asset.tasks.mapped_items():
                 self._add_product_task(task, asset_files)
-            layout = asset.get_task("Layout").default_work()
-            if layout:
-                layout_path = layout.file_path()
-                for shot in asset.get_sequence_shots():
-                    if '_Sh' not in shot.name():
-                        continue
-                    shot_camera_task = shot.get_task('Camera')
-                    extra_folder = shot.extra_resources.path()
-                    for root, dirs, files in os.walk(extra_folder):
-                        if 'anim' not in os.path.relpath(root, extra_folder).lower():
-                            continue
-                        if os.path.basename(root).startswith('.'):
-                            continue
-                        for f in files:
-                            if f.endswith('.wav') and '_16b' not in f:
-                                asset_files.append(os.path.join(root, f))
-
-                    for out in shot_camera_task.outputs.mapped_items():
-                        input_path = out.get_direct_read_path()
-                        if not input_path.endswith('.ma'):
-                            continue
-                        asset_files.append(input_path)
-
-                asset_files = sorted(set(file for file in asset_files if file and os.path.exists(file)))
-
-                line = [asset.name(), asset.sequence.get(), asset.shot.get(),
-                                     layout_path, ' - '.join(os.path.basename(file) for file in asset_files)]
-                csv_writer.writerow(line)
-                to_copy.update(asset_files)
-
-                package_html.write("<tr>")
-                for l in line:
-                    if ' - ' in l:
-                        package_html.write("<td><table>%s</table></td>" % ''.join('<tr><td>%s</td></tr>' % file for file in l.split(' - ')))
-                    else:
-                        package_html.write("<td>%s</td>" % l)
-                package_html.write("</tr>")
         package_html.write("</table>")
 
         csv_writer.writerow([])
@@ -297,7 +269,7 @@ class Tasks(SmksMap, FolderMixin):
         toggle_show_omit = flow.Child(ToggleShowOmitAction)
 
     with flow.group("Files"):
-        copy_asset_to = flow.Child(CopyAssetsAction)
+        copy_files_to = flow.Child(CopyAssetsAction)
 
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)
@@ -348,7 +320,7 @@ class Tasks(SmksMap, FolderMixin):
         from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
         page_num = self.current_page_num()
         page_size = self.page_size()
-        filter = filter.lower()
+        filter = str(filter).lower()
         for name in self.mapped_names(page_num, page_size):
             if filter and filter not in name.lower():
                 continue

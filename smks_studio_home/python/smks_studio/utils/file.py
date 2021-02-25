@@ -2,6 +2,8 @@ import os
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
+AUD_EXTS = ['.mp3', '.wav', '.flac', '.aac']
+
 
 REPLACE_IF_EXISTS = 1
 UPDATE_IF_EXISTS = 2
@@ -16,6 +18,10 @@ def is_image(file):
 
 def is_video(file):
     return any(file[-6:].lower().endswith(ext) for ext in VID_EXTS)
+
+
+def is_audio(file):
+    return any(file[-6:].lower().endswith(ext) for ext in AUD_EXTS)
 
 
 def _void_progress_visitor(progress, message):
@@ -385,6 +391,7 @@ def open_file_manager(filepath):
 def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     if environ is None:
         environ = os.environ
+    path = path.replace('\\', '/')
     for key, value in environ.items():
         if key.endswith(path_key_suffix) and os.path.isdir(value):
             path = path.replace(value.replace('\\', '/') + '/', "$%s/" % key)

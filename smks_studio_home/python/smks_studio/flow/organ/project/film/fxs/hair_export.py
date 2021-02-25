@@ -74,7 +74,11 @@ class BakeHairJob(MayaLocalJob):
             namespace = HAIR_SETUP_PREFIX + asset_namespace
 
             messager("Checking hairs of %s" % namespace)
-            exported = maya_module.bake_hair(namespace, first, last, export_path, asset_namespace, messager)
+            try:
+                exported = maya_module.bake_hair(namespace, first, last, export_path, asset_namespace, messager)
+            except:
+                messager("cannot find exported")
+                exported = []
             messager("\t%d nodes found" % len(exported))
             for cache_path, yeti_node_name in exported:
                 epath = 'ASSETS/%s/%s/%s/FUR_CACHE/%s' % (asset_type, asset_name, asset_namespace, yeti_node_name)

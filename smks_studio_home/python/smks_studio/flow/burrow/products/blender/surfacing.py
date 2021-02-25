@@ -12,7 +12,7 @@ class BlenderSurfacing(BlenderProduct):
 
 
 class BlenderFBXforSubstance(BlenderProduct):
-    FAMILY = 'MeshExport'
+    FAMILY = 'ForSubstanceExport'
 
     def __init__(self, parent, name):
         super(BlenderFBXforSubstance, self).__init__(parent, name)

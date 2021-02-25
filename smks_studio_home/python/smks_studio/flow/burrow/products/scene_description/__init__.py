@@ -8,7 +8,7 @@ class SceneDescriptionJson(Product):
     Subclass this class to get a SceneDescription Writer/Reader
     """
 
-    INGEST_PRIORITY = 150
+    INGEST_PRIORITY = 300
     FAMILY = 'SceneDescription'
     asset = flow.Parent(4)
     task = flow.Parent(2)

@@ -334,6 +334,10 @@ class Product(BaseProduct):
 
     def __init__(self, parent, name):
         super(Product, self).__init__(parent, name)
+
+        if self.main_source.get():
+            return
+
         work = self._task.default_work()
         if work:
             self.main_source.set(self._task.default_work())

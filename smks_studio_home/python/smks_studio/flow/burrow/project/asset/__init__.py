@@ -65,7 +65,7 @@ class AssetTasks(Tasks):
         from smks_studio.flow.common.task import STATUS_DONE
         page_num = self.current_page_num()
         page_size = self.page_size()
-        filter = filter.lower()
+        filter = str(filter).lower()
         result = []
         for name in self.mapped_names(page_num, page_size):
             if name.lower() == 'asset_status':

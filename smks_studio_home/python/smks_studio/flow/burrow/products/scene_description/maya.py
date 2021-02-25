@@ -15,8 +15,9 @@ class MayaSceneDescription(SceneDescriptionJson):
         return MakeMayaProductJob
 
     def open_scene(self):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import open_scene
         source = self.main_source.get()
-        bpy.ops.wm.open_mainfile(filepath=source.get_direct_read_path())
+        open_scene(source.get_direct_read_path())
 
     def get_scene_info(self):
         from smks_studio.flow.common.dcc_scripts.maya.utils import get_range
@@ -54,6 +55,7 @@ class MayaSceneDescription(SceneDescriptionJson):
     def apply_asset_info(cls, reference_id, asset_dict):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        print(reference_id, asset_dict)
         try:
             assetRoot = maya_utils.reference_roots(reference_id)
         except RuntimeError:
@@ -63,11 +65,12 @@ class MayaSceneDescription(SceneDescriptionJson):
 
         assetRoot = assetRoot[0]
         for rel in maya_utils.get_relatives(assetRoot):
-            if rel.endswith('WORLD'):
+            if rel.endswith('%s:WORLD' % reference_id):
                 assetRoot = rel
                 break
 
         if "translation" in asset_dict:
+            print("Move !")
             maya_utils.move_to_matrix_position(
                 assetRoot,
                 asset_dict['translation'],

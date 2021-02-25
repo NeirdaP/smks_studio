@@ -193,6 +193,29 @@ class ReviewableFolder(Folder):
             key = key[1:]
         return key
 
+    def copy_to(self, dst_folder, start=-1, end=-1):
+        import shutil
+
+        from smks_studio.utils.file import is_image, is_audio, get_frame_id
+
+        read_path = self.get_direct_read_path()
+
+        for root, files, folder in os.walk(read_path):
+            for file in files:
+                if is_audio(file) or file.endswith('.meta'):
+                    file = os.path.join(root, file)
+                    dst = os.path.join(dst_folder, os.path.relpath(file, read_path))
+                    shutil.copyfile(file, dst)
+                elif is_image(file):
+                    frame = get_frame_id(file)
+                    if 0 <= frame <= start:
+                        continue
+                    if 0 <= end <= frame:
+                        continue
+                    file = os.path.join(root, file)
+                    dst = os.path.join(dst_folder, os.path.relpath(file, read_path))
+                    shutil.copyfile(file, dst)
+
     @classmethod
     def list_folder(cls, folder):
         from smks_studio.utils.file import is_image
@@ -226,7 +249,7 @@ class ReviewableFolder(Folder):
         try:
             items = os.listdir(root)
             if not items:
-                raise Exception()
+                raise Exception("No images found")
         except:
             root = self.path()
             items = os.listdir(root)
@@ -292,7 +315,11 @@ class ReviewableFolder(Folder):
         :return: [layer_name, first_frame_path, start, end, oid]
         """
         if not self._products_info.get() or force_update:
-            self.update_products_list()
+            try:
+                self.update_products_list()
+            except Exception as e:
+                print(e)
+                return []
 
         products = self._products_info.get()
         default_layers = ('Render_RGB', 'rgb', 'rgba')
@@ -324,10 +351,14 @@ class ReviewableFolder(Folder):
 
     def products(self, direct_path=False, update=False):
         """
-        :return: [layer_name, first_frame_path, start, end, oid]
+        :return: dict of layer_name: [layer_name, first_frame_path, start, end, oid]
         """
         if not self._products_info.get() and update:
-            self.update_products_list()
+            try:
+                self.update_products_list()
+            except Exception as e:
+                print(e)
+                return []
 
         products = self._products_info.get()
         if direct_path:

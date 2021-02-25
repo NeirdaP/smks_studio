@@ -162,7 +162,7 @@ class PolishInputChoices(flow.values.MultiChoiceValue):
     def choices(self):
         if not self._choices:
             self._choices.update(self._ae_script.available_inputs())
-        filter = self._filter.get()
+        filter = str(self._filter.get())
         return sorted(key for key in self._choices.keys() if filter in key)
 
     def get_inputs(self):
