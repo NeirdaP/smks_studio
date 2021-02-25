@@ -19,6 +19,8 @@ def double_alembic_export(asset, alembic_path, start=None, end=None, scale=1.0):
     from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_alembic
 
     bksn = get_bksn_name(asset)
+    if not bksn:
+        raise Exception("BKSN not found for %s" % asset)
 
     if not start or not end:
         start = cmds.playbackOptions(min=True, q=True)
