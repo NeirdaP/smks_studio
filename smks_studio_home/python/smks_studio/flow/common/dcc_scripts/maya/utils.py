@@ -1689,3 +1689,9 @@ def repath_all_with_smart_paths():
             continue
         if os.path.exists(path):
             change_reference(reference, path)
+
+def get_camera(name):
+    camera = cmds.ls(name, type="camera")
+
+    if camera:
+        return camera[0]

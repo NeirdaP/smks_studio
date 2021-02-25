@@ -79,7 +79,7 @@ class CameraBaked(MayaAnimBaked):
     FAMILY = 'CameraBaked'
 
     def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import bake
+        from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_alembic_camera
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()
@@ -96,7 +96,8 @@ class CameraBaked(MayaAnimBaked):
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
         range = maya_utils.get_range()
-        bake.export_alembic_cache(product_file, with_cams=True, start=range[0], end=range[1], messager=worker.message)
+        camera = maya_utils.get_camera("CM_%s:*" % self._task._shot.name())
+        export_alembic_camera(camera, product_file, start=range[0], end=range[1])
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
