@@ -89,14 +89,12 @@ class CameraBaked(MayaAnimBaked):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        print("...........................", source.get_direct_read_path(), source.oid())
-        print(self.oid())
-
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        worker.set_progress(1, 2, 'Baking Scene.')
         range = maya_utils.get_range()
         camera = maya_utils.get_camera("CM_%s:*" % self._task._shot.name())
+
+        worker.set_progress(1, 2, 'Baking Camera %s' % camera)
         export_alembic_camera(camera, product_file, start=range[0], end=range[1])
 
         worker.set_progress(2, 2, 'Publishing Bake.')
