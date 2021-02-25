@@ -336,6 +336,7 @@ class MayaAnimWork(MayaWork):
                         pass
                     cmds.hide(root)
                 if cmds.objExists(ref_node):
+                    maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
                     maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                     maya_utils.unload_reference(ref_node)
             self.file.dependencies.lock.set(True)
@@ -388,30 +389,33 @@ class MayaAnimWork(MayaWork):
                     anim_input._asset.name()
                 )))
                 if ext in ('.ma', '.mb', '.abc'):
-                    if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                        input_path = make_smart_path(input_path.replace('\\', '/'))
-                        ref_node = namespace+'RN'
-
-                        if is_update and cmds.objExists(ref_node) and maya_utils.reference_roots(ref_node):
-                            if not enabled:
-                                maya_utils.unload_reference(ref_node)
-                            worker.message("%s is already loaded" % ref_node)
-                            pass
-                            # SKIP to avoid losing anim keys
-                            # try:
-                            #     maya_utils.change_reference(namespace, input_path, loaded=enabled,
-                            #                                 messager=worker.message)
-                            # except RuntimeError as e:
-                            #     worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
-                            #     maya_utils.change_reference(namespace, missing_asset_path.path(), loaded=enabled,
-                            #                                 messager=worker.message)
+                    ref_node = namespace + 'RN'
+                    if is_update and cmds.objExists(ref_node) and maya_utils.reference_roots(ref_node):
+                        if not enabled:
+                            maya_utils.unload_reference(ref_node)
+                        existing_path = maya_utils.reference_path(ref_node)
+                        if input.asset.get().name() not in existing_path:
+                            try:
+                                maya_utils.change_reference(namespace, input_path, messager=worker.message)
+                            except RuntimeError as e:
+                                worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
+                                maya_utils.change_reference(namespace, missing_asset_path.path(),
+                                                            messager=worker.message)
                         else:
-                            maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
-                                                        loaded=enabled, messager=worker.message)
-                        if cmds.objExists(ref_node):
+                            worker.message("%s is already loaded" % ref_node)
+                    else:
+                        input_path = make_smart_path(input_path.replace('\\', '/'))
+                        maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
+                                                    loaded=enabled, messager=worker.message)
+                    if cmds.objExists(ref_node):
+                        if enabled:
+                            maya_utils.remove_objects_from_set([ref_node], "%s_Uncasted" % self._shot.name())
                             maya_utils.add_objects_to_set([ref_node], '%s_Casting' % self._asset.name())
+                        else:
+                            maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
+                            maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                         reference = input_path
-                        handled = True
+                    handled = True
                 elif isinstance(anim_input, SceneDescriptionJson):
                     def reparent_asset(namespace, asset):
                         for root in maya_utils.reference_roots(namespace):
@@ -424,7 +428,9 @@ class MayaAnimWork(MayaWork):
                         maya_utils.clean_unsed_transforms(cmds.listRelatives(groups, children=True) or [])
                     handled = True
             except Exception as e:
+                import traceback
                 worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
+                worker.message(traceback.format_exc())
                 maya_utils.ensure_reference(missing_asset_path.path(), namespace=namespace, messager=worker.message)
         if reference:
             try:
@@ -978,10 +984,25 @@ class SplitJob(MayaLocalJob):
                         to_delete.append(object)
 
                 shot.load_shot_sounds_in_maya()
+                for namespace, loaded in references.items():
+                    ref_node = '%sRN' % namespace
+                    if loaded:
+                        utils.remove_objects_from_set([ref_node], "%s_Casting" % shot.name())
+                        utils.add_objects_to_set([ref_node], "%s_Uncasted" % shot.name())
+                    else:
+                        utils.remove_objects_from_set([ref_node], "%s_Casting" % shot.name())
+                        utils.add_objects_to_set([ref_node], "%s_Uncasted" % shot.name())
                 rigging_anim.split_layout(
                     layout_scene, work.file.path(), shots_start_frame, first, last,
                     references, original_first, original_last, to_delete=to_delete, messager=worker.message
                 )
+
+                try:
+                    cmds.delete("%s_Casting" % shot.name())
+                    cmds.delete("%s_Uncasted" % shot.name())
+                except RuntimeError as e:
+                    worker.message(str(e))
+
                 worker.message("Publish %s" % work.file.path())
                 work.file.do_publish('Split %s' % layout_scene, True)
 
@@ -1114,7 +1135,7 @@ class LayoutTask(BaseAnimTask):
         if isinstance(product, MayaWork):
             new_product = self.get_product_of_type(MayaLayoutProduct, create=True)
             if not new_product.main_source.get() or not os.path.isfile(new_product.file_path()):
-                new_product.main_source.set(new_product)
+                new_product.main_source.set(product)
                 new_product.generate(force=True, do_publish=True, do_validate=True)
         if isinstance(product, MayaLayoutProduct):
             anim_task = self.get_shot().get_task_of_type(AnimTask, create=True)
