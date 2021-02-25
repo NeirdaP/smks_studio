@@ -1758,6 +1758,12 @@ def repath_all_with_smart_paths():
         if os.path.exists(path):
             change_reference(reference, path)
 
+def get_camera(name):
+    camera = cmds.ls(name, type="camera")
+
+    if camera:
+        return camera[0]
+
 
 def bake_hair(namespace, first, last, export_path, name, messager):
     messager('Exporting Hair Cache to %r' % (export_path,))

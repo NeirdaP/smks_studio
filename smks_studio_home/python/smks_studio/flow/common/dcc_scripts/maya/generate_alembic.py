@@ -11,6 +11,7 @@ from . import utils
 def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1.0):
     """
     Export an alembic
+
     :param alembic_filepath: alembic output filepath
     :param root: object from with alembic meshes is exported
     :param objects_list: all objects to export
@@ -61,28 +62,60 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     cmds.AbcExport(j=cmd)
 
 
-def export_transforms(namespaces, alembic_path, scale=1.0, messager=None):
+def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     """
     Export an alembic with just transforms animation
-    :param namespace: namespace lisf of asset you want to export
+
+    :param parent: parents list of the transforms you want to export
     :param alembic_path: alembic output filepath
     :param scale : a scale value to apply before export
     """
     locators = []
-    for namespace in namespaces:
+    for parent in parents:
 
-        if not cmds.objExists(namespace+':c_FLY'):
+        namespace = parent.split(":")[0]
+
+        if not cmds.objExists(parent):
             if messager:
-                messager("%s does not exists, it won't be exported" % namespace)
+                messager("%s does not exists, it won't be exported" % parent)
             continue
 
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
         locators.append(locator)
-        cmds.parentConstraint(namespace+':c_FLY', locator)
-        cmds.scaleConstraint(namespace+':c_FLY', locator)
+        cmds.parentConstraint(parent, locator)
+        cmds.scaleConstraint(parent, locator)
 
     export_alembic(alembic_path, objects_list=locators, scale=scale)
     cmds.delete(locators)
+
+
+def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
+    """
+    Export an alembic with just transforms animation
+
+    :param camera: camera transform you want to export
+    :param alembic_filepath: alembic output filepath
+    :param start: first frame
+    :param end: last frame
+    :param scale : a scale value to apply before export
+    """
+
+    if cmds.objectType(camera) == "camera":
+        cam_shape = camera
+        camera = cmds.listRelatives(camera, parent=True)[0]
+    else:
+        cam_shape = cmds.listRelatives(camera, children=True)[0]
+
+    parent = cmds.listRelatives(camera, parent=True)
+    if parent:
+        parent = parent[0]
+
+    utils.unlock_transforms(camera)
+    cmds.parentConstraint(parent, camera)
+    cmds.scaleConstraint(parent, camera)
+    cmds.parent(camera, world=True)
+
+    export_alembic(alembic_filepath, objects_list=[cam_shape], start=start, end=end, scale=scale)
 
 
 def error_warning(message='', raiseError=False):
