@@ -230,8 +230,6 @@ class ReviewableFolder(Folder):
                                     sound["offset"] -= (start-original_start)
                                     data["sounds"].append(sound)
                             data["frame_count"] = (end-start) + 1
-                            data["end"] = end
-                            data["start"] = start
 
                     print("COPY metadata %s" % data)
                     with open(dst, 'w') as fp:
