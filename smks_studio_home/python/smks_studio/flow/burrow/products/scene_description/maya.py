@@ -57,22 +57,19 @@ class MayaSceneDescription(SceneDescriptionJson):
         print(reference_id, asset_dict)
         try:
             assetRoot = maya_utils.reference_roots(reference_id)
-        except RuntimeError as e:
-            print("FAILED: %s" % e)
+        except RuntimeError:
             return
         if not assetRoot:
             return
 
         assetRoot = assetRoot[0]
-        print(assetRoot)
         for rel in maya_utils.get_relatives(assetRoot):
             if rel.endswith('%s:WORLD' % reference_id):
                 assetRoot = rel
                 break
-        print(assetRoot)
 
         if "translation" in asset_dict:
-            print("Move %s !" % assetRoot)
+            print("Move !")
             maya_utils.move_to_matrix_position(
                 assetRoot,
                 asset_dict['translation'],
