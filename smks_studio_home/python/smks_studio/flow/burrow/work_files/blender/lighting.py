@@ -6,8 +6,11 @@ import os
 
 from kabaret import flow
 
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.common.action.blender import BlenderContext
+
 
 
 class UpdateInputsAction(flow.Action):
@@ -75,15 +78,18 @@ class BlenderLightingWork(BlenderWork):
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender import alembic as blender_abc
         from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
 
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
-        from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, \
+            CameraBaked
+        from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct, \
+            ShotAttributesJsonProduct, \
+            CameraAttributesJsonProduct
 
 
-        input_path = input.get_direct_read_path()
-        ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
 
         handled = False
@@ -92,67 +98,79 @@ class BlenderLightingWork(BlenderWork):
         if not is_update and self._shot.shot.get():
             return
 
+        # IMPORT ACTOR RENDER
         if isinstance(input, AssetActorInput):
-            lighting_input = input.actor.get_actor()
+            actor_input = input.actor.get_actor()
 
-            try:
+            # Find Maya actor type by MayaActorAnimBaked present in inputs task
+            is_actor_anim = False
+            for ipt in self._task.inputs.mapped_items():
+                if isinstance(ipt, ProductRefInput) and isinstance(ipt.product.get(), MayaActorAnimBaked)\
+                        and ipt.namespace.get() == namespace:
+                    is_actor_anim = True
+                    break
 
-                if ext == ".blend":
-                    # cas des actors render
-                    # TODO identifier le type d'actor maya
+            asset_col = blender_utils.create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
+            blender_utils.set_active_collection(asset_col.name)
 
-                    asset_col = blender_utils.create_collection(lighting_input._asset.ASSET_SHORT_TYPE, suffix=False)
-                    blender_utils.set_active_collection(asset_col.name)
+            if is_actor_anim:
+                blender_utils.append_blender_objects(actor_input.get_direct_read_path(),
+                                                     collection_pattern='*:MODEL*')
 
-                    if lighting_input == "Anim":
-                        blender_utils.append_blender_objects(lighting_input.get_direct_read_path(),
-                                                             collection_pattern='*:MODEL*')
+            else:
+                blender_utils.reference_external_scene(actor_input.get_direct_read_path(),
+                                                       library_override=False,
+                                                       id=namespace,
+                                                       instanciate=False,
+                                                       collection_pattern='*:MODEL*')
 
-                    elif lighting_input in ("GPU", "Layout"):
-                        blender_utils.reference_external_scene(lighting_input.get_direct_read_path(),
-                                                               library_override=False,
-                                                               id=namespace,
-                                                               instanciate=False,
-                                                               collection_pattern='*:MODEL*')
-                    else:
-                        raise ValueError("actor type must be GPU, Layout or Anim")
+        if isinstance(input, ProductRefInput):
+            product = input.product.get()
 
-                elif ext == ".abc":
+            # ASSIGN ACTOR ANIM ABC
+            if isinstance(product, MayaActorAnimBaked):
+                asset_collection = blender_utils.get_root_from_reference(namespace, get_type="collection")
+                abc_filepath = product.get_direct_read_path()
 
-                    asset_collection = blender_utils.get_root_from_reference(namespace, get_type="collection")
-                    abc_filepath = lighting_input.get_direct_read_path()
+                blender_abc.assign_alembic_to_objects(
+                    asset_collection.all_objects,
+                    abc_filepath,
+                    is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
+                    type="modifier",
+                    read_data={"VERT", "POLY"})
 
-                    if not asset_collection:
-                        return
+            # ASSIGN ACTOR LAYOUT/GPU ANIM
+            elif isinstance(product, MayaActorLayoutBaked):
+                abc_filepath = product.get_direct_read_path()
 
-                    if is_update:
-                        blender_utils.load_new_filecache(asset_collection.all_objects, new_abc_filepath=abc_filepath)
-                    else:
-                        blender_utils.assign_alembic_to_objects(
-                            asset_collection.all_objects,
-                            abc_filepath,
-                            is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
-                            read_data={"VERT", "POLY"})
+                asset_roots = []
+                for sub_namespace in namespace:
+                    asset_roots.append(blender_utils.get_root_from_reference(sub_namespace, get_type="object"))
 
-                elif isinstance(lighting_input, SceneDescriptionJson):
+                blender_abc.assign_alembic_to_objects(
+                    asset_roots,
+                    abc_filepath,
+                    is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
+                    type = "constraint")
 
-                    lighting_input.read_and_apply(BlenderSceneDescription,
-                                                  sd_version=input.version.get(),
-                                                  asset_visitor=None)
+            elif isinstance(product, CameraBaked):
+                cam_col = blender_utils.create_collection("CM", suffix=False)
+                blender_utils.set_active_collection(cam_col.name)
+                #blender_abc.import(product.get_direct_read_path())
 
-                elif isinstance(lighting_input, AttributesJsonProduct):
-                    # apply json attributes on object
-                    import_attributes_in_blender.execute_in_blender(lighting_input.get_direct_read_path())
+            elif isinstance(product, CameraAttributesJsonProduct):
+                camera = blender_utils.get_camera("*%s*" % self._shot.name())
+                product.read_and_apply(camera)
 
+            elif isinstance(product, SceneDescriptionJson):
 
-            except Exception as e:
-                worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
+                product.read_and_apply(BlenderSceneDescription,
+                                       sd_version=input.version.get(),
+                                       asset_visitor=None)
 
-        if reference:
-            try:
-                self.file.dependencies.list.add_item_from(input_path, input.file)
-            except AttributeError:
-                self.file.dependencies.list.add_item_from(input_path, input)
+            elif isinstance(product, AttributesJsonProduct):
+                # apply json attributes on object
+                import_attributes_in_blender.execute_in_blender(product.get_direct_read_path())
 
         if not handled:
             super(BlenderLightingWork, self)._ingest_input(worker, main_source_path, input, is_update)
