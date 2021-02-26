@@ -958,7 +958,7 @@ class SplitJob(MayaLocalJob):
         sequence = self._layout.get_shot()
         layout_casting = sequence.casting
         sequence_blast = self._layout.get_product_of_type(MayaBlastProduct)
-        blast_job = None
+        blast_jobs = []
 
         shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
         shots_names = self.split_only_shots.get()
@@ -1041,15 +1041,21 @@ class SplitJob(MayaLocalJob):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
                 self.split_blast(worker, sequence_blast, shot)
 
-            if blast_job:
+            if blast_jobs:
                 sleep_time = 5*math.log(last-first)
                 worker.message("Waiting for previous blast: %s" % sleep_time)
-                blast_job.wait(sleep_time)
+                blast_jobs[-1].wait(sleep_time)
 
             if not self.skip_blasts.get():
                 shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
-                blast_job = shot_blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split")
+                job = shot_blast.generate(force=True, do_publish=True, do_validate=True,
+                                    publish_message="Auto Blast from Split")
+                blast_jobs.append(job)
+
+        for job in blast_jobs:
+            worker.message("Waiting for blast %s" % job.oid())
+            job.wait()
 
         try:
             confo = self._sequence.get_task("Confo_Layout")
