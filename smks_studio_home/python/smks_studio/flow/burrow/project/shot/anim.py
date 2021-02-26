@@ -407,6 +407,7 @@ class MayaAnimWork(MayaWork):
                         input_path = make_smart_path(input_path.replace('\\', '/'))
                         maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
                                                     loaded=enabled, messager=worker.message)
+
                     if cmds.objExists(ref_node):
                         if enabled:
                             maya_utils.remove_objects_from_set([ref_node], "%s_Uncasted" % self._shot.name())

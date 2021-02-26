@@ -1038,7 +1038,7 @@ def add_selection_to_set(name, messager=None):
     messager = messager or print_message
 
     selected = cmds.ls(sl=True) or []
-    messager('Populate %r set with %r.' % (name, selected))
+    messager('Populate %s set with %s.' % (name, selected))
     try:
         assert_selection_set_exists(name, messager)
         cmds.sets(selected, addElement=name)
@@ -1047,7 +1047,8 @@ def add_selection_to_set(name, messager=None):
 
 
 def remove_selection_from_set(name, messager=None):
-    messager('Ensuring the %r set exists.' % name)
+    messager = messager or print_message
+    messager('Ensuring the %s set exists.' % name)
     try:
         selected = cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
