@@ -407,6 +407,7 @@ class MayaAnimWork(MayaWork):
                         input_path = make_smart_path(input_path.replace('\\', '/'))
                         maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
                                                     loaded=enabled, messager=worker.message)
+
                     if cmds.objExists(ref_node):
                         if enabled:
                             maya_utils.remove_objects_from_set([ref_node], "%s_Uncasted" % self._shot.name())
@@ -498,9 +499,10 @@ class MayaAnimWork(MayaWork):
             path_done.append(camera_path)
 
         # CLEAN IMPORTED CAMS:
+
         if cmds.listRelatives('ASSETS|CM', children=True):
             if not cmds.ls('TRASH_CAMS'):
-                cmds.group(name='TRASH_CAMS', parent='TRASH', empty=True)
+                maya_utils.createGroupHierarchy('TRASH|TRASH_CAMS')
 
             for asset in cmds.listRelatives('ASSETS|CM', children=True):
                 name = asset.split(':')[0]
