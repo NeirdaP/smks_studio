@@ -517,10 +517,8 @@ class MayaAnimWork(MayaWork):
         camera_node_list = None
 
         if cmds.namespace(exists=ns):
-            asset_list = []
+            asset_list = [asset for asset in cmds.namespaceInfo(listNamespace=True)]
             cmds.namespace(set=ns)
-            for asset in cmds.namespaceInfo(listNamespace=True):
-                asset_list.append(asset)
 
             for asset in asset_list:
                 if cmds.referenceQuery(asset, isNodeReferenced=True):
@@ -531,7 +529,6 @@ class MayaAnimWork(MayaWork):
                     cmds.namespace(set=':')
                     camera_node_list = maya_utils.add_reference(
                         camera_path, namespace=ns, parent=camera_parent, messager=messager)
-
         else:
             messager('DO NOT EXISTS : {0}'.format(ns))
             camera_node_list = maya_utils.add_reference(
@@ -539,44 +536,25 @@ class MayaAnimWork(MayaWork):
 
         self.file.dependencies.list.add_item_from(make_smart_path(camera_path), camera_product.file)
 
-        alembic_node_list = None
+        alembic_node_list = cmds.ls(camera_node_list, type='AlembicNode')
 
-        if camera_node_list:
-            for node in camera_node_list:
-                if cmds.ls(node, type='AlembicNode'):
-                    alembic_node_list = cmds.ls(node, type='AlembicNode')
-
-        if alembic_node_list:
-            for alembic_node in alembic_node_list:
-                offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
-                camera_offset = offset_value + shot.montage.first.get()
-                cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
+        for alembic_node in alembic_node_list:
+            offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
+            camera_offset = offset_value + shot.montage.first.get()
+            cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
 
         if cmds.objExists('TRASH_CAMS'):
             old_cam_nodes = []
             cam_nodes = []
+            for cam in cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True) or []:
+                old_cam_nodes = old_cam_nodes + cmds.listRelatives(cam, allDescendents=True, fullPath=True) or []
+            for cam in cmds.listRelatives('CM', children=True, fullPath=True) or []:
+                cam_nodes = cam_nodes + cmds.listRelatives(cam, allDescendents=True, fullPath=True) or []
 
-            if cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True):
-                for cam in cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True):
-                    if cmds.listRelatives(cam, allDescendents=True, fullPath=True):
-                        for asset in cmds.listRelatives(cam, allDescendents=True, fullPath=True):
-                            if asset not in old_cam_nodes:
-                                old_cam_nodes.append(asset)
-
-                for cam in cmds.listRelatives('CM', children=True, fullPath=True):
-                    if cmds.listRelatives(cam, allDescendents=True, fullPath=True):
-                        for asset in cmds.listRelatives(cam, allDescendents=True, fullPath=True):
-                            if asset not in cam_nodes:
-                                cam_nodes.append(asset)
-
-                for i, old_cam in enumerate(old_cam_nodes):
-                    for j, cam in enumerate(cam_nodes):
-                        if i == j:
-                            maya_utils.copy_attrs(old_cam, cam)
-                            maya_utils.copy_paste_animation(old_cam, cam)
-                # for old_asset in old_cam_nodes:
-                #     if old_asset.endswith(asset.split(':')[-1]):
-                #         maya_utils.copy_paste_animation(old_asset, asset)
+            for old_cam, cam in zip(old_cam_nodes, cam_nodes):
+                if cmds.ls(old_cam, type='transform'):
+                    maya_utils.copy_attrs(old_cam, cam)
+                maya_utils.copy_paste_animation(old_cam, cam)
 
                 # if cam_node_list:
                 for cam_node in camera_node_list:
