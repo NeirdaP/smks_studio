@@ -788,3 +788,10 @@ def reset_normals(objects):
         for v in object.data.vertices:
             normals.append(v.normal)
         object.data.normals_split_custom_set_from_vertices(normals)
+
+def get_camera(name):
+    import fnmatch
+
+    for obj in bpy.data.object:
+        if obj.type == "CAMERA" and fnmatch(obj, name):
+            return obj
