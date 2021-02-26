@@ -921,19 +921,16 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
 
 def reload_reference(ref_scene_path, namespace, messager=None):
     messager = messager or print_message
-
     messager('Reloading Reference to (%s:)%s' % (namespace, ref_scene_path))
 
     try:
-        cmds.file(ref_scene_path, selectAll=True)
-    except RuntimeError:
-        messager("Cannot find %s, going to add it !" % ref_scene_path)
-        return add_reference(ref_scene_path, namespace=namespace, messager=messager)
-    else:
         node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
         cmds.file(ref_scene_path, unloadReference=node)
         cmds.file(ref_scene_path, loadReference=node)
-        return cmds.file(ref_scene_path, selectAll=True)
+        return cmds.referenceQuery(ref_scene_path, nodes=True)
+    except RuntimeError:
+        messager("Cannot find %s, going to add it !" % ref_scene_path)
+        return add_reference(ref_scene_path, namespace=namespace, messager=messager)
 
 
 def reference_path(ref, resolved=False):
