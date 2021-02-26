@@ -62,7 +62,6 @@ class SceneDescriptionJson(Product):
         import json
         from smks_studio.utils.file import file_modification_date
 
-        super(SceneDescriptionJson, self).build(job, worker)
         source = self.main_source.get()
         product_file = self.file.path()
 
