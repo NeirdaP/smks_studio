@@ -784,7 +784,7 @@ class AssetAnimBakedJob(MayaLocalJob):
         for n, output_name in enumerate(self.anim_actor.get()):
 
             product = next(opt for opt in self._task.outputs.mapped_items() if opt.name() == output_name)
-            namespace = product.asset_namespace.get()
+            namespace = product.namespace.get()
             filepath = product.file.path().replace("\\", "/")
 
             product.file.add_to_versioning()
@@ -795,7 +795,7 @@ class AssetAnimBakedJob(MayaLocalJob):
             double_alembic_export(namespace, filepath, start=range[0], end=range[1], scale=0.1)
 
             worker.set_progress(3+n, max, 'Publishing Bake.')
-            #product.file.do_publish("Product Generation", True)
+            product.file.do_publish("Product Generation", True)
 
 
 class ActorAnimChoices(SmksMultiChoice):
@@ -896,32 +896,15 @@ class AnimTask(BaseAnimTask):
 
         if isinstance(product, MayaAnimProduct):
 
-            jobs_list = []
-
-            # GENERATE ANIM ASSET ABC
-            anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
-                          and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
-
-            for input in anim_actor:
-                asset_abc_name = "%s_%s" % (self._shot.name(), input.name())
-
-                if asset_abc_name in [opt.name() for opt in self.outputs.mapped_items()]:
-                    product_abc = self.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaActorAnimBaked.FAMILY))
-                else:
-                    product_abc = self.outputs.add(asset_abc_name, object_type=MayaActorAnimBaked)
-                product_abc.main_source.set(product)
-                product_abc.asset_namespace.set(input.namespace.get())
-
-            job = self.asset_to_bake.jobs.create_job()
-            self.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
-            job.submit()
-            job.wait()
+            # GENERATE SCENE DESCRIPTION
+            product_json = self.get_product_of_type(MayaSceneDescription, create=True)
+            product_json.main_source.set(product)
+            product_json.generate(force=True, do_publish=True, do_validate=True)
 
             # GENERATE LAYOUT ABC
             product_layout = self.get_product_of_type(MayaActorLayoutBaked, create=True)
             product_layout.main_source.set(product)
             job = product_layout.generate(force=True, do_publish=True, do_validate=True)
-            job.wait()
 
             # GENERATE CAMERA ABC
             camera_task = self.get_shot().get_task_of_type(CameraTask)
@@ -935,6 +918,24 @@ class AnimTask(BaseAnimTask):
             anim_input = camera_task.inputs.add_input_from_product(product)
             cam_work.main_source.set(anim_input)
             job = cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
+
+            # GENERATE ANIM ASSET ABC
+            anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
+                          and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
+
+            for input in anim_actor:
+                asset_abc_name = "%s_%s" % (self._shot.name(), input.name())
+
+                if asset_abc_name in [opt.name() for opt in self.outputs.mapped_items()]:
+                    product_abc = self.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaActorAnimBaked.FAMILY))
+                else:
+                    product_abc = self.outputs.add(asset_abc_name, object_type=MayaActorAnimBaked)
+                product_abc.main_source.set(product)
+                product_abc.namespace.set(input.namespace.get())
+
+            job = self.asset_to_bake.jobs.create_job()
+            self.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
+            job.submit()
             job.wait()
 
             # GENERATE LIGHTING
@@ -942,12 +943,14 @@ class AnimTask(BaseAnimTask):
 
             for product in self.products.mapped_items():
                 if not product.name() in lighting_task.inputs.mapped_items():
-                    lighting_task.inputs.add_input_from_product(product)
+                    input = lighting_task.inputs.add_input_from_product(product)
+                if isinstance(product, MayaActorAnimBaked):
+                    input.namespace.set(product.namespace.get())
 
             work = lighting_task.get_default_work(create=True)
 
-            if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
-                work.initialize(do_publish=True, do_validate=False)
+            #if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
+                #work.initialize(do_publish=True, do_validate=False)
 
 
 class CameraMayaProduct(MayaProduct):
