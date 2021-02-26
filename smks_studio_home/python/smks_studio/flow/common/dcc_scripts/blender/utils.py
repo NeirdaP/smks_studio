@@ -15,6 +15,7 @@ logger = logging.getLogger('kabaret.smks_studio.blender')
 
 def print_message(text, *args):
     logger.debug(text, *args)
+    #.
 
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
