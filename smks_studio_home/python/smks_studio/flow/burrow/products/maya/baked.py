@@ -105,7 +105,7 @@ class CameraBaked(MayaAnimBaked):
 class MayaActorAnimBaked(MayaAlembicBaked):
     FAMILY = 'ActorAnimBaked'
 
-    asset_namespace = flow.Param("").ui(editable=False)
+    namespace = flow.Param("").ui(editable=False)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -118,7 +118,7 @@ class MayaActorAnimBaked(MayaAlembicBaked):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        namespace = self.asset_namespace.get()
+        namespace = self.namespace.get()
 
         worker.set_progress(0, 3, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
