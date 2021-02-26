@@ -345,7 +345,7 @@ class Product(BaseProduct):
 
         work = self._task.default_work()
         if work:
-            self.main_source.set(self._task.default_work())
+            self.main_source.set(work)
 
     def _injection_provider(self, slot_name, default_type):
         if default_type == Versionable:
