@@ -443,7 +443,9 @@ def list_root_in_namespaces(namespace, messager=None):
                 break
     return roots
 
-def copy_attrs(src, dst, messager, to_skip=None):
+def copy_attrs(src, dst, messager=None, to_skip=None):
+    if not messager:
+        messager = print_message
     messager('Copying attributes from %r to %r' % (src.rsplit('|', 1)[-1], dst.rsplit('|', 1)[-1]))
 
     if not to_skip:
@@ -1742,3 +1744,20 @@ def bake_hair(namespace, first, last, export_path, name, messager):
     messager('Hair Cache export done.')
     return exported
 
+
+def copy_paste_animation(asset_source, asset_target):
+    attrList = cmds.listAttr(asset_source, keyable=True)
+
+    shin = cmds.playbackOptions(animationStartTime=True, query=True)
+    shout = cmds.playbackOptions(animationEndTime=True, query=True)
+
+    print('asset_source : ', asset_source)
+    print('asset_target : ', asset_target)
+
+    if attrList:
+        for attr in attrList:
+            try:
+                cmds.copyKey(asset_source, time=(shin, shout))
+                cmds.pasteKey(asset_target, time=(shin, shout), option='replace')
+            except:
+                continue

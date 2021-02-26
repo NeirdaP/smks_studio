@@ -510,16 +510,22 @@ class MayaAnimWork(MayaWork):
             camera_path = camera_path.replace('\\', '/')
             path_done.append(camera_path)
 
-        ns = 'CM_{0}'.format(shot.name())
-        cmds.namespace(set=':')
-
         # CLEAN IMPORTED CAMS:
         if cmds.listRelatives('ASSETS|CM', children=True):
+            if not cmds.ls('TRASH_CAMS'):
+                cmds.group(name='TRASH_CAMS', parent='TRASH', empty=True)
+
             for asset in cmds.listRelatives('ASSETS|CM', children=True):
+                name = asset.split(':')[0]
                 try:
-                    cmds.delete(asset)
+                    new_asset = cmds.rename(asset, name)
+                    cmds.parent(new_asset, 'TRASH_CAMS')
+
                 except:
                     print('{0} is a ref, do not delete'.format(asset))
+
+        ns = 'CM_{0}'.format(shot.name())
+        cmds.namespace(set=':')
 
         camera_node_list = None
 
@@ -544,24 +550,14 @@ class MayaAnimWork(MayaWork):
             camera_node_list = maya_utils.add_reference(
                 camera_path, namespace=ns, parent=camera_parent, messager=messager)
 
-        # camera_node_list = maya_utils.import_file(
-        #     make_smart_path(camera_path), namespace=ns, parent=camera_parent, messager=messager)
         self.file.dependencies.list.add_item_from(make_smart_path(camera_path), camera_product.file)
 
         alembic_node_list = None
-        # cam_node_list = None
 
         if camera_node_list:
             for node in camera_node_list:
-                print('node : ', str(node).lower())
-                print('shot_name_l : ', str(shot_name_l))
                 if cmds.ls(node, type='AlembicNode'):
                     alembic_node_list = cmds.ls(node, type='AlembicNode')
-                elif cmds.ls(node, type='camera'):
-                    cam_node_list = cmds.ls(node, type='AlembicNode')
-                # elif cmds.ls(node, type='camera') and str(shot_name_l) in str(node).lower():
-                #     print('NOOOOOOOOOOOOOOOOOODE : ', node)
-                #     cam_node_list = cmds.ls(node, type='AlembicNode')
 
         if alembic_node_list:
             for alembic_node in alembic_node_list:
@@ -569,16 +565,40 @@ class MayaAnimWork(MayaWork):
                 camera_offset = offset_value + shot.montage.first.get()
                 cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
 
-        # if cam_node_list:
-        for cam_node in camera_node_list:
-            try:
-                if cmds.objectType(cam_node) != 'camera':
-                    print('marche pas')
-                    continue
-                print('marche')
-                maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
-            except:
-                continue
+        if cmds.objExists('TRASH_CAMS'):
+            old_cam_nodes = []
+            cam_nodes = []
+
+            if cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True):
+                for cam in cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True):
+                    if cmds.listRelatives(cam, allDescendents=True, fullPath=True):
+                        for asset in cmds.listRelatives(cam, allDescendents=True, fullPath=True):
+                            if asset not in old_cam_nodes:
+                                old_cam_nodes.append(asset)
+
+                for cam in cmds.listRelatives('CM', children=True, fullPath=True):
+                    if cmds.listRelatives(cam, allDescendents=True, fullPath=True):
+                        for asset in cmds.listRelatives(cam, allDescendents=True, fullPath=True):
+                            if asset not in cam_nodes:
+                                cam_nodes.append(asset)
+
+                for i, old_cam in enumerate(old_cam_nodes):
+                    for j, cam in enumerate(cam_nodes):
+                        if i == j:
+                            maya_utils.copy_attrs(old_cam, cam)
+                            maya_utils.copy_paste_animation(old_cam, cam)
+                # for old_asset in old_cam_nodes:
+                #     if old_asset.endswith(asset.split(':')[-1]):
+                #         maya_utils.copy_paste_animation(old_asset, asset)
+
+                # if cam_node_list:
+                for cam_node in camera_node_list:
+                    try:
+                        if cmds.objectType(cam_node) != 'camera':
+                            continue
+                        maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
+                    except:
+                        continue
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.utils.file import make_smart_path
@@ -607,7 +627,6 @@ class MayaAnimWork(MayaWork):
                 shot_list = self._shot.get_sequence_shots()
                 sequence_in = first
 
-                ns_set = set()
                 for cam in cmds.ls(type='camera'):
                     if 'CM_Main' not in cam:
                         continue
@@ -622,6 +641,8 @@ class MayaAnimWork(MayaWork):
                                 continue
 
                         cmds.delete(camera_transform)
+
+                ns_set = set()
 
                 for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
                     if ns.startswith(':CM_Act'):
