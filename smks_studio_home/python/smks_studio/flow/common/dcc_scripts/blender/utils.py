@@ -265,7 +265,7 @@ def get_id(id):
 
 
 def reference_external_scene(blender_path, library_override=False, collection_pattern='*',
-                             instanciate=True, id=None, destination_scene=None, messager=None):
+                             instanciate=True, id=None, destination=None, messager=None):
     """
     Link an external collection
 
@@ -291,8 +291,8 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     cols = set()
     imported = []
 
-    if not destination_scene:
-        destination_scene = bpy.context.scene
+    if not destination:
+        destination = bpy.context.scene.collection
 
     # if lib already exists for instance collection, use the already linked collection
     if instanciate and blender_path in [lib.filepath for lib in bpy.data.libraries]:
@@ -364,16 +364,16 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
             instance.instance_collection = col
             instance["reference_id"] = id
+
             try:
-                print(destination_scene, destination_scene.collection)
-                destination_scene.collection.objects.link(instance)
+                destination.objects.link(instance)
             except RuntimeError as e:
                 print(e)
 
             cols.add(instance)
 
         else:
-            destination_scene.collection.children.link(col)
+            destination.children.link(col)
 
             col.make_local()
             col.name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
