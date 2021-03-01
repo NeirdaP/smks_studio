@@ -232,8 +232,9 @@ class Shot(TasksGroupTask):
 
             current_casting_namespaces = shot.casting.mapped_names()
             casted_infos = shot_info.get('casting', [])
-            for bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene in casted_infos:
+            for namespace, item in casted_infos.items():
                 if namespace not in current_casting_namespaces:
+                    bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene = item
                     asset = None
                     try:
                         asset = assets.get_mapped(asset_name)
@@ -247,9 +248,8 @@ class Shot(TasksGroupTask):
                     else:
                         errors.append('Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
 
-            namespaces = [i[4] for i in casted_infos]
             for ns in current_casting_namespaces:
-                if ns not in namespaces:
+                if ns not in casted_infos:
                     shot.casting.remove(ns)
             shot.casting.touch()
 
