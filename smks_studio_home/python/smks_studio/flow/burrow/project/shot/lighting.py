@@ -4,7 +4,7 @@
 
 
 # Work file
-from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork
+from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 
 # Product
 from smks_studio.flow.burrow.products.images.render import RenderProduct
@@ -14,9 +14,7 @@ from smks_studio.flow.burrow.project.asset.actors import (
 )
 
 
-class LightingTask(ShotProductTask):
-    TYPENAME = 'Lighting'
-    ICON = 'lighting'
+class BaseLightingTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -27,13 +25,24 @@ class LightingTask(ShotProductTask):
         return [BlenderLightingWork]
 
     def get_default_work_type(self, for_basename=''):
-        return BlenderLightingWork
+        return BlenderConfoAnimWork
 
     def available_product_types(self):
-        return [BlenderLightingWork, RenderProduct]
+        return [BlenderConfoAnimWork, RenderProduct]
 
     def get_default_product_type(self):
         return RenderProduct
 
     def allow_bab(self):
         return False
+
+
+class LightingTask(BaseLightingTask):
+    TYPENAME = 'Lighting'
+    ICON = 'lighting'
+
+    def available_work_types(self):
+        return [BlenderLightingWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return BlenderLightingWork
