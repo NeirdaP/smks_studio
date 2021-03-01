@@ -156,7 +156,7 @@ class CastingItem(SmksObject):
         if self.casted.get() and not self.reference_id.get():
             self.reference_id.set("%s_id%s" % (self.casted.get().name(), self.cast_id.get()))
 
-    def get_casting_info(self):
+    def get_casting_info(self, base_casting=None):
         ref_namespace = self.namespace.get()
         ref_index = self.cast_id.get()
 
@@ -528,18 +528,27 @@ class Casting(SmksMap):
             items.append(item)
         return items
 
-    def get_casting_info(self):
+    def get_casting_info(self, base_casting=None):
         '''
-        Returns a list of:
-            (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
+        Returns a dict of:
+            casted_id -> (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
         per casted asset.
         '''
-        ret = []
-        for item in self.mapped_items():
+
+        if not base_casting:
+            base_casting = dict()
+
+        ret = dict()
+        for name in self.mapped_names():
+            if name in base_casting:
+                return base_casting[name]
+            item = self.get_mapped(name)
             if not item.casted.get():
                 print("%s asset is broken" % item.name())
                 continue
-            ret.append(item.get_casting_info())
+            info = item.get_casting_info()
+            base_casting[name] = info
+            ret[name] = info
         return ret
 
     def enable_auto_casting_update(self):

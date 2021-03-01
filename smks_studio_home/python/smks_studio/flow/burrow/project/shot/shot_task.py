@@ -85,16 +85,18 @@ class ShotInputs(Inputs):
     def update_from_casting(self):
         existing = set(self.mapped_names())
         if self._task.enabled_casting_actor_types():
-            for item in self._shot.casting.mapped_items():
-                asset = item.asset.get()
-                if asset:
-                    if self.make_name(asset, item.cast_id.get()) in existing:
-                        existing.remove(self.make_name(asset, item.cast_id.get()))
-                    else:
-                        try:
-                            existing.remove(self.add_input_from_asset(asset, item.cast_id.get()).name())
-                        except (ValueError, KeyError):
-                            pass
+            for name in self._shot.casting.mapped_names():
+                if name in existing:
+                    input = self.get_mapped(name)
+                    item = self._shot.casting.get_mapped(name)
+                    input.enabled.set(item.enabled.get())
+                    existing.remove(input.name())
+                else:
+                    item = self._shot.casting.get_mapped(name)
+                    try:
+                        existing.remove(self.add_input_from_asset(item.casted.get(), item.cast_id.get()).name())
+                    except (ValueError, KeyError):
+                        pass
         for name in existing:
             if isinstance(self.get_mapped(name), AssetActorInput):
                 self.remove(name)
@@ -352,7 +354,22 @@ class ShotProductTask(ProductTask):
         return super(ShotProductTask, self).get_default_work_type(for_basename)
 
     def title(self):
-        return "%s %s" % (self._shot.name().title(), self.name().title())
+        return "%s %s" % (self.get_shot().name().title(), self.name().title())
 
     def get_shot(self):
         return self._shot
+
+    def get_casting_info(self, base_casting=None):
+        return self.get_shot().get_casting_info()
+
+    def get_shots_info(self, base_casting=None):
+        return self.get_shot().get_shots_info()
+
+    def set_shots_info(self, info):
+        return self.get_shot().set_shots_info(info)
+
+    def get_montage(self):
+        return self.get_shot().montage
+
+    def get_casting(self):
+        return self.get_shot().get_casting()
