@@ -63,7 +63,7 @@ class WorkerSession(KabaretSession):
         self.job_oid = job_oid
 
         smks_logger = logging.getLogger("kabaret.smks_studio")
-        formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
+        formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s: %(message)s')
         smks_logger.setLevel(logging.DEBUG)
 
         default_log_handler = logging.StreamHandler(sys.stdout)
@@ -157,7 +157,9 @@ class WorkerSession(KabaretSession):
         sys.stderr = self._stderr
 
         handler = logging.StreamHandler(self._log_fh)
-        handler.setLevel(logging.INFO)
+        handler.setLevel(logging.DEBUG)
+        formatter = logging.Formatter('%(asctime)s - %(name)s: %(message)s')
+        handler.setFormatter(formatter)
         self.logger.addHandler(handler)
         sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
