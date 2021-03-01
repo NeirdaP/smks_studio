@@ -820,6 +820,10 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
         namespace=namespace,
         returnNewNodes=True,
     )
+    if not loaded:
+        messager('\t Unload Reference %s' % namespace)
+        cmds.file(unloadReference='%sRN' % namespace)
+        return []
     if parent and cmds.objExists(parent):
         parented = []
         for root in reference_roots(namespace):
@@ -829,8 +833,6 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
             except RuntimeError:
                 pass  #
         return parented + ls(new_nodes, transforms=False)
-    if not loaded:
-        cmds.file(unloadReference='%sRN' % namespace)
     return new_nodes
 
 
@@ -927,7 +929,7 @@ def remove_reference(ref, messager=None):
 def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload=False, messager=None):
     messager = messager or print_message
 
-    messager('Ensuring Reference to (%s:)%s' % (namespace, ref_scene_path,))
+    messager('Ensuring Reference to (%s:)%s %s' % (namespace, ref_scene_path, "(Disabled)" if not loaded else ''))
     node = namespace
     if not node.endswith('RN'):
         node += 'RN'

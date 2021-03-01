@@ -393,6 +393,8 @@ class MayaAnimWork(MayaWork):
         if isinstance(input, AssetActorInput):
             anim_input = input.actor.get_actor()
             try:
+                if not input_path or not os.path.isfile(input_path):
+                    raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
                 parent = maya_utils.make_transforms('|'.join((
                     "ASSETS",
                     anim_input._asset.ASSET_SHORT_TYPE,
@@ -415,7 +417,7 @@ class MayaAnimWork(MayaWork):
                             worker.message("%s is already loaded" % ref_node)
                     else:
                         input_path = make_smart_path(input_path.replace('\\', '/'))
-                        maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace,
+                        maya_utils.ensure_reference(input_path, namespace, parent=parent,
                                                     loaded=enabled, messager=worker.message)
 
                     if cmds.objExists(ref_node):
