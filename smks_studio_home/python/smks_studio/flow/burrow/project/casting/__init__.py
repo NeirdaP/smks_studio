@@ -263,8 +263,8 @@ class CastingItem(SmksObject):
                 continue
             if sub_item.name() in existing:
                 existing_item = self._casting.get_mapped(sub_item.name())
-                existing_item.enabled.set(enabled)
                 if not existing_item.origin.get():
+                    existing_item.enabled.set(enabled)
                     existing_item.origin.set("%s Casting" % self.name())
                     existing_item.parent.set(self)
                 continue
@@ -510,23 +510,23 @@ class Casting(SmksMap):
         super(Casting, self).__init__(*args, **kwargs)
         self._extended_infos = False
 
-    def mapped_items(self, page_num=0, page_size=None):
-        from smks_studio.flow.common.task import STATUS_CANCELLED
-
-        items = []
-        for item in super(Casting, self).mapped_items():
-            if not item.casted.get():
-                print("BROKEN casted %s" % item.name())
-                self.remove(item.name())
-                continue
-            asset = item.casted.get()
-            asset.update_from_prod_tracker()
-            if asset.status.get() == STATUS_CANCELLED:
-                print("BROKEN casted %s" % item.name())
-                self.remove(item.name())
-                continue
-            items.append(item)
-        return items
+    # def mapped_items(self, page_num=0, page_size=None):
+    #     from smks_studio.flow.common.task import STATUS_CANCELLED
+    #
+    #     items = []
+    #     for item in super(Casting, self).mapped_items():
+    #         if not item.casted.get():
+    #             print("BROKEN casted %s" % item.name())
+    #             self.remove(item.name())
+    #             continue
+    #         asset = item.casted.get()
+    #         asset.update_from_prod_tracker()
+    #         if asset.status.get() == STATUS_CANCELLED:
+    #             print("BROKEN casted %s" % item.name())
+    #             self.remove(item.name())
+    #             continue
+    #         items.append(item)
+    #     return items
 
     def get_casting_info(self, base_casting=None):
         '''
