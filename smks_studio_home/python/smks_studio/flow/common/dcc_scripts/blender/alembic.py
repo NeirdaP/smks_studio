@@ -1,5 +1,12 @@
 import os
 import bpy
+import fnmatch
+
+
+def get_cache_file(name):
+    for cache_file in bpy.data.cache_files:
+        if fnmatch.fnmatch(cache_file.name, name):
+            return cache_file
 
 
 def create_cache_file(filepath):
@@ -20,7 +27,8 @@ def create_cache_file(filepath):
             return cache_file
 
     bpy.ops.cachefile.open(filepath=filepath)
-    cache_file = bpy.data.cache_files.get(os.path.basename(filepath))
+    basename = os.path.basename(filepath)
+    cache_file = get_cache_file("%s*" % basename.split(".")[0])
 
     # Init cache file for listing objects path
     obj = bpy.data.objects.get('abc')
