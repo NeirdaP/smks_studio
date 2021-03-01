@@ -1179,7 +1179,7 @@ class LayoutTask(BaseAnimTask):
             if not new_product.main_source.get() or not os.path.isfile(new_product.file_path()):
                 new_product.main_source.set(product)
                 new_product.generate(force=True, do_publish=True, do_validate=True)
-        if isinstance(product, MayaLayoutProduct):
+        if not self._shot.is_sequence() and isinstance(product, MayaLayoutProduct):
             anim_task = self.get_shot().get_task_of_type(AnimTask, create=True)
             input = anim_task.inputs.add_input_from_product(product)
             work = anim_task.get_default_work(create=True)

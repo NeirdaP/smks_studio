@@ -260,12 +260,11 @@ class Shot(object):
         self.update_colors()
     
     def edited_casting(self):
-        casting = (self.casting or []) + self._edited_infos.get('added_casting', [])
-        for i in self._edited_infos.get('removed_casting', []):
-            for index, casted_item in enumerate(casting):
-                if i[4] == casted_item[4]:
-                    casting.pop(index)
-                    break
+        casting = self.casting or dict()
+        casting.update(self._edited_infos.get('added_casting', dict()))
+        for namespace, removed in self._edited_infos.get('removed_casting', dict()).items():
+            if namespace in casting:
+                del casting[namespace]
         return casting
      
     def has_edits(self):
@@ -995,6 +994,7 @@ class LayoutPanel(QtWidgets.QWidget):
             item.setText(0, namespace)
             item.setText(1, asset_type)
             item._casting_info = [bank, asset_type, name, index, namespace, for_anim]
+            item._namespace = namespace
             
     def update_shots(self):
         self.shot_line.clear()
@@ -1015,7 +1015,7 @@ class LayoutPanel(QtWidgets.QWidget):
     def _on_shot_selection_changed(self, selected_shots, clear_casting_selection=True):
         casting = set()
         for shot in selected_shots:
-            casting.update([ c[4] for c in shot.casting ])
+            casting.update(list(shot.casting.keys()))
             
         if clear_casting_selection:
             self.casting_tree.selectionModel().clearSelection()
@@ -1033,9 +1033,7 @@ class LayoutPanel(QtWidgets.QWidget):
     def select_casted_items(self, selected_shots):
         nodes = []
         for shot in selected_shots:
-            for item in shot.casting:
-                namespace = item[4]
-                print(namespace)
+            for namespace, item in shot.casting.items():
                 try:
                     ref_node = self._maya.cmds.ls(namespace + 'RN')[0]
                 except IndexError:
@@ -1044,7 +1042,7 @@ class LayoutPanel(QtWidgets.QWidget):
         self._maya.cmds.select(nodes)
     
     def _get_selected_assets(self):
-        ret = [ item._casting_info for item in self.casting_tree.selectedItems() ]
+        ret = dict((item._namespace, item._casting_info) for item in self.casting_tree.selectedItems())
         return ret
     
     def add_selected_assets_to_selected_shots(self):
