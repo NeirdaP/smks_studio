@@ -846,13 +846,12 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
             messager("Cannot find reference %s" % ref_node)
             return
 
-    if not loaded:
-        cmds.file(unloadReference=ref_node)
-
     current_path = os.path.abspath(cmds.referenceQuery(ref_node, filename=True, unresolvedName=True)).rsplit('{', 1)[0]
     messager("%s %s" % (current_path, os.path.abspath(scene_path)))
     if current_path == os.path.abspath(scene_path):
         messager("\tReference is already from %s" % scene_path)
+        if not loaded:
+            cmds.file(unloadReference=ref_node)
         return
 
     file_type = "mayaAscii"
@@ -867,6 +866,9 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
         loadReference=str(ref_node),
         returnNewNodes=True,
     )
+
+    if not loaded:
+        cmds.file(unloadReference=ref_node)
     return new_nodes
 
 
@@ -879,7 +881,7 @@ def unload_reference(ref, messager=None):
         ref_scene_path = ref
     else:  # is namespace
         node = ref
-        if not node.endswith('RN'):
+        if 'RN' not in node:
             node += 'RN'
         try:
             ref_scene_path = cmds.referenceQuery(node, filename=True)
@@ -892,18 +894,18 @@ def unload_reference(ref, messager=None):
 def load_reference(ref, messager=None):
     messager = messager or print_message
 
-    messager('Unloading Reference %s' % ref)
+    messager('loading Reference %s' % ref)
     if os.path.dirname(ref):  # is path
         node = cmds.referenceQuery(ref, referenceNode=True)
         ref_scene_path = ref
     else:  # is namespace
         node = ref
-        if not node.endswith('RN'):
+        if 'RN' not in node:
             node += 'RN'
         try:
             ref_scene_path = cmds.referenceQuery(node, filename=True)
         except Exception as e:
-            messager("ERROR when unloading %r: %r" % (node, e))
+            messager("ERROR when loading %r: %r" % (node, e))
             return
     cmds.file(ref_scene_path, loadReference=node)
 
@@ -931,18 +933,24 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
 
     messager('Ensuring Reference to (%s:)%s %s' % (namespace, ref_scene_path, "(Disabled)" if not loaded else ''))
     node = namespace
-    if not node.endswith('RN'):
-        node += 'RN'
+
+    if 'RN' not in node:
+        node += 'node'
+
     try:
         existing_path = cmds.referenceQuery(node, filename=True)
     except RuntimeError as e:
         return add_reference(ref_scene_path, parent=parent, namespace=namespace, loaded=loaded, messager=messager)
-    else:
-        if loaded and (reload
-                       or not cmds.referenceQuery(node, isLoaded=True)
-                       or os.path.abspath(existing_path) != os.path.abspath(ref_scene_path)):
+    if loaded:
+        if reload or not cmds.referenceQuery(node, isLoaded=True) or \
+                os.path.abspath(existing_path) != os.path.abspath(ref_scene_path):
             cmds.file(ref_scene_path, loadReference=node)
-        return cmds.referenceQuery(node, nodes=True, dagPath=True)
+        for root in reference_roots(namespace):
+            try:
+                cmds.parent(root, parent)
+            except RuntimeError:
+                pass
+    return cmds.referenceQuery(node, nodes=True, dagPath=True)
 
 
 def reload_reference(ref_scene_path, namespace, messager=None):
@@ -963,9 +971,11 @@ def reload_reference(ref_scene_path, namespace, messager=None):
 
 def reference_path(ref, resolved=False):
     node = ref
-    if not node.endswith('RN'):
-        node += 'RN'
-    return cmds.referenceQuery(node, filename=True, unresolvedName=not resolved)
+    try:
+        return cmds.referenceQuery(node, filename=True, unresolvedName=not resolved)
+    except RuntimeError as e:
+        print(e)
+        return cmds.referenceQuery(node+'RN', filename=True, unresolvedName=not resolved)
 
 
 def roots_of(objects, reference=True):

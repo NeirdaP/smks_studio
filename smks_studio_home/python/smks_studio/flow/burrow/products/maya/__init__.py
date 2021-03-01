@@ -186,6 +186,7 @@ class MayaProduct(Product):
                     casted = main_asset.casting.add(sub_asset, id,
                                                     origin="Synchro Casting of %s" % self.file.path_basename())
                     added.append(casted)
+
             if casted:
                 path = utils.reference_path(ref)
                 print("Found %s:%s" % (casted.reference_id.get(), path))

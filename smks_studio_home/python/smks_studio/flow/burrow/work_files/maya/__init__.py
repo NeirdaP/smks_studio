@@ -92,13 +92,14 @@ class MayaWork(Work):
                 print("\tActor %s:%s" % (input.name(), input.actor.get()))
                 new_ref_name = "%sRN" % casted.reference_id.get()
                 if ref != new_ref_name:
+                    print("\tRenaming Reference %s to %s" % (ref, new_ref_name))
                     utils.unload_reference(ref)
+                    cmds.lockNode(ref, l=False)
                     try:
-                        cmds.rename(ref, new_ref_name)
-                    except RuntimeError:
-                        pass
-                    else:
-                        ref = new_ref_name
+                        ref = cmds.rename(ref, new_ref_name)
+                    except RuntimeError as e:
+                        print(e)
+                    cmds.lockNode(ref, l=True)
                     utils.load_reference(ref)
                 if casted.name() in existing:
                     existing.remove(casted.name())
