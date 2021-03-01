@@ -200,13 +200,23 @@ class ImportStoryboardAction(flow.Action):
             maya_utils.tear_off_clean_camera(cam)
 
 
-class ShowEditShotAction(SmksAction):
+class ShowMayaEditShotAction(SmksAction):
 
     _work = flow.Parent(2)
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
         editor = create_panel(self._work)
+        editor.show()
+
+
+class ShowKabaretEditShotAction(SmksAction):
+
+    _task = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
+        editor = create_panel(self._task)
         editor.show()
 
 
@@ -283,7 +293,7 @@ class BaseMayaContextTools(MayaContext):
     update_cameras = flow.Child(UpdateCamerasAction)
     update_sounds = flow.Child(UpdateSoundsAction)
     import_board = flow.Child(ImportStoryboardAction)
-    edit_shot = flow.Child(ShowEditShotAction)
+    edit_shot = flow.Child(ShowMayaEditShotAction)
     import_previz = flow.Child(ImportPrevizAction)
 
 
@@ -1147,6 +1157,7 @@ class SplitMirror(ActionMirror):
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
 
+    edit_shot = flow.Child(ShowKabaretEditShotAction)
     split = flow.Child(SplitMirror)
 
     with flow.group("Pipe Stuff"):
