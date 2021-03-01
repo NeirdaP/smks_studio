@@ -558,14 +558,12 @@ class MayaAnimWork(MayaWork):
                     maya_utils.copy_attrs(old_cam, cam)
                 maya_utils.copy_paste_animation(old_cam, cam)
 
-                # if cam_node_list:
-                for cam_node in camera_node_list:
-                    try:
-                        if cmds.objectType(cam_node) != 'camera':
-                            continue
-                        maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
-                    except:
-                        continue
+        camera_node_list = cmds.ls(camera_node_list, type='camera')
+        for cam_node in camera_node_list:
+            try:
+                maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
+            except:
+                continue
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.utils.file import make_smart_path
