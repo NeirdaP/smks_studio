@@ -70,14 +70,18 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     :param alembic_path: alembic output filepath
     :param scale : a scale value to apply before export
     """
+
     locators = []
     for parent in parents:
 
         namespace = parent.split(":")[0]
 
         if not cmds.objExists(parent):
-            if messager:
-                messager("%s does not exists, it won't be exported" % parent)
+            messager("%s does not exists, it won't be exported" % parent)
+            continue
+
+        if len(cmds.ls(parent)) > 1:
+            messager("too much %s, it won't be exported" % parent)
             continue
 
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
