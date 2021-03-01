@@ -739,7 +739,7 @@ class AnimTask(BaseAnimTask):
             # GENERATE LAYOUT ABC
             product_layout = self.get_product_of_type(MayaActorLayoutBaked, create=True)
             product_layout.main_source.set(product)
-            job = product_layout.generate(force=True, do_publish=True, do_validate=True)
+            product_layout.generate(force=True, do_publish=True, do_validate=True)
 
             # GENERATE CAMERA ABC
             camera_task = self.get_shot().get_task_of_type(CameraTask)
@@ -752,7 +752,7 @@ class AnimTask(BaseAnimTask):
 
             anim_input = camera_task.inputs.add_input_from_product(product)
             cam_work.main_source.set(anim_input)
-            job = cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
+            cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
 
             # GENERATE ANIM ASSET ABC
             anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
@@ -777,10 +777,17 @@ class AnimTask(BaseAnimTask):
             lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
 
             for product in self.products.mapped_items():
+                # add lighting inputs
                 if not product.name() in lighting_task.inputs.mapped_items():
                     input = lighting_task.inputs.add_input_from_product(product)
+                else:
+                    input = lighting_task.inputs.get_mapped(product.name())
+
+                # write inputs attribute from product
                 if isinstance(product, MayaActorAnimBaked):
                     input.namespace.set(product.namespace.get())
+                elif isinstance(product, MayaLayoutProduct):
+                    input.namespace.set(product.assets_linked.get())
 
             work = lighting_task.get_default_work(create=True)
 

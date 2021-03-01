@@ -142,6 +142,8 @@ class MayaActorAnimBaked(MayaAlembicBaked):
 class MayaActorLayoutBaked(MayaAlembicBaked):
     FAMILY = 'ActorLayoutBaked'
 
+    assets_linked = flow.Param("")
+
     def build(self, job, worker):
         from smks_studio.flow.burrow.project.asset.actors import MayaLayoutActor, MayaGPUActor
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -163,6 +165,8 @@ class MayaActorLayoutBaked(MayaAlembicBaked):
                       if isinstance(ipt, AssetActorInput)
                       and (isinstance(ipt.actor.get_actor(), MayaLayoutActor)
                           or isinstance(ipt.actor.get_actor(), MayaGPUActor))]
+
+        self.assets_linked.set(", ".join(namespaces))
 
         worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
         ctrls_fly = ["%s:c_FLY" % namespace for namespace in namespaces]
