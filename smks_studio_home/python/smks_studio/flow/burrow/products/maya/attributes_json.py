@@ -2,6 +2,8 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
+import os
+
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.common.file.json import JsonFile
 
@@ -81,3 +83,15 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
+
+    def read_and_apply(self, camera):
+        from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender import execute_for_camera
+
+        json_filepath = self.file.path()
+
+        if os.path.exists(json_filepath):
+            execute_for_camera(json_filepath, camera)
+
+
+
+
