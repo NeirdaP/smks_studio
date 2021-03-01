@@ -263,7 +263,8 @@ class Shot(TasksGroupTask):
                 if task.enabled_casting_actor_types():
                     for item in items:
                         if type == 'add':
-                            task.inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
+                            input = task.inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
+                            input.enabled.set(item.enabled.get())
                         elif type == 'remove':
                             task.inputs.remove_asset(item.asset.get(), item.cast_id.get())
 

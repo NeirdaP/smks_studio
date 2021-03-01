@@ -450,7 +450,11 @@ class TasksGroupTask(Task):
         try:
             tasks = prod_tracker.get_shot_tasks(task_id)
         except InvalidIDError:
-            tasks = prod_tracker.get_asset_tasks(task_id)
+            try:
+                tasks = prod_tracker.get_asset_tasks(task_id)
+            except InvalidIDError:
+                self._prod_tracker_id.set(None)
+                return
 
         for task in tasks:
             task_name = task['type']['name']
