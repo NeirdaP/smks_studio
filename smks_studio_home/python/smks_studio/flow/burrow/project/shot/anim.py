@@ -352,10 +352,10 @@ class MayaAnimWork(MayaWork):
             self.file.dependencies.lock.set(True)
             self.post_configure_scene(worker, True)
 
-    def get_casting_info(self):
+    def get_casting_info(self, base_casting=None):
         return self._shot.get_casting_info()
 
-    def get_shots_info(self):
+    def get_shots_info(self, base_casting=None):
         return self._shot.get_shots_info()
 
     def set_shots_info(self, info):

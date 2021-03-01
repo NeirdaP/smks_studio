@@ -178,16 +178,16 @@ class Shot(TasksGroupTask):
     def get_casting(self):
         return self.casting
 
-    def get_casting_info(self):
+    def get_casting_info(self, base_casting=None):
         '''
-        Return a list of:
-            [bank, asset_type, name, index, namespace, for_anim]
+        Return a dict of:
+             casted_id -> [bank, asset_type, name, index, namespace, for_anim]
 
         Used by some clients with client.cmds.Projects.call()
         '''
-        return self.get_casting().get_casting_info()
+        return self.get_casting().get_casting_info(base_casting)
 
-    def get_shots_info(self):
+    def get_shots_info(self, base_casting=None):
         '''
         Returns a list of:
             {'name': str, 'first': int, 'last': int, 'casting': <casting_info>, 'anim_scene':str}
@@ -202,7 +202,7 @@ class Shot(TasksGroupTask):
                     'name': shot.name(),
                     'first': shot.montage.first.get(),
                     'last': shot.montage.last.get(),
-                    'casting': shot.get_casting_info(),
+                    'casting': shot.get_casting_info(base_casting),
                     'cameras': shot.get_cameras(),
                     'anim_scene': shot.path(),
                 }

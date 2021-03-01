@@ -55,6 +55,7 @@ def select_visible_assets(maya, frame, layout):
     else:
         raise RuntimeError("No valid cameras !")
 
+
 def set_selected_as_shot_casting(maya, shot, layout):
     assets = maya.cmds.listRelatives('_ASSETS_|Bank', fullPath=True, allDescendents=True)
     items = maya.cmds.ls(assets, sl=True, objectsOnly=True)
@@ -67,6 +68,7 @@ def set_selected_as_shot_casting(maya, shot, layout):
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
+
 
 class ShotHandle(object):
     
@@ -389,10 +391,10 @@ class ShotLine(QtWidgets.QWidget):
         
         try:
             import maya
+            import maya.cmds
         except ImportError:
             self._maya = None
         else:
-            import maya.cmds
             self._maya = maya
             
         if self._maya is None:

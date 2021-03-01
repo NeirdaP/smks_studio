@@ -875,6 +875,7 @@ class LayoutPanel(QtWidgets.QWidget):
 
         self.layout_task = layout
         self._layout_scene = None
+        self._casting_info = None
         
         self.setLayout(QtWidgets.QVBoxLayout())
         
@@ -978,7 +979,9 @@ class LayoutPanel(QtWidgets.QWidget):
     def update_casting_tree(self):
         self.casting_tree.clear()
         self.casting_tree.setEnabled(False)
-        self._on_get_casting(self.layout_task.get_casting_info(), None)
+        if not self._casting_info:
+            self._casting_info = self.layout_task.get_casting_info()
+        self._on_get_casting(self._casting_info, None)
     
     def _on_get_casting(self, result, err):
         self.casting_tree.setEnabled(True)
@@ -986,7 +989,8 @@ class LayoutPanel(QtWidgets.QWidget):
             self.set_title('Error getting casting: %s' % (err,))
             return
 
-        for bank, asset_type, name, index, namespace, for_anim in result:
+        for namespace, info in result.items():
+            bank, asset_type, name, index, namespace, for_anim = info
             item = QtWidgets.QTreeWidgetItem(self.casting_tree)
             item.setText(0, namespace)
             item.setText(1, asset_type)
@@ -995,7 +999,7 @@ class LayoutPanel(QtWidgets.QWidget):
     def update_shots(self):
         self.shot_line.clear()
         self.shot_line.setEnabled(False)
-        self._on_get_shots(self.layout_task.get_shots_info(), None)
+        self._on_get_shots(self.layout_task.get_shots_info(self._casting_info), None)
 
     def _on_get_shots(self, result, err):
         self.shot_line.setEnabled(True)
