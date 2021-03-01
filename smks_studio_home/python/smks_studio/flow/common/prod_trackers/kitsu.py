@@ -22,7 +22,7 @@ def handle_route_error(function):
         try:
             return function(*args, **kwargs)
         except gazu.exception.RouteNotFoundException as e:
-            raise InvalidIDError(str(e))
+            raise InvalidIDError("%s (args: %r, kwargs: %r)" % (str(e), args, kwargs))
     return handled_function
 
 
