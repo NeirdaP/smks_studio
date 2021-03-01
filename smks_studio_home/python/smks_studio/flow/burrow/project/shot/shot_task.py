@@ -82,6 +82,21 @@ class ShotInputs(Inputs):
     def make_name(self, asset, id):
         return "%s_id%s" % (asset.name(), id)
 
+    def get_input_from_asset(self, asset, id=None):
+        if id is not None:
+            try:
+                return self.get_mapped(self.make_name(asset, id))
+            except flow.MappedNameError:
+                return None
+        else:
+            asset_name = asset.name()
+            for name in self.mapped_names():
+                if name.startswith(asset_name):
+                    input = self.get_mapped(name)
+                    if input.asset.get() == asset:
+                        return input
+        return None
+
     def update_from_casting(self):
         existing = set(self.mapped_names())
         if self._task.enabled_casting_actor_types():
