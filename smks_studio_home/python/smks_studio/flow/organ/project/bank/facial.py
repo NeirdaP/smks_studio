@@ -85,6 +85,7 @@ class InitializeFacialAction(flow.Action):
         mod_filename = self._facial._asset_task.asset.mod.scene.filename.get()
         facial_filename = scene.filename.get()
         msg = 'Init from Mod scene %r' % (self._facial._asset_task.asset.mod.scene.oid(),)
+        scene.add_to_versioning()
         shutil.copyfile(mod_filename, facial_filename)
         scene.do_publish(msg, True)
 
