@@ -735,6 +735,8 @@ class BlenderLookdevWork(BlenderWork):
 
         handled = False
 
+        asset_collection = blender_utils.find_collection("*%s*:MODEL*" % asset_name)
+
         if isinstance(input, AssetActorInput):
             if ext == ".blend":
 
@@ -742,6 +744,7 @@ class BlenderLookdevWork(BlenderWork):
                     blender_utils.reference_external_scene(input_path, id=namespace,
                                                            library_override=input.overridable.get(),
                                                            collection_pattern="*%s*:MODEL*" % input.asset.get().name(),
+                                                           destination=asset_collection,
                                                            messager=worker.message)
 
                 except Exception as e:
@@ -750,7 +753,7 @@ class BlenderLookdevWork(BlenderWork):
                     )
                 handled = True
 
-                layer_col = blender_utils.find_layer_collection("*%s*:MODEL*" % input.asset.get().name())
+                layer_col = blender_utils.find_layer_collection(asset_collection.name)
                 layer_col.exclude = not input.enabled()
 
         elif isinstance(input, ProductRefInput):

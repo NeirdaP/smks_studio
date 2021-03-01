@@ -629,9 +629,14 @@ def smks_attribute_match(object1, object2):
     return get_smks_attribute(object1) == get_smks_attribute(object2)
 
 
-def add_objects_to_set(objects, set_name, messager):
+def add_objects_to_set(objects, set_name, messager=None):
     cmds.select(objects)
     add_selection_to_set(set_name, messager)
+
+
+def remove_objects_from_set(objects, set_name, messager=None):
+    cmds.select(objects)
+    remove_selection_from_set(set_name, messager)
 
 
 def assert_selection_set_exists(selection_set_name, messager):
@@ -882,6 +887,25 @@ def unload_reference(ref, messager=None):
     cmds.file(ref_scene_path, unloadReference=node)
 
 
+def load_reference(ref, messager=None):
+    messager = messager or print_message
+
+    messager('Unloading Reference %s' % ref)
+    if os.path.dirname(ref):  # is path
+        node = cmds.referenceQuery(ref, referenceNode=True)
+        ref_scene_path = ref
+    else:  # is namespace
+        node = ref
+        if not node.endswith('RN'):
+            node += 'RN'
+        try:
+            ref_scene_path = cmds.referenceQuery(node, filename=True)
+        except Exception as e:
+            messager("ERROR when unloading %r: %r" % (node, e))
+            return
+    cmds.file(ref_scene_path, loadReference=node)
+
+
 def remove_reference(ref, messager=None):
     messager = messager or print_message
 
@@ -924,13 +948,15 @@ def reload_reference(ref_scene_path, namespace, messager=None):
     messager('Reloading Reference to (%s:)%s' % (namespace, ref_scene_path))
 
     try:
-        node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
-        cmds.file(ref_scene_path, unloadReference=node)
-        cmds.file(ref_scene_path, loadReference=node)
-        return cmds.referenceQuery(ref_scene_path, nodes=True)
+        cmds.file(ref_scene_path, selectAll=True)
     except RuntimeError:
         messager("Cannot find %s, going to add it !" % ref_scene_path)
         return add_reference(ref_scene_path, namespace=namespace, messager=messager)
+    else:
+        node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
+        cmds.file(ref_scene_path, unloadReference=node)
+        cmds.file(ref_scene_path, loadReference=node)
+        return cmds.file(ref_scene_path, selectAll=True)
 
 
 def reference_path(ref, resolved=False):
@@ -1017,7 +1043,7 @@ def add_selection_to_set(name, messager=None):
     messager = messager or print_message
 
     selected = cmds.ls(sl=True) or []
-    messager('Populate %r set with %r.' % (name, selected))
+    messager('Populate %s set with %s.' % (name, selected))
     try:
         assert_selection_set_exists(name, messager)
         cmds.sets(selected, addElement=name)
@@ -1026,7 +1052,8 @@ def add_selection_to_set(name, messager=None):
 
 
 def remove_selection_from_set(name, messager=None):
-    messager('Ensuring the %r set exists.' % name)
+    messager = messager or print_message
+    messager('Ensuring the %s set exists.' % name)
     try:
         selected = cmds.ls(sl=True) or []
         assert_selection_set_exists(name, messager)
@@ -1761,3 +1788,16 @@ def copy_paste_animation(asset_source, asset_target):
                 cmds.pasteKey(asset_target, time=(shin, shout), option='replace')
             except:
                 continue
+
+def createGroupHierarchy(path):
+    """Create a succession of empty transforms if they do not exist"""
+    tmpPath = ''
+    for i in path.strip('|').split('|'):
+        if cmds.objExists(tmpPath + '|' + i):
+            pass
+        else:
+            group = cmds.group(empty=True, name=i)
+            if tmpPath:
+                parented = cmds.parent(group, tmpPath)
+                cmds.rename(parented, i)
+        tmpPath = tmpPath + '|' + i
