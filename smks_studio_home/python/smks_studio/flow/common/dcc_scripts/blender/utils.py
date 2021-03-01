@@ -264,7 +264,7 @@ def get_id(id):
 
 
 def reference_external_scene(blender_path, library_override=False, collection_pattern='*',
-                             instanciate=True, id=None, destination_scene=None, messager=None):
+                             instanciate=True, id=None, destination=None, messager=None):
     """
     Link an external collection
 
@@ -274,7 +274,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         collection_pattern (str): the collection to link (Default is "*")
         instanciate (bool): to import a collection instance (Default is False)
         id (str): the id of the collection, usefull to numerotate (Default is None)
-        destination_scene (blender scene): the scene to link the collection (Default is None)
+        destination (blender scene or collection): the scene to link the collection (Default is None)
 
     Returns:
         list: all collections or collection instances imported
@@ -290,8 +290,8 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     cols = set()
     imported = []
 
-    if not destination_scene:
-        destination_scene = bpy.context.scene
+    if not destination:
+        destination = bpy.context.scene.collection
 
     # if lib already exists for instance collection, use the already linked collection
     if instanciate and blender_path in [lib.filepath for lib in bpy.data.libraries]:
@@ -363,16 +363,16 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
             instance.instance_collection = col
             instance["reference_id"] = id
+
             try:
-                print(destination_scene, destination_scene.collection)
-                destination_scene.collection.objects.link(instance)
+                destination.objects.link(instance)
             except RuntimeError as e:
                 print(e)
 
             cols.add(instance)
 
         else:
-            destination_scene.collection.children.link(col)
+            destination.children.link(col)
 
             col.make_local()
             col.name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
@@ -405,8 +405,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     return imported
 
 
-def append_blender_objects(blender_path, collection_pattern='*', destination_scene=None,
-                           messager=None):
+def append_blender_objects(blender_path, collection_pattern='*', destination=None, messager=None):
     import fnmatch
     if not messager:
         messager = print_message
@@ -415,15 +414,15 @@ def append_blender_objects(blender_path, collection_pattern='*', destination_sce
     with bpy.data.libraries.load(filepath=blender_path, link=False) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
-    if not destination_scene:
-        destination_scene = bpy.data.scenes[0]
+    if not destination:
+        destination_scene = bpy.data.scenes[0].collection
 
     imported = []
 
     for col in data_dst.collections:
         if get_collection_parent(col, data_dst):
             continue
-        destination_scene.collection.children.link(col)
+        destination.children.link(col)
         imported += col.all_objects
 
     return imported
@@ -594,9 +593,9 @@ def find_objects(pattern):
 def get_root_from_reference(reference_id, get_type="object"):
 
     id = get_id(reference_id)
-    basename = "".join([i for i in reference_id if not i.isdigit()])
-    asset_name = "*%s:ROOT.%3d" % (basename, id)
-    asset_collection = "*%s:MODEL.%3d" % (basename, id)
+    basename = reference_id.split("_id")[0]
+    asset_name = "*%s:ROOT.%03d" % (basename, id)
+    asset_collection = "*%s:MODEL.%03d" % (basename, id)
 
     if get_type == "object":
         all = bpy.data.objects
@@ -604,11 +603,15 @@ def get_root_from_reference(reference_id, get_type="object"):
         all = bpy.data.collections
 
     for element in all:
-        if fnmatch.fnmatch(element.name, asset_collection) or element["reference_id"] == reference_id:
+        if fnmatch.fnmatch(element.name, asset_collection):
             return element
 
         elif fnmatch.fnmatch(element.name, asset_name):
             return element
+
+        elif element.get("reference_id"):
+            if element["reference_id"] == reference_id:
+                return element
 
 
 def save_scene(filepath=None, messager=None):
@@ -792,6 +795,10 @@ def reset_normals(objects):
 def get_camera(name):
     import fnmatch
 
-    for obj in bpy.data.object:
-        if obj.type == "CAMERA" and fnmatch(obj, name):
+    for obj in bpy.data.objects:
+        if obj.type == "CAMERA" and fnmatch.fnmatch(obj.name, name):
             return obj
+
+def set_range(start, end):
+    bpy.context.scene.frame_start = start
+    bpy.context.scene.frame_end = end
