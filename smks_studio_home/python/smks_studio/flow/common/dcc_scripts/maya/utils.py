@@ -446,11 +446,8 @@ def list_root_in_namespaces(namespace, messager=None):
 def copy_attrs(src, dst, messager=None, to_skip=None):
     if not messager:
         messager = print_message
-    messager('Copying attributes from %r to %r' % (src.rsplit('|', 1)[-1], dst.rsplit('|', 1)[-1]))
-
     if not to_skip:
         to_skip = {'visibility'}
-
     src_attrs = [attr for attr in cmds.listAttr(src, write=True) if attr not in to_skip]
     try:
         cmds.copyAttr(src, dst, values=True, attribute=sorted(src_attrs))
@@ -821,8 +818,11 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
     if parent and cmds.objExists(parent):
         parented = []
         for root in reference_roots(namespace):
-            new_root = cmds.parent(root, parent)
-            parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+            try:
+                new_root = cmds.parent(root, parent)
+                parented += new_root + cmds.listRelatives(new_root, allDescendents=True)
+            except RuntimeError:
+                pass  #
         return parented + ls(new_nodes, transforms=False)
     if not loaded:
         cmds.file(unloadReference='%sRN' % namespace)
@@ -999,8 +999,11 @@ def import_file(scene_path, namespace='', preserve_references=True, parent=None,
     if parent and cmds.objExists(parent):
         parented = []
         for root in roots_of(new_nodes, False):
-            new_root = cmds.parent(root, parent)
-            parented += new_root + (cmds.listRelatives(new_root, allDescendents=True, fullPath=True) or [])
+            try:
+                new_root = cmds.parent(root, parent)
+                parented += new_root + (cmds.listRelatives(new_root, allDescendents=True, fullPath=True) or [])
+            except RuntimeError:
+                pass
         return parented + ls(new_nodes, transforms=False, l=True)
     return new_nodes
 
