@@ -53,7 +53,10 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifi
         if obj.type not in ("MESH", "CURVE"):
             continue
 
-        obj_path = next(abc_obj_path for abc_obj_path in cache_file.object_paths if is_match(obj, abc_obj_path))
+        try:
+            obj_path = next(abc_obj_path for abc_obj_path in cache_file.object_paths if is_match(obj, abc_obj_path))
+        except:
+            continue
 
         if type == "modifier":
             modifier = obj.modifiers.new(name="MeshSequenceCache", type='MESH_SEQUENCE_CACHE')
@@ -103,3 +106,7 @@ def load_new_filecache(objects, new_abc_filepath=None):
             changed.append(new_cache_file.name)
 
     return changed
+
+
+def import_alembic(alembic_filepath, **kwargs):
+    bpy.ops.wm.alembic_import(filepath=alembic_filepath, **kwargs)
