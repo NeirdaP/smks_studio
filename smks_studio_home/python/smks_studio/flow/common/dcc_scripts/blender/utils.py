@@ -285,6 +285,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
     if not messager:
         messager = print_message
+
+    if not os.path.isfile(blender_path):
+        messager("Wrong filepath %s" % blender_path)
+        return
+
     messager("Reference %s" % blender_path)
 
     cols = set()
@@ -409,6 +414,10 @@ def append_blender_objects(blender_path, collection_pattern='*', destination=Non
     import fnmatch
     if not messager:
         messager = print_message
+
+    if not os.path.isfile(blender_path):
+        messager("Wrong filepath %s" % blender_path)
+        return
 
     messager("Import %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=False) as (data_src, data_dst):
