@@ -23,7 +23,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceProject
-from smks_studio.flow.common.file.json import JsonFile
+from smks_studio.flow.common.file.json_file import JsonFile
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 
