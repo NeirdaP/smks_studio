@@ -80,8 +80,12 @@ class KitsuClient(ProdTrackerClient):
                 pass
         return person
 
-    def find_asset_id(self, name=''):
+    def find_asset_id(self, name):
         return gazu.asset.get_asset_by_name(self.project, name)["id"]
+
+    def find_shot_id(self, sequence_name, shot_name):
+        sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
+        return gazu.shot.get_shot_by_name(sequence, shot_name)["id"]
 
     def get_assets(self):
         assets = []
