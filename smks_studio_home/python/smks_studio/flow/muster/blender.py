@@ -1,0 +1,280 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+import contextlib
+
+from kabaret import flow
+from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.muster import submit as muster_submit
+
+
+class EngineValue(muster_submit.SettingValue):
+
+    def get_default_value(self):
+        return self.root().project().settings.rendering.blender_farm.engine.get()
+
+
+class FormatValue(muster_submit.SettingValue):
+
+    def get_default_value(self):
+        return self.root().project().settings.rendering.format.get()
+
+
+class RenderSettingsGroup(muster_submit.SettingsGroup):
+
+    cam_name = flow.Param('')
+    engine = flow.Param('', EngineValue)
+    format = flow.Param('', FormatValue)
+
+    def as_dict(self, namespace=None):
+        if namespace is None:
+            namespace = 'render'
+        return self._with_namespace(namespace, dict(
+            cam_name=self.cam_name.get(),
+            engine=self.engine.resolved(),
+            format=self.format.resolved(),
+        ))
+
+
+class SubmitBlenderRender(muster_submit.SubmitAction):
+    _work = flow.Parent(3)
+    _muster_group = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def allow_context(self, context):
+        return True
+
+    def reset(self):
+        self._muster_group.job_settings.reset()
+        self._muster_group.sequence_settings.reset()
+        self._muster_group.image_settings.reset()
+
+    def as_dict(self):
+        settings = self._muster_group.job_settings.as_dict('job')
+        settings.update(self._muster_group.sequence_settings.as_dict('sequence'))
+        settings.update(self._muster_group.image_settings.as_dict('image'))
+        settings.update(self._muster_group.render_settings.as_dict('render'))
+        settings['version'] = self._muster_group.version.resolved()
+        settings['use_scene_settings'] = self._muster_group.use_scene_settings.get()
+        return settings
+
+    @contextlib.contextmanager
+    def configure_draft(self):
+        current_job = self._muster_group.job_settings.values()
+        current_seq = self._muster_group.sequence_settings.values()
+        self._muster_group.sequence_settings.step.set(int(self._muster_group.sequence_settings.duration() * 0.1))
+        self._muster_group.job_settings.packet_size.set(1)
+        error = None
+        try:
+            yield
+        except Exception as e:
+            error = e
+        finally:
+            self._muster_group.job_settings.set_dict(current_job)
+            self._muster_group.sequence_settings.set_dict(current_seq)
+        if error:
+            raise error
+
+
+class LastFrameValue(muster_submit.MontageValue):
+    _work = flow.Parent(3)
+
+    def get_montage(self):
+        return None
+
+    def get_montage_value(self, montage):
+        from smks_studio.flow.burrow.project.asset import CharTask
+        if isinstance(self._work._asset, CharTask):
+            return 126
+        return 100
+
+
+class SequenceSettingsGroup(muster_submit.SettingsGroup):
+
+    ICON = 'sequence'
+
+    first = flow.Param(1, muster_submit.FirstFrameValue)
+    last = flow.Param(None, LastFrameValue)
+    step = flow.Param(1, muster_submit.StepFrameValue)
+
+    def __init__(self, parent, name):
+        super(SequenceSettingsGroup, self).__init__(parent, name)
+        if not self.last.get():
+            self.last.set(self.last.get_default_value())
+
+    def parameters(self):
+        return dict([
+            (self.first.name(), self.first),
+            (self.last.name(), self.last),
+            (self.step.name(), self.step),
+        ])
+
+    def duration(self):
+        return int(self.last.resolved()) - int(self.first.resolved())
+
+
+class PausedValue(muster_submit.SettingValue):
+
+    def get_unset_value(self):
+        return False
+
+
+class JobSettingsGroup(muster_submit.JobSettingsGroup):
+
+    paused = flow.Param(False, PausedValue).ui(editor='bool')
+
+
+class SubmitBlenderRenderMirror(ActionMirror):
+
+    _work = flow.Parent()
+    publish_n_validate = flow.BoolParam(True)
+
+    def __init__(self, parent, name):
+        super(SubmitBlenderRenderMirror, self).__init__(parent, name)
+        self.set_mirrored_action(self._work.muster.submit)
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == self._mirrored.CANCEL:
+            return
+        try:
+            import bpy
+            from smks_studio.flow.common.dcc_scripts.blender import utils
+            if bpy.app.background is None:
+                raise ImportError("Cannot import bpy")
+        except ImportError:  # not blender
+            pass
+        else:
+            utils.save_scene()
+        vs_system = self.root().project().versioning_system()
+        if self.publish_n_validate.get():
+            if self._work.file.can_publish()[0]:
+                self._work.file.do_publish("Publish before submitting muster", True)
+            elif not vs_system.is_validated(self._work.file):
+                self._work.file.validate_last_version.run('')
+
+        return super(SubmitBlenderRenderMirror, self).run(button)
+
+
+class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
+
+    _asset = flow.Parent(5)
+    _task = flow.Parent(3)
+    _work = flow.Parent()
+
+    with flow.group("Settings"):
+        render_settings = flow.Child(RenderSettingsGroup)
+        job_settings = flow.Child(JobSettingsGroup)
+        sequence_settings = flow.Child(SequenceSettingsGroup)
+        image_settings = flow.Child(muster_submit.ImageSettingsGroup)
+
+    with flow.group("Submit"):
+        version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+        use_scene_settings = flow.BoolParam(False)
+        submit = flow.Child(SubmitBlenderRender)
+
+    def get_muster_group(self):
+        return self
+
+    def get_settings(self):
+        return self.submit
+
+    def get_shot_settings(self):
+        return self.root().project().get_settings()
+
+    def get_image_settings(self):
+        return self.root().project().get_settings().image
+
+    def get_settings_summary(self, settings_dict):
+        if not settings_dict.get('render.cam_names'):
+            return '<font color=red>!!! MISSING CAMERA NAME !!!</font><br>(do you even have a CAM in the casting ?!?)<br>'
+
+    def get_render_file_object(self):
+        try:
+            self._work.file.get_direct_read_path()
+        except:
+            raise RuntimeError("Cannot find valid version of %s" % self._work.file.path_basename())
+        return self._work.file
+
+    def get_montage(self):
+        return None
+
+    def get_render_folders(self):
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+        render = self._task.get_product_of_type(RenderProduct, create=True)
+        render.main_source.set(self._work.file)
+        return render.folder
+
+    def get_dept(self):
+        return 'Lookdev'
+
+    def get_default_extension(self):
+        return self.root().project().get_settings().rendering.extension.get()
+
+    def get_environment(self, scene_object):
+        return scene_object.blender_edit.get_environment()
+
+    def get_project_path(self):
+        return ''
+
+    def _submit_job(
+            self, muster, project_name, project_tools_path, dept,
+            scene_object, vrak_object, render_folders, project_path,
+            settings_dict, environment, muster_template_params
+    ):
+        version = settings_dict['version']
+        use_scene_settings = settings_dict['use_scene_settings']
+        first = settings_dict['sequence.first']
+        last = settings_dict['sequence.last']
+        step = settings_dict['sequence.step']
+        image_width = settings_dict['image.width']
+        image_height = settings_dict['image.height']
+        pools = settings_dict['job.pool']
+        priority = settings_dict['job.priority']
+        packet_size = settings_dict['job.packet_size']
+        paused = settings_dict['job.paused']
+        cam_name = settings_dict['render.cam_name']
+        engine = settings_dict['render.engine']
+        frame_rate = settings_dict['image.frame_rate']
+        format = settings_dict['render.format']
+
+        render_basename = render_folders.path_basename() + ".####"
+
+        template_id = int(environment.muster_template.get_template_id())
+
+        job_ids = muster.submit_blender_render_job(
+            template_id, dept, self._asset.name(),
+            scene_object, render_folders, render_basename, version, engine, cam_name,
+            first, last, step, frame_rate, image_width, image_height, format, use_scene_settings,
+            environment, muster_template_params, pools=pools, priority=priority,
+            packet_size=packet_size, paused=paused
+        )
+        return job_ids
+
+
+class LookdevMusterGroup(BlenderMusterGroup):
+
+    def get_dept(self):
+        return 'Lookdev'
+
+
+class LookdevContextMusterGroup(LookdevMusterGroup):
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+
+class LightingMusterGroup(BlenderMusterGroup):
+
+    def get_dept(self):
+        return 'Lighting'
+
+
+class LightingContextMusterGroup(LightingMusterGroup):
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
