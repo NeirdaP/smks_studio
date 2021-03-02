@@ -28,8 +28,8 @@ def double_alembic_export(asset, alembic_path, start=None, end=None, scale=1.0):
 
     bksn_list = []
     for mesh in cmds.sets(bksn, q=True):
-        shape = next(child for child in cmds.listRelatives(mesh, shapes=True, f=True) if child.endswith("Shape"))
-        bksn_list.append(shape)
+        bksn_list += cmds.listRelatives(mesh, shapes=True, f=True)
+        #bksn_list.append(shape)
 
     # export temp abc
     temp_filepath = os.path.join(tempfile.gettempdir(), "RR", "abc", "from_maya_%s.abc" % bksn)
