@@ -3,6 +3,7 @@
 # """
 
 import os
+import re
 import logging
 
 from kabaret import flow
@@ -546,17 +547,29 @@ class MayaAnimWork(MayaWork):
             cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
 
         if cmds.objExists('TRASH_CAMS'):
-            old_cam_nodes = []
-            cam_nodes = []
-            for cam in cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True) or []:
-                old_cam_nodes = old_cam_nodes + cmds.listRelatives(cam, allDescendents=True, fullPath=True) or []
-            for cam in cmds.listRelatives('CM', children=True, fullPath=True) or []:
-                cam_nodes = cam_nodes + cmds.listRelatives(cam, allDescendents=True, fullPath=True) or []
+            old_cams = cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True) or []
+            new_cams = cmds.listRelatives('CM', children=True, fullPath=True) or []
 
-            for old_cam, cam in zip(old_cam_nodes, cam_nodes):
-                if cmds.ls(old_cam, type='transform'):
-                    maya_utils.copy_attrs(old_cam, cam)
-                maya_utils.copy_paste_animation(old_cam, cam)
+            def get_nodes_list(cams):
+                node_list = {}
+                for cam in cams:
+                    node_list[cam] = {}
+                    for node in cmds.listRelatives(cam, allDescendents=True, fullPath=True):
+                        shortnode = node.split(cam)[-1]
+                        shortnode = re.sub('\|\w*:', '|', shortnode)  # Remove namespaces from longpath
+                        node_list[cam][shortnode] = node
+                return node_list
+
+            old_cams_nodes = get_nodes_list(old_cams)
+            new_cams_nodes = get_nodes_list(new_cams)
+
+            for old, new in zip(old_cams, new_cams):
+                for shortnode in old_cams_nodes[old]:
+                    try:
+                        maya_utils.copy_attrs(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
+                        maya_utils.copy_paste_animation(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
+                    except KeyError:
+                        pass  # The node exists in the old rig, but not in the new one
 
         camera_node_list = cmds.ls(camera_node_list, type='camera')
         for cam_node in camera_node_list:
