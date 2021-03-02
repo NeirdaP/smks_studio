@@ -122,19 +122,15 @@ class BlenderLightingWork(BlenderWork):
 
         namespace = input.namespace.get()
 
-        print("\n..........................")
-        print(namespace)
-        print(input.name())
-
         if not is_update and self._shot.shot.get():
             return
 
         # IMPORT ACTOR RENDER
         if isinstance(input, AssetActorInput):
-            actor_input = input.actor.get_actor()
+            worker.message("ingest of %s" % namespace)
 
+            actor_input = input.actor.get_actor()
             asset_col = blender_utils.create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
-            blender_utils.set_active_collection(asset_col.name)
 
             #if is_update or blender_utils.get_root_from_reference(namespace, get_type="object"):
             #    return
@@ -161,6 +157,12 @@ class BlenderLightingWork(BlenderWork):
                 asset_collection = blender_utils.get_root_from_reference(namespace, get_type="collection")
                 abc_filepath = product.get_direct_read_path()
 
+                if asset_collection:
+                    worker.message("apply ActorAnimBaked on %s" % namespace)
+                else:
+                    worker.warning("cannot find collection for %s" % namespace)
+                    return
+
                 blender_abc.assign_alembic_to_objects(
                     asset_collection.all_objects,
                     abc_filepath,
@@ -174,9 +176,12 @@ class BlenderLightingWork(BlenderWork):
 
                 asset_roots = []
                 for sub_namespace in list(namespace.split(", ")):
-                    asset_roots.append(blender_utils.get_root_from_reference(sub_namespace, get_type="object"))
-
-                print(asset_roots)
+                    root = blender_utils.get_root_from_reference(sub_namespace, get_type="object")
+                    if root:
+                        worker.message("apply actorLayoutBaked on %s" % namespace)
+                        asset_roots.append(root)
+                    else:
+                        worker.warning("cannot find root for %s" % namespace)
 
                 blender_abc.assign_alembic_to_objects(
                     asset_roots,
