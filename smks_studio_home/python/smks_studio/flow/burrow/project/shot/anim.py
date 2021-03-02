@@ -628,9 +628,9 @@ class MayaAnimWork(MayaWork):
 
                 for ns in ns_set:
                     try:
-                        cmds.namespace(removeNamespace=ns, mergeNamesapceWithRoot=True)
-                    except:
-                        cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
+                        cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
+                    except RuntimeError:
+                        pass
 
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
