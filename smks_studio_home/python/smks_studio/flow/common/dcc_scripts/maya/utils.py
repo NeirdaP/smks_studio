@@ -1510,6 +1510,26 @@ def delete_history(asset_list):
         cmds.delete(asset, constructionHistory=True)
 
 
+def get_all_actors_by_type(actor_type):
+
+    ref_paths = [path for path in cmds.file(query=True, reference=True) if actor_type in path]
+
+    all_actors = []
+
+    for path in ref_paths:
+        namespace = cmds.referenceQuery(path, namespace=True)
+
+        root = "%s:GEO" % namespace
+
+        if not cmds.objExists(root):
+            continue
+            print("%s not found" % root)
+
+        all_actors.append(cmds.ls(root, l=True)[0])
+
+    return all_actors
+
+
 def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timeline=False, file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True):
     '''
     :return geo: List of geometry to cache
@@ -1601,37 +1621,33 @@ def import_mcx_cacheList(geo_list, cache_path, cache_file_list=[]):
     if not os.path.isdir(os.path.dirname(cache_path)):
         raise Exception('Cache path "{0}" does not exist!'.format(cache_path))
     if not cache_path.endswith('/'):
-        cache_path = '{0}/'.format(cache_path)
+        cache_ext = os.path.splitext(cache_path)[-1]
+        cache_path = os.path.splitext(cache_path)[0]
 
     # Check cacheFile list
     if cache_file_list and not (len(cache_file_list) == len(geo_list)):
         raise Exception('Cache file and geometry list does not match!')
 
     # For each geometry in list
-    for i in range(len(geo_list)):
+    for i, geo in enumerate(geo_list):
         # Check geo
-        if not cmds.objExists(geo_list[i]):
+        if not cmds.objExists(geo):
             continue
             # raise Exception('Geometry "{0}" does not exist'.format(geo_list[i]))
 
         # Determine cache file
         if cache_file_list:
-            cache_file = '{0}{1}.mcx'.format(cache_path, cache_file_list[i])
+            cache_file = '{0}{1}{2}'.format(cache_path, cache_file_list[i], cache_ext)
 
         else:
-            # Get geometry shape
-            shape_list = cmds.listRelatives(geo_list[i], shapes=True, noIntermediate=True, parent=True)
-            if not shape_list:
-                raise Exception('No valid shape found for geometry!')
-            geo_shape = shape_list[0]
-            cache_file = '{0}{1}.mcx'.format(cache_path, geo_shape)
+            cache_file = '{0}{1}'.format(cache_path, cache_ext)
 
         # Check file
         if not os.path.isfile(cache_file):
             raise Exception('Cache file "{0}" does not exist!'.format(cache_file))
 
         # Import cache
-        import_mcx_cache(geo_list[i], cache_file)
+        import_mcx_cache(geo, cache_file)
 
 
 def import_mcx_cache(geo, cache_file):
@@ -1643,7 +1659,6 @@ def import_mcx_cache(geo, cache_file):
     :rtype cacheFile: str
     '''
     import os
-    from maya import mel
 
     # Check geo
     if not cmds.objExists(geo):
@@ -1655,7 +1670,9 @@ def import_mcx_cache(geo, cache_file):
 
     # Load cache
     mel_cmd = 'doImportCacheFile "%s" "" {"%s"} {};' % (cache_file, geo)
-    mm.eval(mel_cmd)
+    print (mel_cmd)
+
+    mel.eval(mel_cmd)
 
 
 def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame=True, is_temp=True):
@@ -1740,6 +1757,12 @@ def repath_all_with_smart_paths():
             continue
         if os.path.exists(path):
             change_reference(reference, path)
+
+def get_camera(name):
+    camera = cmds.ls(name, type="camera")
+
+    if camera:
+        return camera[0]
 
 
 def bake_hair(namespace, first, last, export_path, name, messager):

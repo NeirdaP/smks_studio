@@ -23,6 +23,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceProject
+from smks_studio.flow.common.file.json_file import JsonFile
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 
@@ -225,7 +226,7 @@ class HookScriptsMap(SmksMap, FolderMixin):
 class LightingRessources(SmksMap, FolderMixin):
     ICON = "folder"
     aov_library = flow.Child(BlenderScene)
-
+    render_settings = flow.Child(JsonFile)
 
 class CommonResources(SmksObject, FolderMixin):
 

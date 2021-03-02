@@ -27,23 +27,9 @@ class MakeMayaProductJob(MayaLocalJob):
     publish_message = flow.Param()
 
     def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         worker.set_log_filename(self.get_log_filename())
-        product_file = self._product.file.path()
-
-        STEPS = 4
-
-        worker.set_progress(0, STEPS, 'Initializing Scene.')
-        maya_utils.open_scene(product_file, self._product.get_maya_settings(), worker.message)
 
         self._product.build(self, worker)
-
-        worker.set_progress(3, STEPS, 'Publishing Scene.')
-        maya_utils.save_scene(product_file, worker.message)
-
-        message = "Synchronize Casting"
-        self._product.file.do_publish(message, True)
-        self._product.file.touch()
 
 
 class SynchroCastingJob(MayaLocalJob):

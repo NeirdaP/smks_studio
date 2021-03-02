@@ -117,6 +117,9 @@ def create_output_tree(data_passes):
 
     for passe, settings in data_passes.items():
 
+        if "Crypto" in passe:
+            continue
+
         for view_layer in scene.view_layers.values():
 
             if settings.get("attr"):
