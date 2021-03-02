@@ -118,3 +118,12 @@ def load_new_filecache(objects, new_abc_filepath=None):
 
 def import_alembic(alembic_filepath, **kwargs):
     bpy.ops.wm.alembic_import(filepath=alembic_filepath, **kwargs)
+
+
+def have_alembic(objects):
+    for obj in objects:
+        for stack in obj.modifiers.values() + obj.constraints.values():
+            if stack.type == 'MESH_SEQUENCE_CACHE' or stack.type == 'TRANSFORM_CACHE':
+                return True
+
+    return False

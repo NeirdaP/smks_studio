@@ -63,18 +63,21 @@ class BlenderSceneDescription(SceneDescriptionJson):
     @classmethod
     def apply_asset_info(cls, reference_id, asset_dict):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import have_alembic
 
         asset_root = blender_utils.get_root_from_reference(reference_id)
+        asset_col = blender_utils.get_root_from_reference(reference_id, get_type="collection")
 
-        btransforms = cls.transforms_to_blender(asset_dict["translation"],
-                                                asset_dict["rotation"],
-                                                asset_dict["scale"])
+        btransforms = cls.transforms_to_blender(asset_dict.get("translation", (0, 0, 0)),
+                                                asset_dict.get("rotation", (0, 0, 0)),
+                                                asset_dict.get("scale", (0, 0, 0)))
 
-        asset_root.location += btransforms["translation"]
-        asset_root.rotation_euler += btransforms["rotation"]
-        asset_root.scale += btransforms["scale"]
+        if not have_alembic(asset_col.all_objects):
+            asset_root.location = btransforms["translation"]
+            asset_root.rotation_euler = btransforms["rotation"]
+            asset_root.scale = btransforms["scale"]
 
-    def transforms_to_blender(self, location, rotation, scale):
+    def transforms_to_blender(location, rotation, scale):
         import math
         from mathutils import Euler
 
