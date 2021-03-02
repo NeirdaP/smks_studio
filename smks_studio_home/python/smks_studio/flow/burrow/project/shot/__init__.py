@@ -1259,8 +1259,6 @@ class Shots(Tasks):
             references = shot.add_task("Reference S", ProductTask)
 
         references.update_from_prod_tracker()
-        if references.status.get() != "TODO":
-            return
 
         file_basename = os.path.basename(preview_file)
         shot_preview = tempfile.NamedTemporaryFile(suffix=file_basename, delete=False).name
@@ -1569,6 +1567,9 @@ class Shots(Tasks):
                 "Supervisor review",
                 attachments=attachments
             )
+
+        logger.info("Ingest ended\nprogress: 100")
+        logger.info("Ingest ended")
 
     def import_timeline_file(self, file, update_prod_tracker=False):
         import opentimelineio as otio
