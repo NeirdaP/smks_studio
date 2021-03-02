@@ -11,19 +11,7 @@ from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.common.action.blender import BlenderContext
-
-from smks_studio.flow.burrow.work_files.blender.lookdev import LookdevMusterGroup
-
-
-class LightingMusterGroup(LookdevMusterGroup):
-
-    def get_dept(self):
-        return 'Lighting'
-
-class LightingContextMusterGroup(LightingMusterGroup):
-    _asset = flow.Parent(6)
-    _task = flow.Parent(4)
-    _work = flow.Parent(2)
+from smks_studio.flow.muster.blender import SubmitBlenderRenderMirror, LightingContextMusterGroup, LightingMusterGroup
 
 
 class UpdateInputsAction(flow.Action):
