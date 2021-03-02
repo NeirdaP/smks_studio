@@ -1,7 +1,7 @@
 import os
 import logging
 import re
-import json
+import fnmatch
 
 try:
     import bpy
@@ -274,7 +274,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         collection_pattern (str): the collection to link (Default is "*")
         instanciate (bool): to import a collection instance (Default is False)
         id (str): the id of the collection, usefull to numerotate (Default is None)
-        destination_scene (blender scene): the scene to link the collection (Default is None)
+        destination (blender scene or collection): the scene to link the collection (Default is None)
 
     Returns:
         list: all collections or collection instances imported
@@ -405,8 +405,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     return imported
 
 
-def append_blender_objects(blender_path, collection_pattern='*', destination_scene=None,
-                           messager=None):
+def append_blender_objects(blender_path, collection_pattern='*', destination=None, messager=None):
     import fnmatch
     if not messager:
         messager = print_message
@@ -415,15 +414,15 @@ def append_blender_objects(blender_path, collection_pattern='*', destination_sce
     with bpy.data.libraries.load(filepath=blender_path, link=False) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
-    if not destination_scene:
-        destination_scene = bpy.data.scenes[0]
+    if not destination:
+        destination_scene = bpy.data.scenes[0].collection
 
     imported = []
 
     for col in data_dst.collections:
         if get_collection_parent(col, data_dst):
             continue
-        destination_scene.collection.children.link(col)
+        destination.children.link(col)
         imported += col.all_objects
 
     return imported
@@ -463,7 +462,7 @@ def import_alembic(alembic_path, namespace=""):
     return collection.all_objects
 
 
-def create_collection(collectionName, parent=None, objects=None):
+def create_collection(collectionName, parent=None, objects=None, suffix=True):
     """
     Create a collection if doesn't exists
 
@@ -473,8 +472,9 @@ def create_collection(collectionName, parent=None, objects=None):
     Returns:
         blender object: the collection
     """
-    if not collectionName.rsplit('.', 1)[-1].startswith('0'):
+    if suffix and not collectionName.rsplit('.', 1)[-1].startswith('0'):
         collectionName += '.001'
+
     try:
         collection = bpy.data.collections[collectionName]
     except KeyError:
@@ -588,6 +588,30 @@ def find_objects(pattern):
             objList.append(obj)
 
     return objList
+
+
+def get_root_from_reference(reference_id, get_type="object"):
+
+    id = get_id(reference_id)
+    basename = reference_id.split("_id")[0]
+    asset_name = "*%s:ROOT.%03d" % (basename, id)
+    asset_collection = "*%s:MODEL.%03d" % (basename, id)
+
+    if get_type == "object":
+        all = bpy.data.objects
+    elif get_type == "collection":
+        all = bpy.data.collections
+
+    for element in all:
+        if fnmatch.fnmatch(element.name, asset_collection):
+            return element
+
+        elif fnmatch.fnmatch(element.name, asset_name):
+            return element
+
+        elif element.get("reference_id"):
+            if element["reference_id"] == reference_id:
+                return element
 
 
 def save_scene(filepath=None, messager=None):
@@ -768,77 +792,13 @@ def reset_normals(objects):
             normals.append(v.normal)
         object.data.normals_split_custom_set_from_vertices(normals)
 
+def get_camera(name):
+    import fnmatch
 
-def create_cache_file(filepath):
-    """
-    create an alembic file cache object
+    for obj in bpy.data.objects:
+        if obj.type == "CAMERA" and fnmatch.fnmatch(obj.name, name):
+            return obj
 
-    Args:
-        filepath (str): alembic filepath
-
-    Returns:
-        file_cache object: the created cache file
-    """
-
-    if os.path.splitext(filepath)[-1] != ".abc":
-        print("filepath is not an alembic")
-        return
-
-    # check if exists
-    for cache_file in bpy.data.cache_files:
-        if bpy.path.abspath(cache_file.filepath) == filepath:
-            return cache_file
-
-    bpy.ops.cachefile.open(filepath=filepath)
-    cache_file = bpy.data.cache_files.get(os.path.basename(filepath))
-
-    # Init cache file for listing objects path
-    obj = bpy.data.objects.get('abc')
-    if not obj:
-        obj = bpy.data.objects.new('abc', None)
-    c = obj.constraints.new('TRANSFORM_CACHE')
-    c.cache_file = cache_file
-    bpy.context.view_layer.update()
-    bpy.data.objects.remove(obj)
-
-    return cache_file
-
-
-def assign_alembic_to_objects(obj_list, alembic_filepath, is_match,
-                              read_data={"VERT", "POLY", "UV", "COLOR"}):
-    """
-    assign an alembic to a list of objects
-
-    Args:
-        obj_list (list): a list of blender object on which apply the mesh sequence cache
-        alembic_filepath (string): alembic filepath
-        is_match (function): the function to see if alembic object path match with the current object
-        read_data (dict): which data will be used by alembic The value can be VERT, POLY, UV and COLOR
-            (Default is {"VERT", "POLY", "UV", "COLOR"})
-
-    Returns:
-        bool: true if succeeded
-    """
-
-    cache_file = create_cache_file(alembic_filepath)
-    if not cache_file:
-        return False
-
-    for obj in obj_list:
-        if obj.type not in ("MESH", "CURVE"):
-            continue
-
-        obj_path = next(abc_obj_path for abc_obj_path in cache_file.object_paths if is_match(obj, abc_obj_path))
-
-        modifier = obj.modifiers.new(name="MeshSequenceCache",
-                                     type='MESH_SEQUENCE_CACHE')
-
-        modifier.cache_file = cache_file
-        modifier.object_path = obj_path.path
-        modifier.read_data = read_data
-
-        # move modifier to top
-        for i in range(len(obj.modifiers)-1):
-            bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
-
-    return True
+def set_range(start, end):
+    bpy.context.scene.frame_start = start
+    bpy.context.scene.frame_end = end
