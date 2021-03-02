@@ -842,8 +842,21 @@ class MayaAnimProduct(MayaProduct):
     FAMILY = "AnimProduct"
 
     def _process_scene(self, job, worker):
+        from maya import cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
         # Clean maya actor
-        pass
+        for input in self._task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput):
+                namespace = input.namespace.get()
+                worker.message("Check actor %s" % namespace)
+
+                if not cmds.objExists(namespace + "RN"):
+                    worker.message("%s is not referenced" % namespace)
+                    continue
+
+                ref_filepath = maya_utils.reference_path(namespace + "RN")
+                input.actor.set_from_path(ref_filepath)
 
 
 class BaseAnimTask(ShotProductTask):
