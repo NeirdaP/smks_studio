@@ -841,6 +841,10 @@ class MayaLayoutProduct(MayaProduct):
 class MayaAnimProduct(MayaProduct):
     FAMILY = "AnimProduct"
 
+    def _process_scene(self, job, worker):
+        # Clean maya actor
+        pass
+
 
 class BaseAnimTask(ShotProductTask):
     TYPENAME = 'Animation'
@@ -885,6 +889,8 @@ class AnimTask(BaseAnimTask):
         """
 
         from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+
+        super(AnimTask, self).on_validate(product)
 
         print("/...........................................................................")
         print(product)
@@ -951,7 +957,7 @@ class AnimTask(BaseAnimTask):
                 # write inputs attribute from product
                 if isinstance(product, MayaActorAnimBaked):
                     input.namespace.set(product.namespace.get())
-                elif isinstance(product, MayaLayoutProduct):
+                elif isinstance(product, MayaActorLayoutBaked):
                     input.namespace.set(product.assets_linked.get())
 
             work = lighting_task.get_default_work(create=True)
