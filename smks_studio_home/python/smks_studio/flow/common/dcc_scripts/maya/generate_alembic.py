@@ -87,7 +87,7 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
         locators.append(locator)
         cmds.parentConstraint(parent, locator)
-        cmds.scaleConstraint(parent, locator)
+        # cmds.scaleConstraint(parent, locator)
 
     export_alembic(alembic_path, objects_list=locators, scale=scale)
     cmds.delete(locators)
