@@ -15,8 +15,9 @@ class MayaSceneDescription(SceneDescriptionJson):
         return MakeMayaProductJob
 
     def open_scene(self):
+        from smks_studio.flow.common.dcc_scripts.maya.utils import open_scene
         source = self.main_source.get()
-        bpy.ops.wm.open_mainfile(filepath=source.get_direct_read_path())
+        open_scene(source.get_direct_read_path())
 
     def get_scene_info(self):
         from smks_studio.flow.common.dcc_scripts.maya.utils import get_range
