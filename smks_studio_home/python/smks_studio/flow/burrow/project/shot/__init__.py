@@ -175,6 +175,18 @@ class Shot(TasksGroupTask):
         self.reset_tasks_types()
     
     def update_from_prod_tracker(self):
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+        task_id = self._prod_tracker_id.get()
+        if not task_id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                task_id = prod_tracker.find_shot_id(*self.name().rsplit('_', 1))
+            except InvalidIDError:
+                return
+            else:
+                self._prod_tracker_id.set(task_id)
+
         super(Shot, self).update_from_prod_tracker()
         self.status.set(self.get_task("Shot_Status").status.get())
         self.update_casting_from_prod_tracker()
@@ -777,15 +789,14 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 class MakeDelivery(CopyAssetsAction):
     _shots = flow.Parent()
 
-    # with flow.group("Delivery options"):
-    #     shots = flow.BoolParam().ui()
-    #     assets = flow.BoolParam().ui()
+    with flow.group("Delivery options"):
+        only_sounds_n_movies = flow.BoolParam()
 
     with flow.group("Post process"):
-        force_surfacing = flow.BoolParam().ui()
-        force_relative_paths = flow.BoolParam().ui()
-        clean_dispensable_files = flow.BoolParam().ui()
-        copy_movies = flow.BoolParam().ui()
+        force_surfacing = flow.BoolParam()
+        force_relative_paths = flow.BoolParam()
+        clean_dispensable_files = flow.BoolParam()
+        copy_movies = flow.BoolParam()
 
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -879,16 +890,19 @@ class MakeDelivery(CopyAssetsAction):
             camera = None
 
             # get camera files
-            try:
-                camera = shot.get_task("Camera")
-            except flow.MappedNameError:
-                pass
-            else:
-                if process_assets:
-                    self._add_product_task(camera, to_copy, set(), True)
-                camera_product = camera.default_product()
+            if not self.only_sounds_n_movies.get():
+                try:
+                    camera = shot.get_task("Camera")
+                except flow.MappedNameError:
+                    pass
+                else:
+                    if process_assets:
+                        self._add_product_task(camera, to_copy, set(), True)
+                    camera_product = camera.default_product()
 
             for j, task in enumerate(shot.tasks.mapped_names()):
+                if self.only_sounds_n_movies.get() and 'reference' not in task.lower().lower():
+                    continue
                 # process animation task
                 logger.info("shot copy %s:%s %d/%d \nprogress:%s"
                             % (shot_name, task, i + 1, max, (10 * i+j) * copy_progress_coef))
@@ -929,7 +943,14 @@ class MakeDelivery(CopyAssetsAction):
 
             # Layout dependencies
             for shot in shot.get_sequence_shots():
-                shot_camera_task = shot.get_task('Camera')
+                if not self.only_sounds_n_movies.get():
+                    shot_camera_task = shot.get_task('Camera')
+                    for out in shot_camera_task.outputs.mapped_items():
+                        input_path = out.get_direct_read_path()
+                        if not input_path.endswith('.ma'):
+                            continue
+                        to_copy.add(input_path)
+
                 extra_folder = shot.extra_resources.path()
                 for root, dirs, files in os.walk(extra_folder):
                     if 'anim' not in os.path.relpath(root, extra_folder).lower():
@@ -939,12 +960,6 @@ class MakeDelivery(CopyAssetsAction):
                     for f in files:
                         if f.endswith('.wav') and '_16b' not in f:
                             to_copy.add(os.path.join(root, f))
-
-                for out in shot_camera_task.outputs.mapped_items():
-                    input_path = out.get_direct_read_path()
-                    if not input_path.endswith('.ma'):
-                        continue
-                    to_copy.add(input_path)
 
         package_html.write("</table>")
 
@@ -1155,6 +1170,8 @@ class MakeDelivery(CopyAssetsAction):
                                 pass
                         shutil.copy(source_path, dest_dir_path)
                         new_name = dest_path.replace('movie', shot_name)
+                        if os.path.exists(new_name):
+                            os.remove(new_name)
                         os.rename(dest_path, new_name)
 
 
