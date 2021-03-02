@@ -905,9 +905,6 @@ class AnimTask(BaseAnimTask):
 
         super(AnimTask, self).on_validate(product)
 
-        print("/...........................................................................")
-        print(product)
-
         if isinstance(product, MayaAnimWork):
             new_product = self.get_product_of_type(MayaAnimProduct, create=True)
             new_product.main_source.set(product)
@@ -1005,8 +1002,17 @@ class MayaCamWork(MayaAnimWork):
     def pre_build_work(self):
         pass
 
-    def build(self, job, worker):
+    def init_scene(self, worker, source_path, work_file):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
+
+        camera_parent = maya_utils.make_transforms("CM_Main")
+        if source_path and os.path.isfile(source_path):
+            maya_utils.add_reference(source_path, namespace='CM_%s' % self._shot.name(), parent=camera_parent)
+        maya_utils.save_scene(work_file, worker.message)
+
+    def build(self, job, worker):
 
         is_update = job.update.get()
         source = self.main_source.get()
@@ -1019,28 +1025,7 @@ class MayaCamWork(MayaAnimWork):
         max = 2 + len(self._task.inputs.mapped_names())
 
         worker.set_progress(0, max, 'Initializing Scene.')
-
-        # ANIMATION CAMERA BUILD WORK FOR ABC EXPORT
-        if job.is_anim.get():
-
-            maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
-            range = maya_utils.get_range()
-
-            cam_root = "CM_%s:CM_Main" % self._task._shot.name()
-            maya_utils.export_scene(work_file, objects=[cam_root], messager=worker.message)
-
-            maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
-            maya_utils.set_range(range[0], range[1], worker.message)
-            maya_utils.save_scene(work_file)
-
-        # LAYOUT CAMERA BUILD WORK
-        else:
-            maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
-
-            camera_parent = maya_utils.make_transforms("CM_Main")
-            if source_path and os.path.isfile(source_path):
-                maya_utils.add_reference(source_path, namespace='CM_%s' % self._shot.name(), parent=camera_parent)
-            maya_utils.save_scene(work_file, worker.message)
+        self.init_scene(worker, source_path, work_file)
 
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
@@ -1050,12 +1035,19 @@ class MayaCamWork(MayaAnimWork):
 
 class MayaAnimCamWork(MayaCamWork):
 
-    def get_build_work_job_type(self):
-        return BuildCameraMayaWorkJob
+    def init_scene(self, worker, source_path, work_file):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
+        maya_utils.reap_references(worker.message)
 
-class BuildCameraMayaWorkJob(BuildMayaWorkJob):
-    is_anim = flow.BoolParam()
+        range = maya_utils.get_range()
+        cam_root = "*CM_Main"
+        maya_utils.export_scene(work_file, objects=[cam_root], messager=worker.message)
+
+        maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
+        maya_utils.set_range(range[0], range[1], worker.message)
+        maya_utils.save_scene(work_file)
 
 
 class CameraTask(BaseAnimTask):
