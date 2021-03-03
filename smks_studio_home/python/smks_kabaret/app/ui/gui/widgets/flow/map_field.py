@@ -465,7 +465,8 @@ class SmksMapField(MapField):
             self._map_tree.clear()
             self._map_tree.set_columns(self.session.cmds.Flow.get_mapped_columns(self.oid))
 
-            rows = self.session.cmds.Flow.get_mapped_rows(self.oid, filter=self._filter)
+            rows = self.session.cmds.Flow.get_mapped_rows(self.oid, filter=self._filter,
+                                                          page_size=self.ui_config.get("page_size"))
             self._children_builder = self._map_tree.set_items(rows)
             if self._children_builder:
                 try:

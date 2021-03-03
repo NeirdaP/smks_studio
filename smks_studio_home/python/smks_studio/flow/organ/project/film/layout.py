@@ -182,16 +182,16 @@ class Layout(Anim):
     def get_image_settings(self):
         return self.get_settings().image
 
-    def get_casting_info(self):
+    def get_casting_info(self, base_casting=None):
         '''
-        Return a list of:
-            [bank, asset_type, name, index, namespace, for_anim]
+        Return a dict of:
+             casted_id -> [bank, asset_type, name, index, namespace, for_anim]
 
         Used by some clients with client.cmds.Projects.call()
         '''
         return self.get_casting().get_anim_casting_info(usable_only=False)
 
-    def get_shots_info(self):
+    def get_shots_info(self, base_casting=None):
         '''
         Returns a list of:
             {'name': str, 'first': int, 'last': int, 'casting': <casting_info>, 'anim_scene':str}

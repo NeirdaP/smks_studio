@@ -82,19 +82,36 @@ class ShotInputs(Inputs):
     def make_name(self, asset, id):
         return "%s_id%s" % (asset.name(), id)
 
+    def get_input_from_asset(self, asset, id=None):
+        if id is not None:
+            try:
+                return self.get_mapped(self.make_name(asset, id))
+            except flow.MappedNameError:
+                return None
+        else:
+            asset_name = asset.name()
+            for name in self.mapped_names():
+                if name.startswith(asset_name):
+                    input = self.get_mapped(name)
+                    if input.asset.get() == asset:
+                        return input
+        return None
+
     def update_from_casting(self):
         existing = set(self.mapped_names())
         if self._task.enabled_casting_actor_types():
-            for item in self._shot.casting.mapped_items():
-                asset = item.asset.get()
-                if asset:
-                    if self.make_name(asset, item.cast_id.get()) in existing:
-                        existing.remove(self.make_name(asset, item.cast_id.get()))
-                    else:
-                        try:
-                            existing.remove(self.add_input_from_asset(asset, item.cast_id.get()).name())
-                        except (ValueError, KeyError):
-                            pass
+            for name in self._shot.casting.mapped_names():
+                if name in existing:
+                    input = self.get_mapped(name)
+                    item = self._shot.casting.get_mapped(name)
+                    input.enabled.set(item.enabled.get())
+                    existing.remove(input.name())
+                else:
+                    item = self._shot.casting.get_mapped(name)
+                    try:
+                        existing.remove(self.add_input_from_asset(item.casted.get(), item.cast_id.get()).name())
+                    except (ValueError, KeyError):
+                        pass
         for name in existing:
             if isinstance(self.get_mapped(name), AssetActorInput):
                 self.remove(name)
@@ -115,6 +132,19 @@ class ShotInputs(Inputs):
     def has_asset(self, asset, cast_id):
         input_name = "%s_id%s" % (asset.name(), cast_id)
         return self.has_mapped_name(input_name)
+
+    def remove_asset(self, asset, cast_id):
+        cast_id = str(cast_id)
+        asset_name = asset.name() if isinstance(asset, flow.Object) else asset
+        for existing_name in self.mapped_names():
+            if cast_id not in existing_name:
+                continue
+            if asset_name in existing_name:
+                input = self.get_mapped(existing_name)
+                if isinstance(input, AssetActorInput) and input.asset.get().name() == asset_name\
+                        and (not cast_id or cast_id == self.get_mapped(existing_name).cast_id.get()):
+                    self.remove(existing_name)
+                    return
 
     def add_input_from_asset(self, asset, cast_id=None):
         cast_id = str(cast_id) if cast_id else ''
@@ -214,6 +244,8 @@ class BABGroup(Video):
             duration = shot_images[3] - shot_images[2] + 1
 
             source_dir, source_pattern = os.path.split(source_path)
+            if not os.path.isdir(source_dir):
+                continue
             meta_files = glob.glob1(source_dir, "*.meta")
             meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
 
@@ -284,6 +316,7 @@ class BABGroup(Video):
             parameters = dict()
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
         ConvertVideo.convert_multi_sequences(images, preview, format, resolution=resolution,
+                                             duration=self._sequence.montage.nb_frames.get(),
                                              sounds=sounds, **parameters)
 
         self.add_to_versioning()
@@ -336,7 +369,22 @@ class ShotProductTask(ProductTask):
         return super(ShotProductTask, self).get_default_work_type(for_basename)
 
     def title(self):
-        return "%s %s" % (self._shot.name().title(), self.name().title())
+        return "%s %s" % (self.get_shot().name().title(), self.name().title())
 
     def get_shot(self):
         return self._shot
+
+    def get_casting_info(self, base_casting=None):
+        return self.get_shot().get_casting_info()
+
+    def get_shots_info(self, base_casting=None):
+        return self.get_shot().get_shots_info()
+
+    def set_shots_info(self, info):
+        return self.get_shot().set_shots_info(info)
+
+    def get_montage(self):
+        return self.get_shot().montage
+
+    def get_casting(self):
+        return self.get_shot().get_casting()

@@ -311,6 +311,12 @@ class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
         except AttributeError as e:
             print("Cannot update ", self._task.name(), e)
 
+    def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
+        return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)
+
+    def pull_to_local(self, pull_dependencies=False, progress_visitor=None):
+        return self.file.pull_valid(pull_dependencies, progress_visitor)
+
     def summary(self):
         return self.file.summary()
 
@@ -334,9 +340,13 @@ class Product(BaseProduct):
 
     def __init__(self, parent, name):
         super(Product, self).__init__(parent, name)
+
+        if self.main_source.get():
+            return
+
         work = self._task.default_work()
         if work:
-            self.main_source.set(self._task.default_work())
+            self.main_source.set(work)
 
     def _injection_provider(self, slot_name, default_type):
         if default_type == Versionable:

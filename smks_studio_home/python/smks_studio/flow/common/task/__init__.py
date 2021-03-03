@@ -1,5 +1,6 @@
 import os
 import logging
+import random
 
 from kabaret import flow
 
@@ -114,9 +115,6 @@ class TaskStatusValue(flow.values.ChoiceValue):
                 pass
 
     def get(self):
-        assigned = self._task.assigned.get()
-        if assigned and assigned.is_current_user():
-            self.update_from_prod_tracker()
         return super(TaskStatusValue, self).get()
 
 
@@ -207,9 +205,6 @@ class UpdateFromProdTracker(SmksAction):
         return super(UpdateFromProdTracker, self).allow_context(context)
 
     def run(self, button):
-        id = self._task._prod_tracker_id.get()
-        if not id:
-            return
         self._task.update_from_prod_tracker()
         self._task.touch()
 

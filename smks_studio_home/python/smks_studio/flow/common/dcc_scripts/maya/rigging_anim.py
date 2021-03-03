@@ -109,7 +109,7 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=No
 
     utils.open_new_scene(setup_scene, maya_settings, messager)
 
-    utils.ensure_reference(mod_scene, 'mod', messager)
+    utils.ensure_reference(mod_scene, namespace='mod', messager=messager)
     utils.save_scene()
 
 
@@ -144,7 +144,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
             utils.unload_reference(namespace, messager)
         else:
             try:
-                utils.ensure_reference(utils.reference_path(namespace), namespace, messager)
+                utils.ensure_reference(utils.reference_path(namespace), namespace=namespace, messager=messager)
             except Exception as e:
                 import traceback
                 messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))

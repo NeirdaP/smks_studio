@@ -1,5 +1,6 @@
 import os
 from maya import cmds
+from smks_studio.utils.file import make_smart_path
 
 
 def get_selection(all=False):
@@ -96,13 +97,13 @@ def get_reference(selection=True):
 
 
 def replace_reference(ref, actor=''):
-
     filepath = cmds.referenceQuery(ref, filename=True)
 
     dirpath = os.path.dirname(filepath)
     basename = os.path.basename(filepath)
     asset_name = basename.split("-")[0]
     new_filepath = os.path.join(dirpath, "%s-Actor%s.VALID.ma" % (asset_name, actor))
+    new_filepath = make_smart_path(new_filepath)
 
     if not os.path.exists(new_filepath):
         raise Exception("%s does not exist" % new_filepath)

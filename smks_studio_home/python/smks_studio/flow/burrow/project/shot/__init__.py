@@ -19,13 +19,15 @@ from smks_studio.flow.common.task.tasks import Tasks
 
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
+from smks_studio.flow.common.task import STATUS_DONE
 
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaProduct, MayaAlembicBaked
 from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
-from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct
+from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct, AnimTask
+from .lighting import LightingTask, BaseLightingTask
 
 
 class Montage(SmksObject):
@@ -96,20 +98,14 @@ class ShotTasks(Tasks):
             Title=task.name()
         ))
 
-    def rows(self, filter=''):
-        from smks_studio.flow.common.task import STATUS_DONE
-        page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        result = []
-        for name in self.mapped_names(page_num, page_size):
-            if name.lower() in ('shot_status', 'shot_statut', 'breakdown', 'spline', 'blocking'):
-                continue
-            if not filter or filter in name.lower():
-                item = self.get_mapped(name)
-                if self._show_done or item.status.get() != STATUS_DONE:
-                    result.append(self.row(item))
-        return result
+    def _filter_item(self, item_name, filters, extra_filters):
+        if item_name.lower() in ('shot_status', 'shot_statut', 'breakdown', 'spline', 'blocking'):
+            return None
+        item = super(ShotTasks, self)._filter_item(item_name, filters, extra_filters)
+        if item:
+            if not self._show_done and item.status.get() == STATUS_DONE:
+                return None
+        return item
 
 
 class ExtraResources(Browser):
@@ -136,13 +132,24 @@ class SequenceShots(SmksDynamicMap):
         return self._shots.get_mapped(name)
 
 
+class ShotCasting(Casting):
+
+    _shot = flow.Parent()
+
+    def enable_auto_casting_update(self):
+        return self._shot.is_sequence()
+
+
 class Shot(TasksGroupTask):
 
     TASK_TYPES = {
         "Layout": LayoutTask,
-        "Camera": CameraTask,
-        "Animation": BaseAnimTask,
         "Confo_Layout": LayoutTask,
+        "Camera": CameraTask,
+        "Animation": AnimTask,
+        "Confo_Anim": BaseLightingTask,
+        "Lighting": LightingTask,
+
     }
 
     SHOT_TYPE = 'Shot'
@@ -158,7 +165,7 @@ class Shot(TasksGroupTask):
 
     explore = flow.Child(ExploreEditAction)
     montage = flow.Child(Montage)
-    casting = flow.Child(Casting).ui(show_filter=True)
+    casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     extra_resources = flow.Child(ExtraResources)
     shots = flow.Child(SequenceShots).ui(expanded=True)
@@ -168,6 +175,18 @@ class Shot(TasksGroupTask):
         self.reset_tasks_types()
     
     def update_from_prod_tracker(self):
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+        task_id = self._prod_tracker_id.get()
+        if not task_id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                task_id = prod_tracker.find_shot_id(*self.name().rsplit('_', 1))
+            except InvalidIDError:
+                return
+            else:
+                self._prod_tracker_id.set(task_id)
+
         super(Shot, self).update_from_prod_tracker()
         self.status.set(self.get_task("Shot_Status").status.get())
         self.update_casting_from_prod_tracker()
@@ -175,16 +194,16 @@ class Shot(TasksGroupTask):
     def get_casting(self):
         return self.casting
 
-    def get_casting_info(self):
+    def get_casting_info(self, base_casting=None):
         '''
-        Return a list of:
-            [bank, asset_type, name, index, namespace, for_anim]
+        Return a dict of:
+             casted_id -> [bank, asset_type, name, index, namespace, for_anim]
 
         Used by some clients with client.cmds.Projects.call()
         '''
-        return self.get_casting().get_casting_info()
+        return self.get_casting().get_casting_info(base_casting)
 
-    def get_shots_info(self):
+    def get_shots_info(self, base_casting=None):
         '''
         Returns a list of:
             {'name': str, 'first': int, 'last': int, 'casting': <casting_info>, 'anim_scene':str}
@@ -199,7 +218,7 @@ class Shot(TasksGroupTask):
                     'name': shot.name(),
                     'first': shot.montage.first.get(),
                     'last': shot.montage.last.get(),
-                    'casting': shot.get_casting_info(),
+                    'casting': shot.get_casting_info(base_casting),
                     'cameras': shot.get_cameras(),
                     'anim_scene': shot.path(),
                 }
@@ -229,8 +248,9 @@ class Shot(TasksGroupTask):
 
             current_casting_namespaces = shot.casting.mapped_names()
             casted_infos = shot_info.get('casting', [])
-            for bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene in casted_infos:
+            for namespace, item in casted_infos.items():
                 if namespace not in current_casting_namespaces:
+                    bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene = item
                     asset = None
                     try:
                         asset = assets.get_mapped(asset_name)
@@ -244,29 +264,34 @@ class Shot(TasksGroupTask):
                     else:
                         errors.append('Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
 
-            namespaces = [i[4] for i in casted_infos]
             for ns in current_casting_namespaces:
-                if ns not in namespaces:
+                if ns not in casted_infos:
                     shot.casting.remove(ns)
             shot.casting.touch()
 
         if errors:
             logger.error("Following errors occurred:\n - " + '\n - '.join(errors))
 
-    def casting_modified(self):
+    def casting_modified(self, items, type):
         from .shot_task import ShotProductTask
         for task in self.tasks.mapped_items():
             if isinstance(task, ShotProductTask):
                 if task.enabled_casting_actor_types():
-                    task.inputs.update_from_casting()
+                    for item in items:
+                        if type == 'add':
+                            input = task.inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
+                            input.enabled.set(item.enabled.get())
+                        elif type == 'remove':
+                            task.inputs.remove(item)
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
         camera_task = self.get_task_of_type(CameraTask)
-        return ["*%s*:CM*" % self.name(), "*%s*::CM*" % self.name(), "*%s*:supa_cam*" % self.name()]
+        return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name()]
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
+        from smks_studio.flow.common.task import STATUS_CANCELLED
         id = self._prod_tracker_id.get()
 
         if not id:
@@ -283,6 +308,7 @@ class Shot(TasksGroupTask):
             self._prod_tracker_id.set(0)
             return
         logger = logging.getLogger("kabaret.smks_studio.burrow")
+        added = []
 
         if casting:
             current_casting = dict()
@@ -293,18 +319,24 @@ class Shot(TasksGroupTask):
                 current_casting[asset_name] += 1
 
             for asset_name, asset_id in casting:
-                if not current_casting.get(asset_name):
-                    try:
-                        asset = self.root().project().assets.get_mapped(asset_name)
-                    except flow.MappedNameError:
-                        logger.warning("Cannot find asset %s" % asset_name)
+                try:
+                    asset = self.root().project().assets.get_mapped(asset_name)
+                except flow.MappedNameError:
+                    logger.warning("Cannot find asset %s" % asset_name)
+                    continue
+                asset.status.update_from_prod_tracker()
+                if asset.status.get() != STATUS_CANCELLED:
+                    if not current_casting.get(asset_name):
+                        added.append(self.casting.add_asset(asset, notify=False))
                     else:
-                        self.casting.add_asset(asset, notify=False)
+                        current_casting[asset_name] -= 1
                 else:
-                    current_casting[asset_name] -= 1
+                    if current_casting.get(asset_name):
+                        self.casting.remove_assets(asset)
+                        current_casting[asset_name] = 0
         for item in self.casting.mapped_items():
             item.import_sub_casting(only_missing=True)
-        self.casting.notify_modification()
+        self.casting.notify_modification(added, 'add')
         for shot in self.get_sequence_shots():
             if not len(shot.casting):
                 shot.casting.add_casting(self.casting)
@@ -757,14 +789,14 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 class MakeDelivery(CopyAssetsAction):
     _shots = flow.Parent()
 
-    # with flow.group("Delivery options"):
-    #     shots = flow.BoolParam().ui()
-    #     assets = flow.BoolParam().ui()
+    with flow.group("Delivery options"):
+        only_sounds_n_movies = flow.BoolParam()
 
     with flow.group("Post process"):
-        force_surfacing = flow.BoolParam().ui()
-        force_relative_paths = flow.BoolParam().ui()
-        clean_dispensable_files = flow.BoolParam().ui()
+        force_surfacing = flow.BoolParam()
+        force_relative_paths = flow.BoolParam()
+        clean_dispensable_files = flow.BoolParam()
+        copy_movies = flow.BoolParam()
 
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -858,16 +890,19 @@ class MakeDelivery(CopyAssetsAction):
             camera = None
 
             # get camera files
-            try:
-                camera = shot.get_task("Camera")
-            except flow.MappedNameError:
-                pass
-            else:
-                if process_assets:
-                    self._add_product_task(camera, to_copy, set(), True)
-                camera_product = camera.default_product()
+            if not self.only_sounds_n_movies.get():
+                try:
+                    camera = shot.get_task("Camera")
+                except flow.MappedNameError:
+                    pass
+                else:
+                    if process_assets:
+                        self._add_product_task(camera, to_copy, set(), True)
+                    camera_product = camera.default_product()
 
             for j, task in enumerate(shot.tasks.mapped_names()):
+                if self.only_sounds_n_movies.get() and 'reference' not in task.lower().lower():
+                    continue
                 # process animation task
                 logger.info("shot copy %s:%s %d/%d \nprogress:%s"
                             % (shot_name, task, i + 1, max, (10 * i+j) * copy_progress_coef))
@@ -908,7 +943,14 @@ class MakeDelivery(CopyAssetsAction):
 
             # Layout dependencies
             for shot in shot.get_sequence_shots():
-                shot_camera_task = shot.get_task('Camera')
+                if not self.only_sounds_n_movies.get():
+                    shot_camera_task = shot.get_task('Camera')
+                    for out in shot_camera_task.outputs.mapped_items():
+                        input_path = out.get_direct_read_path()
+                        if not input_path.endswith('.ma'):
+                            continue
+                        to_copy.add(input_path)
+
                 extra_folder = shot.extra_resources.path()
                 for root, dirs, files in os.walk(extra_folder):
                     if 'anim' not in os.path.relpath(root, extra_folder).lower():
@@ -918,12 +960,6 @@ class MakeDelivery(CopyAssetsAction):
                     for f in files:
                         if f.endswith('.wav') and '_16b' not in f:
                             to_copy.add(os.path.join(root, f))
-
-                for out in shot_camera_task.outputs.mapped_items():
-                    input_path = out.get_direct_read_path()
-                    if not input_path.endswith('.ma'):
-                        continue
-                    to_copy.add(input_path)
 
         package_html.write("</table>")
 
@@ -960,19 +996,24 @@ class MakeDelivery(CopyAssetsAction):
 
 
         if self.force_surfacing.get() is True:
-            self._force_surfacing()
+            self.do_force_surfacing()
         else:
             logging.getLogger("kabaret.smks_studio").info("No force surfacing post process, continue.")
 
         if self.force_relative_paths.get() is True:
-            self._force_relative_paths()
+            self.do_force_relative_paths()
         else:
             logging.getLogger("kabaret.smks_studio").info("No force relatives paths post process, continue.")
 
         if self.clean_dispensable_files.get() is True:
-            self._clean_dispensable_files()
+            self.do_clean_dispensable_files()
         else:
             logging.getLogger("kabaret.smks_studio").info("No clean dispensable files post process, continue.")
+
+        if self.copy_movies.get() is True:
+            self.do_copy_movies()
+        else:
+            logging.getLogger("kabaret.smks_studio").info("No movie to copy, continue.")
 
         package_csv.close()
         package_html.close()
@@ -980,7 +1021,7 @@ class MakeDelivery(CopyAssetsAction):
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress : DONE")
 
-    def _force_surfacing(self):
+    def do_force_surfacing(self):
         import os
         import shutil
         import logging
@@ -1004,7 +1045,7 @@ class MakeDelivery(CopyAssetsAction):
         logging.getLogger("kabaret.smks_studio").info("Force surfacing : DONE")
 
 
-    def _clean_dispensable_files(self):
+    def do_clean_dispensable_files(self):
         """
         Replace every Q:/RRSpecial with $PROJECT_PATH in every .ma
         !!! TEMP METHOD. To be deleted (when paths are modified in scene generation) !!!
@@ -1038,11 +1079,15 @@ class MakeDelivery(CopyAssetsAction):
                         # os.rmdir(root)
                 for f in files:
                     if f.endswith('.ma'):
-                        if f:
+                        try:
                             os.remove(f)
+                        except:
+                            continue
                     if f.endswith('.png'):
-                        if f:
+                        try:
                             os.remove(f)
+                        except:
+                            continue
 
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT : DONE")
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA")
@@ -1063,8 +1108,7 @@ class MakeDelivery(CopyAssetsAction):
 
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA : DONE")
 
-
-    def _force_relative_paths(self):
+    def do_force_relative_paths(self):
         dst_folder = self.destination_folder.get()
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES")
         for root, dirs, files in os.walk(dst_folder):
@@ -1078,6 +1122,57 @@ class MakeDelivery(CopyAssetsAction):
                         with open(file_path, 'w') as write_stream:
                             write_stream.write(str(lines).replace('Q:/RRSpecial', '$PROJECT_PATH'))
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES : DONE")
+
+    def do_copy_movies(self):
+        import os
+        import shutil
+
+        # ftp_shot_path = r'\\192.168.1.203\ftpubisoftanima\anima\From_Supa\20210217_SequenceDelivery-70\SHOTS\shots'
+        ftp_shot_path = '{0}/SHOTS/shots'.format(self.destination_folder.get())
+        local_shot_path = r'Q:\RRSpecial\SHOTS\shots'
+
+        shot_list = []
+
+        for sh in os.listdir(ftp_shot_path):
+            shot_list.append(sh)
+
+        root_list = []
+
+        for sh in shot_list:
+            local_sh = sh.replace(ftp_shot_path, local_shot_path)
+            for root, dirs, files in os.walk(local_shot_path+'/'+local_sh):
+                if 'Reference_S' in root:
+                    try:
+                        dest = root.replace(local_shot_path, ftp_shot_path)
+                        shutil.copytree(root, dest)
+                    except:
+                        continue
+
+                if 'Confo_Layout' in root:
+                    continue
+                if 'Layout' not in root:
+                    continue
+                if 'OUTPUTS' not in root:
+                    continue
+                if not root.endswith('VERSIONS'):
+                    continue
+
+                for f in files:
+                    if 'movie.VALID.mp4' in f:
+                        shot_name = root.split('/')[-1].split('\\')[0]
+                        source_path = root+'/'+f
+                        dest_dir_path = root.replace(local_shot_path, ftp_shot_path)
+                        dest_path = root.replace(local_shot_path, ftp_shot_path)+'/'+f
+                        if not os.path.exists(dest_path):
+                            try:
+                                os.makedirs(dest_dir_path)
+                            except:
+                                pass
+                        shutil.copy(source_path, dest_dir_path)
+                        new_name = dest_path.replace('movie', shot_name)
+                        if os.path.exists(new_name):
+                            os.remove(new_name)
+                        os.rename(dest_path, new_name)
 
 
 class Shots(Tasks):
@@ -1124,17 +1219,17 @@ class Shots(Tasks):
         shot_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
         ui['expanded'] = any(dpt in current_user['departments'] for dpt in shot_departments)
 
-    def rows(self, filter=''):
-        from smks_studio.flow.common.task import STATUS_DONE
-        page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        for name in self.mapped_names(page_num, page_size):
-            if not filter or filter in name.lower():
-                item = self.get_mapped(name)
-                if (self._show_done or item.status.get() != STATUS_DONE)\
-                        and (self._show_sequences.get() or not item.is_sequence()):
-                    yield self.row(item)
+    def rows_extra_filters(self):
+        return dict(show_sequences=self._show_sequences.get())
+
+    def _filter_item(self, item_name, filters, extra_filters):
+        item = super(Shots, self)._filter_item(item_name, filters, extra_filters)
+        if item:
+            if not self._show_done and item.status.get() == STATUS_DONE:
+                return None
+            if not extra_filters["show_sequences"] and item.is_sequence():
+                return None
+        return item
 
     def columns(self):
         return ['Title', 'Montage', 'Status']
@@ -1185,8 +1280,6 @@ class Shots(Tasks):
             references = shot.add_task("Reference S", ProductTask)
 
         references.update_from_prod_tracker()
-        if references.status.get() != "TODO":
-            return
 
         file_basename = os.path.basename(preview_file)
         shot_preview = tempfile.NamedTemporaryFile(suffix=file_basename, delete=False).name
@@ -1213,7 +1306,7 @@ class Shots(Tasks):
             logging.getLogger("kabaret.smks_studio.ingest").debug("Cannot update %s" % references.oid())
             return
 
-        references.references.clear_references(True)
+        # references.references.clear_references(True)
         references.references.add_references_from_file([shot_preview], True,
                                                        True, status="Supervisor review")
         references.references.add_references_from_file([shot_preview2], True,
@@ -1495,6 +1588,9 @@ class Shots(Tasks):
                 "Supervisor review",
                 attachments=attachments
             )
+
+        logger.info("Ingest ended\nprogress: 100")
+        logger.info("Ingest ended")
 
     def import_timeline_file(self, file, update_prod_tracker=False):
         import opentimelineio as otio

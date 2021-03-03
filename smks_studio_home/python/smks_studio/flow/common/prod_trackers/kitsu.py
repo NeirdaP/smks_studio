@@ -22,7 +22,7 @@ def handle_route_error(function):
         try:
             return function(*args, **kwargs)
         except gazu.exception.RouteNotFoundException as e:
-            raise InvalidIDError(str(e))
+            raise InvalidIDError("%s (args: %r, kwargs: %r)" % (str(e), args, kwargs))
     return handled_function
 
 
@@ -52,7 +52,7 @@ class KitsuClient(ProdTrackerClient):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
         gazu.log_in(self.login.get(), self._password.get())
         self.project = gazu.project.get_project_by_name(self.project_name.get())
-
+        gazu.cache.enable()
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -80,8 +80,12 @@ class KitsuClient(ProdTrackerClient):
                 pass
         return person
 
-    def find_asset_id(self, name=''):
+    def find_asset_id(self, name):
         return gazu.asset.get_asset_by_name(self.project, name)["id"]
+
+    def find_shot_id(self, sequence_name, shot_name):
+        sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
+        return gazu.shot.get_shot_by_name(sequence, shot_name)["id"]
 
     def get_assets(self):
         assets = []
@@ -107,7 +111,11 @@ class KitsuClient(ProdTrackerClient):
     @handle_route_error
     def get_asset_tasks(self, asset):
         tasks = []
-        for task in gazu.task.all_tasks_for_asset(asset):
+        try:
+            prod_tracker_tasks = gazu.task.all_tasks_for_asset(asset)
+        except ValueError:
+            raise InvalidIDError(asset)
+        for task in prod_tracker_tasks:
             type = task["task_type_name"]
             if type not in self._task_types:
                 self._task_types[type] = gazu.task.get_task_type_by_name(type)

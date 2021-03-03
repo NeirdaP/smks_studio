@@ -6,7 +6,7 @@ DAY_IN_SECONDS = 60.0*60*24
 
 def frames_to_timecode(frames, frame_rate):
     seconds = int(frames / frame_rate)
-    frames = int(frames % frame_rate)
+    m_secs = int(((float(frames) / float(frame_rate)) - seconds) * 100)
 
     hours = int(seconds / 3600)
     seconds = seconds % 3600
@@ -14,7 +14,11 @@ def frames_to_timecode(frames, frame_rate):
     minutes = int(seconds / 60)
     seconds = seconds % 60
 
-    return hours, minutes, seconds, frames
+    return hours, minutes, seconds, m_secs
+
+
+def str_timecode(timecode):
+    return "%02d:%02d:%02d.%02d" % timecode
 
 
 def friendly_day_delta(ts1, ts2):

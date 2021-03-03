@@ -2,10 +2,43 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 from kabaret import flow
+from smks_kabaret.flow import SmksConnection
 
 from smks_studio.flow.common.file.alembic import AlembicArchive
+from smks_studio.flow.burrow.products.maya import MayaProduct
 
-from . import MayaProduct
+
+class MayaAlembicGPUCache(MayaProduct):
+
+    FAMILY = 'GPUCache'
+
+    def type_name(cls):
+        return "Maya GPU Cache"
+
+    def _injection_provider(self, slot_name, default_type):
+        return AlembicArchive
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import export_gpu_cache
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
+        source = self.main_source.get()
+        product_file = self.file.path()
+
+        worker.set_progress(0, 2, 'Opening Scene.')
+        maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
+        maya_utils.import_file(source.get_direct_read_path())
+        maya_utils.reap_references(worker.message)
+        worker.set_progress(1, 2, 'Baking Scene.')
+        export_gpu_cache(product_file, messager=worker.message)
+
+        worker.set_progress(2, 2, 'Publishing Bake.')
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
 
 
 class MayaAlembicBaked(MayaProduct):
@@ -38,18 +71,17 @@ class MayaAlembicBaked(MayaProduct):
             self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
 
 
-class MayaAlembicGPUCache(MayaProduct):
+class MayaAnimBaked(MayaAlembicBaked):
+    FAMILY = 'AnimBaked'
+    _shot = flow.Parent(4)
 
-    FAMILY = 'GPUCache'
 
-    def type_name(cls):
-        return "Maya GPU Cache"
+class CameraBaked(MayaAnimBaked):
 
-    def _injection_provider(self, slot_name, default_type):
-        return AlembicArchive
+    FAMILY = 'CameraBaked'
 
     def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name, export_gpu_cache
+        from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_alembic_camera
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()
@@ -60,12 +92,99 @@ class MayaAlembicGPUCache(MayaProduct):
         product_file = self.file.path()
 
         worker.set_progress(0, 2, 'Opening Scene.')
-        maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
-        maya_utils.import_file(source.get_direct_read_path())
-        maya_utils.reap_references(worker.message)
-        worker.set_progress(1, 2, 'Baking Scene.')
-        export_gpu_cache(product_file, messager=worker.message)
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+        range = self._shot.get_scene_range()
+        camera = maya_utils.get_camera(self._shot.get_cameras())
+
+        worker.set_progress(1, 2, 'Baking Camera %s' % camera)
+        export_alembic_camera(camera, product_file, start=range[0]-1, end=range[1]+1)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
+
+
+class MayaActorAnimBaked(MayaAnimBaked):
+    FAMILY = 'ActorAnimBaked'
+
+    namespace = flow.Param("").ui(editable=False)
+    asset_from = SmksConnection(flow.Object)
+
+    def link_to_asset(self):
+        for asset in self._shot.casting.mapped_items():
+            if asset.name() == self.namespace.get():
+                self.asset_from.set(asset.casted)
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.generate_double_export_abc import double_alembic_export
+
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
+        self.link_to_asset()
+
+        source = self.main_source.get()
+        product_file = self.file.path()
+
+        namespace = self.namespace.get()
+        asset_name = self.asset_from.get().name()
+        maya_name = "%s:%s" %(namespace, asset_name)
+
+        worker.set_progress(0, 2, 'Opening Scene.')
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+
+        root = maya_utils.reference_roots(namespace)
+        if not root:
+            worker.message("%s is not found in maya" % namespace)
+
+        #worker.set_progress(1, 3, 'reaping references.')
+        #maya_utils.reap_references(worker.message)
+
+        worker.set_progress(1, 2, 'exporting alembic %s.' % namespace)
+        range = self._shot.get_scene_range()
+        double_alembic_export(maya_name, product_file, start=range[0]-1, end=range[1]+1, scale=0.1)
+
+        worker.set_progress(1, 2, 'Publishing Bake.')
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
+
+
+class MayaActorLayoutBaked(MayaAnimBaked):
+    FAMILY = 'ActorLayoutBaked'
+
+    assets_linked = flow.Param("")
+
+    def build(self, job, worker):
+        from smks_studio.flow.burrow.project.asset.actors import MayaLayoutActor, MayaGPUActor
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_transforms
+
+        self.file.add_to_versioning()
+        with open(self.file.path(), 'w'):
+            pass
+
+        source = self.main_source.get()
+        product_file = self.file.path()
+
+        worker.set_progress(0, 2, 'Opening Scene.')
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+
+        namespaces = [ipt.namespace.get() for ipt in self._task.inputs.mapped_items()
+                      if isinstance(ipt, AssetActorInput)
+                      and (isinstance(ipt.actor.get_actor(), MayaLayoutActor)
+                          or isinstance(ipt.actor.get_actor(), MayaGPUActor))]
+
+        self.assets_linked.set(", ".join(namespaces))
+
+        worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
+        ctrls_fly = ["%s:c_FLY" % namespace for namespace in namespaces]
+        export_transforms(ctrls_fly, product_file, messager=worker.message, scale=0.1)
+
+        worker.set_progress(2, 2, 'Publishing Bake.')
+        if job.do_publish.get():
+            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
+

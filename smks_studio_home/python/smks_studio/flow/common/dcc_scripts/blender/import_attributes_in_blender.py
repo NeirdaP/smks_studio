@@ -2,6 +2,14 @@ import bpy
 import json
 import os
 
+MATCHING = {
+    "shutterAngle": "",
+    "focalLength": "data.lens",
+    "centerOfInterest": "",
+    "fStop": "data.dof.aperture_fstop",
+    "focusDistance": "data.dof.focus_distance",
+}
+
 
 def get_json_file(jsonFilePath):
     """
@@ -110,6 +118,36 @@ def execute_in_blender(jsonFilePath):
     """
     jsonData = get_json_file(jsonFilePath)
     transfer_data_from_json(jsonData)
+
+
+def execute_for_camera(json_path, camera):
+
+    if not camera:
+        raise ValueError("Invalid camera")
+
+    data = get_json_file(json_path)
+
+    for m_attr, anim_dict in data.items():
+
+        b_attr = MATCHING.get(m_attr, None)
+        if not b_attr:
+            continue
+
+        for frame, value in anim_dict.items():
+            bpy.context.scene.frame_set(int(frame))
+            set_value_on_attr(camera, b_attr, value, frame=int(frame))
+
+
+def set_value_on_attr(root, attr, value, frame=None):
+    attr_splitted = attr.split(".")
+    for n in range(len(attr_splitted) - 1):
+        root = getattr(root, attr_splitted[n])
+
+    attr = attr_splitted[-1]
+    setattr(root, attr, value)
+
+    if frame:
+        root.keyframe_insert(data_path=attr, frame=int(frame))
 
 
 if __name__ == '__main__':

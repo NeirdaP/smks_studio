@@ -23,6 +23,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceProject
+from smks_studio.flow.common.file.json_file import JsonFile
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 
@@ -225,7 +226,7 @@ class HookScriptsMap(SmksMap, FolderMixin):
 class LightingRessources(SmksMap, FolderMixin):
     ICON = "folder"
     aov_library = flow.Child(BlenderScene)
-
+    render_settings = flow.Child(JsonFile)
 
 class CommonResources(SmksObject, FolderMixin):
 
@@ -393,8 +394,10 @@ class BurrowProject(SmksProject):
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
     common_resources = flow.Child(CommonResources)
-    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(25, 20, 10, 20), default_height=400, auto_fit=False)
-    shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20), default_height=400, auto_fit=False)
+    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(25, 20, 10, 20),
+                                   default_height=400, auto_fit=False, page_size=20)
+    shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20),
+                                 default_height=400, auto_fit=False, page_size=20)
 
     with flow.group('Tech'):
         batches = flow.Child(Batches)

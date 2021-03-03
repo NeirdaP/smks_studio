@@ -232,9 +232,10 @@ class Get_Mapped_Rows(Cmd):
     Returns all the rows shown inline for the given map.
     '''
 
-    def _decode(self, map_oid, filter=""):
+    def _decode(self, map_oid, filter="", page_size=None):
         self.map_oid = map_oid
         self._filter = filter
+        self._page_size = page_size
 
     def _execute(self):
         try:
@@ -242,11 +243,10 @@ class Get_Mapped_Rows(Cmd):
         except (flow.MissingChildError, flow.MissingRelationError):
             raise
         else:
-            if self._filter:
-                try:
-                    return map.rows(filter=self._filter)
-                except TypeError:
-                    pass
+            try:
+                return map.rows(filter=self._filter, page_size=self._page_size)
+            except TypeError:
+                pass
             return map.rows()
 
 

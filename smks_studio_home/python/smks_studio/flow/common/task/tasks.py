@@ -1,3 +1,5 @@
+import os
+
 from kabaret import flow
 
 from smks_kabaret.flow import SmksMap
@@ -7,6 +9,7 @@ from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.flow import SmksObject, SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
 
 from . import Task
 
@@ -177,7 +180,6 @@ class CopyAssetsAction(SmksAction):
         import csv
         import shutil
         import logging
-        import os
 
         from smks_studio.utils.file import file_modification_date
         # TODO: this function was for RR delivery, we have to clean it to make it generic
@@ -316,20 +318,15 @@ class Tasks(SmksMap, FolderMixin):
             object_type = mapped_type
         return object_type
 
-    def rows(self, filter=''):
-        from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
-        page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        for name in self.mapped_names(page_num, page_size):
-            if filter and filter not in name.lower():
-                continue
-            item = self.get_mapped(name)
-            if not self._show_done and item.status.get() == STATUS_DONE:
-                continue
-            if not self._show_omit and item.status.get() == STATUS_CANCELLED:
-                continue
-            yield self.row(item)
+    def _filter_item(self, item_name, filters, extra_filters):
+        item = super(Tasks, self)._filter_item(item_name, filters, extra_filters)
+        if item:
+            status = item.status.get()
+            if not self._show_done and status == STATUS_DONE:
+                return None
+            if not self._show_omit and status == STATUS_CANCELLED:
+                return None
+        return item
 
     def columns(self):
         columns = ['Title', 'Type', 'Status']
@@ -371,6 +368,30 @@ class Tasks(SmksMap, FolderMixin):
         if get_settings:
             return get_settings()
         return dict()
+
+    def object_from_path(self, path):
+        from kabaret import flow
+
+        self_path = os.path.realpath(self.path())
+
+        if self_path in path:
+            if self_path == path:
+                return self
+            else:
+                task_name = path[len(self_path):]
+                if task_name.startswith(os.sep):
+                    task_name = task_name[1:]
+                task_name = task_name.split(os.sep, 1)[0]
+
+                try:
+                    child = self.get_mapped(task_name)
+                    result = child.object_from_path(path)
+                except (AttributeError, TypeError, flow.MappedNameError):
+                    pass
+                else:
+                    if result:
+                        return result
+        return None
 
 
 class TasksGroupTask(Task):
@@ -429,7 +450,11 @@ class TasksGroupTask(Task):
         try:
             tasks = prod_tracker.get_shot_tasks(task_id)
         except InvalidIDError:
-            tasks = prod_tracker.get_asset_tasks(task_id)
+            try:
+                tasks = prod_tracker.get_asset_tasks(task_id)
+            except InvalidIDError:
+                self._prod_tracker_id.set(None)
+                return
 
         for task in tasks:
             task_name = task['type']['name']
@@ -441,3 +466,27 @@ class TasksGroupTask(Task):
             self.tasks.set_mapped_score(task_name, task['type']['priority'])
 
             task_object.update_from_prod_tracker()
+
+    def object_from_path(self, path):
+        from kabaret import flow
+
+        self_path = os.path.realpath(self.path())
+
+        if self_path in path:
+            if self_path == path:
+                return self
+            else:
+                task_name = path[len(self_path):]
+                if task_name.startswith(os.sep):
+                    task_name = task_name[1:]
+                task_name = task_name.split(os.sep, 1)[0]
+
+                try:
+                    child = self.get_task(task_name)
+                    result = child.object_from_path(path)
+                except (AttributeError, TypeError, flow.MappedNameError):
+                    pass
+                else:
+                    if result:
+                        return result
+        return None

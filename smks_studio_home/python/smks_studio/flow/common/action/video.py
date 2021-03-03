@@ -427,6 +427,7 @@ class ConvertVideo(object):
                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True,
                            crop_width=0, crop_height=0):
         import subprocess
+        from smks_studio.utils.time import frames_to_timecode, str_timecode
 
         args = [cls.executable(), '-hide_banner']
         if os.path.isdir(source_path):
@@ -443,10 +444,11 @@ class ConvertVideo(object):
 
         args += ['-i', source_path]
         if range:
+            print("SPLIT %s %s" % range)
             if range[0] >= 0:
-                args += ['-ss', str(range[0] / frame_rate)]
+                args += ['-ss', str_timecode(frames_to_timecode(range[0], frame_rate))]
             if range[1] >= 0:
-                args += ['-to', str(range[1] / frame_rate)]
+                args += ['-to', str_timecode(frames_to_timecode(range[1], frame_rate))]
         if input_decode_mode:
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
@@ -520,7 +522,7 @@ class ConvertVideo(object):
                                                output_audio_codec="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
                                                double_audio=True, sounds=None):
-        from smks_studio.utils.time import frames_to_timecode
+        from smks_studio.utils.time import frames_to_timecode, str_timecode
 
         directory = os.path.dirname(pattern)
 
@@ -530,7 +532,7 @@ class ConvertVideo(object):
         maps = []
         args = [cls.executable(), '-hide_banner']
         args += ['-f', 'image2', '-r', str(frame_rate)]
-        if not sound_file and not sounds:
+        if not sound_file and sounds is None:
             sound_file = cls.find_audio_file(directory)
         args += ['-start_number', str(start)]
 
@@ -558,14 +560,14 @@ class ConvertVideo(object):
             for sound in sounds:
                 offset = int(1000 * sound["offset"] / frame_rate)
                 source_start = frames_to_timecode(sound["source_start"], frame_rate)
-                source_end = frames_to_timecode(sound["source_end"], frame_rate)
+                source_end = frames_to_timecode(min(sound["source_start"]-sound["source_end"], duration), frame_rate)
                 # if sum(offset) > 1:
                 #     args += ['-itsoffset', '%02d:%02d:%02d.%02d' % offset]
                 args += ['-i', sound["path"]]
                 if sum(source_start) > 1:
-                    args += ["-ss", "%02d:%02d:%02d.%02d" % source_start]
+                    args += ["-ss", str_timecode(source_start)]
                     if sum(source_end) > 1:
-                        args += ["-to", "%02d:%02d:%02d.%02d" % source_end]
+                        args += ["-t", str_timecode(source_end)]
                 filter += "[%d]adelay=%d|%d,channelsplit[l%d][r%d];" % \
                           (input_id, offset, offset, input_id, input_id)
                 input_id += 1
@@ -605,7 +607,7 @@ class ConvertVideo(object):
 
         args += ['-threads', '0', '-y']
         if duration:
-            args += ['-frames:v', str(duration)]
+            args += ['-t', str(str_timecode(frames_to_timecode(duration, frame_rate)))]
         if not destination_path.endswith(output_video_format):
             destination_path += '.' + output_video_format
         args.append(destination_path)
@@ -618,7 +620,7 @@ class ConvertVideo(object):
     @classmethod
     def build_multi_sequences_conversion_command_args(cls, sequences, destination_path,
                                                     output_video_format,
-                                                    resolution=(0, 0),
+                                                    duration=0, resolution=(0, 0),
                                                     sound_file="", input_decode_mode="",
                                                     output_video_codec="",
                                                     output_pixel_format="",
@@ -626,7 +628,7 @@ class ConvertVideo(object):
                                                     output_audio_codec="",
                                                     audio_sampling_frequency=0, audio_bits_rate=0,
                                                     double_audio=True, sounds=None):
-        from smks_studio.utils.time import frames_to_timecode
+        from smks_studio.utils.time import frames_to_timecode, str_timecode
         maps = []
         args = [cls.executable(), '-hide_banner']
 
@@ -728,6 +730,8 @@ class ConvertVideo(object):
             args += ['-ac', '2']
 
         args += ['-threads', '0', '-y']
+        if duration:
+            args += ['-t', str(str_timecode(frames_to_timecode(duration, frame_rate)))]
         if not destination_path.endswith(output_video_format):
             destination_path += '.' + output_video_format
         args.append(destination_path)
@@ -750,7 +754,7 @@ class ConvertVideo(object):
                                                        crop_width, crop_height)
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
 
-        environ = os.environ.copy()
+        environ = dict((str(key), str(value)) for key, value in os.environ.items())
         subprocess.check_call(command_args, env=environ)
 
     @classmethod
@@ -770,20 +774,56 @@ class ConvertVideo(object):
         subprocess.check_call(command_args, cwd=os.path.dirname(pattern))
 
     @classmethod
-    def convert_multi_sequences(cls, sequences, destination_path, output_video_format,
+    def convert_multi_sequences(cls, sequences, destination_path, output_video_format, duration=0,
                          resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                          audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, sounds=None):
+        import shutil
+        from smks_studio.utils import file as file_utils
+
+        logger = logging.getLogger('kabaret.organ.file')
+
+        one_directory = True
+        current_directory = ''
+        for sequence in sequences:
+            if not current_directory:
+                current_directory = os.path.abspath(os.path.dirname(sequence['path']))
+            elif current_directory not in os.path.abspath(sequence['path']):
+                one_directory = False
+                break
+
+        if not one_directory:
+            cwd = os.path.join(tempfile.tempdir, "SMKS_BAB_CACHE")
+            try:
+                os.makedirs(cwd)
+            except OSError:
+                pass
+            for sequence in sequences:
+                seq_dir = os.path.dirname(sequence['path'])
+                for file in os.listdir(seq_dir):
+                    file_utils.copy_file(os.path.join(seq_dir, file), cwd,
+                                         if_exists_behavior=file_utils.SKIP_IF_EXISTS, logger=logger.debug)
+                sequence['path'] = os.path.basename(sequence['path'])
+            for sound in sounds:
+                seq_dir = os.path.dirname(sound['path'])
+                for file in os.listdir(seq_dir):
+                    file_utils.copy_file(os.path.join(seq_dir, file), cwd,
+                                         if_exists_behavior=file_utils.SKIP_IF_EXISTS, logger=logger.debug)
+                sound['path'] = os.path.basename(sound['path'])
+        else:
+            cwd = os.path.dirname(cls.executable())
+
         command_args = ConvertVideo.build_multi_sequences_conversion_command_args(
             sequences, destination_path,
             output_video_format,
-            resolution, sound_file, input_decode_mode,
+            duration, resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
             output_encode_mode, video_bits_rate, output_audio_codec,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds
         )
-        logging.getLogger('kabaret.organ.file').debug(repr(command_args))
-        subprocess.check_call(command_args)
+
+        logger.debug(repr(command_args))
+        subprocess.check_call(command_args, cwd=cwd)
 
     @classmethod
     def available_formats(cls):

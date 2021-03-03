@@ -3,6 +3,7 @@
 # """
 
 import os
+import re
 import logging
 
 from kabaret import flow
@@ -15,10 +16,12 @@ from smks_studio.flow.common.action.maya_client_actions import (
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
-from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
-from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
+from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
+from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct, ShotAttributesJsonProduct, \
+    CameraAttributesJsonProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
 from .shot_task import ShotProductTask
@@ -45,8 +48,7 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
-        camera_task = self._asset.get_task_of_type(CameraTask)
-        return ["*%s*:CM*" % self.name(), "*%s*::CM*" % self.name(), "*%s*:supa_cam*" % self.name()]
+        return self._asset.get_cameras()
 
 
 class KabaretAssemblyController(controller.AssemblyController):
@@ -78,6 +80,7 @@ class KabaretAssemblyController(controller.AssemblyController):
 
     def switch_actor(self, ref, actor_namespace, target_type):
         from smks_studio.flow.common.dcc_scripts.maya.utils import change_reference
+        from smks_studio.utils.file import make_smart_path
         input = self._task.inputs.get_mapped(actor_namespace.replace(':', ''))
         try:
             input.actor.set(target_type)
@@ -90,8 +93,9 @@ class KabaretAssemblyController(controller.AssemblyController):
             change_reference(ref, local_path)
             self._work.file.notify_local_dependency(local_path, input)
         else:
-            change_reference(ref, input.get_direct_read_path())
-            self._work.file.notify_dependency(input.get_direct_read_path(), input)
+            path = make_smart_path(input.get_direct_read_path())
+            change_reference(ref, path)
+            self._work.file.notify_dependency(path, input)
 
 
 class ShowActorsManager(SmksAction):
@@ -109,6 +113,9 @@ class UpdateInputsAction(flow.Action):
 
     _work = flow.Parent(2)
 
+    only_missing = flow.BoolParam()
+    apply_set_dress = flow.BoolParam(True)
+
     CANCEL, OK = 'Cancel', 'Update'
 
     def needs_dialog(self):
@@ -120,7 +127,7 @@ class UpdateInputsAction(flow.Action):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.update()
+        self._work.update(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
 
 
 class UpdateCamerasAction(flow.Action):
@@ -144,6 +151,30 @@ class UpdateCamerasAction(flow.Action):
         worker = FakeMayaWorker()
 
         self._work.post_configure_scene(worker, is_update=False)
+
+
+class UpdateSoundsAction(SmksAction):
+
+    _work = flow.Parent(2)
+    _shot = flow.Parent(6)
+
+    CANCEL, OK = 'Cancel', 'Update'
+    DEFAULT_MESSAGE = 'Update sounds'
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+
+        if self._shot.shot.get():
+            self._work.load_shot_sounds()
+        else:
+            shot_list = self._shot.get_sequence_shots()
+            sequence_in = self._shot.montage.get_scene_range()[0]
+
+            for shot in shot_list:
+                if '_Sh' not in shot.name():
+                    continue
+                self._work.load_shot_sounds(shot, sequence_in)
 
 
 class ImportStoryboardAction(flow.Action):
@@ -174,13 +205,23 @@ class ImportStoryboardAction(flow.Action):
             maya_utils.tear_off_clean_camera(cam)
 
 
-class ShowEditShotAction(SmksAction):
+class ShowMayaEditShotAction(SmksAction):
 
     _work = flow.Parent(2)
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
         editor = create_panel(self._work)
+        editor.show()
+
+
+class ShowKabaretEditShotAction(SmksAction):
+
+    _task = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
+        editor = create_panel(self._task)
         editor.show()
 
 
@@ -232,16 +273,32 @@ class ImportPrevizAction(SmksAction):
                     utils.import_file(input_path, namespace=ns, parent=parent[0] if isinstance(parent, list) else parent)
 
 
+class SynchronizeCasting(flow.Action):
+    _work = flow.Parent(2)
+    _anim = flow.Parent(4)
+    do_update_scene = flow.BoolParam(False)
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        self._work.synchronize_casting_from_scene()
+        if self.do_update_scene.get():
+            self._work.update()
+
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
     update_inputs = flow.Child(UpdateInputsAction)
+    synchro_casting = flow.Child(SynchronizeCasting)
     actors_manager = flow.Child(ShowActorsManager)
     update_cameras = flow.Child(UpdateCamerasAction)
+    update_sounds = flow.Child(UpdateSoundsAction)
     import_board = flow.Child(ImportStoryboardAction)
-    edit_shot = flow.Child(ShowEditShotAction)
+    edit_shot = flow.Child(ShowMayaEditShotAction)
     import_previz = flow.Child(ImportPrevizAction)
 
 
@@ -250,10 +307,60 @@ class MayaAnimWork(MayaWork):
     _shot = flow.Parent(4)
     _maya_context = flow.Child(BaseMayaContextTools)
 
-    def get_casting_info(self):
+    def update(self, **kwargs):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
+
+        try:
+            import maya.cmds as cmds
+        except ImportError:
+            super(MayaWork, self).update(**kwargs)
+        else:
+            source = self.main_source.get()
+            source_path = ''
+            if source:
+                source_path = source.get_direct_read_path()
+
+            worker = FakeMayaWorker()
+
+            self.file.dependencies.clear()
+            existing = [namespace for namespace in cmds.namespaceInfo(listOnlyNamespaces=True) if '_id' in namespace]
+            print("EXISTING %s" % existing)
+            for i, input in enumerate(self._task.inputs.mapped_items()):
+                print(input.namespace.get())
+                try:
+                    existing.remove(input.namespace.get())
+                except ValueError:
+                    pass
+                if kwargs.get("only_missing"):
+                    if len(maya_utils.list_objects_in_namespace(input.namespace.get())):
+                        continue
+                if not kwargs.get("apply_set_dress", True):
+                    if isinstance(input, AssetActorInput):
+                        if isinstance(input.actor.get_actor(), SceneDescriptionActor):
+                            continue
+                self._ingest_input(worker, source_path, input, True)
+            trash = cmds.ls("TRASH") or maya_utils.make_transforms('TRASH')
+            for namespace in existing:
+                print("REMOVE %s" % namespace)
+                ref_node = namespace+'RN'
+                for root in maya_utils.list_root_in_namespaces(namespace):
+                    try:
+                        root = cmds.parent(root, trash)
+                    except:
+                        pass
+                    cmds.hide(root)
+                if cmds.objExists(ref_node):
+                    maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
+                    maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
+                    maya_utils.unload_reference(ref_node)
+            self.file.dependencies.lock.set(True)
+            self.post_configure_scene(worker, True)
+
+    def get_casting_info(self, base_casting=None):
         return self._shot.get_casting_info()
 
-    def get_shots_info(self):
+    def get_shots_info(self, base_casting=None):
         return self._shot.get_shots_info()
 
     def set_shots_info(self, info):
@@ -280,6 +387,7 @@ class MayaAnimWork(MayaWork):
 
         ext = os.path.splitext(input_path)[1]
         namespace = input.namespace.get()
+        enabled = input.enabled.get()
 
         handled = False
         reference = ''
@@ -296,10 +404,15 @@ class MayaAnimWork(MayaWork):
                     anim_input._asset.name()
                 )))
                 if ext in ('.ma', '.mb', '.abc'):
-                    if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                        input_path = make_smart_path(input_path.replace('\\', '/'))
-
-                        if is_update and cmds.objExists(namespace+'RN'):
+                    if not input_path or not os.path.isfile(input_path):
+                        raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
+                    ref_node = namespace + 'RN'
+                    if is_update and cmds.objExists(ref_node) and maya_utils.reference_roots(ref_node):
+                        if not enabled:
+                            maya_utils.unload_reference(ref_node)
+                        existing_path = maya_utils.reference_path(ref_node)
+                        if input.asset.get().name() not in existing_path:
+                            input_path = make_smart_path(input_path)
                             try:
                                 maya_utils.change_reference(namespace, input_path, messager=worker.message)
                             except RuntimeError as e:
@@ -307,9 +420,21 @@ class MayaAnimWork(MayaWork):
                                 maya_utils.change_reference(namespace, missing_asset_path.path(),
                                                             messager=worker.message)
                         else:
-                            maya_utils.ensure_reference(input_path, parent=parent, namespace=namespace, messager=worker.message)
+                            worker.message("%s is already loaded" % ref_node)
+                    else:
+                        input_path = make_smart_path(input_path.replace('\\', '/'))
+                        maya_utils.ensure_reference(input_path, namespace, parent=parent,
+                                                    loaded=enabled, messager=worker.message)
+
+                    if cmds.objExists(ref_node):
+                        if enabled:
+                            maya_utils.remove_objects_from_set([ref_node], "%s_Uncasted" % self._shot.name())
+                            maya_utils.add_objects_to_set([ref_node], '%s_Casting' % self._asset.name())
+                        else:
+                            maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
+                            maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                         reference = input_path
-                        handled = True
+                    handled = True
                 elif isinstance(anim_input, SceneDescriptionJson):
                     def reparent_asset(namespace, asset):
                         for root in maya_utils.reference_roots(namespace):
@@ -322,7 +447,9 @@ class MayaAnimWork(MayaWork):
                         maya_utils.clean_unsed_transforms(cmds.listRelatives(groups, children=True) or [])
                     handled = True
             except Exception as e:
+                import traceback
                 worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
+                worker.message(traceback.format_exc())
                 maya_utils.ensure_reference(missing_asset_path.path(), namespace=namespace, messager=worker.message)
         if reference:
             try:
@@ -389,28 +516,88 @@ class MayaAnimWork(MayaWork):
             camera_path = camera_path.replace('\\', '/')
             path_done.append(camera_path)
 
+        # CLEAN IMPORTED CAMS:
+        if cmds.listRelatives('ASSETS|CM', children=True):
+            if not cmds.ls('TRASH_CAMS'):
+                maya_utils.createGroupHierarchy('TRASH|TRASH_CAMS')
+
+            for asset in cmds.listRelatives('ASSETS|CM', children=True):
+                name = asset.split(':')[0]
+                try:
+                    new_asset = cmds.rename(asset, name)
+                    cmds.parent(new_asset, 'TRASH_CAMS')
+                except:
+                    print('{0} is a ref, do not delete'.format(asset))
+
         ns = 'CM_{0}'.format(shot.name())
         cmds.namespace(set=':')
 
-        camera_node_list = maya_utils.import_file(
-            make_smart_path(camera_path), namespace=ns, parent=camera_parent, messager=messager)
+        camera_node_list = None
+
+        if cmds.namespace(exists=ns):
+            asset_list = [asset for asset in cmds.namespaceInfo(listNamespace=True)]
+            cmds.namespace(set=ns)
+
+            for asset in asset_list:
+                if cmds.referenceQuery(asset, isNodeReferenced=True):
+                    messager('EXISTS AND IS REFERENCED : {0}'.format(ns))
+                    camera_node_list = maya_utils.reload_reference(camera_path, namespace=ns, messager=messager)
+                else:
+                    messager('EXISTS BUT NOT REFERENCED : {0}'.format(ns))
+                    cmds.namespace(set=':')
+                    camera_node_list = maya_utils.add_reference(
+                        camera_path, namespace=ns, parent=camera_parent, messager=messager)
+        else:
+            messager('DO NOT EXISTS : {0}'.format(ns))
+            camera_node_list = maya_utils.add_reference(
+                camera_path, namespace=ns, parent=camera_parent, messager=messager)
+
         self.file.dependencies.list.add_item_from(make_smart_path(camera_path), camera_product.file)
 
-        alembic_node = None
-        cam_node = None
-        for node in camera_node_list:
-            if cmds.objectType(node, isType='AlembicNode'):
-                alembic_node = node
-            elif cmds.objectType(node, isType='camera') and shot_name_l in node.lower():
-                cam_node = node
+        alembic_node_list = cmds.ls(camera_node_list, type='AlembicNode')
 
-        if alembic_node:
+        for alembic_node in alembic_node_list:
             offset_value = cmds.getAttr('{0}.offset'.format(alembic_node))
             camera_offset = offset_value + shot.montage.first.get()
             cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
 
-        if cam_node:
-            maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
+        if cmds.objExists('TRASH_CAMS'):
+            old_cams = cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True) or []
+            new_cams = cmds.listRelatives('CM', children=True, fullPath=True) or []
+
+            def get_nodes_list(cams):
+                node_list = {}
+                for cam in cams:
+                    node_list[cam] = {}
+                    for node in cmds.listRelatives(cam, allDescendents=True, fullPath=True):
+                        shortnode = node.split(cam)[-1]
+                        shortnode = re.sub('\|\w*:', '|', shortnode)  # Remove namespaces from longpath
+                        node_list[cam][shortnode] = node
+                return node_list
+
+            old_cams_nodes = get_nodes_list(old_cams)
+            new_cams_nodes = get_nodes_list(new_cams)
+
+            for old in old_cams:
+                try:
+                    namespace = cmds.getAttr(old + '.oldnamespace')
+                    new = [i for i in new_cams if namespace + ':' in i][0]
+                    for shortnode in old_cams_nodes[old]:
+                        try:
+                            if cmds.ls(old_cams_nodes[old][shortnode], type='transform'):
+                                maya_utils.copy_attrs(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
+                            maya_utils.copy_paste_animation(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
+                        except KeyError:
+                            pass  # The node exists in the old rig, but not in the new one
+                except IndexError:
+                    print("Couldn't find a new camera for camera:", old)
+
+        camera_node_list = cmds.ls(camera_node_list, type='camera')
+        for cam_node in camera_node_list:
+            try:
+                maya_utils.organize_sequencer(cam_node, shot_in, shot_out)
+            except:
+                continue
 
     def post_configure_scene(self, worker, is_update):
         from smks_studio.utils.file import make_smart_path
@@ -440,36 +627,51 @@ class MayaAnimWork(MayaWork):
                 sequence_in = first
 
                 ns_set = set()
-                for cam in cmds.ls(type='camera'):
-                    if 'CM_Main' not in cam:
-                        continue
-                    camera_transform = cmds.listRelatives(cam, parent=True)[0]
-                    camera_long_name = cmds.ls(camera_transform, long=True)[0]
-                    if camera_long_name.split('|')[2] == 'CH':
-                        continue
-
-                    if len(camera_long_name.split('|')) > 5:
-                        continue
-
-                    cmds.delete(camera_transform)
 
                 for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
                     if ns.startswith(':CM_Act'):
                         ns_set.add(ns)
 
+                topass = {}
+                parents = cmds.listRelatives('ASSETS|CM', children=True, fullPath=True)
                 for ns in ns_set:
                     try:
-                        cmds.namespace(removeNamespace=ns, mergeNamesapceWithRoot=True)
-                    except:
-                        cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
+                        nodes = cmds.namespaceInfo(ns, listNamespace=True, dagPath=True, recurse=True)
+                        parent = [i for i in nodes if i in parents]
+                        if parent and not cmds.referenceQuery(parent[0], isNodeReferenced=True):
+                            cmds.addAttr(parent[0], longName='oldnamespace', dataType='string')
+                            cmds.setAttr(parent[0] + '.oldnamespace', ns[1:], type='string')
+                            cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
+                        elif parent and cmds.referenceQuery(parent[0], isNodeReferenced=True):
+                            topass[ns.replace(':CM_', '')] = ns  # If it is a reference, pass it
+                    except RuntimeError as e:
+                        print(e.message)
+                        topass[ns.replace(':CM_', '')] = ns
+                        pass
 
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
                         continue
                     self.load_shot_sounds(shot, sequence_in)
-                    self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
+                    if shot.name() in topass:
+                        print('PASS REFCAMERA ALREADY EXISTS:', shot.name())
+                        shot_in = sequence_in + shot.montage.first.get()
+                        shot_out = sequence_in + shot.montage.last.get()
+                        nodes = cmds.namespaceInfo(topass[shot.name()], listNamespace=True, dagPath=True, recurse=True)
+                        cameras = cmds.ls(nodes, type='camera')
+                        for cam in cameras:
+                            try:
+                                maya_utils.organize_sequencer(cam, shot_in, shot_out)
+                            except:
+                                pass
+                        continue
+                    else:
+                        self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
             else:
                 self.load_shot_sounds()
+
+        for shot in cmds.sequenceManager(listShots=True) or []:
+            cmds.shot(shot, edit=True, lock=True)
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
@@ -583,12 +785,110 @@ class UbiCamWork(MayaAnimWork):
             cmds.rename(cam, ':{0}'.format(cam.split(':')[-1]))
 
 
-class MayaAnimBaked(MayaAlembicBaked):
-    FAMILY = 'AnimBaked'
+class AssetAnimBakedJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return AssetAnimBakedJob
+
+
+class AssetAnimBakedJob(MayaLocalJob):
+
+    _task = flow.Parent(3)
+    anim_actor = flow.Param([])
+
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.generate_double_export_abc import double_alembic_export
+
+        source = self._task.get_product_of_type(MayaAnimProduct)
+
+        max = 1 + len(self.anim_actor.get())
+
+        worker.set_progress(0, max, 'Opening Scene.')
+        maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
+        range = self._task._shot.get_scene_range()
+
+        for n, output_name in enumerate(self.anim_actor.get()):
+
+            product = next(opt for opt in self._task.outputs.mapped_items() if opt.name() == output_name)
+            product.link_to_asset()
+
+            namespace = product.namespace.get()
+            asset_name = product.asset_from.get().name()
+            maya_name = "%s:%s" % (namespace, asset_name)
+            filepath = product.file.path().replace("\\", "/")
+
+            product.file.add_to_versioning()
+            with open(product.file.path(), 'w'):
+                pass
+
+            worker.set_progress(2+n, max, 'exporting alembic %s.' % namespace)
+            double_alembic_export(maya_name, filepath, start=range[0]-1, end=range[1]+1, scale=0.1)
+
+            worker.set_progress(3+n, max, 'Publishing Bake.')
+            product.file.do_publish("Product Generation", True)
+
+
+class ActorAnimChoices(SmksMultiChoice):
+
+    _anim = flow.Parent(3)
+
+    def unfiltered_choices(self):
+        return [opt.name() for opt in self._anim.outputs.mapped_items() if isinstance(opt, MayaActorAnimBaked)]
+
+
+class SubmitAssetAnimBaked(RunJobAction):
+
+    _anim = flow.Parent(3)
+    anim_actor = flow.Param([], ActorAnimChoices)
+
+    CANCEL, OK, OK_ALL = 'Cancel', 'Run', 'All'
+
+    def __init__(self, parent, name):
+        super(SubmitAssetAnimBaked, self).__init__(parent, name)
+        self.anim_actor.set(self.anim_actor.unfiltered_choices())
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def _configure_job(self, job, button):
+        if button == self.OK:
+            job.anim_actor.set(self.anim_actor.get())
+        if button == self.OK_ALL:
+            job.anim_actor.set(self.anim_actor.unfiltered_choices())
+
+
+class AssetAnimBakedGroup(SmksObject):
+    ICON = 'job'
+
+    submit = flow.Child(SubmitAssetAnimBaked)
+    jobs = flow.Child(AssetAnimBakedJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
 class MayaLayoutProduct(MayaProduct):
     FAMILY = "LayoutProduct"
+
+
+class MayaAnimProduct(MayaProduct):
+    FAMILY = "AnimProduct"
+
+    def _process_scene(self, job, worker):
+        from maya import cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        # Clean maya actor
+        for input in self._task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput):
+                namespace = input.namespace.get()
+                worker.message("Check actor %s" % namespace)
+
+                if not cmds.objExists(namespace + "RN"):
+                    worker.message("%s is not referenced" % namespace)
+                    continue
+
+                ref_filepath = maya_utils.reference_path(namespace + "RN")
+                input.actor.set_from_path(ref_filepath)
 
 
 class BaseAnimTask(ShotProductTask):
@@ -616,34 +916,100 @@ class BaseAnimTask(ShotProductTask):
 
 
 class AnimTask(BaseAnimTask):
-    pass
+    TYPENAME = 'Animation'
 
+    asset_to_bake = flow.Child(AssetAnimBakedGroup)
 
-class CameraBaked(MayaAnimBaked):
+    def available_product_types(self):
+        return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked, MayaBlastProduct, MayaSceneDescription,
+                ShotAttributesJsonProduct]
 
-    FAMILY = 'CameraBaked'
+    def get_default_product_type(self):
+        return MayaAnimProduct
 
-    def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+    def on_validate(self, product):
+        """
+        Process run when task is validate
+        :param  product: object on which you process validation (work or product)
+        """
 
-        self.file.add_to_versioning()
-        with open(self.file.path(), 'w'):
-            pass
+        from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 
-        source = self.main_source.get()
-        product_file = self.file.path()
+        super(AnimTask, self).on_validate(product)
 
-        worker.set_progress(0, 2, 'Opening Scene.')
-        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        maya_utils.reap_references(worker.message)
-        worker.set_progress(1, 2, 'Baking Scene.')
-        bake.export_alembic_cache(product_file, with_cams=True, messager=worker.message)
+        if isinstance(product, MayaAnimWork):
+            new_product = self.get_product_of_type(MayaAnimProduct, create=True)
+            new_product.main_source.set(product)
+            new_product.generate(force=True, do_publish=True, do_validate=True)
 
-        worker.set_progress(2, 2, 'Publishing Bake.')
-        if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
+        if isinstance(product, MayaAnimProduct):
+
+            # GENERATE SCENE DESCRIPTION
+            product_json = self.get_product_of_type(MayaSceneDescription, create=True)
+            product_json.main_source.set(product)
+            product_json.generate(force=True, do_publish=True, do_validate=True)
+
+            # GENERATE LAYOUT ABC
+            product_layout = self.get_product_of_type(MayaActorLayoutBaked, create=True)
+            product_layout.main_source.set(product)
+            product_layout.generate(force=True, do_publish=True, do_validate=True)
+
+            # GENERATE CAMERA ABC
+            camera_task = self.get_shot().get_task_of_type(CameraTask)
+            file_name = "%s-CameraAnim" % self._shot.name()
+            cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
+            if not cam_work:
+                cam_work = camera_task.add_work_file(file_name, MayaAnimCamWork)
+            else:
+                cam_work = cam_work[0]
+
+            anim_input = camera_task.inputs.add_input_from_product(product)
+            cam_work.main_source.set(anim_input)
+            cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
+
+            # GENERATE ANIM ASSET ABC
+            anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
+                          and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
+
+            for input in anim_actor:
+                asset_abc_name = "%s_%s" % (self._shot.name(), input.name())
+
+                if asset_abc_name in [opt.name() for opt in self.outputs.mapped_items()]:
+                    product_abc = self.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaActorAnimBaked.FAMILY))
+                else:
+                    product_abc = self.outputs.add(asset_abc_name, object_type=MayaActorAnimBaked)
+                product_abc.main_source.set(product)
+                product_abc.namespace.set(input.namespace.get())
+
+            job = self.asset_to_bake.jobs.create_job()
+            self.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
+            job.submit()
+            job.wait()
+
+            # GENERATE LIGHTING
+            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
+
+            for product in self.products.mapped_items():
+
+                # do not evaluate maya scene and blast product
+                if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct):
+                    continue
+
+                # add lighting inputs
+                if not product.name() in lighting_task.inputs.mapped_items():
+                    input = lighting_task.inputs.add_input_from_product(product)
+                else:
+                    input = lighting_task.inputs.get_mapped(product.name())
+
+                # write inputs attribute from product
+                if isinstance(product, MayaActorAnimBaked):
+                    input.namespace.set(product.namespace.get())
+                elif isinstance(product, MayaActorLayoutBaked):
+                    input.namespace.set(product.assets_linked.get())
+
+            work = lighting_task.get_default_work(create=True)
+            if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
+                work.initialize(do_publish=True, do_validate=False)
 
 
 class CameraMayaProduct(MayaProduct):
@@ -652,6 +1018,11 @@ class CameraMayaProduct(MayaProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.reap_references(worker.message)
         utils.save_scene(self.file.path())
+
+
+class CameraAnimMayaProduct(CameraMayaProduct):
+
+    FAMILY = "CameraAnim"
 
 
 class ResetCamAction(SmksAction):
@@ -667,9 +1038,17 @@ class MayaCamWork(MayaAnimWork):
     def pre_build_work(self):
         pass
 
-    def build(self, job, worker):
+    def init_scene(self, worker, source_path, work_file):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        super(MayaWork, self).build(job, worker)
+
+        maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
+
+        camera_parent = maya_utils.make_transforms("CM_Main")
+        if source_path and os.path.isfile(source_path):
+            maya_utils.add_reference(source_path, namespace='CM_%s' % self._shot.name(), parent=camera_parent)
+        maya_utils.save_scene(work_file, worker.message)
+
+    def build(self, job, worker):
 
         is_update = job.update.get()
         source = self.main_source.get()
@@ -682,16 +1061,29 @@ class MayaCamWork(MayaAnimWork):
         max = 2 + len(self._task.inputs.mapped_names())
 
         worker.set_progress(0, max, 'Initializing Scene.')
+        self.init_scene(worker, source_path, work_file)
 
-        maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
-        camera_parent = maya_utils.make_transforms("CM_Main")
-        if source_path and os.path.isfile(source_path):
-            maya_utils.add_reference(source_path, namespace='CM_%s' % self._shot.name(), parent=camera_parent)
-        maya_utils.save_scene(work_file, worker.message)
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
             message = job.publish_message.get() or ("Update Work" if is_update else "Build Work")
             self.file.do_publish(message, job.do_validate.get())
+
+
+class MayaAnimCamWork(MayaCamWork):
+
+    def init_scene(self, worker, source_path, work_file):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
+        maya_utils.reap_references(worker.message)
+
+        range = self._shot.get_scene_range()
+        camera = maya_utils.get_camera(self._shot.get_cameras())
+        maya_utils.export_scene(work_file, objects=[camera], messager=worker.message)
+
+        maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
+        maya_utils.set_range(range[0]-1, range[1]+1, worker.message)
+        maya_utils.save_scene(work_file)
 
 
 class CameraTask(BaseAnimTask):
@@ -732,7 +1124,7 @@ class CameraTask(BaseAnimTask):
         return None
 
     def available_product_types(self):
-        return [CameraMayaProduct, CameraBaked]
+        return [CameraMayaProduct, CameraAnimMayaProduct, CameraBaked, CameraAttributesJsonProduct]
 
     def get_default_product_type(self):
         return CameraMayaProduct
@@ -740,6 +1132,31 @@ class CameraTask(BaseAnimTask):
     @classmethod
     def enabled_casting_actor_types(cls):
         return []
+
+    def on_validate(self, product):
+
+        if isinstance(product, MayaCamWork):
+            if isinstance(product, MayaAnimCamWork):
+                new_product = self.get_product_of_type(CameraAnimMayaProduct, create=True)
+            else:
+                new_product = self.get_product_of_type(CameraMayaProduct, create=True)
+            new_product.main_source.set(product)
+            new_product.generate(force=True, do_publish=True, do_validate=True)
+
+        if isinstance(product, CameraAnimMayaProduct):
+            from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+
+            # generate cameraBaked and Json products
+            for product_type in (CameraBaked, CameraAttributesJsonProduct):
+
+                new_product = self.get_product_of_type(product_type, create=True)
+                new_product.main_source.set(product)
+
+                lighting_task = self.get_shot().get_task_of_type(LightingTask)
+                if not new_product.name() in lighting_task.inputs.mapped_items():
+                    lighting_task.inputs.add_input_from_product(new_product)
+
+                new_product.generate(force=True, do_publish=True, do_validate=True)
 
 
 class SplitJob(MayaLocalJob):
@@ -766,11 +1183,12 @@ class SplitJob(MayaLocalJob):
         worker.message("Split blast to %s" % shot_blast.folder.path())
         original_first, original_last = self._layout.get_shot().montage.get_scene_range()
         first, last = shot.montage.get_range()
+        fps = self._sequence.get_settings().image.frame_rate.get()
 
         if os.path.isfile(sequence_blast.movie.get_direct_read_path()):
-            worker.message("Splitting video for %s" % shot_blast.movie.path())
+            worker.message("Splitting video for %s [%s -> %s]" % (shot_blast.movie.path(), first, last))
             ConvertVideo.convert(sequence_blast.movie.get_direct_read_path(), shot_blast.movie.path(), "mp4",
-                                 range=(first, last))
+                                 range=(first, last), frame_rate=fps)
 
         first, last = first + original_first, last + original_first
         blast_folder = shot_blast.folder
@@ -801,7 +1219,7 @@ class SplitJob(MayaLocalJob):
         sequence = self._layout.get_shot()
         layout_casting = sequence.casting
         sequence_blast = self._layout.get_product_of_type(MayaBlastProduct)
-        blast_job = None
+        blast_jobs = []
 
         shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
         shots_names = self.split_only_shots.get()
@@ -868,9 +1286,8 @@ class SplitJob(MayaLocalJob):
                 to_delete = []
                 for object in sequence_elements:
                     object_l = object.lower()
-                    print(object_l)
                     if shot.name().lower() not in object_l:
-                        print("DELETE")
+                        print("DELETE %s" % object_l)
                         to_delete.append(object)
 
                 shot.load_shot_sounds_in_maya()
@@ -885,23 +1302,29 @@ class SplitJob(MayaLocalJob):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
                 self.split_blast(worker, sequence_blast, shot)
 
-            if blast_job:
+            if blast_jobs:
                 sleep_time = 5*math.log(last-first)
                 worker.message("Waiting for previous blast: %s" % sleep_time)
-                blast_job.wait(sleep_time)
+                blast_jobs[-1].wait(sleep_time)
 
             if not self.skip_blasts.get():
                 shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
-                blast_job = shot_blast.generate(force=True, do_publish=True, do_validate=True, publish_message="Auto Blast from Split")
-        #
-        # try:
-        #     confo = self._sequence.get_task("Confo_Layout")
-        # except flow.MappedNameError:
-        #     pass
-        # else:
-        #     confo.bab.build()
-        #     confo.bab.send_to_prod_tracker(True)
+                job = shot_blast.generate(force=True, do_publish=True, do_validate=True,
+                                    publish_message="Auto Blast from Split")
+                blast_jobs.append(job)
+
+        for job in blast_jobs:
+            worker.message("Waiting for blast %s" % job.oid())
+            job.wait()
+
+        try:
+            confo = self._sequence.get_task("Confo_Layout")
+        except flow.MappedNameError:
+            pass
+        else:
+            confo.bab.build()
+            confo.bab.send_to_prod_tracker(True)
 
 
 class SplitJobs(SingleRunningJobs):
@@ -985,6 +1408,7 @@ class SplitMirror(ActionMirror):
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
 
+    edit_shot = flow.Child(ShowKabaretEditShotAction)
     split = flow.Child(SplitMirror)
 
     with flow.group("Pipe Stuff"):
@@ -1004,13 +1428,13 @@ class LayoutTask(BaseAnimTask):
         if isinstance(product, MayaWork):
             new_product = self.get_product_of_type(MayaLayoutProduct, create=True)
             if not new_product.main_source.get() or not os.path.isfile(new_product.file_path()):
-                new_product.main_source.set(new_product)
+                new_product.main_source.set(product)
                 new_product.generate(force=True, do_publish=True, do_validate=True)
-        if isinstance(product, MayaLayoutProduct):
+        if not self._shot.is_sequence() and isinstance(product, MayaLayoutProduct):
             anim_task = self.get_shot().get_task_of_type(AnimTask, create=True)
             input = anim_task.inputs.add_input_from_product(product)
             work = anim_task.get_default_work(create=True)
             work.main_source.set(input)
             if not os.path.isfile(work.file_path())\
                     or anim_task.status.get() in ("TODO", "WTS"):
-                work.initialize(do_publish=True, do_validate=False)
+                work.initialize(force=True, do_publish=True, do_validate=False)

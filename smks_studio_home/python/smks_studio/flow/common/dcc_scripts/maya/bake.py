@@ -21,7 +21,9 @@ _ALEMBIC_PROGRESS = alembic_progress
 
 
 def get_bksn_name(asset_name):
-    return "%s_BKSN" % asset_name
+
+    bksn = "%s_BKSN" % asset_name
+    return bksn
 
 
 def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
@@ -157,6 +159,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
     jobArgs += [
         '-pythonPerFrameCallback %s' % (cb_script,),
         '-selection',
+        '-dataFormat ogawa',
         '-writeVisibility',
         '-uv',
         '-autoSubd',

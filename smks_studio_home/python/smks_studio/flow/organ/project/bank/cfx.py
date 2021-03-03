@@ -75,7 +75,7 @@ class InitCFXSetupWithModJob(MayaLocalJob):
         worker.set_progress(1, NB_STEPS, 'Initializing CFX Setup Scene.')
         utils.open_new_scene(setup_scene, maya_settings)
         worker.set_progress(2, NB_STEPS, 'Add Mod Scene.')
-        utils.add_reference(mod_scene, 'mod')
+        utils.add_reference(mod_scene, namespace='mod')
         worker.set_progress(3, NB_STEPS, 'Save & Publish.')
         utils.save_scene()
         self._cfx.scene.do_publish("Init With Mod Ref", False)

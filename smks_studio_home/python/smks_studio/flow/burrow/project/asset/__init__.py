@@ -14,7 +14,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.settings.project_settings import Settings
 
-from smks_studio.flow.common.task import TaskStatusValue, AssignedUser
+from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 
 from ..casting import Casting
@@ -25,6 +25,7 @@ from .setup import SetupTask
 from .surfacing import SurfacingTask
 from .lookdev import LookdevTask
 from .actors import ActorizationTask
+
 
 
 class IngestAction(ActionMirror):
@@ -61,19 +62,14 @@ class AssetTasks(Tasks):
             Title=task.name()
         ))
 
-    def rows(self, filter=''):
-        from smks_studio.flow.common.task import STATUS_DONE
-        page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        result = []
-        for name in self.mapped_names(page_num, page_size):
-            if name.lower() == 'asset_status':
-                continue
-            if not filter or filter in name.lower():
-                item = self.get_mapped(name)
-                if self._show_done or item.status.get() != STATUS_DONE:
-                    yield self.row(item)
+    def _filter_item(self, item_name, filters, extra_filters):
+        if item_name.lower() == 'asset_status':
+            return None
+        item = super(AssetTasks, self)._filter_item(item_name, filters, extra_filters)
+        if item:
+            if not self._show_done and item.status.get() == STATUS_DONE:
+                return None
+        return item
 
 
 class AssetStatus(TaskStatusValue):
@@ -155,7 +151,7 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         self.get_task_of_type(ActorizationTask, create=True)
 
-    def casting_modified(self):
+    def casting_modified(self, items, type):
         """
         listener of casting modification
         """
@@ -180,6 +176,12 @@ class Asset(TasksGroupTask):
 
         task_id = self._prod_tracker_id.get()
         prod_tracker = self.root().project().production_tracker_client()
+        if not task_id:
+            try:
+                task_id = prod_tracker.find_asset_id(self.name())
+            except:
+                raise RuntimeError("Cannot find this asset in prod tracker: %s" % self.name())
+            self._prod_tracker_id.set(task_id)
         try:
             prod_tracker.get_asset_tasks(task_id)
         except InvalidIDError:
@@ -193,27 +195,31 @@ class Asset(TasksGroupTask):
             else:
                 self._prod_tracker_id.set(task_id)
         super(Asset, self).update_from_prod_tracker()
-
+        self.reset_tasks_types()
 
     def update_casting_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
-        id = self._prod_tracker_id.get()
-
-        if not id:
-            return
 
         try:
             prod_tracker = self.root().project().production_tracker_client()
         except Exception:
             return
+        logger = logging.getLogger("kabaret.smks_studio.burrow")
+
+        id = self._prod_tracker_id.get()
+
+        if not id:
+            id = prod_tracker.find_asset_id(self.name())
+            if not id:
+                logger.error("Cannot find this asset in prod tracker")
+                return
+            self._prod_tracker_id.set(id)
 
         try:
             casting = prod_tracker.get_asset_casting(id)
         except InvalidIDError:
             self._prod_tracker_id.set(0)
             return
-        logger = logging.getLogger("kabaret.smks_studio.burrow")
-
 
         if casting:
             current_casting = dict()
@@ -305,12 +311,12 @@ class SetTask(Asset):
 
     TYPENAME = ASSET_TYPE
 
-    def casting_modified(self):
+    def casting_modified(self, items, type):
         refs = self._mng.refs()
         session = self.root().session()
         to_remove = []
+        logger = logging.getLogger("kabaret.smks_studio.casting")
         for oid in refs:
-            print("PRODUCT: ON VALIDATE UPDATE REF", oid)
             try:
                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
             except:
@@ -319,9 +325,10 @@ class SetTask(Asset):
                 i = 0
                 while i < 3:
                     try:
-                        session.cmds.Flow.call(parent_oid, "import_sub_casting", [True], dict())
+                        session.cmds.Flow.call(parent_oid, "sub_casting_modified", [items, type], dict())
                     except Exception as e:
-                        print("Cannot update ", oid, e)
+                        logger.debug("Cannot update %s %s" % (oid, e))
+                        parent_oid = session.cmds.Flow.get_parent_oid(parent_oid)
                         i += 1
                     else:
                         break

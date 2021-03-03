@@ -502,18 +502,13 @@ class Inputs(SmksMap, FolderMixin):
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)
+        if not item.enabled.get():
+            style['foreground-color'] = (80, 80, 80)
+            style['Path_foreground-color'] = (80, 80, 80)
 
     def mapped_items(self, page_num=0, page_size=None):
         items = super(Inputs, self).mapped_items(page_num, page_size)
         return sorted(items, key=lambda x: x.get_priority())
-
-    def rows(self, filter=''):
-        page_num = self.current_page_num()
-        page_size = self.page_size()
-        filter = str(filter).lower()
-        for name in self.mapped_names(page_num, page_size):
-            if not filter or filter in name.lower():
-                yield self.row(self.get_mapped(name))
 
     def add(self, name, object_type=None):
         input = super(Inputs, self).add(name, object_type)

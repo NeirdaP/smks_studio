@@ -27,6 +27,12 @@ class BlenderActor(BlenderProduct):
     def _update_main_source(self):
         pass
 
+    def update_from_source(self, source):
+        from . import SetTask
+        if isinstance(self._asset, SetTask):
+            return
+        super(BlenderActor, self).update_from_source(source)
+
     def pre_make_product(self):
         try:
             product = self._asset.get_task("Lookdev").default_product()
@@ -209,6 +215,31 @@ class MayaActor(MayaProduct):
         utils.remove_smooth_preview()
         utils.reap_references(worker.message)
 
+    def repath_to_low(self, path):
+        path = path.replace('\\', '/')
+
+        if 'OUTPUTS' in path:  # Tweak to get valid folder, depend of versioning, should not be here
+            new_path = path
+            if 'VERSIONS' not in new_path:
+                new_path = new_path.replace('OUTPUTS', 'OUTPUTS/VERSIONS')
+            output_folder = new_path.split('VERSIONS/')[-1].split('/')[0]
+            if 'VALID' not in output_folder:
+                new_path = new_path.replace(output_folder, "%s.VALID" % output_folder)
+            if os.path.exists(os.path.dirname(new_path)):
+                path = new_path
+
+        new_path = path.replace("/hi/", "/lo/")
+        if not os.path.exists(new_path):
+            dir_path = os.path.dirname(new_path)
+            if os.path.isdir(dir_path):
+                basename = os.path.splitext(os.path.basename(new_path))[0]
+                for element in os.listdir(dir_path):
+                    if os.path.splitext(element)[0] == basename:
+                        path = os.path.join(dir_path, element)
+        else:
+            path = new_path
+        return path
+
     def find_texture_path(self, original_path, textures_path_cache, messager):
         """
         :param original_path:
@@ -260,9 +291,14 @@ class MayaActor(MayaProduct):
         for texture_attr, path in shading.textures_path():
             path = compute_smart_path(path)
             if not os.path.exists(path):
-                path = self.find_texture_path(path, textures_path_cache, worker.message) or path
+                try:
+                    path = self.find_texture_path(path, textures_path_cache, worker.message) or path
+                except ValueError as e:
+                    worker.message(str(e))
+            path = self.repath_to_low(path)
             cmds.setAttr(texture_attr, make_smart_path(path), type="string")
         utils.fix_broken_shader()
+        utils.clean_renders_nodes()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -272,6 +308,7 @@ class MayaActor(MayaProduct):
         self.file.trash_local()
 
         job.set_progress(0, 100, "Initialize")
+        utils.apply_maya_settings(self.get_maya_settings(), messager=worker.message)
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 
@@ -654,7 +691,8 @@ class SceneDescriptionActor(SceneDescriptionJson):
         from .lookdev import LookdevTask
 
         product_l = self._asset.get_task_of_type(LookdevTask).get_product_of_type(SceneDescriptionJson)
-        product_s = self._asset.get_task_of_type(SetupTask).get_product_of_type(SceneDescriptionJson)
+        setup_task = self._asset.get_task_of_type(SetupTask)
+        product_s = setup_task.get_product_of_type(SceneDescriptionJson) if setup_task else None
 
         product = None
         file_date = 0

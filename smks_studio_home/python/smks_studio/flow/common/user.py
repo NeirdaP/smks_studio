@@ -751,7 +751,7 @@ class AssignedUser(User.ref_type()):
         super(AssignedUser, self).set(new_source_object)
 
     def get(self, update=True):
-        if update and random.randint(0, 100) % 7 == 0:
+        if update and random.randint(0, 100) % 14 == 0:
             self.update_from_prod_tracker()
         if self.source_object is None:
             source_oid = self.get_source_oid()

@@ -71,7 +71,7 @@ class BakeJob(MayaLocalJob):
     also_validate = flow.BoolParam(False)
 
     def get_environment_namespace(self):
-        return "Maya", self._anim_bake.scene.get_environment_namespace()
+        return "Maya", self._shot.anim.scene.get_environment_namespace()
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils

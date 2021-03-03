@@ -152,15 +152,14 @@ class AmbiantOcclusionDisplayOption(_DisplayOption):
         return 'Ambiant Occlusion'
         
     def set_default(self):
-        self.active = False
+        self.active = True
         self.update_controls()
 
     def _store_to_restore(self, maya):
         self._to_restore = maya.cmds.getAttr("hardwareRenderingGlobals.ssaoEnable")
 
     def _apply(self, maya):
-        v = self.active and 1 or 0
-        maya.cmds.setAttr("hardwareRenderingGlobals.ssaoEnable", v)
+        maya.cmds.setAttr("hardwareRenderingGlobals.ssaoEnable", self.active)
 
     def _restore(self, maya):
         maya.cmds.setAttr("hardwareRenderingGlobals.ssaoEnable", self._to_restore)
