@@ -91,11 +91,11 @@ class CameraBaked(MayaAnimBaked):
 
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-        range = maya_utils.get_range()
+        range = self._shot.get_scene_range()
         camera = maya_utils.get_camera("CM_%s:*" % self._task._shot.name())
 
         worker.set_progress(1, 2, 'Baking Camera %s' % camera)
-        export_alembic_camera(camera, product_file, start=range[0], end=range[1])
+        export_alembic_camera(camera, product_file, start=range[0]-1, end=range[1]+1)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
@@ -131,8 +131,8 @@ class MayaActorAnimBaked(MayaAlembicBaked):
         maya_utils.reap_references(worker.message)
 
         worker.set_progress(2, 3, 'exporting alembic %s.' % namespace)
-        range = maya_utils.get_range()
-        double_alembic_export(namespace, product_file, start=range[0], end=range[1], scale=0.1)
+        range = self._shot.get_scene_range()
+        double_alembic_export(namespace, product_file, start=range[0]-1, end=range[1]+1, scale=0.1)
 
         worker.set_progress(3, 3, 'Publishing Bake.')
         if job.do_publish.get():
