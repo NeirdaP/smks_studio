@@ -77,8 +77,9 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
 
         maya_utils.open_scene(source.get_direct_read_path())
 
-        range = maya_utils.get_range()
-        execute_for_camera(product_file, range[0], range[1])
+        range = self._asset.get_scene_range()
+        camera = maya_utils.get_camera(self._asset.get_cameras())
+        execute_for_camera(camera, product_file, range[0], range[1])
 
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
