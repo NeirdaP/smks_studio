@@ -1057,7 +1057,7 @@ class MayaAnimCamWork(MayaCamWork):
         maya_utils.reap_references(worker.message)
 
         range = maya_utils.get_range()
-        cam_root = "*CM_Main"
+        cam_root = "CM"
         maya_utils.export_scene(work_file, objects=[cam_root], messager=worker.message)
 
         maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
