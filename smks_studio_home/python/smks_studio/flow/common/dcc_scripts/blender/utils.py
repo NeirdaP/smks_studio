@@ -424,7 +424,7 @@ def append_blender_objects(blender_path, collection_pattern='*', destination=Non
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
     if not destination:
-        destination_scene = bpy.data.scenes[0].collection
+        destination = bpy.data.scenes[0].collection
 
     imported = []
 
