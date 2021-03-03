@@ -793,19 +793,20 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         source = self._task.get_product_of_type(MayaAnimProduct)
 
-        max = 2 + len(self.anim_actor.get())
+        max = 1 + len(self.anim_actor.get())
 
         worker.set_progress(0, max, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
         range = maya_utils.get_range()
 
-        worker.set_progress(1, max, 'reaping references.')
-        maya_utils.reap_references(worker.message)
-
         for n, output_name in enumerate(self.anim_actor.get()):
 
             product = next(opt for opt in self._task.outputs.mapped_items() if opt.name() == output_name)
+            product.link_to_asset()
+
             namespace = product.namespace.get()
+            asset_name = product.asset_from.get().name()
+            maya_name = "%s:%s" % (namespace, asset_name)
             filepath = product.file.path().replace("\\", "/")
 
             product.file.add_to_versioning()
@@ -813,7 +814,7 @@ class AssetAnimBakedJob(MayaLocalJob):
                 pass
 
             worker.set_progress(2+n, max, 'exporting alembic %s.' % namespace)
-            double_alembic_export(namespace, filepath, start=range[0], end=range[1], scale=0.1)
+            double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
 
             worker.set_progress(3+n, max, 'Publishing Bake.')
             product.file.do_publish("Product Generation", True)
@@ -979,6 +980,11 @@ class AnimTask(BaseAnimTask):
             lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
 
             for product in self.products.mapped_items():
+
+                # do not evaluate maya scene and blast product
+                if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct):
+                    continue
+
                 # add lighting inputs
                 if not product.name() in lighting_task.inputs.mapped_items():
                     input = lighting_task.inputs.add_input_from_product(product)
@@ -1061,9 +1067,9 @@ class MayaAnimCamWork(MayaCamWork):
         maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
         maya_utils.reap_references(worker.message)
 
-        range = maya_utils.get_range()
-        cam_root = "CM"
-        maya_utils.export_scene(work_file, objects=[cam_root], messager=worker.message)
+        range = self._shot.get_scene_range()
+        cam_root = self._shot.get_cameras()
+        maya_utils.export_scene(work_file, objects=cam_root, messager=worker.message)
 
         maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
         maya_utils.set_range(range[0], range[1], worker.message)

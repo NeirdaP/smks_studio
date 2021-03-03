@@ -21,24 +21,9 @@ _ALEMBIC_PROGRESS = alembic_progress
 
 
 def get_bksn_name(asset_name):
-    import re
 
-    # without namespace
     bksn = "%s_BKSN" % asset_name
-    if cmds.objExists(bksn):
-        return bksn
-
-    # with namespace
-    bksn = "%s:*_BKSN" % asset_name
-    if cmds.objExists(bksn):
-        return bksn
-
-    # with reap
-    id = int(re.sub("\D", "", asset_name)) - 1
-    basename = asset_name.split("_id")[0]
-    bksn = "%s_BKSN%s" % (basename, id or "")
-    if cmds.objExists(bksn):
-        return bksn
+    return bksn
 
 
 def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
