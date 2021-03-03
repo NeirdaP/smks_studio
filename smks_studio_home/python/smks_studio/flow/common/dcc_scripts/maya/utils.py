@@ -803,6 +803,8 @@ def import_files(files_by_namespace, messager=None):
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None):
+    from smks_studio.utils.file import make_smart_path
+    scene_path = make_smart_path(scene_path)
     messager = messager or print_message
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
 
@@ -837,6 +839,7 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
 
 
 def change_reference(ref_node, scene_path, loaded=True, messager=None):
+    from smks_studio.utils.file import make_smart_path
     messager = messager or print_message
     messager('Change reference of %s:%s' % (ref_node, scene_path))
 
@@ -859,6 +862,7 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
         file_type = "Alembic"
     elif scene_path.endswith('.mb'):
         file_type = "mayaBinary"
+    scene_path = make_smart_path(scene_path)
 
     new_nodes = cmds.file(
         str(scene_path),
@@ -935,7 +939,7 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
     node = namespace
 
     if 'RN' not in node:
-        node += 'node'
+        node += 'RN'
 
     try:
         existing_path = cmds.referenceQuery(node, filename=True)
@@ -1809,13 +1813,8 @@ def bake_hair(namespace, first, last, export_path, name, messager):
 
 def copy_paste_animation(asset_source, asset_target):
     attrList = cmds.listAttr(asset_source, keyable=True)
-
     shin = cmds.playbackOptions(animationStartTime=True, query=True)
     shout = cmds.playbackOptions(animationEndTime=True, query=True)
-
-    print('asset_source : ', asset_source)
-    print('asset_target : ', asset_target)
-
     if attrList:
         for attr in attrList:
             try:
