@@ -500,7 +500,6 @@ class MayaAnimWork(MayaWork):
             path_done.append(camera_path)
 
         # CLEAN IMPORTED CAMS:
-
         if cmds.listRelatives('ASSETS|CM', children=True):
             if not cmds.ls('TRASH_CAMS'):
                 maya_utils.createGroupHierarchy('TRASH|TRASH_CAMS')
@@ -510,7 +509,6 @@ class MayaAnimWork(MayaWork):
                 try:
                     new_asset = cmds.rename(asset, name)
                     cmds.parent(new_asset, 'TRASH_CAMS')
-
                 except:
                     print('{0} is a ref, do not delete'.format(asset))
 
@@ -563,13 +561,19 @@ class MayaAnimWork(MayaWork):
             old_cams_nodes = get_nodes_list(old_cams)
             new_cams_nodes = get_nodes_list(new_cams)
 
-            for old, new in zip(old_cams, new_cams):
-                for shortnode in old_cams_nodes[old]:
-                    try:
-                        maya_utils.copy_attrs(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
-                        maya_utils.copy_paste_animation(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
-                    except KeyError:
-                        pass  # The node exists in the old rig, but not in the new one
+            for old in old_cams:
+                try:
+                    namespace = cmds.getAttr(old + '.oldnamespace')
+                    new = [i for i in new_cams if namespace + ':' in i][0]
+                    for shortnode in old_cams_nodes[old]:
+                        try:
+                            if cmds.ls(old_cams_nodes[old][shortnode], type='transform'):
+                                maya_utils.copy_attrs(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
+                            maya_utils.copy_paste_animation(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
+                        except KeyError:
+                            pass  # The node exists in the old rig, but not in the new one
+                except IndexError:
+                    print("Couldn't find a new camera for camera:", old)
 
         camera_node_list = cmds.ls(camera_node_list, type='camera')
         for cam_node in camera_node_list:
@@ -605,35 +609,34 @@ class MayaAnimWork(MayaWork):
                 shot_list = self._shot.get_sequence_shots()
                 sequence_in = first
 
-                for cam in cmds.ls(type='camera'):
-                    if 'CM_Main' not in cam:
-                        continue
-                    camera_transform = cmds.listRelatives(cam, parent=True)[0] or []
-                    if camera_transform:
-                        camera_long_name = cmds.ls(camera_transform, long=True)[0]
-                        if camera_long_name:
-                            if camera_long_name.split('|')[2] == 'CH':
-                                continue
-
-                            if len(camera_long_name.split('|')) > 5:
-                                continue
-
-                        cmds.delete(camera_transform)
-
                 ns_set = set()
 
                 for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
                     if ns.startswith(':CM_Act'):
                         ns_set.add(ns)
 
+                topass = []
+                parents = cmds.listRelatives('ASSETS|CM', children=True, fullPath=True)
                 for ns in ns_set:
                     try:
-                        cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
-                    except RuntimeError:
+                        nodes = cmds.namespaceInfo(ns, listNamespace=True, dagPath=True, recurse=True)
+                        parent = [i for i in nodes if i in parents]
+                        if parent and not cmds.referenceQuery(parent[0], isNodeReferenced=True):
+                            cmds.addAttr(parent[0], longName='oldnamespace', dataType='string')
+                            cmds.setAttr(parent[0] + '.oldnamespace', ns[1:], type='string')
+                            cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
+                        elif parent and cmds.referenceQuery(parent[0], isNodeReferenced=True):
+                            topass.append(ns.replace(':CM_', ''))  # If it is a reference, pass it
+                    except RuntimeError as e:
+                        print(e.message)
+                        topass.append(ns.replace(':CM_', ''))
                         pass
 
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
+                        continue
+                    if shot.name() in topass:
+                        print('PASS REFCAMERA ALREADY EXISTS:', shot.name())
                         continue
                     self.load_shot_sounds(shot, sequence_in)
                     self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
