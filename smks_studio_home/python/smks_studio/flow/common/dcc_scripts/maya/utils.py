@@ -1822,16 +1822,3 @@ def copy_paste_animation(asset_source, asset_target):
                 cmds.pasteKey(asset_target, time=(shin, shout), option='replace')
             except:
                 continue
-
-def createGroupHierarchy(path):
-    """Create a succession of empty transforms if they do not exist"""
-    tmpPath = ''
-    for i in path.strip('|').split('|'):
-        if cmds.objExists(tmpPath + '|' + i):
-            pass
-        else:
-            group = cmds.group(empty=True, name=i)
-            if tmpPath:
-                parented = cmds.parent(group, tmpPath)
-                cmds.rename(parented, i)
-        tmpPath = tmpPath + '|' + i

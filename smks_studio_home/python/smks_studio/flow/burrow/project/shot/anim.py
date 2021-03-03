@@ -519,7 +519,7 @@ class MayaAnimWork(MayaWork):
         # CLEAN IMPORTED CAMS:
         if cmds.listRelatives('ASSETS|CM', children=True):
             if not cmds.ls('TRASH_CAMS'):
-                maya_utils.createGroupHierarchy('TRASH|TRASH_CAMS')
+                maya_utils.make_transforms('TRASH|TRASH_CAMS')
 
             for asset in cmds.listRelatives('ASSETS|CM', children=True):
                 name = asset.split(':')[0]
