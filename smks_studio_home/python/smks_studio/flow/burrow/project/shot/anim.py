@@ -658,7 +658,7 @@ class MayaAnimWork(MayaWork):
             else:
                 self.load_shot_sounds()
 
-        for shot in cmds.sequenceManager(listShots=True):
+        for shot in cmds.sequenceManager(listShots=True) or []:
             cmds.shot(shot, edit=True, lock=True)
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
