@@ -971,9 +971,8 @@ class AnimTask(BaseAnimTask):
                     input.namespace.set(product.assets_linked.get())
 
             work = lighting_task.get_default_work(create=True)
-
-            #if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
-                #work.initialize(do_publish=True, do_validate=False)
+            if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
+                work.initialize(do_publish=True, do_validate=False)
 
 
 class CameraMayaProduct(MayaProduct):
