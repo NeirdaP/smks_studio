@@ -630,7 +630,7 @@ class MayaAnimWork(MayaWork):
                     if ns.startswith(':CM_Act'):
                         ns_set.add(ns)
 
-                topass = []
+                topass = {}
                 parents = cmds.listRelatives('ASSETS|CM', children=True, fullPath=True)
                 for ns in ns_set:
                     try:
@@ -641,20 +641,30 @@ class MayaAnimWork(MayaWork):
                             cmds.setAttr(parent[0] + '.oldnamespace', ns[1:], type='string')
                             cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
                         elif parent and cmds.referenceQuery(parent[0], isNodeReferenced=True):
-                            topass.append(ns.replace(':CM_', ''))  # If it is a reference, pass it
+                            topass[ns.replace(':CM_', '')] = ns  # If it is a reference, pass it
                     except RuntimeError as e:
                         print(e.message)
-                        topass.append(ns.replace(':CM_', ''))
+                        topass[ns.replace(':CM_', '')] = ns
                         pass
 
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
                         continue
+                    self.load_shot_sounds(shot, sequence_in)
                     if shot.name() in topass:
                         print('PASS REFCAMERA ALREADY EXISTS:', shot.name())
+                        shot_in = sequence_in + shot.montage.first.get()
+                        shot_out = sequence_in + shot.montage.last.get()
+                        nodes = cmds.namespaceInfo(topass[shot.name()], listNamespace=True, dagPath=True, recurse=True)
+                        cameras = cmds.ls(nodes, type='camera')
+                        for cam in cameras:
+                            try:
+                                maya_utils.organize_sequencer(cam, shot_in, shot_out)
+                            except:
+                                pass
                         continue
-                    self.load_shot_sounds(shot, sequence_in)
-                    self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
+                    else:
+                        self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
             else:
                 self.load_shot_sounds()
 
