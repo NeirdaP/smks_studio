@@ -658,6 +658,9 @@ class MayaAnimWork(MayaWork):
             else:
                 self.load_shot_sounds()
 
+        for shot in cmds.sequenceManager(listShots=True):
+            cmds.shot(shot, edit=True, lock=True)
+
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
             if isinstance(folder, dict):
