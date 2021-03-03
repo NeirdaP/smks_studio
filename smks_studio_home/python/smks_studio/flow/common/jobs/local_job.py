@@ -263,9 +263,6 @@ class LocalJob(SmksObject):
         '''
         This will be called by the worker to show a warning here
         '''
-        import getpass
-        import json
-
         if self.should_stop():
             raise self.AbortedError(self)
         self.warnings.add(message, 0)

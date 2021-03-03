@@ -358,10 +358,10 @@ class MayaAnimWork(MayaWork):
             self.post_configure_scene(worker, True)
 
     def get_casting_info(self, base_casting=None):
-        return self._shot.get_casting_info()
+        return self._shot.get_casting_info(base_casting)
 
     def get_shots_info(self, base_casting=None):
-        return self._shot.get_shots_info()
+        return self._shot.get_shots_info(base_casting)
 
     def set_shots_info(self, info):
         return self._shot.set_shots_info(info)
@@ -398,14 +398,14 @@ class MayaAnimWork(MayaWork):
         if isinstance(input, AssetActorInput):
             anim_input = input.actor.get_actor()
             try:
-                if not input_path or not os.path.isfile(input_path):
-                    raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
                 parent = maya_utils.make_transforms('|'.join((
                     "ASSETS",
                     anim_input._asset.ASSET_SHORT_TYPE,
                     anim_input._asset.name()
                 )))
                 if ext in ('.ma', '.mb', '.abc'):
+                    if not input_path or not os.path.isfile(input_path):
+                        raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
                     ref_node = namespace + 'RN'
                     if is_update and cmds.objExists(ref_node) and maya_utils.reference_roots(ref_node):
                         if not enabled:
@@ -519,7 +519,7 @@ class MayaAnimWork(MayaWork):
         # CLEAN IMPORTED CAMS:
         if cmds.listRelatives('ASSETS|CM', children=True):
             if not cmds.ls('TRASH_CAMS'):
-                maya_utils.createGroupHierarchy('TRASH|TRASH_CAMS')
+                maya_utils.make_transforms('TRASH|TRASH_CAMS')
 
             for asset in cmds.listRelatives('ASSETS|CM', children=True):
                 name = asset.split(':')[0]
@@ -632,7 +632,7 @@ class MayaAnimWork(MayaWork):
                     if ns.startswith(':CM_Act'):
                         ns_set.add(ns)
 
-                topass = []
+                topass = {}
                 parents = cmds.listRelatives('ASSETS|CM', children=True, fullPath=True)
                 for ns in ns_set:
                     try:
@@ -643,20 +643,30 @@ class MayaAnimWork(MayaWork):
                             cmds.setAttr(parent[0] + '.oldnamespace', ns[1:], type='string')
                             cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
                         elif parent and cmds.referenceQuery(parent[0], isNodeReferenced=True):
-                            topass.append(ns.replace(':CM_', ''))  # If it is a reference, pass it
+                            topass[ns.replace(':CM_', '')] = ns  # If it is a reference, pass it
                     except RuntimeError as e:
                         print(e.message)
-                        topass.append(ns.replace(':CM_', ''))
+                        topass[ns.replace(':CM_', '')] = ns
                         pass
 
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
                         continue
+                    self.load_shot_sounds(shot, sequence_in)
                     if shot.name() in topass:
                         print('PASS REFCAMERA ALREADY EXISTS:', shot.name())
+                        shot_in = sequence_in + shot.montage.first.get()
+                        shot_out = sequence_in + shot.montage.last.get()
+                        nodes = cmds.namespaceInfo(topass[shot.name()], listNamespace=True, dagPath=True, recurse=True)
+                        cameras = cmds.ls(nodes, type='camera')
+                        for cam in cameras:
+                            try:
+                                maya_utils.organize_sequencer(cam, shot_in, shot_out)
+                            except:
+                                pass
                         continue
-                    self.load_shot_sounds(shot, sequence_in)
-                    self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
+                    else:
+                        self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
             else:
                 self.load_shot_sounds()
 
@@ -797,7 +807,7 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         worker.set_progress(0, max, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
-        range = maya_utils.get_range()
+        range = self._task._shot.get_scene_range()
 
         for n, output_name in enumerate(self.anim_actor.get()):
 
@@ -814,7 +824,7 @@ class AssetAnimBakedJob(MayaLocalJob):
                 pass
 
             worker.set_progress(2+n, max, 'exporting alembic %s.' % namespace)
-            double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
+            double_alembic_export(maya_name, filepath, start=range[0]-1, end=range[1]+1, scale=0.1)
 
             worker.set_progress(3+n, max, 'Publishing Bake.')
             product.file.do_publish("Product Generation", True)
@@ -1068,11 +1078,11 @@ class MayaAnimCamWork(MayaCamWork):
         maya_utils.reap_references(worker.message)
 
         range = self._shot.get_scene_range()
-        cam_root = self._shot.get_cameras()
-        maya_utils.export_scene(work_file, objects=cam_root, messager=worker.message)
+        camera = maya_utils.get_camera(self._shot.get_cameras())
+        maya_utils.export_scene(work_file, objects=[camera], messager=worker.message)
 
         maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
-        maya_utils.set_range(range[0], range[1], worker.message)
+        maya_utils.set_range(range[0]-1, range[1]+1, worker.message)
         maya_utils.save_scene(work_file)
 
 
@@ -1143,7 +1153,8 @@ class CameraTask(BaseAnimTask):
                 new_product.main_source.set(product)
 
                 lighting_task = self.get_shot().get_task_of_type(LightingTask)
-                lighting_task.inputs.add_input_from_product(new_product)
+                if not new_product.name() in lighting_task.inputs.mapped_items():
+                    lighting_task.inputs.add_input_from_product(new_product)
 
                 new_product.generate(force=True, do_publish=True, do_validate=True)
 

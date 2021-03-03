@@ -1763,10 +1763,7 @@ def repath_all_with_smart_paths():
             change_reference(reference, path)
 
 def get_camera(name):
-    camera = cmds.ls(name, type="camera")
-
-    if camera:
-        return camera[0]
+    return cmds.ls(name, type="camera")[0]
 
 
 def bake_hair(namespace, first, last, export_path, name, messager):
@@ -1822,16 +1819,3 @@ def copy_paste_animation(asset_source, asset_target):
                 cmds.pasteKey(asset_target, time=(shin, shout), option='replace')
             except:
                 continue
-
-def createGroupHierarchy(path):
-    """Create a succession of empty transforms if they do not exist"""
-    tmpPath = ''
-    for i in path.strip('|').split('|'):
-        if cmds.objExists(tmpPath + '|' + i):
-            pass
-        else:
-            group = cmds.group(empty=True, name=i)
-            if tmpPath:
-                parented = cmds.parent(group, tmpPath)
-                cmds.rename(parented, i)
-        tmpPath = tmpPath + '|' + i
