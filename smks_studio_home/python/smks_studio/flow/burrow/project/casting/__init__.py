@@ -211,8 +211,8 @@ class CastingItem(SmksObject):
                     continue
                 if self._casting.is_casted(sub_item.casted.get(), sub_item.cast_id.get()):
                     existing_item = self._casting.get_mapped(sub_item.name())
-                    existing_item.enabled.set(enabled)
                     if not existing_item.origin.get():
+                        existing_item.enabled.set(enabled)
                         existing_item.origin.set("%s Casting" % self.name())
                         existing_item.parent.set(self)
                     continue
@@ -574,7 +574,8 @@ class Casting(SmksMap):
         ret = dict()
         for name in self.mapped_names():
             if name in base_casting:
-                return base_casting[name]
+                ret[name] = base_casting[name]
+                continue
             item = self.get_mapped(name)
             if not item.casted.get():
                 print("%s asset is broken" % item.name())

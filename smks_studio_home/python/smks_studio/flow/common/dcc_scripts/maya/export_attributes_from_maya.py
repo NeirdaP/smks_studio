@@ -193,16 +193,14 @@ def execute_in_maya(meshList, jsonPath):
         parse_additive_rig_attributes(jsonPath, asset=rig)
 
 
-def execute_for_camera(json_path, start, end):
+def execute_for_camera(camera, json_path, start, end):
     delete_json(json_path)
 
-    camera = cmds.ls("CM_*:*", type="camera")
-
-    if not camera or len(camera) > 1:
+    if not camera:
         raise ValueError("Invalid camera")
 
     data = {}
-    for attr in cmds.listAnimatable(camera[0]):
+    for attr in cmds.listAnimatable(camera):
         short_attr = attr.split(".")[-1]
         data[short_attr] = {}
 

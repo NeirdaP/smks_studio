@@ -1056,7 +1056,7 @@ class ConvertVideoAction(EditAction):
                                      format
                                      ))
             self.export_path.set(os.path.dirname(path))
-        self.message.set("Convert %r to:" % path)
+        self.message.set("Convert %r to:" % path[:255])
         return [self.CANCEL, self.OK]
 
     def child_value_changed(self, child_value):

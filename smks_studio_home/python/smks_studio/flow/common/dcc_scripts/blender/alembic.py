@@ -53,6 +53,8 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifi
     :return bool: true if succeeded
     """
 
+    from smks_studio.flow.common.dcc_scripts.blender.utils import clean_transforms
+
     cache_file = create_cache_file(alembic_filepath)
     if not cache_file:
         return False
@@ -81,6 +83,8 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifi
         if type == "modifier":
             for i in range(len(obj.modifiers)-1):
                 bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
+
+        clean_transforms(obj)
 
     return True
 

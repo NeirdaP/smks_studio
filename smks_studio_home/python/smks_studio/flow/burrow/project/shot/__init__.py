@@ -190,6 +190,7 @@ class Shot(TasksGroupTask):
         super(Shot, self).update_from_prod_tracker()
         self.status.set(self.get_task("Shot_Status").status.get())
         self.update_casting_from_prod_tracker()
+        self.reset_tasks_types()
 
     def get_casting(self):
         return self.casting

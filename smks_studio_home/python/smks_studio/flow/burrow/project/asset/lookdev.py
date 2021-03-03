@@ -114,7 +114,7 @@ class LookdevTask(AssetProductTask):
         super(LookdevTask, self).on_validate(product)
         from .actors import (
             ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO
+            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, SceneDescriptionActor
         )
         if isinstance(product, BlenderModellingFBX):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
@@ -122,3 +122,9 @@ class LookdevTask(AssetProductTask):
         elif isinstance(product, LookdevBlenderProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
             actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])
+        elif isinstance(product, BlenderSceneDescription):
+            actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+            product = actor_task.outputs.get_product_of_type(SceneDescriptionActor, create=True)
+            if not product.main_source.get():
+                product.main_source.set(product)
+                product.generate(do_publish=True, do_validate=True)

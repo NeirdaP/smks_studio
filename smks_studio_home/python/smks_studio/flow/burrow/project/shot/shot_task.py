@@ -378,7 +378,7 @@ class ShotProductTask(ProductTask):
         return self.get_shot().get_casting_info()
 
     def get_shots_info(self, base_casting=None):
-        return self.get_shot().get_shots_info()
+        return self.get_shot().get_shots_info(base_casting)
 
     def set_shots_info(self, info):
         return self.get_shot().set_shots_info(info)

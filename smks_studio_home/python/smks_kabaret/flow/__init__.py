@@ -568,7 +568,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         :param (dict) extra_filters: extra dict defined by rows_extra_filters method
         :return:
         """
-        if not filters or any(filter in item_name.lower() for filter in filters):
+        if not filters or '*' in filters or any(filter in item_name.lower() for filter in filters):
             return self.get_mapped(item_name)
         return None
 
@@ -582,6 +582,9 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         extra_filters = self.rows_extra_filters()
         map_length = len(self)
         count = 0
+
+        if '*' in filters:
+            page_size = None
 
         if page_size:
             while count < page_size:
@@ -704,6 +707,9 @@ class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDoc
         extra_filters = self.rows_extra_filters()
         map_length = len(self)
         count = 0
+
+        if '*' in filters:
+            page_size = None
 
         if page_size:
             while count < page_size:
