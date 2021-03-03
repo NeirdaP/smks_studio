@@ -115,11 +115,6 @@ class TaskStatusValue(flow.values.ChoiceValue):
                 pass
 
     def get(self):
-        assigned = self._task.assigned.get()
-
-        # avoid too many requests to gazu
-        if assigned and assigned.is_current_user() and random.randint(0, 100) % 3 > 0:
-            self.update_from_prod_tracker()
         return super(TaskStatusValue, self).get()
 
 

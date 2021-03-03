@@ -3,6 +3,7 @@
 # """
 
 import os
+import re
 import logging
 
 from kabaret import flow
@@ -79,6 +80,7 @@ class KabaretAssemblyController(controller.AssemblyController):
 
     def switch_actor(self, ref, actor_namespace, target_type):
         from smks_studio.flow.common.dcc_scripts.maya.utils import change_reference
+        from smks_studio.utils.file import make_smart_path
         input = self._task.inputs.get_mapped(actor_namespace.replace(':', ''))
         try:
             input.actor.set(target_type)
@@ -91,8 +93,9 @@ class KabaretAssemblyController(controller.AssemblyController):
             change_reference(ref, local_path)
             self._work.file.notify_local_dependency(local_path, input)
         else:
-            change_reference(ref, input.get_direct_read_path())
-            self._work.file.notify_dependency(input.get_direct_read_path(), input)
+            path = make_smart_path(input.get_direct_read_path())
+            change_reference(ref, path)
+            self._work.file.notify_dependency(path, input)
 
 
 class ShowActorsManager(SmksAction):
@@ -514,7 +517,6 @@ class MayaAnimWork(MayaWork):
             path_done.append(camera_path)
 
         # CLEAN IMPORTED CAMS:
-
         if cmds.listRelatives('ASSETS|CM', children=True):
             if not cmds.ls('TRASH_CAMS'):
                 maya_utils.createGroupHierarchy('TRASH|TRASH_CAMS')
@@ -524,7 +526,6 @@ class MayaAnimWork(MayaWork):
                 try:
                     new_asset = cmds.rename(asset, name)
                     cmds.parent(new_asset, 'TRASH_CAMS')
-
                 except:
                     print('{0} is a ref, do not delete'.format(asset))
 
@@ -561,17 +562,35 @@ class MayaAnimWork(MayaWork):
             cmds.setAttr('{0}.offset'.format(alembic_node), camera_offset)
 
         if cmds.objExists('TRASH_CAMS'):
-            old_cam_nodes = []
-            cam_nodes = []
-            for cam in cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True) or []:
-                old_cam_nodes = old_cam_nodes + cmds.listRelatives(cam, allDescendents=True, fullPath=True) or []
-            for cam in cmds.listRelatives('CM', children=True, fullPath=True) or []:
-                cam_nodes = cam_nodes + cmds.listRelatives(cam, allDescendents=True, fullPath=True) or []
+            old_cams = cmds.listRelatives('TRASH_CAMS', children=True, fullPath=True) or []
+            new_cams = cmds.listRelatives('CM', children=True, fullPath=True) or []
 
-            for old_cam, cam in zip(old_cam_nodes, cam_nodes):
-                if cmds.ls(old_cam, type='transform'):
-                    maya_utils.copy_attrs(old_cam, cam)
-                maya_utils.copy_paste_animation(old_cam, cam)
+            def get_nodes_list(cams):
+                node_list = {}
+                for cam in cams:
+                    node_list[cam] = {}
+                    for node in cmds.listRelatives(cam, allDescendents=True, fullPath=True):
+                        shortnode = node.split(cam)[-1]
+                        shortnode = re.sub('\|\w*:', '|', shortnode)  # Remove namespaces from longpath
+                        node_list[cam][shortnode] = node
+                return node_list
+
+            old_cams_nodes = get_nodes_list(old_cams)
+            new_cams_nodes = get_nodes_list(new_cams)
+
+            for old in old_cams:
+                try:
+                    namespace = cmds.getAttr(old + '.oldnamespace')
+                    new = [i for i in new_cams if namespace + ':' in i][0]
+                    for shortnode in old_cams_nodes[old]:
+                        try:
+                            if cmds.ls(old_cams_nodes[old][shortnode], type='transform'):
+                                maya_utils.copy_attrs(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
+                            maya_utils.copy_paste_animation(old_cams_nodes[old][shortnode], new_cams_nodes[new][shortnode])
+                        except KeyError:
+                            pass  # The node exists in the old rig, but not in the new one
+                except IndexError:
+                    print("Couldn't find a new camera for camera:", old)
 
         camera_node_list = cmds.ls(camera_node_list, type='camera')
         for cam_node in camera_node_list:
@@ -607,40 +626,42 @@ class MayaAnimWork(MayaWork):
                 shot_list = self._shot.get_sequence_shots()
                 sequence_in = first
 
-                for cam in cmds.ls(type='camera'):
-                    if 'CM_Main' not in cam:
-                        continue
-                    camera_transform = cmds.listRelatives(cam, parent=True)[0] or []
-                    if camera_transform:
-                        camera_long_name = cmds.ls(camera_transform, long=True)[0]
-                        if camera_long_name:
-                            if camera_long_name.split('|')[2] == 'CH':
-                                continue
-
-                            if len(camera_long_name.split('|')) > 5:
-                                continue
-
-                        cmds.delete(camera_transform)
-
                 ns_set = set()
 
                 for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
                     if ns.startswith(':CM_Act'):
                         ns_set.add(ns)
 
+                topass = []
+                parents = cmds.listRelatives('ASSETS|CM', children=True, fullPath=True)
                 for ns in ns_set:
                     try:
-                        cmds.namespace(removeNamespace=ns, mergeNamesapceWithRoot=True)
-                    except:
-                        cmds.namespace(removeNamespace='{0}'.format(ns), mergeNamespaceWithRoot=True)
+                        nodes = cmds.namespaceInfo(ns, listNamespace=True, dagPath=True, recurse=True)
+                        parent = [i for i in nodes if i in parents]
+                        if parent and not cmds.referenceQuery(parent[0], isNodeReferenced=True):
+                            cmds.addAttr(parent[0], longName='oldnamespace', dataType='string')
+                            cmds.setAttr(parent[0] + '.oldnamespace', ns[1:], type='string')
+                            cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
+                        elif parent and cmds.referenceQuery(parent[0], isNodeReferenced=True):
+                            topass.append(ns.replace(':CM_', ''))  # If it is a reference, pass it
+                    except RuntimeError as e:
+                        print(e.message)
+                        topass.append(ns.replace(':CM_', ''))
+                        pass
 
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
+                        continue
+                    if shot.name() in topass:
+                        print('PASS REFCAMERA ALREADY EXISTS:', shot.name())
                         continue
                     self.load_shot_sounds(shot, sequence_in)
                     self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
             else:
                 self.load_shot_sounds()
+
+        for shot in cmds.sequenceManager(listShots=True) or []:
+            cmds.shot(shot, edit=True, lock=True)
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
@@ -971,9 +992,8 @@ class AnimTask(BaseAnimTask):
                     input.namespace.set(product.assets_linked.get())
 
             work = lighting_task.get_default_work(create=True)
-
-            #if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
-                #work.initialize(do_publish=True, do_validate=False)
+            if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
+                work.initialize(do_publish=True, do_validate=False)
 
 
 class CameraMayaProduct(MayaProduct):
@@ -1042,7 +1062,7 @@ class MayaAnimCamWork(MayaCamWork):
         maya_utils.reap_references(worker.message)
 
         range = maya_utils.get_range()
-        cam_root = "*CM_Main"
+        cam_root = "CM"
         maya_utils.export_scene(work_file, objects=[cam_root], messager=worker.message)
 
         maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
