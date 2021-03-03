@@ -939,7 +939,7 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
     node = namespace
 
     if 'RN' not in node:
-        node += 'node'
+        node += 'RN'
 
     try:
         existing_path = cmds.referenceQuery(node, filename=True)
@@ -1813,13 +1813,8 @@ def bake_hair(namespace, first, last, export_path, name, messager):
 
 def copy_paste_animation(asset_source, asset_target):
     attrList = cmds.listAttr(asset_source, keyable=True)
-
     shin = cmds.playbackOptions(animationStartTime=True, query=True)
     shout = cmds.playbackOptions(animationEndTime=True, query=True)
-
-    print('asset_source : ', asset_source)
-    print('asset_target : ', asset_target)
-
     if attrList:
         for attr in attrList:
             try:

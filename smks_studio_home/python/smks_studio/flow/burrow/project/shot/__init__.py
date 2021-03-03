@@ -324,7 +324,7 @@ class Shot(TasksGroupTask):
                 except flow.MappedNameError:
                     logger.warning("Cannot find asset %s" % asset_name)
                     continue
-                asset.update_from_prod_tracker()
+                asset.status.update_from_prod_tracker()
                 if asset.status.get() != STATUS_CANCELLED:
                     if not current_casting.get(asset_name):
                         added.append(self.casting.add_asset(asset, notify=False))
@@ -1306,7 +1306,7 @@ class Shots(Tasks):
             logging.getLogger("kabaret.smks_studio.ingest").debug("Cannot update %s" % references.oid())
             return
 
-        references.references.clear_references(True)
+        # references.references.clear_references(True)
         references.references.add_references_from_file([shot_preview], True,
                                                        True, status="Supervisor review")
         references.references.add_references_from_file([shot_preview2], True,

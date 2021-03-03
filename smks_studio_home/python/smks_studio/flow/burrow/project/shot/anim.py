@@ -80,6 +80,7 @@ class KabaretAssemblyController(controller.AssemblyController):
 
     def switch_actor(self, ref, actor_namespace, target_type):
         from smks_studio.flow.common.dcc_scripts.maya.utils import change_reference
+        from smks_studio.utils.file import make_smart_path
         input = self._task.inputs.get_mapped(actor_namespace.replace(':', ''))
         try:
             input.actor.set(target_type)
@@ -92,8 +93,9 @@ class KabaretAssemblyController(controller.AssemblyController):
             change_reference(ref, local_path)
             self._work.file.notify_local_dependency(local_path, input)
         else:
-            change_reference(ref, input.get_direct_read_path())
-            self._work.file.notify_dependency(input.get_direct_read_path(), input)
+            path = make_smart_path(input.get_direct_read_path())
+            change_reference(ref, path)
+            self._work.file.notify_dependency(path, input)
 
 
 class ShowActorsManager(SmksAction):
@@ -657,6 +659,9 @@ class MayaAnimWork(MayaWork):
                     self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
             else:
                 self.load_shot_sounds()
+
+        for shot in cmds.sequenceManager(listShots=True) or []:
+            cmds.shot(shot, edit=True, lock=True)
 
         extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
         for folder in extra_folders:
