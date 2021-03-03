@@ -398,14 +398,14 @@ class MayaAnimWork(MayaWork):
         if isinstance(input, AssetActorInput):
             anim_input = input.actor.get_actor()
             try:
-                if not input_path or not os.path.isfile(input_path):
-                    raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
                 parent = maya_utils.make_transforms('|'.join((
                     "ASSETS",
                     anim_input._asset.ASSET_SHORT_TYPE,
                     anim_input._asset.name()
                 )))
                 if ext in ('.ma', '.mb', '.abc'):
+                    if not input_path or not os.path.isfile(input_path):
+                        raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
                     ref_node = namespace + 'RN'
                     if is_update and cmds.objExists(ref_node) and maya_utils.reference_roots(ref_node):
                         if not enabled:
