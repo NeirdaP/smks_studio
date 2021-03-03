@@ -939,7 +939,7 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
     node = namespace
 
     if 'RN' not in node:
-        node += 'node'
+        node += 'RN'
 
     try:
         existing_path = cmds.referenceQuery(node, filename=True)
