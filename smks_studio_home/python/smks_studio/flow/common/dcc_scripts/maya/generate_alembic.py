@@ -110,13 +110,15 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
     else:
         cam_shape = cmds.listRelatives(camera, children=True)[0]
 
-    parent = cmds.listRelatives(camera, parent=True)
-    if parent:
-        parent = parent[0]
+    if not cmds.listConnections(camera):
+        parent = cmds.listRelatives(camera, parent=True)
+        if parent:
+            parent = parent[0]
 
-    utils.unlock_transforms(camera)
-    cmds.parentConstraint(parent, camera)
-    cmds.scaleConstraint(parent, camera)
+        utils.unlock_transforms(camera)
+        cmds.parentConstraint(parent, camera)
+        cmds.scaleConstraint(parent, camera)
+
     cmds.parent(camera, world=True)
 
     export_alembic(alembic_filepath, objects_list=[cam_shape], start=start, end=end, scale=scale)

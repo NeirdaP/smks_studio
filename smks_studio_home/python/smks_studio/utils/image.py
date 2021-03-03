@@ -149,14 +149,12 @@ def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFon
                 info.append('File: ' + os.path.basename(image.info.get("File", "unknown")))
             if scene_name:
                 info.append('Scene: ' + image.info.get("Scene", "unknown"))
-
             if time_code:
                 info.append('Time: ' + image.info.get("Time", "unknown"))
             if frame_range:
                 info.append('FrameRange: ' + image.info.get("FrameRange", "unknown"))
             if frame:
                 info.append('Frame: ' + image.info.get("Frame", "unknown"))
-
             if camera:
                 info.append('Camera: ' + image.info.get("Camera", "unknown"))
             if lens:
@@ -174,54 +172,171 @@ def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFon
     logger.info("Burning metadata\nprogress:100")
 
 
-def burn_text(src_path, text, dst_path, font="verdana", size_font=12, align_x="left", align_y="top",
+def burn_text(src_path, text, dst_path, bottom_text='' ,font="verdana", size_font=12, align_x="left", align_y="top",
               margin_x=10, margin_y=10, supa_logo_size=(0.1, 0.1)):
-    try:
-        from PIL import Image, ImageDraw, ImageFont
-    except ImportError:
-        return
+
+    from qtpy import QtWidgets, QtGui, QtCore
 
     # get a font
-    font = ImageFont.truetype(font, size_font)
+    #font = ImageFont.truetype(font, size_font)
+    p = QtGui.QPainter()
+    image = QtGui.QImage(src_path)
+    p.begin(image)
+    p.setRenderHint(QtGui.QPainter.Antialiasing)
+    p.setPen(QtGui.QPen(QtCore.Qt.white))
+    p.setFont(QtGui.QFont(font, size_font, QtGui.QFont.Bold))
+
+
+
+    '''Create Rectangle'''
+    size = image.size()
+    width = size.width()
+    height = size.height()
+    xLen = width / 5
+
+
+    '''Fill color black'''
+    p.setBrush(QtGui.QColor(0, 0, 0, 128))
+    p.drawRect(QtCore.QRect(width - xLen - 1, 0, xLen, height / 4))
+
     # Make text info
-
-    w, h = font.getsize_multiline(text)
-
-    text_image = Image.new('RGBA', (w+20, h+20), (0, 0, 0, 50))
-    d = ImageDraw.Draw(text_image)
+    p.drawText(image.rect().adjusted(20, 20, -20, -20), QtCore.Qt.AlignRight, text)
 
     # put Text in the imageBase
-    d.text((10, 10), text, (255, 255, 255), font=font)
+    #d.text((10, 10), text, (255, 255, 255), font=font)
 
-    if isinstance(src_path, Image.Image):
-        img = src_path
-    else:
-        img = Image.open(src_path)
-    img = img.convert('RGBA')
 
     # Add Supamonks Logo
     if sum(supa_logo_size) > 0.001:
         # LOGO SUPAMONKS
-        imgLogo = Image.open(SUPA_LOGO)
-        size = [int(supa_logo_size[0]*img.width), int(supa_logo_size[1]*img.height)]
-        size[1] = int(size[0]*imgLogo.height/imgLogo.width)
-        imgLogo = imgLogo.resize(size)
-        img.paste(imgLogo, mask=Image.frombuffer("L", imgLogo.size, bytes([int(pix[-1]/2) for pix in imgLogo.getdata()])))
-
-    # set the information text in the final image
-    if align_x == "left":
-        x = margin_x
-    else:
-        x = img.width - w - margin_x
-
-    if align_y == "top":
-        y = margin_y
-    else:
-        y = img.height - margin_y
-
-    img.paste(text_image, (int(x), int(y)), mask=text_image)
+        logo = QtGui.QImage(SUPA_LOGO)
+        size = [int(supa_logo_size[0] * image.width()), int(supa_logo_size[1] * image.height())]
+        size[1] = int(size[0] * logo.height() / logo.width())
+        logo_scaled = logo.scaled(size[0], size[1], QtCore.Qt.KeepAspectRatio)
+        p.drawImage(0, 0, logo_scaled)
 
     # Verifing the folder destination existing
     if not os.path.isfile(dst_path):
         os.mkdir(os.path.dirname(dst_path))
-    img.save(dst_path)
+    image.save(dst_path)
+
+
+def burn_text_maya_playblast(path, dest, host_name=True, file_path=True, date=True, frame=True, frame_range=True, start_frame=True, end_frame=True,
+                             scene_name=False, camera=True, lens=True, time_code=True, render_time=True, sizeFont=12, logo_size=88):
+
+    #from qtpy.QtWidgets import *
+    #from qtpy.QtGui import *
+    #from qtpy.QtCore import *
+    import sys
+
+    import logging
+    logger = logging.getLogger("kabaret.smks_studio.images")
+    logger.info("Burning info\nprogress:0")
+    max = len(os.listdir(path))
+
+    for i, image_basename in enumerate(os.listdir(path)):
+        logger.info("Burning metadata\nprogress:%s" % (100*i/max))
+        if is_image(image_basename):
+            info = []
+            image_path = os.path.join(path, image_basename)
+
+            if date:
+                date = 'Null'
+            if host_name:
+                hostname = 'Null'
+            if file_path:
+                file_name = 'Null'
+            if scene_name:
+                file_name = 'Null'
+            if start_frame:
+                start_frame = 'Null'
+            if end_frame:
+                end_frame = 'Null'
+            if frame_range:
+                range_frame = 'Null'
+            if frame:
+                frame_current = 'Null'
+            if camera:
+                camera_name = 'Null'
+            if lens:
+                lens_focale = 'Null'
+            if render_time:
+                render_time = 'Null'
+
+    burn_result_top = frame_current +'\n'+start_frame+'\n'+ end_frame +'\n'+range_frame+'\n'+camera_name+'\n'+render_time+'\n'+lens_focale+'\n'
+    burn_result_bottom = file_name + ' -  ' + date + ' -  ' + hostname
+
+    '''get logo Supamonks'''
+    logo = QImage(SUPA_LOGO)
+    '''get image to process'''
+    image = QImage(path)
+
+
+    '''Begin process'''
+    #layout = QHBoxLayout()
+    p = QPainter()
+    p.begin(image)
+    p.setRenderHint(QPainter.Antialiasing)
+
+    '''Contour Rectangle'''
+    # col = QColor(0, 0, 0)
+    # col.setNamedColor('#FFFFFF')
+    # p.setPen(col)
+
+    '''Get image size width and height'''
+    size = image.size()
+    width = size.width()
+    height = size.height()
+
+    '''Create Rectangle'''
+    xLen = width / 6
+    yLen = height / 5
+    xPos = width - xLen
+    yPos = 0
+    rect1 = QRect(xPos - 1, yPos, xLen, yLen)
+    rect_size = rect1.size()
+
+    '''Fill color black'''
+    p.setBrush(QColor(0, 0, 0, 128))
+    p.drawRect(rect1)
+
+    '''Create Rectangle2'''
+    xLen = width
+    yLen = 25
+    xPos = 0.5
+    yPos = height - yLen
+    rect2 = QRect(xPos, yPos, xLen, yLen)
+    rect_size = rect1.size()
+
+    '''Fill color black2'''
+    p.setBrush(QColor(0, 0, 0, 128))
+    p.drawRect(rect2)
+
+    '''Write text to burn bottom'''
+    p.setPen(QPen(Qt.white))
+    p.setFont(QFont("Times", sizeFont, QFont.Bold))
+    p.drawText(image.rect(), Qt.AlignLeft | Qt.AlignBottom, burn_result_bottom)
+
+    '''Draw the logo'''
+    logo_scaled = logo.scaled(logo_size, logo_size, Qt.KeepAspectRatio)
+    size_logo = logo_scaled.size()
+
+    p.drawImage(0, 0, logo_scaled)
+
+    '''Write text to burn'''
+    p.setPen(QPen(Qt.white))
+    p.setFont(QFont("Times", 12, QFont.Bold))
+    p.text = burn_result_top
+    p.drawText(image.rect(), Qt.AlignRight, p.text)
+
+    '''Exit Painter'''
+
+    p.end()
+    #pixmap = QPixmap.fromImage(image)
+
+    '''Save'''
+    image.save(dest)
+
+    logger.info("Burning info\nprogress:100")
+
+

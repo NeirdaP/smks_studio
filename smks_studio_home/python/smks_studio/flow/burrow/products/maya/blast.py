@@ -76,7 +76,7 @@ class SendBlastToProdTracker(SendToProdTracker):
                     "Camera:%s" % frame_info.get('camera', camera),
                     "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
                 ]
-                burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
+                burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=18)
         logger.info("Burning metadata\nprogress:100")
 
         return os.path.join(burned_path, source_pattern), start, duration

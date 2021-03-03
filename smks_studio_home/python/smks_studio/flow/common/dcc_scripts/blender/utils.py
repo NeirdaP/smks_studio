@@ -678,6 +678,17 @@ def selected_objects():
     return [object for object in bpy.data.objects if object.select_get()]
 
 
+def clean_transforms(objects):
+
+    if not isinstance(objects, list):
+        objects = [objects]
+
+    for object in objects:
+        object.location = (0, 0, 0)
+        object.rotation_euler = (0, 0, 0)
+        object.scale = (1, 1, 1)
+
+
 def reset_transforms():
     """
     reset selected object translate, rotate and scale transforms
