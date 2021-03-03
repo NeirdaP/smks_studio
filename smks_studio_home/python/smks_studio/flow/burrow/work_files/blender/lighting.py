@@ -192,7 +192,7 @@ class BlenderLightingWork(BlenderWork):
             elif isinstance(product, CameraBaked):
                 cam_col = blender_utils.create_collection("CM", suffix=False)
                 blender_utils.set_active_collection(cam_col.name)
-                blender_abc.import_alembic(product.get_direct_read_path(), scale=0.1)
+                blender_abc.import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
 
             elif isinstance(product, CameraAttributesJsonProduct):
                 camera = blender_utils.get_camera("*%s*" % self._shot.name())
@@ -202,6 +202,12 @@ class BlenderLightingWork(BlenderWork):
                 product.read_and_apply(BlenderSceneDescription,
                                        sd_version=input.version.get(),
                                        asset_visitor=None)
+
+            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
+                lights_collection = blender_utils.create_collection("LT")
+                blender_utils.append_blender_objects(product.get_direct_read_path(),
+                                                     collection_pattern='LT',
+                                                     destination=lights_collection)
 
             """
             elif isinstance(product, AttributesJsonProduct):
