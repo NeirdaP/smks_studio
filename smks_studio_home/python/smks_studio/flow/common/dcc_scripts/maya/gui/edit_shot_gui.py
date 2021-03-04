@@ -59,16 +59,15 @@ def add_assets_to_shot(layout, shot, objects):
     casting = shot_infos['casting']
     for object in objects:
         asset_namespace = object.split(':')[0]
+        if asset_namespace in casting:
+            continue
         try:
             casted_item = layout.get_casting().get_mapped(asset_namespace)
             info = casted_item.get_casting_info()
         except Exception as e:
             print(e)
             continue
-        if any(info[4] == existing[4] for existing in casting):
-            continue
-        print(asset_namespace)
-        casting.append(info)
+        casting[asset_namespace] = info
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
@@ -79,16 +78,15 @@ def set_assets_to_shot(layout, shot, objects):
     casting = []
     for object in objects:
         asset_namespace = object.split(':')[0]
+        if asset_namespace in casting:
+            continue
         try:
             casted_item = layout.get_casting().get_mapped(asset_namespace)
             info = casted_item.get_casting_info()
         except Exception as e:
             print(e)
             continue
-        if any(info[4] == existing[4] for existing in casting):
-            continue
-        print(asset_namespace)
-        casting.append(info)
+        casting[asset_namespace] = info
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
@@ -730,7 +728,7 @@ class ShotLine(QtWidgets.QWidget):
     def _set_playback_range(self, shot):
         scene_first = self.layout_panel.layout_task.get_montage().get_scene_range()[0]
         self._maya.cmds.playbackOptions(min=scene_first+shot.first, max=scene_first+shot.last)
-        self._maya.cmds.currentTime(shot.first)
+        self._maya.cmds.currentTime(scene_first+shot.first)
 
     def _select_visible_assets(self, shot):
         scene_first = self.layout_panel.layout_task.get_montage().get_scene_range()[0]
@@ -743,9 +741,7 @@ class ShotLine(QtWidgets.QWidget):
         shot_infos = shot.shot_infos
         casting = shot_infos['casting']
         objects = []
-        for casted_item in casting:
-            asset_namespace = casted_item[4]
-            print(asset_namespace)
+        for asset_namespace in casting:
             objects += list_objects_in_namespace(asset_namespace)
         self._maya.cmds.select(objects)
 
@@ -1016,7 +1012,16 @@ class LayoutPanel(QtWidgets.QWidget):
         casting = set()
         for shot in selected_shots:
             casting.update(list(shot.casting.keys()))
-            
+
+        if selected_shots and self._maya:
+            shot = selected_shots[-1]
+            if shot.camera:
+                model_panel = self._maya.cmds.getPanel(wf=True)
+                if self._maya.cmds.getPanel(wf=True) in self._maya.cmds.getPanel(type='modelPanel'):
+                    self._maya.cmds.modelPanel(model_panel, e=True, camera=shot.camera)
+            scene_first = self.layout_task.get_montage().get_scene_range()[0]
+            self._maya.cmds.currentTime(int(scene_first+(shot.first+shot.last)/2))
+
         if clear_casting_selection:
             self.casting_tree.selectionModel().clearSelection()
         for i in range(self.casting_tree.topLevelItemCount()):
@@ -1066,7 +1071,6 @@ class LayoutPanel(QtWidgets.QWidget):
         self._on_shot_selection_changed(selected_shots, clear_casting_selection=False)
     
     def auto_arrange_shots(self):
-        
         shots = sorted([ (shot.shot_name, shot) for shot in self.shot_line.shots() ])
         last_last = None
         for _, shot in shots:

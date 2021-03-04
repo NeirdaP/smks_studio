@@ -6,12 +6,69 @@ import os
 import logging
 
 from kabaret import flow
+from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.muster.blender import SubmitBlenderRenderMirror, LightingContextMusterGroup, LightingMusterGroup
+from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
+    BlenderActorRenderLO, BlenderActorRenderMD
+
+
+from kabaret.flow.values import ChoiceValue
+class ActorRenderChoices(ChoiceValue):
+
+    def __init__(self, parent, name):
+        super(ActorRenderChoices, self).__init__(parent, name)
+        self._choices = {
+            BlenderActorRenderUHI.type_name(): BlenderActorRenderUHI,
+            BlenderActorRenderHI.type_name(): BlenderActorRenderHI,
+            BlenderActorRenderMD.type_name(): BlenderActorRenderMD,
+            BlenderActorRenderLO.type_name(): BlenderActorRenderLO
+        }
+
+class SwitchActorAction(flow.Action):
+    _work = flow.Parent(3)
+    actor_manager_group = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import replace_linked_collection
+        from ...project.casting.asset_actor_input import AssetActorInput
+
+        objects = bpy.context.selected_objects
+
+        asset_collections = set()
+        for obj in objects:
+            asset_collections.update(obj.users_collections)
+
+        for collection in asset_collections:
+            for input in self._work._task.inputs.mapped_items():
+                if isinstance(input, AssetActorInput):
+                    if input.namespace.get() == collection["reference_id"]:
+
+                        actor = self.actor_manager_group.actor.get()
+                        input.actor.set(actor)
+                        new_filepath = input.actor.get_actor().get_direct_read_path()
+                        replace_linked_collection(collection.all_objects, new_filepath)
+
+
+class ShowActorsManager(flow.Object):
+
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    with flow.group("Switch actor"):
+        selected_asset = flow.BoolParam(True)
+        actor = flow.Param([], ActorRenderChoices)
+
 
 
 class UpdateInputsAction(flow.Action):
@@ -29,7 +86,7 @@ class LightingContext(BlenderContext):
     _work = flow.Parent()
 
     update_inputs = flow.Child(UpdateInputsAction)
-    # switch_actors = flow.Child(SwitchActorAction)
+    switch_actors = flow.Child(ShowActorsManager)
     muster = flow.Child(LightingContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
@@ -132,7 +189,6 @@ class BlenderLightingWork(BlenderWork):
             if isinstance(product, MayaActorAnimBaked):
                 self.ingest_anim_baked(input, worker, is_update)
 
-            # ASSIGN ACTOR LAYOUT/GPU ANIM
             elif isinstance(product, MayaActorLayoutBaked):
                 self.ingest_layout_baked(input, worker, is_update)
 
@@ -201,7 +257,7 @@ class BlenderLightingWork(BlenderWork):
 
     def ingest_actor_render(self, input, worker, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
-            reference_external_scene
+            reference_external_scene, get_root_from_reference
 
         namespace = input.namespace.get()
         worker.message("%s : ingest actor render" % namespace)
@@ -214,7 +270,7 @@ class BlenderLightingWork(BlenderWork):
         actor_input = input.actor.get_actor()
         if type(actor_input) in self._task.enabled_casting_actor_types():
 
-            asset_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
+            asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
             actor_filepath = actor_input.get_direct_read_path()
 
             if not os.path.isfile(actor_filepath):
@@ -224,7 +280,7 @@ class BlenderLightingWork(BlenderWork):
             if self.is_actor_anim(namespace):
                 append_blender_objects(actor_filepath,
                                        collection_pattern='*:MODEL*',
-                                       destination=asset_col)
+                                       destination=asset_type_col)
 
             else:
                 reference_external_scene(actor_filepath,
@@ -232,7 +288,13 @@ class BlenderLightingWork(BlenderWork):
                                          id=namespace,
                                          instanciate=False,
                                          collection_pattern='*:MODEL*',
-                                         destination=asset_col)
+                                         destination=asset_type_col)
+
+            asset_col = get_root_from_reference(namespace, get_type="collection")
+            if asset_col:
+                asset_col["reference_id"] = namespace
+            else:
+                worker.warning("%s : import actor failed" % namespace)
 
     def ingest_anim_baked(self, input, worker, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -279,6 +341,7 @@ class BlenderLightingWork(BlenderWork):
             abc_filepath,
             is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
             type="constraint")
+
 
 class BlenderConfoAnimWork(BlenderLightingWork):
 
