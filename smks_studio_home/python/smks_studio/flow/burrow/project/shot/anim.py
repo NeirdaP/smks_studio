@@ -358,10 +358,10 @@ class MayaAnimWork(MayaWork):
             self.post_configure_scene(worker, True)
 
     def get_casting_info(self, base_casting=None):
-        return self._shot.get_casting_info()
+        return self._shot.get_casting_info(base_casting)
 
     def get_shots_info(self, base_casting=None):
-        return self._shot.get_shots_info()
+        return self._shot.get_shots_info(base_casting)
 
     def set_shots_info(self, info):
         return self._shot.set_shots_info(info)
@@ -519,7 +519,7 @@ class MayaAnimWork(MayaWork):
         # CLEAN IMPORTED CAMS:
         if cmds.listRelatives('ASSETS|CM', children=True):
             if not cmds.ls('TRASH_CAMS'):
-                maya_utils.createGroupHierarchy('TRASH|TRASH_CAMS')
+                maya_utils.make_transforms('TRASH|TRASH_CAMS')
 
             for asset in cmds.listRelatives('ASSETS|CM', children=True):
                 name = asset.split(':')[0]
