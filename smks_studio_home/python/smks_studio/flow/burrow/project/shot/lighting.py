@@ -2,6 +2,7 @@
 #  .. codeauthor:: Florentin LUCE <https://gitlab.com/florentinluce>
 # """
 
+import os
 
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
@@ -10,74 +11,53 @@ from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingW
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.burrow.project.asset.actors import (
-    SceneDescriptionActor, BlenderActorRenderHI, BlenderActorRenderUHI, BlenderActorRenderLO, BlenderActorRenderMD
-)
+from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
+    BlenderActorRenderLO, BlenderActorRenderMD
 
-"""
-class BlenderLightingProduct(BlenderProduct):
-    FAMILY = 'LightingProduct'
-
-    def build(self, job, worker):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
-        super(BlenderProduct, self).build(job, worker)
-        self.file.pull_empty()
-        main_source = self.main_source.get()
-
-        job.set_progress(0, 100, "Initialize")
-        utils.remove_all()
-
-        if main_source:
-            utils.append_blender_objects(main_source.get_direct_read_path(),
-                                         collection_pattern="*%s*:MODEL*" % self._asset.name(),
-                                         messager=worker.message)
-        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
-
-        vs_system = self.root().project().versioning_system()
-        version = vs_system.get_next_version(self.file)
-        for object in bpy.data.objects:
-            if ("%s:ROOT" % self._asset.name()) in object.name:
-                object["Lookdev_Version"] = version
-                utils.set_maya_name_attribute([object])
-
-        job.set_progress(80, 100, "Publishing Product")
-        try:
-            message = job.publish_message.get()
-        except AttributeError:
-            message = ""
-        if not message:
-            message = "Initialize Product"
-
-        if job.do_publish.get():
-            self.file.do_publish(message, job.do_validate.get())
-"""
 
 class BaseLightingTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [SceneDescriptionActor, BlenderActorRenderHI, BlenderActorRenderUHI,
+        return [BlenderActorRenderHI, BlenderActorRenderUHI,
                 BlenderActorRenderLO, BlenderActorRenderMD]
 
     def available_work_types(self):
-        return [BlenderLightingWork]
+        return [BlenderLightingWork, BlenderConfoAnimWork]
 
     def get_default_work_type(self, for_basename=''):
         return BlenderConfoAnimWork
 
     def available_product_types(self):
-        return [BlenderConfoAnimWork, RenderProduct]
+        return [BlenderProduct, RenderProduct]
 
     def get_default_product_type(self):
-        return RenderProduct
+        return BlenderProduct
 
     def allow_bab(self):
         return False
 
     def on_validate(self, product):
         super(BaseLightingTask, self).on_validate(product)
+
+        if isinstance(product, BlenderLightingWork):
+            new_product = self.get_product_of_type(BlenderProduct, create=True)
+            new_product.main_source.set(product)
+            new_product.generate(force=True, do_publish=True, do_validate=True)
+
+        if isinstance(product, BlenderProduct):
+            # GENERATE LIGHTING
+            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
+            lighting_task.inputs.add_input_from_product(product)
+
+            # create lighting inputs
+            for input in self.inputs.mapped_items():
+                if input.name() in lighting_task.inputs.mapped_items():
+                    lighting_task.inputs.add(input)
+
+            work = lighting_task.get_default_work(create=True)
+            if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
+                work.initialize(do_publish=True, do_validate=False)
 
 
 class LightingTask(BaseLightingTask):
@@ -91,4 +71,4 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def available_product_types(self):
-        return [BlenderLightingWork, RenderProduct]
+        return [BlenderProduct, RenderProduct]

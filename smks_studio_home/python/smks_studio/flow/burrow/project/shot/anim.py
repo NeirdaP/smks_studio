@@ -490,13 +490,16 @@ class MayaAnimWork(MayaWork):
                     continue
 
     def load_shot_camera(self, shot, sequence_in, camera_parent, messager):
+        import time
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from maya import cmds
 
+        messager("Load Camera of Shot %s" % shot.name())
+
         shot_in = sequence_in + shot.montage.first.get()
         shot_out = sequence_in + shot.montage.last.get()
-        shot_name_l = shot.name().lower()
+
         shot_camera_task = shot.get_task_of_type(CameraTask, create=True)
         camera_product = None
 
@@ -509,7 +512,14 @@ class MayaAnimWork(MayaWork):
         if not camera_product:
             camera_product = shot_camera_task.reset_camera(create=True, wait=True)
 
-        camera_path = camera_product.get_direct_read_path()
+        i = 0
+        camera_path = ''
+        while i < 5 and not camera_path:  # tweak because camera path is not yet ready
+            camera_path = camera_product.get_direct_read_path()
+            i += 1
+            time.sleep(0.2)
+        messager("Camera path: %s" % camera_path)
+
         path_done = []
         # IMPORT SHOT FOR SHOT IN SEQUENCE
         if camera_path not in path_done:
@@ -933,8 +943,6 @@ class AnimTask(BaseAnimTask):
         :param  product: object on which you process validation (work or product)
         """
 
-        from smks_studio.flow.burrow.project.shot.lighting import LightingTask
-
         super(AnimTask, self).on_validate(product)
 
         if isinstance(product, MayaAnimWork):
@@ -944,72 +952,78 @@ class AnimTask(BaseAnimTask):
 
         if isinstance(product, MayaAnimProduct):
 
-            # GENERATE SCENE DESCRIPTION
-            product_json = self.get_product_of_type(MayaSceneDescription, create=True)
-            product_json.main_source.set(product)
-            product_json.generate(force=True, do_publish=True, do_validate=True)
+            # Generate scene description and layout abc
+            for product_type in (MayaSceneDescription, MayaActorLayoutBaked):
+                product_json = self.get_product_of_type(product_type, create=True)
+                product_json.main_source.set(product)
+                product_json.generate(force=True, do_publish=True, do_validate=True)
 
-            # GENERATE LAYOUT ABC
-            product_layout = self.get_product_of_type(MayaActorLayoutBaked, create=True)
-            product_layout.main_source.set(product)
-            product_layout.generate(force=True, do_publish=True, do_validate=True)
+            self.generate_camera_alembic(product)
+            self.generate_actor_anim_baked(product)
 
-            # GENERATE CAMERA ABC
-            camera_task = self.get_shot().get_task_of_type(CameraTask)
-            file_name = "%s-CameraAnim" % self._shot.name()
-            cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
-            if not cam_work:
-                cam_work = camera_task.add_work_file(file_name, MayaAnimCamWork)
+            self.create_confo_anim()
+
+    def generate_camera_alembic(self, product):
+
+        camera_task = self.get_shot().get_task_of_type(CameraTask)
+        file_name = "%s-CameraAnim" % self._shot.name()
+        cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
+        if not cam_work:
+            cam_work = camera_task.add_work_file(file_name, MayaAnimCamWork)
+        else:
+            cam_work = cam_work[0]
+
+        anim_input = camera_task.inputs.add_input_from_product(product)
+        cam_work.main_source.set(anim_input)
+        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
+
+    def generate_actor_anim_baked(self, product):
+
+        anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
+                      and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
+
+        for input in anim_actor:
+            asset_abc_name = "%s_%s" % (self._shot.name(), input.name())
+
+            if asset_abc_name in [opt.name() for opt in self.outputs.mapped_items()]:
+                product_abc = self.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaActorAnimBaked.FAMILY))
             else:
-                cam_work = cam_work[0]
+                product_abc = self.outputs.add(asset_abc_name, object_type=MayaActorAnimBaked)
+            product_abc.main_source.set(product)
+            product_abc.namespace.set(input.namespace.get())
 
-            anim_input = camera_task.inputs.add_input_from_product(product)
-            cam_work.main_source.set(anim_input)
-            cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
+        job = self.asset_to_bake.jobs.create_job()
+        self.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
+        job.submit()
+        job.wait()
 
-            # GENERATE ANIM ASSET ABC
-            anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
-                          and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
+    def create_confo_anim(self):
+        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
 
-            for input in anim_actor:
-                asset_abc_name = "%s_%s" % (self._shot.name(), input.name())
+        lighting_task = self.get_shot().get_task_of_type(BaseLightingTask, create=True)
+        lighting_task.inputs.update_from_casting()
 
-                if asset_abc_name in [opt.name() for opt in self.outputs.mapped_items()]:
-                    product_abc = self.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaActorAnimBaked.FAMILY))
-                else:
-                    product_abc = self.outputs.add(asset_abc_name, object_type=MayaActorAnimBaked)
-                product_abc.main_source.set(product)
-                product_abc.namespace.set(input.namespace.get())
+        for product in self.products.mapped_items():
 
-            job = self.asset_to_bake.jobs.create_job()
-            self.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
-            job.submit()
-            job.wait()
+            # do not evaluate maya scene and blast product
+            if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct):
+                continue
 
-            # GENERATE LIGHTING
-            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
+            # add lighting inputs
+            if not product.name() in lighting_task.inputs.mapped_items():
+                input = lighting_task.inputs.add_input_from_product(product)
+            else:
+                input = lighting_task.inputs.get_mapped(product.name())
 
-            for product in self.products.mapped_items():
+            # write inputs attribute from product
+            if isinstance(product, MayaActorAnimBaked):
+                input.namespace.set(product.namespace.get())
+            elif isinstance(product, MayaActorLayoutBaked):
+                input.namespace.set(product.assets_linked.get())
 
-                # do not evaluate maya scene and blast product
-                if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct):
-                    continue
-
-                # add lighting inputs
-                if not product.name() in lighting_task.inputs.mapped_items():
-                    input = lighting_task.inputs.add_input_from_product(product)
-                else:
-                    input = lighting_task.inputs.get_mapped(product.name())
-
-                # write inputs attribute from product
-                if isinstance(product, MayaActorAnimBaked):
-                    input.namespace.set(product.namespace.get())
-                elif isinstance(product, MayaActorLayoutBaked):
-                    input.namespace.set(product.assets_linked.get())
-
-            work = lighting_task.get_default_work(create=True)
-            if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
-                work.initialize(do_publish=True, do_validate=False)
+        work = lighting_task.get_default_work(create=True)
+        if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
+            work.initialize(do_publish=True, do_validate=False)
 
 
 class CameraMayaProduct(MayaProduct):
@@ -1106,9 +1120,10 @@ class CameraTask(BaseAnimTask):
         if cam:
             input = self.inputs.add_input_from_product(cam.get_product_of_type(MayaAnimActor, create=True))
             self.works.clear()
-            work = self.works.add_work_from(input, MayaCamWork)
             self.products.clear()
+            work = self.works.add_work_from(input, MayaCamWork)
             output = self.products.add_product_from(work, CameraMayaProduct)
+            output.main_source.set(work)
 
             if create:
                 job = work.initialize(force=True, do_publish=True, do_validate=True)
@@ -1120,6 +1135,7 @@ class CameraTask(BaseAnimTask):
                         output_job.wait()
                     else:
                         output.generate(force=True, do_publish=True, do_validate=True).wait()
+                    time.sleep(3.5)
             return output
         return None
 
@@ -1144,7 +1160,7 @@ class CameraTask(BaseAnimTask):
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
         if isinstance(product, CameraAnimMayaProduct):
-            from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+            from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
 
             # generate cameraBaked and Json products
             for product_type in (CameraBaked, CameraAttributesJsonProduct):
@@ -1152,7 +1168,7 @@ class CameraTask(BaseAnimTask):
                 new_product = self.get_product_of_type(product_type, create=True)
                 new_product.main_source.set(product)
 
-                lighting_task = self.get_shot().get_task_of_type(LightingTask)
+                lighting_task = self.get_shot().get_task_of_type(BaseLightingTask)
                 if not new_product.name() in lighting_task.inputs.mapped_items():
                     lighting_task.inputs.add_input_from_product(new_product)
 
@@ -1297,6 +1313,7 @@ class SplitJob(MayaLocalJob):
                 )
                 worker.message("Publish %s" % work.file.path())
                 work.file.do_publish('Split %s' % layout_scene, True)
+            confo_task.inputs.update_from_casting()
 
             if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
