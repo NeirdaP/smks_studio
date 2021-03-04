@@ -147,7 +147,7 @@ class Shot(TasksGroupTask):
         "Confo_Layout": LayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
-        "Confo_Anim": BaseLightingTask,
+        "Confo_anim": BaseLightingTask,
         "Lighting": LightingTask,
 
     }

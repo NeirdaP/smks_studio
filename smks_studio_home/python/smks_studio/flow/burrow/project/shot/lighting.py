@@ -50,6 +50,11 @@ class BaseLightingTask(ShotProductTask):
             lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
             lighting_task.inputs.add_input_from_product(product)
 
+            # create lighting inputs
+            for input in self.inputs.mapped_items():
+                if input.name() in lighting_task.inputs.mapped_items():
+                    lighting_task.inputs.add(input)
+
             work = lighting_task.get_default_work(create=True)
             if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
                 work.initialize(do_publish=True, do_validate=False)
