@@ -812,6 +812,7 @@ def reset_normals(objects):
             normals.append(v.normal)
         object.data.normals_split_custom_set_from_vertices(normals)
 
+
 def get_camera(names):
     import fnmatch
 
@@ -823,9 +824,35 @@ def get_camera(names):
             if obj.type == "CAMERA" and fnmatch.fnmatch(obj.name, name):
                 return obj
 
+
 def set_active_camera(camera):
     bpy.context.scene.camera = camera
+
 
 def set_range(start, end):
     bpy.context.scene.frame_start = start
     bpy.context.scene.frame_end = end
+
+
+def replace_linked_collection(objects, new_filepath):
+
+    for obj in objects:
+        if obj.is_instancer:
+            name = obj.instance_collection.name
+        else:
+            continue
+
+        with bpy.data.libraries.load(filepath=new_filepath, link=True) as (data_src, data_dst):
+            data_dst.collections = [col for col in data_src.collections if col in name]
+
+        if data_dst.collections:
+            tmp_col = data_dst.collections[0]
+
+        bpy.context.scene.collection.children.link(tmp_col)
+
+        if obj.is_instancer:
+            obj.instance_collection = tmp_col
+        else:
+            obj.data = tmp_col.objects[0].data
+
+        bpy.context.scene.collection.children.unlink(tmp_col)
