@@ -120,74 +120,21 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.burrow.products.maya.attributes_json import ShotAttributesJsonProduct, \
             CameraAttributesJsonProduct
 
-        namespace = input.namespace.get()
-
-        if not is_update and self._shot.shot.get():
-            return
+        print("\n")
 
         # IMPORT ACTOR RENDER
         if isinstance(input, AssetActorInput):
-            worker.message("ingest of %s" % namespace)
-
-            actor_input = input.actor.get_actor()
-            asset_col = blender_utils.create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
-
-            #if is_update or blender_utils.get_root_from_reference(namespace, get_type="object"):
-            #    return
-
-            if self.is_actor_anim(namespace):
-                blender_utils.append_blender_objects(actor_input.get_direct_read_path(),
-                                                     collection_pattern='*:MODEL*',
-                                                     destination=asset_col)
-
-            else:
-                blender_utils.reference_external_scene(actor_input.get_direct_read_path(),
-                                                       library_override=False,
-                                                       id=namespace,
-                                                       instanciate=False,
-                                                       collection_pattern='*:MODEL*',
-                                                       destination=asset_col)
+            self.ingest_actor_render(input, worker, is_update)
 
         if isinstance(input, ProductRefInput):
             product = input.product.get()
 
-            # ASSIGN ACTOR ANIM ABC
             if isinstance(product, MayaActorAnimBaked):
-
-                asset_collection = blender_utils.get_root_from_reference(namespace, get_type="collection")
-                abc_filepath = product.get_direct_read_path()
-
-                if asset_collection:
-                    worker.message("apply ActorAnimBaked on %s" % namespace)
-                else:
-                    worker.warning("cannot find collection for %s" % namespace)
-                    return
-
-                blender_abc.assign_alembic_to_objects(
-                    asset_collection.all_objects,
-                    abc_filepath,
-                    is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
-                    type="modifier",
-                    read_data={"VERT", "POLY"})
+                self.ingest_anim_baked(input, worker, is_update)
 
             # ASSIGN ACTOR LAYOUT/GPU ANIM
             elif isinstance(product, MayaActorLayoutBaked):
-                abc_filepath = product.get_direct_read_path()
-
-                asset_roots = []
-                for sub_namespace in list(namespace.split(", ")):
-                    root = blender_utils.get_root_from_reference(sub_namespace, get_type="object")
-                    if root:
-                        worker.message("apply actorLayoutBaked on %s" % namespace)
-                        asset_roots.append(root)
-                    else:
-                        worker.warning("cannot find root for %s" % namespace)
-
-                blender_abc.assign_alembic_to_objects(
-                    asset_roots,
-                    abc_filepath,
-                    is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
-                    type = "constraint")
+                self.ingest_layout_baked(input, worker, is_update)
 
             elif isinstance(product, CameraBaked):
                 cam_col = blender_utils.create_collection("CM", suffix=False)
@@ -195,7 +142,7 @@ class BlenderLightingWork(BlenderWork):
                 blender_abc.import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
 
             elif isinstance(product, CameraAttributesJsonProduct):
-                camera = blender_utils.get_camera("*%s*" % self._shot.name())
+                camera = blender_utils.get_camera(self._shot.get_cameras())
                 product.read_and_apply(camera)
 
             elif isinstance(product, SceneDescriptionJson):
@@ -208,7 +155,6 @@ class BlenderLightingWork(BlenderWork):
                 blender_utils.append_blender_objects(product.get_direct_read_path(),
                                                      collection_pattern='LT',
                                                      destination=lights_collection)
-
             """
             elif isinstance(product, AttributesJsonProduct):
                 # apply json attributes on object
@@ -217,24 +163,31 @@ class BlenderLightingWork(BlenderWork):
 
     def configure_scene(self, worker, source_path):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
-
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
 
-        project = self.root().project()
-        json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
-        apply_render_settings(json_file.path())
-
-        first, last = self._shot.montage.get_scene_range()
-        blender_utils.set_range(first, last)
-
-    def post_configure_scene(self, worker, is_update):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        camera = blender_utils.get_camera(self._shot.get_cameras())
+        blender_utils.set_active_camera(camera)
 
         blender_utils.create_collection("Hologram", suffix=False)
 
         holdout_col = blender_utils.create_collection("Holdout", suffix=False)
         blender_utils.find_layer_collection(holdout_col.name).holdout = True
+
+    def apply_blender_settings(self, scene=None):
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
+        super(BlenderLightingWork, self).apply_blender_settings()
+
+        if not scene:
+            import bpy
+            scene = bpy.context.scene
+
+        first, last = self._shot.montage.get_scene_range()
+        scene.frame_start = first
+        scene.frame_end = last
+
+        project = self.root().project()
+        json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
+        apply_render_settings(json_file.path())
 
     def is_actor_anim(self, namespace):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
@@ -246,17 +199,117 @@ class BlenderLightingWork(BlenderWork):
 
         return False
 
+    def ingest_actor_render(self, input, worker, is_update=None):
+        from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
+            reference_external_scene
+
+        namespace = input.namespace.get()
+        worker.message("%s : ingest actor render" % namespace)
+
+        if isinstance(self, BlenderConfoAnimWork):
+            input.actor.set("Actor Render LO")
+        else:
+            input.actor.set("Actor Render HI")
+
+        actor_input = input.actor.get_actor()
+        if type(actor_input) in self._task.enabled_casting_actor_types():
+
+            asset_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
+            actor_filepath = actor_input.get_direct_read_path()
+
+            if not os.path.isfile(actor_filepath):
+                worker.warning("%s : cannot import from %s" % (namespace, actor_filepath or "unknown path"))
+                return
+
+            if self.is_actor_anim(namespace):
+                append_blender_objects(actor_filepath,
+                                       collection_pattern='*:MODEL*',
+                                       destination=asset_col)
+
+            else:
+                reference_external_scene(actor_filepath,
+                                         library_override=False,
+                                         id=namespace,
+                                         instanciate=False,
+                                         collection_pattern='*:MODEL*',
+                                         destination=asset_col)
+
+    def ingest_anim_baked(self, input, worker, is_update=None):
+        from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects
+
+        namespace = input.namespace.get()
+        product = input.product.get()
+
+        asset_collection = get_root_from_reference(namespace, get_type="collection")
+        abc_filepath = product.get_direct_read_path()
+
+        if not asset_collection:
+            worker.warning("%s : cannot find collection" % namespace)
+            return
+
+        worker.message("%s : apply ActorAnimBaked" % namespace)
+        assign_alembic_to_objects(
+            asset_collection.all_objects,
+            abc_filepath,
+            is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
+            type="modifier",
+            read_data={"VERT", "POLY"})
+
+    def ingest_layout_baked(self, input, worker, is_update=None):
+        from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects
+
+        namespace = input.namespace.get()
+        product = input.product.get()
+
+        abc_filepath = product.get_direct_read_path()
+
+        asset_roots = []
+        for sub_namespace in list(namespace.split(", ")):
+            root = get_root_from_reference(sub_namespace, get_type="object")
+            if root:
+                worker.message("%s : apply actorLayoutBaked" % sub_namespace)
+                asset_roots.append(root)
+            else:
+                worker.warning("%s : cannot find root" % sub_namespace)
+
+        assign_alembic_to_objects(
+            asset_roots,
+            abc_filepath,
+            is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
+            type="constraint")
 
 class BlenderConfoAnimWork(BlenderLightingWork):
 
-    def post_configure_scene(self, worker, is_update):
+    def apply_blender_settings(self, scene=None):
+        super(BlenderConfoAnimWork, self).apply_blender_settings()
+
+        if not scene:
+            import bpy
+            scene = bpy.context.scene
+
+        scene.render.engine = 'BLENDER_EEVEE'
+
+        scene.eevee.taa_render_samples = 8
+        scene.eevee.taa_samples = 8
+
+        scene.eevee.use_gtao = True
+        scene.eevee.gtao_distance = 0.1
+        scene.eevee.gtao_factor = 3
+        scene.eevee.gtao_quality = 0.5
+        scene.eevee.use_gtao_bent_normals = False
+
+        scene.render.use_simplify = True
+        scene.render.simplify_subdivision = 2
+        scene.render.simplify_subdivision_render = 2
+
+    def configure_scene(self, worker, source_path):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        import bpy
 
-        bpy.context.scene.render.engine = 'BLENDER_EEVEE'
-        bpy.context.scene.eevee.use_gtao = True
-        bpy.context.scene.eevee.gtao_distance = 0.1
+        camera = blender_utils.get_camera(self._shot.get_cameras())
 
-        camera = blender_utils.get_camera("*")
-        camera.data.dof.use_dof = True
-        camera.data.dof.aperture_fstop = 0.8
+        if camera:
+            blender_utils.set_active_camera(camera)
+            camera.data.dof.use_dof = True
+            camera.data.dof.aperture_fstop = 0.8
