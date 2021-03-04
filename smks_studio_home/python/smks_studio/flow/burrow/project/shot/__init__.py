@@ -1432,6 +1432,10 @@ class Shots(Tasks):
         logger.info("Search sequences\nprogress:0")
 
         for source_folder in source_folders:
+            source_folder = source_folder.replace('\n', '').strip()
+            if not os.path.isdir(source_folder):
+                logger.warning("%s is not a valid folder" % source_folder)
+                continue
             folder = os.path.basename(source_folder)
             if folder.startswith('Act') and 'Seq' in folder:
                 seq_folders[source_folder] = dict()
