@@ -76,8 +76,8 @@ class ShotInputs(Inputs):
 
     def __init__(self, parent, name):
         super(ShotInputs, self).__init__(parent, name)
-        if len(self) < len(self._shot.casting):
-            self.update_from_casting()
+        # if len(self) < len(self._shot.casting):
+        #     self.update_from_casting()
 
     def make_name(self, asset, id):
         return "%s_id%s" % (asset.name(), id)
@@ -109,7 +109,7 @@ class ShotInputs(Inputs):
                 else:
                     item = self._shot.casting.get_mapped(name)
                     try:
-                        existing.remove(self.add_input_from_asset(item.casted.get(), item.cast_id.get()).name())
+                        existing.remove(self._add_input_from_asset(item.casted.get(), item.cast_id.get()).name())
                     except (ValueError, KeyError):
                         pass
         for name in existing:
@@ -157,6 +157,9 @@ class ShotInputs(Inputs):
                 if isinstance(input, AssetActorInput) and input.asset.get() == asset\
                         and (not cast_id or cast_id == self.get_mapped(existing_name).cast_id.get()):
                     return input
+        return self._add_input_from_asset(asset, cast_id)
+
+    def _add_input_from_asset(self, asset, cast_id=None):
         input_name = asset.name()
         if cast_id:
             input_name = "%s_id%s" % (input_name, cast_id)
