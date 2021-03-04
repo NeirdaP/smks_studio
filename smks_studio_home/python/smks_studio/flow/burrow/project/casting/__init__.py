@@ -568,20 +568,19 @@ class Casting(SmksMap):
         per casted asset.
         '''
 
-        if not base_casting:
-            base_casting = dict()
-
         ret = dict()
         for name in self.mapped_names():
-            if name in base_casting:
-                ret[name] = base_casting[name]
+            if base_casting is not None:
+                if name in base_casting:
+                    ret[name] = base_casting[name]
                 continue
             item = self.get_mapped(name)
             if not item.casted.get():
                 print("%s asset is broken" % item.name())
                 continue
+            if not item.enabled.get():
+                continue
             info = item.get_casting_info()
-            base_casting[name] = info
             ret[name] = info
         return ret
 
