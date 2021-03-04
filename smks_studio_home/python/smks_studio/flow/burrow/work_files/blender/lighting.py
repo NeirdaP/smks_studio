@@ -201,7 +201,7 @@ class BlenderLightingWork(BlenderWork):
 
     def ingest_actor_render(self, input, worker, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
-            reference_external_scene
+            reference_external_scene, get_root_from_reference
 
         namespace = input.namespace.get()
         worker.message("%s : ingest actor render" % namespace)
@@ -214,7 +214,7 @@ class BlenderLightingWork(BlenderWork):
         actor_input = input.actor.get_actor()
         if type(actor_input) in self._task.enabled_casting_actor_types():
 
-            asset_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
+            asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
             actor_filepath = actor_input.get_direct_read_path()
 
             if not os.path.isfile(actor_filepath):
@@ -224,7 +224,7 @@ class BlenderLightingWork(BlenderWork):
             if self.is_actor_anim(namespace):
                 append_blender_objects(actor_filepath,
                                        collection_pattern='*:MODEL*',
-                                       destination=asset_col)
+                                       destination=asset_type_col)
 
             else:
                 reference_external_scene(actor_filepath,
@@ -232,7 +232,13 @@ class BlenderLightingWork(BlenderWork):
                                          id=namespace,
                                          instanciate=False,
                                          collection_pattern='*:MODEL*',
-                                         destination=asset_col)
+                                         destination=asset_type_col)
+
+            asset_col = get_root_from_reference(namespace, get_type="collection")
+            if asset_col:
+                asset_col["reference_id"] = namespace
+            else:
+                worker.warning("%s : cannot find collection" % namespace)
 
     def ingest_anim_baked(self, input, worker, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -279,6 +285,7 @@ class BlenderLightingWork(BlenderWork):
             abc_filepath,
             is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
             type="constraint")
+
 
 class BlenderConfoAnimWork(BlenderLightingWork):
 
