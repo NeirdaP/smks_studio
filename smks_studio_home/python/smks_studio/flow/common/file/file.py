@@ -1463,7 +1463,7 @@ class File(Versionable, FileMixin):
         original_date = file_modification_date(original_path)
         if local_date - original_date > 10:
             progress_visitor(5, "The local version is more recent than the remote one")
-        if local_date - original_date < -1:
+        elif local_date - original_date < -1:
             shutil.copy2(original_path, local_path)
             progress_visitor(5, "\t Pulled")
 
@@ -1837,3 +1837,6 @@ class Folder(Versionable, FolderMixin):
             self.ensure_folder_usable(versioned_path)
 
         return versioned_path
+
+    def trash_local(self):
+        return

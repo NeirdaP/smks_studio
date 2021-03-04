@@ -490,13 +490,16 @@ class MayaAnimWork(MayaWork):
                     continue
 
     def load_shot_camera(self, shot, sequence_in, camera_parent, messager):
+        import time
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from maya import cmds
 
+        messager("Load Camera of Shot %s" % shot.name())
+
         shot_in = sequence_in + shot.montage.first.get()
         shot_out = sequence_in + shot.montage.last.get()
-        shot_name_l = shot.name().lower()
+
         shot_camera_task = shot.get_task_of_type(CameraTask, create=True)
         camera_product = None
 
@@ -509,7 +512,14 @@ class MayaAnimWork(MayaWork):
         if not camera_product:
             camera_product = shot_camera_task.reset_camera(create=True, wait=True)
 
-        camera_path = camera_product.get_direct_read_path()
+        i = 0
+        camera_path = ''
+        while i < 5 and not camera_path:  # tweak because camera path is not yet ready
+            camera_path = camera_product.get_direct_read_path()
+            i += 1
+            time.sleep(0.2)
+        messager("Camera path: %s" % camera_path)
+
         path_done = []
         # IMPORT SHOT FOR SHOT IN SEQUENCE
         if camera_path not in path_done:
@@ -1110,9 +1120,10 @@ class CameraTask(BaseAnimTask):
         if cam:
             input = self.inputs.add_input_from_product(cam.get_product_of_type(MayaAnimActor, create=True))
             self.works.clear()
-            work = self.works.add_work_from(input, MayaCamWork)
             self.products.clear()
+            work = self.works.add_work_from(input, MayaCamWork)
             output = self.products.add_product_from(work, CameraMayaProduct)
+            output.main_source.set(work)
 
             if create:
                 job = work.initialize(force=True, do_publish=True, do_validate=True)
@@ -1124,6 +1135,7 @@ class CameraTask(BaseAnimTask):
                         output_job.wait()
                     else:
                         output.generate(force=True, do_publish=True, do_validate=True).wait()
+                    time.sleep(3.5)
             return output
         return None
 
@@ -1301,6 +1313,7 @@ class SplitJob(MayaLocalJob):
                 )
                 worker.message("Publish %s" % work.file.path())
                 work.file.do_publish('Split %s' % layout_scene, True)
+            confo_task.inputs.update_from_casting()
 
             if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
