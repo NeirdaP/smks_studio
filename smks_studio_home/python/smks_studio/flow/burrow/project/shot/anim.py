@@ -933,7 +933,7 @@ class AnimTask(BaseAnimTask):
         :param  product: object on which you process validation (work or product)
         """
 
-        from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
 
         super(AnimTask, self).on_validate(product)
 
@@ -987,7 +987,7 @@ class AnimTask(BaseAnimTask):
             job.wait()
 
             # GENERATE LIGHTING
-            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
+            lighting_task = self.get_shot().get_task_of_type(BaseLightingTask, create=True)
 
             for product in self.products.mapped_items():
 

@@ -812,12 +812,19 @@ def reset_normals(objects):
             normals.append(v.normal)
         object.data.normals_split_custom_set_from_vertices(normals)
 
-def get_camera(name):
+def get_camera(names):
     import fnmatch
 
-    for obj in bpy.data.objects:
-        if obj.type == "CAMERA" and fnmatch.fnmatch(obj.name, name):
-            return obj
+    if not isinstance(names, list):
+        names = [names]
+
+    for name in names:
+        for obj in bpy.data.objects:
+            if obj.type == "CAMERA" and fnmatch.fnmatch(obj.name, name):
+                return obj
+
+def set_active_camera(camera):
+    bpy.context.scene.camera = camera
 
 def set_range(start, end):
     bpy.context.scene.frame_start = start
