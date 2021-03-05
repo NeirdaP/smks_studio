@@ -38,13 +38,16 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         utils.clean_transforms(cmds.ls(sl=True))
 
     if int(scale) != 1 and objects_list:
-
         all = cmds.ls("|*|")
+
         locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
 
         for ob in all:
             if ob not in objects_list:
                 cmds.parent(ob, locator)
+
+        #to_group = [ob for ob in all if ob not in objects_list]
+        #locator = cmds.group(to_group, n="ROOT")
 
         cmds.setAttr("%s.scaleX" % locator, scale)
         cmds.setAttr("%s.scaleY" % locator, scale)
@@ -83,6 +86,8 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
         if len(cmds.ls(parent)) > 1:
             messager("too much %s, it won't be exported" % parent)
             continue
+
+        parent = cmds.listRelatives(parent, children=True, type="transform", pa=True)[0] or parent
 
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
         locators.append(locator)

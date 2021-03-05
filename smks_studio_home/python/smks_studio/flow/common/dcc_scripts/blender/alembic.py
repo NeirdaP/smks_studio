@@ -60,24 +60,27 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifi
         return False
 
     for obj in obj_list:
-        if obj.type not in ("MESH", "CURVE"):
-            continue
 
         try:
             obj_path = next(abc_obj_path for abc_obj_path in cache_file.object_paths if is_match(obj, abc_obj_path))
         except:
             continue
 
-        if type == "modifier":
+        if type == "modifier" and obj.type in ("CURVE", "MESH"):
             modifier = obj.modifiers.new(name="MeshSequenceCache", type='MESH_SEQUENCE_CACHE')
-        elif type == "constraint":
-            modifier = obj.constraints.new(name="TransformCache", type='TRANSFORM_CACHE')
+        elif type == "constraint" and obj.type in ("CURVE", "MESH", "EMPTY"):
+            modifier = obj.constraints.new("TRANSFORM_CACHE")
+        else:
+            continue
 
         modifier.cache_file = cache_file
         modifier.object_path = obj_path.path
 
         for kw, value in kwargs.items():
-            setattr(modifier, kw, value)
+            try:
+                setattr(modifier, kw, value)
+            except:
+                setattr(cache_file, kw, value)
 
         # move modifier to top
         if type == "modifier":
