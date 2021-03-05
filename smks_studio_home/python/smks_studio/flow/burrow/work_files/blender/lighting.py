@@ -138,6 +138,33 @@ class BlenderLightingWork(BlenderWork):
     def get_default_actor_resolution(self):
         return "Actor Render HI"
 
+    def build(self, job, worker):
+        import bpy
+
+        if isinstance(self, BlenderLightingWork):
+            self.file.add_to_versioning()
+
+            work_path = self.file.working_path()
+            main_source = self.main_source.get()
+            source_path = ''
+            if main_source:
+                source_path = main_source.file_path()
+
+            job.set_progress(0, 100, "Initialize")
+            bpy.ops.wm.open_mainfile(filepath=source_path)
+            self.configure_scene(worker, source_path)
+
+            job.set_progress(75, 100, "Saving")
+            bpy.ops.file.make_paths_absolute()
+            bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
+
+            if job.do_publish.get():
+                job.set_progress(80, 100, "Publishing")
+                self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+
+        else:
+            super(BlenderLightingWork, self).build()
+
     def update(self, **kwargs):
         try:
             import bpy
