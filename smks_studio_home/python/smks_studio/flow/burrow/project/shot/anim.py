@@ -999,32 +999,36 @@ class AnimTask(BaseAnimTask):
         job.wait()
 
     def create_confo_anim(self):
-        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
+        from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask, LightingTask
 
-        lighting_task = self.get_shot().get_task_of_type(BaseLightingTask, create=True)
-        lighting_task.inputs.update_from_casting()
+        lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
+        confo_task = self.get_shot().get_task_of_type(BaseLightingTask, create=True)
+        confo_task.inputs.update_from_casting()
 
-        for product in self.products.mapped_items():
+        lighting_tasks = (confo_task, lighting_task)
 
-            # do not evaluate maya scene and blast product
-            if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
-                    or type(product) not in self.available_product_types():
-                continue
+        for task in lighting_tasks:
+            for product in self.products.mapped_items():
 
-            # add lighting inputs
-            if not product.name() in lighting_task.inputs.mapped_items():
-                input = lighting_task.inputs.add_input_from_product(product)
-            else:
-                input = lighting_task.inputs.get_mapped(product.name())
+                # do not evaluate maya scene and blast product
+                if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
+                        or type(product) not in self.available_product_types():
+                    continue
 
-            # write inputs attribute from product
-            if isinstance(product, MayaActorAnimBaked):
-                input.namespace.set(product.namespace.get())
-            elif isinstance(product, MayaActorLayoutBaked):
-                input.namespace.set(product.assets_linked.get())
+                # add lighting inputs
+                if not product.name() in task.inputs.mapped_items():
+                    input = task.inputs.add_input_from_product(product)
+                else:
+                    input = task.inputs.get_mapped(product.name())
 
-        work = lighting_task.get_default_work(create=True)
-        if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
+                # write inputs attribute from product
+                if isinstance(product, MayaActorAnimBaked):
+                    input.namespace.set(product.namespace.get())
+                elif isinstance(product, MayaActorLayoutBaked):
+                    input.namespace.set(product.assets_linked.get())
+
+        work = confo_task.get_default_work(create=True)
+        if not os.path.isfile(work.file_path()) or confo_task.status.get() in ("TODO", "WTS"):
             work.initialize(do_publish=True, do_validate=False)
 
 
@@ -1162,7 +1166,7 @@ class CameraTask(BaseAnimTask):
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
         if isinstance(product, CameraAnimMayaProduct):
-            from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask
+            from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask, LightingTask
 
             # generate cameraBaked and Json products
             for product_type in (CameraBaked, CameraAttributesJsonProduct):
@@ -1170,9 +1174,13 @@ class CameraTask(BaseAnimTask):
                 new_product = self.get_product_of_type(product_type, create=True)
                 new_product.main_source.set(product)
 
-                lighting_task = self.get_shot().get_task_of_type(BaseLightingTask)
-                if not new_product.name() in lighting_task.inputs.mapped_items():
-                    lighting_task.inputs.add_input_from_product(new_product)
+                confo_task = self.get_shot().get_task_of_type(BaseLightingTask)
+                lighting_task = self.get_shot().get_task_of_type(LightingTask)
+                lighting_tasks = (confo_task, lighting_task)
+
+                for task in lighting_tasks:
+                    if not new_product.name() in task.inputs.mapped_items():
+                        task.inputs.add_input_from_product(new_product)
 
                 new_product.generate(force=True, do_publish=True, do_validate=True)
 
