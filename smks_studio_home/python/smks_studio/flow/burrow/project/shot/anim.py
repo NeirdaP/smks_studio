@@ -952,13 +952,14 @@ class AnimTask(BaseAnimTask):
 
         if isinstance(product, MayaAnimProduct):
 
+            self.generate_camera_alembic(product)
+
             # Generate scene description and layout abc
             for product_type in (MayaSceneDescription, MayaActorLayoutBaked):
                 product_json = self.get_product_of_type(product_type, create=True)
                 product_json.main_source.set(product)
                 product_json.generate(force=True, do_publish=True, do_validate=True)
 
-            self.generate_camera_alembic(product)
             self.generate_actor_anim_baked(product)
 
             self.create_confo_anim()
@@ -975,7 +976,7 @@ class AnimTask(BaseAnimTask):
 
         anim_input = camera_task.inputs.add_input_from_product(product)
         cam_work.main_source.set(anim_input)
-        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
+        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
 
     def generate_actor_anim_baked(self, product):
 
@@ -1006,7 +1007,8 @@ class AnimTask(BaseAnimTask):
         for product in self.products.mapped_items():
 
             # do not evaluate maya scene and blast product
-            if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct):
+            if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
+                    or type(product) not in self.available_product_types():
                 continue
 
             # add lighting inputs
