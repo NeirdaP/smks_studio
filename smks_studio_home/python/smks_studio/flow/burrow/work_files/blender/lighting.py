@@ -312,7 +312,7 @@ class BlenderLightingWork(BlenderWork):
         assign_alembic_to_objects(
             asset_collection.all_objects,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
+            is_match=lambda obj, abc_obj_path: "%sShape" % obj["maya_name"] in abc_obj_path.path,
             type="modifier",
             read_data={"VERT", "POLY"})
 
