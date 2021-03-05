@@ -138,6 +138,44 @@ class BlenderLightingWork(BlenderWork):
     def get_default_actor_resolution(self):
         return "Actor Render HI"
 
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        import bpy
+
+        is_update = job.update.get()
+        self.file.add_to_versioning()
+
+        work_path = self.file.working_path()
+        main_source = self.main_source.get()
+        source_path = ''
+        if main_source:
+            source_path = main_source.file_path()
+
+        job.set_progress(0, 100, "Initialize")
+
+        if isinstance(self, BlenderConfoAnimWork):
+            bpy.ops.wm.open_mainfile(filepath=work_path)
+            blender_utils.remove_all()
+
+            max_inputs = len(self._task.inputs)
+            for i, input in enumerate(self._task.inputs.mapped_items()):
+                job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+                self._ingest_input(worker, source_path, input, is_update)
+
+        else:
+            bpy.ops.wm.open_mainfile(filepath=source_path)
+
+        if not is_update:
+            self.configure_scene(worker, source_path)
+
+        job.set_progress(75, 100, "Saving")
+        bpy.ops.file.make_paths_absolute()
+        bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
+
+        if job.do_publish.get():
+            job.set_progress(80, 100, "Publishing")
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+
     def update(self, **kwargs):
         try:
             import bpy
@@ -369,7 +407,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         return "Actor Render LO"
 
     def apply_blender_settings(self, scene=None):
-        super(BlenderConfoAnimWork, self).apply_blender_settings()
+        #super(BlenderConfoAnimWork, self).apply_blender_settings()
 
         if not scene:
             import bpy
