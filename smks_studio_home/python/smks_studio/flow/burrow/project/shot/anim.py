@@ -1005,9 +1005,7 @@ class AnimTask(BaseAnimTask):
         confo_task = self.get_shot().get_task_of_type(BaseLightingTask, create=True)
         confo_task.inputs.update_from_casting()
 
-        lighting_tasks = (confo_task, lighting_task)
-
-        for task in lighting_tasks:
+        for task in (confo_task, lighting_task):
             for product in self.products.mapped_items():
 
                 # do not evaluate maya scene and blast product
@@ -1176,9 +1174,8 @@ class CameraTask(BaseAnimTask):
 
                 confo_task = self.get_shot().get_task_of_type(BaseLightingTask)
                 lighting_task = self.get_shot().get_task_of_type(LightingTask)
-                lighting_tasks = (confo_task, lighting_task)
 
-                for task in lighting_tasks:
+                for task in (confo_task, lighting_task):
                     if not new_product.name() in task.inputs.mapped_items():
                         task.inputs.add_input_from_product(new_product)
 
