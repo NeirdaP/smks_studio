@@ -287,8 +287,10 @@ class BlenderLightingWork(BlenderWork):
                                          destination=asset_type_col)
 
             asset_col = get_root_from_reference(namespace, get_type="collection")
-            if asset_col:
+            asset_root = get_root_from_reference(namespace, get_type="object")
+            if asset_col and asset_root:
                 asset_col["reference_id"] = namespace
+                asset_root["reference_id"] = namespace
             else:
                 worker.warning("%s : import actor failed" % namespace)
 
@@ -335,8 +337,9 @@ class BlenderLightingWork(BlenderWork):
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
-            type="constraint")
+            is_match=lambda obj, abc_obj_path: obj["reference_id"] in abc_obj_path.path,
+            type="constraint",
+            scale=1)
 
     def ingest_camera(self, input, worker, is_update=None):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
