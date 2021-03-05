@@ -141,7 +141,10 @@ class BlenderLightingWork(BlenderWork):
     def build(self, job, worker):
         import bpy
 
-        if isinstance(self, BlenderLightingWork):
+        if isinstance(self, BlenderConfoAnimWork):
+            super(BlenderLightingWork, self).build(job, worker)
+
+        else:
             self.file.add_to_versioning()
 
             work_path = self.file.working_path()
@@ -161,9 +164,6 @@ class BlenderLightingWork(BlenderWork):
             if job.do_publish.get():
                 job.set_progress(80, 100, "Publishing")
                 self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
-
-        else:
-            super(BlenderLightingWork, self).build()
 
     def update(self, **kwargs):
         try:
