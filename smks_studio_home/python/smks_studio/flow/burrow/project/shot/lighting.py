@@ -69,3 +69,11 @@ class LightingTask(BaseLightingTask):
 
     def available_product_types(self):
         return [BlenderProduct, RenderProduct]
+
+    def on_validate(self, product):
+        super(BaseLightingTask, self).on_validate(product)
+
+        if isinstance(product, BlenderLightingWork):
+            new_product = self.get_product_of_type(BlenderProduct, create=True)
+            new_product.main_source.set(product)
+            new_product.generate(force=True, do_publish=True, do_validate=True)
