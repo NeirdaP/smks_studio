@@ -6,7 +6,6 @@ import os
 import logging
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
@@ -68,7 +67,6 @@ class ShowActorsManager(flow.Object):
     with flow.group("Switch actor"):
         selected_asset = flow.BoolParam(True)
         actor = flow.Param([], ActorRenderChoices)
-
 
 
 class UpdateInputsAction(flow.Action):
@@ -137,6 +135,9 @@ class BlenderLightingWork(BlenderWork):
     def default_collection_name(self):
         return self._shot.name()
 
+    def get_default_actor_resolution(self):
+        return "Actor Render HI"
+
     def update(self, **kwargs):
         try:
             import bpy
@@ -168,14 +169,11 @@ class BlenderLightingWork(BlenderWork):
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        from smks_studio.flow.common.dcc_scripts.blender import alembic as blender_abc
-        from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
 
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
-        from smks_studio.flow.burrow.products.maya.attributes_json import ShotAttributesJsonProduct, \
-            CameraAttributesJsonProduct
+        from smks_studio.flow.burrow.products.maya.attributes_json import ShotAttributesJsonProduct
 
         print("\n")
 
@@ -193,13 +191,7 @@ class BlenderLightingWork(BlenderWork):
                 self.ingest_layout_baked(input, worker, is_update)
 
             elif isinstance(product, CameraBaked):
-                cam_col = blender_utils.create_collection("CM", suffix=False)
-                blender_utils.set_active_collection(cam_col.name)
-                blender_abc.import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
-
-            elif isinstance(product, CameraAttributesJsonProduct):
-                camera = blender_utils.get_camera(self._shot.get_cameras())
-                product.read_and_apply(camera)
+                self.ingest_camera(input, worker, is_update)
 
             elif isinstance(product, SceneDescriptionJson):
                 product.read_and_apply(BlenderSceneDescription,
@@ -262,19 +254,23 @@ class BlenderLightingWork(BlenderWork):
         namespace = input.namespace.get()
         worker.message("%s : ingest actor render" % namespace)
 
-        if isinstance(self, BlenderConfoAnimWork):
-            input.actor.set("Actor Render LO")
+        actor_res = self.get_default_actor_resolution()
+        if actor_res in input.actor.choices():
+            input.actor.set(actor_res)
         else:
-            input.actor.set("Actor Render HI")
+            worker.message("%s : cannot switch to %s" % (namespace, actor_res))
 
         actor_input = input.actor.get_actor()
+        print(actor_input)
         if type(actor_input) in self._task.enabled_casting_actor_types():
 
             asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
             actor_filepath = actor_input.get_direct_read_path()
 
+            print(actor_filepath)
+
             if not os.path.isfile(actor_filepath):
-                worker.warning("%s : cannot import from %s" % (namespace, actor_filepath or "unknown path"))
+                worker.warning("%s : invalid filepath" % namespace)
                 return
 
             if self.is_actor_anim(namespace):
@@ -342,8 +338,32 @@ class BlenderLightingWork(BlenderWork):
             is_match=lambda obj, abc_obj_path: obj["maya_name"] in abc_obj_path.path,
             type="constraint")
 
+    def ingest_camera(self, input, worker, is_update=None):
+        from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
+
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
+        from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
+            set_active_collection
+
+        product = input.product.get()
+
+        cam_col = create_collection("CM", suffix=False)
+        set_active_collection(cam_col.name)
+        import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
+
+        camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
+                       and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
+
+        if camera_json:
+            product = camera_json.product.get()
+            camera = get_camera(self._shot.get_cameras())
+            product.read_and_apply(camera)
+
 
 class BlenderConfoAnimWork(BlenderLightingWork):
+
+    def get_default_actor_resolution(self):
+        return "Actor Render LO"
 
     def apply_blender_settings(self, scene=None):
         super(BlenderConfoAnimWork, self).apply_blender_settings()
@@ -376,3 +396,5 @@ class BlenderConfoAnimWork(BlenderLightingWork):
             blender_utils.set_active_camera(camera)
             camera.data.dof.use_dof = True
             camera.data.dof.aperture_fstop = 0.8
+
+        self.apply_blender_settings()

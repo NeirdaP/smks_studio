@@ -110,14 +110,17 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
     else:
         cam_shape = cmds.listRelatives(camera, children=True)[0]
 
-    if not cmds.listConnections(camera):
+    # if camera don't have key, or is not abc and parent is not a root cam
+    if (not cmds.keyframe(camera, q=True) or not any(map(lambda nd: cmds.nodeType(nd) == "AlembicNode", cmds.listConnections(camera) or []))) \
+            and not any(map(lambda nd: nd == "CM", cmds.listRelatives(camera, parent=True))):
+
         parent = cmds.listRelatives(camera, parent=True)
         if parent:
             parent = parent[0]
 
-        utils.unlock_transforms(camera)
-        cmds.parentConstraint(parent, camera)
-        cmds.scaleConstraint(parent, camera)
+            utils.unlock_transforms(camera)
+            cmds.parentConstraint(parent, camera)
+            cmds.scaleConstraint(parent, camera)
 
     cmds.parent(camera, world=True)
 
