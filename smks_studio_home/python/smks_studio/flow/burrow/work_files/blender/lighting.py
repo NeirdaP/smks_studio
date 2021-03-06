@@ -364,7 +364,7 @@ class BlenderLightingWork(BlenderWork):
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: obj["reference_id"] in abc_obj_path.path,
+            is_match=lambda obj, abc_obj_path: abc_obj_path.path.endswith("%s:locator" % obj["reference_id"]),
             type="constraint",
             scale=1)
 
