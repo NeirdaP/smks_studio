@@ -472,6 +472,16 @@ class SyncWithProdTracker(SmksAction):
             for i, shot in enumerate(prod_tracker_shots):
                 if not shot['name']:
                     continue
+
+                if shot.get('data'):
+                    data = shot.get('data', dict())
+                    frames = data.get('frames')
+                    if frames:
+                        shot['nb_frames'] = frames
+                    f_in = int(data.get('seq_in', 0))
+                    f_out = int(data.get('seq_out', 0))
+                    prod_tracker.update_shot_range(shot, f_in, f_out)
+
                 seq_name = shot['sequence']['name']
                 if seq_name.startswith("00"):
                     seq_name = seq_name[3:]
@@ -1224,12 +1234,13 @@ class Shots(Tasks):
         return dict(show_sequences=self._show_sequences.get())
 
     def _filter_item(self, item_name, filters, extra_filters):
-        item = super(Shots, self)._filter_item(item_name, filters, extra_filters)
-        if item:
-            if not self._show_done and item.status.get() == STATUS_DONE:
+        # TODO: having a StringSet to filtering sequences
+        if not extra_filters["show_sequences"] and 'Sh' not in item_name:  # TWEAK for filtering quickly
+            item = super(Shots, self)._filter_item(item_name, filters, extra_filters)
+            if item and item.is_sequence():
                 return None
-            if not extra_filters["show_sequences"] and item.is_sequence():
-                return None
+        else:
+            item = super(Shots, self)._filter_item(item_name, filters, extra_filters)
         return item
 
     def columns(self):
@@ -1399,7 +1410,7 @@ class Shots(Tasks):
         return timeline_file, "ERROR: Cannot find timeline file for %s" % sequence
 
     def build_camera(self, cam_task, shot, jobs):
-        from .anim import UbiCamWork, MayaAlembicBaked
+        from .anim import UbiCamWork
         cam_task.works.clear()
         cam_work = cam_task.works.add("", UbiCamWork)
         cam_task.outputs.clear()
@@ -1672,6 +1683,10 @@ class Shots(Tasks):
                         data = dict(
                             seq_in=range[0],
                             seq_out=range[1],
+                            frame_in=range[0],
+                            frame_out=range[1],
+                            shot_in=shot.montage.get_scene_range()[0],
+                            shot_out=shot.montage.get_scene_range()[1],
                             duration="%02dmin %02ds %02df" % timecode[1:],
                             frames=duration.value
                         )

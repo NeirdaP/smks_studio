@@ -149,7 +149,8 @@ class Asset(TasksGroupTask):
             pass
         else:
             self.tasks.remove("Product_Creation")
-        self.get_task_of_type(ActorizationTask, create=True)
+        if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
+            self.get_task_of_type(ActorizationTask, create=True)
 
     def casting_modified(self, items, type):
         """

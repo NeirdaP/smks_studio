@@ -88,8 +88,11 @@ class SmksMapFieldTree(MapFieldTree):
 
     def set_items(self, items):
         for oid, row in items:
-            self._items.add(oid)
-            yield MapFieldTreeItem(self, oid, row)
+            if not oid or not row:
+                yield None
+            else:
+                self._items.add(oid)
+                yield MapFieldTreeItem(self, oid, row)
 
         self.update_column_width()
 
@@ -284,6 +287,8 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
         button_size = size.height() * 0.85
         for item in items:
             oid, info = item
+            if not oid or not info:
+                continue
             button = SmksMapInlineItem(oid, info, self)
             button.setFixedSize(button_size, button_size)
             button.clicked.connect(functools.partial(self.itemClick, button))
