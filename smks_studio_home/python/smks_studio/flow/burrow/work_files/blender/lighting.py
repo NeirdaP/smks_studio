@@ -302,6 +302,7 @@ class BlenderLightingWork(BlenderWork):
 
             if self.is_actor_anim(namespace):
                 append_blender_objects(actor_filepath,
+                                       id=namespace,
                                        collection_pattern='*:MODEL*',
                                        destination=asset_type_col)
 

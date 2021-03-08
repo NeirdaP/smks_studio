@@ -325,13 +325,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         # Set the id number to the collection name
         if not id:
             id = col.name
-
-        int_id = 1
-        try:
-            int_id = int(re.findall(r"\d+", id)[0])
-        except Exception as e:
-            print("Cannot find id number in %s: %s" % (id, e))
-        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
+        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % get_id()
 
         print("Search for %s" % collection_name)
         try:
@@ -410,7 +404,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     return imported
 
 
-def append_blender_objects(blender_path, collection_pattern='*', destination=None, messager=None):
+def append_blender_objects(blender_path, id=None, collection_pattern='*', destination=None, messager=None):
     import fnmatch
     if not messager:
         messager = print_message
@@ -432,6 +426,16 @@ def append_blender_objects(blender_path, collection_pattern='*', destination=Non
         if get_collection_parent(col, data_dst):
             continue
         destination.children.link(col)
+
+        # Set the id number to the collection name
+        if not id:
+            id = col.name
+        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % get_id(id)
+        col.name = collection_name
+
+        for obj in col.all_objects:
+            obj.name = re.sub(r"\d+", "%03d" % get_id(), obj.name)
+
         imported += col.all_objects
 
     return imported
