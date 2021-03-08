@@ -787,6 +787,7 @@ class MakeDelivery(CopyAssetsAction):
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
         from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         from smks_studio.flow.burrow.project.asset.setup import SetupTask
+        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
         from smks_studio.flow.burrow.products.blender import BlenderProduct
 
         # get all pertinent files from task
@@ -798,38 +799,58 @@ class MakeDelivery(CopyAssetsAction):
                     continue
                 asset_dependencies.add(asset)
 
+                # add surfacing
+                surfacing_task = asset.get_task_of_type(SurfacingTask)
+                if surfacing_task:
+                    for output in surfacing_task.outputs.mapped_items():
+                        if output.file.is_versioned():
+                            to_copy.add(output.get_direct_read_path())
+                        else:
+                            to_copy.add(output.file_path())
+
+                # add lookdev
                 lookdev_task = asset.get_task_of_type(LookdevTask)
                 if lookdev_task:
                     for input in lookdev_task.inputs.mapped_items():
                         if not isinstance(input, BlenderProduct):
                             if input.get_direct_read_path().endswith('lo'):
                                 to_copy.add(input.get_direct_read_path())
-                            if input.get_direct_read_path().endswith('hi'):
+                            elif input.get_direct_read_path().endswith('hi'):
                                 to_copy.add(input.get_direct_read_path())
                             else:
                                 continue
 
+                # add setup
                 setup_task = asset.get_task_of_type(SetupTask)
                 if setup_task:
                     for input in setup_task.inputs.mapped_items():
                         if not isinstance(input, BlenderProduct):
                             if input.get_direct_read_path().endswith('lo'):
                                 to_copy.add(input.get_direct_read_path())
-                            if input.get_direct_read_path().endswith('hi'):
+                            elif input.get_direct_read_path().endswith('hi'):
                                 to_copy.add(input.get_direct_read_path())
                             else:
                                 continue
 
+                # add sub_tasks
                 sub_task = asset.get_task_of_type(ActorizationTask)
                 for output in sub_task.outputs.mapped_items():
                     if not isinstance(output, BlenderProduct):
                         to_copy.add(output.get_direct_read_path())
+
+
             else:
+                print('INPUT : ', input.get_direct_read_path())
                 to_copy.add(input.get_direct_read_path())
         for work in task.works.mapped_items():
+            print('WORK : ', work.get_direct_read_path())
             to_copy.add(work.file_path())
         if copy_outputs:
+
+            # if type = MayaBlastProduct recup attribut movie
             for output in task.outputs.mapped_items():
+                print('OUTPUT rp: ', output.get_direct_read_path())
+                print('OUTPUT fp: ', output.file_path())
                 to_copy.add(output.get_direct_read_path())
                 to_copy.add(output.file_path())
 
@@ -1036,16 +1057,6 @@ class MakeDelivery(CopyAssetsAction):
         dst_folder = self.destination_folder.get()
 
         for root, dirs, files in os.walk(dst_folder):
-            # logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT")
-            # if 'Layout' in str(root):
-            #     seq = root.split('shots')[-1].split('Layout')[0]
-            #     seq_len = seq.split('_')
-            #     if len(seq_len) > 2:
-            #         shutil.rmtree(root, ignore_errors=True)
-            #         # os.rmdir(root)
-            #
-            # logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process LAYOUT : DONE")
-
             logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT")
 
             if 'Confo_Layout' in str(root):
