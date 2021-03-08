@@ -1,0 +1,456 @@
+# """
+#  .. codeauthor:: Florentin LUCE <https://gitlab.com/florentinluce>
+# """
+
+import os
+import logging
+
+from kabaret import flow
+
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+
+from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.common.action.blender import BlenderContext
+from smks_studio.flow.muster.blender import SubmitBlenderRenderMirror, LightingContextMusterGroup, LightingMusterGroup
+from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
+    BlenderActorRenderLO, BlenderActorRenderMD
+
+
+from kabaret.flow.values import ChoiceValue
+class ActorRenderChoices(ChoiceValue):
+
+    def __init__(self, parent, name):
+        super(ActorRenderChoices, self).__init__(parent, name)
+        self._choices = {
+            BlenderActorRenderUHI.type_name(): BlenderActorRenderUHI,
+            BlenderActorRenderHI.type_name(): BlenderActorRenderHI,
+            BlenderActorRenderMD.type_name(): BlenderActorRenderMD,
+            BlenderActorRenderLO.type_name(): BlenderActorRenderLO
+        }
+
+class SwitchActorAction(flow.Action):
+    _work = flow.Parent(3)
+    actor_manager_group = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import replace_linked_collection
+        from ...project.casting.asset_actor_input import AssetActorInput
+
+        objects = bpy.context.selected_objects
+
+        asset_collections = set()
+        for obj in objects:
+            asset_collections.update(obj.users_collections)
+
+        for collection in asset_collections:
+            for input in self._work._task.inputs.mapped_items():
+                if isinstance(input, AssetActorInput):
+                    if input.namespace.get() == collection["reference_id"]:
+
+                        actor = self.actor_manager_group.actor.get()
+                        input.actor.set(actor)
+                        new_filepath = input.actor.get_actor().get_direct_read_path()
+                        replace_linked_collection(collection.all_objects, new_filepath)
+
+
+class ShowActorsManager(flow.Object):
+
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    with flow.group("Switch actor"):
+        selected_asset = flow.BoolParam(True)
+        actor = flow.Param([], ActorRenderChoices)
+
+
+class UpdateInputsAction(flow.Action):
+    _work = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._work.update()
+
+
+class LightingContext(BlenderContext):
+
+    _work = flow.Parent()
+
+    update_inputs = flow.Child(UpdateInputsAction)
+    switch_actors = flow.Child(ShowActorsManager)
+    muster = flow.Child(LightingContextMusterGroup)
+    submit_muster = flow.Child(SubmitBlenderRenderMirror)
+
+    def __init__(self, parent, name):
+        super(LightingContext, self).__init__(parent, name)
+        self.file = self._work.file
+
+    def load(self):
+        import bpy
+        from bpy.app.handlers import persistent
+        super(LightingContext, self).load()
+
+        if not os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
+            if not bpy.app.background:
+                self._work.apply_blender_settings()
+            else:
+                @persistent
+                def load_handler(scene):
+                    self._work.apply_blender_settings(scene)
+                bpy.app.handlers.render_init.append(load_handler)
+
+        if not bpy.app.background:
+            session = self.root().session()
+            session.create_view(bl_space_type="VIEW_3D")
+
+
+class BlenderLightingWork(BlenderWork):
+
+    _shot = flow.Parent(4)
+    _context = flow.Child(LightingContext)
+    muster = flow.Child(LightingMusterGroup)
+
+    with flow.group("More Actions"):
+        muster_submit = flow.Child(SubmitBlenderRenderMirror)
+
+    def get_context_node(self):
+        return self._context
+
+    def get_casting_info(self):
+        return self._shot.get_casting_info()
+
+    def get_shots_info(self):
+        return self._shot.get_shots_info()
+
+    def set_shots_info(self, info):
+        return self._shot.set_shots_info(info)
+
+    def default_collection_name(self):
+        return self._shot.name()
+
+    def get_default_actor_resolution(self):
+        return "Actor Render HI"
+
+    def build(self, job, worker):
+        import bpy
+
+        is_update = job.update.get()
+        self.file.add_to_versioning()
+
+        work_path = self.file.working_path()
+        main_source = self.main_source.get()
+        source_path = ''
+        if main_source:
+            source_path = main_source.file_path()
+
+        job.set_progress(0, 100, "Initialize")
+        self.pre_configure_scene(job, worker, source_path, work_path, is_update)
+
+        if not is_update:
+            self.configure_scene(worker, source_path)
+
+        job.set_progress(75, 100, "Saving")
+        bpy.ops.file.make_paths_absolute()
+        bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
+
+        if job.do_publish.get():
+            job.set_progress(80, 100, "Publishing")
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+
+    def update(self, **kwargs):
+        try:
+            import bpy
+        except:
+            in_blender_gui = False
+        else:
+            in_blender_gui = (bpy.app.background is not None) and not bpy.app.background
+
+        if in_blender_gui:
+            from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+            from smks_studio.flow.burrow.work_files.blender import FakeBlenderWorker
+
+            main_source = self.main_source.get()
+            default_collection = blender_utils.create_collection(self.default_collection_name())
+            source_path = ''
+            if main_source:
+                source_path = main_source.file_path()
+
+            errors = []
+            for input in self._task.inputs.mapped_items():
+                blender_utils.set_active_collection(default_collection.name)
+                self._ingest_input(FakeBlenderWorker(), source_path, input, True)
+            if errors:
+                logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
+                                                                       "\n-".join(errors))
+        else:
+            super(BlenderWork, self).update(**kwargs)
+
+    def _ingest_input(self, worker, main_source_path, input, is_update):
+        from ...project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+        from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
+        from smks_studio.flow.burrow.products.maya.attributes_json import ShotAttributesJsonProduct
+
+        print("\n")
+
+        # IMPORT ACTOR RENDER
+        if isinstance(input, AssetActorInput):
+            self.ingest_actor_render(input, worker, is_update)
+
+        if isinstance(input, ProductRefInput):
+            product = input.product.get()
+
+            if isinstance(product, MayaActorAnimBaked):
+                self.ingest_anim_baked(input, worker, is_update)
+
+            elif isinstance(product, MayaActorLayoutBaked):
+                self.ingest_layout_baked(input, worker, is_update)
+
+            elif isinstance(product, CameraBaked):
+                self.ingest_camera(input, worker, is_update)
+
+            elif isinstance(product, SceneDescriptionJson):
+                product.read_and_apply(BlenderSceneDescription,
+                                       sd_version=input.version.get(),
+                                       asset_visitor=None)
+
+            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
+                lights_collection = blender_utils.create_collection("LT")
+                blender_utils.append_blender_objects(product.get_direct_read_path(),
+                                                     collection_pattern='LT',
+                                                     destination=lights_collection)
+            """
+            elif isinstance(product, AttributesJsonProduct):
+                # apply json attributes on object
+                import_attributes_in_blender.execute_in_blender(product.get_direct_read_path())
+            """
+
+    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
+        import bpy
+        bpy.ops.wm.open_mainfile(filepath=source_path)
+
+    def configure_scene(self, worker, source_path):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        super(BlenderLightingWork, self).configure_scene(worker, source_path)
+
+        camera = blender_utils.get_camera(self._shot.get_cameras())
+        blender_utils.set_active_camera(camera)
+
+        blender_utils.create_collection("Hologram", suffix=False)
+
+        holdout_col = blender_utils.create_collection("Holdout", suffix=False)
+        blender_utils.find_layer_collection(holdout_col.name).holdout = True
+
+    def apply_blender_settings(self, scene=None):
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
+        super(BlenderLightingWork, self).apply_blender_settings()
+
+        if not scene:
+            import bpy
+            scene = bpy.context.scene
+
+        first, last = self._shot.montage.get_scene_range()
+        scene.frame_start = first
+        scene.frame_end = last
+
+        project = self.root().project()
+        json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
+        apply_render_settings(json_file.path())
+
+    def is_actor_anim(self, namespace):
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
+
+        for ipt in self._task.inputs.mapped_items():
+            if isinstance(ipt, ProductRefInput) and isinstance(ipt.product.get(), MayaActorAnimBaked) \
+                    and ipt.namespace.get() == namespace:
+                return True
+
+        return False
+
+    def ingest_actor_render(self, input, worker, is_update=None):
+        from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
+            reference_external_scene, get_root_from_reference, find_layer_collection
+
+        namespace = input.namespace.get()
+        worker.message("%s : ingest actor render" % namespace)
+
+        # switch actor render
+        actor_res = self.get_default_actor_resolution()
+        if actor_res in input.actor.choices():
+            input.actor.set(actor_res)
+        else:
+            worker.message("%s : cannot switch to %s" % (namespace, actor_res))
+
+        actor_input = input.actor.get_actor()
+        if type(actor_input) in self._task.enabled_casting_actor_types():
+
+            asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
+            actor_filepath = actor_input.get_direct_read_path()
+
+            if not os.path.isfile(actor_filepath):
+                worker.warning("%s : invalid filepath" % namespace)
+                return
+
+            if self.is_actor_anim(namespace):
+                append_blender_objects(actor_filepath,
+                                       id=namespace,
+                                       collection_pattern='*:MODEL*',
+                                       destination=asset_type_col)
+
+            else:
+                reference_external_scene(actor_filepath,
+                                         library_override=False,
+                                         id=namespace,
+                                         instanciate=False,
+                                         collection_pattern='*:MODEL*',
+                                         destination=asset_type_col)
+
+            asset_col = get_root_from_reference(namespace, get_type="collection")
+            asset_root = get_root_from_reference(namespace, get_type="object")
+            if asset_col and asset_root:
+                asset_col["reference_id"] = namespace
+                asset_root["reference_id"] = namespace
+            else:
+                worker.warning("%s : import actor failed" % namespace)
+                return
+
+            # hide useless collection
+            for col in asset_col.children:
+                if ":HIDE" in col.name:
+                    layer = find_layer_collection(col.name)
+                    layer.exclude = True
+
+    def ingest_anim_baked(self, input, worker, is_update=None):
+        from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects
+
+        namespace = input.namespace.get()
+        product = input.product.get()
+
+        asset_collection = get_root_from_reference(namespace, get_type="collection")
+        abc_filepath = product.get_direct_read_path()
+
+        if not asset_collection:
+            worker.warning("%s : cannot find collection" % namespace)
+            return
+
+        worker.message("%s : apply ActorAnimBaked" % namespace)
+        assign_alembic_to_objects(
+            asset_collection.all_objects,
+            abc_filepath,
+            is_match=lambda obj, abc_obj_path: "%sShape" % obj["maya_name"] in abc_obj_path.path,
+            type="modifier",
+            read_data={"VERT", "POLY"})
+
+    def ingest_layout_baked(self, input, worker, is_update=None):
+        from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects
+
+        namespace = input.namespace.get()
+        product = input.product.get()
+
+        abc_filepath = product.get_direct_read_path()
+
+        asset_roots = []
+        for sub_namespace in list(namespace.split(", ")):
+            root = get_root_from_reference(sub_namespace, get_type="object")
+            if root:
+                worker.message("%s : apply actorLayoutBaked" % sub_namespace)
+                asset_roots.append(root)
+            else:
+                worker.warning("%s : cannot find root" % sub_namespace)
+
+        assign_alembic_to_objects(
+            asset_roots,
+            abc_filepath,
+            is_match=lambda obj, abc_obj_path: abc_obj_path.path.endswith("%s:locator" % obj["reference_id"]),
+            type="constraint",
+            scale=1)
+
+    def ingest_camera(self, input, worker, is_update=None):
+        from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
+
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
+        from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
+            set_active_collection
+
+        product = input.product.get()
+
+        cam_col = create_collection("CM", suffix=False)
+        set_active_collection(cam_col.name)
+        import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
+
+        camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
+                       and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
+
+        if camera_json:
+            product = camera_json.product.get()
+            camera = get_camera(self._shot.get_cameras())
+            product.read_and_apply(camera)
+
+
+class BlenderConfoAnimWork(BlenderLightingWork):
+
+    def get_default_actor_resolution(self):
+        return "Actor Render LO"
+
+    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        import bpy
+
+        if not is_update or not os.path.isfile(work_path):
+            blender_utils.remove_all()
+            if os.path.isfile(source_path) and source_path.endswith('.blend'):
+                bpy.ops.wm.open_mainfile(filepath=source_path)
+            self._init_blender_settings()
+        else:
+            bpy.ops.wm.open_mainfile(filepath=work_path)
+
+        max_inputs = len(self._task.inputs)
+        for i, input in enumerate(self._task.inputs.mapped_items()):
+            job.set_progress(10 + (i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+            self._ingest_input(worker, source_path, input, is_update)
+
+    def configure_scene(self, worker, source_path):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        camera = blender_utils.get_camera(self._shot.get_cameras())
+
+        if camera:
+            blender_utils.set_active_camera(camera)
+            camera.data.dof.use_dof = True
+            camera.data.dof.aperture_fstop = 0.8
+
+        self.apply_blender_settings()
+
+    def apply_blender_settings(self, scene=None):
+        #super(BlenderConfoAnimWork, self).apply_blender_settings()
+
+        if not scene:
+            import bpy
+            scene = bpy.context.scene
+
+        scene.render.engine = 'BLENDER_EEVEE'
+
+        scene.eevee.taa_render_samples = 8
+        scene.eevee.taa_samples = 8
+
+        scene.eevee.use_gtao = True
+        scene.eevee.gtao_distance = 0.1
+        scene.eevee.gtao_factor = 3
+        scene.eevee.gtao_quality = 0.5
+        scene.eevee.use_gtao_bent_normals = False
+
+        scene.render.use_simplify = True
+        scene.render.simplify_subdivision = 2
+        scene.render.simplify_subdivision_render = 2

@@ -23,6 +23,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceProject
+from smks_studio.flow.common.file.json_file import JsonFile
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 
@@ -225,7 +226,7 @@ class HookScriptsMap(SmksMap, FolderMixin):
 class LightingRessources(SmksMap, FolderMixin):
     ICON = "folder"
     aov_library = flow.Child(BlenderScene)
-
+    render_settings = flow.Child(JsonFile)
 
 class CommonResources(SmksObject, FolderMixin):
 
@@ -407,8 +408,11 @@ class BurrowProject(SmksProject):
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)
+        if not self.root().project():
+            self.root()._set_project(self)
         register_work_files()
         register_products()
+        self.update_current_user_tasks()
 
     def get_default_bank(self):
         return self.common_resources
@@ -430,6 +434,36 @@ class BurrowProject(SmksProject):
         if auto_connect and not client.is_connected():
             client.connect()
         return client
+    
+    def update_current_user_tasks(self):
+        client = self.production_tracker_client()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            pass
+        else:
+            user = self.get_user(current_user["name"])
+            existing = user.assigned_tasks.mapped_items()
+            existing = dict((item._prod_tracker_id.get(), item) for item in existing)
+            for task_id, task in client.get_current_user_tasks().items():
+                task_object = None
+                if task_id in existing:
+                    del existing[task_id]
+                if task['is_from_shot']:
+                    try:
+                        task_object = self.shots.get_mapped(task['parent_name'])
+                    except flow.MappedNameError:
+                        pass
+                else:
+                    try:
+                        task_object = self.assets.get_mapped(task['parent_name'])
+                    except flow.MappedNameError:
+                        pass
+                if task_object:
+                    task_object.assigned.assign(user)
+                    task_object.status.set(task['status'])
+            for prod_id, task in existing.items():
+                task.assigned.reset()
 
     def versioning_system(self):
         """

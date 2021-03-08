@@ -83,11 +83,18 @@ class BlenderActor(BlenderProduct):
             if ("%s:ROOT" % self._asset.name()) in object.name:
                 object["Actor_Version"] = version
 
+        # ADD CUSTOMS AOV
         project = self.root().project()
         lib_aov = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
 
         for aov in ("normal_camera", "position_world"):
             lighting.assign_aov(aov, aov_library_file=lib_aov.path())
+
+        # HIDE COLLECTIONS
+        for col in bpy.data.collections:
+            if "%s:HIDE" % self._asset.name() in col.name:
+                layer = utils.find_layer_collection(col.name)
+                layer.exclude=True
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
@@ -308,7 +315,7 @@ class MayaActor(MayaProduct):
         self.file.trash_local()
 
         job.set_progress(0, 100, "Initialize")
-        utils.apply_maya_settings(self.get_maya_settings(), messager=worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 

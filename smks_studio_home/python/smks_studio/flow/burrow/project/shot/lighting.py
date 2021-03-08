@@ -1,35 +1,65 @@
 # """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+#  .. codeauthor:: Florentin LUCE <https://gitlab.com/florentinluce>
 # """
 
 import os
-import logging
 
-from kabaret import flow
-from smks_kabaret.flow import SmksAction, SmksObject
-from smks_kabaret.values.choices import SmksMultiChoice
+# Work file
+from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 
-from .shot_task import ShotProductTask
-from ..asset.actors import (
-    SceneDescriptionActor, BlenderActorRenderHI, BlenderActorRenderUHI, BlenderActorRenderLO, BlenderActorRenderMD
-)
-from ...work_files.blender import BlenderWork
-from ...products.blender import BlenderProduct
+# Product
+from smks_studio.flow.burrow.products.blender import BlenderProduct
+from smks_studio.flow.burrow.products.images.render import RenderProduct
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
+    BlenderActorRenderLO, BlenderActorRenderMD
 
 
-class BlenderLightingWork(BlenderWork):
-
-    _shot = flow.Parent(4)
-
-
-class LightingTask(ShotProductTask):
-    TYPENAME = 'Setup'
-    ICON = 'setup'
+class BaseLightingTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [SceneDescriptionActor, BlenderActorRenderHI, BlenderActorRenderUHI,
+        return [BlenderActorRenderHI, BlenderActorRenderUHI,
                 BlenderActorRenderLO, BlenderActorRenderMD]
+
+    def available_work_types(self):
+        return [BlenderLightingWork, BlenderConfoAnimWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return BlenderConfoAnimWork
+
+    def available_product_types(self):
+        return [BlenderProduct, RenderProduct]
+
+    def get_default_product_type(self):
+        return BlenderProduct
+
+    def allow_bab(self):
+        return False
+
+    def on_validate(self, product):
+        super(BaseLightingTask, self).on_validate(product)
+
+        if isinstance(product, BlenderLightingWork):
+            new_product = self.get_product_of_type(BlenderProduct, create=True)
+            new_product.main_source.set(product)
+            new_product.generate(force=True, do_publish=True, do_validate=True)
+
+        if isinstance(product, BlenderProduct):
+            # GENERATE LIGHTING
+            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
+            lighting_task.inputs.update_from_casting()
+            main_input = lighting_task.inputs.add_input_from_product(product)
+
+            work = lighting_task.get_default_work(create=True)
+            work.main_source.set(main_input)
+            if not os.path.isfile(work.file_path())  or lighting_task.status.get() in ("TODO", "WTS"):
+                work.initialize(force=True, do_publish=True, do_validate=False)
+
+
+class LightingTask(BaseLightingTask):
+    TYPENAME = 'Lighting'
+    ICON = 'lighting'
 
     def available_work_types(self):
         return [BlenderLightingWork]
@@ -38,10 +68,12 @@ class LightingTask(ShotProductTask):
         return BlenderLightingWork
 
     def available_product_types(self):
-        return []
+        return [BlenderProduct, RenderProduct]
 
-    def get_default_product_type(self):
-        return BlenderProduct
+    def on_validate(self, product):
+        super(BaseLightingTask, self).on_validate(product)
 
-    def allow_bab(self):
-        return True
+        if isinstance(product, BlenderLightingWork):
+            new_product = self.get_product_of_type(BlenderProduct, create=True)
+            new_product.main_source.set(product)
+            new_product.generate(force=True, do_publish=True, do_validate=True)

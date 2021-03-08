@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 
 from kabaret import flow
 
@@ -10,6 +11,7 @@ from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
+
 
 class BuildMayaWorkJob(MayaLocalJob):
 
@@ -39,6 +41,90 @@ class MayaWork(Work):
 
     def get_build_work_job_type(self):
         return BuildMayaWorkJob
+
+    def synchronize_casting_from_scene(self):
+        import maya.cmds as cmds
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        main_asset = self._asset
+        references = utils.ls(rf=True)
+
+        existing = set(main_asset.casting.mapped_names())
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        added = []
+        removed = []
+
+        for ref in references:
+            print("Process %s" % ref)
+
+            try:
+                namespace = cmds.referenceQuery(ref, namespace=True)
+            except RuntimeError:
+                continue
+            if namespace.startswith(':'):
+                namespace = namespace[1:]
+            namespace = namespace.split(':')[0]
+            sub_asset, id = namespace.rsplit('_id', 1)
+            try:
+                id = int(id)
+            except ValueError:
+                continue
+            print("Find %s %s" % (sub_asset, id))
+            casted = main_asset.casting.find(sub_asset, id)
+            if not casted:
+                try:
+                    sub_asset = self.root().project().assets.get_mapped(sub_asset)
+                except Exception as e:
+                    print(e)
+                else:
+                    print("Not Found, add %s" % sub_asset)
+                    casted = main_asset.casting.add(sub_asset, id,
+                                                    origin="Synchro Casting of %s" % self.file.path_basename())
+                    added.append(casted)
+            if casted:
+                path = utils.reference_path(ref)
+                print("Found %s:%s" % (casted.reference_id.get(), path))
+                input = self._task.inputs.get_input_from_asset(casted.asset.get(), casted.cast_id.get())
+                if not input:
+                    input = self._task.inputs.add_input_from_asset(casted.asset.get(), casted.cast_id.get())
+                input.actor.set_from_path(path)
+                print("\tActor %s:%s" % (input.name(), input.actor.get()))
+                new_ref_name = "%sRN" % casted.reference_id.get()
+                if ref != new_ref_name:
+                    print("\tRenaming Reference %s to %s" % (ref, new_ref_name))
+                    utils.unload_reference(ref)
+                    cmds.lockNode(ref, l=False)
+                    try:
+                        ref = cmds.rename(ref, new_ref_name)
+                    except RuntimeError as e:
+                        print(e)
+                    cmds.lockNode(ref, l=True)
+                    utils.load_reference(ref)
+                if casted.name() in existing:
+                    existing.remove(casted.name())
+
+        for name in existing:
+            try:
+                input = self._task.inputs.get_mapped(name)
+                if not isinstance(input.actor.get_actor(), MayaActor):
+                    continue
+            except Exception as e:
+                print(e)
+                continue
+            print("Remove %s" % name)
+            removed.append(name)
+            main_asset.casting.remove(name)
+
+        if removed:
+            main_asset.casting.notify_modification(removed, 'remove')
+        if added:
+            main_asset.casting.notify_modification(added, 'add')
+
+        self._task.inputs.update_from_casting()
+
+        logger.info("Synchronize Ended")
+        print("\nSynchronize Ended\n\n")
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput

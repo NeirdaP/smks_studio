@@ -1,9 +1,140 @@
 """
 Create a clean asset hierarchy from ingest asset and export it to alembic for lookdev
 """
-from maya import cmds, mel
 
+import os
+
+from maya import cmds, mel
 from . import utils
+
+
+def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1.0):
+    """
+    Export an alembic
+
+    :param alembic_filepath: alembic output filepath
+    :param root: object from with alembic meshes is exported
+    :param objects_list: all objects to export
+    :param start: first frame
+    :param end: last frame
+    :param scale: scale to apply before to export
+    """
+
+    if not os.path.exists(os.path.dirname(alembic_filepath)):
+        os.makedirs(os.path.dirname(alembic_filepath))
+
+    if not start or not end:
+        start = cmds.playbackOptions(min=True, q=True)
+        end = cmds.playbackOptions(max=True, q=True)
+
+    if int(scale) != 1 and root:
+        cmds.select(root, hi=True)
+        utils.clean_transforms(cmds.ls(sl=True))
+
+        cmds.setAttr("%s.scaleX" % root, scale)
+        cmds.setAttr("%s.scaleY" % root, scale)
+        cmds.setAttr("%s.scaleZ" % root, scale)
+
+        utils.clean_transforms(cmds.ls(sl=True))
+
+    if int(scale) != 1 and objects_list:
+        all = cmds.ls("|*|")
+
+        locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+
+        for ob in all:
+            if ob not in objects_list:
+                cmds.parent(ob, locator)
+
+        #to_group = [ob for ob in all if ob not in objects_list]
+        #locator = cmds.group(to_group, n="ROOT")
+
+        cmds.setAttr("%s.scaleX" % locator, scale)
+        cmds.setAttr("%s.scaleY" % locator, scale)
+        cmds.setAttr("%s.scaleZ" % locator, scale)
+
+    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -selection" % (alembic_filepath, start, end)
+
+    if root:
+        cmd += " -root %s" % root
+
+    if objects_list :
+        cmds.select(objects_list)
+        cmd += " -selection"
+
+    cmds.AbcExport(j=cmd)
+
+
+def export_transforms(parents, alembic_path, scale=1.0, messager=None):
+    """
+    Export an alembic with just transforms animation
+
+    :param parent: parents list of the transforms you want to export
+    :param alembic_path: alembic output filepath
+    :param scale : a scale value to apply before export
+    """
+
+    locators = []
+    for parent in parents:
+
+        namespace = parent.split(":")[0]
+
+        if not cmds.objExists(parent):
+            messager("%s does not exists, it won't be exported" % parent)
+            continue
+
+        if len(cmds.ls(parent)) > 1:
+            messager("too much %s, it won't be exported" % parent)
+            continue
+
+        parent = cmds.listRelatives(parent, children=True, type="transform", pa=True)[0] or parent
+
+        locator = cmds.spaceLocator(name=namespace + ':locator')[0]
+        cmds.parentConstraint(parent, locator)
+        scale_cst = cmds.scaleConstraint(parent, locator)[0]
+
+        cmds.setAttr("%s.offsetX" % scale_cst, 1/scale)
+        cmds.setAttr("%s.offsetY" % scale_cst, 1/scale)
+        cmds.setAttr("%s.offsetZ" % scale_cst, 1/scale)
+
+        locators.append(locator)
+
+    export_alembic(alembic_path, objects_list=locators, scale=scale)
+    cmds.delete(locators)
+
+
+def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
+    """
+    Export an alembic with just transforms animation
+
+    :param camera: camera transform you want to export
+    :param alembic_filepath: alembic output filepath
+    :param start: first frame
+    :param end: last frame
+    :param scale : a scale value to apply before export
+    """
+
+    if cmds.objectType(camera) == "camera":
+        cam_shape = camera
+        camera = cmds.listRelatives(camera, parent=True)[0]
+    else:
+        cam_shape = cmds.listRelatives(camera, children=True)[0]
+
+    # if camera don't have key, or is not abc and parent is not a root cam
+    if (not cmds.keyframe(camera, q=True) or not any(map(lambda nd: cmds.nodeType(nd) == "AlembicNode", cmds.listConnections(camera) or []))) \
+            and not any(map(lambda nd: nd == "CM", cmds.listRelatives(camera, parent=True))):
+
+        parent = cmds.listRelatives(camera, parent=True)
+        if parent:
+            parent = parent[0]
+
+            utils.unlock_transforms(camera)
+            cmds.parentConstraint(parent, camera)
+            cmds.scaleConstraint(parent, camera)
+
+    cmds.parent(camera, world=True)
+
+    export_alembic(alembic_filepath, objects_list=[cam_shape], start=start, end=end, scale=scale)
 
 
 def error_warning(message='', raiseError=False):

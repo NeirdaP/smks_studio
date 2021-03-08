@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
 from kabaret import flow
 from smks_kabaret.flow import SmksConnection
 from smks_studio.flow.supa_nexus.dpa.file.input import BaseInput
@@ -77,6 +78,18 @@ class ActorProductChoice(flow.values.ChoiceValue):
             return None
         return self._choices[value]
 
+    def set_from_path(self, path):
+        from ..asset.actors import ActorizationTask
+        asset = self._input.asset.get()
+        task = asset.get_task_of_type(ActorizationTask)
+        basename = os.path.basename(path)
+
+        for choice, product_type in self._choices.items():
+            product = task.get_product_of_type(product_type)
+            file = product.get_direct_read_path()
+            if os.path.basename(file) == basename:
+                self.set(choice)
+                return
 
 class AssetActorInput(BaseInput):
 

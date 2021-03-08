@@ -242,13 +242,19 @@ class WorkingProjects(flow.Map):
 
     def add_project(self, project):
         if isinstance(project, basestring):
-            root = self.root()
-            project = root.get_project(project)
+            project_name = project
+            project = None
         elif isinstance(project, flow.Object.ref_type()):
             project = project.get()
+            project_name = project.name()
         elif isinstance(project, flow.Object):
             project = project
-        if not self.has_mapped_name(project.name()):
+            project_name = project.name()
+
+        if not self.has_mapped_name(project_name):
+            if not project:
+                root = self.root()
+                project = root.get_project(project_name)
             project_ref = self.add(project.name())
             project_ref.set(project)
 
@@ -497,6 +503,10 @@ class AssignedTasks(SmksDynamicMap):
             raise flow.MappedNameError(self.oid(), name)
         return self.references[name]
 
+    def mapped_items(self, page_num=0, page_size=None):
+
+        return super(AssignedTasks, self).mapped_items(page_num, page_size)
+
     def columns(self):
         return ['Title', 'Type', 'Status']
 
@@ -552,6 +562,9 @@ class User(flow.Object):
         super(User, self).__init__(parent, name)
         self._full_name.set_default_value(name)
         self._email.set_default_value("%s@supamonks.com" % name)
+
+    def remove_task(self, task):
+        self._mng.remove_ref(task.assigned)
 
     def is_current_user(self):
         return self.name() == getpass.getuser()
@@ -751,7 +764,7 @@ class AssignedUser(User.ref_type()):
         super(AssignedUser, self).set(new_source_object)
 
     def get(self, update=True):
-        if update and random.randint(0, 100) % 14 == 0:
+        if update and random.randint(0, 101) % 50 == 0:
             self.update_from_prod_tracker()
         if self.source_object is None:
             source_oid = self.get_source_oid()

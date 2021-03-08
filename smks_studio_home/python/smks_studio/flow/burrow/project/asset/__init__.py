@@ -149,7 +149,8 @@ class Asset(TasksGroupTask):
             pass
         else:
             self.tasks.remove("Product_Creation")
-        self.get_task_of_type(ActorizationTask, create=True)
+        if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
+            self.get_task_of_type(ActorizationTask, create=True)
 
     def casting_modified(self, items, type):
         """
@@ -176,6 +177,12 @@ class Asset(TasksGroupTask):
 
         task_id = self._prod_tracker_id.get()
         prod_tracker = self.root().project().production_tracker_client()
+        if not task_id:
+            try:
+                task_id = prod_tracker.find_asset_id(self.name())
+            except:
+                raise RuntimeError("Cannot find this asset in prod tracker: %s" % self.name())
+            self._prod_tracker_id.set(task_id)
         try:
             prod_tracker.get_asset_tasks(task_id)
         except InvalidIDError:

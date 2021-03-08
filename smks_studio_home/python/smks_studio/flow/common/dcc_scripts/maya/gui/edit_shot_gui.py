@@ -59,16 +59,15 @@ def add_assets_to_shot(layout, shot, objects):
     casting = shot_infos['casting']
     for object in objects:
         asset_namespace = object.split(':')[0]
+        if asset_namespace in casting:
+            continue
         try:
             casted_item = layout.get_casting().get_mapped(asset_namespace)
             info = casted_item.get_casting_info()
         except Exception as e:
             print(e)
             continue
-        if any(info[4] == existing[4] for existing in casting):
-            continue
-        print(asset_namespace)
-        casting.append(info)
+        casting[asset_namespace] = info
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
@@ -79,16 +78,15 @@ def set_assets_to_shot(layout, shot, objects):
     casting = []
     for object in objects:
         asset_namespace = object.split(':')[0]
+        if asset_namespace in casting:
+            continue
         try:
             casted_item = layout.get_casting().get_mapped(asset_namespace)
             info = casted_item.get_casting_info()
         except Exception as e:
             print(e)
             continue
-        if any(info[4] == existing[4] for existing in casting):
-            continue
-        print(asset_namespace)
-        casting.append(info)
+        casting[asset_namespace] = info
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
@@ -260,12 +258,11 @@ class Shot(object):
         self.update_colors()
     
     def edited_casting(self):
-        casting = (self.casting or []) + self._edited_infos.get('added_casting', [])
-        for i in self._edited_infos.get('removed_casting', []):
-            for index, casted_item in enumerate(casting):
-                if i[4] == casted_item[4]:
-                    casting.pop(index)
-                    break
+        casting = self.casting or dict()
+        casting.update(self._edited_infos.get('added_casting', dict()))
+        for namespace, removed in self._edited_infos.get('removed_casting', dict()).items():
+            if namespace in casting:
+                del casting[namespace]
         return casting
      
     def has_edits(self):
@@ -447,10 +444,10 @@ class ShotLine(QtWidgets.QWidget):
         
         try:
             import maya
+            import maya.cmds
         except ImportError:
             self._maya = None
         else:
-            import maya.cmds
             self._maya = maya
             
         if self._maya is None:
@@ -731,7 +728,7 @@ class ShotLine(QtWidgets.QWidget):
     def _set_playback_range(self, shot):
         scene_first = self.layout_panel.layout_task.get_montage().get_scene_range()[0]
         self._maya.cmds.playbackOptions(min=scene_first+shot.first, max=scene_first+shot.last)
-        self._maya.cmds.currentTime(shot.first)
+        self._maya.cmds.currentTime(scene_first+shot.first)
 
     def _select_visible_assets(self, shot):
         scene_first = self.layout_panel.layout_task.get_montage().get_scene_range()[0]
@@ -739,17 +736,14 @@ class ShotLine(QtWidgets.QWidget):
         select_visible_assets(self._maya, (scene_first*2+shot.first+shot.last)/2, self.layout_panel.layout_task, shot)
 
     def _select_casting(self, shot):
-        import maya.cmds as cmds
         from ..utils import list_objects_in_namespace
 
         shot_infos = shot.shot_infos
         casting = shot_infos['casting']
         objects = []
-        for casted_item in casting:
-            asset_namespace = casted_item[4]
-            print(asset_namespace)
+        for asset_namespace in casting:
             objects += list_objects_in_namespace(asset_namespace)
-        cmds.select(objects)
+        self._maya.cmds.select(objects)
 
     def _copy_shot_casting(self, shot):
         self._shot_clipboard = shot.shot_infos['casting']
@@ -868,18 +862,23 @@ class LayoutPanel(QtWidgets.QWidget):
 
         try:
             import maya
+            import maya.cmds
         except ImportError:
             self._maya = None
         else:
-            import maya.cmds
             self._maya = maya
 
         self.layout_task = layout
         self._layout_scene = None
+        self._casting_info = None
         
         self.setLayout(QtWidgets.QVBoxLayout())
         
         self.title_lb = QtWidgets.QLabel(self)
+
+        self.filter_field = QtWidgets.QLineEdit(self)
+        self.filter_field.setPlaceholderText("Filter...")
+        self.filter_field.editingFinished.connect(self._filter_casting)
 
         self.casting_tree = CastingTree(self)
         self.casting_tree.setSortingEnabled(True)
@@ -895,12 +894,17 @@ class LayoutPanel(QtWidgets.QWidget):
         
         layout = self.layout()
         layout.addWidget(self.title_lb, 10)
+        layout.addWidget(self.filter_field, 10)
 
         layout.addWidget(self.casting_tree, 30)
         layout.addWidget(shot_line_ctrls, 10)
         layout.addWidget(self.shot_line, 50)
 
-        self.set_title(os.path.basename(self.get_layout_scene()))
+        scene_path = self.get_layout_scene()
+        if scene_path:
+            self.set_title(os.path.basename(scene_path))
+        else:
+            self.set_title(self.layout_task.name())
         self.update_casting_tree()
         self.update_shots()
         self.resize(500, 500)
@@ -915,10 +919,35 @@ class LayoutPanel(QtWidgets.QWidget):
             try:
                 self._layout_scene = self.layout_task.get_work_file().path()
             except:
-                self.set_title('/!\ Error getting layout scene path')
-                raise
+                pass
         return self._layout_scene
-    
+
+    def _filter_casting(self):
+        self.apply_filter(self.filter_field.text())
+
+    def apply_filter(self, filter):
+        it = QtWidgets.QTreeWidgetItemIterator(self.casting_tree)
+        col_indexes = range(self.casting_tree.columnCount())
+        lfilter = filter.lower()
+        if ':' in lfilter:
+            col_index, lfilter = lfilter.split(':', 1)
+            try:
+                col_index = int(col_index)
+            except ValueError:
+                pass
+            else:
+                col_indexes = [col_index - 1]
+
+        while it.value():
+            item = it.value()
+            matched = False
+            for c in col_indexes:
+                if lfilter in item.text(c).lower():
+                    matched = True
+                    break
+            item.setHidden(not matched)
+            it += 1
+
     def set_title(self, text):
         self.title_lb.setText(
             '<font size=+3><b>%s</b></font>' % (text,)
@@ -945,7 +974,9 @@ class LayoutPanel(QtWidgets.QWidget):
     def update_casting_tree(self):
         self.casting_tree.clear()
         self.casting_tree.setEnabled(False)
-        self._on_get_casting(self.layout_task.get_casting_info(), None)
+        if not self._casting_info:
+            self._casting_info = self.layout_task.get_casting_info()
+        self._on_get_casting(self._casting_info, None)
     
     def _on_get_casting(self, result, err):
         self.casting_tree.setEnabled(True)
@@ -953,16 +984,18 @@ class LayoutPanel(QtWidgets.QWidget):
             self.set_title('Error getting casting: %s' % (err,))
             return
 
-        for bank, asset_type, name, index, namespace, for_anim in result:
+        for namespace, info in result.items():
+            bank, asset_type, name, index, namespace, for_anim = info
             item = QtWidgets.QTreeWidgetItem(self.casting_tree)
             item.setText(0, namespace)
             item.setText(1, asset_type)
             item._casting_info = [bank, asset_type, name, index, namespace, for_anim]
+            item._namespace = namespace
             
     def update_shots(self):
         self.shot_line.clear()
         self.shot_line.setEnabled(False)
-        self._on_get_shots(self.layout_task.get_shots_info(), None)
+        self._on_get_shots(self.layout_task.get_shots_info(self._casting_info), None)
 
     def _on_get_shots(self, result, err):
         self.shot_line.setEnabled(True)
@@ -978,8 +1011,17 @@ class LayoutPanel(QtWidgets.QWidget):
     def _on_shot_selection_changed(self, selected_shots, clear_casting_selection=True):
         casting = set()
         for shot in selected_shots:
-            casting.update([ c[4] for c in shot.casting ])
-            
+            casting.update(list(shot.casting.keys()))
+
+        if selected_shots and self._maya:
+            shot = selected_shots[-1]
+            if shot.camera:
+                model_panel = self._maya.cmds.getPanel(wf=True)
+                if self._maya.cmds.getPanel(wf=True) in self._maya.cmds.getPanel(type='modelPanel'):
+                    self._maya.cmds.modelPanel(model_panel, e=True, camera=shot.camera)
+            scene_first = self.layout_task.get_montage().get_scene_range()[0]
+            self._maya.cmds.currentTime(int(scene_first+(shot.first+shot.last)/2))
+
         if clear_casting_selection:
             self.casting_tree.selectionModel().clearSelection()
         for i in range(self.casting_tree.topLevelItemCount()):
@@ -996,9 +1038,7 @@ class LayoutPanel(QtWidgets.QWidget):
     def select_casted_items(self, selected_shots):
         nodes = []
         for shot in selected_shots:
-            for item in shot.casting:
-                namespace = item[4]
-                print(namespace)
+            for namespace, item in shot.casting.items():
                 try:
                     ref_node = self._maya.cmds.ls(namespace + 'RN')[0]
                 except IndexError:
@@ -1007,7 +1047,7 @@ class LayoutPanel(QtWidgets.QWidget):
         self._maya.cmds.select(nodes)
     
     def _get_selected_assets(self):
-        ret = [ item._casting_info for item in self.casting_tree.selectedItems() ]
+        ret = dict((item._namespace, item._casting_info) for item in self.casting_tree.selectedItems())
         return ret
     
     def add_selected_assets_to_selected_shots(self):
@@ -1031,7 +1071,6 @@ class LayoutPanel(QtWidgets.QWidget):
         self._on_shot_selection_changed(selected_shots, clear_casting_selection=False)
     
     def auto_arrange_shots(self):
-        
         shots = sorted([ (shot.shot_name, shot) for shot in self.shot_line.shots() ])
         last_last = None
         for _, shot in shots:

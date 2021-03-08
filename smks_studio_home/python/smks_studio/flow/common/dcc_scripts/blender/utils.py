@@ -1,7 +1,7 @@
 import os
 import logging
 import re
-import json
+import fnmatch
 
 try:
     import bpy
@@ -15,7 +15,6 @@ logger = logging.getLogger('kabaret.smks_studio.blender')
 
 def print_message(text, *args):
     logger.debug(text, *args)
-    #.
 
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
@@ -275,7 +274,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         collection_pattern (str): the collection to link (Default is "*")
         instanciate (bool): to import a collection instance (Default is False)
         id (str): the id of the collection, usefull to numerotate (Default is None)
-        destination_scene (blender scene): the scene to link the collection (Default is None)
+        destination (blender scene or collection): the scene to link the collection (Default is None)
 
     Returns:
         list: all collections or collection instances imported
@@ -286,6 +285,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
     if not messager:
         messager = print_message
+
+    if not os.path.isfile(blender_path):
+        messager("Wrong filepath %s" % blender_path)
+        return
+
     messager("Reference %s" % blender_path)
 
     cols = set()
@@ -321,12 +325,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         # Set the id number to the collection name
         if not id:
             id = col.name
-
-        int_id = 1
-        try:
-            int_id = int(re.findall(r"\d+", id)[0])
-        except Exception as e:
-            print("Cannot find id number in %s: %s" % (id, e))
+        int_id = get_id(id)
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
         print("Search for %s" % collection_name)
@@ -406,25 +405,39 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     return imported
 
 
-def append_blender_objects(blender_path, collection_pattern='*', destination_scene=None,
-                           messager=None):
+def append_blender_objects(blender_path, id=None, collection_pattern='*', destination=None, messager=None):
     import fnmatch
     if not messager:
         messager = print_message
+
+    if not os.path.isfile(blender_path):
+        messager("Wrong filepath %s" % blender_path)
+        return
 
     messager("Import %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=False) as (data_src, data_dst):
         data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
 
-    if not destination_scene:
-        destination_scene = bpy.data.scenes[0]
+    if not destination:
+        destination = bpy.data.scenes[0].collection
 
     imported = []
 
     for col in data_dst.collections:
         if get_collection_parent(col, data_dst):
             continue
-        destination_scene.collection.children.link(col)
+        destination.children.link(col)
+
+        # Set the id number to the collection name
+        if not id:
+            id = col.name
+        int_id = get_id(id)
+        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
+        col.name = collection_name
+
+        for obj in col.all_objects:
+            obj.name = re.sub(r"\d+", "%03d" % int_id, obj.name)
+
         imported += col.all_objects
 
     return imported
@@ -464,7 +477,7 @@ def import_alembic(alembic_path, namespace=""):
     return collection.all_objects
 
 
-def create_collection(collectionName, parent=None, objects=None):
+def create_collection(collectionName, parent=None, objects=None, suffix=True):
     """
     Create a collection if doesn't exists
 
@@ -474,8 +487,9 @@ def create_collection(collectionName, parent=None, objects=None):
     Returns:
         blender object: the collection
     """
-    if not collectionName.rsplit('.', 1)[-1].startswith('0'):
+    if suffix and not collectionName.rsplit('.', 1)[-1].startswith('0'):
         collectionName += '.001'
+
     try:
         collection = bpy.data.collections[collectionName]
     except KeyError:
@@ -591,6 +605,30 @@ def find_objects(pattern):
     return objList
 
 
+def get_root_from_reference(reference_id, get_type="object"):
+
+    id = get_id(reference_id)
+    basename = reference_id.split("_id")[0]
+    asset_name = "*%s:ROOT.%03d" % (basename, id)
+    asset_collection = "*%s:MODEL.%03d" % (basename, id)
+
+    if get_type == "object":
+        all = bpy.data.objects
+    elif get_type == "collection":
+        all = bpy.data.collections
+
+    for element in all:
+        if fnmatch.fnmatch(element.name, asset_collection):
+            return element
+
+        elif fnmatch.fnmatch(element.name, asset_name):
+            return element
+
+        elif element.get("reference_id"):
+            if element["reference_id"] == reference_id:
+                return element
+
+
 def save_scene(filepath=None, messager=None):
     """
     save scene as new version.
@@ -644,6 +682,17 @@ def unselect_all():
 
 def selected_objects():
     return [object for object in bpy.data.objects if object.select_get()]
+
+
+def clean_transforms(objects):
+
+    if not isinstance(objects, list):
+        objects = [objects]
+
+    for object in objects:
+        object.location = (0, 0, 0)
+        object.rotation_euler = (0, 0, 0)
+        object.scale = (1, 1, 1)
 
 
 def reset_transforms():
@@ -770,76 +819,46 @@ def reset_normals(objects):
         object.data.normals_split_custom_set_from_vertices(normals)
 
 
-def create_cache_file(filepath):
-    """
-    create an alembic file cache object
+def get_camera(names):
+    import fnmatch
 
-    Args:
-        filepath (str): alembic filepath
+    if not isinstance(names, list):
+        names = [names]
 
-    Returns:
-        file_cache object: the created cache file
-    """
-
-    if os.path.splitext(filepath)[-1] != ".abc":
-        print("filepath is not an alembic")
-        return
-
-    # check if exists
-    for cache_file in bpy.data.cache_files:
-        if bpy.path.abspath(cache_file.filepath) == filepath:
-            return cache_file
-
-    bpy.ops.cachefile.open(filepath=filepath)
-    cache_file = bpy.data.cache_files.get(os.path.basename(filepath))
-
-    # Init cache file for listing objects path
-    obj = bpy.data.objects.get('abc')
-    if not obj:
-        obj = bpy.data.objects.new('abc', None)
-    c = obj.constraints.new('TRANSFORM_CACHE')
-    c.cache_file = cache_file
-    bpy.context.view_layer.update()
-    bpy.data.objects.remove(obj)
-
-    return cache_file
+    for name in names:
+        for obj in bpy.data.objects:
+            if obj.type == "CAMERA" and fnmatch.fnmatch(obj.name, name):
+                return obj
 
 
-def assign_alembic_to_objects(obj_list, alembic_filepath, is_match,
-                              read_data={"VERT", "POLY", "UV", "COLOR"}):
-    """
-    assign an alembic to a list of objects
+def set_active_camera(camera):
+    bpy.context.scene.camera = camera
 
-    Args:
-        obj_list (list): a list of blender object on which apply the mesh sequence cache
-        alembic_filepath (string): alembic filepath
-        is_match (function): the function to see if alembic object path match with the current object
-        read_data (dict): which data will be used by alembic The value can be VERT, POLY, UV and COLOR
-            (Default is {"VERT", "POLY", "UV", "COLOR"})
 
-    Returns:
-        bool: true if succeeded
-    """
+def set_range(start, end):
+    bpy.context.scene.frame_start = start
+    bpy.context.scene.frame_end = end
 
-    cache_file = create_cache_file(alembic_filepath)
-    if not cache_file:
-        return False
 
-    for obj in obj_list:
-        if obj.type not in ("MESH", "CURVE"):
+def replace_linked_collection(objects, new_filepath):
+
+    for obj in objects:
+        if obj.is_instancer:
+            name = obj.instance_collection.name
+        else:
             continue
 
-        obj_path = next(abc_obj_path for abc_obj_path in cache_file.object_paths if is_match(obj, abc_obj_path))
+        with bpy.data.libraries.load(filepath=new_filepath, link=True) as (data_src, data_dst):
+            data_dst.collections = [col for col in data_src.collections if col in name]
 
-        modifier = obj.modifiers.new(name="MeshSequenceCache",
-                                     type='MESH_SEQUENCE_CACHE')
+        if data_dst.collections:
+            tmp_col = data_dst.collections[0]
 
-        modifier.cache_file = cache_file
-        modifier.object_path = obj_path.path
-        modifier.read_data = read_data
+        bpy.context.scene.collection.children.link(tmp_col)
 
-        # move modifier to top
-        for i in range(len(obj.modifiers)-1):
-            bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
+        if obj.is_instancer:
+            obj.instance_collection = tmp_col
+        else:
+            obj.data = tmp_col.objects[0].data
 
-    return True
+        bpy.context.scene.collection.children.unlink(tmp_col)

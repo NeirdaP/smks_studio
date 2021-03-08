@@ -76,25 +76,42 @@ class ShotInputs(Inputs):
 
     def __init__(self, parent, name):
         super(ShotInputs, self).__init__(parent, name)
-        if len(self) < len(self._shot.casting):
-            self.update_from_casting()
+        # if len(self) < len(self._shot.casting):
+        #     self.update_from_casting()
 
     def make_name(self, asset, id):
         return "%s_id%s" % (asset.name(), id)
 
+    def get_input_from_asset(self, asset, id=None):
+        if id is not None:
+            try:
+                return self.get_mapped(self.make_name(asset, id))
+            except flow.MappedNameError:
+                return None
+        else:
+            asset_name = asset.name()
+            for name in self.mapped_names():
+                if name.startswith(asset_name):
+                    input = self.get_mapped(name)
+                    if input.asset.get() == asset:
+                        return input
+        return None
+
     def update_from_casting(self):
         existing = set(self.mapped_names())
         if self._task.enabled_casting_actor_types():
-            for item in self._shot.casting.mapped_items():
-                asset = item.asset.get()
-                if asset:
-                    if self.make_name(asset, item.cast_id.get()) in existing:
-                        existing.remove(self.make_name(asset, item.cast_id.get()))
-                    else:
-                        try:
-                            existing.remove(self.add_input_from_asset(asset, item.cast_id.get()).name())
-                        except (ValueError, KeyError):
-                            pass
+            for name in self._shot.casting.mapped_names():
+                if name in existing:
+                    input = self.get_mapped(name)
+                    item = self._shot.casting.get_mapped(name)
+                    input.enabled.set(item.enabled.get())
+                    existing.remove(input.name())
+                else:
+                    item = self._shot.casting.get_mapped(name)
+                    try:
+                        existing.remove(self._add_input_from_asset(item.casted.get(), item.cast_id.get()).name())
+                    except (ValueError, KeyError):
+                        pass
         for name in existing:
             if isinstance(self.get_mapped(name), AssetActorInput):
                 self.remove(name)
@@ -140,6 +157,9 @@ class ShotInputs(Inputs):
                 if isinstance(input, AssetActorInput) and input.asset.get() == asset\
                         and (not cast_id or cast_id == self.get_mapped(existing_name).cast_id.get()):
                     return input
+        return self._add_input_from_asset(asset, cast_id)
+
+    def _add_input_from_asset(self, asset, cast_id=None):
         input_name = asset.name()
         if cast_id:
             input_name = "%s_id%s" % (input_name, cast_id)
@@ -352,7 +372,22 @@ class ShotProductTask(ProductTask):
         return super(ShotProductTask, self).get_default_work_type(for_basename)
 
     def title(self):
-        return "%s %s" % (self._shot.name().title(), self.name().title())
+        return "%s %s" % (self.get_shot().name().title(), self.name().title())
 
     def get_shot(self):
         return self._shot
+
+    def get_casting_info(self, base_casting=None):
+        return self.get_shot().get_casting_info()
+
+    def get_shots_info(self, base_casting=None):
+        return self.get_shot().get_shots_info(base_casting)
+
+    def set_shots_info(self, info):
+        return self.get_shot().set_shots_info(info)
+
+    def get_montage(self):
+        return self.get_shot().montage
+
+    def get_casting(self):
+        return self.get_shot().get_casting()

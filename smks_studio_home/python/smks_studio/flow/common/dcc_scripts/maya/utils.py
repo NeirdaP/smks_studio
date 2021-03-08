@@ -803,6 +803,8 @@ def import_files(files_by_namespace, messager=None):
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None):
+    from smks_studio.utils.file import make_smart_path
+    scene_path = make_smart_path(scene_path)
     messager = messager or print_message
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
 
@@ -820,6 +822,10 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
         namespace=namespace,
         returnNewNodes=True,
     )
+    if not loaded:
+        messager('\t Unload Reference %s' % namespace)
+        cmds.file(unloadReference='%sRN' % namespace)
+        return []
     if parent and cmds.objExists(parent):
         parented = []
         for root in reference_roots(namespace):
@@ -829,12 +835,11 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
             except RuntimeError:
                 pass  #
         return parented + ls(new_nodes, transforms=False)
-    if not loaded:
-        cmds.file(unloadReference='%sRN' % namespace)
     return new_nodes
 
 
 def change_reference(ref_node, scene_path, loaded=True, messager=None):
+    from smks_studio.utils.file import make_smart_path
     messager = messager or print_message
     messager('Change reference of %s:%s' % (ref_node, scene_path))
 
@@ -844,13 +849,12 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
             messager("Cannot find reference %s" % ref_node)
             return
 
-    if not loaded:
-        cmds.file(unloadReference=ref_node)
-
     current_path = os.path.abspath(cmds.referenceQuery(ref_node, filename=True, unresolvedName=True)).rsplit('{', 1)[0]
     messager("%s %s" % (current_path, os.path.abspath(scene_path)))
     if current_path == os.path.abspath(scene_path):
         messager("\tReference is already from %s" % scene_path)
+        if not loaded:
+            cmds.file(unloadReference=ref_node)
         return
 
     file_type = "mayaAscii"
@@ -858,6 +862,7 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
         file_type = "Alembic"
     elif scene_path.endswith('.mb'):
         file_type = "mayaBinary"
+    scene_path = make_smart_path(scene_path)
 
     new_nodes = cmds.file(
         str(scene_path),
@@ -865,6 +870,9 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
         loadReference=str(ref_node),
         returnNewNodes=True,
     )
+
+    if not loaded:
+        cmds.file(unloadReference=ref_node)
     return new_nodes
 
 
@@ -877,7 +885,7 @@ def unload_reference(ref, messager=None):
         ref_scene_path = ref
     else:  # is namespace
         node = ref
-        if not node.endswith('RN'):
+        if 'RN' not in node:
             node += 'RN'
         try:
             ref_scene_path = cmds.referenceQuery(node, filename=True)
@@ -890,18 +898,18 @@ def unload_reference(ref, messager=None):
 def load_reference(ref, messager=None):
     messager = messager or print_message
 
-    messager('Unloading Reference %s' % ref)
+    messager('loading Reference %s' % ref)
     if os.path.dirname(ref):  # is path
         node = cmds.referenceQuery(ref, referenceNode=True)
         ref_scene_path = ref
     else:  # is namespace
         node = ref
-        if not node.endswith('RN'):
+        if 'RN' not in node:
             node += 'RN'
         try:
             ref_scene_path = cmds.referenceQuery(node, filename=True)
         except Exception as e:
-            messager("ERROR when unloading %r: %r" % (node, e))
+            messager("ERROR when loading %r: %r" % (node, e))
             return
     cmds.file(ref_scene_path, loadReference=node)
 
@@ -927,20 +935,26 @@ def remove_reference(ref, messager=None):
 def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload=False, messager=None):
     messager = messager or print_message
 
-    messager('Ensuring Reference to (%s:)%s' % (namespace, ref_scene_path,))
+    messager('Ensuring Reference to (%s:)%s %s' % (namespace, ref_scene_path, "(Disabled)" if not loaded else ''))
     node = namespace
-    if not node.endswith('RN'):
+
+    if 'RN' not in node:
         node += 'RN'
+
     try:
         existing_path = cmds.referenceQuery(node, filename=True)
     except RuntimeError as e:
         return add_reference(ref_scene_path, parent=parent, namespace=namespace, loaded=loaded, messager=messager)
-    else:
-        if loaded and (reload
-                       or not cmds.referenceQuery(node, isLoaded=True)
-                       or os.path.abspath(existing_path) != os.path.abspath(ref_scene_path)):
+    if loaded:
+        if reload or not cmds.referenceQuery(node, isLoaded=True) or \
+                os.path.abspath(existing_path) != os.path.abspath(ref_scene_path):
             cmds.file(ref_scene_path, loadReference=node)
-        return cmds.referenceQuery(node, nodes=True, dagPath=True)
+        for root in reference_roots(namespace):
+            try:
+                cmds.parent(root, parent)
+            except RuntimeError:
+                pass
+    return cmds.referenceQuery(node, nodes=True, dagPath=True)
 
 
 def reload_reference(ref_scene_path, namespace, messager=None):
@@ -961,9 +975,11 @@ def reload_reference(ref_scene_path, namespace, messager=None):
 
 def reference_path(ref, resolved=False):
     node = ref
-    if not node.endswith('RN'):
-        node += 'RN'
-    return cmds.referenceQuery(node, filename=True, unresolvedName=not resolved)
+    try:
+        return cmds.referenceQuery(node, filename=True, unresolvedName=not resolved)
+    except RuntimeError as e:
+        print(e)
+        return cmds.referenceQuery(node+'RN', filename=True, unresolvedName=not resolved)
 
 
 def roots_of(objects, reference=True):
@@ -1498,6 +1514,26 @@ def delete_history(asset_list):
         cmds.delete(asset, constructionHistory=True)
 
 
+def get_all_actors_by_type(actor_type):
+
+    ref_paths = [path for path in cmds.file(query=True, reference=True) if actor_type in path]
+
+    all_actors = []
+
+    for path in ref_paths:
+        namespace = cmds.referenceQuery(path, namespace=True)
+
+        root = "%s:GEO" % namespace
+
+        if not cmds.objExists(root):
+            continue
+            print("%s not found" % root)
+
+        all_actors.append(cmds.ls(root, l=True)[0])
+
+    return all_actors
+
+
 def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timeline=False, file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True):
     '''
     :return geo: List of geometry to cache
@@ -1589,37 +1625,33 @@ def import_mcx_cacheList(geo_list, cache_path, cache_file_list=[]):
     if not os.path.isdir(os.path.dirname(cache_path)):
         raise Exception('Cache path "{0}" does not exist!'.format(cache_path))
     if not cache_path.endswith('/'):
-        cache_path = '{0}/'.format(cache_path)
+        cache_ext = os.path.splitext(cache_path)[-1]
+        cache_path = os.path.splitext(cache_path)[0]
 
     # Check cacheFile list
     if cache_file_list and not (len(cache_file_list) == len(geo_list)):
         raise Exception('Cache file and geometry list does not match!')
 
     # For each geometry in list
-    for i in range(len(geo_list)):
+    for i, geo in enumerate(geo_list):
         # Check geo
-        if not cmds.objExists(geo_list[i]):
+        if not cmds.objExists(geo):
             continue
             # raise Exception('Geometry "{0}" does not exist'.format(geo_list[i]))
 
         # Determine cache file
         if cache_file_list:
-            cache_file = '{0}{1}.mcx'.format(cache_path, cache_file_list[i])
+            cache_file = '{0}{1}{2}'.format(cache_path, cache_file_list[i], cache_ext)
 
         else:
-            # Get geometry shape
-            shape_list = cmds.listRelatives(geo_list[i], shapes=True, noIntermediate=True, parent=True)
-            if not shape_list:
-                raise Exception('No valid shape found for geometry!')
-            geo_shape = shape_list[0]
-            cache_file = '{0}{1}.mcx'.format(cache_path, geo_shape)
+            cache_file = '{0}{1}'.format(cache_path, cache_ext)
 
         # Check file
         if not os.path.isfile(cache_file):
             raise Exception('Cache file "{0}" does not exist!'.format(cache_file))
 
         # Import cache
-        import_mcx_cache(geo_list[i], cache_file)
+        import_mcx_cache(geo, cache_file)
 
 
 def import_mcx_cache(geo, cache_file):
@@ -1631,7 +1663,6 @@ def import_mcx_cache(geo, cache_file):
     :rtype cacheFile: str
     '''
     import os
-    from maya import mel
 
     # Check geo
     if not cmds.objExists(geo):
@@ -1643,7 +1674,9 @@ def import_mcx_cache(geo, cache_file):
 
     # Load cache
     mel_cmd = 'doImportCacheFile "%s" "" {"%s"} {};' % (cache_file, geo)
-    mm.eval(mel_cmd)
+    print (mel_cmd)
+
+    mel.eval(mel_cmd)
 
 
 def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame=True, is_temp=True):
@@ -1729,6 +1762,9 @@ def repath_all_with_smart_paths():
         if os.path.exists(path):
             change_reference(reference, path)
 
+def get_camera(name):
+    return cmds.ls(name, type="camera")[0]
+
 
 def bake_hair(namespace, first, last, export_path, name, messager):
     messager('Exporting Hair Cache to %r' % (export_path,))
@@ -1774,13 +1810,8 @@ def bake_hair(namespace, first, last, export_path, name, messager):
 
 def copy_paste_animation(asset_source, asset_target):
     attrList = cmds.listAttr(asset_source, keyable=True)
-
     shin = cmds.playbackOptions(animationStartTime=True, query=True)
     shout = cmds.playbackOptions(animationEndTime=True, query=True)
-
-    print('asset_source : ', asset_source)
-    print('asset_target : ', asset_target)
-
     if attrList:
         for attr in attrList:
             try:
@@ -1788,16 +1819,3 @@ def copy_paste_animation(asset_source, asset_target):
                 cmds.pasteKey(asset_target, time=(shin, shout), option='replace')
             except:
                 continue
-
-def createGroupHierarchy(path):
-    """Create a succession of empty transforms if they do not exist"""
-    tmpPath = ''
-    for i in path.strip('|').split('|'):
-        if cmds.objExists(tmpPath + '|' + i):
-            pass
-        else:
-            group = cmds.group(empty=True, name=i)
-            if tmpPath:
-                parented = cmds.parent(group, tmpPath)
-                cmds.rename(parented, i)
-        tmpPath = tmpPath + '|' + i

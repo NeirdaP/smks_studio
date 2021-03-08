@@ -1,5 +1,6 @@
 import os
 import logging
+import random
 
 from kabaret import flow
 
@@ -112,12 +113,6 @@ class TaskStatusValue(flow.values.ChoiceValue):
                     self.set(value)
             except Exception:
                 pass
-
-    def get(self):
-        assigned = self._task.assigned.get()
-        if assigned and assigned.is_current_user():
-            self.update_from_prod_tracker()
-        return super(TaskStatusValue, self).get()
 
 
 class Planning(SmksObject):

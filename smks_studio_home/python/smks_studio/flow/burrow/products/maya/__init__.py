@@ -28,12 +28,59 @@ class MakeMayaProductJob(MayaLocalJob):
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
+
         self._product.build(self, worker)
+
+
+class SynchroCastingJob(MayaLocalJob):
+    _product = flow.Parent(2)
+
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        worker.set_log_filename(self.get_log_filename())
+        product_file = self._product.file.path()
+
+        STEPS = 4
+
+        worker.set_progress(1, STEPS, 'Initializing Scene.')
+        maya_utils.open_scene(product_file, self._product.get_maya_settings(), worker.message)
+        worker.set_progress(2, STEPS, 'Synchro Casting.')
+        self._product.synchronize_casting_from_scene()
+        worker.set_progress(4, STEPS, 'End Synchro Casting.')
+
+
+class SynchroCastingJobs(SingleRunningJobs):
+    _product = flow.Parent()
+
+    def mapped_type(cls):
+        return SynchroCastingJob
+
+
+class SynchroCastingAction(RunJobAction):
+    ICON = 'reset'
+
+    _product = flow.Parent()
+
+    DEFAULT_MESSAGE = 'Remake Kabaret Casting'
+    OK = "Go For it Bro !"
+
+    def _get_jobs(self, button):
+        return self._product.synchro_casting_jobs
+
+    def _configure_job(self, job, button):
+        return
 
 
 class MayaProduct(Product):
 
     FAMILY = "Maya"
+
+    with flow.group("Synchro Casting"):
+        synchro_casting_jobs = flow.Child(SynchroCastingJobs)
+        synchro_casting = flow.Child(SynchroCastingAction)
+
+    def pre_make_product(self):
+        self.file.trash_local()
 
     def _injection_provider(self, slot_name, default_type):
         return MayaScene
@@ -84,6 +131,90 @@ class MayaProduct(Product):
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
+
+    def synchronize_casting_from_scene(self):
+        import maya.cmds as cmds
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        main_asset = self._asset
+        references = utils.ls(rf=True)
+
+        existing = set(main_asset.casting.mapped_names())
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        added = []
+        removed = []
+
+        for ref in references:
+            print("Process %s" % ref)
+
+            try:
+                namespace = cmds.referenceQuery(ref, namespace=True)
+            except RuntimeError:
+                continue
+            if namespace.startswith(':'):
+                namespace = namespace[1:]
+            namespace = namespace.split(':')[0]
+            sub_asset, id = namespace.rsplit('_id', 1)
+            try:
+                id = int(id)
+            except ValueError:
+                continue
+            print("Find %s %s" % (sub_asset, id))
+            casted = main_asset.casting.find(sub_asset, id)
+            if not casted:
+                try:
+                    sub_asset = self.root().project().assets.get_mapped(sub_asset)
+                except Exception as e:
+                    print(e)
+                else:
+                    print("Not Found, add %s" % sub_asset)
+                    casted = main_asset.casting.add(sub_asset, id,
+                                                    origin="Synchro Casting of %s" % self.file.path_basename())
+                    added.append(casted)
+
+            if casted:
+                path = utils.reference_path(ref)
+                print("Found %s:%s" % (casted.reference_id.get(), path))
+                input = self._task.inputs.get_input_from_asset(casted.asset.get(), casted.cast_id.get())
+                if not input:
+                    input = self._task.inputs.add_input_from_asset(casted.asset.get(), casted.cast_id.get())
+                input.actor.set_from_path(path)
+                print("\tActor %s:%s" % (input.name(), input.actor.get()))
+                new_ref_name = "%sRN" % casted.reference_id.get()
+                if ref != new_ref_name:
+                    utils.unload_reference(ref)
+                    try:
+                        cmds.rename(ref, new_ref_name)
+                    except RuntimeError:
+                        pass
+                    else:
+                        ref = new_ref_name
+                    utils.load_reference(ref)
+                if casted.name() in existing:
+                    existing.remove(casted.name())
+
+        for name in existing:
+            try:
+                input = self._task.inputs.get_mapped(name)
+                if not isinstance(input.actor.get_actor(), MayaActor):
+                    continue
+            except Exception as e:
+                print(e)
+                continue
+            print("Remove %s" % name)
+            removed.append(name)
+            main_asset.casting.remove(name)
+
+        if removed:
+            main_asset.casting.notify_modification(removed, 'remove')
+        if added:
+            main_asset.casting.notify_modification(added, 'add')
+
+        self._task.inputs.update_from_casting()
+
+        logger.info("Synchronize Ended")
+        print("\nSynchronize Ended\n\n")
 
 
 class MayaBinaryProduct(MayaProduct):

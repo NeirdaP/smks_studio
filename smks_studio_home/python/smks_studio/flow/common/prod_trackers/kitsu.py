@@ -22,7 +22,7 @@ def handle_route_error(function):
         try:
             return function(*args, **kwargs)
         except gazu.exception.RouteNotFoundException as e:
-            raise InvalidIDError(str(e))
+            raise InvalidIDError("%s (args: %r, kwargs: %r)" % (str(e), args, kwargs))
     return handled_function
 
 
@@ -52,7 +52,7 @@ class KitsuClient(ProdTrackerClient):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
         gazu.log_in(self.login.get(), self._password.get())
         self.project = gazu.project.get_project_by_name(self.project_name.get())
-
+        gazu.cache.enable()
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -80,8 +80,15 @@ class KitsuClient(ProdTrackerClient):
                 pass
         return person
 
-    def find_asset_id(self, name=''):
+    def find_asset_id(self, name):
         return gazu.asset.get_asset_by_name(self.project, name)["id"]
+
+    def find_shot_id(self, sequence_name, shot_name):
+        sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
+        return gazu.shot.get_shot_by_name(sequence, shot_name)["id"]
+
+    def find_asset_tasks(self, asset_name, task_name):
+        gazu.client.get("data/projects")
 
     def get_assets(self):
         assets = []
@@ -262,15 +269,16 @@ class KitsuClient(ProdTrackerClient):
         sequence = gazu.shot.get_sequence_by_name(self.project, seq_name)
         if not sequence:
             sequence = gazu.shot.new_sequence(self.project, seq_name)
-
+        nb_frames = None
+        if frame_in is not None and frame_out is not None:
+            nb_frames = frame_out - frame_in + 1
         shot = gazu.shot.get_shot_by_name(sequence, shot_name)
         if not shot:
             shot = gazu.shot.new_shot(self.project, sequence, shot_name,
-                                      frame_in=frame_in, frame_out=frame_out, data=metadata)
-        elif (frame_in and frame_out) or metadata:
-            data = dict(frame_in=frame_in, frame_out=frame_out)
-            data.update(metadata)
-            gazu.shot.update_shot_data(shot, data)
+                                      nb_frames=nb_frames, frame_in=frame_in,
+                                      frame_out=frame_out, data=metadata)
+        elif (frame_in or frame_out) or metadata:
+            self.update_shot_range(shot, frame_in, frame_out)
 
         if tasks is None:
             tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
@@ -291,7 +299,12 @@ class KitsuClient(ProdTrackerClient):
         return shot["id"]
 
     def update_shot_range(self, shot, frame_in, frame_out):
-        gazu.shot.update_shot_data(shot, dict(frame_in=frame_in, frame_out=frame_out))
+        if not shot.get('nb_frames'):
+            shot['nb_frames'] = (frame_out - frame_in + 1)
+        data = shot.get('data', dict())
+        data.update(dict(frame_in=frame_in, frame_out=frame_out))
+        shot['data'] = data
+        gazu.shot.update_shot(shot)
 
     def update_shot_metadata(self, shot, **metadata):
         gazu.shot.update_shot_data(shot, metadata)
@@ -315,11 +328,13 @@ class KitsuClient(ProdTrackerClient):
 
     @handle_route_error
     def get_task_status(self, task):
-        if isinstance(task, basestring):
-            task = gazu.task.get_task(task)
-        if task['task_status_id'] not in self._status:
+        if isinstance(task, dict):
+            task = task['id']
+        status = gazu.task.get_task_status(task)
+
+        if status not in self._status:
             self._update_status()
-        return self._status[task['task_status_id']]['short_name'].upper()
+        return self._status[status]['short_name'].upper()
 
     @handle_route_error
     def get_task_assigned_user(self, task):
@@ -338,6 +353,24 @@ class KitsuClient(ProdTrackerClient):
             user = self.root().session().cmds.Flow.find_user(email=assigned['email'], full_name=assigned['full_name'])
             return user
         return None
+
+    @handle_route_error
+    def get_user_tasks(self, user):
+        tasks = gazu.task.all_tasks_for_person(user)
+        return tasks
+
+    @handle_route_error
+    def get_current_user_tasks(self):
+        if self._current_user:
+            tasks = gazu.task.all_tasks_for_person(self._current_user)
+            result = dict()
+            for task in tasks:
+                result[task['id']] = dict(status=task['task_status_short_name'].upper(),
+                                          name=task['task_type_name'],
+                                          parent_name=task['entity_name'],
+                                          is_from_shot=bool(task['sequence_name']))
+            return result
+        return []
 
     @handle_route_error
     def get_task_link(self, task):

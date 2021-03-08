@@ -590,10 +590,10 @@ class Sequence(SmksObject, FolderMixin):
     def get_casting(self):
         return self.casting
 
-    def get_casting_info(self):
+    def get_casting_info(self, base_casting=None):
         '''
-        Return a list of:
-            [bank, asset_type, name, index, namespace, for_anim]
+        Return a dict of:
+             casted_id -> [bank, asset_type, name, index, namespace, for_anim]
 
         Used by some clients with client.cmds.Projects.call()
         '''

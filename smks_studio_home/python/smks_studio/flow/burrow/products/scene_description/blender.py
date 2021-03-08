@@ -56,10 +56,41 @@ class BlenderSceneDescription(SceneDescriptionJson):
 
     @classmethod
     def apply_scene_info(cls, scene_info):
-        # TODO:
-        pass
+        import bpy
+        bpy.context.scene.frame_start = scene_info["frame_in"]
+        bpy.context.scene.frame_end = scene_info["frame_out"]
 
     @classmethod
     def apply_asset_info(cls, reference_id, asset_dict):
-        # TODO:
-        pass
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import have_alembic
+
+        asset_root = blender_utils.get_root_from_reference(reference_id)
+        asset_col = blender_utils.get_root_from_reference(reference_id, get_type="collection")
+
+        print('........', reference_id)
+        if not asset_col or not asset_root:
+            print("error on col or root")
+            return
+
+        btransforms = cls.transforms_to_blender(asset_dict.get("translation", (0, 0, 0)),
+                                                asset_dict.get("rotation", (0, 0, 0)),
+                                                asset_dict.get("scale", (0, 0, 0)))
+
+        if not have_alembic(asset_col.all_objects):
+            asset_root.location = btransforms["translation"]
+            asset_root.rotation_euler = btransforms["rotation"]
+            asset_root.scale = btransforms["scale"]
+
+    def transforms_to_blender(location, rotation, scale):
+        import math
+        from mathutils import Euler
+
+        degres_to_radian = math.pi / 180.0
+        rotation = [rotation[0] * degres_to_radian, -rotation[2] * degres_to_radian, rotation[1] * degres_to_radian]
+
+        return {
+            'translation': [location[0] * 0.1, -location[2] * 0.1, location[1] * 0.1],
+            'rotation': Euler(rotation, "XZY").to_quaternion().to_euler("XYZ"),
+            'scale': [scale[0], scale[2], scale[1]],
+        }

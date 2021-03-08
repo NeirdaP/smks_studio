@@ -721,3 +721,41 @@ class SmksFlow(Flow):
             self.flush_projects()
             rreload(project_module)
         self.get_project_root(project_name, reload_first=False)
+
+    def get_project_root(self, project_name, reload_first=False):
+        import traceback
+        from kabaret.app.actors.flow.utils import import_object
+        from kabaret.app.actors.flow.actor import ProjectRoot
+
+        try:
+            return self.project_roots[project_name]
+        except Exception:
+            pass
+        project_type_name = self.get_project_qualified_type_name(project_name)
+        try:
+            ProjectType = import_object(project_type_name, reload_modules=reload_first, clear_linecache=reload_first)
+        except Exception as err:
+            message = 'Could not create project %r: ' \
+                      'unable to load the project class %r: %s' % (
+                          project_name,
+                          project_type_name,
+                          err
+                      )
+            self._session.log_error(traceback.format_exc())
+            self._session.log_error(
+                message
+            )
+            raise Exception(
+                message
+            )
+
+        value_store = self.create_project_value_store(project_name)
+        root = ProjectRoot(value_store)
+        root._project = None
+        self.project_roots[project_name] = root
+        root._set_session(self.session())
+        project = ProjectType(root, project_name)
+        root._set_project(project)
+        root.add_object_touched_handler(self._on_object_touched)
+
+        return root

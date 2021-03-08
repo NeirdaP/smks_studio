@@ -189,8 +189,33 @@ def execute_in_maya(meshList, jsonPath):
 
             parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
 
-    if cmds.objExists('c_rigAdd'):
-        parse_additive_rig_attributes(jsonPath, asset='c_rigAdd')
+    for rig in cmds.ls("*:c_rigAdd", l=True):
+        parse_additive_rig_attributes(jsonPath, asset=rig)
+
+
+def execute_for_camera(camera, json_path, start, end):
+    delete_json(json_path)
+
+    if not camera:
+        raise ValueError("Invalid camera")
+
+    data = {}
+    for attr in cmds.listAnimatable(camera):
+        short_attr = attr.split(".")[-1]
+        data[short_attr] = {}
+
+        cmds.bakeResults(attr, t=(start, end))
+        key_values = cmds.keyframe(attr, q=True, vc=True)
+
+        for frame, value in enumerate(key_values or []):
+            if frame == 0:
+                data[short_attr][int(start + frame)] = value
+                continue
+            if value != key_values[frame - 1]:
+                data[short_attr][int(start + frame)] = value
+
+    with open(json_path, "w") as file:
+        json.dump(data, file, indent=4)
 
 
 if __name__ == '__main__':
