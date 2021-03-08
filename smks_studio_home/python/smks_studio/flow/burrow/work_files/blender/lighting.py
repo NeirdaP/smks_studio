@@ -141,29 +141,28 @@ class BlenderLightingWork(BlenderWork):
     def build(self, job, worker):
         import bpy
 
-        if isinstance(self, BlenderConfoAnimWork):
-            super(BlenderLightingWork, self).build(job, worker)
+        is_update = job.update.get()
+        self.file.add_to_versioning()
 
-        else:
-            self.file.add_to_versioning()
+        work_path = self.file.working_path()
+        main_source = self.main_source.get()
+        source_path = ''
+        if main_source:
+            source_path = main_source.file_path()
 
-            work_path = self.file.working_path()
-            main_source = self.main_source.get()
-            source_path = ''
-            if main_source:
-                source_path = main_source.file_path()
+        job.set_progress(0, 100, "Initialize")
+        self.pre_configure_scene(job, worker, source_path, work_path, is_update)
 
-            job.set_progress(0, 100, "Initialize")
-            bpy.ops.wm.open_mainfile(filepath=source_path)
+        if not is_update:
             self.configure_scene(worker, source_path)
 
-            job.set_progress(75, 100, "Saving")
-            bpy.ops.file.make_paths_absolute()
-            bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
+        job.set_progress(75, 100, "Saving")
+        bpy.ops.file.make_paths_absolute()
+        bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
 
-            if job.do_publish.get():
-                job.set_progress(80, 100, "Publishing")
-                self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+        if job.do_publish.get():
+            job.set_progress(80, 100, "Publishing")
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def update(self, **kwargs):
         try:
@@ -236,6 +235,10 @@ class BlenderLightingWork(BlenderWork):
                 import_attributes_in_blender.execute_in_blender(product.get_direct_read_path())
             """
 
+    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
+        import bpy
+        bpy.ops.wm.open_mainfile(filepath=source_path)
+
     def configure_scene(self, worker, source_path):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
@@ -276,11 +279,12 @@ class BlenderLightingWork(BlenderWork):
 
     def ingest_actor_render(self, input, worker, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
-            reference_external_scene, get_root_from_reference
+            reference_external_scene, get_root_from_reference, find_layer_collection
 
         namespace = input.namespace.get()
         worker.message("%s : ingest actor render" % namespace)
 
+        # switch actor render
         actor_res = self.get_default_actor_resolution()
         if actor_res in input.actor.choices():
             input.actor.set(actor_res)
@@ -288,13 +292,10 @@ class BlenderLightingWork(BlenderWork):
             worker.message("%s : cannot switch to %s" % (namespace, actor_res))
 
         actor_input = input.actor.get_actor()
-        print(actor_input)
         if type(actor_input) in self._task.enabled_casting_actor_types():
 
             asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
             actor_filepath = actor_input.get_direct_read_path()
-
-            print(actor_filepath)
 
             if not os.path.isfile(actor_filepath):
                 worker.warning("%s : invalid filepath" % namespace)
@@ -302,6 +303,7 @@ class BlenderLightingWork(BlenderWork):
 
             if self.is_actor_anim(namespace):
                 append_blender_objects(actor_filepath,
+                                       id=namespace,
                                        collection_pattern='*:MODEL*',
                                        destination=asset_type_col)
 
@@ -320,6 +322,13 @@ class BlenderLightingWork(BlenderWork):
                 asset_root["reference_id"] = namespace
             else:
                 worker.warning("%s : import actor failed" % namespace)
+                return
+
+            # hide useless collection
+            for col in asset_col.children:
+                if ":HIDE" in col.name:
+                    layer = find_layer_collection(col.name)
+                    layer.exclude = True
 
     def ingest_anim_baked(self, input, worker, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -364,7 +373,7 @@ class BlenderLightingWork(BlenderWork):
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: obj["reference_id"] in abc_obj_path.path,
+            is_match=lambda obj, abc_obj_path: abc_obj_path.path.endswith("%s:locator" % obj["reference_id"]),
             type="constraint",
             scale=1)
 
@@ -395,6 +404,35 @@ class BlenderConfoAnimWork(BlenderLightingWork):
     def get_default_actor_resolution(self):
         return "Actor Render LO"
 
+    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        import bpy
+
+        if not is_update or not os.path.isfile(work_path):
+            blender_utils.remove_all()
+            if os.path.isfile(source_path) and source_path.endswith('.blend'):
+                bpy.ops.wm.open_mainfile(filepath=source_path)
+            self._init_blender_settings()
+        else:
+            bpy.ops.wm.open_mainfile(filepath=work_path)
+
+        max_inputs = len(self._task.inputs)
+        for i, input in enumerate(self._task.inputs.mapped_items()):
+            job.set_progress(10 + (i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+            self._ingest_input(worker, source_path, input, is_update)
+
+    def configure_scene(self, worker, source_path):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        camera = blender_utils.get_camera(self._shot.get_cameras())
+
+        if camera:
+            blender_utils.set_active_camera(camera)
+            camera.data.dof.use_dof = True
+            camera.data.dof.aperture_fstop = 0.8
+
+        self.apply_blender_settings()
+
     def apply_blender_settings(self, scene=None):
         #super(BlenderConfoAnimWork, self).apply_blender_settings()
 
@@ -416,15 +454,3 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.render.use_simplify = True
         scene.render.simplify_subdivision = 2
         scene.render.simplify_subdivision_render = 2
-
-    def configure_scene(self, worker, source_path):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-
-        camera = blender_utils.get_camera(self._shot.get_cameras())
-
-        if camera:
-            blender_utils.set_active_camera(camera)
-            camera.data.dof.use_dof = True
-            camera.data.dof.aperture_fstop = 0.8
-
-        self.apply_blender_settings()

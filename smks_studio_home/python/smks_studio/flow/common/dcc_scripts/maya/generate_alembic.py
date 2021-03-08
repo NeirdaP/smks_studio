@@ -90,9 +90,14 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
         parent = cmds.listRelatives(parent, children=True, type="transform", pa=True)[0] or parent
 
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
-        locators.append(locator)
         cmds.parentConstraint(parent, locator)
-        # cmds.scaleConstraint(parent, locator)
+        scale_cst = cmds.scaleConstraint(parent, locator)[0]
+
+        cmds.setAttr("%s.offsetX" % scale_cst, 1/scale)
+        cmds.setAttr("%s.offsetY" % scale_cst, 1/scale)
+        cmds.setAttr("%s.offsetZ" % scale_cst, 1/scale)
+
+        locators.append(locator)
 
     export_alembic(alembic_path, objects_list=locators, scale=scale)
     cmds.delete(locators)
