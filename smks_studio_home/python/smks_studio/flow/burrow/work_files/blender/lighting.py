@@ -141,29 +141,28 @@ class BlenderLightingWork(BlenderWork):
     def build(self, job, worker):
         import bpy
 
-        if isinstance(self, BlenderConfoAnimWork):
-            super(BlenderLightingWork, self).build(job, worker)
+        is_update = job.update.get()
+        self.file.add_to_versioning()
 
-        else:
-            self.file.add_to_versioning()
+        work_path = self.file.working_path()
+        main_source = self.main_source.get()
+        source_path = ''
+        if main_source:
+            source_path = main_source.file_path()
 
-            work_path = self.file.working_path()
-            main_source = self.main_source.get()
-            source_path = ''
-            if main_source:
-                source_path = main_source.file_path()
+        job.set_progress(0, 100, "Initialize")
+        self.pre_configure_scene(job, worker, source_path, work_path, is_update)
 
-            job.set_progress(0, 100, "Initialize")
-            bpy.ops.wm.open_mainfile(filepath=source_path)
+        if not is_update:
             self.configure_scene(worker, source_path)
 
-            job.set_progress(75, 100, "Saving")
-            bpy.ops.file.make_paths_absolute()
-            bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
+        job.set_progress(75, 100, "Saving")
+        bpy.ops.file.make_paths_absolute()
+        bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
 
-            if job.do_publish.get():
-                job.set_progress(80, 100, "Publishing")
-                self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+        if job.do_publish.get():
+            job.set_progress(80, 100, "Publishing")
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def update(self, **kwargs):
         try:
@@ -235,6 +234,10 @@ class BlenderLightingWork(BlenderWork):
                 # apply json attributes on object
                 import_attributes_in_blender.execute_in_blender(product.get_direct_read_path())
             """
+
+    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
+        import bpy
+        bpy.ops.wm.open_mainfile(filepath=source_path)
 
     def configure_scene(self, worker, source_path):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -396,6 +399,35 @@ class BlenderConfoAnimWork(BlenderLightingWork):
     def get_default_actor_resolution(self):
         return "Actor Render LO"
 
+    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        import bpy
+
+        if not is_update or not os.path.isfile(work_path):
+            blender_utils.remove_all()
+            if os.path.isfile(source_path) and source_path.endswith('.blend'):
+                bpy.ops.wm.open_mainfile(filepath=source_path)
+            self._init_blender_settings()
+        else:
+            bpy.ops.wm.open_mainfile(filepath=work_path)
+
+        max_inputs = len(self._task.inputs)
+        for i, input in enumerate(self._task.inputs.mapped_items()):
+            job.set_progress(10 + (i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+            self._ingest_input(worker, source_path, input, is_update)
+
+    def configure_scene(self, worker, source_path):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        camera = blender_utils.get_camera(self._shot.get_cameras())
+
+        if camera:
+            blender_utils.set_active_camera(camera)
+            camera.data.dof.use_dof = True
+            camera.data.dof.aperture_fstop = 0.8
+
+        self.apply_blender_settings()
+
     def apply_blender_settings(self, scene=None):
         #super(BlenderConfoAnimWork, self).apply_blender_settings()
 
@@ -417,15 +449,3 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.render.use_simplify = True
         scene.render.simplify_subdivision = 2
         scene.render.simplify_subdivision_render = 2
-
-    def configure_scene(self, worker, source_path):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-
-        camera = blender_utils.get_camera(self._shot.get_cameras())
-
-        if camera:
-            blender_utils.set_active_camera(camera)
-            camera.data.dof.use_dof = True
-            camera.data.dof.aperture_fstop = 0.8
-
-        self.apply_blender_settings()
