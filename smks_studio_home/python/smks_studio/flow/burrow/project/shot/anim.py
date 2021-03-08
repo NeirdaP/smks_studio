@@ -109,7 +109,7 @@ class ShowActorsManager(SmksAction):
         launcher.run(KabaretAssemblyController(self._task, self._work))
 
 
-class UpdateInputsAction(flow.Action):
+class UpdateInputsAction(SmksAction):
 
     _work = flow.Parent(2)
 
@@ -117,17 +117,28 @@ class UpdateInputsAction(flow.Action):
     apply_set_dress = flow.BoolParam(True)
 
     CANCEL, OK = 'Cancel', 'Update'
+    DEFAULT_MESSAGE = "Update Inputs"
 
-    def needs_dialog(self):
-        return True
+    def __init__(self, parent, name):
+        super(UpdateInputsAction, self).__init__(parent, name)
+        self._thread = None
 
     def get_buttons(self):
-        return [self.CANCEL, self.OK]
+        if self._thread and self._thread.is_alive():
+            self.set_warning_message("An update is already running")
+            return [self.CANCEL]
+        return super(UpdateInputsAction, self).get_buttons()
 
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._work.update(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
+        import threading
+
+        self._thread = threading.Thread(
+            target=self._work.update,
+            kwargs=dict(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
+        )
+        self._thread.run()
 
 
 class UpdateCamerasAction(flow.Action):
@@ -316,6 +327,7 @@ class MayaAnimWork(MayaWork):
         except ImportError:
             super(MayaWork, self).update(**kwargs)
         else:
+            logger = logging.getLogger("kabaret.smks_studio.maya")
             source = self.main_source.get()
             source_path = ''
             if source:
@@ -325,9 +337,12 @@ class MayaAnimWork(MayaWork):
 
             self.file.dependencies.clear()
             existing = [namespace for namespace in cmds.namespaceInfo(listOnlyNamespaces=True) if '_id' in namespace]
-            print("EXISTING %s" % existing)
+
+            max = 10+float(len(self._task.inputs))
+
+            logger.info('Updating Scene\nprogress:0')
             for i, input in enumerate(self._task.inputs.mapped_items()):
-                print(input.namespace.get())
+                logger.info('Ingesting input %s\nprogress:%f' % (input.name(), 100*float(i)/max))
                 try:
                     existing.remove(input.namespace.get())
                 except ValueError:
@@ -354,8 +369,11 @@ class MayaAnimWork(MayaWork):
                     maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
                     maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                     maya_utils.unload_reference(ref_node)
+            logger.info('Post configuring\nprogress:%f' % (100 * (max-5) / max))
+
             self.file.dependencies.lock.set(True)
             self.post_configure_scene(worker, True)
+            logger.info('Post configuring\nprogress:100')
 
     def get_casting_info(self, base_casting=None):
         return self._shot.get_casting_info(base_casting)
@@ -558,7 +576,7 @@ class MayaAnimWork(MayaWork):
                     camera_node_list = maya_utils.add_reference(
                         camera_path, namespace=ns, parent=camera_parent, messager=messager)
         else:
-            messager('DO NOT EXISTS : {0}'.format(ns))
+            messager('The Camera %s is not in the scene' % ns)
             camera_node_list = maya_utils.add_reference(
                 camera_path, namespace=ns, parent=camera_parent, messager=messager)
 
@@ -1254,12 +1272,12 @@ class SplitJob(MayaLocalJob):
         worker.set_progress(1, nb_steps, 'Split Layout.')
         shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
         original_first, original_last = sequence.montage.get_scene_range()
+        sequence_name = sequence.name().lower()
 
         if not self.split_only_blasts.get():
             utils.open_scene(layout_scene)
 
             # Get all objects relatives to sequence/shot (e.g. sounds and cameras)
-            sequence_name = sequence.name().lower()
             sequence_elements = []
             for object in cmds.ls(["*", "*::*"]):
                 object_l = object.lower()
@@ -1292,15 +1310,19 @@ class SplitJob(MayaLocalJob):
             first, last = first + original_first, last + original_first
 
             layout_casting_namespaces = set()
-            for item in layout_casting.mapped_items():
-                layout_casting_namespaces.add(item.namespace.get())
+            for ref in cmds.ls(rf=True):
+                try:
+                    layout_casting_namespaces.add(cmds.referenceQuery(ref, namespace=True).replace(':', ''))
+                except Exception as e:
+                    print(e)
             worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
             if not self.split_only_blasts.get():
+                shot_name = shot.name().lower()
                 anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
 
                 references = dict()
                 for namespace in layout_casting_namespaces:
-                    references[namespace] = namespace in anim_casting if anim_casting else True
+                    references[namespace] = namespace in anim_casting or shot_name in namespace.lower()
 
                 worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
                 work.file.add_to_versioning()
@@ -1309,8 +1331,7 @@ class SplitJob(MayaLocalJob):
                 to_delete = []
                 for object in sequence_elements:
                     object_l = object.lower()
-                    if shot.name().lower() not in object_l:
-                        print("DELETE %s" % object_l)
+                    if shot_name not in object_l:
                         to_delete.append(object)
 
                 shot.load_shot_sounds_in_maya()
