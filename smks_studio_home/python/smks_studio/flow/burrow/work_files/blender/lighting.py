@@ -279,11 +279,12 @@ class BlenderLightingWork(BlenderWork):
 
     def ingest_actor_render(self, input, worker, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
-            reference_external_scene, get_root_from_reference
+            reference_external_scene, get_root_from_reference, find_layer_collection
 
         namespace = input.namespace.get()
         worker.message("%s : ingest actor render" % namespace)
 
+        # switch actor render
         actor_res = self.get_default_actor_resolution()
         if actor_res in input.actor.choices():
             input.actor.set(actor_res)
@@ -291,13 +292,10 @@ class BlenderLightingWork(BlenderWork):
             worker.message("%s : cannot switch to %s" % (namespace, actor_res))
 
         actor_input = input.actor.get_actor()
-        print(actor_input)
         if type(actor_input) in self._task.enabled_casting_actor_types():
 
             asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
             actor_filepath = actor_input.get_direct_read_path()
-
-            print(actor_filepath)
 
             if not os.path.isfile(actor_filepath):
                 worker.warning("%s : invalid filepath" % namespace)
@@ -324,6 +322,13 @@ class BlenderLightingWork(BlenderWork):
                 asset_root["reference_id"] = namespace
             else:
                 worker.warning("%s : import actor failed" % namespace)
+                return
+
+            # hide useless collection
+            for col in asset_col.children:
+                if ":HIDE" in col.name:
+                    layer = find_layer_collection(col.name)
+                    layer.exclude = True
 
     def ingest_anim_baked(self, input, worker, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
