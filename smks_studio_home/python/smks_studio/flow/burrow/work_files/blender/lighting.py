@@ -263,9 +263,10 @@ class BlenderLightingWork(BlenderWork):
         scene.frame_start = first
         scene.frame_end = last
 
-        project = self.root().project()
-        json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
-        apply_render_settings(json_file.path())
+        if not isinstance(self, BlenderConfoAnimWork):
+            project = self.root().project()
+            json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
+            apply_render_settings(json_file.path())
 
     def is_actor_anim(self, namespace):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
@@ -434,7 +435,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         self.apply_blender_settings()
 
     def apply_blender_settings(self, scene=None):
-        #super(BlenderConfoAnimWork, self).apply_blender_settings()
+        super(BlenderConfoAnimWork, self).apply_blender_settings()
 
         if not scene:
             import bpy
