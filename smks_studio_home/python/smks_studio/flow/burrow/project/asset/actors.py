@@ -315,7 +315,7 @@ class MayaActor(MayaProduct):
         self.file.trash_local()
 
         job.set_progress(0, 100, "Initialize")
-        utils.apply_maya_settings(self.get_maya_settings(), messager=worker.message)
+        utils.open_new_scene(self.file.path(), self.get_maya_settings(), messager=worker.message)
         if main_source:
             utils.import_file(main_source.get_direct_read_path())
 

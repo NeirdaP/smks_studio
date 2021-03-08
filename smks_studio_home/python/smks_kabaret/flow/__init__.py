@@ -586,6 +586,8 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         if '*' in filters:
             page_size = None
 
+        i = 0
+
         if page_size:
             while count < page_size:
                 if page_num * page_size > map_length:
@@ -595,12 +597,18 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                     if item:
                         yield self.row(item)
                         count += 1
+                    elif i % 5 == 0:
+                        yield '', None
+                    i += 1
                 page_num += 1
         else:
             for name in self.mapped_names(page_num, page_size):
                 item = self._filter_item(name, filters, extra_filters)
                 if item:
                     yield self.row(item)
+                elif i % 5 == 0:
+                    yield '', None
+                i += 1
 
     def change_type(self, mapped_name, object_type):
         mapped_names = []

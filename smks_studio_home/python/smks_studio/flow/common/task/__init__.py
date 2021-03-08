@@ -114,9 +114,6 @@ class TaskStatusValue(flow.values.ChoiceValue):
             except Exception:
                 pass
 
-    def get(self):
-        return super(TaskStatusValue, self).get()
-
 
 class Planning(SmksObject):
     USER_RESTRICTION = UserType.PROD
