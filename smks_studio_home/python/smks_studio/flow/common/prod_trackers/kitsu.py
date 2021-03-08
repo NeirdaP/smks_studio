@@ -370,7 +370,7 @@ class KitsuClient(ProdTrackerClient):
                                           parent_name=task['entity_name'],
                                           is_from_shot=bool(task['sequence_name']))
             return result
-        return []
+        return dict()
 
     @handle_route_error
     def get_task_link(self, task):
