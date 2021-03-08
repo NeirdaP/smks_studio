@@ -325,7 +325,8 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         # Set the id number to the collection name
         if not id:
             id = col.name
-        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % get_id()
+        int_id = get_id(id)
+        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
         print("Search for %s" % collection_name)
         try:
@@ -430,11 +431,12 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', destin
         # Set the id number to the collection name
         if not id:
             id = col.name
-        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % get_id(id)
+        int_id = get_id(id)
+        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
         col.name = collection_name
 
         for obj in col.all_objects:
-            obj.name = re.sub(r"\d+", "%03d" % get_id(), obj.name)
+            obj.name = re.sub(r"\d+", "%03d" % int_id, obj.name)
 
         imported += col.all_objects
 
