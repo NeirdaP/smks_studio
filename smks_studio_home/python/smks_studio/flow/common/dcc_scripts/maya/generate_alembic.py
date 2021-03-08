@@ -20,6 +20,10 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     :param scale: scale to apply before to export
     """
 
+    from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
+
+    ensure_alembic_loaded()
+
     if not os.path.exists(os.path.dirname(alembic_filepath)):
         os.makedirs(os.path.dirname(alembic_filepath))
 
