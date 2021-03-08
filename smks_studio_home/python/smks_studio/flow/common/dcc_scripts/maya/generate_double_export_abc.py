@@ -17,6 +17,9 @@ def double_alembic_export(asset, alembic_path, start=None, end=None, scale=1.0):
 
     from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
     from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_alembic
+    from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
+
+    ensure_alembic_loaded()
 
     bksn = get_bksn_name(asset)
     if not bksn:
