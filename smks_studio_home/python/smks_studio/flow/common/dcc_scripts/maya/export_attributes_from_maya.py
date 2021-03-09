@@ -57,7 +57,7 @@ def list_asset_attr_to_save(asset, attributeList=None):
 
     if attributeList is None:
         attributeList = ['visibility']
-        if cmds.listAttr(asset, userDefined=True):
+        if cmds.listAttr(asset, userDefined=True, keyable=True):
             attributeList += cmds.listAttr(asset, userDefined=True)
 
     return attributeList
@@ -111,6 +111,7 @@ def get_all_keyframes_from_attribute(asset, attrib):
                     print('RuntimeError : ', asset, attrib)
     else:
         for key in keyframeList:
+            key = int(key)
             cmds.currentTime(key)
             if cmds.attributeQuery(attrib, node=asset, exists=True):
                 if cmds.attributeQuery(attrib, node=asset, hidden=True):
@@ -134,19 +135,16 @@ def get_json_file(jsonPath):
 
 def parse_attributes_for_json(asset, attribut, keyframeListValues, jsonPath):
 
+    attribut = cmds.attributeName("%s.%s" % (asset, attribut), nice=True).replace(" ", "_")
+
     data = get_json_file(jsonPath)
 
     if data is None or data == {}:
         data = {asset: [{attribut: keyframeListValues}]}
 
     else:
-        if asset in data:
-            for attr in data[asset]:
-                for keyframeDict in attr.keys():
-                    if str(keyframeDict) == str(attribut):
-                        continue
-                    data[asset].append({attribut: keyframeListValues})
-
+        if asset in data.keys():
+            data[asset].append({attribut: keyframeListValues})
         else:
             data[asset] = [{attribut: keyframeListValues}]
 
@@ -186,11 +184,7 @@ def execute_in_maya(meshList, jsonPath):
         attributes = list_asset_attr_to_save(asset)
         for attrib in attributes:
             keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
-
             parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
-
-    for rig in cmds.ls("*:c_rigAdd", l=True):
-        parse_additive_rig_attributes(jsonPath, asset=rig)
 
 
 def execute_for_camera(camera, json_path, start, end):

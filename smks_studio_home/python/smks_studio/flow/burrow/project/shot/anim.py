@@ -20,7 +20,7 @@ from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
-from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct, ShotAttributesJsonProduct, \
+from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct, ActorsAttributesJsonProduct, \
     CameraAttributesJsonProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
@@ -835,11 +835,16 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         worker.set_progress(0, max, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
-        range = self._task._shot.get_scene_range()
+        range = self._task._shot.get_range_with_preroll()
 
         for n, output_name in enumerate(self.anim_actor.get()):
 
-            product = next(opt for opt in self._task.outputs.mapped_items() if opt.name() == output_name)
+            try:
+                product = next(opt for opt in self._task.outputs.mapped_items() if opt.name() == output_name)
+            except StopIteration:
+                worker.warning("%s : product not found" % output_name)
+                continue
+
             product.link_to_asset()
 
             namespace = product.namespace.get()
@@ -852,7 +857,7 @@ class AssetAnimBakedJob(MayaLocalJob):
                 pass
 
             worker.set_progress(2+n, max, 'exporting alembic %s.' % namespace)
-            double_alembic_export(maya_name, filepath, start=range[0]-1, end=range[1]+1, scale=0.1)
+            double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
 
             worker.set_progress(3+n, max, 'Publishing Bake.')
             product.file.do_publish("Product Generation", True)
@@ -902,6 +907,7 @@ class MayaAnimProduct(MayaProduct):
     FAMILY = "AnimProduct"
 
     def _process_scene(self, job, worker):
+        import re
         from maya import cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -915,7 +921,7 @@ class MayaAnimProduct(MayaProduct):
                     worker.message("%s is not referenced" % namespace)
                     continue
 
-                ref_filepath = maya_utils.reference_path(namespace + "RN")
+                ref_filepath = maya_utils.reference_path(namespace + "RN", resolved=True)
                 input.actor.set_from_path(ref_filepath)
 
 
@@ -950,7 +956,7 @@ class AnimTask(BaseAnimTask):
 
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked, MayaBlastProduct, MayaSceneDescription,
-                ShotAttributesJsonProduct]
+                ActorsAttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaAnimProduct
@@ -973,7 +979,7 @@ class AnimTask(BaseAnimTask):
             self.generate_camera_alembic(product)
 
             # Generate scene description and layout abc
-            for product_type in (MayaSceneDescription, MayaActorLayoutBaked):
+            for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct):
                 product_json = self.get_product_of_type(product_type, create=True)
                 product_json.main_source.set(product)
                 product_json.generate(force=True, do_publish=True, do_validate=True)
@@ -994,7 +1000,7 @@ class AnimTask(BaseAnimTask):
 
         anim_input = camera_task.inputs.add_input_from_product(product)
         cam_work.main_source.set(anim_input)
-        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
+        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
 
     def generate_actor_anim_baked(self, product):
 

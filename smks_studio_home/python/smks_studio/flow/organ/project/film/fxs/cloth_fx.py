@@ -112,7 +112,7 @@ class CreateCFXExportSetAction(SmksAction):
         return ['Go']
 
     def run(self, button):
-        import smks_studio.flow.organ.organ_procs.assets as maya_module
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
 
         maya_module.add_selection_to_set(CFX_EXPORT_SET)
         return self.get_result(close=True)
