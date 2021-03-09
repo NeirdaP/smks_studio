@@ -2,6 +2,7 @@
 This module give several functions to manipulate Maya scene. These functions are specific to the Organ pipe
 """
 import os
+import re
 import datetime
 import logging
 import contextlib
@@ -976,10 +977,13 @@ def reload_reference(ref_scene_path, namespace, messager=None):
 def reference_path(ref, resolved=False):
     node = ref
     try:
-        return cmds.referenceQuery(node, filename=True, unresolvedName=not resolved)
+        filepath = cmds.referenceQuery(node, filename=True, unresolvedName=not resolved)
     except RuntimeError as e:
         print(e)
-        return cmds.referenceQuery(node+'RN', filename=True, unresolvedName=not resolved)
+        filepath = cmds.referenceQuery(node+'RN', filename=True, unresolvedName=not resolved)
+
+    filepath = re.sub(r"{\d}", "", filepath)
+    return filepath
 
 
 def roots_of(objects, reference=True):

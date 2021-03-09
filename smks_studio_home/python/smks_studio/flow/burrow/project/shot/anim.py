@@ -907,6 +907,7 @@ class MayaAnimProduct(MayaProduct):
     FAMILY = "AnimProduct"
 
     def _process_scene(self, job, worker):
+        import re
         from maya import cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -920,7 +921,7 @@ class MayaAnimProduct(MayaProduct):
                     worker.message("%s is not referenced" % namespace)
                     continue
 
-                ref_filepath = maya_utils.reference_path(namespace + "RN")
+                ref_filepath = maya_utils.reference_path(namespace + "RN", resolved=True)
                 input.actor.set_from_path(ref_filepath)
 
 
