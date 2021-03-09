@@ -199,7 +199,7 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
-        from smks_studio.flow.burrow.products.maya.attributes_json import ShotAttributesJsonProduct
+        from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 
         print("\n")
 
@@ -224,7 +224,7 @@ class BlenderLightingWork(BlenderWork):
                                        sd_version=input.version.get(),
                                        asset_visitor=None)
 
-            elif isinstance(product, ShotAttributesJsonProduct):
+            elif isinstance(product, ActorsAttributesJsonProduct):
                 product.read_and_apply()
 
             """elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
@@ -453,3 +453,10 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.render.use_simplify = True
         scene.render.simplify_subdivision = 2
         scene.render.simplify_subdivision_render = 2
+
+        scene.render.image_settings.file_format = 'FFMPEG'
+        scene.render.ffmpeg.format = 'MPEG4'
+        scene.render.ffmpeg.constant_rate_factor = 'HIGH'
+        scene.render.ffmpeg.codec = 'H264'
+        scene.render.ffmpeg.gopsize = scene.render.fps
+
