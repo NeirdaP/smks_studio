@@ -151,7 +151,7 @@ class CopyAssetsAction(SmksAction):
     destination_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Supa\RRSpecial") \
         .ui(editor="path", mode="d")
     package_name = flow.Param("SmksDelivery")
-    assets = flow.Param([], AssetsChoices)
+    to_package = flow.Param([], AssetsChoices)
 
     DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
     OK = 'Copy'
@@ -184,7 +184,7 @@ class CopyAssetsAction(SmksAction):
         from smks_studio.utils.file import file_modification_date
         # TODO: this function was for RR delivery, we have to clean it to make it generic
 
-        max = len(self.assets*10)
+        max = len(self.to_package * 10)
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
         package_name = self.package_name.get()
@@ -217,7 +217,7 @@ tr:nth-child(odd) { background: #b8d1f3; }
         package_html.write("</tr>")
 
         copy_progress_coef = 25.0/max
-        for i, asset_name in enumerate(self.assets.get()):
+        for i, asset_name in enumerate(self.to_package.get()):
             logger.info("Asset copy %s %d/%d \nprogress:%s"
                         % (asset_name, i + 1, max, i * copy_progress_coef))
             asset = self._assets.get_mapped(asset_name)
