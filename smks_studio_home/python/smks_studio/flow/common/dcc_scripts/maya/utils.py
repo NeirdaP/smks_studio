@@ -5,6 +5,7 @@ import os
 import datetime
 import logging
 import contextlib
+import subprocess
 from six import text_type as unicode
 
 
@@ -411,6 +412,44 @@ def reap_references(messager=None):
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
 
+
+def reap_references_for_pattern(pattern, remove_namespace=False, messager=None):
+    import fnmatch
+
+    messager = messager or print_message
+    messager('Reaping scene references')
+
+    references = cmds.file(query=True, reference=True)
+    ref_nodes = [cmds.referenceQuery(i, referenceNode=True) for i in references]
+
+    for node in ref_nodes:
+        try:
+            if not cmds.referenceQuery(node, isLoaded=True):
+                continue
+        except RuntimeError:
+            cmds.lockNode(node, lock=False)
+            cmds.delete(node)
+            continue
+
+        namespace = cmds.referenceQuery(node, namespace=True)
+        namespace = namespace[1:]
+        if fnmatch.fnmatch(namespace, pattern):
+            messager("Import file %s" % node)
+            file_path = cmds.referenceQuery(node, filename=True)
+            cmds.file(file_path, importReference=True)
+            if namespace and remove_namespace:
+                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+
+def clean_ref_nodes():
+    ref_nodes = cmds.ls(references=True)
+    for ref in ref_nodes:
+        try:
+            if not cmds.referenceQuery(node, isLoaded=True):
+                continue
+        except RuntimeError:
+            cmds.lockNode(node, lock=False)
+            cmds.delete(node)
+            continue
 
 def list_objects_in_namespace(namespace, messager=None):
     if not messager:
@@ -1819,3 +1858,28 @@ def copy_paste_animation(asset_source, asset_target):
                 cmds.pasteKey(asset_target, time=(shin, shout), option='replace')
             except:
                 continue
+
+
+def execute_mayapy(mayapy, execution_script, env_dict=None, show_console=False):
+    import time
+    import sys
+
+    command_args = [mayapy, '-c', '''
+try:
+    import maya.standalone
+    maya.standalone.initialize()
+except:
+    pass
+''' + execution_script]
+
+    shell = False
+    if show_console:
+        command_args = ['start', '/W', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+        shell = True
+
+    if env_dict is None:
+        env_dict = os.environ
+    env_dict["PYTHONPATH"] = ';'.join(sys.path)
+    _process = subprocess.Popen(command_args, shell=shell, env=env_dict)
+
+    return _process

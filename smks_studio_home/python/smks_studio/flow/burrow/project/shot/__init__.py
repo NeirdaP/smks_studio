@@ -917,13 +917,14 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         import logging
-
+        import tempfile
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
         from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         from smks_studio.flow.burrow.project.asset.setup import SetupTask
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
         from smks_studio.flow.burrow.products.blender import BlenderProduct
+        from smks_studio.flow.common.dcc_scripts.maya import utils
 
         logger = logging.getLogger("kabaret.smks_studio")
 
@@ -955,7 +956,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                             if os.path.isdir(os.path.join(texture_parent_path, 'lo')):
                                 to_copy.add(os.path.join(texture_parent_path, 'lo'))
                             else:
-                                logger.warning("Missing lo texture path : %s" % asset.name())
+                                # logger.warning("Missing lo texture path : %s" % asset.name())
                                 to_copy.add(texture_path)
 
                 # add sub_tasks
@@ -969,7 +970,16 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 print('INPUT : ', input.get_direct_read_path())
                 to_copy.add(input.get_direct_read_path())
         for work in task.works.mapped_items():
-            print('WORK : ', work.get_direct_read_path())
+            print('WORK : ', work.file_path())
+            if self.force_import_camera_from_ref.get():
+                env = self.root().project().get_environment('Maya')
+                script = "from smks_studio.flow.common.dcc_scripts.maya import utils;" \
+                         "utils.open_scene(%r);" \
+                         "utils.reap_references_for_pattern('CM_*');" \
+                         "utils.clean_ref_nodes();" \
+                         "utils.save_scene()" % work.file_path()
+
+                utils.execute_mayapy(env.get_mayapy(), script, env.get_env(None, False)).wait()
             to_copy.add(work.file_path())
 
         if copy_outputs:
