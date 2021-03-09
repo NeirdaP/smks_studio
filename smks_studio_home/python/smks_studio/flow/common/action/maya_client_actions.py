@@ -1055,7 +1055,7 @@ class ExportToAssetMod(flow.Action):
         import logging
 
         import maya.cmds as cmds
-        from ..organ_procs.assets.maya import add_selection_to_set
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
 
         if button == self.CANCEL:
             return
@@ -1096,7 +1096,7 @@ class ExportToAssetMod(flow.Action):
             else:
                 logging.getLogger('kabaret.organ.maya').debug(" Cannot find %r !" % object)
         cmds.select(to_select)
-        add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
+        maya_module.add_selection_to_set(asset.asset_config.bksn_set_name.get(), lambda x: None)
 
         exported = []
         for obj in parents:

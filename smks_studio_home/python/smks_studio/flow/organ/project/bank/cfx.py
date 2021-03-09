@@ -171,7 +171,7 @@ class CreateCFXExportSetAction(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.organ.project.film.fxs.cfx_export import CFX_EXPORT_SET
-        import smks_studio.flow.organ.organ_procs.assets as maya_module
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
 
         maya_module.add_selection_to_set(CFX_EXPORT_SET)
         return self.get_result(close=True)
@@ -186,7 +186,7 @@ class CreateSkipAutoBSSetAction(SmksAction):
 
     def run(self, button):
         from smks_studio.flow.organ.project.film.fxs.cfx_scene import SKIP_AUTO_BS_SET
-        import smks_studio.flow.organ.organ_procs.assets as maya_module
+        import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
 
         maya_module.add_selection_to_set(SKIP_AUTO_BS_SET)
         return self.get_result(close=True)
