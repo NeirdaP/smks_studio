@@ -711,8 +711,10 @@ def remove_all():
         bpy.data.collections.remove(collection)
 
 
-def get_root_object():
-    root = bpy.data.objects[0]
+def get_root_object(root=None):
+    if not root:
+        root = bpy.data.objects[0]
+
     while root.parent and root.parent.name:
         root = root.parent
     return root

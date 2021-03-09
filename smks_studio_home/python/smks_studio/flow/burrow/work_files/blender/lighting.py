@@ -224,16 +224,14 @@ class BlenderLightingWork(BlenderWork):
                                        sd_version=input.version.get(),
                                        asset_visitor=None)
 
-            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
+            elif isinstance(product, ShotAttributesJsonProduct):
+                product.read_and_apply()
+
+            """elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
                 lights_collection = blender_utils.create_collection("LT")
                 blender_utils.append_blender_objects(product.get_direct_read_path(),
                                                      collection_pattern='LT',
-                                                     destination=lights_collection)
-            """
-            elif isinstance(product, AttributesJsonProduct):
-                # apply json attributes on object
-                import_attributes_in_blender.execute_in_blender(product.get_direct_read_path())
-            """
+                                                     destination=lights_collection)"""
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
@@ -448,7 +446,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
         scene.eevee.use_gtao = True
         scene.eevee.gtao_distance = 0.1
-        scene.eevee.gtao_factor = 3
+        scene.eevee.gtao_factor = 1.5
         scene.eevee.gtao_quality = 0.5
         scene.eevee.use_gtao_bent_normals = False
 

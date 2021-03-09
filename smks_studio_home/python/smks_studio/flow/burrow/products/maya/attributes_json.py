@@ -55,7 +55,7 @@ class ShotAttributesJsonProduct(AttributesJsonProduct):
         for asset in self._task._shot.casting.mapped_names():
             meshes += maya_utils.list_set_content(get_bksn_name(asset))
 
-        meshes += maya_utils.ls("*:c_rigAdd")
+        meshes = maya_utils.ls("*:c_rigAdd")
 
         execute_in_maya(meshes, product_file)
 
@@ -63,6 +63,11 @@ class ShotAttributesJsonProduct(AttributesJsonProduct):
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
 
+    def read_and_apply(self):
+        from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender import execute_in_blender
+
+        json_filepath = self.file.path()
+        execute_in_blender(json_filepath)
 
 class CameraAttributesJsonProduct(AttributesJsonProduct):
     INGEST_PRIORITY = 130

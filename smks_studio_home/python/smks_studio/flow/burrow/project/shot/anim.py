@@ -839,7 +839,12 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         for n, output_name in enumerate(self.anim_actor.get()):
 
-            product = next(opt for opt in self._task.outputs.mapped_items() if opt.name() == output_name)
+            try:
+                product = next(opt for opt in self._task.outputs.mapped_items() if opt.name() == output_name)
+            except StopIteration:
+                worker.warning("%s : product not found" % output_name)
+                continue
+
             product.link_to_asset()
 
             namespace = product.namespace.get()
@@ -973,7 +978,7 @@ class AnimTask(BaseAnimTask):
             self.generate_camera_alembic(product)
 
             # Generate scene description and layout abc
-            for product_type in (MayaSceneDescription, MayaActorLayoutBaked):
+            for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ShotAttributesJsonProduct):
                 product_json = self.get_product_of_type(product_type, create=True)
                 product_json.main_source.set(product)
                 product_json.generate(force=True, do_publish=True, do_validate=True)
@@ -994,7 +999,7 @@ class AnimTask(BaseAnimTask):
 
         anim_input = camera_task.inputs.add_input_from_product(product)
         cam_work.main_source.set(anim_input)
-        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True)
+        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
 
     def generate_actor_anim_baked(self, product):
 
