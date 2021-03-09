@@ -436,7 +436,7 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', destin
         col.name = collection_name
 
         for obj in col.all_objects:
-            obj.name = re.sub(r"\d+", "%03d" % int_id, obj.name)
+            obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
 
         imported += col.all_objects
 

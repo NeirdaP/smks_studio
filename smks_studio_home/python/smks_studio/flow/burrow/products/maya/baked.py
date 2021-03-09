@@ -115,6 +115,9 @@ class MayaActorAnimBaked(MayaAnimBaked):
             if asset.name() == self.namespace.get():
                 self.asset_from.set(asset.casted)
 
+    def update_from_source(self, source):
+        pass
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.generate_double_export_abc import double_alembic_export
