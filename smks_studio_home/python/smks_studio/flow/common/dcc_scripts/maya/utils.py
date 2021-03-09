@@ -879,7 +879,6 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
 
 
 def change_reference(ref_node, scene_path, loaded=True, messager=None):
-    from smks_studio.utils.file import make_smart_path
     messager = messager or print_message
     messager('Change reference of %s:%s' % (ref_node, scene_path))
 
@@ -902,7 +901,6 @@ def change_reference(ref_node, scene_path, loaded=True, messager=None):
         file_type = "Alembic"
     elif scene_path.endswith('.mb'):
         file_type = "mayaBinary"
-    scene_path = make_smart_path(scene_path)
 
     new_nodes = cmds.file(
         str(scene_path),
