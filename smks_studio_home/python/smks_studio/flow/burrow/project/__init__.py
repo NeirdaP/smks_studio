@@ -1,4 +1,5 @@
 import os
+import logging
 import shutil
 
 from kabaret import flow
@@ -432,7 +433,10 @@ class BurrowProject(SmksProject):
         else:
             client = self.admin.production_tracker.kitsu
         if auto_connect and not client.is_connected():
-            client.connect()
+            try:
+                client.connect()
+            except Exception:
+                logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
         return client
     
     def update_current_user_tasks(self):
