@@ -78,31 +78,13 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
             raise error
 
 
-class LastFrameValue(muster_submit.MontageValue):
-    _work = flow.Parent(3)
-
-    def get_montage(self):
-        return None
-
-    def get_montage_value(self, montage):
-        from smks_studio.flow.burrow.project.asset import CharTask
-        if isinstance(self._work._asset, CharTask):
-            return 126
-        return 100
-
-
 class SequenceSettingsGroup(muster_submit.SettingsGroup):
 
     ICON = 'sequence'
 
-    first = flow.Param(1, muster_submit.FirstFrameValue)
-    last = flow.Param(None, LastFrameValue)
+    first = flow.Param("", muster_submit.FirstFrameValue)
+    last = flow.Param("", muster_submit.LastFrameValue)
     step = flow.Param(1, muster_submit.StepFrameValue)
-
-    def __init__(self, parent, name):
-        super(SequenceSettingsGroup, self).__init__(parent, name)
-        if not self.last.get():
-            self.last.set(self.last.get_default_value())
 
     def parameters(self):
         return dict([
@@ -184,7 +166,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         return self.submit
 
     def get_shot_settings(self):
-        return self.root().project().get_settings()
+        return self.root().project().shots.get_settings()
 
     def get_image_settings(self):
         return self.root().project().get_settings().image
@@ -201,7 +183,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         return self._work.file
 
     def get_montage(self):
-        return None
+        return self._work._shot.montage
 
     def get_render_folders(self):
         from smks_studio.flow.burrow.products.images.render import RenderProduct
@@ -210,7 +192,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         return render.folder
 
     def get_dept(self):
-        return 'Lookdev'
+        return None
 
     def get_default_extension(self):
         return self.root().project().get_settings().rendering.extension.get()
@@ -256,10 +238,42 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         return job_ids
 
 
+class LookdevLastFrameValue(muster_submit.MontageValue):
+    _work = flow.Parent(3)
+
+    def get_montage(self):
+        return None
+
+    def get_montage_value(self, montage):
+        from smks_studio.flow.burrow.project.asset import CharTask
+        if isinstance(self._work._asset, CharTask):
+            return 126
+        return 100
+
+
+class LookdevFirstFrameValue(muster_submit.MontageValue):
+    _work = flow.Parent(3)
+
+    def get_montage(self):
+        return None
+
+    def get_montage_value(self, montage):
+        return 1
+
+
+class LookdevSequenceSettingsGroup(SequenceSettingsGroup):
+    first = flow.Param(None, LookdevFirstFrameValue)
+    last = flow.Param(None, LookdevLastFrameValue)
+
+
 class LookdevMusterGroup(BlenderMusterGroup):
+    sequence_settings = flow.Child(LookdevSequenceSettingsGroup)
 
     def get_dept(self):
         return 'Lookdev'
+
+    def get_montage(self):
+        return None
 
 
 class LookdevContextMusterGroup(LookdevMusterGroup):
