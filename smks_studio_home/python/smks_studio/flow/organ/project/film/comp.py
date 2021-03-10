@@ -157,13 +157,13 @@ class CompRenderFolders(RenderFolders):
 
 class UpdateNukeRenderNodeNamesAction(flow.Action):
 
-    _nrnnsv = flow.Parent()
+    _node_names_value = flow.Parent()
 
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        self._nrnnsv.update_choices()
+        self._node_names_value.update_choices()
 
 
 class ResetNukeRenderNodeNamesAction(flow.Action):
@@ -424,6 +424,8 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
             script_object, vrak_object, render_folders, project_path,
             settings_dict, environment, muster_template_params
         ):
+        from smks_studio.flow.muster import Muster
+
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
         first = settings_dict['sequence.first']

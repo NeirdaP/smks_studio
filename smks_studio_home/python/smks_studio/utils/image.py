@@ -127,10 +127,7 @@ def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFon
 
     """
     import logging
-    try:
-        from PIL import Image, ImageDraw, ImageFont
-    except ImportError:
-        return
+    from qtpy import QtGui, QtCore
 
     logger = logging.getLogger("kabaret.smks_studio.images")
     logger.info("Burning metadata\nprogress:0")
@@ -140,29 +137,30 @@ def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFon
         if is_image(image_basename):
             info = []
             image_path = os.path.join(path, image_basename)
-            image = Image.open(image_path)
+            image = QtGui.QImage(image_path)
+            data = dict((key, image.text(key)) for key in image.textKeys())
             if date:
-                info.append('Date: ' + image.info.get("Date", "unknown"))
+                info.append('Date: ' + data.get("Date", "unknown"))
             if host_name:
-                info.append('Hostname: ' + image.info.get("Hostname", "unknown"))
+                info.append('Hostname: ' + data.get("Hostname", "unknown"))
             if file_path:
-                info.append('File: ' + os.path.basename(image.info.get("File", "unknown")))
+                info.append('File: ' + os.path.basename(data.get("File", "unknown")))
             if scene_name:
-                info.append('Scene: ' + image.info.get("Scene", "unknown"))
+                info.append('Scene: ' + data.get("Scene", "unknown"))
             if time_code:
-                info.append('Time: ' + image.info.get("Time", "unknown"))
+                info.append('Time: ' + data.get("Time", "unknown"))
             if frame_range:
-                info.append('FrameRange: ' + image.info.get("FrameRange", "unknown"))
+                info.append('FrameRange: ' + data.get("FrameRange", "unknown"))
             if frame:
-                info.append('Frame: ' + image.info.get("Frame", "unknown"))
+                info.append('Frame: ' + data.get("Frame", "unknown"))
             if camera:
-                info.append('Camera: ' + image.info.get("Camera", "unknown"))
+                info.append('Camera: ' + data.get("Camera", "unknown"))
             if lens:
-                info.append('Lens: ' + image.info.get("Lens", "unknown"))
+                info.append('Lens: ' + data.get("Lens", "unknown"))
             if render_time:
-                info.append('RenderTime: ' + image.info.get("RenderTime", "unknown"))
+                info.append('RenderTime: ' + data.get("RenderTime", "unknown"))
             if memory_ram:
-                info.append('Memory: ' + image.info.get("Memory", "unknown"))
+                info.append('Memory: ' + data.get("Memory", "unknown"))
 
             if extra:
                 for key, value in extra.items():
