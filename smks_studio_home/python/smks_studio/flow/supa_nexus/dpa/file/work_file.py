@@ -313,6 +313,12 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     def get_settings(self):
         return self._task.get_settings()
 
+    def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
+        return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)
+
+    def pull_to_local(self, pull_dependencies=False, progress_visitor=None):
+        return self.file.pull_valid(pull_dependencies, progress_visitor)
+
     def configure_work_job(self, job, **kwargs):
         for key, value in kwargs.items():
             try:
