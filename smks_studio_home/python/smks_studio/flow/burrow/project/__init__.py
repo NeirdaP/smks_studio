@@ -336,6 +336,17 @@ class RenderingSettings(SmksObject):
         self.format.set(lighting_render_settings.extension.get())
 
 
+class CompositingSettings(SmksObject):
+    ICON = 'settings'
+    format = flow.Param('exr', ImageExtensionValue)
+
+    def as_dict(self):
+        ret = dict(
+            format=self.format.get(),
+        )
+        return ret
+
+
 class MayaSettings(SmksObject):
 
     _main_settings = flow.Parent()
@@ -377,16 +388,19 @@ class Settings(BaseSettings):
     maya = flow.Child(MayaSettings).ui(hidden=True)
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     rendering = flow.Child(RenderingSettings)
+    compositing = flow.Child(CompositingSettings)
 
     def set_settings(self, settings):
         super(Settings, self).set_settings(settings)
         self.global_settings.set_settings(settings.global_settings)
         self.rendering.set_settings(settings.rendering)
+        self.compositing.set_settings(settings.compositing)
 
     def as_dict(self):
         result_dict = super(Settings, self).as_dict()
         result_dict.update(self.global_settings.as_dict())
         result_dict.update(self.rendering.as_dict())
+        result_dict.update(self.compositing.as_dict())
         return result_dict
 
 
