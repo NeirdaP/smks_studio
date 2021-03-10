@@ -161,7 +161,8 @@ class NukeWindowManager(MainWindowManager):
 class SmksNukeSession(KabaretSession):
 
     def __init__(self, session_name='Kabaret', tick_every_ms=100):
-        super(SmksNukeSession, self).__init__(session_name, tick_every_ms)
+        super(SmksNukeSession, self).__init__(session_name, False)
+        self.tick_every_ms = tick_every_ms
         self.flow_context_panel_type = None
         self.flow_object_panel_type = None
         menubar = nuke.menu("Nuke")
@@ -200,7 +201,7 @@ class SmksNukeSession(KabaretSession):
     def start(self):
         self._timer = QtCore.QTimer()
         self._timer.timeout.connect(_SESSION.tick)
-        self._timer.start(100)
+        self._timer.start(self.tick_every_ms)
         if self.kabaret_context:
             print("CONTEXT LOADING %r" % self.kabaret_context.oid())
             self.kabaret_context.on_nuke_load()

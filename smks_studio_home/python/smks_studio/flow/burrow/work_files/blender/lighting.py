@@ -199,7 +199,7 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
-        from smks_studio.flow.burrow.products.maya.attributes_json import ShotAttributesJsonProduct
+        from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 
         print("\n")
 
@@ -224,16 +224,14 @@ class BlenderLightingWork(BlenderWork):
                                        sd_version=input.version.get(),
                                        asset_visitor=None)
 
-            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
+            elif isinstance(product, ActorsAttributesJsonProduct):
+                product.read_and_apply()
+
+            """elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
                 lights_collection = blender_utils.create_collection("LT")
                 blender_utils.append_blender_objects(product.get_direct_read_path(),
                                                      collection_pattern='LT',
-                                                     destination=lights_collection)
-            """
-            elif isinstance(product, AttributesJsonProduct):
-                # apply json attributes on object
-                import_attributes_in_blender.execute_in_blender(product.get_direct_read_path())
-            """
+                                                     destination=lights_collection)"""
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
@@ -448,10 +446,17 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
         scene.eevee.use_gtao = True
         scene.eevee.gtao_distance = 0.1
-        scene.eevee.gtao_factor = 3
+        scene.eevee.gtao_factor = 1.5
         scene.eevee.gtao_quality = 0.5
         scene.eevee.use_gtao_bent_normals = False
 
         scene.render.use_simplify = True
         scene.render.simplify_subdivision = 2
         scene.render.simplify_subdivision_render = 2
+
+        scene.render.image_settings.file_format = 'FFMPEG'
+        scene.render.ffmpeg.format = 'MPEG4'
+        scene.render.ffmpeg.constant_rate_factor = 'HIGH'
+        scene.render.ffmpeg.codec = 'H264'
+        scene.render.ffmpeg.gopsize = scene.render.fps
+

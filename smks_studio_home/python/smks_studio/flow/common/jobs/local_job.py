@@ -145,8 +145,7 @@ class LocalJob(SmksObject):
 
     notify_end = flow.BoolParam(True)
 
-    log_filename = flow.Computed()
-
+    log_filename = flow.Param('').ui(editable=False)
     open_log = flow.Child(LocalJobLogEditAction)
 
     re_run = flow.Child(ReRunJobAction).ui(hidden=True)
@@ -161,10 +160,6 @@ class LocalJob(SmksObject):
     def __init__(self, parent, name):
         super(LocalJob, self).__init__(parent, name)
         self._process = None
-
-    def compute_child_value(self, child_value):
-        if child_value is self.log_filename:
-            self.log_filename.set(self.get_log_filename())
 
     def get_environment_namespace(self):
         raise NotImplementedError()
@@ -198,6 +193,9 @@ class LocalJob(SmksObject):
     def get_log_filename(self):
         from smks_kabaret.utils import find_attr_in_parents
 
+        if self.log_filename.get():
+            return self.log_filename.get()
+
         parent_path = find_attr_in_parents(self, "path")()
         log_path = os.path.abspath(
             parent_path + '/../.log_files/.' + self.name() + '.log')  # use leading '.' to avoid versioning
@@ -206,6 +204,7 @@ class LocalJob(SmksObject):
             log_path = os.path.abspath(
                 parent_path + '/../.log_files/.' + self.name() + '__%d.log' % i)  # use leading '.' to avoid versioning
             i = i + 1
+        self.log_filename.set(log_path)
         return log_path
 
     def get_script(self):
@@ -487,10 +486,6 @@ class MayaLocalJob(LocalJob):
     _parent = flow.Parent(3)
     _task = flow.Parent(2)
 
-    log_filename = flow.Param('').ui(editable=False)
-
-    open_log = flow.Child(LocalJobLogEditAction)
-
     def get_environment_namespace(self):
         try:
             return "Maya", self._task.get_environment_namespace()
@@ -509,6 +504,10 @@ class NukeLocalJob(LocalJob):
 
     def get_environment_namespace(self):
         return "Nuke"
+
+    def get_nuke_exe(self):
+        from ..action.nuke import NukeEdit
+        return NukeEdit.get_default_executable('')
 
     def submit(self):
         import os

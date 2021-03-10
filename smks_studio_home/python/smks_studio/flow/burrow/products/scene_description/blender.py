@@ -36,9 +36,14 @@ class BlenderSceneDescription(SceneDescriptionJson):
             if not obj.instance_collection.library:
                 continue
 
-            if obj['reference_id'] == reference_id:
-                asset_obj = obj
-                break
+            try:
+                obj_reference_id = obj['reference_id']
+            except KeyError:
+                print("Cannot find reference_id for %s" % obj)
+            else:
+                if obj_reference_id == reference_id:
+                    asset_obj = obj
+                    break
 
         if not asset_obj:
             return dict()
@@ -68,9 +73,7 @@ class BlenderSceneDescription(SceneDescriptionJson):
         asset_root = blender_utils.get_root_from_reference(reference_id)
         asset_col = blender_utils.get_root_from_reference(reference_id, get_type="collection")
 
-        print('........', reference_id)
         if not asset_col or not asset_root:
-            print("error on col or root")
             return
 
         btransforms = cls.transforms_to_blender(asset_dict.get("translation", (0, 0, 0)),

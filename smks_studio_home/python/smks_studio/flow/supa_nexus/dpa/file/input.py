@@ -400,23 +400,23 @@ class AddProductConnectAction(flow.ConnectAction):
     _inputs = flow.Parent()
 
     def accept_label(self, objects, urls):
-        from .product import Product
+        from .product import BaseProduct
 
         products = []
         for o in objects:
-            if isinstance(o, Product) or isinstance(o, Product.ref_type()):
+            if isinstance(o, BaseProduct) or isinstance(o, BaseProduct.ref_type()):
                 products.append(o)
         if products:
             return "Add %i products" % len(products)
         return None
 
     def run(self, objects, urls):
-        from .product import Product
+        from .product import BaseProduct
 
         for product in objects:
-            if isinstance(product, Product.ref_type()):
+            if isinstance(product, BaseProduct.ref_type()):
                 product = product.get()
-            if not isinstance(product, Product):
+            if not isinstance(product, BaseProduct):
                 continue
             self._inputs.add_input_from_product(product)
         self._inputs.touch()
