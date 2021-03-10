@@ -18,8 +18,6 @@ class CompTask(ShotProductTask):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
 
     # muster = flow.Child(CompMusterGroup)
-    # rescale_jobs = flow.Child(RescaleJobsGroup).ui(hidden=True)
-    #
     # with flow.group("More Actions"):
     #     muster_submit = flow.Child(SubmitBlenderRenderMirror)
 
@@ -33,7 +31,7 @@ class CompTask(ShotProductTask):
         return [RenderProduct]
 
     def on_validate(self, product):
-        super(Comp, self).on_validate(product)
+        super(CompTask, self).on_validate(product)
 
         if isinstance(product, NukeWork):
             new_product = self.get_product_of_type(RenderProduct, create=True)

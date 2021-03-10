@@ -159,15 +159,12 @@ class NukeWork(Work):
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def get_read_file_patterns(self, input):
+        from smks_studio.utils.file import get_nuke_sequence_pattern
         result = dict()
         products = input.folder.products()
         for product in products.values():
             frame_path = product[1]
-            image = frame_path.rsplit('.', 3)
-            if len(image) < 3:
-                continue
-            base = '.'.join(image[:-2])
-            pattern = '.'.join([base, '#' * len(image[-2]), image[-1]]).replace('\\', '/')
+            pattern = get_nuke_sequence_pattern(frame_path)
             name = product[0].split('.', 1)[0]
             result[name] = result.get(name, []) + [pattern]
         return result
