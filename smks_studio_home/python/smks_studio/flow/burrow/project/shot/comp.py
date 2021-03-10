@@ -2,24 +2,23 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 from kabaret import flow
-import os
 
-# Work file
 from smks_studio.flow.burrow.work_files.nuke import NukeWork
 
-# Product
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+
+
+class CompRenderProduct(RenderProduct):
+
+    def on_validate(self, file):
+        super(RenderProduct, self).on_validate(file)
 
 
 class CompTask(ShotProductTask):
     TYPENAME = 'Compositing'
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
-
-    # muster = flow.Child(CompMusterGroup)
-    # with flow.group("More Actions"):
-    #     muster_submit = flow.Child(SubmitBlenderRenderMirror)
 
     def available_work_types(self):
         return [NukeWork]
@@ -28,16 +27,29 @@ class CompTask(ShotProductTask):
         return NukeWork
 
     def available_product_types(self):
-        return [RenderProduct]
-
-    def on_validate(self, product):
-        super(CompTask, self).on_validate(product)
-
-        if isinstance(product, NukeWork):
-            new_product = self.get_product_of_type(RenderProduct, create=True)
-            new_product.main_source.set(product)
+        return [CompRenderProduct]
 
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.FX]
+
+    def make_folder_key(self, name):
+        return name.replace('.', '').replace('-', '_')
+
+    def get_folder(self, basename, create=True):
+        """
+        For Comp Muster, create a folder for the given pass
+        :param basename:
+        :param create:
+        :return:
+        """
+        name = self.make_folder_key(basename)
+        try:
+            render = self.products.get_mapped(name)
+        except flow.MappedNameError:
+            if create:
+                render = self.products.direct_add_product(name, CompRenderProduct)
+            else:
+                raise KeyError("There is no folder with name %r" % basename)
+        return render.folder

@@ -543,6 +543,7 @@ class SyncWithProdTracker(SmksAction):
             self.running.set(False)
             raise
         else:
+            logger.info("Synchronizing Ended !\nprogress:100")
             logger.info("Synchronizing Ended !")
 
         self.running.set(False)

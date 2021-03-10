@@ -86,6 +86,17 @@ class BlastFolder(ReviewableFolder):
     pass
 
 
+class BlastVideo(Video):
+
+    _product = flow.Parent()
+
+    def path_basename(self):
+        basename = self._parent.name()
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+        return basename + ext
+
+
 class MayaBlastProduct(MayaProduct):
     FAMILY = "Blast"
 
@@ -97,7 +108,7 @@ class MayaBlastProduct(MayaProduct):
     _publish_blast = flow.Child(PublishBlastAction)
     send_to_prod_tracker = flow.Child(SendBlastToProdTracker)
 
-    movie = flow.Child(Video)
+    movie = flow.Child(BlastVideo)
 
     def __init__(self, parent, name):
         super(MayaBlastProduct, self).__init__(parent, name)
