@@ -36,9 +36,14 @@ class BlenderSceneDescription(SceneDescriptionJson):
             if not obj.instance_collection.library:
                 continue
 
-            if obj['reference_id'] == reference_id:
-                asset_obj = obj
-                break
+            try:
+                obj_reference_id = obj['reference_id']
+            except KeyError:
+                print("Cannot find reference_id for %s" % obj)
+            else:
+                if obj_reference_id == reference_id:
+                    asset_obj = obj
+                    break
 
         if not asset_obj:
             return dict()
