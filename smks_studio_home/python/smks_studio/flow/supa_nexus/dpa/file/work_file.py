@@ -191,6 +191,16 @@ class CopyWritePath(SmksAction):
         QtWidgets.QApplication.clipboard().setText(self._product.file.working_path())
 
 
+class SanityCheckerAction(SmksAction):
+    _task = flow.Parent(3)
+    def needs_dialog(self):
+        return False
+    def run(self, button):
+        import smks_studio.flow.common.dcc_scripts.maya.unit_test.sanitychecker_maya as sanitychecker_maya
+        category = self._task.title().split(' ')[-1]
+        sanitychecker_maya.launch_ui(category=category)
+
+
 class UpdateWorkAction(SmksAction):
 
     ICON = 'update'
@@ -266,6 +276,7 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
     with flow.group("More Actions"):
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
         reset_main_source = flow.Child(ResetMainSourceAction)
+        sanity_checks = flow.Child(SanityCheckerAction)
         copy_write_path = flow.Child(CopyWritePath)
         remove = flow.Child(RemoveWorkAction)
 
@@ -312,6 +323,12 @@ class Work(flow.Object, flow.InjectionProvider, FolderMixin):
 
     def get_settings(self):
         return self._task.get_settings()
+
+    def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
+        return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)
+
+    def pull_to_local(self, pull_dependencies=False, progress_visitor=None):
+        return self.file.pull_valid(pull_dependencies, progress_visitor)
 
     def configure_work_job(self, job, **kwargs):
         for key, value in kwargs.items():

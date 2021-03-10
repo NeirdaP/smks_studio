@@ -80,6 +80,10 @@ class SceneDescriptionJson(Product):
             reference_id = item.reference_id.get()
 
             sd["casting"][reference_id] = self.get_asset_info(reference_id, casted.name())
+
+            if not sd["casting"][reference_id]:
+                worker.warning("Cannot find any object corresponding to %s" % reference_id)
+
             sd["casting"][reference_id].update({
                 'oid': casted.oid(),
                 'name': casted.name(),

@@ -19,8 +19,13 @@ class NukeEdit(EditAction):
     ICON = 'nuke'
 
     EDITOR_NAME = 'Nuke'
+    ACCEPT_PULL = True
 
     _script = flow.Parent()
+
+    @classmethod
+    def get_default_executable(cls, button):
+        return r"C:\software\TheFoundry\Nuke\10.5v5\Nuke10.5.exe"
 
     def _get_context_node(self, button):
         script_parent = self._script._mng.parent

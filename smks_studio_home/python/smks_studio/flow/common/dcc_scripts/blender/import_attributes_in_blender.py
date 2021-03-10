@@ -2,6 +2,8 @@ import bpy
 import json
 import os
 
+from smks_studio.flow.common.dcc_scripts.blender import utils
+
 MATCHING = {
     "shutterAngle": "",
     "focalLength": "data.lens",
@@ -61,52 +63,50 @@ def transfer_data_from_json(jsonData):
     :type jsonData: dict
     """
     for asset in bpy.data.objects:
-        if asset.type != 'MESH':
+        if asset.type not in ('MESH', 'EMPTY'):
             continue
 
-        if "initial_name" not in asset:
+        if "initial_name" not in asset.keys():
             continue
-
         else:
             mayaName = asset["initial_name"]
+
+        root = utils.get_root_object(root=asset)
+        if "reference_id" not in root.keys():
+            continue
+        else:
+            namespace = root["reference_id"]
 
         if 'rigAdd' in asset.name:
             mayaName = 'c_rigAdd'
 
-        if mayaName not in jsonData:
+        asset_name = "%s:%s" % (namespace, mayaName)
+        if asset_name not in jsonData.keys():
             continue
 
-        for attrib in jsonData[mayaName]:
-            for attrList in attrib.items():
-                attr = attrList[0]
-                asset[attr] = ''
-                for f in attrList[1].keys():
-                    bpy.context.scene.frame_set(float(f))
+        print(asset_name)
+        for attr_dict in jsonData[asset_name]:
+            for attr_name, fvalue in attr_dict.items():
 
-                    attributeValue = attrList[1][f]
+                if not attr_name in asset.keys():
+                    continue
 
-                    if attr == 'visibility':
-                        if attributeValue is True:
-                            attributeValue = float(1)
-                            asset[attr] = attributeValue
-                            insert_keyframe(asset, "{0}".format(attr))
-                            asset.hide_render = False
-                            asset.hide_viewport = False
-                            for a in ["hide_render", "hide_viewport"]:
-                                insert_keyframe(asset, a)
+                for frame, value in fvalue.items():
 
-                        elif attributeValue is False:
-                            attributeValue = float(0)
-                            asset[attr] = attributeValue
-                            insert_keyframe(asset, "{0}".format(attr))
-                            asset.hide_render = True
-                            asset.hide_viewport = True
-                            for a in ["hide_render", "hide_viewport"]:
-                                insert_keyframe(asset, a)
+                    if attr_name == 'visibility':
+                        col = asset.users_collection[0]
+                        print(col)
+                        for obj in col.all_objects:
+                            if obj is None:
+                                continue
+                            for attr in ["hide_render", "hide_viewport"]:
+                                set_value_on_attr(obj, attr, not value, frame=frame)
 
                     else:
-                        asset[attr] = attributeValue
-                        insert_keyframe(asset, "{0}".format(attr), extraAttribute=True)
+                        print(asset)
+                        print(attr_name)
+                        print(frame, value)
+                        set_value_on_attr(asset, attr_name, value, frame=frame, is_custom=True)
 
 
 def execute_in_blender(jsonFilePath):
@@ -135,18 +135,27 @@ def execute_for_camera(json_path, camera):
 
         for frame, value in anim_dict.items():
             bpy.context.scene.frame_set(int(frame))
-            set_value_on_attr(camera, b_attr, value, frame=int(frame))
+            set_value_on_attr(camera, b_attr, value, frame=frame)
 
 
-def set_value_on_attr(root, attr, value, frame=None):
+def set_value_on_attr(root, attr, value, frame=None, is_custom=False):
+
     attr_splitted = attr.split(".")
     for n in range(len(attr_splitted) - 1):
-        root = getattr(root, attr_splitted[n])
+        if is_custom:
+            root = root[attr_splitted[n]]
+        else:
+            root = getattr(root, attr_splitted[n])
 
     attr = attr_splitted[-1]
-    setattr(root, attr, value)
+    if is_custom:
+        root[attr] = value
+    else:
+        setattr(root, attr, value)
 
     if frame:
+        if is_custom:
+            attr ='["%s"]' % attr
         root.keyframe_insert(data_path=attr, frame=int(frame))
 
 

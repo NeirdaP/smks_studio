@@ -4,9 +4,13 @@ import datetime
 DAY_IN_SECONDS = 60.0*60*24
 
 
-def frames_to_timecode(frames, frame_rate):
+def frames_to_timecode(frames, frame_rate, milliseconds=True):
     seconds = int(frames / frame_rate)
-    m_secs = int(((float(frames) / float(frame_rate)) - seconds) * 100)
+
+    if milliseconds:
+        m_secs = int(((float(frames) / float(frame_rate)) - seconds) * 100)
+    else:
+        m_secs = frames % frame_rate
 
     hours = int(seconds / 3600)
     seconds = seconds % 3600
