@@ -445,6 +445,11 @@ class Products(SmksMap, FolderMixin):
         product.main_source.set(input)
         return product
 
+    def get_product_name(self, basename, object_type):
+        if object_type and not basename.endswith(object_type.FAMILY):
+            basename = "%s_%s" % (basename, object_type.FAMILY)
+        return basename.replace('-', '_')
+
     def add(self, basename, object_type=None):
         if not basename:
             basename = self._task.get_default_product_name()
@@ -466,6 +471,18 @@ class Products(SmksMap, FolderMixin):
             if file.path() == new_entry.path():
                 i = i + 1
                 new_entry.basename.set('%s%02d%s' % (basename, i, ext))
+        new_entry.file._basename.set(new_entry.basename.get())
+        return new_entry
+
+    def direct_add_product(self, basename, object_type):
+        """
+        like add method but without name process or other shits
+        """
+        try:
+            new_entry = super(Products, self).add(basename, object_type)
+        except (ValueError, TypeError):
+            return self.get_mapped(basename)
+        new_entry.basename.set(basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
 

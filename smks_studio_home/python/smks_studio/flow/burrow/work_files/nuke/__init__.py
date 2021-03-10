@@ -2,7 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
-import logging
+import contextlib
 
 from kabaret import flow
 
@@ -12,6 +12,11 @@ from smks_studio.flow.common.file.nuke import NukeScript
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+
+from smks_studio.flow.common.settings.project_settings import CompExtensionValue
+from smks_studio.utils.flow_utils import ActionMirror
+
+from smks_studio.flow.muster import submit as muster_submit
 
 
 class BuildNukeWorkJob(NukeLocalJob):
@@ -37,9 +42,319 @@ class FakeNukeWorker(FakeWorker):
     pass
 
 
+class UpdateNukeRenderNodeNamesAction(flow.Action):
+    _node_names_value = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._node_names_value.update_choices()
+
+
+class ResetNukeRenderNodeNamesAction(flow.Action):
+    _nrnnsv = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._nrnnsv.reset()
+
+
+class AddNukeRenderNodeNameAction(flow.Action):
+    _nrnnsv = flow.Parent()
+    node_name = flow.SessionParam('')
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v:
+                self._nrnnsv.add(v)
+                self._nrnnsv.touch()
+        return self.get_result()
+
+
+class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
+    STRICT_CHOICES = False
+
+    _work = flow.Parent(4)
+
+    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
+    reset_list = flow.Child(ResetNukeRenderNodeNamesAction).ui(label='Use Default')
+    add_node_name = flow.Child(AddNukeRenderNodeNameAction)
+
+    @classmethod
+    def get_default(cls):
+        return ['Out']
+
+    def __init__(self, *args, **kwargs):
+        super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
+        self._choices = None
+
+    def reset(self):
+        self.set([])
+
+    def choices(self):
+        if self._choices is None:
+            self.update_choices()
+        return self._choices
+
+    def update_choices(self):
+        script = self._work.file_path()
+        if os.path.isfile(script):
+            with open(script, 'r') as fh:
+                lines = fh.readlines()
+            names = []
+            store = False
+            for line in lines:
+                stripped = line.strip()
+                if stripped.startswith('Write {'):
+                    store = True
+                    continue
+                if stripped.startswith('name '):
+                    if store:
+                        names.append(stripped.split(' ', 1)[-1].strip())
+                    store = False
+            self._choices = names
+        else:
+            self._choices = []
+        self.touch()
+
+
+class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
+    render_node_names = flow.Param(
+        NukeRenderNodeNamesSettingsValue.get_default(),
+        NukeRenderNodeNamesSettingsValue
+    )
+
+    def reset(self):
+        self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
+
+    def as_dict(self, namespace=None):
+        if namespace is None:
+            namespace = 'render'
+        return self._with_namespace(namespace, dict(
+            render_node_names=[str(i) for i in self.render_node_names.get()],  # avoid unicodes !!!
+        ))
+
+
+class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
+    pool = flow.Param('NUKE', muster_submit.PoolValue)
+
+    def reset(self):
+        super(NukeJobSettingsGroup, self).reset()
+        self.pool.set('NUKE')
+
+
+class GoToRenderSettingsAction(flow.Action):
+    render = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self.render.submit.oid())
+
+
+class ImageSettingsGroup(muster_submit.ImageSettingsGroup):
+    frame_rate = flow.Param('', muster_submit.ImageSettingsGroup.frame_rate.related_type).ui(hidden=True)
+
+
+class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue):
+
+    def choices(self):
+        return [''] + super(CompExtensionSettingsValue, self).choices()
+
+    def get_default_value(self):
+        return self.get_muster_group().get_default_extension()
+
+
+class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
+    extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
+
+    set_default = flow.Child(muster_submit.SetDefaultValueAction)
+
+    def parameters(self):
+        return dict([
+            (self.first.name(), self.first),
+            (self.last.name(), self.last),
+            (self.step.name(), self.step),
+            (self.extension.name(), self.extension),
+        ])
+
+
+class CompSubmitAction(muster_submit.SubmitAction):
+    """
+This action send a Muster Job configured for running a Nuke Rendering
+You can change the following Job parameters:
+ * Muster Job Generic Parameters such as priority or Packet Size
+ * Nuke Render Parameters, you can define which outputs must be rendered
+ * Sequence Settings which override the shot info such as start and end frame
+ * Image Settings which  override the sequence format such as the resolution
+    """
+
+    job_settings = flow.Child(NukeJobSettingsGroup)
+    render_settings = flow.Child(NukeRenderSettingsGroup)
+
+    sequence_settings = flow.Child(CompSequenceSettings)
+    image_settings = flow.Child(ImageSettingsGroup)
+
+    sep = flow.Separator()
+    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+
+    def __init__(self, parent, name):
+        super(CompSubmitAction, self).__init__(parent, name)
+        self.version.set_new_version()
+
+    def get_shot(self):
+        return self._muster_group.render.shot
+
+    def get_montage(self):
+        return self.get_shot().montage
+
+    def reset(self):
+        self.job_settings.reset()
+        self.render_settings.reset()
+        self.sequence_settings.reset()
+        self.image_settings.reset()
+        self.version.reset()
+
+    def as_dict(self):
+        settings = dict(
+            version=self.version.resolved()
+        )
+        settings.update(self.job_settings.as_dict('job'))
+        settings.update(self.render_settings.as_dict('render'))
+        settings.update(self.sequence_settings.as_dict('sequence'))
+        settings.update(self.image_settings.as_dict('image'))
+        return settings
+
+    @contextlib.contextmanager
+    def configure_draft(self):
+        current_job = self.job_settings.values()
+        current_seq = self.sequence_settings.values()
+        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
+        self.job_settings.packet_size.set(1)
+        error = None
+        try:
+            yield
+        except Exception as e:
+            error = e
+        finally:
+            self.job_settings.set_dict(current_job)
+            self.sequence_settings.set_dict(current_seq)
+        if error:
+            raise error
+
+
+class CompMusterGroup(muster_submit.MusterSubmitGroup):
+
+    _shot = flow.Parent(5)
+    _task = flow.Parent(3)
+    _work = flow.Parent()
+
+    goto_settings = flow.Child(GoToRenderSettingsAction)
+    submit = flow.Child(CompSubmitAction)
+
+    def get_dept(self):
+        return 'Comp'
+
+    def get_settings(self):
+        return self.submit
+
+    def get_image_settings(self):
+        return self._task.get_settings().image
+
+    def get_settings_summary(self, settings_dict):
+        if not settings_dict.get('render.render_node_names'):
+            return '<font color=red>!!! MISSING WRITE NODE NAME !!!</font>'
+
+    def get_setting_names_for_job_row(self):
+        return ['version', 'render.render_node_names']
+
+    def get_shot(self):
+        return self._shot
+
+    def get_render_file_object(self):
+        return self._work.file
+
+    def get_render_folders(self):
+        """
+        :return: task, let's task manage render folders
+        """
+        return self._task
+
+    def get_default_extension(self):
+        return self.root().project().get_settings().compositing.format.get()
+
+    def get_environment(self, scene_object):
+        return scene_object.nuke_edit.get_environment()
+
+    def get_project_path(self):
+        return ''
+
+    def _submit_job(
+            self, muster, project_name, project_tools_path, dept,
+            script_object, vrak_object, render_folders, project_path,
+            settings_dict, environment, muster_template_params
+    ):
+        from smks_studio.flow.muster import Muster
+        version = settings_dict['version']
+        render_node_names = settings_dict['render.render_node_names']
+        first = settings_dict['sequence.first']
+        last = settings_dict['sequence.last']
+        step = settings_dict['sequence.step']
+        image_extension = settings_dict['sequence.extension']
+        width = settings_dict['image.width']
+        height = settings_dict['image.height']
+        color_space = settings_dict['image.color_space']
+        pools = settings_dict['job.pool']
+        priority = settings_dict['job.priority']
+        packet_size = settings_dict['job.packet_size']
+        paused = settings_dict['job.paused']
+
+        template_id = int(environment.muster_template.get_template_id())
+
+        job_ids = muster.submit_nuke_job(
+            template_id, dept, project_tools_path,
+            script_object, render_folders, version,
+            render_node_names=render_node_names,
+            first=first, last=last, step=step, image_extension=image_extension,
+            width=width, height=height, color_space=color_space, environment=environment,
+            template_params=muster_template_params,
+            pools=pools, priority=priority, packet_size=packet_size, paused=paused,
+            job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT
+        )
+        self._task.inputs.touch()
+        return job_ids
+
+
+class SubmitCompRenderMirror(ActionMirror):
+
+    _task = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SubmitCompRenderMirror, self).__init__(parent, name)
+        self.set_mirrored_action(self._task.muster.submit)
+
+
 class NukeWork(Work):
 
     NODE_MARGINS = (10, 20)
+
+    muster = flow.Child(CompMusterGroup)
+    with flow.group("More Actions"):
+        muster_submit = flow.Child(SubmitCompRenderMirror)
 
     def __init__(self, parent, name):
         super(NukeWork, self).__init__(parent, name)
@@ -171,11 +486,9 @@ class NukeWork(Work):
 
     def _ingest_input(self, worker, input, is_update, first_frame, last_frame, nodes, origin_pos):
         import nuke
-        from smks_studio.utils.file import is_image
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
         from smks_studio.flow.burrow.products.images.render import RenderProduct
-        from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
 
         input_path = input.file_path()
         enabled = input.enabled.get()

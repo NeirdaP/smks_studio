@@ -731,7 +731,7 @@ class JobSettingsGroup(SettingsGroup):
 
     ICON = 'muster'
 
-    pool = flow.Param(PoolValue.get_default(), PoolValue)
+    pool = flow.Param("SUPAFARM", PoolValue)
     priority = flow.Param(1, PriorityValue)
     packet_size = flow.Param(5, PacketSizeValue)
     paused = flow.Param(True, PausedValue).ui(editor='bool')
