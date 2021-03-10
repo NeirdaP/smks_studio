@@ -194,7 +194,6 @@ class BlenderLightingWork(BlenderWork):
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from ...project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
@@ -253,18 +252,20 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
         super(BlenderLightingWork, self).apply_blender_settings()
 
+        first, last = self._shot.montage.get_scene_range()
+
         if not scene:
             import bpy
             scene = bpy.context.scene
 
-        first, last = self._shot.montage.get_scene_range()
+        scene.view_layers[0].name = "Master"
         scene.frame_start = first
         scene.frame_end = last
 
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
             json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
-            apply_render_settings(json_file.path())
+            apply_render_settings(json_file.path(), create_comp_tree=False)
 
     def is_actor_anim(self, namespace):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
