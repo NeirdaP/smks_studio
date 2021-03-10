@@ -30,6 +30,7 @@ from smks_studio.flow.burrow.project.casting import Casting
 from .shot_task import ShotProductTask
 from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct, AnimTask
 from .lighting import LightingTask, BaseLightingTask
+from .comp import CompTask
 
 
 class Montage(SmksObject):
@@ -151,7 +152,7 @@ class Shot(TasksGroupTask):
         "Animation": AnimTask,
         "Confo_anim": BaseLightingTask,
         "Lighting": LightingTask,
-
+        "Compositing": CompTask,
     }
 
     SHOT_TYPE = 'Shot'
@@ -887,7 +888,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         to_copy.add(output.get_direct_read_path())
 
             else:
-                print('INPUT : ', input.get_direct_read_path())
                 to_copy.add(input.get_direct_read_path())
 
         # if type = MayaBlastProduct recup attribut movie
@@ -903,7 +903,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
         # get all pertinent files from task
         for input in task.inputs.mapped_items():
-            print('INPUT : ', input.get_direct_read_path())
             if is_video(input.get_direct_read_path()):
                 to_copy.add(input.get_direct_read_path())
 
@@ -912,8 +911,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
             if isinstance(output, MayaBlastProduct):
                 print('OUTPUT READ_PATH: ', output.get_direct_read_path())
                 to_copy.add(output.get_direct_read_path())
-                to_copy.add(output.movie.get_direct_read_path())
-
+                basename = os.path.basename(output.file_path()).split('.', 1)[0]
+                to_copy.add(output.movie.get_direct_read_path() + '|%s.mp4' % basename)
 
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         import logging
@@ -930,7 +929,9 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
         # get all pertinent files from task
         for input in task.inputs.mapped_items():
-            if isinstance(input, AssetActorInput) and self.assets.get():
+            if isinstance(input, AssetActorInput):
+                if not self.assets.get():
+                    continue
                 # if the input is an actor, get all actors types
                 asset = input.asset.get()
                 if not asset:
@@ -964,10 +965,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 for output in sub_task.outputs.mapped_items():
                     if isinstance(output, MayaActor):
                         to_copy.add(output.get_direct_read_path())
-
-
             else:
-                print('INPUT : ', input.get_direct_read_path())
                 to_copy.add(input.get_direct_read_path())
         for work in task.works.mapped_items():
             print('WORK : ', work.file_path())
@@ -977,7 +975,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                          "utils.open_scene(%r);" \
                          "utils.reap_references_for_pattern('CM_*');" \
                          "utils.clean_ref_nodes();" \
-                         "utils.save_scene()" % work.file_path()
+                         "utils.save_scene(%r)" % (work.file_path(), work.file_path())
 
                 utils.execute_mayapy(env.get_mayapy(), script, env.get_env(None, False)).wait()
             to_copy.add(work.file_path())
@@ -1016,7 +1014,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
             for i, shot_name in enumerate(self.to_package.get()):
                 # process the corresponding shot
                 logger.info("shot copy %s %d/%d \nprogress:%s"
-                            % (shot_name, i + 1, max, 10 * i * copy_progress_coef))
+                            % (shot_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
                 shot = self._shots.get_mapped(shot_name)
                 camera_product = None
                 camera = None
@@ -1043,16 +1041,13 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         self._add_product_task(animation, to_copy, dependencies)
 
                 if self.movies.get():
-                    for task_name in ["Reference_S", "Confo_Layout"]:
+                    for task_name in ["Reference_S", "Layout"]:
                         try:
                             task = shot.get_task(task_name)
                         except flow.MappedNameError:
                             pass
                         else:
                             self._add_tasks_movies(task, to_copy)
-                            camera_product = camera.default_product()
-                            if camera_product:
-                                dependencies.add(camera_product)
 
                 if self.sounds.get():
                     extra_folder = shot.extra_resources.path()
@@ -1066,31 +1061,44 @@ class MakeAnimaDelivery(CopyAssetsAction):
                                 to_copy.add(os.path.join(root, f))
 
         self.csv_writer.writerow([])
-        with self.open_report_table(["Delivered Files"]):
-            copy_progress_coef = 75.0 / len(to_copy)
-            # copy all files
-            for j, src in enumerate(sorted(to_copy)):
-                if not src or not os.path.exists(src):
-                    continue
-                dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-                logger.info("File Copy %s -> %s \nprogress:%s"
-                            % (src, dst, 25 + j * copy_progress_coef))
-                try:
-                    os.makedirs(os.path.dirname(dst))
-                except OSError:
-                    pass
-                try:
-                    if os.path.isfile(src):
-                        if file_modification_date(dst) + 50 < file_modification_date(src):
-                            shutil.copyfile(src, dst)
+        if to_copy:
+            with self.open_report_table(["Delivered Files"]):
+                copy_progress_coef = 75.0 / len(to_copy)
+                # copy all files
+                for j, src in enumerate(sorted(to_copy)):
+                    if not src:
+                        continue
+                    if '|' in src:
+                        src, dst_basename = src.split('|')
+                        if not os.path.exists(src):
+                            continue
+                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
+                        dst = os.path.join(os.path.dirname(dst), dst_basename)
                     else:
-                        shutil.copytree(src, dst)
-                except Exception as e:
-                    print(e)
-                else:
-                    self.add_report_row([dst])
+                        if not os.path.exists(src):
+                            continue
+                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
 
-        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process")
+                    logger.info("File Copy %s -> %s \nprogress:%s"
+                                % (src, dst, 25 + j * copy_progress_coef))
+                    try:
+                        os.makedirs(os.path.dirname(dst))
+                    except OSError:
+                        pass
+                    try:
+                        if os.path.isfile(src):
+                            if file_modification_date(dst) + 50 < file_modification_date(src):
+                                shutil.copyfile(src, dst)
+                        else:
+                            shutil.copytree(src, dst)
+                    except Exception as e:
+                        print(e)
+                    else:
+                        self.add_report_row([dst])
+        else:
+            logger.warning("Nothing to copy !")
+
+        logger.info("Shots Packaging\nPost Process")
 
         if self.force_relative_paths.get() is True:
             self.do_force_relative_paths()
@@ -1701,7 +1709,7 @@ class Shots(Tasks):
 
         if update_prod_tracker:
             duration = tl.duration()
-            timecode = frames_to_timecode(duration.value, duration.rate)
+            timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
             seq_id = prod_tracker.add_shot(act, seq_name,
                                            tasks=["Shot Status", "Ingest S", "Reference S"],
                                            frame_in=0, frame_out=duration.value,
@@ -1742,7 +1750,7 @@ class Shots(Tasks):
                             shot_name = seq_name
                             seq_name = act_name
                         duration = item.duration()
-                        timecode = frames_to_timecode(duration.value, duration.rate)
+                        timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
                         data = dict(
                             seq_in=range[0],
                             seq_out=range[1],

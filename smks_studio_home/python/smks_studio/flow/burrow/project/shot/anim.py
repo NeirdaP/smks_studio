@@ -429,7 +429,7 @@ class MayaAnimWork(MayaWork):
                         if not enabled:
                             maya_utils.unload_reference(ref_node)
                         existing_path = maya_utils.reference_path(ref_node)
-                        if input.asset.get().name() not in existing_path:
+                        if input.asset.get().name() not in existing_path or 'VALID' not in existing_path:
                             input_path = make_smart_path(input_path)
                             try:
                                 maya_utils.change_reference(namespace, input_path, messager=worker.message)
