@@ -237,11 +237,15 @@ class BlenderLightingWork(BlenderWork):
         bpy.ops.wm.open_mainfile(filepath=source_path)
 
     def configure_scene(self, worker, source_path):
+        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
 
         camera = blender_utils.get_camera(self._shot.get_cameras())
         blender_utils.set_active_camera(camera)
+
+        for world in bpy.data.worlds:
+            bpy.data.worlds.remove(world)
 
         blender_utils.create_collection("Hologram", suffix=False)
 
@@ -402,7 +406,7 @@ class BlenderLightingWork(BlenderWork):
 class BlenderConfoAnimWork(BlenderLightingWork):
 
     def get_default_actor_resolution(self):
-        return "Actor Render LO"
+        return "Actor Render HI"
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
