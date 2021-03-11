@@ -33,13 +33,14 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
 
     if int(scale) != 1 and root:
         cmds.select(root, hi=True)
-        utils.clean_transforms(cmds.ls(sl=True))
-
-        cmds.setAttr("%s.scaleX" % root, scale)
-        cmds.setAttr("%s.scaleY" % root, scale)
-        cmds.setAttr("%s.scaleZ" % root, scale)
-
-        utils.clean_transforms(cmds.ls(sl=True))
+        try:
+            utils.clean_transforms(cmds.ls(sl=True))
+            cmds.setAttr("%s.scaleX" % root, scale)
+            cmds.setAttr("%s.scaleY" % root, scale)
+            cmds.setAttr("%s.scaleZ" % root, scale)
+            utils.clean_transforms(cmds.ls(sl=True))
+        except Exception as e:
+            print(e)
 
     if int(scale) != 1 and objects_list:
         all = cmds.ls("|*|")
@@ -49,9 +50,6 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         for ob in all:
             if ob not in objects_list:
                 cmds.parent(ob, locator)
-
-        #to_group = [ob for ob in all if ob not in objects_list]
-        #locator = cmds.group(to_group, n="ROOT")
 
         cmds.setAttr("%s.scaleX" % locator, scale)
         cmds.setAttr("%s.scaleY" % locator, scale)

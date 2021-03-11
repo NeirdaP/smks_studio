@@ -911,8 +911,8 @@ class MayaAnimProduct(MayaProduct):
     FAMILY = "AnimProduct"
 
     def _process_scene(self, job, worker):
-        import re
         from maya import cmds
+        from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         # Clean maya actor
@@ -925,8 +925,20 @@ class MayaAnimProduct(MayaProduct):
                     worker.message("%s is not referenced" % namespace)
                     continue
 
+                # set the correct actor type from reference filepath
                 ref_filepath = maya_utils.reference_path(namespace + "RN", resolved=True)
                 input.actor.set_from_path(ref_filepath)
+
+                # ensure reference filepath is correct
+                if not os.path.isfile(ref_filepath):
+                    input_path = input.get_direct_read_path()
+                    ext = os.path.splitext(input_path)[-1]
+
+                    if not input_path or not os.path.isfile(input_path) or ext not in ('.ma', '.mb', '.abc'):
+                        raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
+
+                    smart_path = make_smart_path(input_path)
+                    maya_utils.change_reference(namespace, smart_path, messager=worker.message)
 
 
 class BaseAnimTask(ShotProductTask):
