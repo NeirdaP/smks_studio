@@ -886,13 +886,14 @@ class MakeAnimaDelivery(CopyAssetsAction):
     def _add_camera_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset import SetTask
 
         # get all pertinent files from task
         for input in task.inputs.mapped_items():
             if isinstance(input, AssetActorInput):
                 # if the input is an actor, get all actors types
                 asset = input.asset.get()
-                if not asset:
+                if not asset or isinstance(asset, SetTask):
                     continue
                 asset_dependencies.add(asset)
 
@@ -907,7 +908,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
         # if type = MayaBlastProduct recup attribut movie
         for output in task.outputs.mapped_items():
-            print('OUTPUT READ_PATH: ', output.get_direct_read_path())
             to_copy.add(output.get_direct_read_path())
 
     def _add_tasks_movies(self, task, to_copy):
@@ -926,16 +926,22 @@ class MakeAnimaDelivery(CopyAssetsAction):
             if isinstance(output, MayaBlastProduct):
                 print('OUTPUT READ_PATH: ', output.get_direct_read_path())
                 to_copy.add(output.get_direct_read_path())
-                basename = os.path.basename(output.file_path()).split('.', 1)[0]
-                to_copy.add(output.movie.get_direct_read_path() + '|%s.mp4' % basename)
+                basename = os.path.basename(output.file_path())
+                basename = basename.split('.', 1)[0]
+                movie_path = output.movie.get_direct_read_path()
+                if not os.path.isfile(movie_path):  # Tweak because of movie renaming
+                    movie_path = os.path.join(os.path.dirname(output.get_direct_read_path()),
+                                              'movie.VALID.mp4')
+                to_copy.add(movie_path + '|%s.mp4' % basename)
 
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         import logging
         import tempfile
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.asset import SetTask
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
-        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.maya import mayapy_subprocess
 
         logger = logging.getLogger("kabaret.smks_studio")
@@ -947,7 +953,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                     continue
                 # if the input is an actor, get all actors types
                 asset = input.asset.get()
-                if not asset:
+                if not asset or isinstance(asset, SetTask):
                     continue
                 asset_dependencies.add(asset)
 
@@ -965,7 +971,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 for output in sub_task.outputs.mapped_items():
                     if isinstance(output, MayaActor):
                         to_copy.add(output.get_direct_read_path())
-            else:
+            elif not isinstance(input, ProductRefInput):
                 to_copy.add(input.get_direct_read_path())
         for work in task.works.mapped_items():
             print('WORK : ', work.file_path())
