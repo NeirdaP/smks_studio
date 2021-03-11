@@ -180,6 +180,9 @@ def execute_in_maya(meshList, jsonPath):
     """
     delete_json(jsonPath)
 
+    if not meshList:
+        write_json({}, jsonPath)
+
     for asset in meshList:
         attributes = list_asset_attr_to_save(asset)
         for attrib in attributes:

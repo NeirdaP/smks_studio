@@ -336,9 +336,22 @@ class RenderingSettings(SmksObject):
         self.format.set(lighting_render_settings.extension.get())
 
 
+class CompExtensionValue(flow.values.ChoiceValue):
+
+    STRICT_CHOICES = False
+
+    def choices(self):
+        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
+        return out_config.get_config_names()
+
+    def get_extension(self):
+        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
+        return out_config.get_config_extension(self.get())
+
+
 class CompositingSettings(SmksObject):
     ICON = 'settings'
-    format = flow.Param('exr', ImageExtensionValue)
+    format = flow.Param('exr', CompExtensionValue)
 
     def as_dict(self):
         ret = dict(

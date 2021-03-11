@@ -228,8 +228,17 @@ class RenderProduct(FolderProduct):
         return super(RenderProduct, self)._injection_provider(slot_name, default_type)
 
     def on_validate(self, file):
-        super(RenderProduct, self).on_validate(file)
-        self.send_to_prod_tracker.run('')
+        import threading
+        import time
+
+        print("ON VALIDATE")
+
+        if file is self.folder:
+            self.send_to_prod_tracker.force.set(True)
+            self.send_to_prod_tracker.run('')
+            time.sleep(2)
+            threading.Thread(target=self.folder.update_products_list).start()
+            time.sleep(2)
 
     def update_from_source(self, source):
         return

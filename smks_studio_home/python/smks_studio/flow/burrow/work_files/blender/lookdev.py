@@ -3,7 +3,6 @@
 # """
 import os
 import logging
-import contextlib
 
 try:
     from sqarf import QATest
@@ -11,12 +10,11 @@ except ImportError:
     QATest = object
 
 from kabaret import flow
-from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
-from smks_studio.flow.muster.blender import SubmitBlenderRenderMirror, LookdevContextMusterGroup, LookdevMusterGroup
+from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LookdevContextMusterGroup, LookdevMusterGroup
 
 from . import BlenderWork
 
@@ -39,8 +37,6 @@ class SynchronizeCasting(flow.Action):
         return True
 
     def run(self, button):
-        import bpy
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.blender import utils
         main_asset = self._work._asset
         collection = utils.find_collection("*%s*:MODEL*" % main_asset.name())
