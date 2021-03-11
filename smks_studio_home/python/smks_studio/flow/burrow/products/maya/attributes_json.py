@@ -46,14 +46,18 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
     FAMILY = 'ActorsAttributes'
 
     def export(self, product_file):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
-        meshes = []
+        namespaces = [ipt.namespace.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
+                      and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
+
         for asset in self._task._shot.casting.mapped_names():
-            meshes += maya_utils.list_set_content(get_bksn_name(asset))
-        meshes = maya_utils.ls("*:c_rigAdd")
+            meshes = maya_utils.list_set_content(get_bksn_name(asset))
+        meshes = namespaces
         execute_in_maya(meshes, product_file)
 
     def read_and_apply(self):
