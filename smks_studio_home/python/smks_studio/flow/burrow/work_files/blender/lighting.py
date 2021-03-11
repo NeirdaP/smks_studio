@@ -296,7 +296,8 @@ class BlenderLightingWork(BlenderWork):
             worker.message("%s : cannot switch to %s" % (namespace, actor_res))
 
         actor_input = input.actor.get_actor()
-        if type(actor_input) in self._task.enabled_casting_actor_types():
+        if type(actor_input) in self._task.enabled_casting_actor_types() \
+                and actor_input._asset.ASSET_SHORT_TYPE != "BG":
 
             asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
             actor_filepath = actor_input.get_direct_read_path()
