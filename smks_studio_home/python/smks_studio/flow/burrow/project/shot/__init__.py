@@ -918,7 +918,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
         # get all pertinent files from task
         for input in task.inputs.mapped_items():
-            if is_video(input.get_direct_read_path()):
+            if is_video(input.get_direct_read_path() or ''):
                 to_copy.add(input.get_direct_read_path())
 
         # if type = MayaBlastProduct recup attribut movie
