@@ -402,7 +402,7 @@ class BlenderLightingWork(BlenderWork):
 class BlenderConfoAnimWork(BlenderLightingWork):
 
     def get_default_actor_resolution(self):
-        return "Actor Render LO"
+        return "Actor Render HI"
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
