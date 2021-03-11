@@ -55,6 +55,26 @@ def insert_keyframe(asset, attribute, extraAttribute=False):
             return
 
 
+def get_matching_attribute(asset, attr_name):
+    asset_props = {}
+    for prop in asset.keys():
+        if prop.startswith("Ubi_Black_Eye"):
+            m_prop = prop.replace("Ubi_Black_Eye_", "ubi_blackEye")
+
+        elif prop.startswith("Ubi_Cat_Hurt"):
+            m_prop = prop.replace("Ubi_Cat_Hurt", "ubi_catHurt")
+
+        else:
+            m_prop = prop
+
+        asset_props[m_prop.lower()] = prop
+
+    if attr_name.lower() not in asset_props.keys():
+        return
+
+    return asset_props[attr_name.lower()]
+
+
 def transfer_data_from_json(jsonData):
     """
     parse every mesh in scene and compare them with json[data]. Transfer values when matches
@@ -88,27 +108,10 @@ def transfer_data_from_json(jsonData):
         for attr_dict in jsonData[asset_name]:
             for attr_name, fvalue in attr_dict.items():
 
-
                 # correspondance blender/maya TRES MOCHE
-                asset_props = {}
-                for prop in asset.keys():
-                    if prop.startswith("Ubi_Black_Eye"):
-                        m_prop = prop.replace("Ubi_Black_Eye_", "ubi_blackEye")
-                        asset_props[m_prop.lower()] = prop
-
-                    elif prop.startswith("Ubi_Cat_Hurt"):
-                        m_prop = prop.replace("Ubi_Cat_Hurt", "ubi_catHurt")
-                        asset_props[m_prop] = prop
-
-                    else:
-                        asset_props[prop.lower()] = prop
-
-                print(asset_props)
-
-                if attr_name.lower() not in asset_props.keys():
+                b_attr = get_matching_attribute(asset, attr_name)
+                if not b_attr:
                     continue
-
-                b_attr = asset_props[attr_name.lower()]
 
                 for frame, value in fvalue.items():
 
