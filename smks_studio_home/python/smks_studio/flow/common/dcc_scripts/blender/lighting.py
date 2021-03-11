@@ -76,7 +76,7 @@ def assign_aov(aov_name, objects=None, aov_library_file=None):
         node_tree.links.new(aov_node_group.outputs[0], aov_output.inputs[0])
 
 
-def apply_render_settings(json_path):
+def apply_render_settings(json_path, create_comp_tree=True):
     """
    use a json file to set render setting, aov, etc.
 
@@ -96,8 +96,21 @@ def apply_render_settings(json_path):
         else:
             set_attr(root_attr, data["settings"][attr])
 
+    # create the passes
     if data.get("passes"):
-        create_output_tree(data["passes"])
+
+        for passe, settings in data["passes"].items():
+
+            for view_layer in bpy.context.scene.view_layers.values():
+                if passe == "aov":
+                    for aov_name in settings:
+                        create_aov(aov_name, view_layer=view_layer)
+
+                elif settings.get("attr"):
+                    set_attr(view_layer, {settings["attr"]: settings["used"]})
+
+        if create_comp_tree:
+            create_output_tree(data["passes"])
 
 
 def create_output_tree(data_passes):
@@ -120,16 +133,11 @@ def create_output_tree(data_passes):
         if "Crypto" in passe:
             continue
 
-        for view_layer in scene.view_layers.values():
+        input = node_outputs.file_slots.get(settings["output_name"])
+        if not input:
+            input = node_outputs.file_slots.new(settings["output_name"])
 
-            if settings.get("attr"):
-                set_attr(view_layer, {settings["attr"]: settings["used"]})
-
-            input = node_outputs.file_slots.get(settings["output_name"])
-            if not input:
-                input = node_outputs.file_slots.new(settings["output_name"])
-
-            node_tree.links.new(node_layers.outputs[passe], input)
+        node_tree.links.new(node_layers.outputs[passe], input)
 
 
 def set_attr(root, data):

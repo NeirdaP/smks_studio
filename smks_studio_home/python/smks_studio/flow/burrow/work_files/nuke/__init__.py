@@ -95,7 +95,7 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 
     @classmethod
     def get_default(cls):
-        return ['Out']
+        return []
 
     def __init__(self, *args, **kwargs):
         super(NukeRenderNodeNamesSettingsValue, self).__init__(*args, **kwargs)
@@ -103,6 +103,12 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 
     def reset(self):
         self.set([])
+
+    def get(self):
+        value = super(NukeRenderNodeNamesSettingsValue, self).get()
+        if not value:
+            return self.choices()
+        return value
 
     def choices(self):
         if self._choices is None:
