@@ -1760,23 +1760,19 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
     from smks_core.utils.maya.surfacing import shading
-
+    import smks_core.utils.maya.shaders as shaders
     if not messager:
         messager = print_message
-
     if cmds.ls('lambert1', materials=True):
         material = cmds.ls('lambert1', materials=True)[0]
     else:
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
-
     for my_referenced_object in cmds.ls(type='mesh'):
-        # print(myReferencedObject)
         messager("Check %s shader" % my_referenced_object)
         shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
-
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
-            shading.assign_shader(material, [my_referenced_object])
+            shaders.assignObjectListToShader(objList=[my_referenced_object], shader=material)
 
 
 def clean_renders_nodes():
