@@ -29,7 +29,6 @@ def get_asset_visibility(asset):
 def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
 
     for attrib in list_asset_attr_to_save(asset):
-        print(attrib)
         if cmds.attributeQuery(attrib, node=asset, hidden=True):
             continue
 
@@ -180,9 +179,6 @@ def execute_in_maya(meshList, jsonPath):
         write_json({}, jsonPath)
 
     for asset in meshList:
-
-        print(asset)
-
         if cmds.objExists(asset):
             attributes = list_asset_attr_to_save(asset)
             for attrib in attributes:
