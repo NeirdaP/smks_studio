@@ -185,6 +185,10 @@ class OpenMusterConsoleAction(flow.Action):
 
 class Muster(SmksObject):
 
+    class JOB_PATH_METHOD(object):
+        TASK_BY_DEPARTMENT = 0
+        DEPARTMENT_BY_TASK = 1
+
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/muster"
     ICON = 'muster'
     # From the doc https://www.vvertex.com/wiki/doku.php?id=muster:8.0:classes_reference
@@ -260,7 +264,7 @@ class Muster(SmksObject):
         film_seq_shot = file_object.path_basename().split('-', 1)[0]
         return [project_name] + film_seq_shot.split('_') + [dept]
 
-    def job_folder_path2(self, dept, asset_name):
+    def job_folder_path_task_by_department(self, dept, asset_name):
         return [str(self.root().project().name()), dept, asset_name]
 
     def dict_to_env_str(self, env):
@@ -562,7 +566,8 @@ class Muster(SmksObject):
             render_node_names,
             first, last, step, image_extension,
             environment, template_params, width, height, color_space="",
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
+            job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
@@ -590,8 +595,12 @@ class Muster(SmksObject):
 
         vs_system.add_version_to_version(script_object, version, vs_system.get_valid_version())
 
-        script_basename = os.path.split(script_path)[-1].split('.', 1)[0].split('=', 1)[-1]
-        job_folder_path = self.job_folder_path(dept, script_object)
+        script_basename = os.path.split(script_object.path())[-1].split('.', 1)[0].split('=', 1)[-1]
+
+        if job_path_method == self.JOB_PATH_METHOD.DEPARTMENT_BY_TASK:
+            job_folder_path = self.job_folder_path(dept, script_object)
+        else:
+            job_folder_path = self.job_folder_path_task_by_department(dept, script_basename)
 
         jobs = []
         job_env = environment.get_env(None, for_rendering=True)
@@ -707,7 +716,7 @@ class Muster(SmksObject):
         format = str(format)
 
         scene_oid = str(scene_object.oid())
-        self._log('Creating', 'Vray Jobs for ' + scene_oid)
+        self._log('Creating', 'Blender Jobs for ' + scene_oid)
 
         project_name = str(self.root().project().name())
         vs_system = self.root().project().versioning_system()
@@ -718,7 +727,7 @@ class Muster(SmksObject):
         vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
 
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
-        job_folder_path = self.job_folder_path2(dept, asset_name)
+        job_folder_path = self.job_folder_path_task_by_department(dept, asset_name)
 
         jobs = []
         job_env = environment.get_env(scene_object.get_context_node(), for_rendering=True)

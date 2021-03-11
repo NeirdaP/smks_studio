@@ -11,6 +11,7 @@ from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder
+from smks_studio.flow.common.file.video import Video
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.browsing.browser import PDPlayer
@@ -203,12 +204,23 @@ class SendRenderToProdTracker(SendToProdTracker):
         return os.path.join(burned_path, source_pattern), start, duration
 
 
+class RenderVideo(Video):
+    _product = flow.Parent()
+
+    def path_basename(self):
+        basename = self._parent.name()
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+        return basename + ext
+
+
 class RenderProduct(FolderProduct):
     FAMILY = 'Rendered'
 
     update_action = flow.Child(flow.Action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendRenderToProdTracker)
+    movie = flow.Child(RenderVideo)
 
     def _injection_provider(self, slot_name, default_type):
         if default_type is Versionable:
@@ -216,8 +228,17 @@ class RenderProduct(FolderProduct):
         return super(RenderProduct, self)._injection_provider(slot_name, default_type)
 
     def on_validate(self, file):
-        super(RenderProduct, self).on_validate(file)
-        self.send_to_prod_tracker.run('')
+        import threading
+        import time
+
+        print("ON VALIDATE")
+
+        if file is self.folder:
+            self.send_to_prod_tracker.force.set(True)
+            self.send_to_prod_tracker.run('')
+            time.sleep(2)
+            threading.Thread(target=self.folder.update_products_list).start()
+            time.sleep(2)
 
     def update_from_source(self, source):
         return

@@ -27,30 +27,27 @@ def get_asset_visibility(asset):
 
 
 def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
-    data = get_json_file(jsonPath)
 
-    attrList = []
-
-    for attrib in cmds.listAttr(asset, userDefined=True):
+    for attrib in list_asset_attr_to_save(asset):
         if cmds.attributeQuery(attrib, node=asset, hidden=True):
             continue
 
-        if cmds.getAttr('{0}.{1}'.format(asset, attrib), type=True) == 'enum':
-            attribDict = unfold_enum_attrib(asset, attrib, data, jsonPath)
-            attrList.append(attribDict)
-            continue
+        if cmds.getAttr('{0}.{1}'.format(asset, attrib), type=True) == 'enum'\
+                and "A:B" in cmds.attributeQuery(attrib, node=asset, listEnum=True)[0]:
+            attribDict = unfold_enum_attrib(asset, attrib)
+
+            data = get_json_file(jsonPath)
+
+            if asset in data.keys():
+                data[asset].append(attribDict)
+            else:
+                data[asset] = [attribDict]
+
+            write_json(data, jsonPath)
 
         else:
-            attributes = list_asset_attr_to_save(asset)
-            """
-            for attr in attributes:
-                if attr.startswith('ubi_'):
-                    keyframeListValues = get_all_keyframes_from_attribute(asset, attr)
-                    parse_attributes_for_json(asset, attr, keyframeListValues, jsonPath)
-            """
-
-    data[asset] = attrList
-    write_json(data, jsonPath)
+            keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
+            parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
 
 
 def list_asset_attr_to_save(asset, attributeList=None):
@@ -63,7 +60,7 @@ def list_asset_attr_to_save(asset, attributeList=None):
     return attributeList
 
 
-def unfold_enum_attrib(asset, attrib, data, jsonPath):
+def unfold_enum_attrib(asset, attrib):
 
     attribBoolNameDict = {}
     enumAttribList = cmds.attributeQuery(attrib, node=asset, listEnum=True)[0].split(':')
@@ -135,8 +132,6 @@ def get_json_file(jsonPath):
 
 def parse_attributes_for_json(asset, attribut, keyframeListValues, jsonPath):
 
-    attribut = cmds.attributeName("%s.%s" % (asset, attribut), nice=True).replace(" ", "_")
-
     data = get_json_file(jsonPath)
 
     if data is None or data == {}:
@@ -180,11 +175,19 @@ def execute_in_maya(meshList, jsonPath):
     """
     delete_json(jsonPath)
 
+    if not meshList:
+        write_json({}, jsonPath)
+
     for asset in meshList:
-        attributes = list_asset_attr_to_save(asset)
-        for attrib in attributes:
-            keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
-            parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
+        if cmds.objExists(asset):
+            attributes = list_asset_attr_to_save(asset)
+            for attrib in attributes:
+                keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
+                parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
+
+        c_rig_add = '%s:c_rigAdd' % asset
+        if cmds.objExists(c_rig_add):
+            parse_additive_rig_attributes(jsonPath, asset=c_rig_add)
 
 
 def execute_for_camera(camera, json_path, start, end):

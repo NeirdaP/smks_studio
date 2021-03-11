@@ -55,6 +55,26 @@ def insert_keyframe(asset, attribute, extraAttribute=False):
             return
 
 
+def get_matching_attribute(asset, attr_name):
+    asset_props = {}
+    for prop in asset.keys():
+        if prop.startswith("Ubi_Black_Eye"):
+            m_prop = prop.replace("Ubi_Black_Eye_", "ubi_blackEye")
+
+        elif prop.startswith("Ubi_Cat_Hurt"):
+            m_prop = prop.replace("Ubi_Cat_Hurt", "ubi_catHurt")
+
+        else:
+            m_prop = prop
+
+        asset_props[m_prop.lower()] = prop
+
+    if attr_name.lower() not in asset_props.keys():
+        return
+
+    return asset_props[attr_name.lower()]
+
+
 def transfer_data_from_json(jsonData):
     """
     parse every mesh in scene and compare them with json[data]. Transfer values when matches
@@ -66,36 +86,37 @@ def transfer_data_from_json(jsonData):
         if asset.type not in ('MESH', 'EMPTY'):
             continue
 
+        # get maya name
         if "initial_name" not in asset.keys():
             continue
+        elif 'rigAdd' in asset.name:
+            mayaName = 'c_rigAdd'
         else:
             mayaName = asset["initial_name"]
 
+        # get reference id
         root = utils.get_root_object(root=asset)
         if "reference_id" not in root.keys():
             continue
         else:
             namespace = root["reference_id"]
 
-        if 'rigAdd' in asset.name:
-            mayaName = 'c_rigAdd'
-
         asset_name = "%s:%s" % (namespace, mayaName)
         if asset_name not in jsonData.keys():
             continue
 
-        print(asset_name)
         for attr_dict in jsonData[asset_name]:
             for attr_name, fvalue in attr_dict.items():
 
-                if not attr_name in asset.keys():
+                # correspondance blender/maya TRES MOCHE
+                b_attr = get_matching_attribute(asset, attr_name)
+                if not b_attr:
                     continue
 
                 for frame, value in fvalue.items():
 
                     if attr_name == 'visibility':
                         col = asset.users_collection[0]
-                        print(col)
                         for obj in col.all_objects:
                             if obj is None:
                                 continue
@@ -103,10 +124,7 @@ def transfer_data_from_json(jsonData):
                                 set_value_on_attr(obj, attr, not value, frame=frame)
 
                     else:
-                        print(asset)
-                        print(attr_name)
-                        print(frame, value)
-                        set_value_on_attr(asset, attr_name, value, frame=frame, is_custom=True)
+                        set_value_on_attr(asset, b_attr, value, frame=frame, is_custom=True)
 
 
 def execute_in_blender(jsonFilePath):
@@ -135,6 +153,10 @@ def execute_for_camera(json_path, camera):
 
         for frame, value in anim_dict.items():
             bpy.context.scene.frame_set(int(frame))
+
+            if b_attr in ("clip_end", "clip_start"):
+                value *= 0.1
+
             set_value_on_attr(camera, b_attr, value, frame=frame)
 
 

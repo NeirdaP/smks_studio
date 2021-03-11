@@ -543,6 +543,7 @@ class SyncWithProdTracker(SmksAction):
             self.running.set(False)
             raise
         else:
+            logger.info("Synchronizing Ended !\nprogress:100")
             logger.info("Synchronizing Ended !")
 
         self.running.set(False)
@@ -919,11 +920,9 @@ class MakeAnimaDelivery(CopyAssetsAction):
         import tempfile
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
-        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
-        from smks_studio.flow.burrow.project.asset.setup import SetupTask
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
-        from smks_studio.flow.burrow.products.blender import BlenderProduct
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import mayapy_subprocess
 
         logger = logging.getLogger("kabaret.smks_studio")
 
@@ -947,19 +946,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         else:
                             to_copy.add(output.file_path())
 
-                # add lookdev
-                lookdev_task = asset.get_task_of_type(LookdevTask)
-                if lookdev_task:
-                    for input in lookdev_task.inputs.mapped_items():
-                        if not isinstance(input, BlenderProduct):
-                            texture_path = input.get_direct_read_path()
-                            texture_parent_path = os.path.dirname(texture_path)
-                            if os.path.isdir(os.path.join(texture_parent_path, 'lo')):
-                                to_copy.add(os.path.join(texture_parent_path, 'lo'))
-                            else:
-                                # logger.warning("Missing lo texture path : %s" % asset.name())
-                                to_copy.add(texture_path)
-
                 # add sub_tasks
                 sub_task = asset.get_task_of_type(ActorizationTask)
                 for output in sub_task.outputs.mapped_items():
@@ -977,7 +963,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                          "utils.clean_ref_nodes();" \
                          "utils.save_scene(%r)" % (work.file_path(), work.file_path())
 
-                utils.execute_mayapy(env.get_mayapy(), script, env.get_env(None, False)).wait()
+                mayapy_subprocess.execute_mayapy(env.get_mayapy(), script, env.get_env(None, False)).wait()
             to_copy.add(work.file_path())
 
         if copy_outputs:
@@ -1105,88 +1091,9 @@ class MakeAnimaDelivery(CopyAssetsAction):
         else:
             logging.getLogger("kabaret.smks_studio").info("No force relatives paths post process, continue.")
 
-
         self.close_report()
 
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
-
-
-    def do_force_surfacing(self):
-        import os
-        import shutil
-        import logging
-
-        dst_folder = self.destination_folder.get()
-        dst_asset_folder = '{0}/ASSETS'.format(dst_folder)
-        local_root = r'Q:\RRSpecial'
-
-        for root, dirs, files in os.walk(dst_asset_folder):
-            if 'Surfacing' not in root:
-                continue
-
-            to_copy = '{0}/OUTPUTS'.format(root.replace(dst_folder, local_root))
-            dest = '{0}/OUTPUTS'.format(root)
-
-            try:
-                shutil.copytree(to_copy, dest)
-            except:
-                continue
-
-        logging.getLogger("kabaret.smks_studio").info("Force surfacing : DONE")
-
-
-    def do_clean_dispensable_files(self):
-        """
-        Replace every Q:/RRSpecial with $PROJECT_PATH in every .ma
-        !!! TEMP METHOD. To be deleted (when paths are modified in scene generation) !!!
-        """
-        import os
-        import shutil
-        import logging
-        dst_folder = self.destination_folder.get()
-
-        for root, dirs, files in os.walk(dst_folder):
-            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT")
-
-            if 'Confo_Layout' in str(root):
-                if 'VERSIONS' in str(root):
-                    if root:
-                        shutil.rmtree(root, ignore_errors=True)
-                        # os.rmdir(root)
-                if '-Blast' in str(root):
-                    if root:
-                        shutil.rmtree(root, ignore_errors=True)
-                        # os.rmdir(root)
-                for f in files:
-                    if f.endswith('.ma'):
-                        try:
-                            os.remove(f)
-                        except:
-                            continue
-                    if f.endswith('.png'):
-                        try:
-                            os.remove(f)
-                        except:
-                            continue
-
-            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CONFO LAYOUT : DONE")
-            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA")
-
-            if '\\Camera\\' in str(root):
-                # if 'inputs' in str(root):
-                #     if root:
-                #         shutil.rmtree(root, ignore_errors=True)
-                #         # os.rmdir(root)
-                if 'WORKS' in str(root):
-                    if root:
-                        shutil.rmtree(root, ignore_errors=True)
-                        # os.rmdir(root)
-                if 'VERSIONS' in str(root):
-                    if root:
-                        shutil.rmtree(root, ignore_errors=True)
-                        # os.rmdir(root)
-
-            logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CAMERA : DONE")
 
     def do_force_relative_paths(self):
         dst_folder = self.destination_folder.get()
@@ -1202,59 +1109,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         with open(file_path, 'w') as write_stream:
                             write_stream.write(str(lines).replace('Q:/RRSpecial', '$PROJECT_PATH'))
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES : DONE")
-
-    def do_copy_movies(self):
-        import os
-        import shutil
-
-        # ftp_shot_path = r'\\192.168.1.203\ftpubisoftanima\anima\From_Supa\20210217_SequenceDelivery-70\SHOTS\shots'
-        ftp_shot_path = '{0}/SHOTS/shots'.format(self.destination_folder.get())
-        local_shot_path = r'Q:\RRSpecial\SHOTS\shots'
-
-        shot_list = []
-
-        for sh in os.listdir(ftp_shot_path):
-            shot_list.append(sh)
-
-        root_list = []
-
-        for sh in shot_list:
-            local_sh = sh.replace(ftp_shot_path, local_shot_path)
-            for root, dirs, files in os.walk(local_shot_path+'/'+local_sh):
-                if 'Reference_S' in root:
-                    try:
-                        dest = root.replace(local_shot_path, ftp_shot_path)
-                        shutil.copytree(root, dest)
-                    except:
-                        continue
-
-                if 'Confo_Layout' in root:
-                    continue
-                if 'Layout' not in root:
-                    continue
-                if 'OUTPUTS' not in root:
-                    continue
-                if not root.endswith('VERSIONS'):
-                    continue
-
-                for f in files:
-                    if 'movie.VALID.mp4' in f:
-                        shot_name = root.split('/')[-1].split('\\')[0]
-                        source_path = root+'/'+f
-                        dest_dir_path = root.replace(local_shot_path, ftp_shot_path)
-                        dest_path = root.replace(local_shot_path, ftp_shot_path)+'/'+f
-                        if not os.path.exists(dest_path):
-                            try:
-                                os.makedirs(dest_dir_path)
-                            except:
-                                pass
-                        shutil.copy(source_path, dest_dir_path)
-                        new_name = dest_path.replace('movie', shot_name)
-                        if os.path.exists(new_name):
-                            os.remove(new_name)
-                        os.rename(dest_path, new_name)
-
-
 
 
 class Shots(Tasks):

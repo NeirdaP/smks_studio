@@ -11,7 +11,7 @@ from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.common.action.blender import BlenderContext
-from smks_studio.flow.muster.blender import SubmitBlenderRenderMirror, LightingContextMusterGroup, LightingMusterGroup
+from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LightingContextMusterGroup, LightingMusterGroup
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD
 
@@ -194,7 +194,6 @@ class BlenderLightingWork(BlenderWork):
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from ...project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
@@ -238,11 +237,15 @@ class BlenderLightingWork(BlenderWork):
         bpy.ops.wm.open_mainfile(filepath=source_path)
 
     def configure_scene(self, worker, source_path):
+        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
 
         camera = blender_utils.get_camera(self._shot.get_cameras())
         blender_utils.set_active_camera(camera)
+
+        for world in bpy.data.worlds:
+            bpy.data.worlds.remove(world)
 
         blender_utils.create_collection("Hologram", suffix=False)
 
@@ -253,18 +256,20 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
         super(BlenderLightingWork, self).apply_blender_settings()
 
+        first, last = self._shot.montage.get_scene_range()
+
         if not scene:
             import bpy
             scene = bpy.context.scene
 
-        first, last = self._shot.montage.get_scene_range()
+        scene.view_layers[0].name = "Master"
         scene.frame_start = first
         scene.frame_end = last
 
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
             json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
-            apply_render_settings(json_file.path())
+            apply_render_settings(json_file.path(), create_comp_tree=False)
 
     def is_actor_anim(self, namespace):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
@@ -291,7 +296,8 @@ class BlenderLightingWork(BlenderWork):
             worker.message("%s : cannot switch to %s" % (namespace, actor_res))
 
         actor_input = input.actor.get_actor()
-        if type(actor_input) in self._task.enabled_casting_actor_types():
+        if type(actor_input) in self._task.enabled_casting_actor_types() \
+                and actor_input._asset.ASSET_SHORT_TYPE != "BG":
 
             asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
             actor_filepath = actor_input.get_direct_read_path()
@@ -401,7 +407,7 @@ class BlenderLightingWork(BlenderWork):
 class BlenderConfoAnimWork(BlenderLightingWork):
 
     def get_default_actor_resolution(self):
-        return "Actor Render LO"
+        return "Actor Render HI"
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
