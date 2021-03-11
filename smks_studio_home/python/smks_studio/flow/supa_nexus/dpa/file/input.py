@@ -2,7 +2,7 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap
+from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
 
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.file.versioning import Versionable
@@ -50,7 +50,7 @@ class RemoveInputAction(SmksAction):
         return self.get_result(goto=_group.oid())
 
 
-class BaseInput(flow.Object):
+class BaseInput(SmksObject):
 
     EXTENSIONS = dict({
         ".ma": "maya",

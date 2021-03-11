@@ -141,6 +141,8 @@ class BlenderLightingWork(BlenderWork):
     def build(self, job, worker):
         import bpy
 
+        self._task.inputs.update_from_casting()
+
         is_update = job.update.get()
         self.file.add_to_versioning()
 

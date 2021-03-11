@@ -317,6 +317,10 @@ class MayaAnimWork(MayaWork):
 
     _shot = flow.Parent(4)
     _maya_context = flow.Child(BaseMayaContextTools)
+    
+    def build(self, job, worker):
+        self._task.inputs.update_from_casting()
+        super(MayaAnimWork, self).build(job, worker)
 
     def update(self, **kwargs):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

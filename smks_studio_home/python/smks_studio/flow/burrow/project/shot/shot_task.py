@@ -159,6 +159,26 @@ class ShotInputs(Inputs):
                     return input
         return self._add_input_from_asset(asset, cast_id)
 
+    def add_input_from_casting_items(self, casting_items):
+        """
+        :param casting_items: list of dict (asset, cast_id)
+        :return:
+        """
+        inputs = []
+        for item in casting_items:
+            cast_id = str(item['cast_id'])
+            asset = item['asset']
+            for existing_name in self.mapped_names():
+                if cast_id not in existing_name or cast_id != self.get_mapped(existing_name).cast_id.get():
+                    continue
+                if asset.name() in existing_name:
+                    input = self.get_mapped(existing_name)
+                    if isinstance(input, AssetActorInput) and input.asset.get() == asset:
+                        inputs.append(input)
+                        continue
+            inputs.append(self._add_input_from_asset(asset, cast_id))
+        return inputs
+
     def _add_input_from_asset(self, asset, cast_id=None):
         input_name = asset.name()
         if cast_id:

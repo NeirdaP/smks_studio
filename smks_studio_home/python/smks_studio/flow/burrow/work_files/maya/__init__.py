@@ -81,7 +81,7 @@ class MayaWork(Work):
                     print("Not Found, add %s" % sub_asset)
                     casted = main_asset.casting.add(sub_asset, id,
                                                     origin="Synchro Casting of %s" % self.file.path_basename())
-                    added.append(casted)
+                    added.append(dict(asset=sub_asset, cast_id=id))
             if casted:
                 path = utils.reference_path(ref)
                 print("Found %s:%s" % (casted.reference_id.get(), path))
