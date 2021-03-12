@@ -830,6 +830,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
         # force_surfacing = flow.BoolParam()
         force_relative_paths = flow.BoolParam()
         force_import_camera_from_ref = flow.BoolParam()
+        check_deliveries_files = flow.BoolParam()
         # clean_dispensable_files = flow.BoolParam()
         # copy_movies = flow.BoolParam()
 
@@ -1067,6 +1068,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                                 to_copy.add(os.path.join(root, f))
 
         self.csv_writer.writerow([])
+        result = {}
         if to_copy:
             with self.open_report_table(["Delivered Files"]):
                 copy_progress_coef = 75.0 / len(to_copy)
@@ -1084,7 +1086,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         if not os.path.exists(src):
                             continue
                         dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-
+                    result[src] = dst
                     logger.info("File Copy %s -> %s \nprogress:%s"
                                 % (src, dst, 25 + j * copy_progress_coef))
                     try:
@@ -1111,9 +1113,59 @@ class MakeAnimaDelivery(CopyAssetsAction):
         else:
             logging.getLogger("kabaret.smks_studio").info("No force relatives paths post process, continue.")
 
+        if self.check_deliveries_files.get() is True:
+            self.do_check_deliveries_files(result, dst_folder)
+        else:
+            logging.getLogger("kabaret.smks_studio").info("Not checking deliveries output.")
         self.close_report()
 
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
+
+    def do_check_deliveries_files(self, result, dst_folder):
+        import os
+        import re
+
+        logs = []
+        for src, dst in result.items():
+            if re.match('Animation[\\/]WORKS[\\/]\w*.ma', src):  # Animation scenes
+                if os.path.getsize(dst) < 300000:
+                    logs.append('This Maya animation scene is below 300ko! ' + src)
+
+            elif re.match('Layout[\\/]OUTPUTS[\\/]VERSIONS', src):  # Layout videos
+                with os.scandir(os.path.dirname(dst)) as it:
+                    for entry in it:
+                        if entry.name.endswith('.mp4') and entry.is_file():
+                            break
+                    else:
+                        logs.append('No Blast movies in folder: ' + os.path.dirname(src))
+
+            elif re.match('Reference_S[\\/]inputs', src):  # reference_s videos
+                with os.scandir(os.path.dirname(dst)) as it:
+                    for entry in it:
+                        if entry.name.endswith('.mp4') and entry.is_file():
+                            break
+                    else:
+                        logs.append('No reference_s movies in folder: ' + os.path.dirname(src))
+
+            elif re.match('Extra_Resources[\\/]ANIM_SOUNDS', src):  # Extra resources 4 .wav
+                wavs = []
+                with os.scandir(os.path.dirname(dst)) as it:
+                    for entry in it:
+                        if entry.name.endswith('.') and entry.is_file():
+                            wavs.append(dst)
+                if len(wavs) != 4:
+                    logs.append('There are not 4 .wav files in this folder! ' + os.path.dirname(src))
+
+            elif re.match('Actorize[\\/]OUTPUTS', src):  # Assets (GPU, GPU_CACHE, LAYOUT, ANIM)
+                pass
+            elif src.endswith('.tx'):  # Any .tx texture
+                pass
+
+        logs = list(set(logs))
+        with open(dst_folder + '/errors.txt', 'w') as f:
+            for l in logs:
+                f.write("%s\n" % l)
+
 
     def do_force_relative_paths(self):
         dst_folder = self.destination_folder.get()
