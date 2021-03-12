@@ -337,7 +337,7 @@ class BlenderLightingWork(BlenderWork):
 
             # hide useless collection
             for col in asset_col.children:
-                if ":HIDE" in col.name:
+                if "HIDE" in col.name:
                     layer = find_layer_collection(col.name)
                     layer.exclude = True
 
