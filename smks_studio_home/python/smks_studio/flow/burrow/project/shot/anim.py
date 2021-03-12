@@ -943,6 +943,9 @@ class MayaAnimProduct(MayaProduct):
                     smart_path = make_smart_path(input_path)
                     maya_utils.change_reference(namespace, smart_path, messager=worker.message)
 
+                # load reference
+                maya_utils.load_reference(namespace+"RN", messager=worker.message)
+
 
 class BaseAnimTask(ShotProductTask):
     TYPENAME = 'Animation'
