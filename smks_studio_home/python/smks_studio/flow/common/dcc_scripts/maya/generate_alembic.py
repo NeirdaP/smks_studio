@@ -193,7 +193,7 @@ def double_alembic_export_by_geocache(asset, alembic_path, start=1, end=1, scale
 
     temp_file = utils.export_mcx_cache(bksn_list, start_frame=start, end_frame=end)
 
-    root_loc = cmds.spaceLocator(name='ROOT:%s' % asset, absolute=True, position=[0, 0, 0])[0]
+    root_loc = cmds.spaceLocator(name='ROOT_%s' % asset, absolute=True, position=[0, 0, 0])[0]
 
     asset_list = []
     for mesh in bksn_list:
@@ -201,6 +201,7 @@ def double_alembic_export_by_geocache(asset, alembic_path, start=1, end=1, scale
         asset_list.append(asset_reparent)
 
     utils.delete_history(asset_list, constraints=True)
+    utils.clean_transforms(asset_list)
     utils.remove_transforms(asset_list)
 
     utils.import_mcx_cacheList(asset_list, temp_file)
