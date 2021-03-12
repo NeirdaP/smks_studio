@@ -5,7 +5,7 @@ from six import string_types as basestring
 from kabaret import flow
 
 from smks_kabaret.flow import VirtualChild
-from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap
+from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
 
 
 from smks_studio.utils.flow_utils import ActionMirror
@@ -166,7 +166,7 @@ class RemoveProductAction(SmksAction):
         return self.get_result(goto=task.oid())
 
 
-class BaseProduct(flow.Object, flow.InjectionProvider, FileMixin):
+class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     INGEST_PRIORITY = 100
     FAMILY = 'Product'

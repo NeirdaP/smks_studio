@@ -11,7 +11,7 @@ except ImportError:
     QATest = object
     QARun = flow.Action
 
-from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation
+from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation, SmksObject
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
@@ -254,7 +254,7 @@ class WorkQARun(QARun):
         return self._work.get_scarf_test_types()
 
 
-class Work(flow.Object, flow.InjectionProvider, FolderMixin):
+class Work(SmksObject, flow.InjectionProvider, FolderMixin):
 
     ICON = 'work'
 
