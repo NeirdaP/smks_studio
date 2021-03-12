@@ -1151,7 +1151,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 wavs = []
                 with os.scandir(os.path.dirname(dst)) as it:
                     for entry in it:
-                        if entry.name.endswith('.') and entry.is_file():
+                        if entry.name.endswith('.wav') and entry.is_file():
                             wavs.append(dst)
                 if len(wavs) != 4:
                     logs.append('There are not 4 .wav files in this folder! ' + os.path.dirname(src))
