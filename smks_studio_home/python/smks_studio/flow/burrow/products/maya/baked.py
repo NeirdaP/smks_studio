@@ -120,7 +120,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya.generate_double_export_abc import double_alembic_export
+        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
@@ -147,7 +147,10 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         worker.set_progress(1, 2, 'exporting alembic %s.' % namespace)
         range = self._shot.get_range_with_preroll()
-        double_alembic_export(maya_name, product_file, start=range[0], end=range[1], scale=0.1)
+        try:
+            abc.double_alembic_export(maya_name, product_file, start=range[0], end=range[1], scale=0.1)
+        except:
+            abc.double_alembic_export_by_geocache(maya_name, product_file, start=range[0], end=range[1], scale=0.1)
 
         worker.set_progress(1, 2, 'Publishing Bake.')
         if job.do_publish.get():

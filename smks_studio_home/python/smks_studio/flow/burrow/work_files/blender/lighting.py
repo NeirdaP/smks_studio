@@ -39,7 +39,8 @@ class SwitchActorAction(flow.Action):
 
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender.utils import replace_linked_collection
-        from ...project.casting.asset_actor_input import AssetActorInput
+
+        actor_choose = self.actor_manager_group.actor.get()
 
         objects = bpy.context.selected_objects
 
@@ -48,14 +49,15 @@ class SwitchActorAction(flow.Action):
             asset_collections.update(obj.users_collections)
 
         for collection in asset_collections:
-            for input in self._work._task.inputs.mapped_items():
-                if isinstance(input, AssetActorInput):
-                    if input.namespace.get() == collection["reference_id"]:
+            if not "reference_id" in collection.keys():
+                continue
 
-                        actor = self.actor_manager_group.actor.get()
-                        input.actor.set(actor)
-                        new_filepath = input.actor.get_actor().get_direct_read_path()
-                        replace_linked_collection(collection.all_objects, new_filepath)
+            input = self._work._task.inputs.get_mapped(collection["reference_id"])
+            input.actor.set(actor_choose)
+            new_filepath = input.actor.get_actor().get_direct_read_path()
+            replace_linked_collection(collection.all_objects, new_filepath)
+
+            collection["actor_resolution"] = actor_choose
 
 
 class ShowActorsManager(flow.Object):
@@ -140,6 +142,8 @@ class BlenderLightingWork(BlenderWork):
 
     def build(self, job, worker):
         import bpy
+
+        self._task.inputs.update_from_casting()
 
         is_update = job.update.get()
         self.file.add_to_versioning()
@@ -324,7 +328,9 @@ class BlenderLightingWork(BlenderWork):
             asset_root = get_root_from_reference(namespace, get_type="object")
             if asset_col and asset_root:
                 asset_col["reference_id"] = namespace
+                asset_col["actor_resolution"] = input.actor.choices()
                 asset_root["reference_id"] = namespace
+                asset_root["actor_resolution"] = input.actor.choices()
             else:
                 worker.warning("%s : import actor failed" % namespace)
                 return

@@ -281,12 +281,13 @@ class Shot(TasksGroupTask):
         for task in self.tasks.mapped_items():
             if isinstance(task, ShotProductTask):
                 if task.enabled_casting_actor_types():
+                    to_add = []
                     for item in items:
-                        if type == 'add':
-                            input = task.inputs.add_input_from_asset(item.asset.get(), item.cast_id.get())
-                            input.enabled.set(item.enabled.get())
-                        elif type == 'remove':
+                        # if type == 'add':   # disable this, too costly
+                        #     to_add.append(item)
+                        if type == 'remove' and task.inputs.has_mapped_name(item):
                             task.inputs.remove(item)
+                    task.inputs.add_input_from_casting_items(to_add)
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
@@ -315,12 +316,14 @@ class Shot(TasksGroupTask):
         added = []
 
         if casting:
-            current_casting = dict()
+            current_casting = dict()  # dict of (asset_name -> [countdown, max]
             for item in self.casting.mapped_items():
                 asset_name = item.asset.get().name()
-                if asset_name not in current_casting:
-                    current_casting[asset_name] = 0
-                current_casting[asset_name] += 1
+                count = current_casting.get(asset_name, [0, 0])
+                if not item.parent.get():
+                    count[0] += 1
+                count[1] = max(count[1], item.cast_id.get())
+                current_casting[asset_name] = count
 
             for asset_name, asset_id in casting:
                 try:
@@ -330,16 +333,24 @@ class Shot(TasksGroupTask):
                     continue
                 asset.status.update_from_prod_tracker()
                 if asset.status.get() != STATUS_CANCELLED:
-                    if not current_casting.get(asset_name):
-                        added.append(self.casting.add_asset(asset, notify=False))
+                    if not asset_name in current_casting:
+                        current_casting[asset_name] = [0, 0]
+                    if not current_casting[asset_name][0]:
+                        current_casting[asset_name][1] += 1
+                        cast_id = current_casting[asset_name][1]
+
+                        self.casting.add_asset(asset, cast_id=cast_id, origin='Prod Tracker', notify=False)
+                        added.append(dict(asset=asset, cast_id=cast_id))
                     else:
-                        current_casting[asset_name] -= 1
+                        current_casting[asset_name][0] -= 1
                 else:
-                    if current_casting.get(asset_name):
+                    if asset_name in current_casting:
                         self.casting.remove_assets(asset)
-                        current_casting[asset_name] = 0
+                        current_casting[asset_name] = [0, 0]
+
         for item in self.casting.mapped_items():
             item.import_sub_casting(only_missing=True)
+
         self.casting.notify_modification(added, 'add')
         for shot in self.get_sequence_shots():
             if not len(shot.casting):
@@ -369,6 +380,9 @@ class Shot(TasksGroupTask):
 
     def get_settings(self):
         return self._shots.settings
+
+    def get_image_settings(self):
+        return self._shots.settings.image
 
     def get_montage(self):
         return self.montage
@@ -872,13 +886,14 @@ class MakeAnimaDelivery(CopyAssetsAction):
     def _add_camera_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaAnimActor
+        from smks_studio.flow.burrow.project.asset import SetTask
 
         # get all pertinent files from task
         for input in task.inputs.mapped_items():
             if isinstance(input, AssetActorInput):
                 # if the input is an actor, get all actors types
                 asset = input.asset.get()
-                if not asset:
+                if not asset or isinstance(asset, SetTask):
                     continue
                 asset_dependencies.add(asset)
 
@@ -893,7 +908,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
         # if type = MayaBlastProduct recup attribut movie
         for output in task.outputs.mapped_items():
-            print('OUTPUT READ_PATH: ', output.get_direct_read_path())
             to_copy.add(output.get_direct_read_path())
 
     def _add_tasks_movies(self, task, to_copy):
@@ -904,7 +918,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
         # get all pertinent files from task
         for input in task.inputs.mapped_items():
-            if is_video(input.get_direct_read_path()):
+            if is_video(input.get_direct_read_path() or ''):
                 to_copy.add(input.get_direct_read_path())
 
         # if type = MayaBlastProduct recup attribut movie
@@ -912,16 +926,22 @@ class MakeAnimaDelivery(CopyAssetsAction):
             if isinstance(output, MayaBlastProduct):
                 print('OUTPUT READ_PATH: ', output.get_direct_read_path())
                 to_copy.add(output.get_direct_read_path())
-                basename = os.path.basename(output.file_path()).split('.', 1)[0]
-                to_copy.add(output.movie.get_direct_read_path() + '|%s.mp4' % basename)
+                basename = os.path.basename(output.file_path())
+                basename = basename.split('.', 1)[0]
+                movie_path = output.movie.get_direct_read_path()
+                if not os.path.isfile(movie_path):  # Tweak because of movie renaming
+                    movie_path = os.path.join(os.path.dirname(output.get_direct_read_path()),
+                                              'movie.VALID.mp4')
+                to_copy.add(movie_path + '|%s.mp4' % basename)
 
     def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         import logging
         import tempfile
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.asset import SetTask
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
-        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.maya import mayapy_subprocess
 
         logger = logging.getLogger("kabaret.smks_studio")
@@ -933,7 +953,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                     continue
                 # if the input is an actor, get all actors types
                 asset = input.asset.get()
-                if not asset:
+                if not asset or isinstance(asset, SetTask):
                     continue
                 asset_dependencies.add(asset)
 
@@ -951,7 +971,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 for output in sub_task.outputs.mapped_items():
                     if isinstance(output, MayaActor):
                         to_copy.add(output.get_direct_read_path())
-            else:
+            elif not isinstance(input, ProductRefInput):
                 to_copy.add(input.get_direct_read_path())
         for work in task.works.mapped_items():
             print('WORK : ', work.file_path())
