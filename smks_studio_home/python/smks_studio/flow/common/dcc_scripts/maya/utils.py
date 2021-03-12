@@ -386,7 +386,7 @@ def export_scene(file_path, objects=None, messager=None):
         cmds.file(file_path, force=True, exportSelected=True)
 
 
-def reap_references(messager=None):
+def reap_references(rmv_namespace=True, messager=None):
     messager = messager or print_message
     messager('Reaping scene references')
 
@@ -406,7 +406,8 @@ def reap_references(messager=None):
                     cmds.file(path, importReference=True)
                     if namespace:
                         namespace = namespace[1:]
-                        cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                        if rmv_namespace:
+                            cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
                 else:
                     remove_reference(node)
 
@@ -1557,9 +1558,9 @@ def get_all_audios(start, end):
     return sounds
 
 
-def delete_history(asset_list):
+def delete_history(asset_list, **kwargs):
     for asset in asset_list:
-        cmds.delete(asset, constructionHistory=True)
+        cmds.delete(asset, constructionHistory=True, **kwargs)
 
 
 def get_all_actors_by_type(actor_type):
@@ -1608,7 +1609,7 @@ def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timel
         temp_filepath = os.path.join(tempfile.gettempdir(),
                                      "RR",
                                      "mcx",
-                                     "from_maya.mcx"
+                                     "from_maya_%s.mcx" % geo[0].split("|")[-1].split(':')[0]
                                      )
 
         temp_filepath = temp_filepath.replace('\\', '/')
@@ -1643,14 +1644,14 @@ def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timel
         cache_dist = "OneFile"
 
     # Determine destination directory and file
-    file_name = cache_file.split('/')[-1]
-    cache_dir = cache_file.replace(file_name, '')
+    file_name = os.path.basename(cache_file)
+    cache_dir = os.path.dirname(cache_file)
     base_name = file_name.replace('.' + file_name.split('.')[-1], '')
 
     # Export cache
     cmds.select(geo)
 
-    mel_cmd = 'doCreateGeometryCache %s {"3", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "1", "1", "0", "1", "mcx"};' % (
+    mel_cmd = 'doCreateGeometryCache %s {"3", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "1", "1", "0", "1", "mcx", "1"};' % (
             version, start_frame, end_frame, cache_dist, refresh, cache_dir, int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export))
 
     mel.eval(mel_cmd)
@@ -1760,23 +1761,19 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
     from smks_core.utils.maya.surfacing import shading
-
+    import smks_core.utils.maya.shaders as shaders
     if not messager:
         messager = print_message
-
     if cmds.ls('lambert1', materials=True):
         material = cmds.ls('lambert1', materials=True)[0]
     else:
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
-
     for my_referenced_object in cmds.ls(type='mesh'):
-        # print(myReferencedObject)
         messager("Check %s shader" % my_referenced_object)
         shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
-
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
-            shading.assign_shader(material, [my_referenced_object])
+            shaders.assignObjectListToShader(objList=[my_referenced_object], shader=material)
 
 
 def clean_renders_nodes():

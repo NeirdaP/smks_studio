@@ -95,8 +95,10 @@ class AssetActorInput(BaseInput):
 
     ICON = "asset"
 
+    _asset = flow.Parent(4)
+
     asset = SmksConnection(flow.Object)
-    cast_id = flow.Param(1)
+    cast_id = flow.Param()
     actor = flow.Param("", ActorProductChoice)
     version = flow.Param("VALID")
     overridable = flow.BoolParam(False)
