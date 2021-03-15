@@ -135,6 +135,7 @@ class SanityCheckerUI(object):
     def create_ui(self):
         """Create the basic interface"""
         self.window = QtWidgets.QMainWindow(self.mainwindow)
+        self.window.setWindowTitle('Sanity Checks')
         self.window.setStyleSheet(STYLESHEET)
         self.centralwidget = QtWidgets.QWidget(self.window)
         self.window.setCentralWidget(self.centralwidget)
