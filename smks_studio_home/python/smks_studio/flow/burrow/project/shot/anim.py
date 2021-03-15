@@ -831,7 +831,7 @@ class AssetAnimBakedJob(MayaLocalJob):
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya.generate_double_export_abc import double_alembic_export
+        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
 
         source = self._task.get_product_of_type(MayaAnimProduct)
 
@@ -861,7 +861,10 @@ class AssetAnimBakedJob(MayaLocalJob):
                 pass
 
             worker.set_progress(2+n, max, 'exporting alembic %s.' % namespace)
-            double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
+            try:
+                abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
+            except:
+                abc.double_alembic_export_by_geocache(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
 
             worker.set_progress(3+n, max, 'Publishing Bake.')
             product.file.do_publish("Product Generation", True)
@@ -939,6 +942,9 @@ class MayaAnimProduct(MayaProduct):
 
                     smart_path = make_smart_path(input_path)
                     maya_utils.change_reference(namespace, smart_path, messager=worker.message)
+
+                # load reference
+                maya_utils.load_reference(namespace+"RN", messager=worker.message)
 
 
 class BaseAnimTask(ShotProductTask):

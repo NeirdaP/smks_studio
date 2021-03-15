@@ -515,29 +515,28 @@ def find_collection(collection_pattern, data=None):
     return None
 
 
-def find_layer_collection(col_name, layer_col=None):
+def find_layer_collection(col_name, layer_col=None, view_layer=None):
     """find recursively layer collection by collection
 
-    Args:
-        col_name (str): collection name
-        layer_col (layerCollection, optional): the layer collection to start
-            research. Defaults to None.
-    Returns:
-        layerCollection: the layer collection found
+    :param col_name: collection name
+    :param layer_col: the layer collection to start research. Defaults to None
+    :param
+    :return the layer collection found
     """
+    if not view_layer:
+        view_layer = bpy.context.scene.view_layers[0]
+
     if not layer_col:
-        for scene in bpy.data.scenes:
-            for view_layer in scene.view_layers:
-                layer_col = find_layer_collection(col_name, view_layer.layer_collection)
-                if layer_col:
-                    return layer_col
+        layer_col = find_layer_collection(col_name, layer_col=view_layer.layer_collection, view_layer=view_layer)
+        if layer_col:
+            return layer_col
         return None
 
     if layer_col.name == col_name:
         return layer_col
 
     for layer in layer_col.children:
-        col = find_layer_collection(col_name, layer_col=layer)
+        col = find_layer_collection(col_name, layer_col=layer, view_layer=view_layer)
         if col:
             return col
     return None
