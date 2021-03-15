@@ -300,6 +300,78 @@ class RescaleJobsGroup(flow.Object):
     submit = flow.Child(SubmitRescaleJob)
 
 
+class RepathTexturesJob(BlenderJob):
+
+    _asset = flow.Parent(7)
+    _task = flow.Parent(5)
+    _work = flow.Parent(3)
+    _group = flow.Parent(2)
+
+    def get_blender_exe(self):
+        return self._work.file.blender_edit._get_executable('')
+
+    def run_job(self, worker):
+        import bpy
+        import os
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        main_source = self._work.file
+        bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
+        errors = []
+        processed = []
+
+        for image in bpy.data.images:
+            image_path = image.filepath
+            if 'OUTPUTS' in image_path and '.VALID' not in image_path:
+                texture_root, texture_path = image_path.replace('\\', '/').rsplit('/OUTPUTS/', 1)
+                worker.message(texture_path)
+                texture_path = texture_path.split('/', 1)
+                texture_path = 'VERSIONS/%s.VALID/%s' % (texture_path[0], texture_path[1])
+                new_path = '%s/OUTPUTS/%s' % (texture_root, texture_path)
+
+                processed.append(os.path.basename(texture_path))
+                if os.path.exists(os.path.dirname(new_path)):
+                    worker.message("\tChange to %s" % new_path)
+                    image.filepath = new_path
+                else:
+                    new_path = new_path.replace('.VALID/', '.VALID/hi/')
+                    if os.path.exists(os.path.dirname(new_path)):
+                        worker.message("\tChange to %s" % new_path)
+                        image.filepath = new_path
+                    else:
+                        worker.message('\tFailed to change path: cannot find valid path for %s'
+                                       % os.path.basename(texture_path))
+                        errors.append(os.path.basename(texture_path))
+
+        if errors:
+            raise RuntimeError("Some images met errors:\n-%s" % '\n-'.join(errors))
+
+        message = "SMKS Repath (%s images processed)" % len(processed)
+        utils.save_scene(filepath=main_source.working_path())
+        main_source.do_publish(publish_message=message, also_validate=True)
+        self._group.done.set(True)
+
+
+class SubmitRepathTexturesJob(RunJobAction):
+
+    def _configure_job(self, job, button):
+        pass
+
+
+class RepathTexturesJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return RepathTexturesJob
+
+
+class RepathTexturesGroup(flow.Object):
+
+    done = flow.BoolParam()
+    jobs = flow.Child(RescaleJobs).ui(expanded=True)
+    submit = flow.Child(SubmitRescaleJob)
+
+
 class FlowTests(QATest):
     """
     LookDev work tests.
@@ -445,6 +517,7 @@ class BlenderLookdevWork(BlenderWork):
     _context = flow.Child(LookdevContext)
     muster = flow.Child(LookdevMusterGroup)
     rescale_jobs = flow.Child(RescaleJobsGroup).ui(hidden=True)
+    repath_jobs = flow.Child(RepathTexturesGroup).ui(hidden=True)
 
     with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitBlenderRenderMirror)
