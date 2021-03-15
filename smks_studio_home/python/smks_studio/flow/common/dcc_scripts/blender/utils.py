@@ -864,3 +864,29 @@ def replace_linked_collection(objects, new_filepath):
             obj.data = tmp_col.objects[0].data
 
         bpy.context.scene.collection.children.unlink(tmp_col)
+
+
+def get_world_transformations(object):
+    return object.location, object.rotation_euler, object.scale
+
+
+def compare_transformations(transform_1, transform_2, epsilon=0.01):
+    """
+    :param transform_1: tuple of (translate, rotate, scale)
+    :param transform_2: tuple of (translate, rotate, scale)
+    :return: True if the two transforms are equal (according to an epsilon diff)
+    """
+    for i in range(3):
+        diff = sum(abs(value_1 - value_2) for (value_1, value_2) in zip(transform_1[0], transform_2[0]))
+        if diff > epsilon:
+            return False
+    return True
+
+
+def hide_collection(collection):
+    """
+    :param bpy.types.Collection collection:
+    """
+    collection.hide_render = True
+    collection.hide_select = True
+    collection.hide_viewport = True

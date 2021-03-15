@@ -66,24 +66,34 @@ class BlenderSceneDescription(SceneDescriptionJson):
         bpy.context.scene.frame_end = scene_info["frame_out"]
 
     @classmethod
-    def apply_asset_info(cls, reference_id, asset_dict):
+    def apply_asset_info(cls, sd_reference_id, scene_reference_id, asset_dict):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender.alembic import have_alembic
 
-        asset_root = blender_utils.get_root_from_reference(reference_id)
-        asset_col = blender_utils.get_root_from_reference(reference_id, get_type="collection")
+        asset_root = blender_utils.get_root_from_reference(scene_reference_id)
+        asset_col = blender_utils.get_root_from_reference(scene_reference_id, get_type="collection")
 
         if not asset_col or not asset_root:
             return
 
-        btransforms = cls.transforms_to_blender(asset_dict.get("translation", (0, 0, 0)),
-                                                asset_dict.get("rotation", (0, 0, 0)),
-                                                asset_dict.get("scale", (0, 0, 0)))
+        if "translation" in asset_dict:
+            btransforms = cls.transforms_to_blender(asset_dict.get("translation", (0, 0, 0)),
+                                                    asset_dict.get("rotation", (0, 0, 0)),
+                                                    asset_dict.get("scale", (0, 0, 0)))
+            for similar_col in blender_utils.find_collection("%s*" % asset_dict['name']):
+                root = [object for object in similar_col.children if 'ROOT' in object.name]
+                if root:
+                    root = root[0]
+                    similar_transforms = blender_utils.get_world_transformations(root)
+                    print("Compare %s with %s" % (asset_root, root))
+                    if blender_utils.compare_transformations(similar_transforms, btransforms):
+                        blender_utils.hide_collection(asset_col)
+                        return
 
-        if not have_alembic(asset_col.all_objects):
-            asset_root.location = btransforms["translation"]
-            asset_root.rotation_euler = btransforms["rotation"]
-            asset_root.scale = btransforms["scale"]
+            if not have_alembic(asset_col.all_objects):
+                asset_root.location = btransforms["translation"]
+                asset_root.rotation_euler = btransforms["rotation"]
+                asset_root.scale = btransforms["scale"]
 
     def transforms_to_blender(location, rotation, scale):
         import math
