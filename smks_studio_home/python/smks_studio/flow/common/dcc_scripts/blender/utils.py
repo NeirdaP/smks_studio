@@ -515,6 +515,19 @@ def find_collection(collection_pattern, data=None):
     return None
 
 
+def find_collections(collection_pattern, data=None):
+    import fnmatch
+
+    found_col = []
+
+    if not data:
+        data = bpy.data
+    for collection in data.collections:
+        if fnmatch.fnmatch(collection.name, collection_pattern):
+            found_col.append(collection)
+    return found_col
+
+
 def find_layer_collection(col_name, layer_col=None, view_layer=None):
     """find recursively layer collection by collection
 
