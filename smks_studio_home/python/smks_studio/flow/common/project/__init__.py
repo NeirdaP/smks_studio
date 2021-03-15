@@ -151,6 +151,9 @@ class SmksProject(SmksObject, FolderMixin):
     def get_shots_path(self):
         raise NotImplementedError()
 
+    def get_default_settings(self):
+        raise NotImplementedError()
+
     def get_object_monkey_patch(self, object):
         override = self.monkey_patch.overrides.get_override(object.__class__)
         if override:
