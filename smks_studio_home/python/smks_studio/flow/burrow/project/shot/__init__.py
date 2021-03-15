@@ -422,12 +422,7 @@ class Shot(TasksGroupTask):
 
         return seq_shot_list
 
-    def load_shot_sounds_in_maya(self):
-        from smks_studio.utils.file import make_smart_path
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        shot_in, shot_out = self.montage.get_scene_range()
-
+    def get_sounds(self):
         extra_folder = self.extra_resources.path()
         sounds_list = []
         for root, dirs, files in os.walk(extra_folder):
@@ -438,7 +433,16 @@ class Shot(TasksGroupTask):
             for f in files:
                 if f.endswith('.wav') and '_16b' not in f:
                     sounds_list.append('/'.join([root, f]))
-        for sound in sounds_list:
+
+        return sounds_list
+
+    def load_shot_sounds_in_maya(self):
+        from smks_studio.utils.file import make_smart_path
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        shot_in, shot_out = self.montage.get_scene_range()
+
+        for sound in self.get_sounds():
             try:
                 sound = sound.replace('\\', '/')
                 sound_name = sound.split('/')[-1].split('.wav')[0]
