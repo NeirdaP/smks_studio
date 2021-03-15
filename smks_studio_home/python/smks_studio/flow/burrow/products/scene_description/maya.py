@@ -52,12 +52,13 @@ class MayaSceneDescription(SceneDescriptionJson):
         pass
 
     @classmethod
-    def apply_asset_info(cls, reference_id, asset_dict):
+    def apply_asset_info(cls, sd_reference_id, scene_reference_id, asset_dict):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.utils import cmds
 
-        print(reference_id, asset_dict)
+        print(sd_reference_id, scene_reference_id, asset_dict)
         try:
-            assetRoot = maya_utils.reference_roots(reference_id)
+            assetRoot = maya_utils.reference_roots(scene_reference_id)
         except RuntimeError:
             return
         if not assetRoot:
@@ -65,15 +66,27 @@ class MayaSceneDescription(SceneDescriptionJson):
 
         assetRoot = assetRoot[0]
         for rel in maya_utils.get_relatives(assetRoot):
-            if rel.endswith('%s:WORLD' % reference_id):
+            if rel.endswith('%s:WORLD' % scene_reference_id):
                 assetRoot = rel
                 break
 
+        transform = asset_dict['translation'], asset_dict['rotation'], asset_dict['scale']
+
         if "translation" in asset_dict:
-            print("Move !")
+            for similar_ref in cmds.ls("%s*" % asset_dict['name'], rf=True):
+                namespace = cmds.referenceQuery(similar_ref, namespace=True)[1:]
+                if namespace == scene_reference_id:
+                    continue
+                world = cmds.ls("%s:WORLD" % namespace)
+                if world:
+                    world = world[0]
+                    similar_transforms = maya_utils.get_world_transformations(world)
+                    print("Compare %s with %s" % (assetRoot, world))
+                    if maya_utils.compare_transformations(similar_transforms, transform):
+                        maya_utils.unload_reference(similar_ref)
+                        return
+
             maya_utils.move_to_matrix_position(
                 assetRoot,
-                asset_dict['translation'],
-                asset_dict['rotation'],
-                asset_dict['scale']
+                *transform
             )

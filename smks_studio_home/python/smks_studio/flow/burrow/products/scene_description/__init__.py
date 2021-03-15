@@ -22,7 +22,7 @@ class SceneDescriptionJson(Product):
         return "Scene Description Json"
 
     @classmethod
-    def apply_asset_info(cls, reference_id, asset_dict):
+    def apply_asset_info(cls, sd_reference_id, scene_reference_id, asset_dict):
         """
         apply info from asset_dict for object corresponding to reference_id
         """
@@ -110,15 +110,17 @@ class SceneDescriptionJson(Product):
             self._scene_description = json.load(fp)
         return self._scene_description
 
-    def read_and_apply(self, reader, sd_version=None, asset_visitor=None):
+    def read_and_apply(self, reader, sd_version=None, asset_visitor=None, id_matching=None):
         """
-        :param reader: SceneDescription Reader implementing apply functions for a specific DCC
-        :type reader: () -> SceneDescriptionJson
+        :param SceneDescriptionJson reader: SceneDescription Reader implementing apply functions for a specific DCC
         :param asset_visitor: function called for each asset
+        :param dict id_matching: dict of matching ids (id_in_scene_description -> real_id)
         """
+        if not id_matching:
+            id_matching = dict()
         scene_description = self.read_sd(sd_version)
         reader.apply_scene_info(scene_description["scene_info"])
         for reference_id, asset in scene_description["casting"].items():
-            reader.apply_asset_info(reference_id, asset)
+            reader.apply_asset_info(reference_id, id_matching.get(reference_id, reference_id), asset)
             if asset_visitor and callable(asset_visitor):
                 asset_visitor(reference_id, asset)

@@ -30,7 +30,8 @@ class MayaContextForRevision(MayaContext):
     def compute_child_value(self, child_value):
         import time
         if child_value is self.revision_date:
-            self.revision_date.set("<h3>%s</h3>" % time.strftime("%a, %d %b %Y %H:%M:%S", time.localtime(self._revision.time.get())))
+            time = time.strftime("%a, %d %b %Y %H:%M:%S", time.localtime(self._revision.timestamp.get()))
+            self.revision_date.set("<h3>%s</h3>" % time)
         else:
             super(MayaContextForRevision, self).compute_child_value(child_value)
 

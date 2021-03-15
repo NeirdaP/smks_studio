@@ -74,6 +74,12 @@ class OrganProject(SmksProject):
     def get_user_away_path(self):
         return os.path.join(self.get_away_path(), 'Users', os.environ['USERNAME'])
 
+    def get_settings(self):
+        default_bank = self.banks.get_default_bank()
+        if default_bank:
+            return default_bank.settings
+        return self.get_default_settings()
+
     def get_default_settings(self):
         return self.banks.create_bank
 
