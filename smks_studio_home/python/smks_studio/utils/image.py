@@ -68,7 +68,7 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
         if is_image(full_path):
             img = Image.open(full_path)
             dst_file = os.path.join(destination_path, src_file)
-            if new_resolution < img.width():
+            if new_resolution < img.width:
                 img = img.resize((new_resolution, new_resolution))
                 progress_vistor("Resize %s into %sx%s -> %s" % (src_file, new_resolution, new_resolution, dst_file),
                                 float(i) / files_count)

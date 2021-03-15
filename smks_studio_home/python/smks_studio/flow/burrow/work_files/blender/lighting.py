@@ -328,16 +328,16 @@ class BlenderLightingWork(BlenderWork):
             asset_root = get_root_from_reference(namespace, get_type="object")
             if asset_col and asset_root:
                 asset_col["reference_id"] = namespace
-                asset_col["actor_resolution"] = input.actor.choices()
+                asset_col["actor_resolution"] = actor_res
                 asset_root["reference_id"] = namespace
-                asset_root["actor_resolution"] = input.actor.choices()
+                asset_root["actor_resolution"] = actor_res
             else:
                 worker.warning("%s : import actor failed" % namespace)
                 return
 
             # hide useless collection
             for col in asset_col.children:
-                if ":HIDE" in col.name:
+                if "HIDE" in col.name:
                     layer = find_layer_collection(col.name)
                     layer.exclude = True
 

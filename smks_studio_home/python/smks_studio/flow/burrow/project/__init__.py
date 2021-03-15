@@ -445,6 +445,9 @@ class BurrowProject(SmksProject):
     def get_default_bank(self):
         return self.common_resources
 
+    def get_default_settings(self):
+        return self.settings
+
     def get_settings(self):
         return self.settings
 
@@ -491,8 +494,13 @@ class BurrowProject(SmksProject):
                     except flow.MappedNameError:
                         pass
                 if task_object:
-                    task_object.assigned.assign(user)
-                    task_object.status.set(task['status'])
+                    try:
+                        task_object = task_object.get_task(task['name'])
+                    except Exception as e:
+                        logging.getLogger('kabaret.smks_studio.prod_tracker').debug(str(e))
+                    else:
+                        task_object.assigned.assign(user)
+                        task_object.status.set(task['status'])
             for prod_id, task in existing.items():
                 task.assigned.reset()
 
