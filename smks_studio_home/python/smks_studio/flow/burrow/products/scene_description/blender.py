@@ -80,7 +80,7 @@ class BlenderSceneDescription(SceneDescriptionJson):
             btransforms = cls.transforms_to_blender(asset_dict.get("translation", (0, 0, 0)),
                                                     asset_dict.get("rotation", (0, 0, 0)),
                                                     asset_dict.get("scale", (0, 0, 0)))
-            for similar_col in blender_utils.find_collection("%s*" % asset_dict['name']):
+            for similar_col in blender_utils.find_collections("*%s*:MODEL*" % asset_dict['name']):
                 root = [object for object in similar_col.children if 'ROOT' in object.name]
                 if root:
                     root = root[0]
