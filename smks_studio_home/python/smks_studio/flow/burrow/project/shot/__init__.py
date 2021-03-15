@@ -29,7 +29,7 @@ from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
 from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct, AnimTask
-from .lighting import LightingTask, BaseLightingTask
+from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
 
 
@@ -150,7 +150,7 @@ class Shot(TasksGroupTask):
         "Confo_Layout": LayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
-        "Confo_anim": BaseLightingTask,
+        "Confo_anim": ConfoAnimTask,
         "Lighting": LightingTask,
         "Compositing": CompTask,
     }

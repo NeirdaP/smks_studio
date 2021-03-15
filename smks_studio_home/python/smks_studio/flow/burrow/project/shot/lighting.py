@@ -9,7 +9,7 @@ from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingW
 
 # Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.images.render import RenderProduct
+from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderRenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD
@@ -45,6 +45,22 @@ class BaseLightingTask(ShotProductTask):
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
+    def get_master_key_shots(self):
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+
+
+class ConfoAnimTask(BaseLightingTask):
+
+    def available_work_types(self):
+        return [BlenderLightingWork, BlenderConfoAnimWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return BlenderConfoAnimWork
+
+    def on_validate(self, product):
+        super(BaseLightingTask, self).on_validate(product)
+
         if isinstance(product, BlenderProduct):
             # GENERATE LIGHTING
             lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
@@ -68,12 +84,13 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def available_product_types(self):
-        return [BlenderProduct, RenderProduct]
+        return [BlenderProduct, RenderProduct, BlenderRenderProduct]
 
     def on_validate(self, product):
         super(BaseLightingTask, self).on_validate(product)
 
-        if isinstance(product, BlenderLightingWork):
-            new_product = self.get_product_of_type(BlenderProduct, create=True)
-            new_product.main_source.set(product)
-            new_product.generate(force=True, do_publish=True, do_validate=True)
+        from smks_studio.flow.burrow.project.shot.comp import CompTask
+
+        if isinstance(product, BlenderRenderProduct):
+            comp_task = self.get_shot().get_task_of_type(CompTask, create=True)
+            comp_task.inputs.add_input_from_product(product)
