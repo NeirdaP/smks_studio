@@ -607,7 +607,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
         transforms = cmds.ls(leaf=True, transforms=True, l=True)
         transforms = cmds.listRelatives(transforms, p=True, fullPath=True) or []
     else:
-        transforms = cmds.listRelatives(transforms, transform=True) or []
+        transforms = cmds.ls(transforms, transforms=True) or []
 
     # Cannot remove referenced transforms
     transforms = [transform for transform in transforms if not get_reference_of(transform)]
