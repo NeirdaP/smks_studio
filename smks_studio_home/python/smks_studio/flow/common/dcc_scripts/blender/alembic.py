@@ -128,9 +128,28 @@ def import_alembic(alembic_filepath, **kwargs):
 
 
 def have_alembic(objects):
+    try:
+        iter(objects)
+    except TypeError:
+        objects = [objects]
+
     for obj in objects:
         for stack in obj.modifiers.values() + obj.constraints.values():
             if stack.type == 'MESH_SEQUENCE_CACHE' or stack.type == 'TRANSFORM_CACHE':
                 return True
 
     return False
+
+def remove_abc(objects):
+
+    if not isinstance(objects, list):
+        objects = [objects]
+
+    for obj in objects:
+        for stack in obj.modifiers.values():
+            if stack.type == 'MESH_SEQUENCE_CACHE':
+                obj.modifiers.remove(stack)
+
+        for stack in obj.constraints.values():
+            if stack.type == 'TRANSFORM_CACHE':
+                obj.constraints.remove(stack)
