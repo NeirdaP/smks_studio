@@ -105,6 +105,7 @@ class CameraBaked(MayaAnimBaked):
 
 
 class MayaActorAnimBaked(MayaAnimBaked):
+    INGEST_PRIORITY = 200
     FAMILY = 'ActorAnimBaked'
 
     namespace = flow.Param("").ui(editable=False)
@@ -159,6 +160,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
 class MayaActorLayoutBaked(MayaAnimBaked):
     FAMILY = 'ActorLayoutBaked'
+    INGEST_PRIORITY = 230
 
     assets_linked = flow.Param("")
 
