@@ -13,26 +13,15 @@ class TD_LightIgnore(UtilWithTargets):
         light_linker = cook_context.get_vray().utils.create('SettingsLightLinker', 'VRAK_settings_lightlinker')
         return light_linker
 
-    def _resolve_lights(self, cook_context):
-        targets = self.lights
-        if not targets:
-            cook_context.log('No shape set. Aborting...')
-            return
-        plugins = self.get_nodes_from_pattern(cook_context, targets, '*Light|Light*|MayaLight*')
-        return plugins
-
-    def _resolve_nodes(self, cook_context):
-        targets = self.targets
-        plugins = self.get_nodes_from_pattern(cook_context, targets)
-        return plugins
-    
     def cook(self, cook_context):
-        nodes = self._resolve_nodes(cook_context)
-        if not nodes:
+        nodes = self.get_nodes_from_pattern(cook_context, self.targets)
+        simus = self.get_nodes_from_pattern(cook_context, self.targets, '*ShaderSim')
+        all_lights = self.get_nodes_from_pattern(cook_context, '*', '*Light|Light*|MayaLight*')
+        if not nodes and not simus:
             cook_context.log('No target node found to set light ignore.')
             return
 
-        lights = self._resolve_lights(cook_context)
+        lights = self.get_nodes_from_pattern(cook_context, self.lights, '*Light|Light*|MayaLight*')
         if not lights:
             cook_context.log('No target light found to set light ignore.')
             return
@@ -57,6 +46,16 @@ class TD_LightIgnore(UtilWithTargets):
                 for node in nodes:
                     cook_context.debug_log('Add Ignore: %s -> %s', light.name(), node.name())
                     ignored_lights[light.name()][1].append(node)
+                for sim in simus:
+                    cook_context.debug_log('Add Ignore: %s -> %s', light.name(), sim.name())
+                    sim_light_links = sim.get('lightlinks')
+                    if sim_light_links is None:
+                        sim_light_links = all_lights
+                    try:
+                        sim_light_links.remove(light)
+                    except ValueError:
+                        pass
+                    sim.set('lightlinks', sim_light_links)
 
             ignored_lights_list = []
             for light_name, ignored in ignored_lights.items():
