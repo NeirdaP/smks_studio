@@ -242,3 +242,16 @@ class RenderProduct(FolderProduct):
 
     def update_from_source(self, source):
         return
+
+    def get_main_exr_layer(self):
+        return "rgba"
+
+
+class BlenderRenderProduct(RenderProduct):
+
+    def __init__(self, parent, name):
+        super(BlenderRenderProduct, self).__init__(parent, name)
+        self.send_to_prod_tracker.burn_in.set(False)
+
+    def get_main_exr_layer(self):
+        return "Composite.Combined"
