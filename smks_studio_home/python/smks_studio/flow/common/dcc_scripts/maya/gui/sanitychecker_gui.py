@@ -67,7 +67,7 @@ class LogPanel(QtWidgets.QDockWidget):
         super(LogPanel, self).__init__(parent=parent)
         self.setWindowTitle('Logs')
         self.setObjectName('docklogs')
-        self.levels = ['Debug', 'Info', 'Warning', 'Error', 'Critical']
+        self.levels = ['Debug', 'Info', 'Warning', 'Error']
         self.interface = {}
         self.setFeatures(QtWidgets.QDockWidget.DockWidgetFloatable | QtWidgets.QDockWidget.DockWidgetMovable)
         self.interface['main'] = QtWidgets.QWidget()
@@ -135,6 +135,7 @@ class SanityCheckerUI(object):
     def create_ui(self):
         """Create the basic interface"""
         self.window = QtWidgets.QMainWindow(self.mainwindow)
+        self.window.setWindowTitle('Sanity Checks')
         self.window.setStyleSheet(STYLESHEET)
         self.centralwidget = QtWidgets.QWidget(self.window)
         self.window.setCentralWidget(self.centralwidget)
@@ -240,6 +241,8 @@ class SanityCheckerUI(object):
             self.refresh_ui(check, 'success')
         else:
             self.refresh_ui(check, 'failure')
+        self.log_panel.interface['textedit'].append('-----------------------------------')
+
 
     def start_allchecks(self):
         category = self.get_category()
