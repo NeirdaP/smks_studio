@@ -606,6 +606,12 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
     if not transforms:
         transforms = cmds.ls(leaf=True, transforms=True, l=True)
         transforms = cmds.listRelatives(transforms, p=True, fullPath=True) or []
+    else:
+        transforms = cmds.ls(transforms, transforms=True) or []
+
+    # Cannot remove referenced transforms
+    transforms = [transform for transform in transforms if not get_reference_of(transform)]
+
     if to_keep is None:
         to_keep = []
     for tranform in transforms:
@@ -631,6 +637,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
                 parent = get_shape_parent(parent)
             except ValueError:
                 break
+
             cmds.delete(to_delete)
 
 
@@ -1029,6 +1036,23 @@ def reference_path(ref, resolved=False):
 
     filepath = re.sub(r"{\d}", "", filepath)
     return filepath
+
+
+def get_reference_of(objects=None):
+    """
+    :param objects:
+    :return list: list of references linked to given objects, return an empty list if objects are not referenced
+    """
+    if not objects:
+        objects = cmds.ls(sl=True)
+
+    references = []
+    for object in objects:
+        namespace = object.split(':')[0]
+        for ref in cmds.ls(rf=True):
+            if ref.startswith("%sRN" % namespace):
+                references.append(ref)
+    return list(set(references))
 
 
 def roots_of(objects, reference=True):
