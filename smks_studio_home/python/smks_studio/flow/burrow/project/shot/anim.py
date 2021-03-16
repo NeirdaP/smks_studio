@@ -119,16 +119,6 @@ class UpdateInputsAction(SmksAction):
     CANCEL, OK = 'Cancel', 'Update'
     DEFAULT_MESSAGE = "Update Inputs"
 
-    def __init__(self, parent, name):
-        super(UpdateInputsAction, self).__init__(parent, name)
-        self._thread = None
-
-    def get_buttons(self):
-        if self._thread and self._thread.is_alive():
-            self.set_warning_message("An update is already running")
-            return [self.CANCEL]
-        return super(UpdateInputsAction, self).get_buttons()
-
     def run(self, button):
         if button is self.CANCEL:
             return
