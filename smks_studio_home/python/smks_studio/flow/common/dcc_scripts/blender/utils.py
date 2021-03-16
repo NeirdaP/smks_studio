@@ -621,8 +621,10 @@ def get_root_from_reference(reference_id, get_type="object"):
 
     id = get_id(reference_id)
     basename = reference_id.split("_id")[0]
-    asset_name = "*%s:ROOT.%03d" % (basename, id)
-    asset_collection = "*%s:MODEL.%03d" % (basename, id)
+    asset_root = r"^[^_]+_%s:ROOT.%03d" % (basename, id)
+    asset_collection = r"^[^_]+_%s:MODEL.%03d" % (basename, id)
+
+    print(asset_root, asset_collection)
 
     if get_type == "object":
         all = bpy.data.objects
@@ -630,15 +632,17 @@ def get_root_from_reference(reference_id, get_type="object"):
         all = bpy.data.collections
 
     for element in all:
-        if fnmatch.fnmatch(element.name, asset_collection):
-            return element
 
-        elif fnmatch.fnmatch(element.name, asset_name):
-            return element
-
-        elif element.get("reference_id"):
+        if element.get("reference_id"):
             if element["reference_id"] == reference_id:
                 return element
+
+        elif re.findall(asset_collection, element.name):
+            return element
+
+        elif re.findall(asset_root, element.name):
+            return element
+
 
 
 def save_scene(filepath=None, messager=None):

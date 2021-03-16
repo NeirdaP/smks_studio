@@ -931,15 +931,14 @@ class MayaAnimProduct(MayaProduct):
                 input.actor.set_from_path(ref_filepath)
 
                 # ensure reference filepath is correct
-                if not os.path.isfile(ref_filepath):
-                    input_path = input.get_direct_read_path()
-                    ext = os.path.splitext(input_path)[-1]
+                input_path = input.get_direct_read_path()
+                ext = os.path.splitext(input_path)[-1]
 
-                    if not input_path or not os.path.isfile(input_path) or ext not in ('.ma', '.mb', '.abc'):
-                        raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
+                if not input_path or not os.path.isfile(input_path) or ext not in ('.ma', '.mb', '.abc'):
+                    raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
 
-                    smart_path = make_smart_path(input_path)
-                    maya_utils.change_reference(namespace, smart_path, messager=worker.message)
+                smart_path = make_smart_path(input_path)
+                maya_utils.change_reference(namespace, smart_path, messager=worker.message)
 
                 # load reference
                 maya_utils.load_reference(namespace+"RN", messager=worker.message)

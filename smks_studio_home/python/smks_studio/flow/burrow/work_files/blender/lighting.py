@@ -197,8 +197,8 @@ class BlenderLightingWork(BlenderWork):
             super(BlenderWork, self).update(**kwargs)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from ...project.casting.asset_actor_input import AssetActorInput
-
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
@@ -208,19 +208,23 @@ class BlenderLightingWork(BlenderWork):
 
         # IMPORT ACTOR RENDER
         if isinstance(input, AssetActorInput):
-            self.ingest_actor_render(input, worker, is_update)
+            namespace = input.namespace.get()
+
+            if not blender_utils.get_root_from_reference(namespace, get_type="collection"):
+                self.ingest_actor_render(input, worker)
 
         if isinstance(input, ProductRefInput):
             product = input.product.get()
 
             if isinstance(product, MayaActorAnimBaked):
-                self.ingest_anim_baked(input, worker, is_update)
+                self.ingest_anim_baked(input, worker)
 
             elif isinstance(product, MayaActorLayoutBaked):
-                self.ingest_layout_baked(input, worker, is_update)
+                self.ingest_layout_baked(input, worker)
 
             elif isinstance(product, CameraBaked):
-                self.ingest_camera(input, worker, is_update)
+                if not blender_utils.get_camera(self._shot.get_cameras()):
+                    self.ingest_camera(input, worker)
 
             elif isinstance(product, SceneDescriptionJson):
                 product.read_and_apply(BlenderSceneDescription,
@@ -285,7 +289,7 @@ class BlenderLightingWork(BlenderWork):
 
         return False
 
-    def ingest_actor_render(self, input, worker, is_update=None):
+    def ingest_actor_render(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
             reference_external_scene, get_root_from_reference, find_layer_collection
 
@@ -341,9 +345,9 @@ class BlenderLightingWork(BlenderWork):
                     layer = find_layer_collection(col.name)
                     layer.exclude = True
 
-    def ingest_anim_baked(self, input, worker, is_update=None):
+    def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects, have_alembic
 
         namespace = input.namespace.get()
         product = input.product.get()
@@ -355,6 +359,9 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("%s : cannot find collection" % namespace)
             return
 
+        if have_alembic(asset_collection.all_objects):
+            return
+
         worker.message("%s : apply ActorAnimBaked" % namespace)
         assign_alembic_to_objects(
             asset_collection.all_objects,
@@ -363,9 +370,9 @@ class BlenderLightingWork(BlenderWork):
             type="modifier",
             read_data={"VERT", "POLY"})
 
-    def ingest_layout_baked(self, input, worker, is_update=None):
+    def ingest_layout_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects, have_alembic
 
         namespace = input.namespace.get()
         product = input.product.get()
@@ -375,9 +382,12 @@ class BlenderLightingWork(BlenderWork):
         asset_roots = []
         for sub_namespace in list(namespace.split(", ")):
             root = get_root_from_reference(sub_namespace, get_type="object")
+
             if root:
                 worker.message("%s : apply actorLayoutBaked" % sub_namespace)
-                asset_roots.append(root)
+                if not have_alembic(root):
+                    print("...", "abc on", root)
+                    asset_roots.append(root)
             else:
                 worker.warning("%s : cannot find root" % sub_namespace)
 
@@ -388,7 +398,7 @@ class BlenderLightingWork(BlenderWork):
             type="constraint",
             scale=1)
 
-    def ingest_camera(self, input, worker, is_update=None):
+    def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
 
         from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
