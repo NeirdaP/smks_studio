@@ -471,9 +471,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.eevee.gtao_quality = 0.5
         scene.eevee.use_gtao_bent_normals = False
 
-        scene.render.use_simplify = True
-        scene.render.simplify_subdivision = 2
-        scene.render.simplify_subdivision_render = 2
+        scene.render.use_simplify = False
 
         scene.render.image_settings.file_format = 'FFMPEG'
         scene.render.ffmpeg.format = 'MPEG4'
