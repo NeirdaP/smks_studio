@@ -1124,6 +1124,10 @@ class MakeAnimaDelivery(CopyAssetsAction):
     def do_validate_delivery(self, rootpath):
         import smks_studio.flow.burrow.project.shot.delivery as delivery
         logs = delivery.validate_delivery(rootpath)
+        if logs:
+            logging.getLogger("kabaret.smks_studio").warning('Validate Delivery\nThere are some errors, check the file "errors.txt"!')
+        else:
+            logging.getLogger("kabaret.smks_studio").info("Validate Delivery\nNo error detected")
         filepath = os.path.join(rootpath, 'errors.txt')
         with open(filepath, 'w') as file_handler:
             for item in logs:

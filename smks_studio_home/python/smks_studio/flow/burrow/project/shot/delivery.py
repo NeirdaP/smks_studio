@@ -108,3 +108,5 @@ def validate_txfiles(folderpath):
         txfiles += [pathjoin(dirpath, file) for file in filenames if file.endswith('.tx')]
     if txfiles:
         return ['There are some .tx files: ' + str(txfiles)]
+    else:
+        return []
