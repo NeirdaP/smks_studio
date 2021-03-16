@@ -560,6 +560,9 @@ class Inputs(SmksMap, FolderMixin):
             if isinstance(input, ProductRefInput) and input.product.get() == product:
                 return input
         input_name = os.path.basename(product.basename.get()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
-        input = self.add(input_name, ProductRefInput)
+        try:
+            input = self.add(input_name, ProductRefInput)
+        except (flow.MappedNameError, ValueError):
+            input = self.get_mapped(input_name)
         input.product.set(product)
         return input

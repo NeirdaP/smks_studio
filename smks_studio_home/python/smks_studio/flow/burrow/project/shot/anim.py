@@ -132,13 +132,7 @@ class UpdateInputsAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        import threading
-
-        self._thread = threading.Thread(
-            target=self._work.update,
-            kwargs=dict(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
-        )
-        self._thread.run()
+        self._work.update(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
 
 
 class UpdateCamerasAction(flow.Action):
@@ -465,8 +459,12 @@ class MayaAnimWork(MayaWork):
                             except Exception:
                                 pass
                     anim_input.read_and_apply(MayaSceneDescription, sd_version=input.version.get(), asset_visitor=reparent_asset)
-                    for groups in cmds.listRelatives("ASSETS", children=True):
-                        maya_utils.clean_unsed_transforms(cmds.listRelatives(groups, children=True) or [])
+                    for group in cmds.listRelatives("ASSETS", children=True):
+                        children = cmds.listRelatives(group, children=True)
+                        if children:
+                            maya_utils.clean_unsed_transforms(cmds.listRelatives(group, children=True))
+                        else:
+                            cmds.delete(group)
                     handled = True
             except Exception as e:
                 import traceback
@@ -1312,6 +1310,8 @@ class SplitJob(MayaLocalJob):
                     sequence_elements.append(object)
 
             # Delete seq manager and Trash objects
+            if not cmds.sequenceManager(listShots=True):
+                raise ValueError('The Maya Layout Product has not been generated correctly. Check the outputs of the Layout Sequence')
             for shot in cmds.sequenceManager(listShots=True):
                 cmds.lockNode(shot, l=False)
                 cmds.delete(shot)

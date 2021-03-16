@@ -284,6 +284,8 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             if isinstance(source, ProductRefInput):
                 source = source.product.get()
                 versions = source.file.get_valid_versions()
+            if source is self:
+                return
             source = source.file_path()
         message = "Update from %s" % os.path.basename(source)
         if versions:

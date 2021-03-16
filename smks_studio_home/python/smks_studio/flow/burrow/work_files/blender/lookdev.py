@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import re
 import logging
 
 try:
@@ -136,6 +137,51 @@ class OpenSubstanceAction(flow.Action):
         work.edit.run(work.edit.OK)
 
 
+class SanityChecks(flow.Action):
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+        root = ''
+        logs = {}
+        nomenclature = []
+        no_initial_names = []
+        regex = '\w*:\w*_.*'
+        logger = logging.getLogger("kabaret.smks_studio")
+        try:
+            root = [i for i in bpy.data.objects if ':ROOT' in i.name_full][0]
+            if not (root.location.x, root.location.y, root.location.z) == (0,0,0):
+                logger.error(':ROOT is not at 0, 0, 0')
+                logs[':ROOT is not at 0, 0, 0'] = ''
+            if root.parent:
+                logger.error(':ROOT is not at root')
+                logs[':ROOT is not at root'] = ''
+            for i in root.children:
+                if not re.match(regex, i.name):
+                    nomenclature.append(i.name)
+                if i.type == 'MESH':
+                    try:
+                        if not i['initial_name']:
+                            # If the attribute is empty
+                            no_initial_names.append(i.name)
+                    except KeyError:
+                        no_initial_names.append(i.name)
+            if no_initial_names:
+                logger.error('These nodes have no "initial_name": {}'.format(no_initial_names))
+                logs['These nodes have no "initial_name": {}'.format(no_initial_names)] = ''
+            if nomenclature:
+                logger.error('These nodes have a wrong nomenclature: {}'.format(nomenclature))
+                logs['These nodes have a wrong nomenclature: {}'.format(nomenclature)] = ''
+        except IndexError:
+            logger.error('No ":ROOT" node found in the scene.')
+            logs['No ":ROOT" node found in the scene.'] = ''
+        if not logs:
+            logger.info('Everything seems fine')
+        return logs
+
+
 class BlenderQARun(flow.Action):
 
     _ctx = flow.Parent()
@@ -189,6 +235,7 @@ class LookdevContext(BlenderContext):
     open_substance = flow.Child(OpenSubstanceAction)
     muster = flow.Child(LookdevContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
+    sanity_checks = flow.Child(SanityChecks)
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
