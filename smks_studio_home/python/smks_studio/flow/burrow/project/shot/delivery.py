@@ -32,7 +32,7 @@ def validate_delivery(rootpath):
 
     types_path = pathjoin(rootpath, 'ASSETS')
     for typ in os.listdir(types_path):
-        if not typ.endswith('CAMERA'):
+        if not typ.endswith('CAMS'):
             assets_path = pathjoin(types_path, typ)
             for asset in os.listdir(assets_path):
                 logs += validate_asset_actors(pathjoin(assets_path, asset))  # 4 Actors

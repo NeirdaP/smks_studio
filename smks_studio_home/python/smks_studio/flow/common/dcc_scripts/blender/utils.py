@@ -624,8 +624,6 @@ def get_root_from_reference(reference_id, get_type="object"):
     asset_root = r"^[^_]+_%s:ROOT.%03d" % (basename, id)
     asset_collection = r"^[^_]+_%s:MODEL.%03d" % (basename, id)
 
-    print(asset_root, asset_collection)
-
     if get_type == "object":
         all = bpy.data.objects
     elif get_type == "collection":

@@ -521,7 +521,7 @@ class ConvertVideo(object):
                                                output_encode_mode="", video_bits_rate=0,
                                                output_audio_codec="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
-                                               double_audio=True, sounds=None, layer=None, gamma=1):
+                                               double_audio=True, sounds=None, layer=None, gamma=None):
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
         directory = os.path.dirname(pattern)
@@ -536,13 +536,14 @@ class ConvertVideo(object):
             sound_file = cls.find_audio_file(directory)
         args += ['-start_number', str(start)]
 
-        args += ['-gamma', gamma]
+        if gamma:
+            args += ['-gamma', str(gamma)]
+
+        if layer:
+            args += ['-layer', layer]
 
         args += ['-i', os.path.relpath(pattern, directory)]
         maps += ['-map', '0:v']
-
-        if layer:
-            args += ['-layer', '"'+layer+'"']
 
         if input_decode_mode:
             args += ['-crf', '28']
@@ -767,7 +768,7 @@ class ConvertVideo(object):
                          resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                          audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, sounds=None, layer=None,
-                         gamma=1):
+                         gamma=None):
         command_args = ConvertVideo.build_sequence_conversion_command_args(
             pattern, start, destination_path,
             output_video_format, frame_rate, duration,
@@ -776,9 +777,6 @@ class ConvertVideo(object):
             output_encode_mode, video_bits_rate, output_audio_codec,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds, layer=layer, gamma=gamma
         )
-
-        print(".......................\n\n")
-        print(command_args)
 
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
         subprocess.check_call(command_args, cwd=os.path.dirname(pattern))
