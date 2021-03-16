@@ -188,6 +188,11 @@ class SendToProdTracker(SmksAction):
             else:
                 parameters = dict()
 
+            ext = source_path.split(".")[-1]
+            if ext == "exr":
+                parameters["layer"] = self._product.get_main_exr_layer()
+                parameters["gamma"] = 2.2
+
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
             ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
                                           sounds=sounds, **parameters)
