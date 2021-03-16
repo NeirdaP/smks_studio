@@ -177,6 +177,8 @@ class SanityChecks(flow.Action):
         except IndexError:
             logger.error('No ":ROOT" node found in the scene.')
             logs['No ":ROOT" node found in the scene.'] = ''
+        if not logs:
+            logger.info('Everything seems fine')
         return logs
 
 
