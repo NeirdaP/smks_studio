@@ -115,6 +115,9 @@ class MayaActorAnimBaked(MayaAnimBaked):
         for asset in self._shot.casting.mapped_items():
             if asset.name() == self.namespace.get():
                 self.asset_from.set(asset.casted)
+                return True
+
+        return False
 
     def update_from_source(self, source):
         pass
