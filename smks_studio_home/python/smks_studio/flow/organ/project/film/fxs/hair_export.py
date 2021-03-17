@@ -22,18 +22,6 @@ class BakeHairJob(MayaLocalJob):
     version = flow.Param().ui(editable=False)
     validate_after_bake = flow.Param().ui(editor='bool', editable=False)
 
-    def get_scene_filename(self, assert_exists=False):
-        scene = self._jobs.hair_task.scene
-        filename = scene.get_valid_filename().replace('\\', '/')
-        if assert_exists:
-            if not os.path.exists(filename):
-                raise Exception('The VALID for Hair Scene does not exists! (%s)' % (filename,))
-        return filename
-
-    def get_export_path(self):
-        hair_cache = self._jobs.hair_task.hair_cache
-        return hair_cache.ensure_version_exists(self.version.get(), in_repo=True)
-
     def get_vrak_basename(self):
         return self._jobs.hair_task.hair_cache.get_vrak_basename()
 
@@ -42,15 +30,23 @@ class BakeHairJob(MayaLocalJob):
 
         from .hair_scene import HAIR_SETUP_PREFIX
 
-        hair_scene = self.get_scene_filename(assert_exists=True)
-        vrak_basename = self.get_vrak_basename()
+        vs_system = self.root().project().versioning_system()
 
-        export_path = self.get_export_path()
+        # Set the version on the files we render:
+
+        vrak_basename = self.get_vrak_basename()
+        hair_cache = self._jobs.hair_task.hair_cache
+        scene_object = self._jobs.hair_task.scene
+        version = self.version.get()
+
+        scene_path = str(vs_system.get_direct_read_path(scene_object, revision_path=True, in_repo=True))
+        vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
+        export_path = hair_cache.ensure_version_exists(version, in_repo=True)
+
         also_validate = self.validate_after_bake.get()
         first, last = self._jobs.hair_task.get_scene_range()
 
         maya_settings = self.get_maya_settings()
-
 
         NB_STEPS = 3
 
@@ -59,8 +55,8 @@ class BakeHairJob(MayaLocalJob):
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Baking Hair.')
 
-        messager('====> bake_hair' + repr((hair_scene, export_path)))
-        maya_module.open_scene(hair_scene, maya_settings, messager)
+        messager('====> bake_hair' + repr((scene_path, export_path)))
+        maya_module.open_scene(scene_path, maya_settings, messager)
         vrak_path = os.path.join(export_path, vrak_basename)
 
         vrak_content = ['# Vrak Fur Loading\n\n']
@@ -198,8 +194,7 @@ class SubmitVersion(flow.values.ChoiceValue):
 
         if value not in self._versions:
             value = self._owner.get_scene().compute_new_version()
-            self._versions.insert(0, value)
-            self.set(value)
+            self._versions.insert(1, value)
 
         if '(' in value:
             return value.split('(', 1)[0].strip()

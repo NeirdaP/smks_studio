@@ -16,6 +16,7 @@ import nukescripts.panels  # @UnresolvedImport
 
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowPage
 from kabaret.app.ui.gui.embedded import KabaretSession
+from smks_kabaret.flow.actors import SmksFlow
 from kabaret.app.ui.gui.widgets.main_window import MainWindowManager
 from kabaret.app.ui.view import ViewMixin
 
@@ -171,6 +172,14 @@ class SmksNukeSession(KabaretSession):
         self.main_window_manager = NukeWindowManager(self)
         self._timer = None
         self.kabaret_context = None
+
+    def _create_actors(self):
+        '''
+        Instanciate the session actors.
+        Subclasses can override this to install customs actors or
+        replace default ones.
+        '''
+        SmksFlow(self)
 
     def _on_cluster_connected(self):
         '''
