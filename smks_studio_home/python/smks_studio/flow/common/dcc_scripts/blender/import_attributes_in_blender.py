@@ -10,6 +10,8 @@ MATCHING = {
     "centerOfInterest": "",
     "fStop": "data.dof.aperture_fstop",
     "focusDistance": "data.dof.focus_distance",
+    "nearClipPlane": "data.clip_start",
+    "farClipPlane": "data.clip_end"
 }
 
 
@@ -82,20 +84,20 @@ def transfer_data_from_json(jsonData):
     :param jsonData: path to json
     :type jsonData: dict
     """
-    for asset in bpy.data.objects:
-        if asset.type not in ('MESH', 'EMPTY'):
+    for obj in bpy.data.objects:
+        if obj.type not in ('MESH', 'EMPTY'):
             continue
 
         # get maya name
-        if "initial_name" not in asset.keys():
+        if "initial_name" not in obj.keys():
             continue
-        elif 'rigAdd' in asset.name:
+        elif 'rigAdd' in obj.name:
             mayaName = 'c_rigAdd'
         else:
-            mayaName = asset["initial_name"]
+            mayaName = obj["initial_name"]
 
         # get reference id
-        root = utils.get_root_object(root=asset)
+        root = utils.get_root_object(root=obj)
         if "reference_id" not in root.keys():
             continue
         else:
@@ -107,24 +109,18 @@ def transfer_data_from_json(jsonData):
 
         for attr_dict in jsonData[asset_name]:
             for attr_name, fvalue in attr_dict.items():
-
-                # correspondance blender/maya TRES MOCHE
-                b_attr = get_matching_attribute(asset, attr_name)
-                if not b_attr:
-                    continue
-
                 for frame, value in fvalue.items():
 
                     if attr_name == 'visibility':
-                        col = asset.users_collection[0]
-                        for obj in col.all_objects:
-                            if obj is None:
-                                continue
-                            for attr in ["hide_render", "hide_viewport"]:
-                                set_value_on_attr(obj, attr, not value, frame=frame)
-
+                        for attr in ["hide_render", "hide_viewport"]:
+                            set_value_on_attr(obj, attr, not value, frame=frame)
+                    elif attr_name in ("maya_name", "initial_name", "currentUVSet"):
+                        continue
                     else:
-                        set_value_on_attr(asset, b_attr, value, frame=frame, is_custom=True)
+                        b_attr = get_matching_attribute(obj, attr_name)
+                        if b_attr in obj.keys():
+                            set_value_on_attr(obj, b_attr, value, frame=frame, is_custom=True)
+
 
 
 def execute_in_blender(jsonFilePath):

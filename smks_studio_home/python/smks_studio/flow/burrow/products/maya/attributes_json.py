@@ -47,18 +47,19 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
 
     def export(self, product_file):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
-        namespaces = [ipt.namespace.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
-                      and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
+        to_export = []
+        for input in self._task.inputs.mapped_items():
+            if input.enabled.get() and isinstance(input, AssetActorInput):
+                namespace = input.namespace.get()
+                asset = input.asset.get().name()
+                to_export.append(namespace)
+                to_export += maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)))
 
-        for asset in self._task._shot.casting.mapped_names():
-            meshes = maya_utils.list_set_content(get_bksn_name(asset))
-        meshes = namespaces
-        execute_in_maya(meshes, product_file)
+        execute_in_maya(to_export, product_file)
 
     def read_and_apply(self):
         from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender import execute_in_blender

@@ -84,7 +84,7 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def available_product_types(self):
-        return [BlenderProduct, RenderProduct, BlenderRenderProduct]
+        return [BlenderProduct, BlenderRenderProduct]
 
     def on_validate(self, product):
         super(BaseLightingTask, self).on_validate(product)
