@@ -153,7 +153,8 @@ def execute_for_camera(json_path, camera):
         for frame, value in anim_dict.items():
             bpy.context.scene.frame_set(int(frame))
 
-            if b_attr in ("clip_end", "clip_start"):
+            if b_attr in ("data.clip_end", "data.clip_start"):
+
                 value *= 0.1
 
             set_value_on_attr(camera, b_attr, value, frame=frame)
