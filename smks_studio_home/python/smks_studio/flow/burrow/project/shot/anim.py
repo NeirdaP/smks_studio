@@ -1069,7 +1069,7 @@ class AnimTask(BaseAnimTask):
 
     def generate_actor_anim_baked(self, product):
 
-        anim_actor = [ipt for ipt in self.inputs.mapped_items() if isinstance(ipt, AssetActorInput)
+        anim_actor = [ipt for ipt in self.inputs.mapped_items() if ipt.enabled.get() and isinstance(ipt, AssetActorInput)
                       and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
 
         for input in anim_actor:
