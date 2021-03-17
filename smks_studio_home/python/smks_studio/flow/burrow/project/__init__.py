@@ -436,11 +436,15 @@ class BurrowProject(SmksProject):
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)
-        if not self.root().project():
-            self.root()._set_project(self)
+        try:
+            if not self.root().project():
+                self.root()._set_project(self)
+        except AttributeError:
+            pass
+        else:
+            self.update_current_user_tasks()
         register_work_files()
         register_products()
-        self.update_current_user_tasks()
 
     def get_default_bank(self):
         return self.common_resources
