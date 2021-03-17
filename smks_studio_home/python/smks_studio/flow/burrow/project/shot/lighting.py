@@ -49,6 +49,13 @@ class BaseLightingTask(ShotProductTask):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
 
+        data = prod_tracker.get_entity_from_id(self._prod_tracker_id.get(), "task")
+        key_shot = data["data"].get("zzz-keyshot-parent")
+
+        if key_shot:
+            return project.shots.get_mapped(key_shot).get_task(self.name()).default_product()
+
+
 
 class ConfoAnimTask(BaseLightingTask):
 
@@ -66,6 +73,10 @@ class ConfoAnimTask(BaseLightingTask):
             lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
             lighting_task.inputs.update_from_casting()
             main_input = lighting_task.inputs.add_input_from_product(product)
+
+            key_shot_product = self.get_master_key_shots()
+            if key_shot_product:
+                lighting_task.inputs.add_input_from_product(key_shot_product)
 
             work = lighting_task.get_default_work(create=True)
             work.main_source.set(main_input)

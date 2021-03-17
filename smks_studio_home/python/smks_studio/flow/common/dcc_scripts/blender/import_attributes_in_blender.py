@@ -119,7 +119,10 @@ def transfer_data_from_json(jsonData):
                     else:
                         b_attr = get_matching_attribute(obj, attr_name)
                         if b_attr in obj.keys():
-                            set_value_on_attr(obj, b_attr, value, frame=frame, is_custom=True)
+                            try:
+                                set_value_on_attr(obj, b_attr, value, frame=frame, is_custom=True)
+                            except Exception as e:
+                                print(e)
 
 
 
@@ -150,7 +153,8 @@ def execute_for_camera(json_path, camera):
         for frame, value in anim_dict.items():
             bpy.context.scene.frame_set(int(frame))
 
-            if b_attr in ("clip_end", "clip_start"):
+            if b_attr in ("data.clip_end", "data.clip_start"):
+
                 value *= 0.1
 
             set_value_on_attr(camera, b_attr, value, frame=frame)
