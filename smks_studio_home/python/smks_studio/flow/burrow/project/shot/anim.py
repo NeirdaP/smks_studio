@@ -172,6 +172,45 @@ class UpdateSoundsAction(SmksAction):
                 self._work.load_shot_sounds(shot, sequence_in)
 
 
+class FixRefPathsAction(SmksAction):
+    """Clean Maya Actors that have a bad path.
+    It will take all Kabaret inputs and compare it with the scene. If one reference path is not accessible,
+    it will then update the actor type in Kabaret depending on the one set in the Maya scene and replace the path
+    with the one in Kabaret.
+    """
+    _shot = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from maya import cmds
+        from smks_studio.utils.file import make_smart_path
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        # Clean maya actors
+        for input in self._task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput):
+                namespace = input.namespace.get()
+                refnode = namespace + 'RN'
+                if not cmds.objExists(refnode):
+                    continue
+                ref_filepath = cmds.referenceQuery(refnode, filename=True, withoutCopyNumber=True)
+                if os.path.exists(os.path.expandvars(ref_filepath)):
+                    continue
+                input.actor.set_from_path(ref_filepath)  # Set the correct actor type from reference filepath
+                input_path = input.get_direct_read_path()
+                input_path = make_smart_path(input_path)
+                ext = os.path.splitext(input_path)[-1]
+                if not input_path or not os.path.exists(os.path.expandvars(input_path)) or ext not in ('.ma', '.mb', '.abc'):
+                    # Ensure reference filepath is correct
+                    raise RuntimeError('The input path of %s is not correct: %r' % (namespace, input_path))
+                maya_utils.change_reference(namespace, input_path)
+                maya_utils.load_reference(refnode)
+
+
 class ImportStoryboardAction(flow.Action):
 
     _shot = flow.Parent(6)
@@ -292,6 +331,7 @@ class BaseMayaContextTools(MayaContext):
     actors_manager = flow.Child(ShowActorsManager)
     update_cameras = flow.Child(UpdateCamerasAction)
     update_sounds = flow.Child(UpdateSoundsAction)
+    fix_refs_path = flow.Child(FixRefPathsAction)
     import_board = flow.Child(ImportStoryboardAction)
     edit_shot = flow.Child(ShowMayaEditShotAction)
     import_previz = flow.Child(ImportPrevizAction)
@@ -554,6 +594,7 @@ class MayaAnimWork(MayaWork):
 
         camera_node_list = None
 
+        camera_smart_path = make_smart_path(camera_path)
         if cmds.namespace(exists=ns):
             asset_list = [asset for asset in cmds.namespaceInfo(listNamespace=True)]
             cmds.namespace(set=ns)
@@ -561,18 +602,18 @@ class MayaAnimWork(MayaWork):
             for asset in asset_list:
                 if cmds.referenceQuery(asset, isNodeReferenced=True):
                     messager('EXISTS AND IS REFERENCED : {0}'.format(ns))
-                    camera_node_list = maya_utils.reload_reference(camera_path, namespace=ns, messager=messager)
+                    camera_node_list = maya_utils.reload_reference(camera_smart_path, namespace=ns, messager=messager)
                 else:
                     messager('EXISTS BUT NOT REFERENCED : {0}'.format(ns))
                     cmds.namespace(set=':')
                     camera_node_list = maya_utils.add_reference(
-                        camera_path, namespace=ns, parent=camera_parent, messager=messager)
+                        camera_smart_path, namespace=ns, parent=camera_parent, messager=messager)
         else:
             messager('The Camera %s is not in the scene' % ns)
             camera_node_list = maya_utils.add_reference(
-                camera_path, namespace=ns, parent=camera_parent, messager=messager)
+                camera_smart_path, namespace=ns, parent=camera_parent, messager=messager)
 
-        self.file.dependencies.list.add_item_from(make_smart_path(camera_path), camera_product.file)
+        self.file.dependencies.list.add_item_from(camera_smart_path, camera_product.file)
 
         alembic_node_list = cmds.ls(camera_node_list, type='AlembicNode')
 
@@ -664,10 +705,17 @@ class MayaAnimWork(MayaWork):
                             cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
                         elif parent and cmds.referenceQuery(parent[0], isNodeReferenced=True):
                             topass[ns.replace(':CM_', '')] = ns  # If it is a reference, pass it
-                    except RuntimeError as e:
-                        print(e.message)
-                        topass[ns.replace(':CM_', '')] = ns
-                        pass
+                    except Exception as e:
+                        print(str(e))
+
+                        # check if camera reference exists
+                        try:
+                            camera_path = cmds.referenceQuery(ns+'RN', filename=True)
+                        except RuntimeError:
+                            pass
+                        else:
+                            if camera_path:
+                                topass[ns.replace(':CM_', '')] = ns
 
                 for shot in shot_list:
                     if '_Sh' not in shot.name():
@@ -675,6 +723,12 @@ class MayaAnimWork(MayaWork):
                     self.load_shot_sounds(shot, sequence_in)
                     if shot.name() in topass:
                         print('PASS REFCAMERA ALREADY EXISTS:', shot.name())
+
+                        camera_product = shot.get_camera_product()
+                        if camera_product:
+                            maya_utils.ensure_reference(make_smart_path(camera_product.get_direct_read_path()),
+                                                        topass[shot.name()])
+
                         shot_in = sequence_in + shot.montage.first.get()
                         shot_out = sequence_in + shot.montage.last.get()
                         nodes = cmds.namespaceInfo(topass[shot.name()], listNamespace=True, dagPath=True, recurse=True)
@@ -837,7 +891,9 @@ class AssetAnimBakedJob(MayaLocalJob):
                 worker.warning("%s : product not found" % output_name)
                 continue
 
-            product.link_to_asset()
+            if not product.link_to_asset():
+                worker.warning("%s : cannot find asset from")
+                continue
 
             namespace = product.namespace.get()
             asset_name = product.asset_from.get().name()
