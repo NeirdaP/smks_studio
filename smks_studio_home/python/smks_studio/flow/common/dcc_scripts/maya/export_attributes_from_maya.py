@@ -133,6 +133,7 @@ def get_json_file(jsonPath):
 def parse_attributes_for_json(asset, attribut, keyframeListValues, jsonPath):
 
     data = get_json_file(jsonPath)
+    asset = asset.split("|")[-1]
 
     if data is None or data == {}:
         data = {asset: [{attribut: keyframeListValues}]}
@@ -193,14 +194,17 @@ def execute_in_maya(meshList, jsonPath):
 def execute_for_camera(camera, json_path, start, end):
     delete_json(json_path)
 
-    if not camera:
+    if not camera or not cmds.objExists(camera):
         raise ValueError("Invalid camera")
 
     data = {}
-    for attr in cmds.listAnimatable(camera):
-        short_attr = attr.split(".")[-1]
-        data[short_attr] = {}
+    for short_attr in cmds.listAttr(camera):
+        attr = "%s.%s" % (camera, short_attr)
 
+        if not cmds.objExists(attr):
+            continue
+
+        data[short_attr] = {}
         cmds.bakeResults(attr, t=(start, end))
         key_values = cmds.keyframe(attr, q=True, vc=True)
 
@@ -210,6 +214,12 @@ def execute_for_camera(camera, json_path, start, end):
                 continue
             if value != key_values[frame - 1]:
                 data[short_attr][int(start + frame)] = value
+
+        if not key_values:
+            try:
+                data[short_attr][int(start)] = cmds.getAttr(attr)
+            except RuntimeError:
+                continue
 
     with open(json_path, "w") as file:
         json.dump(data, file, indent=4)
