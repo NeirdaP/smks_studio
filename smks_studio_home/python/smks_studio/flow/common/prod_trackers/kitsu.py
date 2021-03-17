@@ -401,3 +401,11 @@ class KitsuClient(ProdTrackerClient):
             for i in range(casted.get("nb_occurences", 1)):
                 casting.append((casted["asset_name"], casted["asset_id"]))
         return casting
+
+    def get_entity_from_id(self, id, type):
+        if type == "shot":
+            return gazu.shot.get_shot(id)["entity"]
+        elif type == "asset":
+            return gazu.asset.get_asset(id)["entity"]
+        elif type == "task":
+            return gazu.task.get_task(id)["entity"]

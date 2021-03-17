@@ -235,11 +235,8 @@ class BlenderLightingWork(BlenderWork):
             elif isinstance(product, ActorsAttributesJsonProduct):
                 product.read_and_apply()
 
-            """elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
-                lights_collection = blender_utils.create_collection("LT")
-                blender_utils.append_blender_objects(product.get_direct_read_path(),
-                                                     collection_pattern='LT',
-                                                     destination=lights_collection)"""
+            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
+                self.ingest_keyshot(input=input)
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
@@ -250,11 +247,10 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
 
-        camera = blender_utils.get_camera(self._shot.get_cameras())
-        blender_utils.set_active_camera(camera)
-
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
+
+        self.ingest_keyshot()
 
         blender_utils.create_collection("Hologram", suffix=False)
 
@@ -418,6 +414,25 @@ class BlenderLightingWork(BlenderWork):
             product = camera_json.product.get()
             camera = get_camera(self._shot.get_cameras())
             product.read_and_apply(camera)
+
+    def ingest_keyshot(self, input=None):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        if not input:
+            for input in self._task.inputs.mapped_items():
+                if isinstance(input, ProductRefInput) and os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend":
+                    break
+
+        product = input.product.get()
+        lights_collection = blender_utils.create_collection("LT")
+        blender_utils.append_blender_objects(product.get_direct_read_path(),
+                                             collection_pattern='LT',
+                                             destination=lights_collection)
+
+        lights_collection = blender_utils.create_collection("MT")
+        blender_utils.append_blender_objects(product.get_direct_read_path(),
+                                             collection_pattern='MT',
+                                             destination=lights_collection)
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
