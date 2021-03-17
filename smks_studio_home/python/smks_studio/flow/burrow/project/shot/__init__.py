@@ -436,6 +436,16 @@ class Shot(TasksGroupTask):
 
         return sounds_list
 
+    def get_camera_product(self):
+        shot_camera_task = self.get_task_of_type(CameraTask, create=True)
+        camera_product = None
+        for out in shot_camera_task.outputs.mapped_items():
+            input_path = out.get_direct_read_path()
+            if not input_path.endswith('.ma'):
+                continue
+            camera_product = out
+        return camera_product
+
     def load_shot_sounds_in_maya(self):
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

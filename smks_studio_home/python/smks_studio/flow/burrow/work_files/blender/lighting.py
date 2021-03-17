@@ -28,6 +28,7 @@ class ActorRenderChoices(ChoiceValue):
             BlenderActorRenderLO.type_name(): BlenderActorRenderLO
         }
 
+
 class SwitchActorAction(flow.Action):
     _work = flow.Parent(3)
     actor_manager_group = flow.Parent()
@@ -181,14 +182,14 @@ class BlenderLightingWork(BlenderWork):
             from smks_studio.flow.burrow.work_files.blender import FakeBlenderWorker
 
             main_source = self.main_source.get()
-            default_collection = blender_utils.create_collection(self.default_collection_name())
             source_path = ''
             if main_source:
                 source_path = main_source.file_path()
 
+            self._task.inputs.update_from_casting()
+
             errors = []
             for input in self._task.inputs.mapped_items():
-                blender_utils.set_active_collection(default_collection.name)
                 self._ingest_input(FakeBlenderWorker(), source_path, input, True)
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
@@ -210,7 +211,7 @@ class BlenderLightingWork(BlenderWork):
         if isinstance(input, AssetActorInput):
             namespace = input.namespace.get()
 
-            if not blender_utils.get_root_from_reference(namespace, get_type="collection"):
+            if input.enabled.get() and not blender_utils.get_root_from_reference(namespace, get_type="collection"):
                 self.ingest_actor_render(input, worker)
 
         if isinstance(input, ProductRefInput):
@@ -471,9 +472,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.eevee.gtao_quality = 0.5
         scene.eevee.use_gtao_bent_normals = False
 
-        scene.render.use_simplify = True
-        scene.render.simplify_subdivision = 2
-        scene.render.simplify_subdivision_render = 2
+        scene.render.use_simplify = False
 
         scene.render.image_settings.file_format = 'FFMPEG'
         scene.render.ffmpeg.format = 'MPEG4'

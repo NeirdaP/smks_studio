@@ -192,6 +192,8 @@ class SendToProdTracker(SmksAction):
             if ext == "exr":
                 parameters["layer"] = self._product.get_main_exr_layer()
                 parameters["gamma"] = 2.2
+                parameters["output_pixel_format"] = "yuv420p"
+                parameters["output_video_codec"] = "libx264"
 
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
             ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
@@ -249,9 +251,12 @@ class SendToProdTracker(SmksAction):
         prod_tracker = project.production_tracker_client()
 
         folder = self._product.folder
-        self.send_to_prod_traker(project, id, force=self.force.get(), preset=preset)
-        logging.getLogger("kabaret.smks_studio.maya").info("%s:%s has been sended to prod tracker !" %
-                                                           (self._product.name(), folder.get_valid_versions()))
+        try:
+            self.send_to_prod_traker(project, id, force=self.force.get(), preset=preset)
+            logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sended to prod tracker !" %
+                                                               (self._product.name(), folder.get_valid_versions()))
+        except Exception as e:
+            logging.getLogger("kabaret.smks_studio.image").error(str(e))
 
     def run(self, button):
         if button is self.CANCEL:
