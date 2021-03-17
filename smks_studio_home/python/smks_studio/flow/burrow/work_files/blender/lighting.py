@@ -28,6 +28,7 @@ class ActorRenderChoices(ChoiceValue):
             BlenderActorRenderLO.type_name(): BlenderActorRenderLO
         }
 
+
 class SwitchActorAction(flow.Action):
     _work = flow.Parent(3)
     actor_manager_group = flow.Parent()
@@ -210,7 +211,7 @@ class BlenderLightingWork(BlenderWork):
         if isinstance(input, AssetActorInput):
             namespace = input.namespace.get()
 
-            if not blender_utils.get_root_from_reference(namespace, get_type="collection"):
+            if input.enabled.get() and not blender_utils.get_root_from_reference(namespace, get_type="collection"):
                 self.ingest_actor_render(input, worker)
 
         if isinstance(input, ProductRefInput):
