@@ -119,7 +119,10 @@ def transfer_data_from_json(jsonData):
                     else:
                         b_attr = get_matching_attribute(obj, attr_name)
                         if b_attr in obj.keys():
-                            set_value_on_attr(obj, b_attr, value, frame=frame, is_custom=True)
+                            try:
+                                set_value_on_attr(obj, b_attr, value, frame=frame, is_custom=True)
+                            except Exception as e:
+                                print(e)
 
 
 
