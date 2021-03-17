@@ -77,7 +77,7 @@ class MayaAnimBaked(MayaAlembicBaked):
 
 
 class CameraBaked(MayaAnimBaked):
-
+    INGEST_PRIORITY = 100
     FAMILY = 'CameraBaked'
 
     def build(self, job, worker):
