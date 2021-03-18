@@ -30,6 +30,9 @@ class MayaSceneDescription(SceneDescriptionJson):
     def get_asset_info(self, reference_id, asset_name):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
+        if not utils.ls("%sRN" % reference_id):
+            return dict()
+
         found_objects = utils.ls("*%s*:WORLD*" % reference_id)
         if not found_objects:
             found_objects = utils.ls("|*%s*:*" % reference_id)

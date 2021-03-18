@@ -892,7 +892,7 @@ class AssetAnimBakedJob(MayaLocalJob):
                 continue
 
             if not product.link_to_asset():
-                worker.warning("%s : cannot find asset from")
+                worker.warning("%s : cannot find asset from" % output_name)
                 continue
 
             namespace = product.namespace.get()
@@ -963,13 +963,14 @@ class MayaAnimProduct(MayaProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         # Clean maya actor
-        for input in self._task.inputs.mapped_items():
-            if isinstance(input, AssetActorInput):
+        max_inputs = len(self._task.inputs)
+        for i, input in enumerate(self._task.inputs.mapped_items()):
+            if isinstance(input, AssetActorInput) and input.enabled.get():
                 namespace = input.namespace.get()
-                worker.message("Check actor %s" % namespace)
+                worker.set_progress(i, max_inputs, "Check actor %s" % namespace)
 
                 if not cmds.objExists(namespace + "RN"):
-                    worker.message("%s is not referenced" % namespace)
+                    worker.warning("%s : does not exist in maya - check casting" % namespace)
                     continue
 
                 # set the correct actor type from reference filepath
