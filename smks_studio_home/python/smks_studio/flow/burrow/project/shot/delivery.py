@@ -46,6 +46,15 @@ def validate_animshot(folderpath):
     - if there are 4 .wav files in the shot
     """
     logs = validate_shot(folderpath)
+    path = pathjoin(folderpath, 'Animation', 'WORKS') # Animation scenes
+    with path_not_found(logs, path):
+        mas = [pathjoin(path, fn) for fn in os.listdir(path) if fn.endswith('-Animation.ma')]
+        for ma in mas:
+            if os.path.getsize(ma) < 300000:
+                logs.append('This Maya animation scene is below 300ko: ' + ma)
+        if not mas:
+            logs.append('No Maya animation scene detected in shot: ' + path)
+
     camerapath = pathjoin(folderpath, 'Camera', 'OUTPUTS', 'VERSIONS')
     with path_not_found(logs, camerapath):
         camera = [fn for fn in os.listdir(camerapath) if fn.endswith('-Maya.VALID.ma')]
@@ -67,15 +76,6 @@ def validate_shot(folderpath):
     - there is any Reference_s movie
     """
     logs = []
-    path = pathjoin(folderpath, 'Animation', 'WORKS') # Animation scenes
-    with path_not_found(logs, path):
-        mas = [pathjoin(path, fn) for fn in os.listdir(path) if fn.endswith('-Animation.ma')]
-        for ma in mas:
-            if os.path.getsize(ma) < 300000:
-                logs.append('This Maya animation scene is below 300ko: ' + ma)
-        if not mas:
-            logs.append('No Maya animation scene detected in shot: ' + path)
-
     path = pathjoin(folderpath, 'Layout', 'OUTPUTS', 'VERSIONS')
     with path_not_found(logs, path):
         mp4 = [fn for fn in os.listdir(path) if fn.endswith('-Blast.mp4')]
@@ -92,7 +92,7 @@ def validate_shot(folderpath):
 def validate_asset_actors(folderpath):
     """Check if there is all 4 actors for the asset"""
     logs = []
-    actors = ['ActorAnim.VALID.ma', 'ActorGPU.VALID.ma', 'ActorGPUCache.VALID.abc', '-ActorLayout.VALID.ma']
+    actors = ['ActorAnim.VALID.ma', 'ActorGPU.VALID.ma', 'ActorGPUCache.VALID.abc', 'ActorLayout.VALID.ma']
     actorspath = pathjoin(folderpath, 'Actorize', 'OUTPUTS', 'VERSIONS')
     with path_not_found(logs, actorspath):
         for actor in actors:
