@@ -236,7 +236,7 @@ class BlenderLightingWork(BlenderWork):
                 product.read_and_apply()
 
             elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
-                self.ingest_keyshot(input=input)
+                self.ingest_keyshot(worker, input=input)
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
@@ -250,7 +250,7 @@ class BlenderLightingWork(BlenderWork):
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
 
-        self.ingest_keyshot()
+        self.ingest_keyshot(worker)
 
         blender_utils.create_collection("Hologram", suffix=False)
 
@@ -415,15 +415,23 @@ class BlenderLightingWork(BlenderWork):
             camera = get_camera(self._shot.get_cameras())
             product.read_and_apply(camera)
 
-    def ingest_keyshot(self, input=None):
+    def ingest_keyshot(self, worker, input=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        product = None
 
         if not input:
             for input in self._task.inputs.mapped_items():
-                if isinstance(input, ProductRefInput) and os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend":
-                    break
+                if isinstance(input, ProductRefInput) and os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
+                        and not self._shot.name() in input.product.get().get_direct_read_path():
+                    product = input.product.get()
+        else:
+            product = input.product.get()
 
-        product = input.product.get()
+        if not product:
+            worker.warning("KeyShot not found in inputs")
+            return
+
         lights_collection = blender_utils.create_collection("LT")
         blender_utils.append_blender_objects(product.get_direct_read_path(),
                                              collection_pattern='LT',
