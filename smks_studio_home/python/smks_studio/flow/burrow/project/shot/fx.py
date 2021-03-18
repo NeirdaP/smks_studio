@@ -7,8 +7,25 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 
 
+class InitRenderAction(flow.Action):
+    _product = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if not self._product.file.is_versioned():
+            self._product.file.add_to_versioning()
+            self._product.touch()
+
+
 class FXRenderProduct(RenderProduct):
-    pass
+
+    init = flow.Child(InitRenderAction)
+
+    @classmethod
+    def type_name(cls):
+        return "FX Render"
 
 
 class FXTask(ShotProductTask):
