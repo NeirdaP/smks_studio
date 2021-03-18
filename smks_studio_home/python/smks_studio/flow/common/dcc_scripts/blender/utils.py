@@ -642,6 +642,22 @@ def get_root_from_reference(reference_id, get_type="object"):
             return element
 
 
+def get_asset_roots(asset_name, get_type="object"):
+    asset_root = r"_%s:ROOT." % asset_name
+    asset_collection = r"_%s:MODEL." % asset_name
+
+    roots = []
+
+    if get_type == "collection":
+        for element in bpy.data.collections:
+            if asset_collection in element.name:
+                roots.append(element)
+    else:
+        for element in bpy.data.objects:
+            if asset_root in element.name:
+                roots.append(element)
+    return roots
+
 
 def save_scene(filepath=None, messager=None):
     """
@@ -805,7 +821,7 @@ def list_controllers(collection_pattern='*', get_hierarchy=False):
 
 
 def set_maya_name_attribute(meshes):
-    from ..maya.utils import conform_object_name
+    from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
     for mesh in meshes:
         maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
         mesh["initial_name"] = maya_name

@@ -110,7 +110,7 @@ class ShowActorsManager(SmksAction):
 
 
 class UpdateInputsAction(SmksAction):
-
+    _task = flow.Parent(4)
     _work = flow.Parent(2)
 
     only_missing = flow.BoolParam()
@@ -122,6 +122,7 @@ class UpdateInputsAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
+        self._task.inputs.update_from_casting()
         self._work.update(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
 
 
@@ -376,8 +377,10 @@ class MayaAnimWork(MayaWork):
                 except ValueError:
                     pass
                 if kwargs.get("only_missing"):
-                    if len(maya_utils.list_objects_in_namespace(input.namespace.get())):
-                        continue
+                    if isinstance(input, AssetActorInput):
+                        if not isinstance(input.actor.get_actor(), SceneDescriptionActor):
+                            if len(maya_utils.list_objects_in_namespace(input.namespace.get())):
+                                continue
                 if not kwargs.get("apply_set_dress", True):
                     if isinstance(input, AssetActorInput):
                         if isinstance(input.actor.get_actor(), SceneDescriptionActor):
@@ -420,6 +423,9 @@ class MayaAnimWork(MayaWork):
 
     def get_casting(self):
         return self._shot.get_casting()
+
+    def sd_id_matching(self):
+        return self._shot.sd_id_matching()
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import make_smart_path
@@ -488,7 +494,11 @@ class MayaAnimWork(MayaWork):
                                 cmds.parent(root, parent)
                             except Exception:
                                 pass
-                    anim_input.read_and_apply(MayaSceneDescription, sd_version=input.version.get(), asset_visitor=reparent_asset)
+
+                    anim_input.read_and_apply(MayaSceneDescription,
+                                              sd_version=input.version.get(),
+                                              asset_visitor=reparent_asset,
+                                              id_matching=self.sd_id_matching())
                     for group in cmds.listRelatives("ASSETS", children=True):
                         children = cmds.listRelatives(group, children=True)
                         if children:

@@ -10,8 +10,9 @@ from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.common.file.file import Versionable, File, Folder
-from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder
+from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder, PlayerProgramChoice
 from smks_studio.flow.common.file.video import Video
+from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.browsing.browser import PDPlayer
@@ -214,9 +215,20 @@ class RenderVideo(Video):
         return basename + ext
 
 
+class OpenWithAction(ActionMirror):
+    _product = flow.Parent()
+
+    player = flow.Param(PlayerProgramChoice.default(), PlayerProgramChoice)
+
+    def __init__(self, parent, name):
+        super(OpenWithAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._product.file.open_with)
+
+
 class RenderProduct(FolderProduct):
     FAMILY = 'Rendered'
 
+    open_with = flow.Child(OpenWithAction)
     update_action = flow.Child(flow.Action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendRenderToProdTracker)

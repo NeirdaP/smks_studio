@@ -151,6 +151,15 @@ class ActionMirror(flow.Action):
         return result
 
     def run(self, button):
+        for relation in self._mng.relations():
+            attribute = getattr(self, relation.name)
+            if isinstance(attribute, flow.values.Value):
+                try:
+                    mirror_attribute = getattr(self._mirrored, relation.name)
+                except AttributeError:
+                    pass
+                else:
+                    mirror_attribute.set(attribute.get())
         result = self._mirrored.run(button)
         self.message.set_default_value(self._mirrored.message.get())
         return result
