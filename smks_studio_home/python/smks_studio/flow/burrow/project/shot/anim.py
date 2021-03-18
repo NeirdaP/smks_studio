@@ -1048,7 +1048,7 @@ class AnimTask(BaseAnimTask):
             for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct):
                 product_json = self.get_product_of_type(product_type, create=True)
                 product_json.main_source.set(product)
-                product_json.generate(force=True, do_publish=True, do_validate=True)
+                product_json.generate(force=True, do_publish=True, do_validate=True).wait()
 
             self.generate_actor_anim_baked(product)
 

@@ -237,7 +237,7 @@ class BlenderWork(Work):
         bpy.context.preferences.filepaths.use_relative_paths = False
         bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
 
-    def configure_scene(self, worker, source_path):
+    def configure_scene(self, job, worker, source_path):
         self.apply_blender_settings()
 
     def default_collection_name(self):
