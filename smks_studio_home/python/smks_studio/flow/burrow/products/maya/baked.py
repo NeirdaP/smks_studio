@@ -112,12 +112,14 @@ class MayaActorAnimBaked(MayaAnimBaked):
     asset_from = SmksConnection(flow.Object)
 
     def link_to_asset(self):
-        for asset in self._shot.casting.mapped_items():
-            if asset.name() == self.namespace.get():
-                self.asset_from.set(asset.casted)
-                return True
+        namespace = self.namespace.get()
+        input = self._task.inputs.get_mapped(namespace)
 
-        return False
+        if not input:
+            return False
+
+        self.asset_from.set(input.asset.get())
+        return True
 
     def update_from_source(self, source):
         pass
