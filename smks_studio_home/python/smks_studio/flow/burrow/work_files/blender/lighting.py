@@ -422,6 +422,7 @@ class BlenderLightingWork(BlenderWork):
 
         if not input:
             for input in self._task.inputs.mapped_items():
+                print("....", input.name())
                 if isinstance(input, ProductRefInput) and os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
                         and not self._shot.name() in input.product.get().get_direct_read_path():
                     product = input.product.get()
@@ -432,15 +433,8 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("KeyShot not found in inputs")
             return
 
-        lights_collection = blender_utils.create_collection("LT")
-        blender_utils.append_blender_objects(product.get_direct_read_path(),
-                                             collection_pattern='LT',
-                                             destination=lights_collection)
-
-        lights_collection = blender_utils.create_collection("MT")
-        blender_utils.append_blender_objects(product.get_direct_read_path(),
-                                             collection_pattern='MT',
-                                             destination=lights_collection)
+        for col in ("MT", "LT"):
+            blender_utils.append_blender_objects(product.get_direct_read_path(), collection_pattern=col)
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
