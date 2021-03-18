@@ -892,7 +892,7 @@ class AssetAnimBakedJob(MayaLocalJob):
                 continue
 
             if not product.link_to_asset():
-                worker.warning("%s : cannot find asset from")
+                worker.warning("%s : cannot find asset from" % output_name)
                 continue
 
             namespace = product.namespace.get()

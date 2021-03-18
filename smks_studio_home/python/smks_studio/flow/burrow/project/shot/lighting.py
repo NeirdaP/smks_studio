@@ -53,7 +53,10 @@ class BaseLightingTask(ShotProductTask):
         key_shot = data["data"].get("zzz-keyshot-parent")
 
         if key_shot:
-            return project.shots.get_mapped(key_shot).get_task(self.name()).default_product()
+            try:
+                return project.shots.get_mapped(key_shot).get_task(self.name()).default_product()
+            except:
+                return project.shots.get_mapped(key_shot).get_task("Lighting").default_product()
 
 
 
