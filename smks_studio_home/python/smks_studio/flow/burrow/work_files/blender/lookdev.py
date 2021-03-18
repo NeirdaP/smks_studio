@@ -347,6 +347,39 @@ class RescaleJobsGroup(flow.Object):
     submit = flow.Child(SubmitRescaleJob)
 
 
+def repath_broken_textures(messager=None):
+    import bpy
+
+    errors = []
+    processed = []
+
+    for image in bpy.data.images:
+        image_path = image.filepath
+        image_path = image_path.replace('\\', '/')
+        if 'OUTPUTS' in image_path and ('.VALID/' not in image_path or '/hi/' not in image_path):
+            new_path = image_path.replace('.WORK/', '.VALID/')
+            if '.VALID/' not in new_path:
+                texture_root, texture_path = new_path.rsplit('/OUTPUTS/', 1)
+                messager(texture_path)
+                texture_path = texture_path.split('/', 1)
+                texture_path = 'VERSIONS/%s.VALID/%s' % (texture_path[0], texture_path[1])
+                new_path = '%s/OUTPUTS/%s' % (texture_root, texture_path)
+            else:
+                messager(new_path)
+
+            processed.append(os.path.basename(image_path))
+            if '.VALID/hi/' not in new_path:
+                new_path = new_path.replace('.VALID/', '.VALID/hi/')
+            if os.path.exists(os.path.dirname(new_path)):
+                messager("\tChange to %s" % new_path)
+                image.filepath = new_path
+            else:
+                messager('\tFailed to change path: cannot find valid path for %s'
+                               % os.path.basename(image_path))
+                errors.append(os.path.basename(image_path))
+    return processed, errors
+
+
 class RepathTexturesJob(BlenderJob):
 
     _asset = flow.Parent(7)
@@ -362,36 +395,18 @@ class RepathTexturesJob(BlenderJob):
         import os
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
+        worker.set_log_filename(self.get_log_filename())
+
         main_source = self._work.file
         bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
-        errors = []
-        processed = []
-
-        for image in bpy.data.images:
-            image_path = image.filepath
-            if 'OUTPUTS' in image_path and '.VALID' not in image_path:
-                texture_root, texture_path = image_path.replace('\\', '/').rsplit('/OUTPUTS/', 1)
-                worker.message(texture_path)
-                texture_path = texture_path.split('/', 1)
-                texture_path = 'VERSIONS/%s.VALID/%s' % (texture_path[0], texture_path[1])
-                new_path = '%s/OUTPUTS/%s' % (texture_root, texture_path)
-
-                processed.append(os.path.basename(texture_path))
-                if os.path.exists(os.path.dirname(new_path)):
-                    worker.message("\tChange to %s" % new_path)
-                    image.filepath = new_path
-                else:
-                    new_path = new_path.replace('.VALID/', '.VALID/hi/')
-                    if os.path.exists(os.path.dirname(new_path)):
-                        worker.message("\tChange to %s" % new_path)
-                        image.filepath = new_path
-                    else:
-                        worker.message('\tFailed to change path: cannot find valid path for %s'
-                                       % os.path.basename(texture_path))
-                        errors.append(os.path.basename(texture_path))
+        processed, errors = repath_broken_textures(messager=worker.message)
 
         if errors:
-            raise RuntimeError("Some images met errors:\n-%s" % '\n-'.join(errors))
+            if len(errors) * 2 > len(processed):
+                raise RuntimeError("Some images met errors:\n-%s" % '\n-'.join(errors))
+            else:
+                for error in errors:
+                    worker.warning('\tFailed to change path: cannot find valid path for %s' % error)
 
         message = "SMKS Repath (%s images processed)" % len(processed)
         utils.save_scene(filepath=main_source.working_path())
@@ -415,7 +430,7 @@ class RepathTexturesJobs(SingleRunningJobs):
 class RepathTexturesGroup(flow.Object):
 
     done = flow.BoolParam()
-    jobs = flow.Child(RescaleJobs).ui(expanded=True)
+    jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
     submit = flow.Child(SubmitRescaleJob)
 
 

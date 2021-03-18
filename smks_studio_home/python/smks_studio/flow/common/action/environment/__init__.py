@@ -317,19 +317,16 @@ class Environment(flow.Object):
     def find_install_path(self):
         import glob
         logger = logging.getLogger('kabaret.smks_studio')
-        logger.debug('Looking for installation path')
         install_path = None
         for path in self.get_install_paths():
             path = os.path.join(path, self.executable_name())
             found = glob.glob(path)
             if found:
-                logger.debug('    Found!')
                 install_path = found[0]
                 break
         for path in self.get_install_paths():
             found = glob.glob(path)
             if found:
-                logger.debug('    Found!')
                 install_path = found[0]
                 break
 
@@ -600,15 +597,12 @@ class AbstractEnvironment(object):
 
     def find_install_path(self):
         logger = logging.getLogger('kabaret.smks_studio')
-        logger.debug('Looking for installation path')
         install_path = None
         for path in self.get_install_paths():
             logger.debug('   ' + path)
             if os.path.isdir(path):
-                logger.debug('    Found!')
                 install_path = path
                 break
-            logger.debug('    Missing.')
         if install_path is None:
             raise RuntimeError('Could not find installation path')
         return install_path

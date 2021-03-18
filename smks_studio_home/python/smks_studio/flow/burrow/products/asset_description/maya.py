@@ -10,6 +10,7 @@ from ..maya import MakeMayaProductJob
 
 
 class MayaAssetDescription(AssetDescriptionJson):
+    FAMILY = 'MayaAssetDescription'
 
     def get_make_product_job_type(self):
         return MakeMayaProductJob
@@ -24,18 +25,29 @@ class MayaAssetDescription(AssetDescriptionJson):
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
         bksn_name = get_bksn_name(self._asset.name())
-        meshList = utils.cmds.listRelatives(utils.get_shapes(utils.ls(utils.list_set_content(bksn_name))),
-                                            parent=True, fullPath=True)
-        return dict(
-            (mesh, dict()) for mesh in meshList
-        )
+        bksn_content = utils.get_shapes(utils.ls(utils.list_set_content(bksn_name)))
+        if not bksn_content:
+            return dict()
+        meshes = utils.cmds.listRelatives(bksn_content, parent=True, fullPath=True)
+        meshes_dict = dict()
+        for mesh in meshes:
+            mesh_parent, mesh_name = mesh.rsplit('|', 1)
+            user_attributes = dict()
+
+            for attr in (utils.cmds.listAttr(mesh, userDefined=True) or []):
+                try:
+                    user_attributes[attr] = utils.cmds.getAttr("%s.%s" % (mesh, attr))
+                except RuntimeError:
+                    pass
+            meshes_dict[mesh_name] = dict(parent=mesh_parent, user_attributes=user_attributes)
+        return meshes_dict
 
     def get_asset_materials(self, meshes):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_core.utils.maya import shaders
 
         materials = dict()
-        shapes = utils.get_shapes(list(meshes))
+        shapes = utils.get_shapes(utils.ls(list(meshes), l=True))
         for shape in shapes:
             shape_materials = shaders.get_assigned_shaders(shape)
             for material in shape_materials:

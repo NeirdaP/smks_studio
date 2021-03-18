@@ -48,7 +48,8 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
     :param new_resolution: destination resolution
     :type new_resolution: int
     """
-    from PIL import Image, ImageDraw, ImageFont
+    import shutil
+    from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 
     if not progress_vistor:
         progress_vistor = default_progress_visitor
@@ -66,7 +67,10 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
     for i, src_file in enumerate(elements):
         full_path = os.path.join(source_path, src_file)
         if is_image(full_path):
-            img = Image.open(full_path)
+            try:
+                img = Image.open(full_path)
+            except UnidentifiedImageError:
+                continue
             dst_file = os.path.join(destination_path, src_file)
             if new_resolution < img.width:
                 img = img.resize((new_resolution, new_resolution))
@@ -75,7 +79,14 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
             else:
                 progress_vistor("%s is smaller than %sx%s, save as it" % (src_file, new_resolution, new_resolution),
                                 float(i) / files_count)
-            img.save(dst_file)
+            try:
+                img.save(dst_file)
+            except:
+                dst_file = dst_file.rsplit('.', 1)[0] + '.png'
+                try:
+                    img.save(dst_file)
+                except:
+                    shutil.copyfile(full_path, dst_file)
 
 
 def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFont=12, logo_size=(0.1, 0.1),
