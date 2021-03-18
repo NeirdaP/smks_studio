@@ -960,7 +960,7 @@ def load_reference(ref, messager=None):
         if 'RN' not in node:
             node += 'RN'
         try:
-            ref_scene_path = cmds.referenceQuery(node, filename=True)
+            ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
         except Exception as e:
             messager("ERROR when loading %r: %r" % (node, e))
             return
