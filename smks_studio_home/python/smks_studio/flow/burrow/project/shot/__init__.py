@@ -31,6 +31,7 @@ from .shot_task import ShotProductTask
 from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct, AnimTask
 from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
+from .fx import FXTask
 
 
 class Montage(SmksObject):
@@ -153,6 +154,7 @@ class Shot(TasksGroupTask):
         "Confo_anim": ConfoAnimTask,
         "Lighting": LightingTask,
         "Compositing": CompTask,
+        "FX": FXTask
     }
 
     SHOT_TYPE = 'Shot'
