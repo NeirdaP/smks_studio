@@ -6,9 +6,6 @@ import re
 import datetime
 import logging
 import contextlib
-import subprocess
-from six import text_type as unicode
-
 
 try:
     import maya.cmds as cmds
@@ -504,7 +501,7 @@ def copy_attrs(src, dst, messager=None, to_skip=None):
 
 
 def get_shapes(objects, messager=None):
-    objects = objects + (cmds.listRelatives(objects, allDescendents=True, path=True) or [])
+    objects = objects + (cmds.listRelatives(objects, allDescendents=True, fullPath=True) or [])
     to_export = set(cmds.ls(objects, shapes=True, geometry=True) or [])
     if messager:
         messager('  get %r shape(s).' % (len(to_export)))
@@ -858,8 +855,6 @@ def import_files(files_by_namespace, messager=None):
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None):
-    from smks_studio.utils.file import make_smart_path
-    scene_path = make_smart_path(scene_path)
     messager = messager or print_message
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
 
@@ -1016,8 +1011,8 @@ def reload_reference(ref_scene_path, namespace, messager=None):
 
     try:
         cmds.file(ref_scene_path, selectAll=True)
-    except RuntimeError:
-        messager("Cannot find %s, going to add it !" % ref_scene_path)
+    except RuntimeError as e:
+        messager("Cannot find %s, going to add it ! (%s)" % (ref_scene_path, str(e)))
         return add_reference(ref_scene_path, namespace=namespace, messager=messager)
     else:
         node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
@@ -1205,21 +1200,6 @@ def _ensure_gpuCache_loaded(messager=None):
         messager('  -> Already loaded.')
 
 
-def conform_object_name(name):
-    dst_name = name
-
-    if 'CTRL_WORLD' in name:
-        dst_name = "WORLD"
-    else:
-        if name.startswith('MSH_') or ":MSH_" in name:
-            dst_name = name.replace('MSH_', 'msh_')
-        if name.startswith('CTRL_') or ":CTRL_" in name:
-            dst_name = name.replace('CTRL_', 'C_')
-        if name.startswith('GRP_') or ":GRP_" in name:
-            dst_name = name.replace('GRP_', 'grp_')
-    return dst_name
-
-
 def conform_objects_names(messager=None):
     if not messager:
         messager = print_message
@@ -1341,7 +1321,7 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
 
         parents = set(cmds.listRelatives(unmatches, parent=True, f=True) or [])
         cmds.delete(unmatches)
-        clean_unsed_transforms(parents)
+        clean_unsed_transforms([str(parent) for parent in parents])
 
     return matches
 
@@ -1473,7 +1453,6 @@ def convert_mp4_to_mov(path):
 
 
 def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_in='', frame_out=''):
-    from maya import mel
     if cmds.objExists('BOARD_CAM*'):
         cmds.delete('BOARD_CAM*')
 
@@ -1786,6 +1765,7 @@ def fix_broken_shader(messager=None):
     import maya.cmds as cmds
     from smks_core.utils.maya.surfacing import shading
     import smks_core.utils.maya.shaders as shaders
+
     if not messager:
         messager = print_message
     if cmds.ls('lambert1', materials=True):
@@ -1793,7 +1773,6 @@ def fix_broken_shader(messager=None):
     else:
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
     for my_referenced_object in cmds.ls(type='mesh'):
-        messager("Check %s shader" % my_referenced_object)
         shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
