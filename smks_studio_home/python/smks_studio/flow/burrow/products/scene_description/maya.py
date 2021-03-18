@@ -59,10 +59,9 @@ class MayaSceneDescription(SceneDescriptionJson):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.utils import cmds
 
-        print(sd_reference_id, scene_reference_id, asset_dict)
         try:
             assetRoot = maya_utils.reference_roots(scene_reference_id)
-        except RuntimeError:
+        except RuntimeError as e:
             return
         if not assetRoot:
             return
@@ -84,9 +83,10 @@ class MayaSceneDescription(SceneDescriptionJson):
                 if world:
                     world = world[0]
                     similar_transforms = maya_utils.get_world_transformations(world)
-                    print("Compare %s with %s" % (assetRoot, world))
+                    if maya_utils.transform_is_identity(similar_transforms):
+                        continue
                     if maya_utils.compare_transformations(similar_transforms, transform):
-                        maya_utils.unload_reference(similar_ref)
+                        maya_utils.unload_reference(scene_reference_id)
                         return
 
             maya_utils.move_to_matrix_position(

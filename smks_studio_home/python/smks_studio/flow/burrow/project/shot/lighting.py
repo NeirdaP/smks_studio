@@ -29,7 +29,7 @@ class BaseLightingTask(ShotProductTask):
         return BlenderConfoAnimWork
 
     def available_product_types(self):
-        return [BlenderProduct, RenderProduct]
+        return [BlenderProduct, BlenderRenderProduct]
 
     def get_default_product_type(self):
         return BlenderProduct
@@ -96,9 +96,6 @@ class LightingTask(BaseLightingTask):
 
     def get_default_work_type(self, for_basename=''):
         return BlenderLightingWork
-
-    def available_product_types(self):
-        return [BlenderProduct, BlenderRenderProduct]
 
     def on_validate(self, product):
         super(BaseLightingTask, self).on_validate(product)

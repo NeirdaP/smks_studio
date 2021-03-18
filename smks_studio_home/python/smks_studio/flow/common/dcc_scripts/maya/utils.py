@@ -1883,3 +1883,14 @@ def compare_transformations(transform_1, transform_2, epsilon=0.01):
         if diff > epsilon:
             return False
     return True
+
+
+def transform_is_identity(similar_transforms):
+    for i in range(2):
+        for j in range(3):
+            if abs(similar_transforms[i][j]) > 0.001:
+                return False
+    for j in range(3):
+        if abs(similar_transforms[2][j]-1) > 0.001:
+            return False
+    return True
