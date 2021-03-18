@@ -235,7 +235,8 @@ class BlenderLightingWork(BlenderWork):
             elif isinstance(product, ActorsAttributesJsonProduct):
                 product.read_and_apply()
 
-            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
+            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
+                    and not self._shot.name() in input.product.get().get_direct_read_path():
                 self.ingest_keyshot(worker, input=input)
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
@@ -422,7 +423,6 @@ class BlenderLightingWork(BlenderWork):
 
         if not input:
             for input in self._task.inputs.mapped_items():
-                print("....", input.name())
                 if isinstance(input, ProductRefInput) and os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
                         and not self._shot.name() in input.product.get().get_direct_read_path():
                     product = input.product.get()
