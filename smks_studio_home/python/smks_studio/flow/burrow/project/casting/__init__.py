@@ -225,7 +225,12 @@ class CastingItem(SmksObject):
                 existing_item.child_id.set(sub_id)
                 added = True
                 break
-            if existing_item.parent.get() is self and existing_item.child_id.get() == sub_id:
+            if existing_item.parent.get() is self:
+                child_id = existing_item.child_id.get()
+                if child_id is None:
+                    existing_item.child_id.set(sub_id)
+                elif child_id != sub_id:
+                    continue
                 added = True
                 break
         return added
