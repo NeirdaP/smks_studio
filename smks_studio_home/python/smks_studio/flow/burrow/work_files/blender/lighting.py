@@ -230,7 +230,8 @@ class BlenderLightingWork(BlenderWork):
             elif isinstance(product, SceneDescriptionJson):
                 product.read_and_apply(BlenderSceneDescription,
                                        sd_version=input.version.get(),
-                                       asset_visitor=None)
+                                       asset_visitor=None,
+                                       id_matching=self._shot.sd_id_matching())
 
             elif isinstance(product, ActorsAttributesJsonProduct):
                 product.read_and_apply()

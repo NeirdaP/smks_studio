@@ -178,7 +178,20 @@ class Shot(TasksGroupTask):
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
         self.reset_tasks_types()
-    
+
+    def sd_id_matching(self):
+        """
+        :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
+        """
+        id_matching = dict()
+        for item in self.casting.mapped_items():
+            child_id = item.child_id.get()
+            asset_name, id = self.casting.split_namespace(item.name())
+            if child_id:
+                id_matching[self.casting.make_namespace(asset_name, child_id)] = item.name()
+        print("ID mathcing", id_matching)
+        return id_matching
+
     def update_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
 

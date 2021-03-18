@@ -59,14 +59,11 @@ class MayaSceneDescription(SceneDescriptionJson):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.utils import cmds
 
-        print(sd_reference_id, scene_reference_id, asset_dict)
         try:
             assetRoot = maya_utils.reference_roots(scene_reference_id)
         except RuntimeError as e:
-            print("Cannot find %s (%s)" % (scene_reference_id, e))
             return
         if not assetRoot:
-            print("Cannot find %s (%s)" % (scene_reference_id, assetRoot))
             return
 
         assetRoot = assetRoot[0]

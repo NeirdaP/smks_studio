@@ -425,14 +425,7 @@ class MayaAnimWork(MayaWork):
         return self._shot.get_casting()
 
     def sd_id_matching(self):
-        id_matching = dict()
-        for item in self._shot.casting.mapped_items():
-            child_id = item.child_id.get()
-            asset_name, id = self._shot.casting.split_namespace(item.name())
-            if child_id:
-                id_matching[self._shot.casting.make_namespace(asset_name, child_id)] = item.name()
-        print("ID mathcing", id_matching)
-        return id_matching
+        return self._shot.sd_id_matching()
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import make_smart_path
