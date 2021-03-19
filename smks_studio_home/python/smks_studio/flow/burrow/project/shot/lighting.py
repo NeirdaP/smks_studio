@@ -41,6 +41,8 @@ class BaseLightingTask(ShotProductTask):
         super(BaseLightingTask, self).on_validate(product)
 
         if isinstance(product, BlenderLightingWork):
+            self.get_product_of_type(BlenderRenderProduct, create=True)
+
             new_product = self.get_product_of_type(BlenderProduct, create=True)
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
@@ -53,11 +55,7 @@ class BaseLightingTask(ShotProductTask):
         key_shot = data["data"].get("zzz-keyshot-parent")
 
         if key_shot:
-            try:
-                return project.shots.get_mapped(key_shot).get_task(self.name()).default_product()
-            except:
-                return project.shots.get_mapped(key_shot).get_task("Lighting").default_product()
-
+            return project.shots.get_mapped(key_shot).get_task("Lighting").default_product()
 
 
 class ConfoAnimTask(BaseLightingTask):
@@ -77,14 +75,14 @@ class ConfoAnimTask(BaseLightingTask):
             lighting_task.inputs.update_from_casting()
             main_input = lighting_task.inputs.add_input_from_product(product)
 
-            key_shot_product = self.get_master_key_shots()
+            """key_shot_product = self.get_master_key_shots()
             if key_shot_product:
                 lighting_task.inputs.add_input_from_product(key_shot_product)
 
             work = lighting_task.get_default_work(create=True)
             work.main_source.set(main_input)
             if not os.path.isfile(work.file_path())  or lighting_task.status.get() in ("TODO", "WTS"):
-                work.initialize(force=True, do_publish=True, do_validate=False)
+                work.initialize(force=True, do_publish=True, do_validate=False)"""
 
 
 class LightingTask(BaseLightingTask):

@@ -1048,7 +1048,7 @@ class AnimTask(BaseAnimTask):
         if isinstance(product, MayaAnimWork):
             new_product = self.get_product_of_type(MayaAnimProduct, create=True)
             new_product.main_source.set(product)
-            new_product.generate(force=True, do_publish=True, do_validate=True)
+            new_product.generate(force=True, do_publish=True, do_validate=False)
 
         if isinstance(product, MayaAnimProduct):
 
@@ -1058,7 +1058,10 @@ class AnimTask(BaseAnimTask):
             for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct):
                 product_json = self.get_product_of_type(product_type, create=True)
                 product_json.main_source.set(product)
-                product_json.generate(force=True, do_publish=True, do_validate=True)
+                job = product_json.generate(force=True, do_publish=True, do_validate=True)
+
+                if isinstance(product_type, ActorsAttributesJsonProduct):
+                    job.wait()
 
             self.generate_actor_anim_baked(product)
 
@@ -1156,7 +1159,7 @@ class MayaCamWork(MayaAnimWork):
     def pre_build_work(self):
         pass
 
-    def init_scene(self, worker, source_path, work_file):
+    def configure_scene(self, worker, source_path, work_file):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
@@ -1179,7 +1182,7 @@ class MayaCamWork(MayaAnimWork):
         max = 2 + len(self._task.inputs.mapped_names())
 
         worker.set_progress(0, max, 'Initializing Scene.')
-        self.init_scene(worker, source_path, work_file)
+        self.configure_scene(worker, source_path, work_file)
 
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
@@ -1189,11 +1192,10 @@ class MayaCamWork(MayaAnimWork):
 
 class MayaAnimCamWork(MayaCamWork):
 
-    def init_scene(self, worker, source_path, work_file):
+    def configure_scene(self, worker, source_path, work_file):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
-        maya_utils.reap_references(worker.message)
 
         range = self._shot.get_scene_range()
         camera = maya_utils.get_camera(self._shot.get_cameras())
