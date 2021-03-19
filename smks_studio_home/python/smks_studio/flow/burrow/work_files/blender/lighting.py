@@ -473,18 +473,17 @@ class BlenderConfoAnimWork(BlenderLightingWork):
             self._ingest_input(worker, source_path, input, is_update)
 
     def configure_scene(self, job, worker, source_path):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-
         job.set_progress(70, 100, "Configure scene")
-
-        camera = blender_utils.get_camera(self._shot.get_cameras())
-
-        if camera:
-            blender_utils.set_active_camera(camera)
-            camera.data.dof.use_dof = True
-            camera.data.dof.aperture_fstop = 0.8
-
         self.apply_blender_settings()
+
+        """
+        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
+        import bpy
+        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
+        vs_system = self.root().project().versioning_system()
+        render_product.ensure_version_exists(version, in_repo=True)
+        bpy.data.scene.render.filepath = render_product.folder.path_basename() + ".####"
+        """
 
     def post_configure_scene(self, job, worker):
         import bpy
@@ -499,6 +498,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
     def apply_blender_settings(self, scene=None):
         super(BlenderConfoAnimWork, self).apply_blender_settings()
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         if not scene:
             import bpy
@@ -510,7 +510,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.eevee.taa_samples = 8
 
         scene.eevee.use_gtao = True
-        scene.eevee.gtao_distance = 0.1
+        scene.eevee.gtao_distance = 0.2
         scene.eevee.gtao_factor = 1.5
         scene.eevee.gtao_quality = 0.5
         scene.eevee.use_gtao_bent_normals = False
@@ -523,3 +523,15 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.render.ffmpeg.codec = 'H264'
         scene.render.ffmpeg.gopsize = scene.render.fps
 
+        camera = blender_utils.get_camera(self._shot.get_cameras())
+        if camera:
+            blender_utils.set_active_camera(camera)
+            camera.data.dof.use_dof = False
+            camera.data.passepartout_alpha = 0.95
+
+        for world in bpy.data.worlds:
+            node_tree = world.node_tree
+            sky_node = node_tree.nodes.new("ShaderNodeTexSky")
+            bg = node_tree.nodes.get("Background")
+            if bg:
+                node_tree.links.new(sky_node.outputs[0], bg.inputs[0])
