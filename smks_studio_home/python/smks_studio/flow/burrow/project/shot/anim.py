@@ -1048,7 +1048,7 @@ class AnimTask(BaseAnimTask):
         if isinstance(product, MayaAnimWork):
             new_product = self.get_product_of_type(MayaAnimProduct, create=True)
             new_product.main_source.set(product)
-            new_product.generate(force=True, do_publish=True, do_validate=True)
+            new_product.generate(force=True, do_publish=True, do_validate=False)
 
         if isinstance(product, MayaAnimProduct):
 
@@ -1058,7 +1058,10 @@ class AnimTask(BaseAnimTask):
             for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct):
                 product_json = self.get_product_of_type(product_type, create=True)
                 product_json.main_source.set(product)
-                product_json.generate(force=True, do_publish=True, do_validate=True).wait()
+                job = product_json.generate(force=True, do_publish=True, do_validate=True)
+
+                if isinstance(product_type, ActorsAttributesJsonProduct):
+                    job.wait()
 
             self.generate_actor_anim_baked(product)
 

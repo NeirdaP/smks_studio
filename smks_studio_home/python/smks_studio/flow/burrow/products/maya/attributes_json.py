@@ -25,8 +25,10 @@ class AttributesJsonProduct(MayaProduct):
         source = self.main_source.get()
         product_file = self.file.path()
 
+        worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path())
 
+        worker.set_progress(1, 2, 'exporting data.')
         self.export(product_file)
 
         worker.set_progress(2, 2, 'Publishing Scene.')
