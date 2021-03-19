@@ -86,6 +86,22 @@ def unfold_enum_attrib(asset, attrib):
     return attribBoolNameDict
 
 
+def get_visbility_driver(node):
+    if cmds.attributeQuery('visibility', node=node, exists=True):
+        visible = cmds.getAttr(node + '.visibility')
+    else:
+        return node  # The node is not a DAG node, thus not "visible"
+
+    if visible:
+        parent = cmds.listRelatives(node, parent=True, path=True)
+        if parent:
+            return get_visbility_driver(parent[0])
+        else:
+            return node
+    else:
+        return node
+
+
 def get_all_keyframes_from_attribute(asset, attrib):
     """
     list all keyframe from the given asset attribute.
@@ -97,6 +113,10 @@ def get_all_keyframes_from_attribute(asset, attrib):
     :rtype: list
     """
     keyframeListValues = {}
+
+    if attrib == "visibility":
+        asset = get_visbility_driver(asset)
+
     keyframeList = cmds.keyframe(asset, attribute=attrib, query=True)
 
     if not keyframeList:
