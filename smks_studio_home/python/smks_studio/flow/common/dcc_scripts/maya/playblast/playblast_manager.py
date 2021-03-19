@@ -1374,6 +1374,7 @@ class PlayBlastManager(object):
             'blast_pattern': blast.seq_pattern(),
             'meta_file': blast.meta_file,
             'sounds_files': blast.sounds_files,
+            'scene_file': blast.scene_path,
         }
 
         blast.published_version = '(publish in progress)'

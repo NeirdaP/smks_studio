@@ -123,7 +123,8 @@ class MayaBlastProduct(MayaProduct):
         return self._shot
 
     def get_scene(self):
-        return self.main_source.get().file
+        work = self.main_source.get() or self._shot.default_work()
+        return work.file
 
     def update_products(self):
         self.folder.update_products_list()
