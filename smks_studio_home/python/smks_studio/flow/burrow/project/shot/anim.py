@@ -1159,7 +1159,7 @@ class MayaCamWork(MayaAnimWork):
     def pre_build_work(self):
         pass
 
-    def init_scene(self, worker, source_path, work_file):
+    def configure_scene(self, worker, source_path, work_file):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
@@ -1182,7 +1182,7 @@ class MayaCamWork(MayaAnimWork):
         max = 2 + len(self._task.inputs.mapped_names())
 
         worker.set_progress(0, max, 'Initializing Scene.')
-        self.init_scene(worker, source_path, work_file)
+        self.configure_scene(worker, source_path, work_file)
 
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
@@ -1192,11 +1192,10 @@ class MayaCamWork(MayaAnimWork):
 
 class MayaAnimCamWork(MayaCamWork):
 
-    def init_scene(self, worker, source_path, work_file):
+    def configure_scene(self, worker, source_path, work_file):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
-        maya_utils.reap_references(worker.message)
 
         range = self._shot.get_scene_range()
         camera = maya_utils.get_camera(self._shot.get_cameras())

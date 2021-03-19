@@ -65,6 +65,7 @@ class UpdateInputsFromCastingAction(SmksAction):
 
     def run(self, button):
         self._inputs.update_from_casting()
+        self._inputs.touch()
 
 
 class ShotInputs(Inputs):

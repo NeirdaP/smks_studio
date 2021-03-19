@@ -103,6 +103,7 @@ class MayaBlastProduct(MayaProduct):
     ICON = 'sequence'
 
     _shot = flow.Parent(4)
+    _task = flow.Parent(2)
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
@@ -123,7 +124,8 @@ class MayaBlastProduct(MayaProduct):
         return self._shot
 
     def get_scene(self):
-        return self.main_source.get().file
+        work = self.main_source.get() or self._task.default_work()
+        return work.file
 
     def update_products(self):
         self.folder.update_products_list()
