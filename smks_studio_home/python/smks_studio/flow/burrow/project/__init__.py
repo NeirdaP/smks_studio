@@ -49,10 +49,12 @@ def register_products():
     from ..products.images import TexturesFolderProduct
     from ..products.maya import MayaProduct
     from ..products.blender import BlenderProduct
+    from ..products.images.render import RenderProduct
     from .asset.setup import SetupProduct
 
     ProductTask.register_product_file_class(BlenderSurfacing)
     ProductTask.register_product_file_class(TexturesFolderProduct)
+    ProductTask.register_product_file_class(RenderProduct)
     ProductTask.register_product_file_class(MayaProduct)
     ProductTask.register_product_file_class(SetupProduct)
     ProductTask.register_product_file_class(BlenderProduct)
