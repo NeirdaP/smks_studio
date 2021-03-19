@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 from collections import OrderedDict
 from kabaret import flow
 
@@ -14,6 +15,8 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Products, Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
 
 
 from .asset_task import AssetProductTask
@@ -288,6 +291,58 @@ class MayaActor(MayaProduct):
                 return textures_path_cache[basename]
         return new_path
 
+    def set_shaders_color_for_meshes(self, meshes, attribute, color, force_disconnect=True):
+        import maya.cmds as cmds
+        from smks_core.utils.maya.shaders import get_assigned_shaders
+
+        shaders = set()
+        for object in cmds.ls(meshes, shapes=True):
+            object_shaders = get_assigned_shaders(object)
+            if object_shaders:
+                shaders.add(str(object_shaders[0]))
+
+        for shader in shaders:
+            shader_attr = "%s.%s" % (shader, attribute)
+            if cmds.objExists(shader_attr):
+                if force_disconnect:
+                    connection = cmds.connectionInfo(shader_attr, sourceFromDestination=True)
+                    if connection:
+                        cmds.disconnectAttr(connection, shader_attr)
+                cmds.setAttr(shader_attr, *color, type="double3")
+
+    def clean_eyes(self):
+        # clean specular of eyes meshes
+        self.set_shaders_color_for_meshes(["msh_eyeball*", "msh_iris*", "msh_pupil*", "msh_cornea*"],
+                                          "specularColor", [0, 0, 0])
+
+        # clean transparency of msh_specu*
+        self.set_shaders_color_for_meshes(["msh_specu*"],
+                                          "transparency", [0, 0, 0])
+
+    def fix_broken_textures(self):
+        import maya.cmds as cmds
+        from smks_studio.utils.file import compute_smart_path, make_smart_path
+        from .surfacing import SurfacingTask
+
+        available_textures = dict()
+        surfacing = self._asset.get_task_of_type(SurfacingTask)
+        if not surfacing:
+            return
+        for output in surfacing.outputs.mapped_items():
+            output_valid_path = output.get_direct_read_path()
+            if output_valid_path and os.path.isdir(output_valid_path):
+                for image in os.listdir(output_valid_path):
+                    available_textures[image.rsplit('.', 1)[0]] = os.path.join(output_valid_path, image)
+
+        for node in cmds.ls(type='file'):
+            path = cmds.getAttr("%s.fileTextureName" % node)
+            if not os.path.exists(compute_smart_path(path)):
+                basename = os.path.basename(path).rsplit('.', 1)[0]
+                print("%s is not valid" % basename)
+                if basename in available_textures:
+                    cmds.setAttr("%s.fileTextureName" % node,
+                                 make_smart_path(available_textures[basename]), type="string")
+
     def post_configure_scene(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import shading
@@ -304,8 +359,10 @@ class MayaActor(MayaProduct):
                     worker.message(str(e))
             path = self.repath_to_low(path)
             cmds.setAttr(texture_attr, make_smart_path(path), type="string")
+        self.fix_broken_textures()
         utils.fix_broken_shader()
         utils.clean_renders_nodes()
+        self.clean_eyes()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -862,13 +919,14 @@ class ActorizationTask(AssetProductTask):
     TYPENAME = 'Actorize'
     ICON = "actor"
 
+    _last_check = flow.Param(0)
+
     works = copy_child(AssetProductTask.works).ui(expanded=False, hidden=True)
     outputs = copy_child(AssetProductTask.outputs, ActorOutputs).ui(expanded=True)
 
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
     alembic_from_double_export = flow.BoolParam().ui(icon="actor")
-
 
     def __init__(self, parent, name):
         super(ActorizationTask, self).__init__(parent, name)
@@ -923,4 +981,53 @@ class ActorizationTask(AssetProductTask):
         self._thread = threading.Thread(target=self.process_actors, args=[actors, True])
         self._thread.start()
         self.outputs.touch()
+
+    def check_actors(self):
+        from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
+        import time
+        import json
+
+        lookdev_description = self.get_product_of_type(BlenderAssetDescription)
+        setup_description = self.get_product_of_type(MayaAssetDescription)
+
+        if not lookdev_description or not setup_description:
+            return
+
+        lookdev_path = lookdev_description.get_direct_read_path()
+        setup_path = setup_description.get_direct_read_path()
+        if not os.path.isfile(lookdev_path):
+            return
+        if not os.path.isfile(setup_path):
+            return
+
+        logger = logging.getLogger("kabaret.smks_studio.asset")
+        with open(lookdev_path) as fp:
+            lookdev_description = json.load(fp)
+
+        with open(setup_path) as fp:
+            setup_description = json.load(fp)
+
+        setup_meshes = set(
+            mesh.rsplit(':', 1)[-1] for mesh in
+            set(setup_description.get("meshes", []))
+        )
+        for mesh in lookdev_description.get("meshes", []):
+            maya_name = conform_object_name(mesh.rsplit(':', 1)[-1].split('.', 1)[0])
+            if maya_name not in setup_meshes:
+                logger.warning("Cannot find %s (%s) in Maya !" % (mesh, maya_name))
+        self._last_check.set(time.time())
+
+    def on_validate(self, product):
+        import time
+        super(ActorizationTask, self).on_validate(product)
+        if isinstance(product, MayaAnimActor):
+            asset_description = self.get_product_of_type(MayaAssetDescription, create=True)
+            asset_description.main_source.set(product)
+            asset_description.generate(force=True, do_publish=True, do_validate=True)
+        elif isinstance(product, BlenderActorRenderHI):
+            asset_description = self.get_product_of_type(BlenderAssetDescription, create=True)
+            asset_description.main_source.set(product)
+            asset_description.generate(force=True, do_publish=True, do_validate=True)
+        elif isinstance(product, MayaAssetDescription) or isinstance(product, BlenderAssetDescription):
+            self.check_actors()
 

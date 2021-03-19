@@ -73,7 +73,7 @@ class TexturesFolderProduct(FolderProduct):
     def on_validate(self, file):
         import time
         super(TexturesFolderProduct, self).on_validate(file)
-        if os.path.isdir(os.path.join(self.folder.get_direct_read_path(), self.HIGH_DIR)):
+        if os.path.isdir(self.folder.get_direct_read_path()):
             self.generate_multi_resolutions(asynchrone=True)
             time.sleep(4)
         self.files_list.set(dict())
@@ -91,6 +91,9 @@ class TexturesFolderProduct(FolderProduct):
                 self.files_list.set_key(file, os.path.join(root, file))
 
     def generate_multi_resolutions(self, asynchrone=False):
+        import shutil
+        from smks_studio.utils.file import is_image
+
         if asynchrone:
             threading.Thread(target=self.generate_multi_resolutions, args=[]).start()
             return
@@ -101,7 +104,10 @@ class TexturesFolderProduct(FolderProduct):
 
         sources_path = os.path.join(src_path, self.HIGH_DIR)
         if not os.path.exists(sources_path):
-            sources_path = src_path
+            os.makedirs(sources_path)
+            for image in os.listdir(src_path):
+                if is_image(image):
+                    shutil.move(os.path.join(src_path, image), os.path.join(sources_path, image))
 
         reduce_images_from_folder(sources_path, os.path.join(src_path, self.MIDDLE_DIR),
                                   2048, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
