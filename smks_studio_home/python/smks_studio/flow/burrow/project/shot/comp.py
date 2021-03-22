@@ -4,12 +4,17 @@
 from kabaret import flow
 
 from smks_studio.flow.burrow.work_files.nuke import NukeWork
-
+from smks_studio.flow.burrow.products.images.render import SendRenderToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 
 
+class SendCompToProdTracker(SendRenderToProdTracker):
+    burn_in = flow.Param(False).ui(hidden=True)
+
+
 class CompRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SendCompToProdTracker)
 
     def on_validate(self, file):
         super(CompRenderProduct, self).on_validate(file)
