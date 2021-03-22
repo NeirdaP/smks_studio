@@ -4,6 +4,9 @@
 
 import os
 
+from kabaret import flow
+from smks_kabaret.flow import SmksAction
+
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 
@@ -13,6 +16,15 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct, Blende
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD
+
+class GetKeyLights(SmksAction):
+    ICON = 'lighting'
+    _task = flow.Parent()
+
+    def run(self, button):
+        key_shot_product = self._task.get_master_key_shots()
+        if key_shot_product:
+            self._task.inputs.add_input_from_product(key_shot_product)
 
 
 class BaseLightingTask(ShotProductTask):
@@ -29,7 +41,7 @@ class BaseLightingTask(ShotProductTask):
         return BlenderConfoAnimWork
 
     def available_product_types(self):
-        return [BlenderProduct, RenderProduct]
+        return [BlenderProduct, BlenderRenderProduct]
 
     def get_default_product_type(self):
         return BlenderProduct
@@ -41,6 +53,8 @@ class BaseLightingTask(ShotProductTask):
         super(BaseLightingTask, self).on_validate(product)
 
         if isinstance(product, BlenderLightingWork):
+            self.get_product_of_type(BlenderRenderProduct, create=True)
+
             new_product = self.get_product_of_type(BlenderProduct, create=True)
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
@@ -53,8 +67,7 @@ class BaseLightingTask(ShotProductTask):
         key_shot = data["data"].get("zzz-keyshot-parent")
 
         if key_shot:
-            return project.shots.get_mapped(key_shot).get_task(self.name()).default_product()
-
+            return project.shots.get_mapped(key_shot).get_task("Lighting").default_product()
 
 
 class ConfoAnimTask(BaseLightingTask):
@@ -66,27 +79,33 @@ class ConfoAnimTask(BaseLightingTask):
         return BlenderConfoAnimWork
 
     def on_validate(self, product):
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
         super(BaseLightingTask, self).on_validate(product)
 
         if isinstance(product, BlenderProduct):
             # GENERATE LIGHTING
-            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
-            lighting_task.inputs.update_from_casting()
-            main_input = lighting_task.inputs.add_input_from_product(product)
+            for task_type in (LightingTask, FXTask):
+                next_task = self.get_shot().get_task_of_type(task_type, create=True)
+                next_task.inputs.update_from_casting()
+                main_input = next_task.inputs.add_input_from_product(product)
 
-            key_shot_product = self.get_master_key_shots()
-            if key_shot_product:
-                lighting_task.inputs.add_input_from_product(key_shot_product)
+                if task_type == LightingTask:
+                    key_shot_product = self.get_master_key_shots()
+                    if key_shot_product:
+                        next_task.inputs.add_input_from_product(key_shot_product)
 
-            work = lighting_task.get_default_work(create=True)
-            work.main_source.set(main_input)
-            if not os.path.isfile(work.file_path())  or lighting_task.status.get() in ("TODO", "WTS"):
-                work.initialize(force=True, do_publish=True, do_validate=False)
+                work = next_task.get_default_work(create=True)
+                work.main_source.set(main_input)
+                if not os.path.isfile(work.file_path())  or next_task.status.get() in ("TODO", "WTS"):
+                    work.initialize(force=True, do_publish=True, do_validate=False)
 
 
 class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
+
+    with flow.group("Pipe Stuff"):
+        get_keylight = flow.Child(GetKeyLights)
 
     def available_work_types(self):
         return [BlenderLightingWork]
@@ -94,14 +113,13 @@ class LightingTask(BaseLightingTask):
     def get_default_work_type(self, for_basename=''):
         return BlenderLightingWork
 
-    def available_product_types(self):
-        return [BlenderProduct, BlenderRenderProduct]
-
     def on_validate(self, product):
-        super(BaseLightingTask, self).on_validate(product)
+        super(LightingTask, self).on_validate(product)
 
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
-        if isinstance(product, BlenderRenderProduct):
+        if isinstance(product, BlenderProduct):
+            # when validate blender product send render product to comp
             comp_task = self.get_shot().get_task_of_type(CompTask, create=True)
-            comp_task.inputs.add_input_from_product(product)
+            render = self.get_product_of_type(RenderProduct)
+            comp_task.inputs.add_input_from_product(render)

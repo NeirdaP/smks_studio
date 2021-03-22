@@ -110,7 +110,7 @@ class ShowActorsManager(SmksAction):
 
 
 class UpdateInputsAction(SmksAction):
-
+    _task = flow.Parent(4)
     _work = flow.Parent(2)
 
     only_missing = flow.BoolParam()
@@ -122,6 +122,7 @@ class UpdateInputsAction(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
+        self._task.inputs.update_from_casting()
         self._work.update(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
 
 
@@ -376,8 +377,10 @@ class MayaAnimWork(MayaWork):
                 except ValueError:
                     pass
                 if kwargs.get("only_missing"):
-                    if len(maya_utils.list_objects_in_namespace(input.namespace.get())):
-                        continue
+                    if isinstance(input, AssetActorInput):
+                        if not isinstance(input.actor.get_actor(), SceneDescriptionActor):
+                            if len(maya_utils.list_objects_in_namespace(input.namespace.get())):
+                                continue
                 if not kwargs.get("apply_set_dress", True):
                     if isinstance(input, AssetActorInput):
                         if isinstance(input.actor.get_actor(), SceneDescriptionActor):
@@ -420,6 +423,9 @@ class MayaAnimWork(MayaWork):
 
     def get_casting(self):
         return self._shot.get_casting()
+
+    def sd_id_matching(self):
+        return self._shot.sd_id_matching()
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import make_smart_path
@@ -488,7 +494,11 @@ class MayaAnimWork(MayaWork):
                                 cmds.parent(root, parent)
                             except Exception:
                                 pass
-                    anim_input.read_and_apply(MayaSceneDescription, sd_version=input.version.get(), asset_visitor=reparent_asset)
+
+                    anim_input.read_and_apply(MayaSceneDescription,
+                                              sd_version=input.version.get(),
+                                              asset_visitor=reparent_asset,
+                                              id_matching=self.sd_id_matching())
                     for group in cmds.listRelatives("ASSETS", children=True):
                         children = cmds.listRelatives(group, children=True)
                         if children:
@@ -892,7 +902,7 @@ class AssetAnimBakedJob(MayaLocalJob):
                 continue
 
             if not product.link_to_asset():
-                worker.warning("%s : cannot find asset from")
+                worker.warning("%s : cannot find asset from" % output_name)
                 continue
 
             namespace = product.namespace.get()
@@ -1038,7 +1048,7 @@ class AnimTask(BaseAnimTask):
         if isinstance(product, MayaAnimWork):
             new_product = self.get_product_of_type(MayaAnimProduct, create=True)
             new_product.main_source.set(product)
-            new_product.generate(force=True, do_publish=True, do_validate=True)
+            new_product.generate(force=True, do_publish=True, do_validate=False)
 
         if isinstance(product, MayaAnimProduct):
 
@@ -1048,7 +1058,10 @@ class AnimTask(BaseAnimTask):
             for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct):
                 product_json = self.get_product_of_type(product_type, create=True)
                 product_json.main_source.set(product)
-                product_json.generate(force=True, do_publish=True, do_validate=True)
+                job = product_json.generate(force=True, do_publish=True, do_validate=True)
+
+                if isinstance(product_type, ActorsAttributesJsonProduct):
+                    job.wait()
 
             self.generate_actor_anim_baked(product)
 
@@ -1146,7 +1159,7 @@ class MayaCamWork(MayaAnimWork):
     def pre_build_work(self):
         pass
 
-    def init_scene(self, worker, source_path, work_file):
+    def configure_scene(self, worker, source_path, work_file):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         maya_utils.open_new_scene(work_file, self.get_maya_settings(), worker.message)
@@ -1169,7 +1182,7 @@ class MayaCamWork(MayaAnimWork):
         max = 2 + len(self._task.inputs.mapped_names())
 
         worker.set_progress(0, max, 'Initializing Scene.')
-        self.init_scene(worker, source_path, work_file)
+        self.configure_scene(worker, source_path, work_file)
 
         if job.do_publish.get():
             worker.set_progress(2, 2, 'Publishing Scene.')
@@ -1179,11 +1192,10 @@ class MayaCamWork(MayaAnimWork):
 
 class MayaAnimCamWork(MayaCamWork):
 
-    def init_scene(self, worker, source_path, work_file):
+    def configure_scene(self, worker, source_path, work_file):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
-        maya_utils.reap_references(worker.message)
 
         range = self._shot.get_scene_range()
         camera = maya_utils.get_camera(self._shot.get_cameras())
@@ -1279,7 +1291,7 @@ class SplitJob(MayaLocalJob):
     _sequence = flow.Parent(5)
     split_only_shots = flow.Param(None).ui(editable=False)
     split_only_blasts = flow.BoolParam().ui(editable=False)
-    skip_blasts = flow.BoolParam().ui(editable=False)
+    skip_confo_blasts = flow.BoolParam().ui(editable=False)
 
     def split_blast(self, worker, sequence_blast, shot):
         from smks_studio.flow.common.action.video import ConvertVideo
@@ -1426,7 +1438,7 @@ class SplitJob(MayaLocalJob):
                 worker.message("Waiting for previous blast: %s" % sleep_time)
                 blast_jobs[-1].wait(sleep_time)
 
-            if not self.skip_blasts.get():
+            if not self.skip_confo_blasts.get():
                 shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
                 job = shot_blast.generate(force=True, do_publish=True, do_validate=True,
@@ -1467,7 +1479,7 @@ class SubmitSplitAction(RunJobAction):
 
     shots = flow.Param([], ShotsChoiceValue).ui(default_height=200)
     only_blasts = flow.BoolParam()
-    skip_blasts = flow.BoolParam()
+    skip_confo_blasts = flow.BoolParam()
 
     CANCEL, OK, SPLIT_ALL = 'Cancel', 'Split Magueule', 'SPLIT ALL'
 
@@ -1481,7 +1493,7 @@ class SubmitSplitAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.split_only_blasts.set(self.only_blasts.get())
-        job.skip_blasts.set(self.skip_blasts.get())
+        job.skip_confo_blasts.set(self.skip_confo_blasts.get())
         if button == self.OK:
             job.split_only_shots.set(self.shots.get())
         elif button == self.SPLIT_ALL:
@@ -1508,7 +1520,7 @@ class SplitMirror(ActionMirror):
     _layout = flow.Parent()
     shots = flow.Param([], ShotsChoiceValueMirror).ui(default_height=200)
     only_blasts = flow.BoolParam()
-    skip_blasts = flow.BoolParam()
+    skip_confo_blasts = flow.BoolParam()
 
     def __init__(self, parent, name):
         super(SplitMirror, self).__init__(parent, name)
@@ -1520,7 +1532,7 @@ class SplitMirror(ActionMirror):
     def run(self, button):
         self._mirrored.shots.set(self.shots.get())
         self._mirrored.only_blasts.set(self.only_blasts.get())
-        self._mirrored.skip_blasts.set(self.skip_blasts.get())
+        self._mirrored.skip_confo_blasts.set(self.skip_confo_blasts.get())
         return super(SplitMirror, self).run(button)
 
 

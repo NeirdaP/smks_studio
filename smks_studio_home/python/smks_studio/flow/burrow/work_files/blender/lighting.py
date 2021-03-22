@@ -155,18 +155,19 @@ class BlenderLightingWork(BlenderWork):
         if main_source:
             source_path = main_source.file_path()
 
-        job.set_progress(0, 100, "Initialize")
         self.pre_configure_scene(job, worker, source_path, work_path, is_update)
 
         if not is_update:
-            self.configure_scene(worker, source_path)
+            self.configure_scene(job, worker, source_path)
 
-        job.set_progress(75, 100, "Saving")
+        job.set_progress(80, 100, "Saving")
         bpy.ops.file.make_paths_absolute()
         bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
 
+        # self.post_configure_scene(job, worker)
+
         if job.do_publish.get():
-            job.set_progress(80, 100, "Publishing")
+            job.set_progress(90, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def update(self, **kwargs):
@@ -230,32 +231,43 @@ class BlenderLightingWork(BlenderWork):
             elif isinstance(product, SceneDescriptionJson):
                 product.read_and_apply(BlenderSceneDescription,
                                        sd_version=input.version.get(),
-                                       asset_visitor=None)
+                                       asset_visitor=None,
+                                       id_matching=self._shot.sd_id_matching())
 
             elif isinstance(product, ActorsAttributesJsonProduct):
                 product.read_and_apply()
 
-            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
+            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
+                    and not self._shot.name() in input.product.get().get_direct_read_path():
                 self.ingest_keyshot(worker, input=input)
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
+
+        job.set_progress(0, 100, "Copy Confo")
         bpy.ops.wm.open_mainfile(filepath=source_path)
 
-    def configure_scene(self, worker, source_path):
+        job.set_progress(30, 100, "Ingest keyShot")
+        self.ingest_keyshot(worker)
+
+    def configure_scene(self, job, worker, source_path):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        job.set_progress(60, 100, "Configure scene")
+
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
 
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
 
-        self.ingest_keyshot(worker)
-
         blender_utils.create_collection("Hologram", suffix=False)
 
         holdout_col = blender_utils.create_collection("Holdout", suffix=False)
         blender_utils.find_layer_collection(holdout_col.name).holdout = True
+
+    def post_configure_scene(self, job, worker):
+        return
 
     def apply_blender_settings(self, scene=None):
         from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
@@ -360,10 +372,17 @@ class BlenderLightingWork(BlenderWork):
             return
 
         worker.message("%s : apply ActorAnimBaked" % namespace)
+
+        def matching_func(obj, abc_obj_path):
+            from fnmatch import fnmatch
+            path = abc_obj_path.path.lower().replace("_", "").replace("-", "")
+            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            return fnmatch(path, maya_name)
+
         assign_alembic_to_objects(
             asset_collection.all_objects,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: "%sShape" % obj["maya_name"] in abc_obj_path.path,
+            is_match=matching_func,
             type="modifier",
             read_data={"VERT", "POLY"})
 
@@ -432,15 +451,8 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("KeyShot not found in inputs")
             return
 
-        lights_collection = blender_utils.create_collection("LT")
-        blender_utils.append_blender_objects(product.get_direct_read_path(),
-                                             collection_pattern='LT',
-                                             destination=lights_collection)
-
-        lights_collection = blender_utils.create_collection("MT")
-        blender_utils.append_blender_objects(product.get_direct_read_path(),
-                                             collection_pattern='MT',
-                                             destination=lights_collection)
+        for col in ("MT", "LT"):
+            blender_utils.append_blender_objects(product.get_direct_read_path(), collection_pattern=col)
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
@@ -452,6 +464,8 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
 
+        job.set_progress(0, 100, "Initialize")
+
         if not is_update or not os.path.isfile(work_path):
             blender_utils.remove_all()
             if os.path.isfile(source_path) and source_path.endswith('.blend'):
@@ -462,23 +476,36 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress(10 + (i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+            job.set_progress((i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             self._ingest_input(worker, source_path, input, is_update)
 
-    def configure_scene(self, worker, source_path):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-
-        camera = blender_utils.get_camera(self._shot.get_cameras())
-
-        if camera:
-            blender_utils.set_active_camera(camera)
-            camera.data.dof.use_dof = True
-            camera.data.dof.aperture_fstop = 0.8
-
+    def configure_scene(self, job, worker, source_path):
+        job.set_progress(70, 100, "Configure scene")
         self.apply_blender_settings()
+
+        """
+        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
+        import bpy
+        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
+        vs_system = self.root().project().versioning_system()
+        render_product.ensure_version_exists(version, in_repo=True)
+        bpy.data.scene.render.filepath = render_product.folder.path_basename() + ".####"
+        """
+
+    def post_configure_scene(self, job, worker):
+        import bpy
+        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
+
+        job.set_progress(70, 100, "Rendering preview")
+
+        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
+        bpy.context.scene.render.filepath = render_product.folder.path() + ".####"
+
+        bpy.ops.render.render(animation=True)
 
     def apply_blender_settings(self, scene=None):
         super(BlenderConfoAnimWork, self).apply_blender_settings()
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         if not scene:
             import bpy
@@ -490,7 +517,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.eevee.taa_samples = 8
 
         scene.eevee.use_gtao = True
-        scene.eevee.gtao_distance = 0.1
+        scene.eevee.gtao_distance = 0.2
         scene.eevee.gtao_factor = 1.5
         scene.eevee.gtao_quality = 0.5
         scene.eevee.use_gtao_bent_normals = False
@@ -502,4 +529,17 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.render.ffmpeg.constant_rate_factor = 'HIGH'
         scene.render.ffmpeg.codec = 'H264'
         scene.render.ffmpeg.gopsize = scene.render.fps
+        scene.render.ffmpeg.audio_codec = 'MP3'
 
+        camera = blender_utils.get_camera(self._shot.get_cameras())
+        if camera:
+            blender_utils.set_active_camera(camera)
+            camera.data.dof.use_dof = False
+            camera.data.passepartout_alpha = 0.95
+
+        for world in bpy.data.worlds:
+            node_tree = world.node_tree
+            sky_node = node_tree.nodes.new("ShaderNodeTexSky")
+            bg = node_tree.nodes.get("Background")
+            if bg:
+                node_tree.links.new(sky_node.outputs[0], bg.inputs[0])

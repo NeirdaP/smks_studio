@@ -6,6 +6,7 @@ from ..blender import MakeBlenderProductJob
 
 
 class BlenderAssetDescription(AssetDescriptionJson):
+    FAMILY = 'BlenderAssetDescription'
 
     def get_make_product_job_type(self):
         return MakeBlenderProductJob
@@ -22,7 +23,14 @@ class BlenderAssetDescription(AssetDescriptionJson):
 
         meshes = dict()
         for col in cols:
-            meshes.update((mesh.name, dict(mesh.parent)) for mesh in col.all_objects if mesh.type == "MESH")
+            for mesh in col.all_objects:
+                if mesh.type == "MESH":
+                    properties = dict()
+                    for key, value in dict(mesh).items():
+                        if not isinstance(value, object):
+                            properties[key] = str(value)
+                    properties['parent'] = mesh.parent.name
+                    meshes[mesh.name] = properties
         return meshes
 
     def get_asset_materials(self, meshes):

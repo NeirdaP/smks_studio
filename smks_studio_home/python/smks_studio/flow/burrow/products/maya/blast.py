@@ -103,6 +103,7 @@ class MayaBlastProduct(MayaProduct):
     ICON = 'sequence'
 
     _shot = flow.Parent(4)
+    _task = flow.Parent(2)
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
@@ -123,7 +124,8 @@ class MayaBlastProduct(MayaProduct):
         return self._shot
 
     def get_scene(self):
-        return self.main_source.get().file
+        work = self.main_source.get() or self._task.default_work()
+        return work.file
 
     def update_products(self):
         self.folder.update_products_list()
@@ -167,7 +169,7 @@ class MayaBlastProduct(MayaProduct):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaGPUCacheActor, MayaLayoutActor
 
-        source = self.main_source.get()
+        source = self.main_source.get() or self.get_scene()
         product_file = self.file.path()
 
         STEPS = 4
@@ -256,7 +258,7 @@ class MayaBlastProduct(MayaProduct):
         width, height = maya_utils.get_render_resolution()
         sounds = maya_utils.get_all_audios(first, last)
 
-        local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(source.file_path()).split('.', 1)[0])
+        local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(anim_scene.path()).split('.', 1)[0])
         os.makedirs(local_path)
         worker.message("Blast into %s" % local_path)
         worker.message("Camera: %s, Sounds: %r" % (camera, sounds))

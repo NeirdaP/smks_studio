@@ -225,7 +225,12 @@ class CastingItem(SmksObject):
                 existing_item.child_id.set(sub_id)
                 added = True
                 break
-            if existing_item.parent.get() is self and existing_item.child_id.get() == sub_id:
+            if existing_item.parent.get() is self:
+                child_id = existing_item.child_id.get()
+                if child_id is None:
+                    existing_item.child_id.set(sub_id)
+                elif child_id != sub_id:
+                    continue
                 added = True
                 break
         return added
@@ -328,6 +333,10 @@ class CastingItem(SmksObject):
         to_cast = []
         for sub_item_name in sub_casting:
             asset_name, cast_id = casted.casting.split_namespace(sub_item_name)
+
+            if asset_name == casted.name():
+                continue
+
             sub_id = int(cast_id)
             matching_items = [existing_item for existing_item in existing.keys() if asset_name in existing_item]
 

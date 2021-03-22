@@ -118,3 +118,11 @@ def get_nodes(node_tree, attr=None, value=None):
         return all_nodes[0]
 
     return all_nodes
+
+
+def get_object_materials(object):
+    """
+    :param bpy.types.Object object:
+    :return list: list of bpy.types.Material
+    """
+    return [material.material for material in object.material_slots]

@@ -14,6 +14,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
@@ -228,7 +229,7 @@ class SetupTask(AssetProductTask):
         return MayaSetupWork
 
     def available_product_types(self):
-        return [SetupProduct, MayaModAlembic, AttributesJsonProduct]
+        return [SetupProduct, MayaModAlembic, AttributesJsonProduct, MayaAssetDescription]
 
     def get_default_product_type(self):
         return SetupProduct
@@ -236,6 +237,13 @@ class SetupTask(AssetProductTask):
     def on_validate(self, product):
         super(SetupTask, self).on_validate(product)
         from .actors import ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+
+        if isinstance(product, MayaSetupWork):
+            asset_description = self.products.get_product_of_type(MayaAssetDescription, create=True)
+            if not asset_description.main_source.get():
+                asset_description.main_source.set(product)
+                asset_description.generate(force=True, do_publish=True, do_validate=True)
+
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
             actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
