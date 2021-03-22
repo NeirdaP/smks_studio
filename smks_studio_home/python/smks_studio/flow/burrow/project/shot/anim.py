@@ -918,7 +918,10 @@ class AssetAnimBakedJob(MayaLocalJob):
             try:
                 abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
             except:
-                abc.double_alembic_export_by_geocache(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
+                try:
+                    abc.double_alembic_export_by_geocache(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
+                except Exception as error:
+                    worker.warning("%s : cannot export abc because %s" % (namespace, error))
 
             worker.set_progress(3+n, max, 'Publishing Bake.')
             product.file.do_publish("Product Generation", True)

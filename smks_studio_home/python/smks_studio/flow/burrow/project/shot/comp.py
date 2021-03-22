@@ -12,7 +12,7 @@ from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 class CompRenderProduct(RenderProduct):
 
     def on_validate(self, file):
-        super(RenderProduct, self).on_validate(file)
+        super(CompRenderProduct, self).on_validate(file)
 
 
 class CompTask(ShotProductTask):
