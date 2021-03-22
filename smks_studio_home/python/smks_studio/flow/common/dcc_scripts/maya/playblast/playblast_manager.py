@@ -1387,5 +1387,6 @@ class PlayBlastManager(object):
             blast.published_version = published_version
         except:
             blast.published_version = None
+            blast.write_info(allow_overwrite=True)
             raise
         blast.write_info(allow_overwrite=True)

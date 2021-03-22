@@ -125,7 +125,7 @@ class MayaBlastProduct(MayaProduct):
 
     def get_scene(self):
         work = self.main_source.get() or self._task.default_work()
-        return work
+        return work.file
 
     def update_products(self):
         self.folder.update_products_list()
@@ -169,7 +169,7 @@ class MayaBlastProduct(MayaProduct):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaGPUCacheActor, MayaLayoutActor
 
-        source = self.main_source.get()
+        source = self.main_source.get() or self.get_scene()
         product_file = self.file.path()
 
         STEPS = 4
