@@ -955,7 +955,7 @@ def load_reference(ref, messager=None):
         if 'RN' not in node:
             node += 'RN'
         try:
-            ref_scene_path = cmds.referenceQuery(node, filename=True)
+            ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
         except Exception as e:
             messager("ERROR when loading %r: %r" % (node, e))
             return
@@ -1792,6 +1792,7 @@ def repath_all_with_smart_paths():
     :return:
     """
     from smks_studio.utils.file import make_smart_path
+    from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox.maya_functions import get_reference
 
     for node in cmds.ls(type="AlembicNode"):
         path = cmds.getAttr("%s.abc_File" % node)
@@ -1805,7 +1806,8 @@ def repath_all_with_smart_paths():
         path = cmds.getAttr("%s.fileTextureName" % node)
         if os.path.exists(path):
             cmds.setAttr("%s.fileTextureName" % node, make_smart_path(path), type="string")
-    for reference in cmds.ls(type='reference'):
+
+    for reference in get_reference(selection=False):
         try:
             path = cmds.referenceQuery(reference, filename=True, unresolvedName=True)
         except RuntimeError:
