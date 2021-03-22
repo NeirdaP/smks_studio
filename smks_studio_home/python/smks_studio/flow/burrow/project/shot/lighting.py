@@ -4,6 +4,9 @@
 
 import os
 
+from kabaret import flow
+from smks_kabaret.flow import SmksAction
+
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 
@@ -13,6 +16,15 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct, Blende
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD
+
+class GetKeyLights(SmksAction):
+    ICON = 'lighting'
+    _task = flow.Parent()
+
+    def run(self, button):
+        key_shot_product = self._task.get_master_key_shots()
+        if key_shot_product:
+            self._task.inputs.add_input_from_product(key_shot_product)
 
 
 class BaseLightingTask(ShotProductTask):
@@ -91,6 +103,9 @@ class ConfoAnimTask(BaseLightingTask):
 class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
+
+    with flow.group("Pipe Stuff"):
+        get_keylight = flow.Child(GetKeyLights)
 
     def available_work_types(self):
         return [BlenderLightingWork]
