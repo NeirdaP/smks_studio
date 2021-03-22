@@ -114,10 +114,12 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def on_validate(self, product):
-        super(BaseLightingTask, self).on_validate(product)
+        super(LightingTask, self).on_validate(product)
 
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
-        if isinstance(product, RenderProduct):
+        if isinstance(product, BlenderProduct):
+            # when validate blender product send render product to comp
             comp_task = self.get_shot().get_task_of_type(CompTask, create=True)
-            comp_task.inputs.add_input_from_product(product)
+            render = self.get_product_of_type(RenderProduct)
+            comp_task.inputs.add_input_from_product(render)
