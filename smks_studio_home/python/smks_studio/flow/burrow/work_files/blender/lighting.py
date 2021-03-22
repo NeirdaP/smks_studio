@@ -372,10 +372,17 @@ class BlenderLightingWork(BlenderWork):
             return
 
         worker.message("%s : apply ActorAnimBaked" % namespace)
+
+        def matching_func(obj, abc_obj_path):
+            from fnmatch import fnmatch
+            path = abc_obj_path.path.lower().replace("_", "").replace("-", "")
+            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            return fnmatch(path, maya_name)
+
         assign_alembic_to_objects(
             asset_collection.all_objects,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: "%sShape" % obj["maya_name"] in abc_obj_path.path,
+            is_match=matching_func,
             type="modifier",
             read_data={"VERT", "POLY"})
 

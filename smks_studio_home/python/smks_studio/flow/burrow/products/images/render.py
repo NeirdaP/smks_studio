@@ -256,7 +256,7 @@ class RenderProduct(FolderProduct):
         return
 
     def get_main_exr_layer(self):
-        return "rgba"
+        return ""
 
 
 class BlenderRenderProduct(RenderProduct):
