@@ -5,6 +5,7 @@ from kabaret import flow
 
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+from smks_studio.flow.burrow.products.blender import BlenderProduct
 
 
 class InitRenderAction(flow.Action):
@@ -33,7 +34,7 @@ class FXTask(LightingTask):
     ICON = 'fxs'
 
     def available_product_types(self):
-        return [FXRenderProduct]
+        return [BlenderProduct, FXRenderProduct]
 
     @classmethod
     def departments(cls):
