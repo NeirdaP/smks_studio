@@ -107,6 +107,14 @@ def transfer_data_from_json(jsonData):
         if asset_name not in jsonData.keys():
             continue
 
+        # dict of short_name -> real blender attr
+        attributes_matching = dict()
+        for attr in dict(obj).keys():
+            attributes_matching[attr.replace('_', '').lower()] = attr
+
+        def find_blender_attr(maya_attr):
+            return attributes_matching.get(maya_attr.replace('_', '').lower())
+
         for attr_dict in jsonData[asset_name]:
             for attr_name, fvalue in attr_dict.items():
                 for frame, value in fvalue.items():
@@ -117,8 +125,8 @@ def transfer_data_from_json(jsonData):
                     elif attr_name in ("maya_name", "initial_name", "currentUVSet"):
                         continue
                     else:
-                        b_attr = get_matching_attribute(obj, attr_name)
-                        if b_attr in obj.keys():
+                        b_attr = find_blender_attr(attr_name)
+                        if b_attr:
                             try:
                                 set_value_on_attr(obj, b_attr, value, frame=frame, is_custom=True)
                             except Exception as e:
