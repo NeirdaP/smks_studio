@@ -4,8 +4,7 @@
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.images.render import RenderProduct
-from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork
+from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 
 
 class InitRenderAction(flow.Action):
@@ -29,15 +28,9 @@ class FXRenderProduct(RenderProduct):
         return "FX Render"
 
 
-class FXTask(ShotProductTask):
+class FXTask(LightingTask):
     TYPENAME = 'FX'
     ICON = 'fxs'
-
-    def available_work_types(self):
-        return [BlenderLightingWork]
-
-    def get_default_work_type(self, for_basename=''):
-        return BlenderLightingWork
 
     def available_product_types(self):
         return [FXRenderProduct]
