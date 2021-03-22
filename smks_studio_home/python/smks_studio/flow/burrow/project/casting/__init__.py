@@ -333,6 +333,10 @@ class CastingItem(SmksObject):
         to_cast = []
         for sub_item_name in sub_casting:
             asset_name, cast_id = casted.casting.split_namespace(sub_item_name)
+
+            if asset_name == casted.name():
+                continue
+
             sub_id = int(cast_id)
             matching_items = [existing_item for existing_item in existing.keys() if asset_name in existing_item]
 
