@@ -105,6 +105,7 @@ class PausedValue(muster_submit.SettingValue):
 
 class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
+    pool = flow.Param("RR", muster_submit.PoolValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
 
 

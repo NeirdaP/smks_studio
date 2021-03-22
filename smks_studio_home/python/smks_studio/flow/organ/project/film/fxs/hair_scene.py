@@ -8,6 +8,7 @@ import kabaret.flow as flow
 from .fx_task import MayaFXScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.organ.project.film.anim import ShowPlayBlastManager
 
 HAIR_SETUP_PREFIX = 'hair_setup_'
 
@@ -154,5 +155,13 @@ class HairScene(MayaFXScene):
     pass
 
 
+class ShowHairPlayBlastManager(ShowPlayBlastManager):
+    _task = flow.Parent(2)
+
+    def get_scene(self):
+        return self._task.scene
+
+
 class HairSceneTools(MayaContext):
-    pass
+    playblast_manager = flow.Child(ShowHairPlayBlastManager).ui(label='PlayBlast Manager')
+    # apply_casting = flow.Child(ApplyCastingAction)
