@@ -1291,7 +1291,7 @@ class SplitJob(MayaLocalJob):
     _sequence = flow.Parent(5)
     split_only_shots = flow.Param(None).ui(editable=False)
     split_only_blasts = flow.BoolParam().ui(editable=False)
-    skip_blasts = flow.BoolParam().ui(editable=False)
+    skip_confo_blasts = flow.BoolParam().ui(editable=False)
 
     def split_blast(self, worker, sequence_blast, shot):
         from smks_studio.flow.common.action.video import ConvertVideo
@@ -1438,7 +1438,7 @@ class SplitJob(MayaLocalJob):
                 worker.message("Waiting for previous blast: %s" % sleep_time)
                 blast_jobs[-1].wait(sleep_time)
 
-            if not self.skip_blasts.get():
+            if not self.skip_confo_blasts.get():
                 shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
                 job = shot_blast.generate(force=True, do_publish=True, do_validate=True,
@@ -1479,7 +1479,7 @@ class SubmitSplitAction(RunJobAction):
 
     shots = flow.Param([], ShotsChoiceValue).ui(default_height=200)
     only_blasts = flow.BoolParam()
-    skip_blasts = flow.BoolParam()
+    skip_confo_blasts = flow.BoolParam()
 
     CANCEL, OK, SPLIT_ALL = 'Cancel', 'Split Magueule', 'SPLIT ALL'
 
@@ -1493,7 +1493,7 @@ class SubmitSplitAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.split_only_blasts.set(self.only_blasts.get())
-        job.skip_blasts.set(self.skip_blasts.get())
+        job.skip_confo_blasts.set(self.skip_confo_blasts.get())
         if button == self.OK:
             job.split_only_shots.set(self.shots.get())
         elif button == self.SPLIT_ALL:
@@ -1520,7 +1520,7 @@ class SplitMirror(ActionMirror):
     _layout = flow.Parent()
     shots = flow.Param([], ShotsChoiceValueMirror).ui(default_height=200)
     only_blasts = flow.BoolParam()
-    skip_blasts = flow.BoolParam()
+    skip_confo_blasts = flow.BoolParam()
 
     def __init__(self, parent, name):
         super(SplitMirror, self).__init__(parent, name)
@@ -1532,7 +1532,7 @@ class SplitMirror(ActionMirror):
     def run(self, button):
         self._mirrored.shots.set(self.shots.get())
         self._mirrored.only_blasts.set(self.only_blasts.get())
-        self._mirrored.skip_blasts.set(self.skip_blasts.get())
+        self._mirrored.skip_confo_blasts.set(self.skip_confo_blasts.get())
         return super(SplitMirror, self).run(button)
 
 

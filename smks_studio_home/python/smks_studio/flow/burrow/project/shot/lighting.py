@@ -4,6 +4,9 @@
 
 import os
 
+from kabaret import flow
+from smks_kabaret.flow import SmksAction
+
 # Work file
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 
@@ -13,6 +16,15 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct, Blende
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD
+
+class GetKeyLights(SmksAction):
+    ICON = 'lighting'
+    _task = flow.Parent()
+
+    def run(self, button):
+        key_shot_product = self._task.get_master_key_shots()
+        if key_shot_product:
+            self._task.inputs.add_input_from_product(key_shot_product)
 
 
 class BaseLightingTask(ShotProductTask):
@@ -92,6 +104,9 @@ class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
 
+    with flow.group("Pipe Stuff"):
+        get_keylight = flow.Child(GetKeyLights)
+
     def available_work_types(self):
         return [BlenderLightingWork]
 
@@ -99,10 +114,12 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def on_validate(self, product):
-        super(BaseLightingTask, self).on_validate(product)
+        super(LightingTask, self).on_validate(product)
 
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
-        if isinstance(product, RenderProduct):
+        if isinstance(product, BlenderProduct):
+            # when validate blender product send render product to comp
             comp_task = self.get_shot().get_task_of_type(CompTask, create=True)
-            comp_task.inputs.add_input_from_product(product)
+            render = self.get_product_of_type(RenderProduct)
+            comp_task.inputs.add_input_from_product(render)
