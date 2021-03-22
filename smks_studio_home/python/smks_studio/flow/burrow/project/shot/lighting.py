@@ -67,22 +67,25 @@ class ConfoAnimTask(BaseLightingTask):
         return BlenderConfoAnimWork
 
     def on_validate(self, product):
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
         super(BaseLightingTask, self).on_validate(product)
 
         if isinstance(product, BlenderProduct):
             # GENERATE LIGHTING
-            lighting_task = self.get_shot().get_task_of_type(LightingTask, create=True)
-            lighting_task.inputs.update_from_casting()
-            main_input = lighting_task.inputs.add_input_from_product(product)
+            for task_type in (LightingTask, FXTask):
+                next_task = self.get_shot().get_task_of_type(task_type, create=True)
+                next_task.inputs.update_from_casting()
+                main_input = next_task.inputs.add_input_from_product(product)
 
-            """key_shot_product = self.get_master_key_shots()
-            if key_shot_product:
-                lighting_task.inputs.add_input_from_product(key_shot_product)
+                if task_type == LightingTask:
+                    key_shot_product = self.get_master_key_shots()
+                    if key_shot_product:
+                        next_task.inputs.add_input_from_product(key_shot_product)
 
-            work = lighting_task.get_default_work(create=True)
-            work.main_source.set(main_input)
-            if not os.path.isfile(work.file_path())  or lighting_task.status.get() in ("TODO", "WTS"):
-                work.initialize(force=True, do_publish=True, do_validate=False)"""
+                work = next_task.get_default_work(create=True)
+                work.main_source.set(main_input)
+                if not os.path.isfile(work.file_path())  or next_task.status.get() in ("TODO", "WTS"):
+                    work.initialize(force=True, do_publish=True, do_validate=False)
 
 
 class LightingTask(BaseLightingTask):
@@ -100,6 +103,6 @@ class LightingTask(BaseLightingTask):
 
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
-        if isinstance(product, BlenderRenderProduct):
+        if isinstance(product, RenderProduct):
             comp_task = self.get_shot().get_task_of_type(CompTask, create=True)
             comp_task.inputs.add_input_from_product(product)

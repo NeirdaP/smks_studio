@@ -522,6 +522,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.render.ffmpeg.constant_rate_factor = 'HIGH'
         scene.render.ffmpeg.codec = 'H264'
         scene.render.ffmpeg.gopsize = scene.render.fps
+        scene.render.ffmpeg.audio_codec = 'MP3'
 
         camera = blender_utils.get_camera(self._shot.get_cameras())
         if camera:
