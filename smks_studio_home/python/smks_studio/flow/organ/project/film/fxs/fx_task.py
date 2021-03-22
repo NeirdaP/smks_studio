@@ -16,6 +16,9 @@ class FXTask(Task):
         if len(self.casting.mapped_names()) == 0:
             self.casting.add_casting(self.shot.casting)
 
+    def get_casting(self):
+        return self.casting
+
     def get_shot(self):
         return self.shot
 

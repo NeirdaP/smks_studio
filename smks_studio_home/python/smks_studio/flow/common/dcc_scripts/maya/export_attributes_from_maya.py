@@ -237,8 +237,7 @@ def execute_for_camera(camera, json_path, start, end):
             if frame == 0:
                 data[short_attr][int(start + frame)] = value
                 continue
-            if value != key_values[frame - 1]:
-                data[short_attr][int(start + frame)] = value
+            data[short_attr][int(start + frame)] = value
 
         if not key_values:
             try:
