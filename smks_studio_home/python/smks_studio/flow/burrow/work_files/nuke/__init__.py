@@ -415,8 +415,10 @@ class NukeWork(Work):
         project_format = '%d %d project_format' % (image_settings.get("width"), image_settings.get("height"))
         nuke.addFormat(project_format)
         nuke.root()["format"].setValue("project_format")
+        nuke.root()["fps"].setValue(25)
         nuke.root()["first_frame"].setValue(first)
         nuke.root()["last_frame"].setValue(last)
+        nuke.root()["lock_range"].setValue(True)
         return first, last
 
     def build(self, job, worker):
