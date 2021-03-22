@@ -2,6 +2,8 @@ from maya import cmds
 import json
 import os
 
+from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
 
 def get_rig_add_in_scene():
     """
@@ -88,7 +90,10 @@ def unfold_enum_attrib(asset, attrib):
 
 def get_visbility_driver(node):
     if cmds.attributeQuery('visibility', node=node, exists=True):
-        visible = cmds.getAttr(node + '.visibility')
+        if cmds.keyframe(node, attribute="visibility", query=True):
+            visible = False
+        else:
+            visible = cmds.getAttr(node + '.visibility')
     else:
         return node  # The node is not a DAG node, thus not "visible"
 
