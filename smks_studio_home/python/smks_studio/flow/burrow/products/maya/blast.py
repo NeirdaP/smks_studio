@@ -125,7 +125,7 @@ class MayaBlastProduct(MayaProduct):
 
     def get_scene(self):
         work = self.main_source.get() or self._task.default_work()
-        return work.file
+        return work
 
     def update_products(self):
         self.folder.update_products_list()
@@ -258,7 +258,7 @@ class MayaBlastProduct(MayaProduct):
         width, height = maya_utils.get_render_resolution()
         sounds = maya_utils.get_all_audios(first, last)
 
-        local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(source.file_path()).split('.', 1)[0])
+        local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(anim_scene.path()).split('.', 1)[0])
         os.makedirs(local_path)
         worker.message("Blast into %s" % local_path)
         worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
