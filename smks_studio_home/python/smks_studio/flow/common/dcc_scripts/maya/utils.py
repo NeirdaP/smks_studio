@@ -84,6 +84,21 @@ def unlock_transforms(object):
         pass
 
 
+def lock_transforms(object):
+    for attr in AXES_TRANSFORM_ATTRS:
+        if not cmds.attributeQuery(attr, node=object, exists=True):
+            continue
+        cmds.setAttr("%s.%s" % (object, attr), lock=True)
+    for attr in TRANSFORM_ATTRS:
+        if not cmds.attributeQuery(attr, node=object, exists=True):
+            continue
+        cmds.setAttr("%s.%s" % (object, attr), lock=True)
+    try:
+        cmds.setAttr("%s.inheritsTransform" % object, lock=True)
+    except Exception:
+        pass
+
+
 def clean_transforms(objects):
     for object in objects:
         unlock_transforms(object)
@@ -1561,9 +1576,15 @@ def get_all_audios(start, end):
     return sounds
 
 
-def delete_history(asset_list, **kwargs):
+def delete_history(asset_list, remove_connections=False, **kwargs):
     for asset in asset_list:
         cmds.delete(asset, constructionHistory=True, **kwargs)
+
+        if remove_connections:
+            for attr in AXES_TRANSFORM_ATTRS:
+                if not cmds.attributeQuery(attr, node=asset, exists=True):
+                    continue
+                cmds.delete(cmds.listConnections("%s.%s" % (asset, attr)))
 
 
 def get_all_actors_by_type(actor_type):
