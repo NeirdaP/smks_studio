@@ -46,6 +46,13 @@ class AssetDescriptionJson(Product):
         """
         raise NotImplementedError()
 
+    def get_extra_description(self):
+        """
+        :return: a dict listing extra info of the scene
+        :rtype: dict
+        """
+        return dict()
+
     def open_scene(self):
         """
         Open the scene to serialize
@@ -72,6 +79,7 @@ class AssetDescriptionJson(Product):
 
         sd["meshes"] = self.get_asset_meshes()
         sd["materials"] = self.get_asset_materials(sd["meshes"])
+        sd["extra"] = self.get_extra_description()
 
         with open(product_file, 'w') as json_file:
             json.dump(sd, json_file, indent=4)

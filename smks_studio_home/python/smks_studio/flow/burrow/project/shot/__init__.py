@@ -494,6 +494,7 @@ class SyncWithProdTracker(SmksAction):
     running = flow.BoolParam().ui(hidden=True)
     only_missing = flow.BoolParam(True)
     update_montage = flow.BoolParam(False)
+    update_castings = flow.BoolParam(False)
 
     DEFAULT_MESSAGE = "Synchronise with production tracker:"
     OK = "Synchronise"
@@ -510,8 +511,10 @@ class SyncWithProdTracker(SmksAction):
 
     def synchronize(self, prod_tracker_shots):
         import time
+        from smks_studio.utils.time import str_timecode, frames_to_timecode
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.shot')
+        update_castings = self.update_castings.get()
 
         max = float(len(prod_tracker_shots))
         try:
@@ -523,10 +526,15 @@ class SyncWithProdTracker(SmksAction):
                     data = shot.get('data', dict())
                     frames = data.get('frames')
                     if frames:
+                        frames = int(frames)
                         shot['nb_frames'] = frames
-                    f_in = int(data.get('seq_in', 0))
-                    f_out = int(data.get('seq_out', 0))
-                    prod_tracker.update_shot_range(shot, f_in, f_out)
+                        timecode = frames_to_timecode(frames, self._shots.get_settings().image.frame_rate.get(),
+                                                      milliseconds=False)
+                        timecode = "%smin %ss %sf" % (timecode[1], timecode[2], timecode[3])
+                        prod_tracker.update_shot_metadata(shot, duration=timecode)
+                    # f_in = int(data.get('seq_in', 0))
+                    # f_out = int(data.get('seq_out', 0))
+                    # prod_tracker.update_shot_range(shot, f_in, f_out)
 
                 seq_name = shot['sequence']['name']
                 if seq_name.startswith("00"):
@@ -577,7 +585,8 @@ class SyncWithProdTracker(SmksAction):
                         task_object = shot_object.tasks.get_mapped(task_name)
                     task_object._prod_tracker_id.set(task['id'])
                     shot_object.tasks.set_mapped_score(task_name, task['type']['priority'])
-                    shot_object.update_casting_from_prod_tracker()
+                    if update_castings:
+                        shot_object.update_casting_from_prod_tracker()
                 if i % 20 == 0:
                     self._shots.touch()
                     time.sleep(1)
@@ -603,7 +612,8 @@ class SyncWithProdTracker(SmksAction):
 
         self.running.set(True)
 
-        self._sync_process = threading.Thread(target=self.synchronize, args=[prod_tracker_shots])
+        self._sync_process = threading.Thread(target=self.synchronize,
+                                              args=[prod_tracker_shots])
         self._sync_process.start()
 
     def _fill_ui(self, ui):
