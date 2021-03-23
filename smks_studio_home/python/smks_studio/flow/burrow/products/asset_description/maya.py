@@ -41,7 +41,7 @@ class MayaAssetDescription(AssetDescriptionJson):
                     pass
             meshes_dict[mesh_name] = dict(parent=mesh_parent,
                                           user_attributes=user_attributes,
-                                          shape=utils.cmds.listRelatives(mesh, shapes=True)[0])
+                                          shape=utils.cmds.listRelatives(mesh, shapes=True)[-1])
         return meshes_dict
 
     def get_asset_materials(self, meshes):

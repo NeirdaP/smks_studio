@@ -125,4 +125,4 @@ def get_object_materials(object):
     :param bpy.types.Object object:
     :return list: list of bpy.types.Material
     """
-    return [material.material for material in object.material_slots]
+    return [material.material for material in object.material_slots if material and material.material]

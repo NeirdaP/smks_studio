@@ -71,11 +71,12 @@ def add_assets_to_shot(layout, shot, objects):
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
+    return casting
 
 
 def set_assets_to_shot(layout, shot, objects):
     shot_infos = shot.shot_infos
-    casting = []
+    casting = dict()
     for object in objects:
         asset_namespace = object.split(':')[0]
         if asset_namespace in casting:
@@ -90,6 +91,7 @@ def set_assets_to_shot(layout, shot, objects):
     shot_infos['casting'] = casting
     shot.set_infos(shot_infos)
     shot.apply_edits()
+    return casting
 
 
 class ShotHandle(object):
@@ -277,7 +279,7 @@ class Shot(object):
         self.update_label()
         self.update_colors()
         self._save_callback(self)
-    
+
     def on_saved(self):
         self.status = self.STATUS.STEADY
         self.update_label()
@@ -756,11 +758,13 @@ class ShotLine(QtWidgets.QWidget):
 
     def _add_selected_as_shot_casting(self, shot):
         objects = self._maya.cmds.ls(["*", "*::*"], sl=True, objectsOnly=True)
-        add_assets_to_shot(self.layout_panel.layout_task, shot, objects)
+        casting = add_assets_to_shot(self.layout_panel.layout_task, shot, objects)
+        self.layout_panel._update_casting_display(casting.keys())
 
     def _set_selected_as_shot_casting(self, shot):
         objects = self._maya.cmds.ls(["*", "*::*"], sl=True, objectsOnly=True)
-        set_assets_to_shot(self.layout_panel.layout_task, shot, objects)
+        casting = set_assets_to_shot(self.layout_panel.layout_task, shot, objects)
+        self.layout_panel._update_casting_display(casting.keys())
 
 
 class ShotLineCtrls(QtWidgets.QToolBar):
@@ -851,8 +855,21 @@ class CastingTree(QtWidgets.QTreeWidget):
             from ..utils import list_objects_in_namespace
             selected_contents = []
             for selected in self.selectedItems():
-                selected_contents += list_objects_in_namespace(selected.text(0))
-            cmds.select(selected_contents)
+                meshes = []
+                for mesh in cmds.ls(cmds.namespaceInfo(selected.text(0), ls=True), visible=True):
+                    shape = cmds.listRelatives(mesh, shapes=True)
+                    if shape:
+                        shape = shape[-1]
+                        try:
+                            if 'mesh' in (cmds.nodeType(shape) or ''):
+                                meshes.append(mesh)
+                        except RuntimeError:
+                            pass
+                        else:
+                            if len(meshes) > 10:
+                                break
+                selected_contents += meshes
+            cmds.select(list(selected_contents))
 
 
 class LayoutPanel(QtWidgets.QWidget):
@@ -1014,24 +1031,30 @@ class LayoutPanel(QtWidgets.QWidget):
             casting.update(list(shot.casting.keys()))
 
         if selected_shots and self._maya:
-            shot = selected_shots[-1]
-            if shot.camera:
-                model_panel = self._maya.cmds.getPanel(wf=True)
-                if self._maya.cmds.getPanel(wf=True) in self._maya.cmds.getPanel(type='modelPanel'):
-                    self._maya.cmds.modelPanel(model_panel, e=True, camera=shot.camera)
-            scene_first = self.layout_task.get_montage().get_scene_range()[0]
-            self._maya.cmds.currentTime(int(scene_first+(shot.first+shot.last)/2))
+            self._set_current_shot_in_maya(selected_shots[-1])
+        self._update_casting_display(casting, clear_casting_selection)
 
+    def _set_current_shot_in_maya(self, shot):
+        if not self._maya:
+            return
+
+        if shot.camera:
+            model_panel = self._maya.cmds.getPanel(wf=True)
+            if self._maya.cmds.getPanel(wf=True) in self._maya.cmds.getPanel(type='modelPanel'):
+                self._maya.cmds.modelPanel(model_panel, e=True, camera=shot.camera)
+        scene_first = self.layout_task.get_montage().get_scene_range()[0]
+        self._maya.cmds.currentTime(int(scene_first + (shot.first + shot.last) / 2))
+        self._maya.cmds.playbackOptions(min=scene_first + shot.first, max=scene_first + shot.last)
+
+    def _update_casting_display(self, casting, clear_casting_selection=True):
         if clear_casting_selection:
             self.casting_tree.selectionModel().clearSelection()
         for i in range(self.casting_tree.topLevelItemCount()):
             item = self.casting_tree.topLevelItem(i)
             if str(item.text(0)) in casting:
-                #item.setSelected(True)
                 for c in range(1):
                     item.setBackground(c, QtGui.QColor('#444488'))
             else:
-                #item.setSelected(False)
                 for c in range(1):
                     item.setBackground(c, QtGui.QBrush())
 
