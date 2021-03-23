@@ -200,7 +200,7 @@ def double_alembic_export_by_geocache(asset, alembic_path, start=1, end=1, scale
         asset_reparent = cmds.parent(mesh, root_loc)[0]
         asset_list.append(asset_reparent)
 
-    utils.delete_history(asset_list, constraints=True)
+    utils.delete_history(asset_list, remove_connections=True, constraints=True, icn=True)
     utils.clean_transforms(asset_list)
     utils.remove_transforms(asset_list)
 

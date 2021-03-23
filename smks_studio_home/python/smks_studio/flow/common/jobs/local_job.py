@@ -342,6 +342,9 @@ class LocalJob(SmksObject):
         if self.status.get() == self.ERROR_STATUS:
             type = 'error'
             status = '<b><font color="#F05656">ERROR</font></b>'
+        elif self.warnings.get():
+            type='warning'
+            status = '<b><font color="#FFA700">DONE</font></b>'
         elif not self.notify_end.get():
             self._parent.touch()
             return

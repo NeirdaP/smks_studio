@@ -173,43 +173,49 @@ class UpdateSoundsAction(SmksAction):
                 self._work.load_shot_sounds(shot, sequence_in)
 
 
-class FixRefPathsAction(SmksAction):
+def local_to_server_refpath(input, force=False, messager=None):
     """Clean Maya Actors that have a bad path.
     It will take all Kabaret inputs and compare it with the scene. If one reference path is not accessible,
     it will then update the actor type in Kabaret depending on the one set in the Maya scene and replace the path
     with the one in Kabaret.
     """
+    from maya import cmds
+    from smks_studio.utils.file import make_smart_path
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+    # Clean maya actors
+    namespace = input.namespace.get()
+    refnode = namespace + 'RN'
+    if not cmds.objExists(refnode):
+        return '{}: does not exist in maya - check casting'.format(namespace)
+    ref_filepath = cmds.referenceQuery(refnode, filename=True, withoutCopyNumber=True)
+    if not force and os.path.exists(os.path.expandvars(ref_filepath)):
+        return
+    input.actor.set_from_path(ref_filepath)  # Set the correct actor type from reference filepath
+    input_path = input.get_direct_read_path()
+    input_path = make_smart_path(input_path)
+    cmds.referenceQuery(refnode, filename=True, withoutCopyNumber=True)
+    ext = os.path.splitext(input_path)[-1]
+    if not input_path or not os.path.exists(os.path.expandvars(input_path)) or ext not in ('.ma', '.mb', '.abc'):
+        # Ensure reference filepath is correct
+        raise RuntimeError('The input path of %s is not correct: %r' % (namespace, input_path))
+    maya_utils.change_reference(refnode, input_path, messager)
+    maya_utils.load_reference(refnode, messager)
+
+
+class FixRefPathsAction(SmksAction):
+    """Clean Maya Actors that have a bad/local path"""
     _shot = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
+    force_all_references = flow.BoolParam(False)
 
     def needs_dialog(self):
-        return False
+        return True
 
     def run(self, button):
-        from maya import cmds
-        from smks_studio.utils.file import make_smart_path
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        # Clean maya actors
         for input in self._task.inputs.mapped_items():
             if isinstance(input, AssetActorInput):
-                namespace = input.namespace.get()
-                refnode = namespace + 'RN'
-                if not cmds.objExists(refnode):
-                    continue
-                ref_filepath = cmds.referenceQuery(refnode, filename=True, withoutCopyNumber=True)
-                if os.path.exists(os.path.expandvars(ref_filepath)):
-                    continue
-                input.actor.set_from_path(ref_filepath)  # Set the correct actor type from reference filepath
-                input_path = input.get_direct_read_path()
-                input_path = make_smart_path(input_path)
-                ext = os.path.splitext(input_path)[-1]
-                if not input_path or not os.path.exists(os.path.expandvars(input_path)) or ext not in ('.ma', '.mb', '.abc'):
-                    # Ensure reference filepath is correct
-                    raise RuntimeError('The input path of %s is not correct: %r' % (namespace, input_path))
-                maya_utils.change_reference(namespace, input_path)
-                maya_utils.load_reference(refnode)
+                local_to_server_refpath(input, force=self.force_all_references.get())
 
 
 class ImportStoryboardAction(flow.Action):

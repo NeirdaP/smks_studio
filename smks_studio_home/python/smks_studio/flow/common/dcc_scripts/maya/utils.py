@@ -1576,9 +1576,15 @@ def get_all_audios(start, end):
     return sounds
 
 
-def delete_history(asset_list, **kwargs):
+def delete_history(asset_list, remove_connections=False, **kwargs):
     for asset in asset_list:
         cmds.delete(asset, constructionHistory=True, **kwargs)
+
+        if remove_connections:
+            for attr in AXES_TRANSFORM_ATTRS:
+                if not cmds.attributeQuery(attr, node=asset, exists=True):
+                    continue
+                cmds.delete(cmds.listConnections("%s.%s" % (asset, attr)))
 
 
 def get_all_actors_by_type(actor_type):
