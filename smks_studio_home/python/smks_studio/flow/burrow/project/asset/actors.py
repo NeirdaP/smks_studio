@@ -8,8 +8,9 @@ from kabaret import flow
 
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, indexed_relation
 
+from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, OrganLocalJob, RunJobAction
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Products, Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
@@ -17,7 +18,6 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
 from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
 from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-
 
 from .asset_task import AssetProductTask
 
@@ -548,8 +548,9 @@ class MayaGPUActor(MayaActor):
                 worker.message("Cannot process dimension of %s: %r" % (parent_node, e))
 
         node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
-        cmds.setAttr("%s.overrideEnabled" % node, True)
+        cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
+        utils.lock_transforms(node)
 
         world_ctrl = []
         for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
@@ -915,17 +916,48 @@ class ActorOutputs(Products):
         return product
 
 
+class ActorSanityCheckJob(OrganLocalJob):
+
+    _actor = flow.Parent(2)
+
+    def run_job(self, worker):
+        worker.set_log_filename(self.get_log_filename())
+        self._actor.check_actors()
+
+
+class SubmitSanityCheck(RunJobAction):
+
+    _jobs = flow.Parent()
+
+    def _configure_job(self, job, button):
+        pass
+
+    def _get_jobs(self, button):
+        return self._jobs
+
+
+class ActorSanityCheckJobs(SingleRunningJobs):
+
+    submit = flow.Child(SubmitSanityCheck)
+
+    @classmethod
+    def mapped_type(cls):
+        return ActorSanityCheckJob
+
+
 class ActorizationTask(AssetProductTask):
     TYPENAME = 'Actorize'
     ICON = "actor"
 
     _last_check = flow.Param(0)
+    last_status = indexed_relation(flow.Param(""), 1).ui(editor="label", label='')
 
     works = copy_child(AssetProductTask.works).ui(expanded=False, hidden=True)
     outputs = copy_child(AssetProductTask.outputs, ActorOutputs).ui(expanded=True)
 
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
+    sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
     alembic_from_double_export = flow.BoolParam().ui(icon="actor")
 
     def __init__(self, parent, name):
@@ -984,6 +1016,7 @@ class ActorizationTask(AssetProductTask):
 
     def check_actors(self):
         from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
+        from smks_studio.utils.color import VALID_COLOR, WARNING_COLOR
         import time
         import json
 
@@ -1008,14 +1041,54 @@ class ActorizationTask(AssetProductTask):
             setup_description = json.load(fp)
 
         setup_meshes = set(
-            mesh.rsplit(':', 1)[-1] for mesh in
-            set(setup_description.get("meshes", []))
+            mesh['shape'].rsplit(':', 1)[-1].lower().replace('_', '').replace('-', '')
+            for mesh in setup_description.get("meshes", dict()).values()
         )
-        for mesh in lookdev_description.get("meshes", []):
-            maya_name = conform_object_name(mesh.rsplit(':', 1)[-1].split('.', 1)[0])
-            if maya_name not in setup_meshes:
-                logger.warning("Cannot find %s (%s) in Maya !" % (mesh, maya_name))
+
+        warnings = []
+
+        if not setup_description:
+            warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
+        else:
+            for mesh_name, data in lookdev_description.get("meshes", dict()).items():
+                user_attributes = data.get("user_attributes", dict())
+                try:
+                    maya_name = user_attributes["maya_name"]
+                except KeyError:
+                    warnings.append("Cannot find 'maya_name' in %s !" % mesh_name)
+                    continue
+                maya_name = maya_name.lower().replace('_', '').replace('-', '')
+                match = [mesh for mesh in setup_meshes if maya_name in mesh]
+                if not match:
+                    warnings.append("Cannot find %s (%s) in Maya !" % (mesh_name, maya_name))
+                elif len(match) > 1:
+                    warnings.append("Too many match for %s (%s) in Maya !\n\t%s"
+                                    % (mesh_name, maya_name, ', '.join(match)))
+
+        setup_attributes = set()
+        maya_c_rig_adds = setup_description["extra"].get("controllers", dict())
+        if maya_c_rig_adds:
+            for c_rig_add, data in maya_c_rig_adds.items():
+                for attr, value in data['user_attributes'].items():
+                    setup_attributes.add(attr.replace('_', '').lower())
+
+            if not setup_attributes:
+                warnings.append("Cannot find any C Rig Add attributes in Maya Setup !")
+            else:
+                blender_c_rig_adds = setup_description["extra"].get("controllers", dict())
+                for c_rig_add, data in blender_c_rig_adds.items():
+                    for attr, value in data['user_attributes'].items():
+                        maya_attr = attr.split('__')[0]
+                        maya_attr = maya_attr.replace('_', '').lower()
+                        if maya_attr not in setup_attributes:
+                            warnings.append("Cannot find %s (%s) in Maya !" % (attr, maya_attr))
         self._last_check.set(time.time())
+        if warnings:
+            for warning in warnings:
+                logger.warning(warning)
+            self.status.set("<h3><font color='%s'>This asset has some errors</font></h3>" % WARNING_COLOR)
+        else:
+            self.status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
 
     def on_validate(self, product):
         import time
@@ -1029,5 +1102,8 @@ class ActorizationTask(AssetProductTask):
             asset_description.main_source.set(product)
             asset_description.generate(force=True, do_publish=True, do_validate=True)
         elif isinstance(product, MayaAssetDescription) or isinstance(product, BlenderAssetDescription):
-            self.check_actors()
+            job = self.sanity_check_jobs.create_job(force=True)
+            job.submit()
+            self.sanity_check_jobs.touch()
+            job.touch()
 
