@@ -137,49 +137,53 @@ class OpenSubstanceAction(flow.Action):
         work.edit.run(work.edit.OK)
 
 
-class SanityChecks(flow.Action):
+def do_sanity_checks():
+    import bpy
+    import mathutils
+    root = ''
+    logs = []
+    nomenclature = []
+    no_initial_names = []
+    regex = '\w*:\w*\.001$'
+    try:
+        root = [i for i in bpy.data.objects if ':ROOT' in i.name_full][0]
+        attributes = {'location': (0, 0, 0), 'rotation_euler': (0, 0, 0), 'scale': (1, 1, 1)}
+        for a in attributes:
+            attr = getattr(root, a)
+            if mathutils.Vector(attr) != mathutils.Vector(attributes[a]):
+                logs.append(':ROOT {} is not at {}'.format(a))
+        if root.parent:
+            logs.append(':ROOT is not at root')
+        for i in root.children:
+            if not re.match(regex, i.name):
+                nomenclature.append(i.name)
+            if i.type == 'MESH':
+                try:
+                    if not i['initial_name']:
+                        # If the attribute is empty
+                        no_initial_names.append(i.name)
+                except KeyError:
+                    no_initial_names.append(i.name)
+        if nomenclature:
+            logs.append('These nodes have a wrong nomenclature: {}'.format(nomenclature))
+        if no_initial_names:
+            logs.append('These nodes have no "initial_name": {}'.format(no_initial_names))
+    except IndexError:
+        logs.append('No ":ROOT" node found in the scene.')
+    return logs
 
+
+class SanityChecks(flow.Action):
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        import bpy
-        root = ''
-        logs = {}
-        nomenclature = []
-        no_initial_names = []
-        regex = '\w*:\w*_.*'
         logger = logging.getLogger("kabaret.smks_studio")
-        try:
-            root = [i for i in bpy.data.objects if ':ROOT' in i.name_full][0]
-            if not (root.location.x, root.location.y, root.location.z) == (0,0,0):
-                logger.error(':ROOT is not at 0, 0, 0')
-                logs[':ROOT is not at 0, 0, 0'] = ''
-            if root.parent:
-                logger.error(':ROOT is not at root')
-                logs[':ROOT is not at root'] = ''
-            for i in root.children:
-                if not re.match(regex, i.name):
-                    nomenclature.append(i.name)
-                if i.type == 'MESH':
-                    try:
-                        if not i['initial_name']:
-                            # If the attribute is empty
-                            no_initial_names.append(i.name)
-                    except KeyError:
-                        no_initial_names.append(i.name)
-            if no_initial_names:
-                logger.error('These nodes have no "initial_name": {}'.format(no_initial_names))
-                logs['These nodes have no "initial_name": {}'.format(no_initial_names)] = ''
-            if nomenclature:
-                logger.error('These nodes have a wrong nomenclature: {}'.format(nomenclature))
-                logs['These nodes have a wrong nomenclature: {}'.format(nomenclature)] = ''
-        except IndexError:
-            logger.error('No ":ROOT" node found in the scene.')
-            logs['No ":ROOT" node found in the scene.'] = ''
-        if not logs:
+        logs = do_sanity_checks()
+        if logs:
+            logger.error('\n'.join(logs))
+        else:
             logger.info('Everything seems fine')
-        return logs
 
 
 class BlenderQARun(flow.Action):
@@ -191,10 +195,10 @@ class BlenderQARun(flow.Action):
 
     def needs_dialog(self):
         return True
-    
+
     def get_buttons(self):
         return [self._qa()._BUTTON_RUN_TEST]
-    
+
     def run(self, button):
         self.message.set('Running tests...')
         r = self._qa().run(button)
@@ -442,7 +446,7 @@ class FlowTests(QATest):
     important but I can't tell what because I have
     poney right now but let's have a beer someday
     and I'll tell you everything !
-    
+
     """
     def can_fix(self, context):
         return False, "We gonna need a bigger boat."
@@ -463,7 +467,7 @@ class FlowTests(QATest):
         work = context.get('TESTED')
         if work is None:
             return False, "Lookdev work oject not found in context."
-        
+
         passed = True
         why = 'GG !'
         with self.log.section('Checking Work file'):
@@ -501,18 +505,18 @@ class DefaultCollectionExists(QATest):
 
     def can_fix(self, context):
         return True, ""
-    
+
     def fix(self, context):
         import bpy
         collection_name = context['TESTED'].default_collection_name()
         collection = bpy.data.collections.new(collection_name)
         bpy.context.scene.collection.children.link(collection)
-                
+
         return True, "Mattafix !"
 
     def test(self, context):
         import bpy
-        
+
         work = context['TESTED']
 
         collection_name = work.default_collection_name()
@@ -531,7 +535,7 @@ class DefaultCollectionExists(QATest):
 class SceneContentTests(QATest):
     """
     Tests to perform while inside Blender.
-    """ 
+    """
 
     @classmethod
     def test_name(self):
@@ -549,7 +553,7 @@ class SceneContentTests(QATest):
             import bpy
         except ImportError:
             return (
-                False, 
+                False,
                 "Scene content can only be tested from inside blender."
             )
         else:
