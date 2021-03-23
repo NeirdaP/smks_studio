@@ -103,9 +103,16 @@ class PausedValue(muster_submit.SettingValue):
         return False
 
 
+class PacketSizeValue(muster_submit.PacketSizeValue):
+
+    def get_unset_value(self):
+        return 1
+
+
 class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
     pool = flow.Param("RR", muster_submit.PoolValue)
+    packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
 
 
