@@ -1379,7 +1379,8 @@ class SplitJob(MayaLocalJob):
 
             # Delete seq manager and Trash objects
             if not cmds.sequenceManager(listShots=True):
-                raise ValueError('The Maya Layout Product has not been generated correctly. Check the outputs of the Layout Sequence')
+                raise ValueError('The Maya Layout Product has not been generated correctly. '
+                                 'Check the outputs of the Layout Sequence')
             for shot in cmds.sequenceManager(listShots=True):
                 cmds.lockNode(shot, l=False)
                 cmds.delete(shot)
