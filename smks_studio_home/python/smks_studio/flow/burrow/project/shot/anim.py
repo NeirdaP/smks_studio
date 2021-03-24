@@ -100,6 +100,8 @@ class KabaretAssemblyController(controller.AssemblyController):
 
 class ShowActorsManager(SmksAction):
 
+    ICON = 'actor'
+
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -110,6 +112,9 @@ class ShowActorsManager(SmksAction):
 
 
 class UpdateInputsAction(SmksAction):
+
+    ICON = 'update_maya'
+
     _task = flow.Parent(4)
     _work = flow.Parent(2)
 
@@ -127,6 +132,8 @@ class UpdateInputsAction(SmksAction):
 
 
 class UpdateCamerasAction(flow.Action):
+
+    ICON = 'camera'
 
     _work = flow.Parent(2)
 
@@ -150,6 +157,8 @@ class UpdateCamerasAction(flow.Action):
 
 
 class UpdateSoundsAction(SmksAction):
+
+    ICON = 'sound'
 
     _work = flow.Parent(2)
     _shot = flow.Parent(6)
@@ -247,6 +256,7 @@ class ImportStoryboardAction(flow.Action):
 
 
 class ShowMayaEditShotAction(SmksAction):
+    ICON = 'edit_shot'
 
     _work = flow.Parent(2)
 
@@ -257,6 +267,8 @@ class ShowMayaEditShotAction(SmksAction):
 
 
 class ShowKabaretEditShotAction(SmksAction):
+
+    ICON = 'edit_shot'
 
     _task = flow.Parent()
 
@@ -315,6 +327,9 @@ class ImportPrevizAction(SmksAction):
 
 
 class SynchronizeCasting(flow.Action):
+
+    ICON = 'update_casting'
+
     _work = flow.Parent(2)
     _anim = flow.Parent(4)
     do_update_scene = flow.BoolParam(False)
