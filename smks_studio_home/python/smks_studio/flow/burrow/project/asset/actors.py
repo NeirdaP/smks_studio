@@ -188,7 +188,8 @@ class BlenderActorRenderProxy(BlenderActor):
                 modifier = object.modifiers.new("Decimate", "DECIMATE")
                 modifier.ratio = 0.15
                 utils.set_object_as_current(object)
-                bpy.ops.object.modifier_apply(modifier=modifier.name)
+                if bpy.context.object is object:
+                    bpy.ops.object.modifier_apply(modifier=modifier.name)
 
 
 class MayaActor(MayaProduct):
@@ -1086,9 +1087,9 @@ class ActorizationTask(AssetProductTask):
         if warnings:
             for warning in warnings:
                 logger.warning(warning)
-            self.status.set("<h3><font color='%s'>This asset has some errors</font></h3>" % WARNING_COLOR)
+            self.last_status.set("<h3><font color='%s'>This asset has some errors</font></h3>" % WARNING_COLOR)
         else:
-            self.status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
+            self.last_status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
 
     def on_validate(self, product):
         import time
