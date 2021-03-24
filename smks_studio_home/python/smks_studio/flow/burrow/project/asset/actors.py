@@ -95,9 +95,8 @@ class BlenderActor(BlenderProduct):
 
         # HIDE COLLECTIONS
         for col in bpy.data.collections:
-            if "%s:HIDE" % self._asset.name() in col.name:
-                layer = utils.find_layer_collection(col.name)
-                layer.exclude=True
+            if "HIDE" in col.name:
+                utils.remove_all_in_collection(col)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
@@ -188,7 +187,8 @@ class BlenderActorRenderProxy(BlenderActor):
                 modifier = object.modifiers.new("Decimate", "DECIMATE")
                 modifier.ratio = 0.15
                 utils.set_object_as_current(object)
-                bpy.ops.object.modifier_apply(modifier=modifier.name)
+                if bpy.context.object is object:
+                    bpy.ops.object.modifier_apply(modifier=modifier.name)
 
 
 class MayaActor(MayaProduct):
@@ -1086,9 +1086,9 @@ class ActorizationTask(AssetProductTask):
         if warnings:
             for warning in warnings:
                 logger.warning(warning)
-            self.status.set("<h3><font color='%s'>This asset has some errors</font></h3>" % WARNING_COLOR)
+            self.last_status.set("<h3><font color='%s'>This asset has some errors</font></h3>" % WARNING_COLOR)
         else:
-            self.status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
+            self.last_status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
 
     def on_validate(self, product):
         import time
