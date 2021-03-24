@@ -95,9 +95,8 @@ class BlenderActor(BlenderProduct):
 
         # HIDE COLLECTIONS
         for col in bpy.data.collections:
-            if "%s:HIDE" % self._asset.name() in col.name:
-                layer = utils.find_layer_collection(col.name)
-                layer.exclude=True
+            if "HIDE" in col.name:
+                utils.remove_all_in_collection(col)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
