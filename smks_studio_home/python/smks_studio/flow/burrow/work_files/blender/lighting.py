@@ -218,7 +218,10 @@ class BlenderLightingWork(BlenderWork):
         if isinstance(input, ProductRefInput):
             product = input.product.get()
 
-            if isinstance(product, MayaActorAnimBaked):
+            if product is None:
+                self._task.inputs.remove(input.name())
+
+            elif isinstance(product, MayaActorAnimBaked):
                 self.ingest_anim_baked(input, worker)
 
             elif isinstance(product, MayaActorLayoutBaked):
