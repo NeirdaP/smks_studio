@@ -39,7 +39,9 @@ class MayaAssetDescription(AssetDescriptionJson):
                     user_attributes[attr] = utils.cmds.getAttr("%s.%s" % (mesh, attr))
                 except RuntimeError:
                     pass
-            meshes_dict[mesh_name] = dict(parent=mesh_parent, user_attributes=user_attributes)
+            meshes_dict[mesh_name] = dict(parent=mesh_parent,
+                                          user_attributes=user_attributes,
+                                          shape=utils.cmds.listRelatives(mesh, shapes=True)[-1])
         return meshes_dict
 
     def get_asset_materials(self, meshes):
@@ -53,3 +55,21 @@ class MayaAssetDescription(AssetDescriptionJson):
             for material in shape_materials:
                 materials[str(material)] = dict(type=material.nodeType())
         return materials
+
+    def get_extra_description(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        extra_info = dict(controllers=dict())
+        for c_rig_add in utils.ls(["c_rigAdd", "*:c_rigAdd"], long=True):
+            mesh_parent, mesh_name = c_rig_add.rsplit('|', 1)
+            user_attributes = dict()
+
+            for attr in (utils.cmds.listAttr(c_rig_add, userDefined=True) or []):
+                try:
+                    user_attributes[attr] = utils.cmds.getAttr("%s.%s" % (c_rig_add, attr))
+                except RuntimeError:
+                    pass
+            extra_info["controllers"][mesh_name] = \
+                dict(parent=mesh_parent, user_attributes=user_attributes)
+
+        return extra_info

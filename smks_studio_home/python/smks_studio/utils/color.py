@@ -4,6 +4,6 @@ def rgb_to_hex(color):
 
 hex_from_rgb = rgb_to_hex
 
-
+VALID_COLOR = "#5F8"
 ERROR_COLOR = "#F05656"
 WARNING_COLOR = "#F0A056"

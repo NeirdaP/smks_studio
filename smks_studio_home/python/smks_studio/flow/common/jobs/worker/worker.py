@@ -41,6 +41,21 @@ class WriteTee(object):
         self._orig.flush()
 
 
+class JobWarningHandler(logging.Handler):
+
+    def __init__(self, job, worker):
+        super(JobWarningHandler, self).__init__()
+        self._job = job
+        self._worker = worker
+
+    def emit(self, record):
+        try:
+            msg = self.format(record)
+            self._job.show_warning(msg)
+        except Exception:
+            self.handleError(record)
+
+
 class WorkerSession(KabaretSession):
 
     def __init__(self, job_oid, name):
@@ -95,6 +110,12 @@ class WorkerSession(KabaretSession):
         self.set_progress(0, 1, "Initialisation of Job")
         self.job = self.get_actor('Flow').get_object(self.job_oid)
         self.action = self.job  # needed by legacy job implementation (we renamed it to self.job)
+
+        formatter = logging.Formatter(' %(levelname)s: %(message)s')
+        warning_log = JobWarningHandler(self.job, self)
+        warning_log.setLevel(logging.WARNING)
+        warning_log.setFormatter(formatter)
+        self.logger.addHandler(warning_log)
 
         # execute the script
         if self.job.should_stop():
@@ -187,7 +208,8 @@ class WorkerSession(KabaretSession):
 
     def warning(self, *args):
         message = ' '.join((str(arg) for arg in args))
-        self.logger.warning('WARNING: %s', message)
+        # self.logger.warning(message)  # logger is connected to worker.warning, skip it to avoid double calls
+        print("WARNING:", message)
         self.job.show_warning(message)
 
     def set_progress(self, step, nb_step, message):
@@ -196,7 +218,8 @@ class WorkerSession(KabaretSession):
             self.job.set_progress(step, nb_step, message)
 
     def log_error(self, message, *args, **kwargs):
-        self.logger.error('ERROR:', message)
+        # self.logger.error(message)  # logger is connected to worker.warning, skip it to avoid double calls
+        print("ERROR:", message)
         if self.job:
             self.job.on_error(message)
 

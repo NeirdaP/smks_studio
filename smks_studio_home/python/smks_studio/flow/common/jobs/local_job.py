@@ -441,6 +441,14 @@ class LocalJob(SmksObject):
         return "%s: <b>Progression</b>=%d%% <b>Status</b>=%s" % \
                (self._jobs.name(), self.progress.get(), status)
 
+    def get_log(self):
+        try:
+            with open(self.log_filename.get()) as fp:
+                return fp.read()
+        except Exception as e:
+            print(e)
+            return ""
+
     def submit(self):
         '''
         Must be implemented to execute the job in another process.
@@ -466,6 +474,10 @@ class OrganLocalJob(LocalJob):
 
         command_args = [python, '-m', organ_worker.__name__, self.oid()]
         env_dict = os.environ.copy()
+        for key in list(env_dict):
+            if 'python' in key.lower():
+                del env_dict[key]
+
         env_dict['PYTHONPATH'] = ';'.join((
             os.path.dirname(os.path.dirname(smks_studio.__file__)),
             os.path.dirname(organ_worker.__file__)
