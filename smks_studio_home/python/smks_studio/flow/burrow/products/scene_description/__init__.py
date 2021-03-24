@@ -118,6 +118,7 @@ class SceneDescriptionJson(Product):
         """
         if not id_matching:
             id_matching = dict()
+
         scene_description = self.read_sd(sd_version)
         reader.apply_scene_info(scene_description["scene_info"])
         for reference_id, asset in scene_description["casting"].items():

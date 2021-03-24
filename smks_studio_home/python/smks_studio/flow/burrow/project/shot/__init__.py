@@ -179,12 +179,14 @@ class Shot(TasksGroupTask):
         super(Shot, self).__init__(parent, name)
         self.reset_tasks_types()
 
-    def sd_id_matching(self):
+    def sd_id_matching(self, for_asset_parent=None):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
         """
         id_matching = dict()
         for item in self.casting.mapped_items():
+            if for_asset_parent and item.parent.get() is not for_asset_parent:
+                continue
             child_id = item.child_id.get()
             asset_name, id = self.casting.split_namespace(item.name())
             if child_id:
