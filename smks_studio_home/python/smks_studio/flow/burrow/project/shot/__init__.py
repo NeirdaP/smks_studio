@@ -1517,13 +1517,20 @@ class Shots(Tasks):
             elif 'SSAO.mp4' in i:
                 blast_ssao = i
         if blast_color and blast_ssao:
-            logger.info('Copy blasts to {}'.format(os.path.split(product.movie.path())[0]))
             product = task.outputs.get_product_of_type(MayaBlastProduct, create=True)
+            logger.info('Copy blasts to {}'.format(os.path.split(product.movie.path())[0]))
             shutil.copyfile(blast_color, product.movie.path())
             shutil.copyfile(blast_color.replace('.mp4'), product.movie.path().replace('.mp4'))
             product.file.do_publish('Ingest From Anima')
             shutil.copyfile(blast_ssao, product.movie.path())
             product.file.do_publish('Ingest From Anima', also_validate=True)
+            id = task._prod_tracker_id.get()
+            if id:
+                prod_tracker = self.root().project().production_tracker_client()
+                try:
+                    prod_tracker.set_task_status(id, 'REV TECH')
+                except Exception:
+                    logger.error('Cannot update production tracker status: {}'.format(blasts_folder))
             return product.movie.path()
         else:
             logger.error('Cannot find some Blasts in folder: {}'.format(blasts_folder))
