@@ -509,14 +509,14 @@ class MayaAnimWork(MayaWork):
                         reference = input_path
                     handled = True
                 elif isinstance(anim_input, SceneDescriptionJson):
+                    asset_parent = self._shot.casting.get_mapped(namespace)
+
                     def reparent_asset(namespace, asset):
                         for root in maya_utils.reference_roots(namespace):
                             try:
                                 cmds.parent(root, parent)
-                            except Exception:
-                                pass
-
-                    asset_parent = self._shot.casting.get_mapped(namespace)
+                            except Exception as e:
+                                print(root, parent, e)
 
                     anim_input.read_and_apply(MayaSceneDescription,
                                               sd_version=input.version.get(),
