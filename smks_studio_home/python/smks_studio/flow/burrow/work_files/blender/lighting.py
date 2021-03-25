@@ -47,7 +47,7 @@ class SwitchActorAction(flow.Action):
 
         asset_collections = set()
         for obj in objects:
-            asset_collections.update(obj.users_collections)
+            asset_collections.update(obj.users_collection)
 
         for collection in asset_collections:
             if not "reference_id" in collection.keys():
@@ -318,7 +318,10 @@ class BlenderLightingWork(BlenderWork):
                     if not mat:
                         continue
                     if mat.get("Glass"):
-                        glass_col.objects.link(obj)
+                        try:
+                            glass_col.objects.link(obj)
+                        except:
+                            pass
 
         blender_utils.create_collection("Holo", suffix=False)
 
