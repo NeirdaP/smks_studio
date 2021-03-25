@@ -50,7 +50,7 @@ def repath_broken_textures(messager=None):
             processed.append(os.path.basename(image_path))
             if not REPATH_REGEX.findall(new_path):
                 new_path = new_path.replace('.VALID/', '.VALID/hi/')
-            if os.path.exists(os.path.dirname(new_path)):
+            if os.path.exists(new_path):
                 messager("\tChange to %s" % new_path)
                 image.filepath = new_path
             else:
