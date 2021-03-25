@@ -82,7 +82,10 @@ class MayaSceneDescription(SceneDescriptionJson):
             return
 
         for similar_ref in cmds.ls("%s_id*" % asset_dict['name'], rf=True):
-            namespace = cmds.referenceQuery(similar_ref, namespace=True)[1:]
+            try:
+                namespace = cmds.referenceQuery(similar_ref, namespace=True)[1:]
+            except RuntimeError:
+                continue
             if namespace == scene_reference_id:
                 continue
             world = cmds.ls("%s:WORLD" % namespace)
