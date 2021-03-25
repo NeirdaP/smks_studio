@@ -908,9 +908,13 @@ class CastingList(QtWidgets.QListWidget):
                     shape = cmds.listRelatives(mesh, shapes=True)
                     if shape:
                         shape = shape[-1]
+                        shape_type = cmds.nodeType(shape) or ''
                         try:
                             if 'mesh' in (cmds.nodeType(shape) or ''):
                                 meshes.append(mesh)
+                            if 'gpu' in shape_type:
+                                meshes.append(mesh)
+                                meshes += cmds.listRelatives(mesh, p=True)
                         except RuntimeError:
                             pass
                         else:
