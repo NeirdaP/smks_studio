@@ -88,19 +88,24 @@ def unfold_enum_attrib(asset, attrib):
     return attribBoolNameDict
 
 
-def get_visbility_driver(node):
+def get_visibility_driver(node):
     if cmds.attributeQuery('visibility', node=node, exists=True):
-        if cmds.keyframe(node, attribute="visibility", query=True):
-            visible = False
+
+        source_attr = cmds.listConnections('%s.v' % node, s=True, p=True)
+
+        if source_attr:
+            visible = bool(cmds.getAttr(source_attr))
+
         else:
-            visible = cmds.getAttr(node + '.visibility')
+            visible = cmds.getAttr('%s.v' % node)
+
     else:
         return node  # The node is not a DAG node, thus not "visible"
 
     if visible:
         parent = cmds.listRelatives(node, parent=True, path=True)
         if parent:
-            return get_visbility_driver(parent[0])
+            return get_visibility_driver(parent[0])
         else:
             return node
     else:
@@ -120,7 +125,7 @@ def get_all_keyframes_from_attribute(asset, attrib):
     keyframeListValues = {}
 
     if attrib == "visibility":
-        asset = get_visbility_driver(asset)
+        asset = get_visibility_driver(asset)
 
     keyframeList = cmds.keyframe(asset, attribute=attrib, query=True)
 
