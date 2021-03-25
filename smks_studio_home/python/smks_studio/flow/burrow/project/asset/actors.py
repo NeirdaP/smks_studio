@@ -1042,7 +1042,7 @@ class ActorizationTask(AssetProductTask):
 
         setup_meshes = set(
             mesh['shape'].rsplit(':', 1)[-1].lower().replace('_', '').replace('-', '')
-            for mesh in setup_description.get("meshes", dict()).values()
+            for mesh in setup_description.get("meshes", dict()).values() if 'shape' in mesh
         )
 
         warnings = []
