@@ -857,7 +857,7 @@ class CastingTree(QtWidgets.QTreeWidget):
             for selected in self.selectedItems():
                 meshes = []
                 for mesh in cmds.ls(cmds.namespaceInfo(selected.text(), ls=True), visible=True):
-                    shape = cmds.listRelatives(mesh, shapes=True)
+                    shape = cmds.listRelatives(mesh, shapes=True, fullPath=True)
                     if shape:
                         shape = shape[-1]
                         shape_type = cmds.nodeType(shape) or ''
@@ -905,7 +905,7 @@ class CastingList(QtWidgets.QListWidget):
             for selected in self.selectedItems():
                 meshes = []
                 for mesh in cmds.ls(cmds.namespaceInfo(selected.text(), ls=True), visible=True):
-                    shape = cmds.listRelatives(mesh, shapes=True)
+                    shape = cmds.listRelatives(mesh, shapes=True, fullPath=True)
                     if shape:
                         shape = shape[-1]
                         shape_type = cmds.nodeType(shape) or ''
@@ -971,21 +971,21 @@ class CastingLists(QtWidgets.QWidget):
         # self._uncasted_list.customContextMenuRequested.connect(self._on_casting_tree_context_menu)
 
     def cast_selected(self):
-        casted = []
+        casted = dict()
         for selected in self._uncasted_list.selectedItems():
             self._uncasted_list.takeItem(self._uncasted_list.row(selected))
             self._casted_list.addItem(selected)
-            casted.append((selected._namespace, selected._casting_info))
+            casted[selected._namespace] = selected._casting_info
         for shot in self._layout_panel.selected_shots:
             shot.add_casting(casted)
             shot.apply_edits()
 
     def uncast_selected(self):
-        casted = []
+        casted = dict()
         for selected in self._casted_list.selectedItems():
             self._casted_list.takeItem(self._casted_list.row(selected))
             self._uncasted_list.addItem(selected)
-            casted.append((selected._namespace, selected._casting_info))
+            casted[selected._namespace] = selected._casting_info
         for shot in self._layout_panel.selected_shots:
             shot.remove_casting(casted)
             shot.apply_edits()
