@@ -57,7 +57,7 @@ class ExportCFXJob(MayaLocalJob):
         worker.set_progress(10, NB_STEPS, 'Bake')
         to_export = maya_utils.list_set_content(cfx_set_patterns)
         maya_utils.show(to_export)
-        maya_bake.export_alembic_cache(cfx_archive_write_path, cfx_set_patterns, messager=messager,
+        maya_bake.export_alembic_cache(cfx_archive_write_path, set_names=cfx_set_patterns, messager=messager,
                                        start=start, end=end, with_cams=False, progress_visitor=progress_visitor)
 
         worker.set_progress(95, NB_STEPS, 'Publishing')

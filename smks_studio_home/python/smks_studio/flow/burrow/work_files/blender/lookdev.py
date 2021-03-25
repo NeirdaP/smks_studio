@@ -50,7 +50,7 @@ def repath_broken_textures(messager=None):
             processed.append(os.path.basename(image_path))
             if not REPATH_REGEX.findall(new_path):
                 new_path = new_path.replace('.VALID/', '.VALID/hi/')
-            if os.path.exists(os.path.dirname(new_path)):
+            if os.path.exists(new_path):
                 messager("\tChange to %s" % new_path)
                 image.filepath = new_path
             else:
@@ -413,11 +413,11 @@ class RepathTexturesJob(BlenderJob):
         processed, errors = repath_broken_textures(messager=worker.message)
 
         if errors:
-            if len(errors) * 2 > len(processed):
-                raise RuntimeError("Some images met errors:\n-%s" % '\n-'.join(errors))
-            else:
-                for error in errors:
-                    worker.warning('\tFailed to change path: cannot find valid path for %s' % error)
+            # if len(errors) * 2 > len(processed):
+            #     raise RuntimeError("Some images met errors:\n-%s" % '\n-'.join(errors))
+            # else:
+            for error in errors:
+                worker.warning('\tFailed to change path: cannot find valid path for %s' % error)
 
         message = "SMKS Repath (%s images processed)" % len(processed)
         utils.save_scene(filepath=main_source.working_path())

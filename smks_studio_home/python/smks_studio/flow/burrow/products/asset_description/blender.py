@@ -26,9 +26,11 @@ class BlenderAssetDescription(AssetDescriptionJson):
             for mesh in col.all_objects:
                 if mesh.type == "MESH":
                     properties = dict()
+                    user_attributes = dict()
                     for key, value in dict(mesh).items():
-                        if not isinstance(value, object):
-                            properties[key] = str(value)
+                        if type(value) in (int, float, bool, str, list, dict):
+                            user_attributes[key] = value
+                    properties['user_attributes'] = user_attributes
                     properties['parent'] = mesh.parent.name
                     meshes[mesh.name] = properties
         return meshes
@@ -50,3 +52,19 @@ class BlenderAssetDescription(AssetDescriptionJson):
                     material_dict['type'] = shaders[0].type
                 materials[material.name] = material_dict
         return materials
+
+    def get_extra_description(self):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        extra_info = dict(controllers=dict())
+        for c_rig_add in utils.find_objects("*%s:CTRL_rigAdd*" % self.asset.name()):
+            properties = dict()
+            user_attributes = dict()
+            for key, value in dict(c_rig_add).items():
+                if type(value) in (int, float, bool, str, list, dict):
+                    user_attributes[key] = value
+            properties['user_attributes'] = user_attributes
+            properties['parent'] = c_rig_add.parent.name
+            extra_info["controllers"][c_rig_add.name] = properties
+
+        return extra_info

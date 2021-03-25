@@ -47,7 +47,7 @@ class SwitchActorAction(flow.Action):
 
         asset_collections = set()
         for obj in objects:
-            asset_collections.update(obj.users_collections)
+            asset_collections.update(obj.users_collection)
 
         for collection in asset_collections:
             if not "reference_id" in collection.keys():
@@ -82,12 +82,52 @@ class UpdateInputsAction(flow.Action):
         self._work.update()
 
 
+class SelectionToViewLayer(flow.Action):
+    _work = flow.Parent(2)
+
+    def get_target_collection(self):
+        raise NotImplementedError()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+
+        for obj in bpy.context.selected_objects:
+            target_col = bpy.data.collections.get(self.get_target_collection())
+
+            for col in obj.users_collection:
+                if col.name in ["Master", "Glass", "Holo", "Fx"]:
+                    col.objects.unlink(obj)
+
+            target_col.objects.link(obj)
+
+
+class SelectionToMaster(SelectionToViewLayer):
+    def get_target_collection(self):
+        return "Master"
+
+
+class SelectionToGlass(SelectionToViewLayer):
+    def get_target_collection(self):
+        return "Glass"
+
+
+class SelectionToHolo(SelectionToViewLayer):
+    def get_target_collection(self):
+        return "Holo"
+
+
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
 
     update_inputs = flow.Child(UpdateInputsAction)
     switch_actors = flow.Child(ShowActorsManager)
+    to_master = flow.Child(SelectionToMaster)
+    to_glass = flow.Child(SelectionToGlass)
+    to_holo = flow.Child(SelectionToHolo)
     muster = flow.Child(LightingContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
@@ -218,7 +258,10 @@ class BlenderLightingWork(BlenderWork):
         if isinstance(input, ProductRefInput):
             product = input.product.get()
 
-            if isinstance(product, MayaActorAnimBaked):
+            if product is None:
+                self._task.inputs.remove(input.name())
+
+            elif isinstance(product, MayaActorAnimBaked):
                 self.ingest_anim_baked(input, worker)
 
             elif isinstance(product, MayaActorLayoutBaked):
@@ -247,24 +290,65 @@ class BlenderLightingWork(BlenderWork):
         job.set_progress(0, 100, "Copy Confo")
         bpy.ops.wm.open_mainfile(filepath=source_path)
 
+        for world in bpy.data.worlds:
+            bpy.data.worlds.remove(world)
+
         job.set_progress(30, 100, "Ingest keyShot")
         self.ingest_keyshot(worker)
 
     def configure_scene(self, job, worker, source_path):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import set_layer_collection_visibility
 
         job.set_progress(60, 100, "Configure scene")
-
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
 
-        for world in bpy.data.worlds:
-            bpy.data.worlds.remove(world)
+        light_col = ["CM", "LT", "MT"]
+        view_layers = bpy.context.scene.view_layers.values()
 
-        blender_utils.create_collection("Hologram", suffix=False)
+        master_col = blender_utils.create_collection("Master", suffix=False)
+        for obj in bpy.data.objects:
+            master_col.objects.link(obj)
 
-        holdout_col = blender_utils.create_collection("Holdout", suffix=False)
-        blender_utils.find_layer_collection(holdout_col.name).holdout = True
+        glass_col = blender_utils.create_collection("Glass", suffix=False)
+        for obj in bpy.data.objects:
+            if obj.type == "MESH":
+                for mat in obj.data.materials:
+                    if not mat:
+                        continue
+                    if mat.get("Glass"):
+                        try:
+                            glass_col.objects.link(obj)
+                        except:
+                            pass
+
+        blender_utils.create_collection("Holo", suffix=False)
+
+        for view_layer in view_layers:
+
+            if view_layer.name == "All":
+                continue
+
+            light_col.append(view_layer.name)
+            to_affect_col = [view_layer.name for view_layer in view_layers]
+            to_affect_col.remove(view_layer.name)
+
+            for layer_col in view_layer.layer_collection.children:
+
+                if layer_col.name not in light_col:
+                    set_layer_collection_visibility(layer_col, "exclude", view_layer=view_layer)
+
+                if view_layer.name == "Master" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+
+                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
+
+                if view_layer.name == "Holo" and layer_col.name != "Hologram":
+                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
+
 
     def post_configure_scene(self, job, worker):
         return
@@ -279,7 +363,7 @@ class BlenderLightingWork(BlenderWork):
             import bpy
             scene = bpy.context.scene
 
-        scene.view_layers[0].name = "Master"
+        scene.view_layers[0].name = "All"
         scene.frame_start = first
         scene.frame_end = last
 
@@ -441,9 +525,14 @@ class BlenderLightingWork(BlenderWork):
 
         if not input:
             for input in self._task.inputs.mapped_items():
-                if isinstance(input, ProductRefInput) and os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
-                        and not self._shot.name() in input.product.get().get_direct_read_path():
-                    product = input.product.get()
+
+                if isinstance(input, ProductRefInput):
+                    if input.product.get() is None:
+                        self._task.inputs.remove(input.name())
+
+                    elif os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
+                            and not self._shot.name() in input.product.get().get_direct_read_path():
+                        product = input.product.get()
         else:
             product = input.product.get()
 

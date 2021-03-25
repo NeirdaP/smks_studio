@@ -3,7 +3,7 @@ import bpy
 import json
 
 from smks_studio.flow.common.dcc_scripts.blender.shading import get_nodes, find_material_output_node
-
+from smks_studio.flow.common.dcc_scripts.blender import utils
 
 def create_aov(aov_name, view_layer=None):
     if bpy.context.scene.render.engine != 'CYCLES':
@@ -87,30 +87,28 @@ def apply_render_settings(json_path, create_comp_tree=True):
     with open(json_path) as settings_file:
         data = json.load(settings_file)
 
-    for attr in data["settings"].keys():
+        passes_settings = data["passes"]
+        render_settings = data["settings"]
+
+    for attr in render_settings.keys():
         root_attr = getattr(bpy.context.scene, attr)
 
-        if attr in ("view_layers"):
-            for view_layer in root_attr.values():
-                set_attr(view_layer, data["settings"][attr])
+        if attr == "view_layers":
+            for view_layer_name, param in render_settings[attr].items():
+                view_layer = create_view_layer(view_layer_name)
+
+                for sub_attr, value in param.items():
+                    if sub_attr == "passes":
+                        for passe_name, is_used in value.items():
+                            if passe_name == "aov":
+                                for aov_name in is_used:
+                                    create_aov(aov_name, view_layer=view_layer)
+                            else:
+                                set_attr(view_layer, {passes_settings[passe_name]["attr"]: is_used})
+                    else:
+                        set_attr(view_layer, {sub_attr: value})
         else:
             set_attr(root_attr, data["settings"][attr])
-
-    # create the passes
-    if data.get("passes"):
-
-        for passe, settings in data["passes"].items():
-
-            for view_layer in bpy.context.scene.view_layers.values():
-                if passe == "aov":
-                    for aov_name in settings:
-                        create_aov(aov_name, view_layer=view_layer)
-
-                elif settings.get("attr"):
-                    set_attr(view_layer, {settings["attr"]: settings["used"]})
-
-        if create_comp_tree:
-            create_output_tree(data["passes"])
 
 
 def create_output_tree(data_passes):
@@ -183,3 +181,21 @@ def switch_material_slot(obj, target="OBJECT", make_local=False):
 
         if make_local:
             mat.make_local()
+
+
+def create_view_layer(name, copy=True):
+    view_layers = bpy.context.scene.view_layers
+
+    if view_layers.get(name):
+        return view_layers.get(name)
+    else:
+        return view_layers.new(name)
+
+
+def set_layer_collection_visibility(layer_collection, type, view_layer=None):
+    if isinstance(layer_collection, str):
+        layer_collection = utils.find_layer_collection(layer_collection, view_layer=view_layer)
+
+    setattr(layer_collection, type, True)
+    for child in layer_collection.children:
+        set_layer_collection_visibility(child, type, view_layer=view_layer)

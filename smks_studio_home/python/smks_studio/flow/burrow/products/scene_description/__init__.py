@@ -118,9 +118,10 @@ class SceneDescriptionJson(Product):
         """
         if not id_matching:
             id_matching = dict()
+
         scene_description = self.read_sd(sd_version)
         reader.apply_scene_info(scene_description["scene_info"])
         for reference_id, asset in scene_description["casting"].items():
             reader.apply_asset_info(reference_id, id_matching.get(reference_id, reference_id), asset)
             if asset_visitor and callable(asset_visitor):
-                asset_visitor(reference_id, asset)
+                asset_visitor(id_matching.get(reference_id, reference_id), asset)

@@ -920,3 +920,11 @@ def hide_collection(collection):
     collection.hide_render = True
     collection.hide_select = True
     collection.hide_viewport = True
+
+
+def remove_all_in_collection(collection):
+    for obj in collection.all_objects:
+        bpy.data.objects.remove(obj)
+    for child in collection.children:
+        bpy.data.collections.remove(child)
+    bpy.data.collections.remove(collection)
