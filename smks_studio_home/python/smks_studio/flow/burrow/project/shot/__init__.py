@@ -682,7 +682,7 @@ class ImportTimelineFile(SmksAction):
         self._shots.import_timeline_file(self.timeline_file.get(), self.update_prod_tracker.get())
 
 
-class IngestAction(SmksAction):
+class IngestUbisoftAction(SmksAction):
     _shots = flow.Parent()
     source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\__TEST__UBI__")\
         .ui(editor="path", mode="d+")
@@ -693,25 +693,25 @@ class IngestAction(SmksAction):
     sound = flow.BoolParam()
     camera = flow.BoolParam()
 
-    DEFAULT_MESSAGE = "Update Shots from receptions"
+    DEFAULT_MESSAGE = "Update Shots from Ubisoft receptions"
     OK = 'Ingest'
 
     def __init__(self, parent, name):
-        super(IngestAction, self).__init__(parent, name)
+        super(IngestUbisoftAction, self).__init__(parent, name)
         self._ingest_process = None
 
     def get_buttons(self):
         if self._ingest_process and self._ingest_process.is_alive():
             self.set_warning_message("An ingest process is already being processed !")
             return [self.CANCEL]
-        return super(IngestAction, self).get_buttons()
+        return super(IngestUbisoftAction, self).get_buttons()
 
     def run(self, button):
         import threading
         if button is self.CANCEL:
             return
         folders = self.source_folder.get().split(';')
-        self._ingest_process = threading.Thread(target=self._shots.ingest,
+        self._ingest_process = threading.Thread(target=self._shots.ingest_from_ubi,
                                                 args=[folders],
                                                 kwargs=dict(
                                                     ingest_edits=self.edit.get(),
@@ -719,6 +719,42 @@ class IngestAction(SmksAction):
                                                     ingest_cameras=self.camera.get(),
                                                     ingest_previz=self.previz.get(),
                                                     ingest_boards=self.board.get()
+                                                ))
+        self._ingest_process.start()
+
+
+class IngestAnimaAction(SmksAction):
+    _shots = flow.Parent()
+    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Anima")\
+        .ui(editor="path", mode="d+")
+    maya_scenes = flow.BoolParam()
+    blasts = flow.BoolParam()
+    do_confo_anim = flow.BoolParam()
+
+    DEFAULT_MESSAGE = "Update Shots from Anima receptions"
+    OK = 'Ingest'
+
+    def __init__(self, parent, name):
+        super(IngestAnimaAction, self).__init__(parent, name)
+        self._ingest_process = None
+
+    def get_buttons(self):
+        if self._ingest_process and self._ingest_process.is_alive():
+            self.set_warning_message("An ingest process is already being processed !")
+            return [self.CANCEL]
+        return super(IngestAnimaAction, self).get_buttons()
+
+    def run(self, button):
+        import threading
+        if button is self.CANCEL:
+            return
+        folders = self.source_folder.get().split(';')
+        self._ingest_process = threading.Thread(target=self._shots.ingest_from_anima,
+                                                kwargs=dict(
+                                                    source_folders=folders,
+                                                    ingest_mayascenes=self.maya_scenes.get(),
+                                                    ingest_blasts=self.blasts.get(),
+                                                    ingest_do_confo_anim=self.do_confo_anim.get()
                                                 ))
         self._ingest_process.start()
 
@@ -1186,7 +1222,8 @@ class Shots(Tasks):
     edit_settings = flow.Child(GoToSettings)
     sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
-    ingest_folder = flow.Child(IngestAction)
+    ingest_ubi = flow.Child(IngestUbisoftAction)
+    ingest_anima = flow.Child(IngestAnimaAction)
 
     with flow.group("Delivery"):
         make_delivery = flow.Child(MakeAnimaDelivery)
@@ -1272,7 +1309,6 @@ class Shots(Tasks):
                 sequences[seq_name] = (sequence, [])
             else:
                 sequences[seq_name] = (sequence, [self.get_mapped(shot) for shot in shots])
-
         return sequences[seq_name]
 
     def ingest_preview(self, shot, preview_file, range):
@@ -1412,7 +1448,110 @@ class Shots(Tasks):
         cam_product.main_source.set(cam_work)
         jobs.append(cam_work.initialize(do_publish=True, do_validate=True))
 
-    def ingest(self, source_folders, ingest_edits=True, ingest_boards=True, ingest_cameras=True,
+    def ingest_from_anima(self, source_folders, ingest_mayascenes=True, ingest_blasts=True, ingest_do_confo_anim=False):
+        """For each folders specified as arguments it will traverse the hierarchy to find animation shots and:
+        - import .ma scenes into Kabaret as a WORK anim
+        - import SSAO blasts and blast image sequence in "Anim deliver" task with "REV TECH" status
+        """
+        folders = {}
+        for folder in source_folders:
+            r = self.get_anim_folders(folder)
+            if r:
+                folders = {**folders, **r}
+        for folder in folders:
+            basename = os.path.basename(folder)
+            shot = self.get_shot_from_filename({}, basename)
+            if not shot:
+                logger.error('Cannot find shot for file: {}'.format(basename))
+            try:
+                task = shot.get_task("Animation")
+            except flow.MappedNameError:
+                task = shot.add_task("Animation", AnimTask)
+            folders[folder] = task
+
+            if ingest_blasts:
+                self.ingest_blasts(task, folder)
+            if ingest_mayascenes:
+                self.ingest_mayascenes(task, folder)
+
+        if ingest_do_confo_anim:
+            for folder in folders:
+                self.ingest_do_confo_anim(folders[folder])
+
+    def ingest_mayascenes(self, task, folder):
+        """Import maya scenes in Kabaret"""
+        import shutil
+        logger = logging.getLogger("kabaret.smks_studio.ingestanima")
+        work = task.works.mapped_items()[0]
+        maya_folder = os.path.join(folder, 'Animation', 'WORKS')
+        basename = os.path.basename(work.file_path())
+        maya_scene = os.path.join(maya_folder, basename)
+        if os.path.isfile(maya_scene):
+            logger.info('Copy and publish scene: {}'.format(maya_scene))
+            shutil.copyfile(maya_scene, work.file_path())
+            work.file.do_publish('Ingest From Anima', also_validate=True)
+            return work.file_path()
+        else:
+            logger.error('Cannot find Maya scene: {}'.format(maya_scene))
+        # maya_scene = [os.path.join(maya_folder, f) for f in os.listdir(maya_folder) if os.path.isfile(os.path.join(maya_folder, f)) and f.endswith('Animation.ma')]
+        # if not maya_scene:
+        #     logger.error('Cannot find any Maya scenes in folder: {}'.format(maya_folder))
+        #     return
+        # elif len(maya_scene) > 1:
+        #     logger.error('Several maya scenes have been found: {}'.format(maya_folder))
+        #     return
+        # maya_scene = maya_scene[0]
+
+
+    def ingest_blasts(self, task, folder):
+        """Import color blast then SSAO blast in Kabaret"""
+        import shutil
+        from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+        logger = logging.getLogger("kabaret.smks_studio.ingestanima")
+        blasts_folder = os.path.join(folder, 'Animation', 'OUTPUTS')
+        blasts = [os.path.join(blasts_folder, f) for f in os.listdir(blasts_folder) if f.endswith('.mp4') and os.path.isfile(os.path.join(blasts_folder, f))]
+        blast_color = blast_ssao = ''
+        for i in blasts:
+            if 'color.mp4' in i:
+                blast_color = i
+            elif 'SSAO.mp4' in i:
+                blast_ssao = i
+        if blast_color and blast_ssao:
+            logger.info('Copy blasts to {}'.format(os.path.split(product.movie.path())[0]))
+            product = task.outputs.get_product_of_type(MayaBlastProduct, create=True)
+            shutil.copyfile(blast_color, product.movie.path())
+            shutil.copyfile(blast_color.replace('.mp4'), product.movie.path().replace('.mp4'))
+            product.file.do_publish('Ingest From Anima')
+            shutil.copyfile(blast_ssao, product.movie.path())
+            product.file.do_publish('Ingest From Anima', also_validate=True)
+            return product.movie.path()
+        else:
+            logger.error('Cannot find some Blasts in folder: {}'.format(blasts_folder))
+
+    def ingest_do_confo_anim(self, task):
+        logger = logging.getLogger("kabaret.smks_studio.ingestanima")
+        for output in task.outputs.mapped_items():
+            logger.info('Waiting on task for Confo Anim')
+            output.make_product_jobs.wait_current_job(raise_error=True)
+            logger.info('Starting Confo Anim.')
+            output.file.do_validate_last_version()
+
+    def get_anim_folders(self, folder):
+        anim_folders = {}
+        folder = folder.replace('\n', '').strip()
+        if not os.path.isdir(folder):
+            logger.warning("%s is not a valid folder" % folder)
+            return
+        basename = os.path.basename(folder)
+        if basename.startswith('Act') and 'Seq' in basename:
+            anim_folders[folder] = dict()
+        for root, folders, files in os.walk(folder):
+            for folder in folders:
+                if folder.startswith('Act') and 'Seq' in folder and 'Blast' not in folder:
+                    anim_folders[os.path.join(root, folder)] = dict()
+        return anim_folders
+
+    def ingest_from_ubi(self, source_folders, ingest_edits=True, ingest_boards=True, ingest_cameras=True,
                ingest_previz=True, ingest_sounds=True, wait_jobs=False):
         import tempfile
         from smks_studio.utils.file import file_size
@@ -1434,18 +1573,11 @@ class Shots(Tasks):
 
         logger.info("Search sequences\nprogress:0")
 
-        for source_folder in source_folders:
-            source_folder = source_folder.replace('\n', '').strip()
-            if not os.path.isdir(source_folder):
-                logger.warning("%s is not a valid folder" % source_folder)
-                continue
-            folder = os.path.basename(source_folder)
-            if folder.startswith('Act') and 'Seq' in folder:
-                seq_folders[source_folder] = dict()
-            for root, folders, files in os.walk(source_folder):
-                for folder in folders:
-                    if folder.startswith('Act') and 'Seq' in folder:
-                        seq_folders[os.path.join(root, folder)] = dict()
+        seq_folders = {}
+        for folder in source_folders:
+            r = self.get_anim_folders(source_folders)
+            if r:
+                seq_folders = {**seq_folders, **r}
 
         for seq_folder in seq_folders:
             for sub_root, sub_folders, sub_files in os.walk(seq_folder):
