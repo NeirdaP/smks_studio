@@ -100,6 +100,8 @@ class KabaretAssemblyController(controller.AssemblyController):
 
 class ShowActorsManager(SmksAction):
 
+    ICON = 'actor'
+
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -110,6 +112,9 @@ class ShowActorsManager(SmksAction):
 
 
 class UpdateInputsAction(SmksAction):
+
+    ICON = 'update_maya'
+
     _task = flow.Parent(4)
     _work = flow.Parent(2)
 
@@ -127,6 +132,8 @@ class UpdateInputsAction(SmksAction):
 
 
 class UpdateCamerasAction(flow.Action):
+
+    ICON = 'camera'
 
     _work = flow.Parent(2)
 
@@ -150,6 +157,8 @@ class UpdateCamerasAction(flow.Action):
 
 
 class UpdateSoundsAction(SmksAction):
+
+    ICON = 'sound'
 
     _work = flow.Parent(2)
     _shot = flow.Parent(6)
@@ -247,6 +256,7 @@ class ImportStoryboardAction(flow.Action):
 
 
 class ShowMayaEditShotAction(SmksAction):
+    ICON = 'edit_shot'
 
     _work = flow.Parent(2)
 
@@ -257,6 +267,8 @@ class ShowMayaEditShotAction(SmksAction):
 
 
 class ShowKabaretEditShotAction(SmksAction):
+
+    ICON = 'edit_shot'
 
     _task = flow.Parent()
 
@@ -315,6 +327,9 @@ class ImportPrevizAction(SmksAction):
 
 
 class SynchronizeCasting(flow.Action):
+
+    ICON = 'update_casting'
+
     _work = flow.Parent(2)
     _anim = flow.Parent(4)
     do_update_scene = flow.BoolParam(False)
@@ -375,9 +390,9 @@ class MayaAnimWork(MayaWork):
 
             max = 10+float(len(self._task.inputs))
 
-            logger.info('Updating Scene\nprogress:0')
+            # logger.info('Updating Scene\nprogress:0')
             for i, input in enumerate(self._task.inputs.mapped_items()):
-                logger.info('Ingesting input %s\nprogress:%f' % (input.name(), 100*float(i)/max))
+                # logger.info('Ingesting input %s\nprogress:%f' % (input.name(), 100*float(i)/max))
                 try:
                     existing.remove(input.namespace.get())
                 except ValueError:
@@ -406,11 +421,11 @@ class MayaAnimWork(MayaWork):
                     maya_utils.remove_objects_from_set([ref_node], "%s_Casting" % self._shot.name())
                     maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                     maya_utils.unload_reference(ref_node)
-            logger.info('Post configuring\nprogress:%f' % (100 * (max-5) / max))
+            # logger.info('Post configuring\nprogress:%f' % (100 * (max-5) / max))
 
             self.file.dependencies.lock.set(True)
             self.post_configure_scene(worker, True)
-            logger.info('Post configuring\nprogress:100')
+            logger.info('Update Ended')
 
     def get_casting_info(self, base_casting=None):
         return self._shot.get_casting_info(base_casting)
@@ -430,8 +445,8 @@ class MayaAnimWork(MayaWork):
     def get_casting(self):
         return self._shot.get_casting()
 
-    def sd_id_matching(self):
-        return self._shot.sd_id_matching()
+    def sd_id_matching(self, for_asset_parent=None):
+        return self._shot.sd_id_matching(for_asset_parent)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import make_smart_path
@@ -501,10 +516,12 @@ class MayaAnimWork(MayaWork):
                             except Exception:
                                 pass
 
+                    asset_parent = self._shot.casting.get_mapped(namespace)
+
                     anim_input.read_and_apply(MayaSceneDescription,
                                               sd_version=input.version.get(),
                                               asset_visitor=reparent_asset,
-                                              id_matching=self.sd_id_matching())
+                                              id_matching=self.sd_id_matching(asset_parent))
                     for group in cmds.listRelatives("ASSETS", children=True):
                         children = cmds.listRelatives(group, children=True)
                         if children:

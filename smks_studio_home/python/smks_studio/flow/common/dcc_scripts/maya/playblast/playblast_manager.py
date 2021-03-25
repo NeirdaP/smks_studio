@@ -1137,13 +1137,13 @@ class PlayBlastManager(object):
         focal = maya.cmds.getAttr(blast.camera + ".focalLength")
         frame_data = dict()
 
-        for frame in range(blast.start, blast.end):
+        for frame in range(blast.start, blast.end+1):
             frame_data[frame] = dict(frame=frame)
 
         for shot in (maya.cmds.sequenceManager(listShots=True) or []):
             start = int(maya.cmds.shot(shot, q=True, sequenceStartTime=True))
             end = int(maya.cmds.shot(shot, q=True, sequenceEndTime=True))
-            for frame in range(start, end):
+            for frame in range(start, end+1):
                 camera = maya.cmds.shot(shot, q=True, currentCamera=True)
                 if camera and frame in frame_data:
                     frame_data[frame]['camera'] = camera
