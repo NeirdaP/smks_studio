@@ -1530,9 +1530,14 @@ class Shots(Tasks):
                 blast_ssao = i
         if blast_color and blast_ssao:
             product = task.outputs.get_product_of_type(MayaBlastProduct, create=True)
-            logger.info('Copy blasts to {}'.format(os.path.split(product.movie.path())[0]))
+            logger.info('Copy blasts to {}'.format(product.movie.path()))
             shutil.copyfile(blast_color, product.movie.path())
-            shutil.copyfile(blast_color.replace('.mp4'), product.movie.path().replace('.mp4'))
+            img_seq_folder = product.movie.path().replace('.mp4', '')
+            try:
+                shutil.rmtree(img_seq_folder)
+            except:
+                pass
+            shutil.copytree(blast_color.replace('-color.mp4', ''), img_seq_folder)
             product.file.do_publish('Ingest From Anima')
             shutil.copyfile(blast_ssao, product.movie.path())
             product.file.do_publish('Ingest From Anima', also_validate=True)
