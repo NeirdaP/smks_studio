@@ -47,7 +47,7 @@ class SwitchActorAction(flow.Action):
 
         asset_collections = set()
         for obj in objects:
-            asset_collections.update(obj.users_collections)
+            asset_collections.update(obj.users_collection)
 
         for collection in asset_collections:
             if not "reference_id" in collection.keys():
@@ -318,7 +318,10 @@ class BlenderLightingWork(BlenderWork):
                     if not mat:
                         continue
                     if mat.get("Glass"):
-                        glass_col.objects.link(obj)
+                        try:
+                            glass_col.objects.link(obj)
+                        except:
+                            pass
 
         blender_utils.create_collection("Holo", suffix=False)
 
@@ -522,9 +525,14 @@ class BlenderLightingWork(BlenderWork):
 
         if not input:
             for input in self._task.inputs.mapped_items():
-                if isinstance(input, ProductRefInput) and os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
-                        and not self._shot.name() in input.product.get().get_direct_read_path():
-                    product = input.product.get()
+
+                if isinstance(input, ProductRefInput):
+                    if input.product.get() is None:
+                        self._task.inputs.remove(input.name())
+
+                    elif os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
+                            and not self._shot.name() in input.product.get().get_direct_read_path():
+                        product = input.product.get()
         else:
             product = input.product.get()
 

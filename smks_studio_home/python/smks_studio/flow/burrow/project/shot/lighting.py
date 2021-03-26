@@ -84,10 +84,9 @@ class ConfoAnimTask(BaseLightingTask):
 
         if isinstance(product, BlenderProduct):
             # GENERATE LIGHTING
-            for task_type in (LightingTask, FXTask):
-                next_task = self.get_shot().get_task_of_type(task_type, create=True)
+            for task_type in ("Lighting", "FX"):
+                next_task = self.get_shot().get_task(task_type)
                 next_task.inputs.update_from_casting()
-                main_input = next_task.inputs.add_input_from_product(product)
 
                 if task_type == LightingTask:
                     key_shot_product = self.get_master_key_shots()
@@ -95,7 +94,7 @@ class ConfoAnimTask(BaseLightingTask):
                         next_task.inputs.add_input_from_product(key_shot_product)
 
                 work = next_task.get_default_work(create=True)
-                work.main_source.set(main_input)
+                work.main_source.set(product)
                 if not os.path.isfile(work.file_path())  or next_task.status.get() in ("TODO", "WTS"):
                     work.initialize(force=True, do_publish=True, do_validate=False)
 
