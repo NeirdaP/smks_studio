@@ -320,6 +320,7 @@ class BlenderLightingWork(BlenderWork):
                     if mat.get("Glass"):
                         try:
                             glass_col.objects.link(obj)
+                            master_col.objects.unlink(obj)
                         except:
                             pass
 
@@ -348,7 +349,6 @@ class BlenderLightingWork(BlenderWork):
 
                 if view_layer.name == "Holo" and layer_col.name != "Hologram":
                     set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
-
 
     def post_configure_scene(self, job, worker):
         return
