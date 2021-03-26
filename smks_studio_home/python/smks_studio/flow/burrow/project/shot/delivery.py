@@ -25,7 +25,7 @@ def validate_delivery(rootpath):
     shots_path = pathjoin(rootpath, 'SHOTS', 'shots')
     for shot in os.listdir(shots_path):
         shot = pathjoin(shots_path, shot)
-        if re.match('_Sh\\d*$', shot):  # This is an Anim shot:
+        if re.match('.*_Sh\\d*$', shot):  # This is an Anim shot:
             logs += validate_animshot(shot)
         else:
             logs += validate_shot(shot)
@@ -42,6 +42,7 @@ def validate_delivery(rootpath):
 
 def validate_animshot(folderpath):
     """Do the checks done in Layout then check:
+    - the Maya .ma scene is less than 300ko,
     - if the camera is present
     - if there are 4 .wav files in the shot
     """
@@ -71,7 +72,6 @@ def validate_animshot(folderpath):
 
 def validate_shot(folderpath):
     """Check for Layout and Animation tasks if:
-    - the Maya .ma scene is less than 300ko,
     - there is a Layout blast movie,
     - there is any Reference_s movie
     """
