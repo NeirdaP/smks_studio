@@ -48,7 +48,8 @@ class CheckBKSN(MayaCheck):
             for node in duplicates:
                 nodes = nodes + [i for i in set_elements if i.endswith(node)]
                 self.nodes = self.nodes + nodes
-            self.logger('error', "The BKSN '{}' have different meshes with the same names: {}".format(selectionset, nodes))
+            if nodes:
+                self.logger('error', "The BKSN '{}' have different meshes with the same names: {}".format(selectionset, nodes))
         if nothing or self.emptysets or self.nodes:
             raise sc.ValidationError
         else:
