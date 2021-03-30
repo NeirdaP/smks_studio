@@ -46,13 +46,13 @@ class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
 class SetTodoAction(SetTaskStatusAction):
     ICON = ('icons.status', 'TODO')
     VALUE_TO_SET = STATUS_TODO
-    PROD_TRACKER_STATUS = "TODO"
+    PROD_TRACKER_STATUS = "todo"
 
 
 class SetInProgressAction(SetTaskStatusAction):
     ICON = ('icons.status', 'WIP')
     VALUE_TO_SET = STATUS_WIP
-    PROD_TRACKER_STATUS = "WIP"
+    PROD_TRACKER_STATUS = "wip"
 
 
 class SetDoneAction(SetTaskStatusAction):

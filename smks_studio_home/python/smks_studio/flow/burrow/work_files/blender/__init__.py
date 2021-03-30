@@ -79,6 +79,8 @@ class BlenderWork(Work):
                 try:
                     self._ingest_input(FakeBlenderWorker(), source_path, input, True)
                 except Exception as e:
+                    import traceback
+                    traceback.print_exc()
                     errors.append(str(e))
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %

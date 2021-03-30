@@ -1917,3 +1917,18 @@ def transform_is_identity(similar_transforms):
         if abs(similar_transforms[2][j]-1) > 0.001:
             return False
     return True
+
+
+def uniform_scale(object, scale, freeze=False):
+    cmds.setAttr("%s.scaleX" % object, scale)
+    cmds.setAttr("%s.scaleY" % object, scale)
+    cmds.setAttr("%s.scaleZ" % object, scale)
+    if freeze:
+        try:
+            cmds.makeIdentity(
+                object, apply=True,
+                translate=False, rotate=False, scale=True,
+                normal=True, preserveNormals=True
+            )
+        except RuntimeError as e:
+            logging.getLogger('kabaret.smks_studio.maya').warning("Cannot Freeze %s: %s" % (object, e))
