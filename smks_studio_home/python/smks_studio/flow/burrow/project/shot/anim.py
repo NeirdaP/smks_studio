@@ -908,6 +908,8 @@ class AssetAnimBakedJob(MayaLocalJob):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
 
+        worker.set_log_filename(self.get_log_filename())
+
         source = self._task.get_product_of_type(MayaAnimProduct)
 
         max = 1 + len(self.anim_actor.get())
@@ -940,11 +942,12 @@ class AssetAnimBakedJob(MayaLocalJob):
             worker.set_progress(2+n, max, 'exporting alembic %s.' % namespace)
             try:
                 abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
-            except:
+            except Exception as error:
+                worker.message("%s : cannot export normal abc because %s" % (namespace, error))
                 try:
                     abc.double_alembic_export_by_geocache(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
                 except Exception as error:
-                    worker.warning("%s : cannot export abc because %s" % (namespace, error))
+                    worker.warning("%s : cannot export geocache because %s" % (namespace, error))
 
             worker.set_progress(3+n, max, 'Publishing Bake.')
             product.file.do_publish("Product Generation", True)
