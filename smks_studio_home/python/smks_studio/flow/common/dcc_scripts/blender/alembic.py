@@ -4,6 +4,10 @@ import fnmatch
 
 
 def get_cache_file(name):
+
+    if len(name)>63:
+        name = name[:63]
+
     for cache_file in bpy.data.cache_files:
         if fnmatch.fnmatch(cache_file.name, name):
             return cache_file

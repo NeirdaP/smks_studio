@@ -381,5 +381,5 @@ class ProductTask(Task):
             message, status = message.split('status:')
         else:
             status = None
-        self.add_comment("%s has been validated with message:\n\n%s" %
-                         (os.path.basename(product.file_path()), message), status)
+        # self.add_comment("%s has been validated with message:\n\n%s" %
+        #                  (os.path.basename(product.file_path()), message), status)

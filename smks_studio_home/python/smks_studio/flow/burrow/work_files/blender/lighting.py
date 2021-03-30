@@ -93,9 +93,10 @@ class SelectionToViewLayer(flow.Action):
 
     def run(self, button):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         for obj in bpy.context.selected_objects:
-            target_col = bpy.data.collections.get(self.get_target_collection())
+            target_col = blender_utils.create_collection(self.get_target_collection(), suffix=False)
 
             for col in obj.users_collection:
                 if col.name in ["Master", "Glass", "Holo", "Fx"]:
@@ -466,12 +467,19 @@ class BlenderLightingWork(BlenderWork):
             maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
             return fnmatch(path, maya_name)
 
+        obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
+
         assign_alembic_to_objects(
-            asset_collection.all_objects,
+            obj_to_assign,
             abc_filepath,
             is_match=matching_func,
             type="modifier",
             read_data={"VERT", "POLY"})
+        assign_alembic_to_objects(
+            obj_to_assign,
+            abc_filepath,
+            is_match=matching_func,
+            type="constraint")
 
     def ingest_layout_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
