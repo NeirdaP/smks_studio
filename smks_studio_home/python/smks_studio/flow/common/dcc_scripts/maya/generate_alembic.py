@@ -54,7 +54,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         cmds.setAttr("%s.scaleY" % locator, scale)
         cmds.setAttr("%s.scaleZ" % locator, scale)
 
-    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace, -writeVisibility" % (alembic_filepath, start, end)
+    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (alembic_filepath, start, end)
 
     if root:
         cmd += " -root %s" % root
