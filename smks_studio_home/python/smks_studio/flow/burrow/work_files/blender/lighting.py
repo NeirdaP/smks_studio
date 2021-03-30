@@ -305,11 +305,14 @@ class BlenderLightingWork(BlenderWork):
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
 
         light_col = ["CM", "LT", "MT"]
-        view_layers = bpy.context.scene.view_layers.values()
+        view_layers = bpy.context.scene.view_layers
+        main_view_layer = view_layers.get("All")
 
         master_col = blender_utils.create_collection("Master", suffix=False)
         for obj in bpy.data.objects:
-            master_col.objects.link(obj)
+            for used_col in obj.users_collection:
+                if not blender_utils.find_layer_collection(used_col.name, view_layer=main_view_layer).exclude:
+                    master_col.objects.link(obj)
 
         glass_col = blender_utils.create_collection("Glass", suffix=False)
         for obj in bpy.data.objects:
@@ -463,12 +466,19 @@ class BlenderLightingWork(BlenderWork):
             maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
             return fnmatch(path, maya_name)
 
+        obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
+
         assign_alembic_to_objects(
-            asset_collection.all_objects,
+            obj_to_assign,
             abc_filepath,
             is_match=matching_func,
             type="modifier",
             read_data={"VERT", "POLY"})
+        assign_alembic_to_objects(
+            obj_to_assign,
+            abc_filepath,
+            is_match=matching_func,
+            type="constraint")
 
     def ingest_layout_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
