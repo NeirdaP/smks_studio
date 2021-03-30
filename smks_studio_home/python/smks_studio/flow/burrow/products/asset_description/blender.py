@@ -53,6 +53,15 @@ class BlenderAssetDescription(AssetDescriptionJson):
                 materials[material.name] = material_dict
         return materials
 
+    def get_asset_textures(self, materials):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import shading
+
+        textures = []
+        for material in materials:
+            textures += shading.get_material_textures(bpy.data.materials[material])
+        return textures
+
     def get_extra_description(self):
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
