@@ -126,3 +126,18 @@ def get_object_materials(object):
     :return list: list of bpy.types.Material
     """
     return [material.material for material in object.material_slots if material and material.material]
+
+
+def get_material_textures(material):
+    """
+    :param bpy.types.Material material:
+    :return:
+    """
+    if material.use_nodes and material.node_tree:
+        textures = []
+        for node in material.node_tree.nodes:
+            if isinstance(node, bpy.types.ShaderNodeTexImage):
+                textures.append(node.image.filepath)
+        return textures
+    else:
+        return [tex_slot.texture for tex_slot in material.texture_paint_slots]

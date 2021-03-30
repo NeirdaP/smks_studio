@@ -26,6 +26,7 @@ REPATH_REGEX = None
 def repath_broken_textures(messager=None):
     global REPATH_REGEX
     import bpy
+    import time
 
     errors = []
     processed = []
@@ -405,6 +406,7 @@ class RepathTexturesJob(BlenderJob):
         import bpy
         import os
         from smks_studio.flow.common.dcc_scripts.blender import utils
+        import time
 
         worker.set_log_filename(self.get_log_filename())
 
@@ -642,7 +644,7 @@ class BlenderLookdevWork(BlenderWork):
                 handled = True
 
                 layer_col = blender_utils.find_layer_collection(asset_collection.name)
-                layer_col.exclude = not input.enabled()
+                layer_col.exclude = not input.enabled.get()
 
         elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):

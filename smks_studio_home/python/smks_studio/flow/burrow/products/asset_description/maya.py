@@ -23,6 +23,7 @@ class MayaAssetDescription(AssetDescriptionJson):
     def get_asset_meshes(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        from smks_core.utils.maya.surfacing.shading import get_shaders_from_objects
 
         bksn_name = get_bksn_name(self._asset.name())
         bksn_content = utils.get_shapes(utils.ls(utils.list_set_content(bksn_name)))
@@ -39,22 +40,39 @@ class MayaAssetDescription(AssetDescriptionJson):
                     user_attributes[attr] = utils.cmds.getAttr("%s.%s" % (mesh, attr))
                 except RuntimeError:
                     pass
+            shapes = list(utils.get_shapes(utils.ls(mesh, l=True)))
             meshes_dict[mesh_name] = dict(parent=mesh_parent,
                                           user_attributes=user_attributes,
-                                          shape=utils.cmds.listRelatives(mesh, shapes=True)[-1])
+                                          shape=shapes[-1],
+                                          material=get_shaders_from_objects(shapes)[-1])
         return meshes_dict
 
     def get_asset_materials(self, meshes):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_core.utils.maya import shaders
+        from smks_core.utils.maya.surfacing.shading import get_shaders_from_objects
 
         materials = dict()
-        shapes = utils.get_shapes(utils.ls(list(meshes), l=True))
-        for shape in shapes:
-            shape_materials = shaders.get_assigned_shaders(shape)
-            for material in shape_materials:
-                materials[str(material)] = dict(type=material.nodeType())
+        for mesh in meshes.values():
+            if 'material' in mesh:
+                material = mesh['material']
+                materials[material] = dict(type=utils.cmds.nodeType(material))
         return materials
+
+    def get_asset_textures(self, materials):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        textures = set()
+        for material in materials:
+            connections = utils.cmds.listConnections(material, d=False, s=True)
+            i = 0
+            while connections and i < 5:
+                i += 1
+                for connection in connections:
+                    if utils.cmds.nodeType(connection) == 'file':
+                        textures.add(utils.cmds.getAttr("%s.fileTextureName" % connection))
+                connections = utils.cmds.listConnections(connections, d=False, s=True)
+        return list(textures)
 
     def get_extra_description(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils

@@ -556,14 +556,21 @@ class CleanCastingAction(SmksAction):
         from smks_studio.flow.common.task import STATUS_CANCELLED
         if button is self.CANCEL:
             return
+        assets = dict()
         for item in self._casting.mapped_items():
             if not item.casted.get():
                 self._casting.remove(item.name())
                 continue
             asset = item.casted.get()
-            asset.update_from_prod_tracker()
-            if asset.status.get() == STATUS_CANCELLED:
+            if asset.name() in assets:
+                status = assets[asset.name()]
+            else:
+                asset.update_from_prod_tracker()
+                assets[asset.name()] = asset.status.get()
+                status = asset.status.get()
+            if status == STATUS_CANCELLED:
                 self._casting.remove(item.name())
+        self._casting.touch()
 
 
 class Casting(SmksMap):

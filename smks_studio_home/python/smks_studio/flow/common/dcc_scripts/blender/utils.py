@@ -305,7 +305,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
         external_cols = [user for user in lib.users_id if isinstance(user, Collection) if
                             fnmatch.fnmatch(user.name, collection_pattern)]
-
     else:
         with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
             data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
