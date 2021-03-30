@@ -93,9 +93,10 @@ class SelectionToViewLayer(flow.Action):
 
     def run(self, button):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         for obj in bpy.context.selected_objects:
-            target_col = bpy.data.collections.get(self.get_target_collection())
+            target_col = blender_utils.create_collection(self.get_target_collection(), suffix=False)
 
             for col in obj.users_collection:
                 if col.name in ["Master", "Glass", "Holo", "Fx"]:
