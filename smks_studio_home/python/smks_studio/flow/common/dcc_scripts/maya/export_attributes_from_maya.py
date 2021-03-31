@@ -93,13 +93,13 @@ def get_visibility_driver(node):
     attrib = "visibility"
 
     if cmds.attributeQuery(attrib, node=node, exists=True):
-
         source_attr = cmds.listConnections('%s.%s' % (node, attrib), s=True, p=True)
-        if source_attr:
-            return source_attr[0].rsplit('.')
 
-        elif cmds.keyframe(node, attribute=attrib, query=True):
+        if cmds.keyframe(node, attribute=attrib, query=True):
             visible = False
+
+        elif source_attr:
+            return source_attr[0].rsplit('.')
 
         else:
             visible = cmds.getAttr('%s.%s' % (node, attrib))
