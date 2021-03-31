@@ -351,7 +351,7 @@ class BlenderLightingWork(BlenderWork):
                     set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
                     set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
 
-                if view_layer.name == "Holo" and layer_col.name != "Hologram":
+                if view_layer.name == "Holo" and layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
 
     def post_configure_scene(self, job, worker):
