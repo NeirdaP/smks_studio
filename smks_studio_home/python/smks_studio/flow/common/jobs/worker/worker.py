@@ -78,11 +78,11 @@ class WorkerSession(KabaretSession):
         self.job_oid = job_oid
 
         self.logger = logging.getLogger("kabaret.smks_studio")
-        formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s: %(message)s')
+        self.log_formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s: %(message)s')
         self.logger.setLevel(logging.DEBUG)
 
         default_log_handler = logging.StreamHandler(sys.stdout)
-        default_log_handler.setFormatter(formatter)
+        default_log_handler.setFormatter(self.log_formatter)
         self.logger.addHandler(default_log_handler)
 
         for sig in (signal.SIGABRT, signal.SIGTERM):
@@ -177,12 +177,10 @@ class WorkerSession(KabaretSession):
         self._stderr = WriteTee(self._log_fh, self._orig_stderr, 'ERROR: ')
         sys.stderr = self._stderr
 
-        smks_logger = logging.getLogger("kabaret.smks_studio")
         handler = logging.StreamHandler(self._log_fh)
         handler.setLevel(logging.DEBUG)
-        formatter = logging.Formatter('%(asctime)s - %(name)s: %(message)s')
-        handler.setFormatter(formatter)
-        smks_logger.addHandler(handler)
+        handler.setFormatter(self.log_formatter)
+        self.logger.addHandler(handler)
 
         sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)

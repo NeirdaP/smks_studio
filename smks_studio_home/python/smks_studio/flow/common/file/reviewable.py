@@ -254,7 +254,7 @@ class ReviewableFolder(Folder):
         if len(items) > 25:
             items = items[:10] + items[-10:]
         sub_files = (os.path.join(folder, sub_file) for sub_file in items if not sub_file.startswith('.'))
-        return [sub_file for sub_file in sub_files if os.path.isfile(sub_file) and os.stat(sub_file).st_size > 10000]
+        return [sub_file for sub_file in sub_files if os.path.isfile(sub_file) and os.stat(sub_file).st_size > 5000]
 
     @classmethod
     def list_folders(cls, root):

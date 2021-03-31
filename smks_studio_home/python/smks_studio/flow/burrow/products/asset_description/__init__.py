@@ -46,6 +46,13 @@ class AssetDescriptionJson(Product):
         """
         raise NotImplementedError()
 
+    def get_asset_textures(self, materials):
+        """
+        :return: a dict listing all materials of the scene
+        :rtype: dict
+        """
+        raise NotImplementedError()
+
     def get_extra_description(self):
         """
         :return: a dict listing extra info of the scene
@@ -74,11 +81,13 @@ class AssetDescriptionJson(Product):
             date=file_modification_date(source.get_direct_read_path()),
             path=source.get_direct_read_path(),
             meshes=dict(),
-            materials=dict()
+            materials=dict(),
+            textures=dict()
         )
 
         sd["meshes"] = self.get_asset_meshes()
         sd["materials"] = self.get_asset_materials(sd["meshes"])
+        sd["textures"] = self.get_asset_textures(sd["materials"])
         sd["extra"] = self.get_extra_description()
 
         with open(product_file, 'w') as json_file:

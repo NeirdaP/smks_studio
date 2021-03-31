@@ -70,6 +70,9 @@ class TexturesFolderProduct(FolderProduct):
                 pass
         return texture_path
 
+    def update_from_source(self, source):
+        return
+
     def on_validate(self, file):
         import time
         super(TexturesFolderProduct, self).on_validate(file)

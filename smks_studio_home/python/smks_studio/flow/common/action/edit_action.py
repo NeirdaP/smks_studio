@@ -388,7 +388,7 @@ class ExtensionBasedEditAction(EditAction):
 
     def _get_executable(self, button):
         editor = self.get_editor(button)
-        return editor._get_executable(button)
+        return editor.get_executable()
 
     def get_buttons(self):
         path = self._get_edited_path(None)

@@ -21,6 +21,26 @@ from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDes
 
 from .asset_task import AssetProductTask
 
+REPATH_REGEX = None
+
+def repair_texture_path(path):
+    import re
+    global REPATH_REGEX
+
+    if not REPATH_REGEX:
+        REPATH_REGEX = re.compile(r'.VALID/(\w\w)/')
+
+    new_path = path.replace('.WORK/', '.VALID/')
+    if '.VALID/' not in new_path:
+        texture_root, texture_path = new_path.rsplit('/OUTPUTS/', 1)
+        texture_path = texture_path.split('/', 1)
+        texture_path = 'VERSIONS/%s.VALID/%s' % (texture_path[0], texture_path[1])
+        new_path = '%s/OUTPUTS/%s' % (texture_root, texture_path)
+
+    if not REPATH_REGEX.findall(new_path):
+        new_path = new_path.replace('.VALID/', '.VALID/hi/')
+    return new_path
+
 
 class BlenderActor(BlenderProduct):
 
@@ -1014,8 +1034,33 @@ class ActorizationTask(AssetProductTask):
         self._thread.start()
         self.outputs.touch()
 
+    def check_textures(self, description, description_name, warnings, check_lo=True):
+        from smks_studio.utils.file import compute_smart_path, make_smart_path
+        environ = dict()
+
+        try:
+            environ['PROJECT_ASSETS_PATH'] = self.root().project().get_assets_path()
+            environ['PROJECT_SHOTS_PATH'] = self.root().project().get_shots_path()
+        except (AttributeError, NotImplementedError):
+            pass
+        environ['PROJECT_PATH'] = self.root().project().path()
+
+        for texture in description["textures"]:
+            texture = texture.replace('\\', '/')
+            if not os.path.exists(compute_smart_path(texture, environ)):
+                warnings.append("(%s) Cannot find %s" % (description_name, texture))
+            if 'OUTPUTS' in texture:
+                if 'VERSIONS' not in texture and 'VALID' not in texture:
+                    warnings.append("(%s) %s is not a valid path for texture" % (description_name, texture))
+                elif check_lo and '/lo/' not in texture:
+                    warnings.append("(%s) %s is not a low texture" % (description_name, texture))
+                valid_textures = compute_smart_path(repair_texture_path(texture), environ=environ)
+                if not os.path.exists(valid_textures):
+                    warnings.append("(%s) %s does not exits" % (description_name, texture))
+
     def check_actors(self):
-        from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
+        import os
+
         from smks_studio.utils.color import VALID_COLOR, WARNING_COLOR
         import time
         import json
@@ -1032,6 +1077,7 @@ class ActorizationTask(AssetProductTask):
             return
         if not os.path.isfile(setup_path):
             return
+        warnings = []
 
         logger = logging.getLogger("kabaret.smks_studio.asset")
         with open(lookdev_path) as fp:
@@ -1040,14 +1086,15 @@ class ActorizationTask(AssetProductTask):
         with open(setup_path) as fp:
             setup_description = json.load(fp)
 
+        self.check_textures(setup_description, "Maya", warnings)
+        self.check_textures(lookdev_description, "Blender", warnings, check_lo=False)
+
         setup_meshes = set(
             mesh['shape'].rsplit(':', 1)[-1].lower().replace('_', '').replace('-', '')
             for mesh in setup_description.get("meshes", dict()).values() if 'shape' in mesh
         )
 
-        warnings = []
-
-        if not setup_description:
+        if not setup_description["meshes"]:
             warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
         else:
             for mesh_name, data in lookdev_description.get("meshes", dict()).items():
@@ -1057,7 +1104,7 @@ class ActorizationTask(AssetProductTask):
                 except KeyError:
                     warnings.append("Cannot find 'maya_name' in %s !" % mesh_name)
                     continue
-                maya_name = maya_name.lower().replace('_', '').replace('-', '')
+                maya_name = maya_name.lower().replace('_', '').replace('-', '') + 'shape'
                 match = [mesh for mesh in setup_meshes if maya_name in mesh]
                 if not match:
                     warnings.append("Cannot find %s (%s) in Maya !" % (mesh_name, maya_name))

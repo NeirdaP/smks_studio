@@ -892,6 +892,110 @@ class UbiCamWork(MayaAnimWork):
             cmds.rename(cam, ':{0}'.format(cam.split(':')[-1]))
 
 
+class ExportAnimData(SmksAction):
+    _task = flow.Parent(1)
+    _shot = flow.Parent(3)
+
+    def __init__(self, parent, name):
+        super(ExportAnimData, self).__init__(parent, name)
+        self.process = None
+
+    def needs_dialog(self):
+        if self.process and self.process.is_alive():
+            return True
+        return False
+
+    def get_buttons(self):
+        self.set_warning_message("Cannot run a job when another is running")
+        return [self.CANCEL]
+
+    def run(self, button):
+        if button is not self.CANCEL:
+            import threading
+            self.process = threading.Thread(target=self.thread_process)
+            self.process.start()
+
+    def generate_camera_alembic(self, product):
+
+        camera_task = self._task.get_shot().get_task_of_type(CameraTask)
+        file_name = "%s-CameraAnim" % self._shot.name()
+        cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
+        if not cam_work:
+            cam_work = camera_task.add_work_file(file_name, MayaAnimCamWork)
+        else:
+            cam_work = cam_work[0]
+
+        anim_input = camera_task.inputs.add_input_from_product(product)
+        cam_work.main_source.set(anim_input)
+        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
+
+    def generate_actor_anim_baked(self, product):
+
+        anim_actor = [ipt for ipt in self._task.inputs.mapped_items() if
+                      ipt.enabled.get() and isinstance(ipt, AssetActorInput)
+                      and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
+
+        for input in anim_actor:
+            asset_abc_name = "%s_%s" % (self._shot.name(), input.name())
+
+            if asset_abc_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
+                product_abc = self._task.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaActorAnimBaked.FAMILY))
+            else:
+                product_abc = self._task.outputs.add(asset_abc_name, object_type=MayaActorAnimBaked)
+            product_abc.main_source.set(product)
+            product_abc.namespace.set(input.namespace.get())
+
+        job = self._task.asset_to_bake.jobs.create_job()
+        self._task.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
+        job.submit()
+        job.wait()
+
+    def create_confo_anim(self):
+
+        for task_name in ("Confo_anim", "Lighting", "FX"):
+            task = self._task.get_shot().get_task(task_name)
+            task.inputs.update_from_casting()
+
+            for product in self._task.products.mapped_items():
+                # do not evaluate maya scene and blast product
+                if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
+                        or type(product) not in self._task.available_product_types():
+                    continue
+
+                # add lighting inputs
+                input = task.inputs.add_input_from_product(product)
+
+                # write inputs attribute from product
+                if isinstance(product, MayaActorAnimBaked):
+                    input.namespace.set(product.namespace.get())
+                elif isinstance(product, MayaActorLayoutBaked):
+                    input.namespace.set(product.assets_linked.get())
+
+            if task_name == "Confo_anim":
+                work = task.get_default_work(create=True)
+                if not os.path.isfile(work.file_path()) or task.status.get() in ("TODO", "WTS"):
+                    work.initialize(do_publish=True, do_validate=False)
+
+    def thread_process(self):
+        anim_product_type = self._task.get_default_product_type()
+        anim_product = self._task.get_product_of_type(anim_product_type)
+
+        self.generate_camera_alembic(anim_product)
+
+        # Generate scene description and layout abc
+        for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct):
+            product_json = self._task.get_product_of_type(product_type, create=True)
+            product_json.main_source.set(anim_product)
+            job = product_json.generate(force=True, do_publish=True, do_validate=True)
+
+            if isinstance(product_type, ActorsAttributesJsonProduct):
+                job.wait()
+
+        self.generate_actor_anim_baked(anim_product)
+
+        self.create_confo_anim()
+
+
 class AssetAnimBakedJobs(SingleRunningJobs):
 
     @classmethod
@@ -903,10 +1007,13 @@ class AssetAnimBakedJob(MayaLocalJob):
 
     _task = flow.Parent(3)
     anim_actor = flow.Param([])
+    rescale = flow.BoolParam()
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
+
+        worker.set_log_filename(self.get_log_filename())
 
         source = self._task.get_product_of_type(MayaAnimProduct)
 
@@ -933,18 +1040,23 @@ class AssetAnimBakedJob(MayaLocalJob):
             maya_name = "%s:%s" % (namespace, asset_name)
             filepath = product.file.path().replace("\\", "/")
 
+            scale = 0.1
+            if not self.rescale.get():
+                scale = 1
+
             product.file.add_to_versioning()
             with open(product.file.path(), 'w'):
                 pass
 
             worker.set_progress(2+n, max, 'exporting alembic %s.' % namespace)
             try:
-                abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
-            except:
+                abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=scale)
+            except Exception as error:
+                worker.message("%s : cannot export normal abc because %s" % (namespace, error))
                 try:
-                    abc.double_alembic_export_by_geocache(maya_name, filepath, start=range[0], end=range[1], scale=0.1)
+                    abc.double_alembic_export_by_geocache(maya_name, filepath, start=range[0], end=range[1], scale=scale)
                 except Exception as error:
-                    worker.warning("%s : cannot export abc because %s" % (namespace, error))
+                    worker.warning("%s : cannot export geocache because %s" % (namespace, error))
 
             worker.set_progress(3+n, max, 'Publishing Bake.')
             product.file.do_publish("Product Generation", True)
@@ -962,6 +1074,7 @@ class SubmitAssetAnimBaked(RunJobAction):
 
     _anim = flow.Parent(3)
     anim_actor = flow.Param([], ActorAnimChoices)
+    rescale = flow.BoolParam(True)
 
     CANCEL, OK, OK_ALL = 'Cancel', 'Run', 'All'
 
@@ -973,6 +1086,9 @@ class SubmitAssetAnimBaked(RunJobAction):
         return [self.CANCEL, self.OK]
 
     def _configure_job(self, job, button):
+
+        job.rescale.set(self.rescale.get())
+
         if button == self.OK:
             job.anim_actor.set(self.anim_actor.get())
         if button == self.OK_ALL:
@@ -1054,7 +1170,9 @@ class BaseAnimTask(ShotProductTask):
 class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
-    asset_to_bake = flow.Child(AssetAnimBakedGroup)
+    with flow.group("Export Stuff"):
+        export_anim_data = flow.Child(ExportAnimData)
+        asset_to_bake = flow.Child(AssetAnimBakedGroup)
 
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked, MayaBlastProduct, MayaSceneDescription,
@@ -1074,84 +1192,7 @@ class AnimTask(BaseAnimTask):
         if isinstance(product, MayaAnimWork):
             new_product = self.get_product_of_type(MayaAnimProduct, create=True)
             new_product.main_source.set(product)
-            new_product.generate(force=True, do_publish=True, do_validate=False)
-
-        if isinstance(product, MayaAnimProduct):
-
-            self.generate_camera_alembic(product)
-
-            # Generate scene description and layout abc
-            for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct):
-                product_json = self.get_product_of_type(product_type, create=True)
-                product_json.main_source.set(product)
-                job = product_json.generate(force=True, do_publish=True, do_validate=True)
-
-                if isinstance(product_type, ActorsAttributesJsonProduct):
-                    job.wait()
-
-            self.generate_actor_anim_baked(product)
-
-            self.create_confo_anim()
-
-    def generate_camera_alembic(self, product):
-
-        camera_task = self.get_shot().get_task_of_type(CameraTask)
-        file_name = "%s-CameraAnim" % self._shot.name()
-        cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
-        if not cam_work:
-            cam_work = camera_task.add_work_file(file_name, MayaAnimCamWork)
-        else:
-            cam_work = cam_work[0]
-
-        anim_input = camera_task.inputs.add_input_from_product(product)
-        cam_work.main_source.set(anim_input)
-        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
-
-    def generate_actor_anim_baked(self, product):
-
-        anim_actor = [ipt for ipt in self.inputs.mapped_items() if ipt.enabled.get() and isinstance(ipt, AssetActorInput)
-                      and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
-
-        for input in anim_actor:
-            asset_abc_name = "%s_%s" % (self._shot.name(), input.name())
-
-            if asset_abc_name in [opt.name() for opt in self.outputs.mapped_items()]:
-                product_abc = self.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaActorAnimBaked.FAMILY))
-            else:
-                product_abc = self.outputs.add(asset_abc_name, object_type=MayaActorAnimBaked)
-            product_abc.main_source.set(product)
-            product_abc.namespace.set(input.namespace.get())
-
-        job = self.asset_to_bake.jobs.create_job()
-        self.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
-        job.submit()
-        job.wait()
-
-    def create_confo_anim(self):
-
-        for task_name in ("Confo_anim", "Lighting", "FX"):
-            task = self.get_shot().get_task(task_name)
-            task.inputs.update_from_casting()
-
-            for product in self.products.mapped_items():
-                # do not evaluate maya scene and blast product
-                if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
-                        or type(product) not in self.available_product_types():
-                    continue
-
-                # add lighting inputs
-                input = task.inputs.add_input_from_product(product)
-
-                # write inputs attribute from product
-                if isinstance(product, MayaActorAnimBaked):
-                    input.namespace.set(product.namespace.get())
-                elif isinstance(product, MayaActorLayoutBaked):
-                    input.namespace.set(product.assets_linked.get())
-
-            if task_name == "Confo_anim":
-                work = task.get_default_work(create=True)
-                if not os.path.isfile(work.file_path()) or task.status.get() in ("TODO", "WTS"):
-                    work.initialize(do_publish=True, do_validate=False)
+            new_product.generate(force=True, do_publish=True, do_validate=True)
 
 
 class CameraMayaProduct(MayaProduct):

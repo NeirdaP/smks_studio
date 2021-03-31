@@ -111,6 +111,9 @@ class KitsuClient(ProdTrackerClient):
             shots.append(shot)
         return shots
 
+    def get_shot(self, shot_id):
+        return gazu.shot.get_shot(shot_id)
+
     @handle_route_error
     def get_asset_tasks(self, asset):
         tasks = []
