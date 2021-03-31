@@ -6,6 +6,7 @@ import os
 import logging
 
 from kabaret import flow
+from kabaret.flow.values import ChoiceValue
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
@@ -16,7 +17,74 @@ from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, B
     BlenderActorRenderLO, BlenderActorRenderMD
 
 
-from kabaret.flow.values import ChoiceValue
+class UpdateInputsAction(flow.Action):
+    _work = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._work.update()
+
+
+class UpdateViewLayersAction(flow.Action):
+    _work = flow.Parent(3)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._work.create_view_layers()
+
+
+class SelectionToViewLayerAction(flow.Action):
+
+    def get_target_collection(self):
+        raise NotImplementedError()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        for obj in bpy.context.selected_objects:
+            target_col = blender_utils.create_collection(self.get_target_collection(), suffix=False)
+
+            for col in obj.users_collection:
+                if col.name in [view_layer.name for view_layer in bpy.context.scene.view_layers]:
+                    col.objects.unlink(obj)
+
+            target_col.objects.link(obj)
+
+
+class SelectionToMaster(SelectionToViewLayerAction):
+    def get_target_collection(self):
+        return "Master"
+
+
+class SelectionToGlass(SelectionToViewLayerAction):
+    def get_target_collection(self):
+        return "Glass"
+
+
+class SelectionToHolo(SelectionToViewLayerAction):
+    def get_target_collection(self):
+        return "Holo"
+
+
+class ViewLayerManager(flow.Object):
+    with flow.group("View Layer Manager"):
+        update_view_layers = flow.Child(UpdateViewLayersAction)
+        with flow.group("Selection to"):
+            master = flow.Child(SelectionToMaster)
+            glass = flow.Child(SelectionToGlass)
+            holo = flow.Child(SelectionToHolo)
+        with flow.group("Selection to custom"):
+            custom_name = flow.Param("")
+
+
 class ActorRenderChoices(ChoiceValue):
 
     def __init__(self, parent, name):
@@ -72,63 +140,13 @@ class ShowActorsManager(flow.Object):
         actor = flow.Param([], ActorRenderChoices)
 
 
-class UpdateInputsAction(flow.Action):
-    _work = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        self._work.update()
-
-
-class SelectionToViewLayer(flow.Action):
-    _work = flow.Parent(2)
-
-    def get_target_collection(self):
-        raise NotImplementedError()
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-
-        for obj in bpy.context.selected_objects:
-            target_col = blender_utils.create_collection(self.get_target_collection(), suffix=False)
-
-            for col in obj.users_collection:
-                if col.name in ["Master", "Glass", "Holo", "Fx"]:
-                    col.objects.unlink(obj)
-
-            target_col.objects.link(obj)
-
-
-class SelectionToMaster(SelectionToViewLayer):
-    def get_target_collection(self):
-        return "Master"
-
-
-class SelectionToGlass(SelectionToViewLayer):
-    def get_target_collection(self):
-        return "Glass"
-
-
-class SelectionToHolo(SelectionToViewLayer):
-    def get_target_collection(self):
-        return "Holo"
-
-
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
 
     update_inputs = flow.Child(UpdateInputsAction)
     switch_actors = flow.Child(ShowActorsManager)
-    to_master = flow.Child(SelectionToMaster)
-    to_glass = flow.Child(SelectionToGlass)
-    to_holo = flow.Child(SelectionToHolo)
+    view_layer_manager = flow.Child(ViewLayerManager)
     muster = flow.Child(LightingContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
@@ -298,61 +316,9 @@ class BlenderLightingWork(BlenderWork):
         self.ingest_keyshot(worker)
 
     def configure_scene(self, job, worker, source_path):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        from smks_studio.flow.common.dcc_scripts.blender.lighting import set_layer_collection_visibility
-
         job.set_progress(60, 100, "Configure scene")
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
-
-        light_col = ["CM", "LT", "MT"]
-        view_layers = bpy.context.scene.view_layers
-        main_view_layer = view_layers.get("All")
-
-        master_col = blender_utils.create_collection("Master", suffix=False)
-        for obj in bpy.data.objects:
-            for used_col in obj.users_collection:
-                if not blender_utils.find_layer_collection(used_col.name, view_layer=main_view_layer).exclude:
-                    master_col.objects.link(obj)
-
-        glass_col = blender_utils.create_collection("Glass", suffix=False)
-        for obj in bpy.data.objects:
-            if obj.type == "MESH":
-                for mat in obj.data.materials:
-                    if not mat:
-                        continue
-                    if mat.get("Glass"):
-                        try:
-                            glass_col.objects.link(obj)
-                            master_col.objects.unlink(obj)
-                        except:
-                            pass
-
-        blender_utils.create_collection("Holo", suffix=False)
-
-        for view_layer in view_layers:
-
-            if view_layer.name == "All":
-                continue
-
-            light_col.append(view_layer.name)
-            to_affect_col = [view_layer.name for view_layer in view_layers]
-            to_affect_col.remove(view_layer.name)
-
-            for layer_col in view_layer.layer_collection.children:
-
-                if layer_col.name not in light_col:
-                    set_layer_collection_visibility(layer_col, "exclude", view_layer=view_layer)
-
-                if view_layer.name == "Master" and layer_col.name in to_affect_col:
-                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
-
-                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
-                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
-                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
-
-                if view_layer.name == "Holo" and layer_col.name in to_affect_col:
-                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
+        self.create_view_layers()
 
     def post_configure_scene(self, job, worker):
         return
@@ -553,6 +519,65 @@ class BlenderLightingWork(BlenderWork):
 
         for col in ("MT", "LT"):
             blender_utils.append_blender_objects(product.get_direct_read_path(), collection_pattern=col)
+
+    def create_view_layers(self):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import set_layer_collection_visibility
+
+        light_col = ["CM", "LT", "MT"]
+        view_layers = bpy.context.scene.view_layers
+        main_view_layer = view_layers.get("All")
+
+        for view_layer in view_layers:
+            if view_layer.name == "All":
+                continue
+
+            new_col = blender_utils.create_collection(view_layer.name, suffix=False)
+
+            if view_layer.name == "Master":
+                master_col = new_col
+                for obj in bpy.data.objects:
+                    if obj.type == "MESH":
+                        for used_col in obj.users_collection:
+                            if not blender_utils.find_layer_collection(used_col.name, view_layer=main_view_layer).exclude:
+                                try:
+                                    master_col.objects.link(obj)
+                                except:
+                                    pass
+
+            elif view_layer.name == "Glass":
+                glass_col = new_col
+                for obj in bpy.data.objects:
+                    if obj.type == "MESH":
+                        for mat in obj.data.materials:
+                            if not mat:
+                                continue
+                            if mat.get("Glass"):
+                                try:
+                                    glass_col.objects.link(obj)
+                                    master_col.objects.unlink(obj)
+                                except:
+                                    pass
+
+            light_col.append(view_layer.name)
+            to_affect_col = [view_layer.name for view_layer in view_layers]
+            to_affect_col.remove(view_layer.name)
+
+            for layer_col in view_layer.layer_collection.children:
+
+                if layer_col.name not in light_col:
+                    set_layer_collection_visibility(layer_col, "exclude", view_layer=view_layer)
+
+                if view_layer.name == "Master" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+
+                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
+
+                if view_layer.name == "Holo" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):

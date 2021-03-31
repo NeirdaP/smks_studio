@@ -79,6 +79,16 @@ class FXTask(Task):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.SIMU, UserDepartments.FX]
 
+    def on_validate(self, product):
+        super(FXTask, self).on_validate(product)
+
+        from smks_studio.flow.burrow.project.shot.comp import CompTask
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+
+        if isinstance(product, RenderProduct):
+            comp_task = self.get_shot().get_task_of_type(CompTask, create=True)
+            comp_task.inputs.add_input_from_product(product)
+
 
 class MayaFXScene(MayaShotTaskScene):
 
