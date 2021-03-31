@@ -48,6 +48,9 @@ class SelectionToViewLayerAction(flow.Action):
     def run(self, button):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import create_view_layer
+
+        create_view_layer(self.get_target_collection())
 
         for obj in bpy.context.selected_objects:
             target_col = blender_utils.create_collection(self.get_target_collection(), suffix=False)
@@ -74,6 +77,13 @@ class SelectionToHolo(SelectionToViewLayerAction):
         return "Holo"
 
 
+class SelectionToCustom(SelectionToViewLayerAction):
+    _group = flow.Parent(1)
+
+    def get_target_collection(self):
+        return self._group.custom_name.get()
+
+
 class ViewLayerManager(flow.Object):
     with flow.group("View Layer Manager"):
         update_view_layers = flow.Child(UpdateViewLayersAction)
@@ -83,6 +93,7 @@ class ViewLayerManager(flow.Object):
             holo = flow.Child(SelectionToHolo)
         with flow.group("Selection to custom"):
             custom_name = flow.Param("")
+            custom = flow.Child(SelectionToCustom)
 
 
 class ActorRenderChoices(ChoiceValue):
