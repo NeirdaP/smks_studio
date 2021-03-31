@@ -117,7 +117,7 @@ class LightingTask(BaseLightingTask):
 
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
-        if isinstance(product, BlenderProduct):
+        if isinstance(product, BlenderProduct) or isinstance(product, RenderProduct):
             # when validate blender product send render product to comp
             comp_task = self.get_shot().get_task_of_type(CompTask, create=True)
             render = self.get_product_of_type(RenderProduct)

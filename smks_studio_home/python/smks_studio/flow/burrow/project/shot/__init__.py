@@ -1476,6 +1476,10 @@ class Shots(Tasks):
         logger.debug('Folders detected: {}'.format(folders))
         for folder in folders:
             basename = os.path.basename(folder)
+            asset = os.path.split(folder)[1]
+            regex = r'(Act\d*_Seq\d*)_(Sh.*)'
+            capture = re.search(regex, asset)
+            sequence_name, shot_name = capture.groups()
             shot = self.get_shot_from_filename({}, basename)
             if not shot:
                 logger.error('Cannot find shot for file: {}'.format(basename))
@@ -1489,15 +1493,14 @@ class Shots(Tasks):
             if ingest_blasts:
                 blasts_folder = os.path.join(folder, 'Animation', 'OUTPUTS')
                 blasts = [os.path.join(blasts_folder, f) for f in os.listdir(blasts_folder) if f.endswith('.mp4')]
-                asset = os.path.split(folder)[1]
-                regex = r'(Act\d*_Seq\d*)_(Sh.*)'
-                capture = re.search(regex, asset)
-                sequence_name, shot_name = capture.groups()
+                blasts = sorted(blasts, reverse=True)  # SSAO blast need to be before the color one
                 self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH')
                 self.ingest_blasts(task, asset, folder)
             if ingest_mayascenes:
                 self.ingest_mayascenes(task, folder)
 
+            prod_tracker = self.root().project().production_tracker_client()
+            prod_tracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
         if ingest_do_confo_anim:
             for folder in folders:
                 self.ingest_do_confo_anim(folders[folder])
@@ -1512,7 +1515,7 @@ class Shots(Tasks):
         basename = os.path.basename(work.file_path())
         maya_scene = os.path.join(maya_folder, basename)
         if os.path.isfile(maya_scene):
-            logger.info('Copy and publish scene: {}'.format(maya_scene))
+            logger.debug('Copy and publish maya scene: {}'.format(maya_scene))
             shutil.copyfile(maya_scene, work.file_path())
             work.file.do_publish('Ingest From Anima', also_validate=True)
             return work.file_path()
@@ -1538,15 +1541,9 @@ class Shots(Tasks):
             shutil.rmtree(img_seq_dest)
         except OSError:
             pass
-        # logger.info('Copy blasts from {} to {}'.format(blast_color, product.movie.path()))
-        # shutil.copyfile(blast_color, product.movie.path())
-        # product.file.do_publish('Ingest From Anima')
         img_seq_source = os.path.join(folder, 'Animation', 'OUTPUTS', os.path.split(folder)[1] + '-Blast')
-        logger.info('Copy Image Sequence blasts from {} to {}'.format(img_seq_source, img_seq_dest))
+        logger.debug('Copy Image Sequence blasts from {} to {}'.format(img_seq_source, img_seq_dest))
         shutil.copytree(img_seq_source, img_seq_dest)
-        # logger.info('Copy Color Blasts from {} to {}'.format(blast_color, product.movie.path()))
-        # shutil.copyfile(blast_ssao, product.movie.path())
-        # product.file.do_publish('Ingest From Anima')
 
     def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None):
             # Add blasts to Kitsu
@@ -1559,9 +1556,9 @@ class Shots(Tasks):
                     task_id = task['id']
             try:
                 prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status)
-                logger.info('Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
+                logger.debug('Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
             except NameError:
-                logger.error('Cannot update production tracker status {}'.format(asset))
+                logger.error('Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
 
     def ingest_do_confo_anim(self, task):
         logger = logging.getLogger("kabaret.smks_studio.ingest")
