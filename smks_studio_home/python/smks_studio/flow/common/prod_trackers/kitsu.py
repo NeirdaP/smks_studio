@@ -321,6 +321,14 @@ class KitsuClient(ProdTrackerClient):
         status = gazu.task.get_task_status_by_short_name(status)
         gazu.task.add_comment(task_id, status, "%s change the status" % getpass.getuser())
 
+    def set_shot_task_status(self, sequence_name, shot_name, task_name, status):
+        shot_id = self.find_shot_id(sequence_name, shot_name)
+        tasks = self.get_shot_tasks(shot_id)
+        for task in tasks:
+            if task['task_type_name'] == task_name:
+                task_id = task['id']
+        self.set_task_status(task_id, status)
+
     def get_status_by_name(self, name):
         self._update_status()
         name = name.lower()
