@@ -2,6 +2,7 @@ import os
 import re
 from contextlib import contextmanager
 
+
 @contextmanager
 def path_not_found(logs, path):
     try:
@@ -9,13 +10,16 @@ def path_not_found(logs, path):
     except WindowsError:
         logs.append('Path not found: ' + path)
 
+
 def normpath(path):
     """Fix some problems with Maya evals or some file commands needing double escaped anti-slash '\\\\' in the path in Windows"""
     return os.path.normpath(path).replace('\\', '/')
 
+
 def pathjoin(*args):
     path = os.path.join(*args)
     return normpath(path)
+
 
 def validate_delivery(rootpath):
     """This will parse all the folders in the destination folder of the delivery to check for errors:
@@ -40,6 +44,7 @@ def validate_delivery(rootpath):
     logs += validate_txfiles(rootpath)
     return logs
 
+
 def validate_animshot(folderpath):
     """Do the checks done in Layout then check:
     - the Maya .ma scene is less than 300ko,
@@ -47,7 +52,7 @@ def validate_animshot(folderpath):
     - if there are 4 .wav files in the shot
     """
     logs = validate_shot(folderpath)
-    path = pathjoin(folderpath, 'Animation', 'WORKS') # Animation scenes
+    path = pathjoin(folderpath, 'Animation', 'WORKS')  # Animation scenes
     with path_not_found(logs, path):
         mas = [pathjoin(path, fn) for fn in os.listdir(path) if fn.endswith('-Animation.ma')]
         for ma in mas:
@@ -65,10 +70,11 @@ def validate_animshot(folderpath):
     soundpath = pathjoin(folderpath, 'Extra_Resources', 'ANIM_SOUNDS')
     with path_not_found(logs, soundpath):
         wavs = len([fn for fn in os.listdir(soundpath) if fn.endswith('.wav')])
-        if wavs_nb != 4:
+        if wavs != 4:
             text = "less" if wavs < 4 else "more"
             logs.append('There is {} than 4 .wav files in this folder: {}'.format(text, soundpath))
     return logs
+
 
 def validate_shot(folderpath):
     """Check for Layout and Animation tasks if:
@@ -89,6 +95,7 @@ def validate_shot(folderpath):
             logs.append('No reference_s movies in folder: ' + path)
     return logs
 
+
 def validate_asset_actors(folderpath):
     """Check if there is all 4 actors for the asset"""
     logs = []
@@ -100,6 +107,7 @@ def validate_asset_actors(folderpath):
             if not valid:
                 logs.append('The actor "{}" not found for asset: {}'.format(actor, actorspath))
     return logs
+
 
 def validate_txfiles(folderpath):
     """Check if any .tx file is present in all the subfolders"""
