@@ -1068,7 +1068,8 @@ class ActorAnimChoices(SmksMultiChoice):
     _anim = flow.Parent(3)
 
     def unfiltered_choices(self):
-        return [opt.name() for opt in self._anim.outputs.mapped_items() if isinstance(opt, MayaActorAnimBaked)]
+        return [ipt.name() for ipt in self._anim.inputs.mapped_items() if isinstance(ipt, AssetActorInput) and
+                ipt.actor.get() == MayaAnimActor.type_name()]
 
 
 class SubmitAssetAnimBaked(RunJobAction):
