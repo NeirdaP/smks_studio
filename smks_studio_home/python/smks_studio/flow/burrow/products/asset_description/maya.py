@@ -41,22 +41,24 @@ class MayaAssetDescription(AssetDescriptionJson):
                 except RuntimeError:
                     pass
             shapes = list(utils.get_shapes(utils.ls(mesh, l=True)))
-            meshes_dict[mesh_name] = dict(parent=mesh_parent,
-                                          user_attributes=user_attributes,
-                                          shape=shapes[-1],
-                                          material=get_shaders_from_objects(shapes)[-1])
+            materials = get_shaders_from_objects(shapes)
+            meshes_dict[mesh_name] = dict(
+                parent=mesh_parent,
+                user_attributes=user_attributes,
+                shape=shapes[-1],
+                material=materials[-1] if materials else ''
+            )
         return meshes_dict
 
     def get_asset_materials(self, meshes):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.utils.maya import shaders
-        from smks_core.utils.maya.surfacing.shading import get_shaders_from_objects
 
         materials = dict()
         for mesh in meshes.values():
             if 'material' in mesh:
-                material = mesh['material']
-                materials[material] = dict(type=utils.cmds.nodeType(material))
+                material = mesh.get('material')
+                if material:
+                    materials[material] = dict(type=utils.cmds.nodeType(material))
         return materials
 
     def get_asset_textures(self, materials):
