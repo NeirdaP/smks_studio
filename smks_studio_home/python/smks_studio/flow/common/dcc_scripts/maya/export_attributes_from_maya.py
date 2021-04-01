@@ -94,15 +94,13 @@ def get_visibility_driver(node):
 
     if cmds.attributeQuery(attrib, node=node, exists=True):
         source_attr = cmds.listConnections('%s.%s' % (node, attrib), s=True, p=True)
+        visible = cmds.getAttr('%s.%s' % (node, attrib))
 
         if cmds.keyframe(node, attribute=attrib, query=True):
             visible = False
 
-        elif source_attr:
+        elif source_attr and not visible:
             return source_attr[0].rsplit('.')
-
-        else:
-            visible = cmds.getAttr('%s.%s' % (node, attrib))
 
     else:
         return node, attrib  # The node is not a DAG node, thus not "visible"
