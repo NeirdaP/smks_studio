@@ -178,6 +178,7 @@ class BlenderActorRenderHI(BlenderActor):
 class BlenderActorRenderMD(BlenderActor):
     FAMILY = 'ActorRenderMD'
     MATERIALS_OUTPUT_NAMES = ['md', 'lo']
+    TEXTURES_MAP_QUALITY = 'md'
 
     @classmethod
     def type_name(cls):
