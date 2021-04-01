@@ -23,12 +23,18 @@ from .asset_task import AssetProductTask
 
 REPATH_REGEX = None
 
-def repair_texture_path(path):
+
+def repair_texture_path(path, low=False):
     import re
     global REPATH_REGEX
 
     if not REPATH_REGEX:
         REPATH_REGEX = re.compile(r'.VALID/(\w\w)/')
+
+    path = path.replace('\\', '/')
+
+    if '/OUTPUTS/' not in path:
+        return path
 
     new_path = path.replace('.WORK/', '.VALID/')
     if '.VALID/' not in new_path:
@@ -38,7 +44,10 @@ def repair_texture_path(path):
         new_path = '%s/OUTPUTS/%s' % (texture_root, texture_path)
 
     if not REPATH_REGEX.findall(new_path):
-        new_path = new_path.replace('.VALID/', '.VALID/hi/')
+        if low:
+            new_path = new_path.replace('.VALID/', '.VALID/lo/')
+        else:
+            new_path = new_path.replace('.VALID/', '.VALID/hi/')
     return new_path
 
 
@@ -1047,16 +1056,20 @@ class ActorizationTask(AssetProductTask):
 
         for texture in description["textures"]:
             texture = texture.replace('\\', '/')
+            errors = []
             if not os.path.exists(compute_smart_path(texture, environ)):
-                warnings.append("(%s) Cannot find %s" % (description_name, texture))
+                errors.append('Original does not exist')
             if 'OUTPUTS' in texture:
                 if 'VERSIONS' not in texture and 'VALID' not in texture:
-                    warnings.append("(%s) %s is not a valid path for texture" % (description_name, texture))
+                    errors.append('Is not VALID')
                 elif check_lo and '/lo/' not in texture:
-                    warnings.append("(%s) %s is not a low texture" % (description_name, texture))
-                valid_textures = compute_smart_path(repair_texture_path(texture), environ=environ)
-                if not os.path.exists(valid_textures):
-                    warnings.append("(%s) %s does not exits" % (description_name, texture))
+                    errors.append('Is not LOW')
+                valid_textures = repair_texture_path(texture, check_lo)
+                if not os.path.exists(compute_smart_path(valid_textures, environ=environ)):
+                    errors.append('Cannot find VALID (%s)' % valid_textures)
+            if errors:
+                warnings.append("(%s) Texture %s has some errors:\n\t- %s"
+                                % (description_name, texture, '\n\t- '.join(errors)))
 
     def check_actors(self):
         import os
@@ -1107,9 +1120,9 @@ class ActorizationTask(AssetProductTask):
                 maya_name = maya_name.lower().replace('_', '').replace('-', '') + 'shape'
                 match = [mesh for mesh in setup_meshes if maya_name in mesh]
                 if not match:
-                    warnings.append("Cannot find %s (%s) in Maya !" % (mesh_name, maya_name))
+                    warnings.append("Cannot match Blender object %s (%s) in Maya !" % (mesh_name, maya_name))
                 elif len(match) > 1:
-                    warnings.append("Too many match for %s (%s) in Maya !\n\t%s"
+                    warnings.append("Too many match for Blender object %s (%s) in Maya !\n\t%s"
                                     % (mesh_name, maya_name, ', '.join(match)))
 
         setup_attributes = set()
@@ -1128,7 +1141,24 @@ class ActorizationTask(AssetProductTask):
                         maya_attr = attr.split('__')[0]
                         maya_attr = maya_attr.replace('_', '').lower()
                         if maya_attr not in setup_attributes:
-                            warnings.append("Cannot find %s (%s) in Maya !" % (attr, maya_attr))
+                            warnings.append("Cannot match Blender attribute %s (%s) in Maya !" % (attr, maya_attr))
+
+        roots = lookdev_description['extra'].get('roots', dict())
+        if not roots:
+            warnings.append("No ROOT found !")
+        elif len(roots) > 1:
+            warnings.append("Too much ROOT found ! (%s)" % (', '.join(list(roots))))
+        else:
+            root_id = list(roots.values())[0].get('id', 1)
+            for name, mesh in lookdev_description['meshes'].items():
+                id = name.rsplit('.', 1)[-1]
+                try:
+                    id = int(id)
+                except (TypeError, ValueError) as e:
+                    id = 0
+                if id != root_id:
+                    warnings.append("Blender object %s ID does not match to root ID (%03d)" % (name, root_id))
+                            
         self._last_check.set(time.time())
         if warnings:
             for warning in warnings:

@@ -6,11 +6,34 @@ import logging
 
 from kabaret import flow
 
+
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob
+from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
+
+
+def repath_broken_textures(messager=None):
+    from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
+    from smks_studio.utils.file import compute_smart_path, make_smart_path
+    import maya.cmds as cmds
+
+    errors = []
+    processed = []
+    file_nodes = cmds.ls(type='file')
+
+    for node in file_nodes:
+        image_path = cmds.getAttr(node + '.fileTextureName')
+        new_path = repair_texture_path(image_path, low=True)
+        if new_path != image_path:
+            if os.path.isfile(compute_smart_path(new_path)):
+                cmds.setAttr(node + '.fileTextureName', new_path, type='string')
+            else:
+                messager('\tFailed to change path: cannot find valid path for %s'
+                               % os.path.basename(image_path))
+                errors.append(os.path.basename(image_path))
+    return processed, errors
 
 
 class BuildMayaWorkJob(MayaLocalJob):
@@ -34,7 +57,65 @@ class FakeMayaWorker(FakeWorker):
         QtWidgets.QMessageBox.warning(None, "Update Warning", message)
 
 
+class RepathTexturesJob(MayaLocalJob):
+
+    _asset = flow.Parent(7)
+    _task = flow.Parent(5)
+    _work = flow.Parent(3)
+    _group = flow.Parent(2)
+
+    def get_blender_exe(self):
+        return self._work.file.blender_edit._get_executable('')
+
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        worker.set_log_filename(self.get_log_filename())
+
+        main_source = self._work.file
+        utils.open_scene(main_source.working_path())
+        processed, errors = repath_broken_textures(messager=worker.message)
+
+        if errors:
+            for error in errors:
+                worker.warning('\tFailed to change path: cannot find valid path for %s' % error)
+
+        message = "SMKS Repath (%s images processed)" % len(processed)
+        utils.save_scene()
+        main_source.do_publish(publish_message=message, also_validate=True)
+        self._group.done.set(True)
+
+
+class SubmitRepathTexturesJob(RunJobAction):
+
+    def _configure_job(self, job, button):
+        pass
+
+
+class RepathTexturesJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return RepathTexturesJob
+
+
+class SubmitRepathJob(RunJobAction):
+
+    def _configure_job(self, job, button):
+        pass
+
+
+class RepathTexturesGroup(flow.Object):
+
+    done = flow.BoolParam()
+    jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
+    submit = flow.Child(SubmitRepathJob)
+
+
 class MayaWork(Work):
+
+    with flow.group("Special"):
+        repath_jobs = flow.Child(RepathTexturesGroup)
 
     def _injection_provider(self, slot_name, default_type):
         return MayaScene
