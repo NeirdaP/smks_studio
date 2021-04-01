@@ -844,6 +844,8 @@ def reset_normals(objects):
     for object in objects:
         if not object.data:
             continue
+        if not object.type == 'MESH':
+            continue
         normals = []
         for v in object.data.vertices:
             normals.append(v.normal)

@@ -44,6 +44,17 @@ def clean_maya_covid():
             script_path = os.path.join(user_scripts, script)
             print("REMOVE VIRUS %s" % script_path)
             os.remove(script_path)
+        if script == 'userSetup.py':
+            user_script = os.path.join(user_scripts, script)
+            user_content = []
+            with open(user_script) as fp:
+                for line in fp.readlines():
+                    if 'vaccine' not in line and 'leukocyte' not in line:
+                        user_content.append(line)
+                    else:
+                        print("REMOVE VIRUS %s:%s" % (script, line))
+            with open(user_script, 'w') as fp:
+                fp.writelines(user_content)
 
 
 def install_kabaret_ui_client():
@@ -384,6 +395,7 @@ def install_kabaret_batch_client():
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksMayaSession(session_name="SmksMaya")
     _SESSION.cmds.Cluster.connect_from_env()
+    clean_maya_covid()
 
 
 def install_env():
