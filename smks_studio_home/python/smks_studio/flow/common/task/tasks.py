@@ -413,11 +413,11 @@ class TasksGroupTask(Task):
         """
         return self.tasks.get_mapped(task_name)
 
-    def get_task_of_type(self, type, create=False):
+    def get_task_of_type(self, type, create=False, strict=True):
         """
         :rtype: Task
         """
-        return self.tasks.get_task_of_type(type, create=create)
+        return self.tasks.get_task_of_type(type, create=create, strict=True)
 
     def add_task(self, task_name, task_type=None):
         """
