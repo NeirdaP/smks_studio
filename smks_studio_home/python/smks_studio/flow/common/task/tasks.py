@@ -283,12 +283,12 @@ class Tasks(SmksMap, FolderMixin):
     def mapped_type(cls):
         return Task
 
-    def get_task_of_type(self, type, create=False, strict=False):
+    def get_task_of_type(self, task_type, create=False, strict=False):
         for name in self.mapped_names():
             item = self.get_mapped(name)
-            if not strict and isinstance(item, type):
+            if not strict and isinstance(item, task_type):
                 return item
-            elif type(item) is type:
+            elif type(item) is task_type:
                 return item
         if create:
             if self.has_mapped_name(type.TYPENAME):
@@ -413,11 +413,11 @@ class TasksGroupTask(Task):
         """
         return self.tasks.get_mapped(task_name)
 
-    def get_task_of_type(self, type, create=False, strict=True):
+    def get_task_of_type(self, type, create=False, strict=False):
         """
         :rtype: Task
         """
-        return self.tasks.get_task_of_type(type, create=create, strict=True)
+        return self.tasks.get_task_of_type(type, create=create, strict=strict)
 
     def add_task(self, task_name, task_type=None):
         """
