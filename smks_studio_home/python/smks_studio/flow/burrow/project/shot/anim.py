@@ -1175,6 +1175,13 @@ class AnimTask(BaseAnimTask):
         export_anim_data = flow.Child(ExportAnimData)
         asset_to_bake = flow.Child(AssetAnimBakedGroup)
 
+    def __init__(self, parent, name):
+        super(AnimTask, self).__init__(parent, name)
+
+        anim_baked = self.products.get_product_of_type(MayaAnimBaked, strict=True)
+        if anim_baked:
+            self.products.remove(anim_baked.name())
+
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked, MayaBlastProduct, MayaSceneDescription,
                 ActorsAttributesJsonProduct, CameraDistanceJsonProduct]

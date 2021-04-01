@@ -307,10 +307,12 @@ class ProductTask(Task):
                 return work
         return None
 
-    def get_product_of_type(self, product_type, create=False):
+    def get_product_of_type(self, product_type, create=False, strict=False):
         products = self.outputs.mapped_items()
         for product in products:
-            if isinstance(product, product_type):
+            if not strict and isinstance(product, product_type):
+                return product
+            elif type(product) is product_type:
                 return product
         if create:
             return self.outputs.add('', product_type)

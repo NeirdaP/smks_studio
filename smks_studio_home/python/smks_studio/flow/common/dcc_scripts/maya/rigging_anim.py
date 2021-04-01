@@ -138,13 +138,27 @@ def shift_time(start, end, time_shift, messager=None):
         camera_offset = offset_value + time_shift
         cmds.setAttr('{0}.offset'.format(node), camera_offset)
 
+    to_shift = []
+
     for particule in cmds.ls(type="nParticle"):
         attribute = "%s.startFrame" % particule
         connection = cmds.listConnections(attribute, s=True, d=False, plugs=True)
         while connection and 'animCurve' not in cmds.objectType(connection[0].split('.')[0]):
             attribute = connection[0]
             connection = cmds.listConnections(attribute, s=True, d=False, plugs=True)
+        to_shift.append(attribute)
 
+    for particule in cmds.ls(type="pointEmitter"):
+        attribute = "%s.rate" % particule
+        connection = cmds.listConnections(attribute, s=True, d=False, plugs=True)
+        while connection and 'animCurve' not in cmds.objectType(connection[0].split('.')[0]):
+            attribute = connection[0]
+            connection = cmds.listConnections(attribute.split('.output')[0].split('.outColor')[0], s=True, d=False,
+                                              plugs=True)
+        if 'frame' in attribute.lower():
+            to_shift.append(attribute)
+
+    for attribute in to_shift:
         keyframes = cmds.keyframe(attribute, q=True, valueChange=True, timeChange=True)
         if keyframes:
             for i in range(int(len(keyframes) / 2)):

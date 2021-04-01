@@ -80,15 +80,15 @@ class ConfoAnimTask(BaseLightingTask):
 
     def on_validate(self, product):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
-        super(BaseLightingTask, self).on_validate(product)
+        super(ConfoAnimTask, self).on_validate(product)
 
         if isinstance(product, BlenderProduct):
             # GENERATE LIGHTING
-            for task_type in ("Lighting", "FX"):
-                next_task = self.get_shot().get_task(task_type)
+            for task_type in (LightingTask, FXTask):
+                next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 next_task.inputs.update_from_casting()
 
-                if task_type == LightingTask:
+                if task_type is LightingTask:
                     key_shot_product = self.get_master_key_shots()
                     if key_shot_product:
                         next_task.inputs.add_input_from_product(key_shot_product)
