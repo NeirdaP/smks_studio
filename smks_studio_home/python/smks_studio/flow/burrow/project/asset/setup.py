@@ -110,7 +110,7 @@ class SetupProduct(MayaProduct):
             if not cmds.objExists(grp):
                 continue
 
-            child_list = cmds.listRelatives(grp)
+            child_list = cmds.listRelatives(grp, f=1)
             if not child_list:
                 continue
 
