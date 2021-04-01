@@ -65,7 +65,7 @@ class BlenderAssetDescription(AssetDescriptionJson):
     def get_extra_description(self):
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
-        extra_info = dict(controllers=dict())
+        extra_info = dict(controllers=dict(), roots=dict())
         for c_rig_add in utils.find_objects("*%s:CTRL_rigAdd*" % self.asset.name()):
             properties = dict()
             user_attributes = dict()
@@ -75,5 +75,22 @@ class BlenderAssetDescription(AssetDescriptionJson):
             properties['user_attributes'] = user_attributes
             properties['parent'] = c_rig_add.parent.name
             extra_info["controllers"][c_rig_add.name] = properties
+
+        for root in utils.find_objects("*%s:ROOT.*" % self.asset.name()):
+            properties = dict()
+            user_attributes = dict()
+            for key, value in dict(root).items():
+                if type(value) in (int, float, bool, str, list, dict):
+                    user_attributes[key] = value
+            properties['user_attributes'] = user_attributes
+            properties['parent'] = root.parent.name if root.parent else ''
+
+            id = root.name.rsplit('.', 1)[-1]
+            try:
+                properties['id'] = int(id)
+            except (TypeError, ValueError):
+                properties['id'] = 0
+
+            extra_info["roots"][root.name] = properties
 
         return extra_info
