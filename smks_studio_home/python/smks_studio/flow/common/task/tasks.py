@@ -283,10 +283,12 @@ class Tasks(SmksMap, FolderMixin):
     def mapped_type(cls):
         return Task
 
-    def get_task_of_type(self, type, create=False):
+    def get_task_of_type(self, type, create=False, strict=False):
         for name in self.mapped_names():
             item = self.get_mapped(name)
-            if isinstance(item, type):
+            if not strict and isinstance(item, type):
+                return item
+            elif type(item) is type:
                 return item
         if create:
             if self.has_mapped_name(type.TYPENAME):
