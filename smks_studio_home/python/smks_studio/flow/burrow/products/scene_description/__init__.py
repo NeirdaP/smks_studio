@@ -105,7 +105,7 @@ class SceneDescriptionJson(Product):
         else:
             product_file = self.file.get_version_path(version=version)
         if not product_file:
-            raise ValueError('The scene description .json file does not exists.')
+            raise ValueError('The scene description .json file does not exist.')
         with open(product_file, 'r') as fp:
             self._scene_description = json.load(fp)
         return self._scene_description

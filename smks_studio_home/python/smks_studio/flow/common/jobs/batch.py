@@ -21,7 +21,7 @@ from smks_studio.flow.common.file.file import FolderMixin
 from smks_studio.flow.common.user import UserType
 from smks_studio.utils.python import load_source_as_module
 
-from .local_job import OrganLocalJob, RunJobAction, Jobs, LocalJobLogEditAction
+from .local_job import OrganLocalJob, RunJobAction, Jobs, ShowWarning, ShowFormattedLog
 
 
 class SubmitBatchJob(RunJobAction):
@@ -49,39 +49,13 @@ class SubmitBatchJob(RunJobAction):
         pass
 
 
-class ShowWarning(LocalJobLogEditAction):
-
-    _job = flow.Parent()
-
-    def allow_context(self, context):
-        filename = self._job.log_filename.get()
-        return filename and os.path.isfile(filename)
-
-    def _get_command_args(self, button):
-        '''
-        Subclasses may return None here to cancel the command.
-        '''
-        import tempfile
-
-        filename = self._get_edited_path(button)
-        executable = self._get_executable(button)
-
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.log', delete=False)
-        warnings = []
-        with open(filename) as log_fp:
-            for line in log_fp.readlines():
-                if 'warning' in line.lower() or 'error' in line.lower():
-                    warnings.append(line.encode('utf-8'))
-        tmp_file.writelines(warnings)
-        return [executable, tmp_file.name]
-
-
 class BatchJob(OrganLocalJob):
 
     batch = flow.Parent(2)
 
     show_console = flow.Child(OrganLocalJob.show_console.related_type).ui(hidden=True)
     show_warning = flow.Child(ShowWarning)
+    show_formatted_log = flow.Child(ShowFormattedLog)
     current_item = flow.Connection(flow.Object)
 
     def get_log_filename(self):
@@ -134,6 +108,7 @@ class BatchJob(OrganLocalJob):
                     worker.message('Copy %s to %s' % (path, destination_path))
                     shutil.copyfile(path, destination_path)
             item.touch()
+        worker.message("-- Batch ENDED --")
         if errors:
             for error in errors:
                 worker.message("%s fail: %s" % (error[0].flow_object.get().oid(), error[1]))

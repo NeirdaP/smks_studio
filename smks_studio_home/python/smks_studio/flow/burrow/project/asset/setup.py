@@ -115,10 +115,14 @@ class SetupProduct(MayaProduct):
                 continue
 
             for child in child_list:
-                if cmds.getAttr(child + '.v') == False:
-                    continue
 
-                elif cmds.objectType(child, i='mesh'):
+                try:
+                    is_mesh = cmds.objectType(child, i='mesh')
+                except:
+                    cmds.error('"%s" is not a unique name, please use the "get homonyms" tool in the mod section '
+                               'of the supa tools and fix all clashing names before validate' % child)
+
+                if is_mesh:
                     obj_list.append(grp)
                 else:
                     obj_list.extend(self._get_all_bksn_objects(grps=[child]))
