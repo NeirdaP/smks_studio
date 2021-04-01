@@ -2,6 +2,7 @@
 Shot Module
 """
 import os
+import re
 import logging
 import csv
 import contextlib
@@ -1473,16 +1474,19 @@ class Shots(Tasks):
             r = self.get_anim_folders(folder)
             if r:
                 folders = dict(folders, **r)
-        logger.debug('Folders detected: {}'.format(folders))
+        logger.info('Ingest - Folders detected: {}'.format(folders.keys()))
+        total =  len(folders)*ingest_mayascenes + len(folders)*ingest_blasts + len(folders)*ingest_do_confo_anim
+        step = 0
+
         for folder in folders:
-            basename = os.path.basename(folder)
-            asset = os.path.split(folder)[1]
+            asset = os.path.basename(folder)
             regex = r'(Act\d*_Seq\d*)_(Sh.*)'
             capture = re.search(regex, asset)
             sequence_name, shot_name = capture.groups()
-            shot = self.get_shot_from_filename({}, basename)
+
+            shot = self.get_shot_from_filename({}, asset)
             if not shot:
-                logger.error('Cannot find shot for file: {}'.format(basename))
+                logger.error('Ingest - Cannot find shot for file: {}'.format(asset))
                 continue
             try:
                 task = shot.get_task("Animation")
@@ -1491,24 +1495,36 @@ class Shots(Tasks):
             folders[folder] = task
 
             if ingest_blasts:
+                step += 1
+                logger.info("Ingest - Copy Blasts %s\nprogress:%d" % (asset, 100.*step/total))
                 blasts_folder = os.path.join(folder, 'Animation', 'OUTPUTS')
                 blasts = [os.path.join(blasts_folder, f) for f in os.listdir(blasts_folder) if f.endswith('.mp4')]
                 blasts = sorted(blasts)  # SSAO blast need to be before the color one
                 self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH')
                 self.ingest_blasts(task, asset, folder)
-            if ingest_mayascenes:
-                self.ingest_mayascenes(task, folder)
 
-            prod_tracker = self.root().project().production_tracker_client()
-            prod_tracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
+            if ingest_mayascenes:
+                step += 1
+                logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100.*step/total))
+                self.ingest_mayascenes(sequence_name, shot_name, task, folder)
+
+            logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100.*step/total))
+            prodtracker = self.root().project().production_tracker_client()
+            prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
+            logger.info('Ingest for {} finished'.format(asset))
+
         if ingest_do_confo_anim:
             for folder in folders:
+                step += 1
+                logger.info("Ingest - Start Confo Anim %s\nprogress:%d" % (folder, 100.*(step+len(folders))/total))
                 self.ingest_do_confo_anim(folders[folder])
+        logger.info("Ingest Anima Finished\nprogress:100")
         logger.info('Ingest Anima Finished')
 
-    def ingest_mayascenes(self, task, folder):
+    def ingest_mayascenes(self, sequence_name, shot_name, task, folder):
         """Import maya scenes in Kabaret"""
         import shutil
+        from smks_studio.flow.burrow.project.shot.anim import MayaAnimProduct
         logger = logging.getLogger("kabaret.smks_studio.ingest")
         work = task.works.mapped_items()[0]
         maya_folder = os.path.join(folder, 'Animation', 'WORKS')
@@ -1518,9 +1534,29 @@ class Shots(Tasks):
             logger.debug('Copy and publish maya scene: {}'.format(maya_scene))
             shutil.copyfile(maya_scene, work.file_path())
             work.file.do_publish('Ingest From Anima', also_validate=True)
-            return work.file_path()
+            product = task.outputs.get_product_of_type(MayaAnimProduct)
+            job = product.make_product_jobs.last_job()
+            job.wait()
+            if job:
+                logs = job.get_log()
+                regex_err, regex_war = r'^(ERROR: .*)$',  r'^(WARNING: .*)$'
+                logs = re.sub(regex_err, r'<span style="color:red;font-weight:bold">\1</span>', logs, flags=re.MULTILINE)
+                logs = re.sub(regex_war, r'<span style="color:orange">\1</span>', logs, flags=re.MULTILINE)
+                logs = re.sub(r'\n', '<br>', logs)
+                task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
+                prodtracker = self.root().project().production_tracker_client()
+                prodtracker.post_task_comment(task_id, logs)
         else:
             logger.error('Cannot find Maya scene: {}'.format(maya_scene))
+
+    def get_shot_taskid(self, sequence_name, shot_name, task_name):
+        prod_tracker = self.root().project().production_tracker_client()
+        shot_id = prod_tracker.find_shot_id(sequence_name, shot_name)
+        tasks = prod_tracker.get_shot_tasks(shot_id)
+        for task in tasks:
+            if task['task_type_name'] == task_name:
+                task_id = task['id']
+        return task_id
 
     def ingest_blasts(self, task, asset, folder):
         """Import color blast then SSAO blast in Kabaret"""
@@ -1534,8 +1570,6 @@ class Shots(Tasks):
         except OSError as exception:
             if exception.errno != errno.EEXIST:
                 raise
-            elif exception == FileExistsError:
-                pass
         img_seq_dest = product.movie.path().replace('.mp4', '').replace('_Blast', '-Blast')
         try:
             shutil.rmtree(img_seq_dest)
