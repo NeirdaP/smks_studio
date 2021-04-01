@@ -18,6 +18,7 @@ class BlenderAssetDescription(AssetDescriptionJson):
 
     def get_asset_meshes(self):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender import shading
 
         cols = blender_utils.get_asset_roots(self._asset.name(), get_type="collection")
 
@@ -31,7 +32,9 @@ class BlenderAssetDescription(AssetDescriptionJson):
                         if type(value) in (int, float, bool, str, list, dict):
                             user_attributes[key] = value
                     properties['user_attributes'] = user_attributes
-                    properties['parent'] = mesh.parent.name
+                    properties['parent'] = mesh.parent.name if mesh.parent else ''
+                    mesh_materials = shading.get_object_materials(mesh)
+                    properties['materials'] = [material.name for material in mesh_materials]
                     meshes[mesh.name] = properties
         return meshes
 
