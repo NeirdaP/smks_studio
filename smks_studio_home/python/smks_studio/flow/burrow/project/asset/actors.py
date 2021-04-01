@@ -178,6 +178,7 @@ class BlenderActorRenderHI(BlenderActor):
 class BlenderActorRenderMD(BlenderActor):
     FAMILY = 'ActorRenderMD'
     MATERIALS_OUTPUT_NAMES = ['md', 'lo']
+    TEXTURES_MAP_QUALITY = 'md'
 
     @classmethod
     def type_name(cls):
@@ -192,6 +193,22 @@ class BlenderActorRenderLO(BlenderActor):
     @classmethod
     def type_name(cls):
         return "Actor Render LO"
+
+    def configure_actor(self):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        super(BlenderActorRenderLO, self).configure_actor()
+
+        for object in bpy.data.objects:
+            if object.type == "MESH":
+                for modifier in object.modifiers:
+                    if "SMOOTH" in modifier.type or modifier.type == "SUBSURF":
+                        modifier.levels -= 1
+                        if modifier.levels <= 0:
+                            object.modifiers.remove(modifier)
+                            break
+                        modifier.render_levels -= 1
 
 
 class BlenderActorRenderProxy(BlenderActor):

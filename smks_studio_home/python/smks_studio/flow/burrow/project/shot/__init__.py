@@ -3,8 +3,6 @@ Shot Module
 """
 import os
 import logging
-import csv
-import contextlib
 
 from kabaret import flow
 from kabaret.flow import Child
@@ -902,7 +900,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
         anim = flow.BoolParam()
         cameras = flow.BoolParam()
 
-
     with flow.group("Post process"):
         # force_surfacing = flow.BoolParam()
         force_relative_paths = flow.BoolParam()
@@ -915,51 +912,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def __init__(self, parent, name):
         super(MakeAnimaDelivery, self).__init__(parent, name)
-        self.package_csv = None
-        self.package_html = None
-        self.csv_writer = None
-
-    def init_report(self, dst_folder, package_name):
-        self.package_csv = open(os.path.join(dst_folder, package_name) + '.csv', 'w')
-        self.package_html = open(os.path.join(dst_folder, package_name) + '.html', 'w')
-        self.csv_writer = csv.writer(self.package_csv, quotechar='|', quoting=csv.QUOTE_MINIMAL)
-
-        self.package_html.write("""<style>%s</style>""" % self.REPORT_STYLE)
-
-    def add_report_row(self, row):
-        # write report
-        line = []
-        for elem in row:
-            if isinstance(elem, list):
-                line.append(' - '.join(elem))
-            else:
-                line.append(str(elem))
-
-        self.csv_writer.writerow(line)
-
-        self.package_html.write("<tr>")
-        for element in row:
-            if isinstance(element, list):
-                self.package_html.write("<td><table>%s</table></td>" % ''.join(
-                    '<tr><td>%s</td></tr>' % file for file in element
-                ))
-            else:
-                self.package_html.write("<td>%s</td>" % element)
-                self.package_html.write("</tr>")
-
-    @contextlib.contextmanager
-    def open_report_table(self, header):
-        self.csv_writer.writerow(header)
-        self.package_html.write('<table><tr>')
-        for h in header:
-            self.package_html.write("<th scope=\"col\">%s</th>" % h)
-        self.package_html.write("</tr>")
-        yield
-        self.package_html.write("</table>")
-
-    def close_report(self):
-        self.package_csv.close()
-        self.package_html.close()
 
     def _add_camera_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput

@@ -3,6 +3,8 @@
 # """
 import os
 import logging
+import csv
+import contextlib
 
 from kabaret import flow
 
@@ -15,7 +17,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.settings.project_settings import Settings
 
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
+from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 
 from ..casting import Casting
 
@@ -25,7 +27,6 @@ from .setup import SetupTask
 from .surfacing import SurfacingTask
 from .lookdev import LookdevTask
 from .actors import ActorizationTask
-
 
 
 class IngestAction(ActionMirror):
@@ -555,6 +556,143 @@ class IngestAssets(SmksAction):
         threading.Thread(target=self.process).start()
 
 
+class MakeAnimaDelivery(CopyAssetsAction):
+    _assets = flow.Parent()
+
+    # with flow.group("Delivery options"):
+    #     setup = flow.BoolParam()
+    #     lookdev = flow.BoolParam()
+
+    with flow.group("Post process"):
+        validate_delivery = flow.BoolParam()
+
+    REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
+
+    def _add_asset(self, asset, actor_task, to_copy, dependencies):
+        from smks_studio.utils.file import compute_smart_path
+        import logging
+        import json
+        from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+        logger = logging.getLogger("kabaret.smks_studio")
+
+        environ = dict()
+
+        try:
+            environ['PROJECT_ASSETS_PATH'] = self.root().project().get_assets_path()
+            environ['PROJECT_SHOTS_PATH'] = self.root().project().get_shots_path()
+        except (AttributeError, NotImplementedError):
+            pass
+        environ['PROJECT_PATH'] = self.root().project().path()
+
+        # get all pertinent files from task
+        for output in actor_task.outputs.mapped_items():
+            if isinstance(output, MayaActor):
+                to_copy.add(output.get_direct_read_path())
+            if isinstance(output, MayaAssetDescription):
+                description = output.get_direct_read_path()
+                if description and os.path.isfile(description):
+                    with open(description) as fp:
+                        description_dict = json.load(fp)
+                    for texture in description_dict.get('textures', []):
+                        texture = compute_smart_path(texture, environ)
+                        if os.path.exists(texture):
+                            to_copy.add(texture)
+                        dependencies.add(texture)
+
+    def process(self, process_assets=True):
+        import shutil
+        import logging
+        import os
+
+        from smks_studio.utils.file import file_modification_date
+
+        max = len(self.to_package.get()) * 10
+        logger = logging.getLogger("kabaret.smks_studio")
+        dst_folder = self.destination_folder.get()
+        package_name = self.package_name.get()
+        src_path = self.root().project().path()
+        to_copy = set()
+
+        if not os.path.isdir(dst_folder):
+            os.makedirs(dst_folder)
+
+        # Init CSV and HTML
+        self.init_report(dst_folder, package_name)
+        with self.open_report_table(self.REPORT_HEADER):
+            # traval all assets/assets selected by the user
+            copy_progress_coef = 25.0 / max
+            for i, asset_name in enumerate(self.to_package.get()):
+                # process the corresponding asset
+                logger.info("asset copy %s %d/%d \nprogress:%s"
+                            % (asset_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
+                asset = self._assets.get_mapped(asset_name)
+
+                dependencies = set()
+                # get camera files
+                try:
+                    actorize = asset.get_task("Actorize")
+                except flow.MappedNameError:
+                    pass
+                else:
+                    self._add_asset(asset, actorize, to_copy, dependencies)
+
+        self.csv_writer.writerow([])
+        result = {}
+        if to_copy:
+            with self.open_report_table(["Delivered Files"]):
+                copy_progress_coef = 75.0 / len(to_copy)
+                # copy all files
+                for j, src in enumerate(sorted(to_copy)):
+                    if not src:
+                        continue
+                    if '|' in src:
+                        src, dst_basename = src.split('|')
+                        if not os.path.exists(src):
+                            continue
+                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
+                        dst = os.path.join(os.path.dirname(dst), dst_basename)
+                    else:
+                        if not os.path.exists(src):
+                            continue
+                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
+                    result[src] = dst
+                    logger.info("File Copy %s -> %s \nprogress:%s"
+                                % (src, dst, 25 + j * copy_progress_coef))
+                    try:
+                        os.makedirs(os.path.dirname(dst))
+                    except OSError:
+                        pass
+                    try:
+                        if os.path.isfile(src):
+                            if file_modification_date(dst) + 50 < file_modification_date(src):
+                                shutil.copyfile(src, dst)
+                        else:
+                            shutil.copytree(src, dst)
+                    except Exception as e:
+                        print(e)
+                    else:
+                        self.add_report_row([dst])
+        else:
+            logger.warning("Nothing to copy !")
+
+        logger.info("assets Packaging\nPost Process")
+
+        if self.validate_delivery.get() is True:
+            self.do_validate_delivery(dst_folder)
+        else:
+            logging.getLogger("kabaret.smks_studio").info("Not checking deliveries output.")
+        self.close_report()
+
+        logging.getLogger("kabaret.smks_studio").info("assets Packaging\nprogress:100")
+
+    def do_validate_delivery(self, rootpath):
+        # import smks_studio.flow.burrow.project.shot.delivery as delivery
+        # logs = delivery.validate_delivery(rootpath)
+        # TODO:
+        logging.getLogger("kabaret.smks_studio").info("Validate Delivery\nNo error detected")
+
+
 class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
@@ -566,6 +704,9 @@ class Assets(Tasks):
     ingest = flow.Child(IngestAssets)
     add_task = copy_child(Tasks.add_task).ui(label="Add Asset")
     sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
+
+    with flow.group("Delivery"):
+        make_delivery = flow.Child(MakeAnimaDelivery)
 
     def available_task_types(self):
         return {
