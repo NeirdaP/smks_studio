@@ -75,6 +75,9 @@ class MayaAnimBaked(MayaAlembicBaked):
     FAMILY = 'AnimBaked'
     _shot = flow.Parent(4)
 
+    def update_from_source(self, source):
+        pass
+
 
 class CameraBaked(MayaAnimBaked):
     INGEST_PRIORITY = 100
@@ -120,9 +123,6 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         self.asset_from.set(input.asset.get())
         return True
-
-    def update_from_source(self, source):
-        pass
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

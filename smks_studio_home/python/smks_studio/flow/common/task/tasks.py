@@ -342,10 +342,10 @@ class Tasks(SmksMap, FolderMixin):
             elif type(item) is task_type:
                 return item
         if create:
-            if self.has_mapped_name(type.TYPENAME):
-                self.change_type(type.TYPENAME, type)
-                return self.get_mapped(type.TYPENAME)
-            return self.add(type.TYPENAME, type)
+            if self.has_mapped_name(task_type.TYPENAME):
+                self.change_type(task_type.TYPENAME, task_type)
+                return self.get_mapped(task_type.TYPENAME)
+            return self.add(task_type.TYPENAME, task_type)
         return None
 
     def path_basename(self):
