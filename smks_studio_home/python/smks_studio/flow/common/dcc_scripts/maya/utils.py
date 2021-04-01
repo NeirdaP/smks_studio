@@ -1836,8 +1836,8 @@ def repath_all_with_smart_paths():
         if os.path.exists(path):
             change_reference(reference, path)
 
-def get_camera(name):
-    return cmds.ls(name, type="camera")[0]
+def get_camera(name, type="camera"):
+    return cmds.ls(name, type=type)[0]
 
 
 def bake_hair(namespace, first, last, export_path, name, messager):
@@ -1932,3 +1932,51 @@ def uniform_scale(object, scale, freeze=False):
             )
         except RuntimeError as e:
             logging.getLogger('kabaret.smks_studio.maya').warning("Cannot Freeze %s: %s" % (object, e))
+
+
+def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=None):
+    import math
+
+    messager = messager or print_message
+
+    data = {}
+
+    start, end = get_range()
+    for frame in range(int(start), int(end), frame_step):
+        cmds.currentTime(frame)
+
+        for namespace in namespaces_list:
+            data[namespace] = []
+            max_bb = [0, 0, 0, 0, 0, 0]
+
+            print(namespace)
+            if not cmds.objExists("%sRN" % namespace,):
+                messager('%s : cannot find reference node' % namespace)
+                namespaces_list.remove(namespace)
+                continue
+
+            # create the asset bbox
+            for shape in cmds.ls(cmds.referenceQuery("%sRN" % namespace, nodes=True), l=True, et=("mesh", "gpuCache")):
+                for transform in cmds.listRelatives(shape, parent=True, type="transform", f=True):
+
+                    for n, coord in enumerate(cmds.xform(transform, q=True, bb=True, ws=True)):
+                        if abs(coord) > abs(max_bb[n]):
+                            max_bb[n] = coord
+
+            W = abs(max_bb[3] - max_bb[0])
+            D = abs(max_bb[4] - max_bb[1])
+            H = abs(max_bb[5] - max_bb[2])
+            x = max_bb[3] - (W * 0.5)
+            y = max_bb[4] - (D * 0.5)
+            z = max_bb[5] - (H * 0.5)
+
+            cam_x, cam_y, cam_z= get_world_transformations(camera)[0]
+            distance = math.sqrt((x - cam_x)**2 + (y - cam_y)**2 + (z - cam_z) ** 2)
+            data[namespace].append(distance)
+
+    for namespace in namespaces_list:
+        data[namespace] = min(data[namespace])
+        if not data[namespace]:
+            del data[namespace]
+
+    return data
