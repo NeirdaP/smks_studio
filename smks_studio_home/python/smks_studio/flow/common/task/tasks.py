@@ -1,4 +1,6 @@
 import os
+import csv
+import contextlib
 
 from kabaret import flow
 
@@ -156,6 +158,55 @@ class CopyAssetsAction(SmksAction):
     DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
     OK = 'Copy'
 
+    def __init__(self, parent, name):
+        super(CopyAssetsAction, self).__init__(parent, name)
+        self.package_csv = None
+        self.package_html = None
+        self.csv_writer = None
+
+    def init_report(self, dst_folder, package_name):
+        self.package_csv = open(os.path.join(dst_folder, package_name) + '.csv', 'w')
+        self.package_html = open(os.path.join(dst_folder, package_name) + '.html', 'w')
+        self.csv_writer = csv.writer(self.package_csv, quotechar='|', quoting=csv.QUOTE_MINIMAL)
+
+        self.package_html.write("""<style>%s</style>""" % self.REPORT_STYLE)
+
+    def add_report_row(self, row):
+        # write report
+        line = []
+        for elem in row:
+            if isinstance(elem, list):
+                line.append(' - '.join(elem))
+            else:
+                line.append(str(elem))
+
+        self.csv_writer.writerow(line)
+
+        self.package_html.write("<tr>")
+        for element in row:
+            if isinstance(element, list):
+                self.package_html.write("<td><table>%s</table></td>" % ''.join(
+                    '<tr><td>%s</td></tr>' % file for file in element
+                ))
+            else:
+                self.package_html.write("<td>%s</td>" % element)
+                self.package_html.write("</tr>")
+
+
+    @contextlib.contextmanager
+    def open_report_table(self, header):
+        self.csv_writer.writerow(header)
+        self.package_html.write('<table><tr>')
+        for h in header:
+            self.package_html.write("<th scope=\"col\">%s</th>" % h)
+        self.package_html.write("</tr>")
+        yield
+        self.package_html.write("</table>")
+
+    def close_report(self):
+        self.package_csv.close()
+        self.package_html.close()
+
     def _add_product_task(self, task, to_copy, asset_dependencies):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
@@ -283,16 +334,18 @@ class Tasks(SmksMap, FolderMixin):
     def mapped_type(cls):
         return Task
 
-    def get_task_of_type(self, type, create=False):
+    def get_task_of_type(self, task_type, create=False, strict=False):
         for name in self.mapped_names():
             item = self.get_mapped(name)
-            if isinstance(item, type):
+            if not strict and isinstance(item, task_type):
+                return item
+            elif type(item) is task_type:
                 return item
         if create:
-            if self.has_mapped_name(type.TYPENAME):
-                self.change_type(type.TYPENAME, type)
-                return self.get_mapped(type.TYPENAME)
-            return self.add(type.TYPENAME, type)
+            if self.has_mapped_name(task_type.TYPENAME):
+                self.change_type(task_type.TYPENAME, task_type)
+                return self.get_mapped(task_type.TYPENAME)
+            return self.add(task_type.TYPENAME, task_type)
         return None
 
     def path_basename(self):
@@ -411,11 +464,11 @@ class TasksGroupTask(Task):
         """
         return self.tasks.get_mapped(task_name)
 
-    def get_task_of_type(self, type, create=False):
+    def get_task_of_type(self, type, create=False, strict=False):
         """
         :rtype: Task
         """
-        return self.tasks.get_task_of_type(type, create=create)
+        return self.tasks.get_task_of_type(type, create=create, strict=strict)
 
     def add_task(self, task_name, task_type=None):
         """

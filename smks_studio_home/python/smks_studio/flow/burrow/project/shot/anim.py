@@ -21,7 +21,7 @@ from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct, ActorsAttributesJsonProduct, \
-    CameraAttributesJsonProduct
+    CameraAttributesJsonProduct, CameraDistanceJsonProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
 from .shot_task import ShotProductTask
@@ -983,7 +983,8 @@ class ExportAnimData(SmksAction):
         self.generate_camera_alembic(anim_product)
 
         # Generate scene description and layout abc
-        for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct):
+        for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct,
+                             CameraDistanceJsonProduct):
             product_json = self._task.get_product_of_type(product_type, create=True)
             product_json.main_source.set(anim_product)
             job = product_json.generate(force=True, do_publish=True, do_validate=True)
@@ -1067,7 +1068,8 @@ class ActorAnimChoices(SmksMultiChoice):
     _anim = flow.Parent(3)
 
     def unfiltered_choices(self):
-        return [opt.name() for opt in self._anim.outputs.mapped_items() if isinstance(opt, MayaActorAnimBaked)]
+        return [ipt.name() for ipt in self._anim.inputs.mapped_items() if isinstance(ipt, AssetActorInput) and
+                ipt.actor.get() == MayaAnimActor.type_name()]
 
 
 class SubmitAssetAnimBaked(RunJobAction):
@@ -1174,9 +1176,16 @@ class AnimTask(BaseAnimTask):
         export_anim_data = flow.Child(ExportAnimData)
         asset_to_bake = flow.Child(AssetAnimBakedGroup)
 
+    def __init__(self, parent, name):
+        super(AnimTask, self).__init__(parent, name)
+
+        anim_baked = self.products.get_product_of_type(MayaAnimBaked, strict=True)
+        if anim_baked:
+            self.products.remove(anim_baked.name())
+
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked, MayaBlastProduct, MayaSceneDescription,
-                ActorsAttributesJsonProduct]
+                ActorsAttributesJsonProduct, CameraDistanceJsonProduct]
 
     def get_default_product_type(self):
         return MayaAnimProduct

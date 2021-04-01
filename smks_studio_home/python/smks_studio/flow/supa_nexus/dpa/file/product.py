@@ -511,9 +511,11 @@ class Products(SmksMap, FolderMixin):
     def _fill_row_style(self, style, item, row):
          item.file._fill_ui(style)
 
-    def get_product_of_type(self, product_type, create=False):
+    def get_product_of_type(self, product_type, create=False, strict=False):
         for item in self.mapped_items():
-            if isinstance(item, product_type):
+            if not strict and isinstance(item, product_type):
+                return item
+            elif type(item) is product_type:
                 return item
         if create:
             return self.add('', product_type)

@@ -10,7 +10,9 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction, indexed_relation
 
-from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, OrganLocalJob, RunJobAction
+from smks_studio.flow.common.jobs.local_job import (
+    OrganLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
+)
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Products, Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
@@ -176,6 +178,7 @@ class BlenderActorRenderHI(BlenderActor):
 class BlenderActorRenderMD(BlenderActor):
     FAMILY = 'ActorRenderMD'
     MATERIALS_OUTPUT_NAMES = ['md', 'lo']
+    TEXTURES_MAP_QUALITY = 'md'
 
     @classmethod
     def type_name(cls):
@@ -190,6 +193,22 @@ class BlenderActorRenderLO(BlenderActor):
     @classmethod
     def type_name(cls):
         return "Actor Render LO"
+
+    def configure_actor(self):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        super(BlenderActorRenderLO, self).configure_actor()
+
+        for object in bpy.data.objects:
+            if object.type == "MESH":
+                for modifier in object.modifiers:
+                    if "SMOOTH" in modifier.type or modifier.type == "SUBSURF":
+                        modifier.levels -= 1
+                        if modifier.levels <= 0:
+                            object.modifiers.remove(modifier)
+                            break
+                        modifier.render_levels -= 1
 
 
 class BlenderActorRenderProxy(BlenderActor):
@@ -948,6 +967,8 @@ class ActorOutputs(Products):
 class ActorSanityCheckJob(OrganLocalJob):
 
     _actor = flow.Parent(2)
+    show_warnings = flow.Child(ShowWarning)
+    show_formatted_log = flow.Child(ShowFormattedLog)
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
@@ -1071,6 +1092,43 @@ class ActorizationTask(AssetProductTask):
                 warnings.append("(%s) Texture %s has some errors:\n\t- %s"
                                 % (description_name, texture, '\n\t- '.join(errors)))
 
+    def check_blender_root_and_ids(self, lookdev_description, warnings):
+
+        roots = lookdev_description['extra'].get('roots', dict())
+        if not roots:
+            warnings.append("No ROOT found !")
+        elif len(roots) > 1:
+            warnings.append("Too much ROOT found ! (%s)" % (', '.join(list(roots))))
+        else:
+            root_id = list(roots.values())[0].get('id', 1)
+            for name, mesh in lookdev_description['meshes'].items():
+                id = name.rsplit('.', 1)[-1]
+                try:
+                    id = int(id)
+                except (TypeError, ValueError) as e:
+                    id = 0
+                if id != root_id:
+                    warnings.append("Blender object %s ID does not match to root ID (%03d)" % (name, root_id))
+
+    def check_c_rig_add(self, setup_description, warnings):
+        setup_attributes = set()
+        maya_c_rig_adds = setup_description["extra"].get("controllers", dict())
+        if maya_c_rig_adds:
+            for c_rig_add, data in maya_c_rig_adds.items():
+                for attr, value in data['user_attributes'].items():
+                    setup_attributes.add(attr.replace('_', '').lower())
+
+            if not setup_attributes:
+                warnings.append("Cannot find any C Rig Add attributes in Maya Setup !")
+            else:
+                blender_c_rig_adds = setup_description["extra"].get("controllers", dict())
+                for c_rig_add, data in blender_c_rig_adds.items():
+                    for attr, value in data['user_attributes'].items():
+                        maya_attr = attr.split('__')[0]
+                        maya_attr = maya_attr.replace('_', '').lower()
+                        if maya_attr not in setup_attributes:
+                            warnings.append("Cannot match Blender attribute %s (%s) in Maya !" % (attr, maya_attr))
+
     def check_actors(self):
         import os
 
@@ -1111,6 +1169,8 @@ class ActorizationTask(AssetProductTask):
             warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
         else:
             for mesh_name, data in lookdev_description.get("meshes", dict()).items():
+                if not data.get('parent'):
+                    warnings.append("Blender object %s has not parent !" % mesh_name)
                 user_attributes = data.get("user_attributes", dict())
                 try:
                     maya_name = user_attributes["maya_name"]
@@ -1120,45 +1180,15 @@ class ActorizationTask(AssetProductTask):
                 maya_name = maya_name.lower().replace('_', '').replace('-', '') + 'shape'
                 match = [mesh for mesh in setup_meshes if maya_name in mesh]
                 if not match:
-                    warnings.append("Cannot match Blender object %s (%s) in Maya !" % (mesh_name, maya_name))
+                    warnings.append("Cannot match Blender object %s (maya_name: %s, short_name: %s) in Maya !"
+                                    % (mesh_name, user_attributes["maya_name"], maya_name))
                 elif len(match) > 1:
-                    warnings.append("Too many match for Blender object %s (%s) in Maya !\n\t%s"
-                                    % (mesh_name, maya_name, ', '.join(match)))
+                    warnings.append("Too many match for Blender object %s (maya_name: %s, short_name: %s) in Maya !"
+                                    "\n\t%s" % (mesh_name, user_attributes["maya_name"], maya_name, ', '.join(match)))
 
-        setup_attributes = set()
-        maya_c_rig_adds = setup_description["extra"].get("controllers", dict())
-        if maya_c_rig_adds:
-            for c_rig_add, data in maya_c_rig_adds.items():
-                for attr, value in data['user_attributes'].items():
-                    setup_attributes.add(attr.replace('_', '').lower())
+        self.check_c_rig_add(setup_description, warnings)
+        self.check_blender_root_and_ids(lookdev_description, warnings)
 
-            if not setup_attributes:
-                warnings.append("Cannot find any C Rig Add attributes in Maya Setup !")
-            else:
-                blender_c_rig_adds = setup_description["extra"].get("controllers", dict())
-                for c_rig_add, data in blender_c_rig_adds.items():
-                    for attr, value in data['user_attributes'].items():
-                        maya_attr = attr.split('__')[0]
-                        maya_attr = maya_attr.replace('_', '').lower()
-                        if maya_attr not in setup_attributes:
-                            warnings.append("Cannot match Blender attribute %s (%s) in Maya !" % (attr, maya_attr))
-
-        roots = lookdev_description['extra'].get('roots', dict())
-        if not roots:
-            warnings.append("No ROOT found !")
-        elif len(roots) > 1:
-            warnings.append("Too much ROOT found ! (%s)" % (', '.join(list(roots))))
-        else:
-            root_id = list(roots.values())[0].get('id', 1)
-            for name, mesh in lookdev_description['meshes'].items():
-                id = name.rsplit('.', 1)[-1]
-                try:
-                    id = int(id)
-                except (TypeError, ValueError) as e:
-                    id = 0
-                if id != root_id:
-                    warnings.append("Blender object %s ID does not match to root ID (%03d)" % (name, root_id))
-                            
         self._last_check.set(time.time())
         if warnings:
             for warning in warnings:
