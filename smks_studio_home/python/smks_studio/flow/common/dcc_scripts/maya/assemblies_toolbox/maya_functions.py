@@ -90,6 +90,7 @@ def get_reference(selection=True):
             pass
     if not references:
         raise Exception("no reference found for %s" % cmds.ls(sl=True))
+    references = list(set(references))
     return references
 
 
