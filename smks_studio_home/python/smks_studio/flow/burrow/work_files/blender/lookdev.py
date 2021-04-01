@@ -20,39 +20,18 @@ from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRende
 from . import BlenderWork
 
 
-REPATH_REGEX = None
-
-
 def repath_broken_textures(messager=None):
-    global REPATH_REGEX
+    from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
     import bpy
-    import time
 
     errors = []
     processed = []
 
-    if not REPATH_REGEX:
-        REPATH_REGEX = re.compile(r'.VALID/(\w\w)/')
-
     for image in bpy.data.images:
         image_path = image.filepath
-        image_path = image_path.replace('\\', '/')
-        if 'OUTPUTS' in image_path and ('.VALID/' not in image_path or '/hi/' not in image_path):
-            new_path = image_path.replace('.WORK/', '.VALID/')
-            if '.VALID/' not in new_path:
-                texture_root, texture_path = new_path.rsplit('/OUTPUTS/', 1)
-                messager(texture_path)
-                texture_path = texture_path.split('/', 1)
-                texture_path = 'VERSIONS/%s.VALID/%s' % (texture_path[0], texture_path[1])
-                new_path = '%s/OUTPUTS/%s' % (texture_root, texture_path)
-            else:
-                messager(new_path)
-
-            processed.append(os.path.basename(image_path))
-            if not REPATH_REGEX.findall(new_path):
-                new_path = new_path.replace('.VALID/', '.VALID/hi/')
-            if os.path.exists(new_path):
-                messager("\tChange to %s" % new_path)
+        new_path = repair_texture_path(image_path)
+        if new_path != image_path:
+            if os.path.isfile(new_path):
                 image.filepath = new_path
             else:
                 messager('\tFailed to change path: cannot find valid path for %s'
@@ -440,11 +419,17 @@ class RepathTexturesJobs(SingleRunningJobs):
         return RepathTexturesJob
 
 
+class SubmitRepathJob(RunJobAction):
+
+    def _configure_job(self, job, button):
+        pass
+
+
 class RepathTexturesGroup(flow.Object):
 
     done = flow.BoolParam()
     jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
-    submit = flow.Child(SubmitRescaleJob)
+    submit = flow.Child(SubmitRepathJob)
 
 
 class FlowTests(QATest):

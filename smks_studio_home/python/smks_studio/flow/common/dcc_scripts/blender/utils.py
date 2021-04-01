@@ -661,7 +661,7 @@ def get_asset_roots(asset_name, get_type="object"):
 def save_scene(filepath=None, messager=None):
     """
     save scene as new version.
-    save as .v000 if does not exists
+    save as .v000 if does not exist
     """
     if messager:
         messager("Save %s" % (filepath or bpy.data.libraries[0].filepath))

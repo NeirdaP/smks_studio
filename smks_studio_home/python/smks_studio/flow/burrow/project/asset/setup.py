@@ -83,10 +83,47 @@ class SetupProduct(MayaProduct):
             if not os.path.exists(path):
                 path = self.find_texture_path(path, textures_path_cache, worker.message) or path
             cmds.setAttr(texture_attr, make_smart_path(path), type="string")
+
+        self.set_bksn()
         utils.fix_broken_shader()
         utils.reap_references(worker.message)
         utils.save_scene(self.file.path())
 
+    def set_bksn(self):
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+
+        geo_group = 'GEO'
+
+        bksn_objects = self._get_all_bksn_objects([geo_group])
+
+        maya_utils.add_objects_to_set(bksn_objects, bake.get_bksn_name(self._asset.name()))
+
+    def _get_all_bksn_objects(self, grps):
+
+        import maya.cmds as cmds
+
+        obj_list = []
+        for grp in grps:
+
+            if not cmds.objExists(grp):
+                continue
+
+            child_list = cmds.listRelatives(grp)
+            if not child_list:
+                continue
+
+            for child in child_list:
+                if cmds.getAttr(child + '.v') == False:
+                    continue
+
+                elif cmds.objectType(child, i='mesh'):
+                    obj_list.append(grp)
+                else:
+                    obj_list.extend(self._get_all_bksn_objects(grps=[child]))
+
+        return obj_list
 
 class ForSetupInput(VersionableInput):
 

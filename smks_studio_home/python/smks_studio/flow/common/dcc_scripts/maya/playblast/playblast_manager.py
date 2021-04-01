@@ -1130,7 +1130,7 @@ class PlayBlastManager(object):
         connection = maya.cmds.listConnections(attribute, s=True, d=False, plugs=True)
         while connection:
             connections = maya.cmds.listConnections(connection[0].split('.output')[0], s=True, d=False,
-                                                    plugs=True)
+                                                    plugs=True) or []
             connection = [c for c in connections if 'FOV' in c or 'focal' in c]
             if connection:
                 attribute = connection[0]
