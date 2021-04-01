@@ -3,6 +3,7 @@
 # """
 
 import os
+import json
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.common.file.json_file import JsonFile
@@ -29,13 +30,13 @@ class AttributesJsonProduct(MayaProduct):
         maya_utils.open_scene(source.get_direct_read_path())
 
         worker.set_progress(1, 2, 'exporting data.')
-        self.export(product_file)
+        self.export(product_file, worker)
 
         worker.set_progress(2, 2, 'Publishing Scene.')
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
 
-    def export(self, product_file):
+    def export(self, product_file, worker):
         from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
@@ -47,7 +48,7 @@ class AttributesJsonProduct(MayaProduct):
 class ActorsAttributesJsonProduct(AttributesJsonProduct):
     FAMILY = 'ActorsAttributes'
 
-    def export(self, product_file):
+    def export(self, product_file, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -75,7 +76,7 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
     INGEST_PRIORITY = 160
     FAMILY = 'CameraAttributes'
 
-    def export(self, product_file):
+    def export(self, product_file, worker):
         from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_for_camera
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
@@ -91,5 +92,22 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
             execute_for_camera(json_filepath, camera)
 
 
+class CameraDistanceJsonProduct(AttributesJsonProduct):
+    INGEST_PRIORITY = 1
+    FAMILY = 'DistanceToCamera'
 
+    def export(self, product_file, worker):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
+        to_evaluate = []
+        for input in self._task.inputs.mapped_items():
+            if input.enabled.get() and isinstance(input, AssetActorInput):
+                namespace = input.namespace.get()
+                to_evaluate.append(namespace)
+
+        camera = maya_utils.get_camera(self._asset.get_cameras(), type="transform")
+
+        data = maya_utils.get_distance_from_camera(to_evaluate, camera, messager=worker.warning)
+        with open(product_file, 'w') as outfile:
+            json.dump(data, outfile, indent=4, sort_keys=True)
