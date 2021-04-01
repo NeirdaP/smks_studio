@@ -48,6 +48,9 @@ class AttributesJsonProduct(MayaProduct):
 class ActorsAttributesJsonProduct(AttributesJsonProduct):
     FAMILY = 'ActorsAttributes'
 
+    def update_from_source(self, source):
+        pass
+
     def export(self, product_file, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
@@ -95,6 +98,9 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
 class CameraDistanceJsonProduct(AttributesJsonProduct):
     INGEST_PRIORITY = 1
     FAMILY = 'DistanceToCamera'
+
+    def update_from_source(self, source):
+        pass
 
     def export(self, product_file, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
