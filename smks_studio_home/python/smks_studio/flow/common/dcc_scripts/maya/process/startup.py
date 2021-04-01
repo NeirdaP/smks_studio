@@ -11,6 +11,41 @@ _MWW = None
 _SESSION = None
 
 
+def clean_maya_covid():
+    """
+    https://forums.autodesk.com/t5/maya-forum/saving-file-creates-a-warning-in-chinese-characters/td-p/9731549
+    We are aware of a script that is attempting to clean out a previous malicious code
+    that was floating around a few months back
+    """
+    import maya.cmds as cmds
+    import os
+
+    script_nodes = cmds.ls("vaccine_gene", type="script")
+    if script_nodes:
+        print("REMOVE VIRUS %s" % script_nodes)
+        cmds.delete(script_nodes)
+
+    script_nodes = cmds.ls("breed_gene", type="script")
+    if script_nodes:
+        print("REMOVE VIRUS %s" % script_nodes)
+        cmds.delete(script_nodes)
+
+    jobs = cmds.scriptJob(lj=True)
+    for job in jobs:
+        if "leukocyte.antivirus()" in job:
+            print("REMOVE VIRUS %s" % job)
+            id = job.split(":")[0]
+            if id.isdigit():
+                cmds.scriptJob(k=int(id), f=True)
+
+    user_scripts = os.path.join(cmds.internalVar(userAppDir=True), "scripts")
+    for script in os.listdir(user_scripts):
+        if 'vaccine' in script:
+            script_path = os.path.join(user_scripts, script)
+            print("REMOVE VIRUS %s" % script_path)
+            os.remove(script_path)
+
+
 def install_kabaret_ui_client():
     import maya.utils
 
@@ -162,6 +197,8 @@ def install_kabaret_ui_client():
             import functools
             import maya.cmds as cmds
 
+            clean_maya_covid()
+
             if reminder_number == 3:
                 file_path = cmds.file(q=True, sn=True)
                 if file_path:
@@ -265,6 +302,7 @@ def install_kabaret_ui_client():
 
         def start(self):
             from qtpy import QtCore
+            clean_maya_covid()
 
             if not self.main_window_manager:
                 self.main_window_manager = MayaWindowManager(self)
