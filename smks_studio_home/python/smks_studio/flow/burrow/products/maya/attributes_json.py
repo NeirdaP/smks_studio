@@ -63,7 +63,7 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
                 namespace = input.namespace.get()
                 asset = input.asset.get().name()
                 to_export.append(namespace)
-                to_export += maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)))
+                to_export += maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)), relatives=False)
 
         execute_in_maya(to_export, product_file)
 
