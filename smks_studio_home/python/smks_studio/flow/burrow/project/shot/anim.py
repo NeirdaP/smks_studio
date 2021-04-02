@@ -930,37 +930,26 @@ class ExportAnimData(SmksAction):
         cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
 
     def generate_actor_anim_baked(self):
-
         job = self._task.asset_to_bake.jobs.create_job()
         self._task.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
         job.submit()
         job.wait()
 
     def create_confo_anim(self):
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
 
-        for task_name in ("Confo_anim", "Lighting", "FX"):
-            task = self._task.get_shot().get_task(task_name)
-            task.inputs.update_from_casting()
+        for product in self._task.products.mapped_items():
+            if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
+                    or type(product) not in self._task.available_product_types():
+                continue
 
-            for product in self._task.products.mapped_items():
-                # do not evaluate maya scene and blast product
-                if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
-                        or type(product) not in self._task.available_product_types():
-                    continue
+            self._task.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
 
-                # add lighting inputs
-                input = task.inputs.add_input_from_product(product)
-
-                # write inputs attribute from product
-                if isinstance(product, MayaActorAnimBaked):
-                    input.namespace.set(product.namespace.get())
-                elif isinstance(product, MayaActorLayoutBaked):
-                    input.namespace.set(product.assets_linked.get())
-
-            if task_name == "Confo_anim":
-                work = task.get_default_work(create=True)
-                if not os.path.isfile(work.file_path()) or task.status.get() in ("TODO", "WTS"):
-                    work.initialize(do_publish=True, do_validate=False)
+        confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
+        work = confo_task.get_default_work(create=True)
+        if not os.path.isfile(work.file_path()) or confo_task.status.get() in ("TODO", "WTS"):
+            work.initialize(do_publish=True, do_validate=False)
 
     def thread_process(self):
         anim_product_type = self._task.get_default_product_type()
@@ -1183,12 +1172,34 @@ class AnimTask(BaseAnimTask):
         :param  product: object on which you process validation (work or product)
         """
 
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
+
         super(AnimTask, self).on_validate(product)
 
         if isinstance(product, MayaAnimWork):
             new_product = self.get_product_of_type(MayaAnimProduct, create=True)
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
+
+        elif not isinstance(product, MayaBlastProduct) or not isinstance(product, MayaAnimProduct) \
+                or not type(product) not in self.available_product_types():
+            self.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
+
+    def send_product_to_task(self, product, task_types=None):
+
+        for task_type in task_types:
+            task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
+            task.inputs.update_from_casting()
+
+            # add as inputs
+            input = task.inputs.add_input_from_product(product)
+
+            # write inputs attribute from product
+            if isinstance(product, MayaActorAnimBaked):
+                input.namespace.set(product.namespace.get())
+            elif isinstance(product, MayaActorLayoutBaked):
+                input.namespace.set(product.assets_linked.get())
 
 
 class CameraMayaProduct(MayaProduct):
@@ -1324,7 +1335,8 @@ class CameraTask(BaseAnimTask):
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
         if isinstance(product, CameraAnimMayaProduct):
-            from smks_studio.flow.burrow.project.shot.lighting import BaseLightingTask, LightingTask
+            from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+            from smks_studio.flow.burrow.project.shot.fx import FXTask
 
             # generate cameraBaked and Json products
             for product_type in (CameraBaked, CameraAttributesJsonProduct):
@@ -1332,10 +1344,8 @@ class CameraTask(BaseAnimTask):
                 new_product = self.get_product_of_type(product_type, create=True)
                 new_product.main_source.set(product)
 
-                confo_task = self.get_shot().get_task_of_type(BaseLightingTask)
-                lighting_task = self.get_shot().get_task_of_type(LightingTask)
-
-                for task in (confo_task, lighting_task):
+                for task_type in (ConfoAnimTask, LightingTask, FXTask):
+                    task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                     if not new_product.name() in task.inputs.mapped_items():
                         task.inputs.add_input_from_product(new_product)
 
