@@ -929,21 +929,7 @@ class ExportAnimData(SmksAction):
         cam_work.main_source.set(anim_input)
         cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
 
-    def generate_actor_anim_baked(self, product):
-
-        anim_actor = [ipt for ipt in self._task.inputs.mapped_items() if
-                      ipt.enabled.get() and isinstance(ipt, AssetActorInput)
-                      and isinstance(ipt.actor.get_actor(), MayaAnimActor)]
-
-        for input in anim_actor:
-            asset_abc_name = "%s_%s" % (self._shot.name(), input.name())
-
-            if asset_abc_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-                product_abc = self._task.outputs.get_mapped("%s-%s" % (asset_abc_name, MayaActorAnimBaked.FAMILY))
-            else:
-                product_abc = self._task.outputs.add(asset_abc_name, object_type=MayaActorAnimBaked)
-            product_abc.main_source.set(product)
-            product_abc.namespace.set(input.namespace.get())
+    def generate_actor_anim_baked(self):
 
         job = self._task.asset_to_bake.jobs.create_job()
         self._task.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
@@ -992,7 +978,7 @@ class ExportAnimData(SmksAction):
             if isinstance(product_type, ActorsAttributesJsonProduct):
                 job.wait()
 
-        self.generate_actor_anim_baked(anim_product)
+        self.generate_actor_anim_baked()
 
         self.create_confo_anim()
 
@@ -1024,19 +1010,20 @@ class AssetAnimBakedJob(MayaLocalJob):
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
         range = self._task._shot.get_range_with_preroll()
 
-        for n, output_name in enumerate(self.anim_actor.get()):
+        for n, namespace in enumerate(self.anim_actor.get()):
+            product_name = "%s_%s" % (self._task._shot.name(), namespace)
 
-            try:
-                product = next(opt for opt in self._task.outputs.mapped_items() if opt.name() == output_name)
-            except StopIteration:
-                worker.warning("%s : product not found" % output_name)
-                continue
+            if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
+                product = self._task.outputs.get_mapped("%s-%s" % (product_name, MayaActorAnimBaked.FAMILY))
+            else:
+                product = self._task.outputs.add(product_name, object_type=MayaActorAnimBaked)
+            product.main_source.set(source)
+            product.namespace.set(namespace)
 
             if not product.link_to_asset():
-                worker.warning("%s : cannot find asset from" % output_name)
+                worker.warning("%s : cannot find asset from" % namespace)
                 continue
 
-            namespace = product.namespace.get()
             asset_name = product.asset_from.get().name()
             maya_name = "%s:%s" % (namespace, asset_name)
             filepath = product.file.path().replace("\\", "/")
@@ -1049,7 +1036,7 @@ class AssetAnimBakedJob(MayaLocalJob):
             with open(product.file.path(), 'w'):
                 pass
 
-            worker.set_progress(2+n, max, 'exporting alembic %s.' % namespace)
+            worker.set_progress(1+n, max, 'exporting alembic %s.' % namespace)
             try:
                 abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=scale)
             except Exception as error:
@@ -1059,7 +1046,7 @@ class AssetAnimBakedJob(MayaLocalJob):
                 except Exception as error:
                     worker.warning("%s : cannot export geocache because %s" % (namespace, error))
 
-            worker.set_progress(3+n, max, 'Publishing Bake.')
+            worker.set_progress(2+n, max, 'Publishing Bake.')
             product.file.do_publish("Product Generation", True)
 
 
@@ -1068,7 +1055,7 @@ class ActorAnimChoices(SmksMultiChoice):
     _anim = flow.Parent(3)
 
     def unfiltered_choices(self):
-        return [ipt.name() for ipt in self._anim.inputs.mapped_items() if isinstance(ipt, AssetActorInput) and
+        return [ipt.namespace.get() for ipt in self._anim.inputs.mapped_items() if isinstance(ipt, AssetActorInput) and
                 ipt.actor.get() == MayaAnimActor.type_name()]
 
 
