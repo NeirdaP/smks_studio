@@ -1491,13 +1491,15 @@ class Shots(Tasks):
             job.wait()
             if job:
                 logs = job.get_log()
-                regex_err, regex_war = r'^(ERROR: .*)$',  r'^(WARNING: .*)$'
-                logs = re.sub(regex_err, r'<span style="color:red;font-weight:bold">\1</span>', logs, flags=re.MULTILINE)
-                logs = re.sub(regex_war, r'<span style="color:orange">\1</span>', logs, flags=re.MULTILINE)
-                logs = re.sub(r'\n', '<br>', logs)
+                warnings = job.warnings.get()
+                # regex = re.compile(r'^((?:ERROR|WARNING): .*)$')
+                # logs = regex.findall(logs)
+                # logs = '<span style="color:orange">' + re.sub(r'\n', '<br>', logs) + '</span>'
                 task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
+                warnings = '<span style="color:orange;font-weight:bold">WARNINGS:</span><br>' + '<br>'.join(warnings)
                 prodtracker = self.root().project().production_tracker_client()
-                prodtracker.post_task_comment(task_id, logs)
+                # prodtracker.post_task_comment(task_id, logs)
+                prodtracker.post_task_comment(task_id, warnings)
         else:
             logger.error('Cannot find Maya scene: {}'.format(maya_scene))
 
