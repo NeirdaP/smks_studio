@@ -1841,14 +1841,15 @@ def get_camera(name, type="camera"):
 
 
 def bake_hair(namespace, first, last, export_path, name, messager):
-    messager('Exporting Hair Cache to %r' % (export_path,))
+    messager('Exporting Hair Cache to %r from %s' % (export_path, namespace))
 
     samples = 3
     exported = []
 
     try:
         nodes = cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
-    except RuntimeError:
+    except RuntimeError as e:
+        messager(e)
         return exported
     yeti_nodes = cmds.ls(nodes, type='pgYetiMaya')
     for yeti_node in yeti_nodes:
