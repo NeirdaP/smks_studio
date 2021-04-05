@@ -1044,7 +1044,7 @@ def reference_path(ref, resolved=False):
         print(e)
         filepath = cmds.referenceQuery(node+'RN', filename=True, unresolvedName=not resolved)
 
-    filepath = re.sub(r"{\d}", "", filepath)
+    filepath = re.sub(r"{\d*}", "", filepath)
     return filepath
 
 
