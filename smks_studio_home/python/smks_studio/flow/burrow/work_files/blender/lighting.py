@@ -338,12 +338,17 @@ class BlenderLightingWork(BlenderWork):
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import remove_all_in_collection
 
         job.set_progress(0, 100, "Copy Confo")
         bpy.ops.wm.open_mainfile(filepath=source_path)
 
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
+
+        for col in bpy.data.collections:
+            if col.name in ("MT", "LT"):
+                remove_all_in_collection(col)
 
         job.set_progress(30, 100, "Ingest keyShot")
         self.ingest_keyshot(worker)
