@@ -63,7 +63,7 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
                 namespace = input.namespace.get()
                 asset = input.asset.get().name()
                 to_export.append(namespace)
-                to_export += maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)))
+                to_export += maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)), relatives=False)
 
         execute_in_maya(to_export, product_file)
 
@@ -117,3 +117,46 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
         data = maya_utils.get_distance_from_camera(to_evaluate, camera, messager=worker.warning)
         with open(product_file, 'w') as outfile:
             json.dump(data, outfile, indent=4, sort_keys=True)
+
+    def read_and_apply(self, input_actors, blender=False, maya=False):
+        json_filepath = self.file.path()
+        if not os.path.exists(json_filepath):
+            return
+
+        with open(json_filepath) as json_file:
+            data = json.load(json_file)
+
+        all_distances = [d for d in data.values() if isinstance(d, float)]
+        min_dst = min(all_distances)
+        max_dst = max(all_distances)
+        dist = max_dst - min_dst
+
+        LOD = {}
+
+        if blender:
+            from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD, \
+                BlenderActorRenderLO, BlenderActorRenderProxy
+
+            LOD = {
+                (min_dst, dist * 0.25): BlenderActorRenderHI,
+                (dist * 0.25, dist * 0.5): BlenderActorRenderMD,
+                (dist * 0.5, dist * 0.75): BlenderActorRenderLO,
+                (dist * 0.75, max_dst): BlenderActorRenderProxy
+            }
+
+        if maya:
+            return
+
+        for input_actor in input_actors:
+            namespace = input_actor.namespace.get()
+
+            if not data.get(namespace):
+                continue
+
+            asset_distance = data[namespace]
+
+            for lod_range in LOD.keys():
+                if asset_distance >= lod_range[0] and asset_distance < lod_range[1]:
+                    print("switch", namespace, "to", LOD[lod_range].type_name())
+                    input_actor.actor.set(LOD[lod_range].type_name())
+                    break

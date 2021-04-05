@@ -730,17 +730,17 @@ def ensure_selection_set_exists(selection_set_name, messager):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name):
+def list_set_content(set_name, relatives=True):
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
         return []
     try:
         content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
-        return []
-    if content:
+        content = []
+    if content and relatives:
         return content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
-    return []
+    return content
 
 
 def ensure_group_exists(group_path, messager):
