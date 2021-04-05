@@ -6,15 +6,14 @@ import os
 import logging
 
 from kabaret import flow
-from kabaret.flow.values import ChoiceValue
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LightingContextMusterGroup, LightingMusterGroup
-from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
-    BlenderActorRenderLO, BlenderActorRenderMD
+from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD,\
+    BlenderActorRenderLO, BlenderActorRenderProxy
 
 
 class UpdateInputsAction(flow.Action):
@@ -87,30 +86,21 @@ class SelectionToCustom(SelectionToViewLayerAction):
 class ViewLayerManager(flow.Object):
     with flow.group("View Layer Manager"):
         update_view_layers = flow.Child(UpdateViewLayersAction)
-        with flow.group("Selection to"):
-            master = flow.Child(SelectionToMaster)
-            glass = flow.Child(SelectionToGlass)
-            holo = flow.Child(SelectionToHolo)
-        with flow.group("Selection to custom"):
-            custom_name = flow.Param("")
-            custom = flow.Child(SelectionToCustom)
-
-
-class ActorRenderChoices(ChoiceValue):
-
-    def __init__(self, parent, name):
-        super(ActorRenderChoices, self).__init__(parent, name)
-        self._choices = {
-            BlenderActorRenderUHI.type_name(): BlenderActorRenderUHI,
-            BlenderActorRenderHI.type_name(): BlenderActorRenderHI,
-            BlenderActorRenderMD.type_name(): BlenderActorRenderMD,
-            BlenderActorRenderLO.type_name(): BlenderActorRenderLO
-        }
+    with flow.group("Selection to"):
+        master = flow.Child(SelectionToMaster)
+        glass = flow.Child(SelectionToGlass)
+        holo = flow.Child(SelectionToHolo)
+    with flow.group("Selection to custom"):
+        custom_name = flow.Param("")
+        custom = flow.Child(SelectionToCustom)
 
 
 class SwitchActorAction(flow.Action):
+    _group = flow.Parent()
     _work = flow.Parent(3)
-    actor_manager_group = flow.Parent()
+
+    def get_actor_resolution(self):
+        raise NotImplementedError()
 
     def needs_dialog(self):
         return False
@@ -120,9 +110,12 @@ class SwitchActorAction(flow.Action):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender.utils import replace_linked_collection
 
-        actor_choose = self.actor_manager_group.actor.get()
+        actor_choose = self.get_actor_resolution()
 
-        objects = bpy.context.selected_objects
+        if self._work.selected_asset.get():
+            objects = bpy.context.selected_objects
+        else:
+            objects = bpy.data.objects
 
         asset_collections = set()
         for obj in objects:
@@ -140,6 +133,26 @@ class SwitchActorAction(flow.Action):
             collection["actor_resolution"] = actor_choose
 
 
+class SwitchToActorHigh(SwitchActorAction):
+    def get_actor_resolution(self):
+        return BlenderActorRenderHI.type_name()
+
+
+class SwitchToActorMid(SwitchActorAction):
+    def get_actor_resolution(self):
+        return BlenderActorRenderMD.type_name()
+
+
+class SwitchToActorLow(SwitchActorAction):
+    def get_actor_resolution(self):
+        return BlenderActorRenderLO.type_name()
+
+
+class SwitchToActorProxy(SwitchActorAction):
+    def get_actor_resolution(self):
+        return BlenderActorRenderProxy.type_name()
+
+
 class ShowActorsManager(flow.Object):
 
     _asset = flow.Parent(6)
@@ -147,8 +160,12 @@ class ShowActorsManager(flow.Object):
     _work = flow.Parent(2)
 
     with flow.group("Switch actor"):
+        #from_camera_distance = flow.Child(UpdateActorFromCamera)
         selected_asset = flow.BoolParam(True)
-        actor = flow.Param([], ActorRenderChoices)
+        switch_to_high = flow.Child(SwitchToActorHigh)
+        switch_to_mid = flow.Child(SwitchToActorMid)
+        switch_to_low = flow.Child(SwitchToActorLow)
+        switch_to_proxy = flow.Child(SwitchToActorProxy)
 
 
 class LightingContext(BlenderContext):
