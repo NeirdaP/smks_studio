@@ -1798,7 +1798,7 @@ def fix_broken_shader(messager=None):
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             try:
-                shaders.assignObjectListToShader(objList=[my_referenced_object], shader=material)
+                shading.assign_shader(material, [my_referenced_object])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 
