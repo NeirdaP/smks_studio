@@ -81,11 +81,14 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
                                 float(i) / files_count)
             try:
                 img.save(dst_file)
-            except:
-                dst_file = dst_file.rsplit('.', 1)[0] + '.png'
+            except Exception as e:
+                progress_vistor("Cannot save %s due to %s" % (dst_file, e),
+                                float(i) / files_count)
                 try:
-                    img.save(dst_file)
-                except:
+                    img.save(dst_file, compression='jpeg')
+                except Exception as e2:
+                    progress_vistor("Cannot save %s due to %s" % (dst_file, e2),
+                                    float(i) / files_count)
                     shutil.copyfile(full_path, dst_file)
 
 
