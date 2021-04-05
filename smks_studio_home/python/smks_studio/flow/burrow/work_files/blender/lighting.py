@@ -274,7 +274,8 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
-        from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
+        from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
+            CameraDistanceJsonProduct
 
         print("\n")
 
@@ -290,6 +291,10 @@ class BlenderLightingWork(BlenderWork):
 
             if product is None:
                 self._task.inputs.remove(input.name())
+
+            elif isinstance(product, CameraDistanceJsonProduct):
+                actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
+                #product.read_and_apply(actors, blender=True)
 
             elif isinstance(product, MayaActorAnimBaked):
                 self.ingest_anim_baked(input, worker)
