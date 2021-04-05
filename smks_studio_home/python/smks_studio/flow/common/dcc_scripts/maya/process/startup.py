@@ -30,7 +30,7 @@ def clean_maya_covid():
         print("REMOVE VIRUS %s" % script_nodes)
         cmds.delete(script_nodes)
 
-    jobs = cmds.scriptJob(lj=True)
+    jobs = cmds.scriptJob(lj=True) or []
     for job in jobs:
         if "leukocyte.antivirus()" in job:
             print("REMOVE VIRUS %s" % job)
