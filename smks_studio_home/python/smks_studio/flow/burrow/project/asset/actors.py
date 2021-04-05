@@ -298,6 +298,22 @@ class MayaActor(MayaProduct):
             path = new_path
         return path
 
+    def repath_textures_to_low(self, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.utils.file import compute_smart_path, make_smart_path
+
+        textures_path_cache = dict()
+        for texture_attr, path in shading.textures_path():
+            path = compute_smart_path(path)
+            if not os.path.exists(path):
+                try:
+                    path = self.find_texture_path(path, textures_path_cache, worker.message) or path
+                except ValueError as e:
+                    worker.message(str(e))
+            path = self.repath_to_low(path)
+            cmds.setAttr(texture_attr, make_smart_path(path), type="string")
+
     def find_texture_path(self, original_path, textures_path_cache, messager):
         """
         :param original_path:
@@ -386,31 +402,19 @@ class MayaActor(MayaProduct):
             path = cmds.getAttr("%s.fileTextureName" % node)
             if not os.path.exists(compute_smart_path(path)):
                 basename = os.path.basename(path).rsplit('.', 1)[0]
-                print("%s is not valid" % basename)
+                print("%s does not exists" % basename)
                 if basename in available_textures:
                     cmds.setAttr("%s.fileTextureName" % node,
                                  make_smart_path(available_textures[basename]), type="string")
 
     def post_configure_scene(self, job, worker):
-        import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import shading
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.utils.file import compute_smart_path, make_smart_path
 
-        textures_path_cache = dict()
-        for texture_attr, path in shading.textures_path():
-            path = compute_smart_path(path)
-            if not os.path.exists(path):
-                try:
-                    path = self.find_texture_path(path, textures_path_cache, worker.message) or path
-                except ValueError as e:
-                    worker.message(str(e))
-            path = self.repath_to_low(path)
-            cmds.setAttr(texture_attr, make_smart_path(path), type="string")
         self.fix_broken_textures()
         utils.fix_broken_shader()
         utils.clean_renders_nodes()
         self.clean_eyes()
+        self.repath_textures_to_low(worker)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -1093,14 +1097,19 @@ class ActorizationTask(AssetProductTask):
                                 % (description_name, texture, '\n\t- '.join(errors)))
 
     def check_blender_root_and_ids(self, lookdev_description, warnings):
-
+        from smks_studio.utils.math_utils import transform_is_identity
         roots = lookdev_description['extra'].get('roots', dict())
         if not roots:
             warnings.append("No ROOT found !")
         elif len(roots) > 1:
             warnings.append("Too much ROOT found ! (%s)" % (', '.join(list(roots))))
         else:
-            root_id = list(roots.values())[0].get('id', 1)
+            root_name, root = list(roots.items())[0]
+            root_id = root.get('id', 1)
+            transforms = root.get('transforms')
+            if transforms:
+                if not transform_is_identity((transforms["translation"], transforms["rotation"], transforms["scale"])):
+                    warnings.append("Blender ROOT %s has non null transforms" % root_name)
             for name, mesh in lookdev_description['meshes'].items():
                 id = name.rsplit('.', 1)[-1]
                 try:
