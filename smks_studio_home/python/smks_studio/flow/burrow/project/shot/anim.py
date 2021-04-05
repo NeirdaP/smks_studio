@@ -1174,6 +1174,10 @@ class AnimTask(BaseAnimTask):
 
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
+        from .shot_task import BABGroup
+
+        if isinstance(product, BABGroup):
+            return
 
         super(AnimTask, self).on_validate(product)
 
