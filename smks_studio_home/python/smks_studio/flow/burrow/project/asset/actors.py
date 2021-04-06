@@ -1100,9 +1100,9 @@ class ActorizationTask(AssetProductTask):
         from smks_studio.utils.math_utils import transform_is_identity
         roots = lookdev_description['extra'].get('roots', dict())
         if not roots:
-            warnings.append("No ROOT found !")
+            warnings.append("No Blender ROOT found !")
         elif len(roots) > 1:
-            warnings.append("Too much ROOT found ! (%s)" % (', '.join(list(roots))))
+            warnings.append("Too much Blender ROOT found ! (%s)" % (', '.join(list(roots))))
         else:
             root_name, root = list(roots.items())[0]
             root_id = root.get('id', 1)
