@@ -84,12 +84,13 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
             except Exception as e:
                 progress_vistor("Cannot save %s due to %s" % (dst_file, e),
                                 float(i) / files_count)
+                shutil.copyfile(full_path, dst_file)
                 try:
-                    img.save(dst_file, compression='jpeg')
+                    img.save(dst_file, compression='tiff_jpeg')
                 except Exception as e2:
                     progress_vistor("Cannot save %s due to %s" % (dst_file, e2),
                                     float(i) / files_count)
-                    shutil.copyfile(full_path, dst_file)
+
 
 
 def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFont=12, logo_size=(0.1, 0.1),

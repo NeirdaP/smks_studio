@@ -38,7 +38,7 @@ class MayaAssetDescription(AssetDescriptionJson):
             for attr in (utils.cmds.listAttr(mesh, userDefined=True) or []):
                 try:
                     user_attributes[attr] = utils.cmds.getAttr("%s.%s" % (mesh, attr))
-                except RuntimeError:
+                except (RuntimeError, ValueError):
                     pass
             shapes = list(utils.get_shapes(utils.ls(mesh, l=True)))
             materials = get_shaders_from_objects(shapes)
@@ -55,7 +55,7 @@ class MayaAssetDescription(AssetDescriptionJson):
         from smks_core.utils.maya.surfacing.shading import get_shaders_from_objects
 
         asset_materials = dict()
-        materials = get_shaders_from_objects(list(meshes.keys()))
+        materials = get_shaders_from_objects(utils.ls(list(meshes.keys()), long=True))
         for material in materials:
             asset_materials[material] = dict(type=utils.cmds.nodeType(material))
         return asset_materials
