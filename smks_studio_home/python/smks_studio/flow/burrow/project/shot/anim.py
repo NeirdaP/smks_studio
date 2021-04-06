@@ -202,7 +202,6 @@ def local_to_server_refpath(input, force=False, messager=None):
     input.actor.set_from_path(ref_filepath)  # Set the correct actor type from reference filepath
     input_path = input.get_direct_read_path()
     input_path = make_smart_path(input_path)
-    cmds.referenceQuery(refnode, filename=True, withoutCopyNumber=True)
     ext = os.path.splitext(input_path)[-1]
     if not input_path or not os.path.exists(os.path.expandvars(input_path)) or ext not in ('.ma', '.mb', '.abc'):
         # Ensure reference filepath is correct
@@ -363,7 +362,7 @@ class MayaAnimWork(MayaWork):
 
     _shot = flow.Parent(4)
     _maya_context = flow.Child(BaseMayaContextTools)
-    
+
     def build(self, job, worker):
         self._task.inputs.update_from_casting()
         super(MayaAnimWork, self).build(job, worker)
@@ -1109,27 +1108,9 @@ class MayaAnimProduct(MayaProduct):
             if isinstance(input, AssetActorInput) and input.enabled.get():
                 namespace = input.namespace.get()
                 worker.set_progress(i, max_inputs, "Check actor %s" % namespace)
-
-                if not cmds.objExists(namespace + "RN"):
-                    worker.warning("%s : does not exist in maya - check casting" % namespace)
-                    continue
-
-                # set the correct actor type from reference filepath
-                ref_filepath = maya_utils.reference_path(namespace + "RN", resolved=True)
-                input.actor.set_from_path(ref_filepath)
-
-                # ensure reference filepath is correct
-                input_path = input.get_direct_read_path()
-                ext = os.path.splitext(input_path)[-1]
-
-                if not input_path or not os.path.isfile(input_path) or ext not in ('.ma', '.mb', '.abc'):
-                    raise RuntimeError("The input path of %s is not correct: %r" % (namespace, input_path))
-
-                smart_path = make_smart_path(input_path)
-                maya_utils.change_reference(namespace, smart_path, messager=worker.message)
-
-                # load reference
-                maya_utils.load_reference(namespace+"RN", messager=worker.message)
+                r = local_to_server_refpath(input, force=True, messager=worker.message)
+                if r:
+                    worker.warning(r)
 
 
 class BaseAnimTask(ShotProductTask):
