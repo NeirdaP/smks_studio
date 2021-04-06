@@ -1096,13 +1096,30 @@ class MayaLayoutProduct(MayaProduct):
 
 class MayaAnimProduct(MayaProduct):
     FAMILY = "AnimProduct"
+    _anim = flow.Parent(2)
 
     def _process_scene(self, job, worker):
         from maya import cmds
-        from smks_studio.utils.file import make_smart_path
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        logger = logging.getLogger("kabaret.smks_studio.maya")
 
-        # Clean maya actor
+        # Update casting from duplicated assets
+        casting = self._anim.get_casting()
+        refs = {}
+        if cmds.ls('duplicate_asset', type='objectSet'):
+            nodes = cmds.sets('duplicate_asset', query=True)
+            for n in nodes:
+                namespace = cmds.referenceQuery(n, namespace=True).replace(':', '')
+                refs[namespace] = cmds.referenceQuery(n, filename=True, withoutCopyNumber=True)
+        for namespace in refs:
+            asset, id = namespace.rsplit('_id', 1)
+            casted = casting.find(asset, id)
+            if not casted:
+                asset = self.root().project().assets.get_mapped(asset)
+                logger.info('Add duplicated reference {} to casting'.format(namespace))
+                casted = casting.add(asset, id, origin="Duplicated asset in Animation")
+                self._task.inputs.add_input_from_asset(asset, id)
+
+        # Clean Maya Actors
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
             if isinstance(input, AssetActorInput) and input.enabled.get():
