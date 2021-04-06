@@ -2,7 +2,6 @@
 Shot Module
 """
 import os
-import re
 import logging
 
 from kabaret import flow
@@ -1437,7 +1436,7 @@ class Shots(Tasks):
             if r:
                 folders = dict(folders, **r)
         logger.info('Ingest - Folders detected: {}'.format(folders.keys()))
-        total =  len(folders)*ingest_mayascenes + len(folders)*ingest_blasts + len(folders)*ingest_do_confo_anim
+        total = len(folders) * ingest_mayascenes + len(folders) * ingest_blasts + len(folders) * ingest_do_confo_anim
         step = 0
 
         for folder in folders:
@@ -1458,19 +1457,15 @@ class Shots(Tasks):
 
             if ingest_blasts:
                 step += 1
-                logger.info("Ingest - Copy Blasts %s\nprogress:%d" % (asset, 100.*step/total))
-                blasts_folder = os.path.join(folder, 'Animation', 'OUTPUTS')
-                blasts = [os.path.join(blasts_folder, f) for f in os.listdir(blasts_folder) if f.endswith('.mp4')]
-                blasts = sorted(blasts)  # SSAO blast need to be before the color one
-                self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH')
-                self.ingest_blasts(task, asset, folder)
+                logger.info("Ingest - Copy Blasts %s\nprogress:%d" % (asset, 100. * step / total))
+                self.ingest_blasts(sequence_name, shot_name, task, asset, folder)
 
             if ingest_mayascenes:
                 step += 1
-                logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100.*step/total))
+                logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100. * step / total))
                 self.ingest_mayascenes(sequence_name, shot_name, task, folder)
 
-            logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100.*step/total))
+            logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
             prodtracker = self.root().project().production_tracker_client()
             prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
             logger.info('Ingest for {} finished'.format(asset))
@@ -1478,7 +1473,7 @@ class Shots(Tasks):
         if ingest_do_confo_anim:
             for folder in folders:
                 step += 1
-                logger.info("Ingest - Start Confo Anim %s\nprogress:%d" % (folder, 100.*(step+len(folders))/total))
+                logger.info("Ingest - Start Confo Anim %s\nprogress:%d" % (folder, 100. * step / total))
                 self.ingest_do_confo_anim(folders[folder])
         logger.info("Ingest Anima Finished\nprogress:100")
         logger.info('Ingest Anima Finished')
@@ -1522,12 +1517,20 @@ class Shots(Tasks):
                 task_id = task['id']
         return task_id
 
-    def ingest_blasts(self, task, asset, folder):
+    def ingest_blasts(self, sequence_name, shot_name, task, asset, folder):
         """Import color blast then SSAO blast in Kabaret"""
         import errno
         import shutil
         from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
         logger = logging.getLogger('kabaret.smks_studio.ingest')
+
+        blasts_folder = os.path.join(folder, 'Animation', 'OUTPUTS')
+        blasts = [os.path.join(blasts_folder, f) for f in os.listdir(blasts_folder) if f.endswith('.mp4')]
+        blasts = sorted(blasts)  # SSAO blast need to be before the color one
+        if len(blast) < 2:
+            logger.error('Some blasts are missing for shot "{}"'.format(asset))
+        self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH')
+
         product = task.outputs.get_product_of_type(MayaBlastProduct, create=True)
         try:
             os.makedirs(os.path.dirname(product.movie.path()))  # ??? Dossier pas cree par Kabaret ?
@@ -1541,7 +1544,10 @@ class Shots(Tasks):
             pass
         img_seq_source = os.path.join(folder, 'Animation', 'OUTPUTS', os.path.split(folder)[1] + '-Blast')
         logger.debug('Copy Image Sequence blasts from {} to {}'.format(img_seq_source, img_seq_dest))
-        shutil.copytree(img_seq_source, img_seq_dest)
+        try:
+            shutil.copytree(img_seq_source, img_seq_dest)
+        except FileNotFoundError:
+            logger.error('The Image Sequence Blast is not available for shot "{}"'.format(asset))
 
     def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None):
             # Add blasts to Kitsu
