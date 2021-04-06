@@ -929,3 +929,32 @@ def remove_all_in_collection(collection):
     for child in collection.children:
         bpy.data.collections.remove(child)
     bpy.data.collections.remove(collection)
+
+
+def get_driver(obj, attr):
+    anim = obj.animation_data
+    if not anim:
+        return
+
+    driver_list = []
+    for driver in anim.drivers:
+        if not driver.data_path == attr:
+            continue
+
+        for variable in driver.driver.variables:
+            for target in variable.targets:
+                driver_list.append((target.id, target.data_path))
+
+    return driver_list
+
+
+def has_driver(obj, attr):
+    anim = obj.animation_data
+    if not anim:
+        return False
+
+    for driver in anim.drivers:
+        if driver.data_path == attr:
+            return True
+
+    return False
