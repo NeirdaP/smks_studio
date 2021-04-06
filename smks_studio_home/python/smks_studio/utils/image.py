@@ -66,7 +66,7 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
     files_count = float(len(elements))
     for i, src_file in enumerate(elements):
         full_path = os.path.join(source_path, src_file)
-        if is_image(full_path):
+        if os.path.isfile(full_path) and is_image(full_path):
             try:
                 img = Image.open(full_path)
             except UnidentifiedImageError:
