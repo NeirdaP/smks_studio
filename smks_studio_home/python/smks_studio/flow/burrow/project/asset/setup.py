@@ -91,14 +91,17 @@ class SetupProduct(MayaProduct):
 
     def set_bksn(self):
 
+        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
 
         geo_group = 'GEO'
+        bksn_name = bake.get_bksn_name(self._asset.name())
 
-        bksn_objects = self._get_all_bksn_objects([geo_group])
+        if not cmds.objExists(bksn_name):
+            bksn_objects = self._get_all_bksn_objects([geo_group])
 
-        maya_utils.add_objects_to_set(bksn_objects, bake.get_bksn_name(self._asset.name()))
+            maya_utils.add_objects_to_set(bksn_objects, bksn_name)
 
     def _get_all_bksn_objects(self, grps):
 

@@ -930,8 +930,8 @@ class ExportAnimData(SmksAction):
         cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
 
     def generate_actor_anim_baked(self):
-        job = self._task.asset_to_bake.jobs.create_job()
-        self._task.asset_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
+        job = self._task.actors_anim_to_bake.jobs.create_job()
+        self._task.actors_anim_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
         job.submit()
         job.wait()
 
@@ -1150,7 +1150,7 @@ class AnimTask(BaseAnimTask):
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)
-        asset_to_bake = flow.Child(AssetAnimBakedGroup)
+        actors_anim_to_bake = flow.Child(AssetAnimBakedGroup)
 
     def __init__(self, parent, name):
         super(AnimTask, self).__init__(parent, name)
