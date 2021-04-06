@@ -573,7 +573,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
         import logging
         import json
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor
         logger = logging.getLogger("kabaret.smks_studio")
 
         environ = dict()
@@ -588,7 +588,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
         asset_description = actor_task.get_product_of_type(MayaAssetDescription, create=True)
         description = asset_description.get_direct_read_path()
 
-        asset_description.update(force=True, do_publish=True, do_validate=True).wait()
+        asset_description.main_source.set(actor_task.get_product_of_type(MayaAnimActor))
+        asset_description.generate(force=True, do_publish=True, do_validate=True).wait()
 
         if description and os.path.isfile(description):
             with open(description) as fp:
