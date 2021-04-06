@@ -11,7 +11,8 @@ from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.common.action.blender import BlenderContext
-from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LightingContextMusterGroup, LightingMusterGroup
+from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, ConfoAnimContextMusterGroup, \
+    ConfoAnimMusterGroup, LightingContextMusterGroup, LightingMusterGroup
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD,\
     BlenderActorRenderLO, BlenderActorRenderProxy
 
@@ -201,6 +202,10 @@ class LightingContext(BlenderContext):
             session.create_view(bl_space_type="VIEW_3D")
 
 
+class ConfoAnimContext(LightingContext):
+    muster = flow.Child(ConfoAnimContextMusterGroup)
+
+
 class BlenderLightingWork(BlenderWork):
 
     _shot = flow.Parent(4)
@@ -266,8 +271,8 @@ class BlenderLightingWork(BlenderWork):
             in_blender_gui = (bpy.app.background is not None) and not bpy.app.background
 
         if in_blender_gui:
-            from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
             from smks_studio.flow.burrow.work_files.blender import FakeBlenderWorker
+            from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 
             main_source = self.main_source.get()
             source_path = ''
@@ -338,12 +343,17 @@ class BlenderLightingWork(BlenderWork):
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import remove_all_in_collection
 
         job.set_progress(0, 100, "Copy Confo")
         bpy.ops.wm.open_mainfile(filepath=source_path)
 
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
+
+        for col in bpy.data.collections:
+            if col.name in ("MT", "LT"):
+                remove_all_in_collection(col)
 
         job.set_progress(30, 100, "Ingest keyShot")
         self.ingest_keyshot(worker)
@@ -614,6 +624,7 @@ class BlenderLightingWork(BlenderWork):
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
+    muster = flow.Child(ConfoAnimMusterGroup)
 
     def get_default_actor_resolution(self):
         return "Actor Render HI"

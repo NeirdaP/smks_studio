@@ -52,6 +52,8 @@ class JobWarningHandler(logging.Handler):
         try:
             msg = self.format(record)
             self._job.show_warning(msg)
+        except self._job.AbortedError:
+            raise
         except Exception:
             self.handleError(record)
 

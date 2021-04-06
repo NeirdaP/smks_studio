@@ -300,3 +300,21 @@ class LightingContextMusterGroup(LightingMusterGroup):
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
+
+
+class GpuJobSettingsGroup(muster_submit.JobSettingsGroup):
+    pool = flow.Param("GPU", muster_submit.PoolValue)
+
+
+class ConfoAnimMusterGroup(BlenderMusterGroup):
+    with flow.group("Settings"):
+        job_settings = flow.Child(GpuJobSettingsGroup)
+
+    def get_dept(self):
+        return 'Confo_anim'
+
+
+class ConfoAnimContextMusterGroup(ConfoAnimMusterGroup):
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
