@@ -142,6 +142,15 @@ class ShotCasting(Casting):
         return self._shot.is_sequence()
 
 
+class UpdateAllInputs(SmksAction):
+
+    _shot = flow.Parent()
+
+    def run(self, button):
+        for task in self._shot.tasks.mapped_items():
+            task.inputs.update_from_casting()
+
+
 class Shot(TasksGroupTask):
 
     TASK_TYPES = {
@@ -170,6 +179,7 @@ class Shot(TasksGroupTask):
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
+    update_all_inputs = flow.Child(UpdateAllInputs)
     extra_resources = flow.Child(ExtraResources)
     shots = flow.Child(SequenceShots).ui(expanded=True)
 

@@ -730,17 +730,17 @@ def ensure_selection_set_exists(selection_set_name, messager):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name):
+def list_set_content(set_name, relatives=True):
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
         return []
     try:
         content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
-        return []
-    if content:
+        content = []
+    if content and relatives:
         return content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
-    return []
+    return content
 
 
 def ensure_group_exists(group_path, messager):
@@ -1044,7 +1044,7 @@ def reference_path(ref, resolved=False):
         print(e)
         filepath = cmds.referenceQuery(node+'RN', filename=True, unresolvedName=not resolved)
 
-    filepath = re.sub(r"{\d}", "", filepath)
+    filepath = re.sub(r"{\d*}", "", filepath)
     return filepath
 
 
@@ -1798,7 +1798,7 @@ def fix_broken_shader(messager=None):
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             try:
-                shaders.assignObjectListToShader(objList=[my_referenced_object], shader=material)
+                shading.assign_shader(material, [my_referenced_object])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 
@@ -1841,14 +1841,15 @@ def get_camera(name, type="camera"):
 
 
 def bake_hair(namespace, first, last, export_path, name, messager):
-    messager('Exporting Hair Cache to %r' % (export_path,))
+    messager('Exporting Hair Cache to %r from %s' % (export_path, namespace))
 
     samples = 3
     exported = []
 
     try:
         nodes = cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
-    except RuntimeError:
+    except RuntimeError as e:
+        messager(e)
         return exported
     yeti_nodes = cmds.ls(nodes, type='pgYetiMaya')
     for yeti_node in yeti_nodes:

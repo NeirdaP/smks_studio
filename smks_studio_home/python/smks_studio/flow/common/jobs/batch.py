@@ -231,7 +231,7 @@ class BatchItem(SmksObject):
         return ('icons.status', icon)
 
 
-class ItemsToBatch(flow.Map):
+class ItemsToBatch(SmksMap):
 
     _batch = flow.Parent()
     _add_item = flow.Child(AddBatchItem)
@@ -242,6 +242,13 @@ class ItemsToBatch(flow.Map):
     @classmethod
     def mapped_type(cls):
         return BatchItem
+
+    def _filter_item(self, item_name, filters, extra_filters):
+        item = self.get_mapped(item_name)
+        oid = item.flow_object.get().oid().lower()
+        if not filters or '*' in filters or all(filter in oid for filter in filters):
+            return item
+        return None
 
     def add_batch_item(self, item):
         self._count.incr()
@@ -298,7 +305,7 @@ class Batch(SmksObject):
                         "# flow_object=current Flow Object (print(flow_object.name()))\n"
                         "# outputs= list of generated output (outputs.append('C:\\tmp\\yolo.ma'))\n"
                         ).ui(editor="textarea")
-    items = flow.Child(ItemsToBatch).ui(expanded=True)
+    items = flow.Child(ItemsToBatch).ui(expanded=True, show_filter=True)
     execute = flow.Child(SubmitBatchJob)
     jobs = flow.Child(BatchJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
     remove = flow.Child(RemoveBatchAction)

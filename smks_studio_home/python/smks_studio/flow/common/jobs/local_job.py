@@ -534,8 +534,10 @@ class ShowFormattedLog(SmksAction):
         return filename and os.path.isfile(filename)
 
     def process_warning(self, low_line, line):
+        if low_line.startswith('error:'):
+            low_line = low_line[7:]
         low_line = low_line.split(':', 1)[-1]
-        line = line.split(': ', 1)[-1]
+        line = line.split('kabaret.smks_studio', 1)[-1].split(': ', 1)[-1]
         warning_type = 'Unclassified'
         if 'texture' in low_line or 'does not exist' in low_line:
             warning_type = 'Path'
@@ -592,7 +594,7 @@ class ShowFormattedLog(SmksAction):
                     assets[current_asset] = dict(warnings=dict(), errors=dict())
                 if current_asset:
                     low_line = line.lower()
-                    if 'warning' in low_line or 'error' in low_line or 'ERR:' in line:
+                    if ' warning' in low_line or ' error' in low_line or ' ERR:' in line:
                         warning_type, line = self.process_warning(low_line, line)
                         if warning_type not in assets[current_asset]['warnings']:
                             assets[current_asset]['warnings'][warning_type] = []

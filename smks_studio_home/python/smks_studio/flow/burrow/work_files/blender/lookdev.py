@@ -30,8 +30,9 @@ def repath_broken_textures(messager=None):
     for image in bpy.data.images:
         image_path = image.filepath
         new_path = repair_texture_path(image_path)
-        if new_path != image_path:
+        if os.path.abspath(new_path) != os.path.abspath(image_path):
             if os.path.isfile(new_path):
+                messager('\tChange path %s' % new_path)
                 image.filepath = new_path
             else:
                 messager('\tFailed to change path: cannot find valid path for %s'
@@ -394,9 +395,6 @@ class RepathTexturesJob(BlenderJob):
         processed, errors = repath_broken_textures(messager=worker.message)
 
         if errors:
-            # if len(errors) * 2 > len(processed):
-            #     raise RuntimeError("Some images met errors:\n-%s" % '\n-'.join(errors))
-            # else:
             for error in errors:
                 worker.warning('\tFailed to change path: cannot find valid path for %s' % error)
 

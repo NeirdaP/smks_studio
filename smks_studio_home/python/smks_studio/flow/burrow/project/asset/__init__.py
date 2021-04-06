@@ -585,20 +585,24 @@ class MakeAnimaDelivery(CopyAssetsAction):
             pass
         environ['PROJECT_PATH'] = self.root().project().path()
 
+        asset_description = actor_task.get_product_of_type(MayaAssetDescription, create=True)
+        description = asset_description.get_direct_read_path()
+
+        asset_description.update(force=True, do_publish=True, do_validate=True).wait()
+
+        if description and os.path.isfile(description):
+            with open(description) as fp:
+                description_dict = json.load(fp)
+            for texture in description_dict.get('textures', []):
+                texture = compute_smart_path(texture, environ)
+                if os.path.exists(texture):
+                    to_copy.add(texture)
+                dependencies.add(texture)
+
         # get all pertinent files from task
         for output in actor_task.outputs.mapped_items():
             if isinstance(output, MayaActor):
                 to_copy.add(output.get_direct_read_path())
-            if isinstance(output, MayaAssetDescription):
-                description = output.get_direct_read_path()
-                if description and os.path.isfile(description):
-                    with open(description) as fp:
-                        description_dict = json.load(fp)
-                    for texture in description_dict.get('textures', []):
-                        texture = compute_smart_path(texture, environ)
-                        if os.path.exists(texture):
-                            to_copy.add(texture)
-                        dependencies.add(texture)
 
     def process(self, process_assets=True):
         import shutil
