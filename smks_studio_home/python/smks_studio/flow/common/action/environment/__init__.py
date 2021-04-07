@@ -201,11 +201,13 @@ class PluginEnvironments(flow.Map):
 class MusterTemplate(flow.values.ChoiceValue):
 
     CHOICES = {
+        None:None,
         'Maya Mental Ray': 1,
         'Maya VRay': 2048,
         'Maya 2018 VRay': 2048,
         'Nuke': 4096,
-        "Blender": 2045,
+        'Blender': 2045,
+        'BlenderUI': 4097,
         'Bash': 42
     }
 

@@ -1527,7 +1527,7 @@ class Shots(Tasks):
         blasts_folder = os.path.join(folder, 'Animation', 'OUTPUTS')
         blasts = [os.path.join(blasts_folder, f) for f in os.listdir(blasts_folder) if f.endswith('.mp4')]
         blasts = sorted(blasts)  # SSAO blast need to be before the color one
-        if len(blast) < 2:
+        if len(blasts) < 2:
             logger.error('Some blasts are missing for shot "{}"'.format(asset))
         self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH')
 
