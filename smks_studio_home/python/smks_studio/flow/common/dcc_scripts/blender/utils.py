@@ -955,3 +955,9 @@ def has_driver(obj, attr):
             return True
 
     return False
+
+
+def switch_collection(objects, from_col, to_col):
+    for obj in objects:
+        to_col.objects.link(obj)
+        from_col.objects.unlink(obj)
