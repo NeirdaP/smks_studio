@@ -1482,6 +1482,7 @@ class Shots(Tasks):
         """Import maya scenes in Kabaret"""
         import shutil
         from smks_studio.flow.burrow.project.shot.anim import MayaAnimProduct
+        from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
         logger = logging.getLogger("kabaret.smks_studio.ingest")
         work = task.works.mapped_items()[0]
         maya_folder = os.path.join(folder, 'Animation', 'WORKS')
@@ -1491,20 +1492,26 @@ class Shots(Tasks):
             logger.debug('Copy and publish maya scene: {}'.format(maya_scene))
             shutil.copyfile(maya_scene, work.file_path())
             work.file.do_publish('Ingest From Anima', also_validate=True)
-            product = task.outputs.get_product_of_type(MayaAnimProduct)
-            job = product.make_product_jobs.last_job()
-            job.wait()
-            if job:
-                logs = job.get_log()
-                warnings = job.warnings.get()
-                # regex = re.compile(r'^((?:ERROR|WARNING): .*)$')
-                # logs = regex.findall(logs)
-                # logs = '<span style="color:orange">' + re.sub(r'\n', '<br>', logs) + '</span>'
-                task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
-                warnings = '<span style="color:orange;font-weight:bold">WARNINGS:</span><br>' + '<br>'.join(warnings)
-                prodtracker = self.root().project().production_tracker_client()
-                # prodtracker.post_task_comment(task_id, logs)
-                prodtracker.post_task_comment(task_id, warnings)
+            note = ''
+            for product in [MayaSceneDescription, MayaAnimProduct]:
+                product = task.outputs.get_product_of_type(product)
+                job = product.make_product_jobs.last_job()
+                if job:
+                    job.wait()
+                    logs = job.get_log()  # We need that line to get the warnings
+                    warnings = job.warnings.get()
+                    # regex = re.compile(r'^((?:ERROR|WARNING): .*)$')
+                    # logs = regex.findall(logs)
+                    # logs = '<span style="color:orange">' + re.sub(r'\n', '<br>', logs) + '</span>'
+                    if warnings:
+                        task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
+                        warnings = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(product.FAMILY) + '<br>'.join(warnings)
+                    else:
+                        warnings = '<span style="color:green;font-weight:bold">No warning detected for {}</span>'.format(product.FAMILY)
+                    warnings = warnings + '<br><br>'
+                    note = note + warnings
+            prodtracker = self.root().project().production_tracker_client()
+            prodtracker.post_task_comment(task_id, note)
         else:
             logger.error('Cannot find Maya scene: {}'.format(maya_scene))
 
@@ -1529,7 +1536,7 @@ class Shots(Tasks):
         blasts = sorted(blasts)  # SSAO blast need to be before the color one
         if len(blasts) < 2:
             logger.error('Some blasts are missing for shot "{}"'.format(asset))
-        self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH')
+        self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH', force=True)
 
         product = task.outputs.get_product_of_type(MayaBlastProduct, create=True)
         try:
@@ -1549,7 +1556,7 @@ class Shots(Tasks):
         except FileNotFoundError:
             logger.error('The Image Sequence Blast is not available for shot "{}"'.format(asset))
 
-    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None):
+    def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None, force=False):
             # Add blasts to Kitsu
             logger = logging.getLogger('kabaret.smks_studio.ingest')
             prod_tracker = self.root().project().production_tracker_client()
@@ -1559,7 +1566,7 @@ class Shots(Tasks):
                 if task['task_type_name'] == task_name:
                     task_id = task['id']
             try:
-                prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status)
+                prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status, force=force)
                 logger.debug('Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
             except NameError:
                 logger.error('Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
