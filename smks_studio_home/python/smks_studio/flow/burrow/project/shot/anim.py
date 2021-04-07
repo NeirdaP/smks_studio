@@ -370,6 +370,7 @@ class MayaAnimWork(MayaWork):
     def update(self, **kwargs):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
         try:
             import maya.cmds as cmds
@@ -391,6 +392,8 @@ class MayaAnimWork(MayaWork):
 
             # logger.info('Updating Scene\nprogress:0')
             for i, input in enumerate(self._task.inputs.mapped_items()):
+                if isinstance(input, ProductRefInput):
+                    continue
                 # logger.info('Ingesting input %s\nprogress:%f' % (input.name(), 100*float(i)/max))
                 try:
                     existing.remove(input.namespace.get())
@@ -452,6 +455,7 @@ class MayaAnimWork(MayaWork):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         import maya.cmds as cmds
 
         input_path = input.get_direct_read_path()
@@ -465,6 +469,9 @@ class MayaAnimWork(MayaWork):
         reference = ''
 
         if not is_update and self._shot.shot.get():
+            return
+
+        if isinstance(input, ProductRefInput):
             return
 
         if isinstance(input, AssetActorInput):
