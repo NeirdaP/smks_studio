@@ -201,8 +201,7 @@ class KitsuClient(ProdTrackerClient):
         if is_main_preview:
             gazu.task.set_main_preview(preview_file)
 
-    @handle_route_error
-    def add_previews(self, task, preview_files, is_main_preview=False, status=None):
+    def add_previews(self, task, preview_files, is_main_preview=False, status=None, force=False):
         import tempfile
         from smks_studio.utils.file import is_video
         from smks_studio.flow.common.action.video import ConvertVideo
@@ -216,7 +215,7 @@ class KitsuClient(ProdTrackerClient):
             if is_video(preview_file):
                 basename = os.path.basename(preview_file)
                 dst_file = os.path.join(tempfile.gettempdir(), basename+'.mp4')
-                if os.path.basename(dst_file) not in existing_files:
+                if force or os.path.basename(dst_file) not in existing_files:
                     ConvertVideo.convert(preview_file, dst_file, 'mp4')
                     filtered_files.append(dst_file)
                     handled.append(preview_file)
