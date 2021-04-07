@@ -143,6 +143,9 @@ class MayaWork(Work):
                 namespace = cmds.referenceQuery(ref, namespace=True)
             except RuntimeError:
                 continue
+            if not cmds.referenceQuery(ref, isLoaded=True):
+                continue
+
             if namespace.startswith(':'):
                 namespace = namespace[1:]
             namespace = namespace.split(':')[0]
@@ -174,17 +177,18 @@ class MayaWork(Work):
                 new_ref_name = "%sRN" % casted.reference_id.get()
                 if ref != new_ref_name:
                     print("\tRenaming Reference %s to %s" % (ref, new_ref_name))
-                    utils.unload_reference(ref)
                     cmds.lockNode(ref, l=False)
                     try:
                         ref = cmds.rename(ref, new_ref_name)
                     except RuntimeError as e:
                         print(e)
                     cmds.lockNode(ref, l=True)
+                    utils.unload_reference(ref)
                     utils.load_reference(ref)
                 if casted.name() in existing:
                     existing.remove(casted.name())
 
+        print("Existing %s", existing)
         for name in existing:
             try:
                 input = self._task.inputs.get_mapped(name)

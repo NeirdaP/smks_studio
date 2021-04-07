@@ -274,20 +274,18 @@ class ItemsToBatch(SmksMap):
         style['icon'] = item.get_icon_ref()
 
 
-class RemoveBatchAction(flow.Action):
+class RemoveBatchAction(SmksAction):
 
     _batch = flow.Parent()
     _map = flow.Parent(2)
 
     CANCEL, OK = 'Cancel', 'Remove !'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return [self.CANCEL, self.OK]
+    DEFAULT_MESSAGE = "Remove this Batch ?"
+    USER_RESTRICTION = UserType.TECH
 
     def run(self, button):
+        if button is self.CANCEL:
+            return
         batches = self._map
         batches.remove(self._batch.name())
         batches.touch()

@@ -429,6 +429,20 @@ class AddProductAction(SmksAction):
         self._task.touch()
 
 
+class ClearOutputs(SmksAction):
+
+    _outputs = flow.Parent()
+
+    DEFAULT_MESSAGE = "Are you sure to clear all outputs"
+    OK = "Clear"
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._outputs.clear()
+        self._outputs.touch()
+
+
 class Products(SmksMap, FolderMixin):
 
     ICON = "output"
@@ -437,6 +451,7 @@ class Products(SmksMap, FolderMixin):
     _asset = flow.Parent(3)
 
     add_product_action = flow.Child(AddProductAction).ui(label="Add Product")
+    clear_outputs = flow.Child(ClearOutputs)
 
     @classmethod
     def mapped_type(cls):
