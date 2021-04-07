@@ -221,6 +221,9 @@ class MusterTemplate(flow.values.ChoiceValue):
     def get_template_id(self):
         return self.CHOICES.get(self.get())
 
+    def resolved(self):
+        return self.get_template_id()
+
 
 class Environment(flow.Object):
 
