@@ -159,11 +159,11 @@ class References(flow.Map, FolderMixin):
             prod_tracker = self.root().project().production_tracker_client()
         except Exception:
             return
-
-        for preview in prod_tracker.get_previews(prod_id):
-            key = 'K' + preview['id'].replace('-', '')
-            self._pt_references_cache[key] = preview
-        self._prod_tracker_refs.set(self._pt_references_cache)
+        # TOO heavy
+        # for preview in prod_tracker.get_previews(prod_id):
+        #     key = 'K' + preview['id'].replace('-', '')
+        #     self._pt_references_cache[key] = preview
+        # self._prod_tracker_refs.set(self._pt_references_cache)
 
     def _refresh_cache(self):
         if not self._prod_tracker_refs.get():
