@@ -936,16 +936,13 @@ def get_driver(obj, attr):
     if not anim:
         return
 
-    driver_list = []
     for driver in anim.drivers:
         if not driver.data_path == attr:
             continue
 
         for variable in driver.driver.variables:
             for target in variable.targets:
-                driver_list.append((target.id, target.data_path))
-
-    return driver_list
+                return (target.id, target.data_path)
 
 
 def has_driver(obj, attr):
