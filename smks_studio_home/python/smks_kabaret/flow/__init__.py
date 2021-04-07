@@ -472,6 +472,8 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def _fill_ui(self, ui):
         super(SmksAction, self)._fill_ui(ui)
 
+        if ui.get('icon', 'action') == 'action' and 'remove' in self.name() or 'delete' in self.name():
+            ui['icon'] = 'delete'
         if ui.get("tooltip") is None:
             ui["tooltip"] = self.action_brief()
 

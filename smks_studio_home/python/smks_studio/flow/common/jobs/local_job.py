@@ -591,7 +591,8 @@ class ShowFormattedLog(SmksAction):
 
                 if 'Execute script for' in line:
                     current_asset = line.rsplit('Execute script for', 1)[-1]
-                    assets[current_asset] = dict(warnings=dict(), errors=dict())
+                    if current_asset not in assets:
+                        assets[current_asset] = dict(warnings=dict(), errors=dict())
                 if current_asset:
                     low_line = line.lower()
                     if ' warning' in low_line or ' error' in low_line or ' ERR:' in line:
