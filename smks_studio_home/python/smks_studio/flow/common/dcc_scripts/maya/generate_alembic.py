@@ -88,7 +88,11 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
             messager("too much %s, it won't be exported" % parent)
             continue
 
-        parent = cmds.listRelatives(parent, children=True, type="transform", pa=True)[0] or parent
+        children = cmds.listRelatives(parent, children=True, type="transform", pa=True)
+        if children:
+            parent = children[0]
+        else:
+            messager("%s : no c_fly child found, ensure the actor type is correct " % namespace)
 
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
         cmds.parentConstraint(parent, locator)
