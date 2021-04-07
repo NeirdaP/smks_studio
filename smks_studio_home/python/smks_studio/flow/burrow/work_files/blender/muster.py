@@ -113,10 +113,19 @@ class PacketSizeValue(muster_submit.PacketSizeValue):
 
 class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
-    template = flow.Param(False, MusterTemplate)
+    template = flow.Param(None, MusterTemplate)
     pool = flow.Param("RR", muster_submit.PoolValue)
     packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
+
+    def parameters(self):
+        return dict([
+            (self.pool.name(), self.pool),
+            (self.priority.name(), self.priority),
+            (self.packet_size.name(), self.packet_size),
+            (self.paused.name(), self.paused),
+            (self.template.name(), self.template)
+        ])
 
 
 class GpuJobSettingsGroup(JobSettingsGroup):
