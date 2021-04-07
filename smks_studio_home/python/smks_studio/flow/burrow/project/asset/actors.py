@@ -396,13 +396,14 @@ class MayaActor(MayaProduct):
             output_valid_path = output.get_direct_read_path()
             if output_valid_path and os.path.isdir(output_valid_path):
                 for image in os.listdir(output_valid_path):
-                    available_textures[image.rsplit('.', 1)[0]] = os.path.join(output_valid_path, image)
+                    available_textures[image.rsplit('.', 1)[0].lower().replace('_', '')] = os.path.join(output_valid_path, image)
 
         for node in cmds.ls(type='file'):
             path = cmds.getAttr("%s.fileTextureName" % node)
             if not os.path.exists(compute_smart_path(path)):
                 basename = os.path.basename(path).rsplit('.', 1)[0]
                 print("%s does not exists" % basename)
+                basename = basename.lower().replace('_', '')
                 if basename in available_textures:
                     cmds.setAttr("%s.fileTextureName" % node,
                                  make_smart_path(available_textures[basename]), type="string")
@@ -1079,7 +1080,7 @@ class ActorizationTask(AssetProductTask):
             pass
         environ['PROJECT_PATH'] = self.root().project().path()
 
-        for texture in description["textures"]:
+        for texture in description.get("textures", []):
             texture = texture.replace('\\', '/')
             errors = []
             if not os.path.exists(compute_smart_path(texture, environ)):
