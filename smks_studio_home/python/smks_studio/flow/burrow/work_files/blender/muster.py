@@ -6,6 +6,8 @@ import contextlib
 from kabaret import flow
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.common.action.environment import MusterTemplate
+from smks_studio.flow.common.action.environment.blender_env import BlenderEnvironment
 
 
 class EngineValue(muster_submit.SettingValue):
@@ -111,9 +113,14 @@ class PacketSizeValue(muster_submit.PacketSizeValue):
 
 class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
+    template = flow.Param(False, MusterTemplate)
     pool = flow.Param("RR", muster_submit.PoolValue)
     packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
+
+
+class GpuJobSettingsGroup(JobSettingsGroup):
+    pool = flow.Param("GPU", muster_submit.PoolValue)
 
 
 class SubmitBlenderRenderMirror(ActionMirror):
@@ -234,7 +241,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
         render_basename = render_folders.path_basename() + ".####"
 
-        template_id = int(environment.muster_template.get_template_id())
+        template_id = settings_dict['job.template'] or int(environment.muster_template.get_template_id())
 
         job_ids = muster.submit_blender_render_job(
             template_id, dept, self._asset.name(),
@@ -300,10 +307,6 @@ class LightingContextMusterGroup(LightingMusterGroup):
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
-
-
-class GpuJobSettingsGroup(muster_submit.JobSettingsGroup):
-    pool = flow.Param("GPU", muster_submit.PoolValue)
 
 
 class ConfoAnimMusterGroup(BlenderMusterGroup):
