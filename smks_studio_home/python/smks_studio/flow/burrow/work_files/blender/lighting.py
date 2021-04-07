@@ -38,6 +38,7 @@ class UpdateViewLayersAction(flow.Action):
 
 
 class SelectionToViewLayerAction(flow.Action):
+    _work = flow.Parent(3)
 
     def get_target_collection(self):
         raise NotImplementedError()
@@ -583,7 +584,7 @@ class BlenderLightingWork(BlenderWork):
         main_view_layer = view_layers.get("All")
 
         for view_layer in view_layers:
-            if view_layer.name == "All":
+            if view_layer == main_view_layer:
                 continue
 
             new_col = blender_utils.create_collection(view_layer.name, suffix=False, parent=root_col)
@@ -601,18 +602,20 @@ class BlenderLightingWork(BlenderWork):
 
             elif view_layer.name == "Glass":
                 glass_col = new_col
-                for obj in bpy.data.objects:
-                    if obj.get("Glass"):
-                        glass_col.objects.link(obj)
-                        master_col.objects.unlink(obj)
+                glass_obj = [obj for obj in bpy.data.objects if obj.get("Glass")]
+                blender_utils.switch_collection(glass_obj, master_col, glass_col)
 
-            light_col.append(view_layer.name)
-            to_affect_col = [view_layer.name for view_layer in view_layers]
-            to_affect_col.remove(view_layer.name)
+        for view_layer in view_layers:
+            if view_layer == main_view_layer:
+                continue
 
-            for layer_col in view_layer.layer_collection.children:
+            protected_col.append(view_layer.name)
+            to_affect_col = [vl.name for vl in view_layers if vl.name != view_layer.name]
 
-                if layer_col.name not in light_col:
+            for col in bpy.data.collections:
+                layer_col = blender_utils.find_layer_collection(col.name, view_layer=view_layer)
+
+                if layer_col.name not in protected_col:
                     set_layer_collection_visibility(layer_col, "exclude", view_layer=view_layer)
 
                 if view_layer.name == "Master" and layer_col.name in to_affect_col:
