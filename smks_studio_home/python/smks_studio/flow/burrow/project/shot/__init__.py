@@ -370,7 +370,7 @@ class Shot(TasksGroupTask):
                         current_casting[asset_name][0] -= 1
                 else:
                     if asset_name in current_casting:
-                        self.casting.remove_assets(asset)
+                        self.casting.remove_asset(asset_name)
                         current_casting[asset_name] = [0, 0]
 
         for item in self.casting.mapped_items():
