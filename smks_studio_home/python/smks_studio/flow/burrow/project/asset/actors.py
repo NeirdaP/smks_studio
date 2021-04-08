@@ -1099,7 +1099,11 @@ class ActorizationTask(AssetProductTask):
 
     def check_blender_root_and_ids(self, lookdev_description, warnings):
         from smks_studio.utils.math_utils import transform_is_identity
-        roots = lookdev_description['extra'].get('roots', dict())
+        try:
+            roots = lookdev_description['extra'].get('roots', dict())
+        except KeyError as e:
+            print(e)
+            return
         if not roots:
             warnings.append("No Blender ROOT found !")
         elif len(roots) > 1:

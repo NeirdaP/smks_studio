@@ -247,7 +247,7 @@ class RenderProduct(FolderProduct):
 
         if file is self.folder:
             self.send_to_prod_tracker.force.set(True)
-            self.send_to_prod_tracker.run('')
+            threading.Thread(target=self.send_to_prod_tracker.run('')).start()
             time.sleep(2)
             threading.Thread(target=self.folder.update_products_list).start()
             time.sleep(2)
