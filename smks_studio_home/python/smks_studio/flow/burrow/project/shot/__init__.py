@@ -1495,6 +1495,8 @@ class Shots(Tasks):
             note = ''
             for product in [MayaSceneDescription, MayaAnimProduct]:
                 product = task.outputs.get_product_of_type(product)
+                if not product:
+                    continue
                 job = product.make_product_jobs.last_job()
                 if job:
                     job.wait()
