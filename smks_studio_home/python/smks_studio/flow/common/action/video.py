@@ -375,16 +375,16 @@ class ConvertVideo(object):
         output = process.communicate()
         match = re.search(b"Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
-            result["hours"] = match.group(1)
-            result["minutes"] = match.group(2)
-            result["seconds"] = match.group(3)
-            result["mseconds"] = match.group(4)
+            result["hours"] = match.group(1).decode()
+            result["minutes"] = match.group(2).decode()
+            result["seconds"] = match.group(3).decode()
+            result["mseconds"] = match.group(4).decode()
         match = re.search(b"Video:(.| )+\n", output[1])
         if match:
             match = re.search(b"(\d+)x(\d+),", match.group())
             if match:
-                result["width"] = match.group(1)
-                result["height"] = match.group(2)
+                result["width"] = match.group(1).decode()
+                result["height"] = match.group(2).decode()
         return result
 
     @classmethod
@@ -1060,7 +1060,7 @@ class ConvertVideoAction(EditAction):
             if width and height:
                 self.export_name.set("%s[%sx%s_%smin%s].%s" % (
                                      basename, width, height,
-                                     str(mins), str(seconds),
+                                     mins, seconds,
                                      format
                                      ))
             self.export_path.set(os.path.dirname(path))

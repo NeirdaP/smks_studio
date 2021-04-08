@@ -201,11 +201,13 @@ class PluginEnvironments(flow.Map):
 class MusterTemplate(flow.values.ChoiceValue):
 
     CHOICES = {
+        None:None,
         'Maya Mental Ray': 1,
         'Maya VRay': 2048,
         'Maya 2018 VRay': 2048,
         'Nuke': 4096,
-        "Blender": 2045,
+        'Blender': 2045,
+        'BlenderUI': 4097,
         'Bash': 42
     }
 
@@ -218,6 +220,9 @@ class MusterTemplate(flow.values.ChoiceValue):
 
     def get_template_id(self):
         return self.CHOICES.get(self.get())
+
+    def resolved(self):
+        return self.get_template_id()
 
 
 class Environment(flow.Object):

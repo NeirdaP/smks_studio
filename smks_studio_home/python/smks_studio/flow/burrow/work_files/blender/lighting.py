@@ -38,6 +38,7 @@ class UpdateViewLayersAction(flow.Action):
 
 
 class SelectionToViewLayerAction(flow.Action):
+    _work = flow.Parent(3)
 
     def get_target_collection(self):
         raise NotImplementedError()
@@ -51,9 +52,10 @@ class SelectionToViewLayerAction(flow.Action):
         from smks_studio.flow.common.dcc_scripts.blender.lighting import create_view_layer
 
         create_view_layer(self.get_target_collection())
+        root_col = blender_utils.create_collection(self._work.view_layers_collection_name(), suffix=False)
 
         for obj in bpy.context.selected_objects:
-            target_col = blender_utils.create_collection(self.get_target_collection(), suffix=False)
+            target_col = blender_utils.create_collection(self.get_target_collection(), suffix=False, parent=root_col)
 
             for col in obj.users_collection:
                 if col.name in [view_layer.name for view_layer in bpy.context.scene.view_layers]:
@@ -228,7 +230,10 @@ class BlenderLightingWork(BlenderWork):
         return self._shot.set_shots_info(info)
 
     def default_collection_name(self):
-        return self._shot.name()
+        return "ASSETS"
+
+    def view_layers_collection_name(self):
+        return "VIEW_LAYERS"
 
     def get_default_actor_resolution(self):
         return "Actor Render HI"
@@ -413,7 +418,8 @@ class BlenderLightingWork(BlenderWork):
         if type(actor_input) in self._task.enabled_casting_actor_types() \
                 and actor_input._asset.ASSET_SHORT_TYPE != "BG":
 
-            asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
+            root_col = create_collection(self.default_collection_name(), suffix=False)
+            asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
             actor_filepath = actor_input.get_direct_read_path()
 
             if not os.path.isfile(actor_filepath):
@@ -526,7 +532,8 @@ class BlenderLightingWork(BlenderWork):
 
         product = input.product.get()
 
-        cam_col = create_collection("CM", suffix=False)
+        root_col = create_collection(self.default_collection_name(), suffix=False)
+        cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
         import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
 
@@ -560,23 +567,27 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("KeyShot not found in inputs")
             return
 
+        root_col = blender_utils.create_collection(self.default_collection_name(), suffix=False)
         for col in ("MT", "LT"):
-            blender_utils.append_blender_objects(product.get_direct_read_path(), collection_pattern=col)
+            blender_utils.append_blender_objects(product.get_direct_read_path(),
+                                                 collection_pattern=col,
+                                                 destination=root_col)
 
     def create_view_layers(self):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender.lighting import set_layer_collection_visibility
 
-        light_col = ["CM", "LT", "MT"]
+        root_col = blender_utils.create_collection(self.view_layers_collection_name(), suffix=False)
+        protected_col = ["CM", "LT", "MT", self.default_collection_name(), self.view_layers_collection_name()]
         view_layers = bpy.context.scene.view_layers
         main_view_layer = view_layers.get("All")
 
         for view_layer in view_layers:
-            if view_layer.name == "All":
+            if view_layer == main_view_layer:
                 continue
 
-            new_col = blender_utils.create_collection(view_layer.name, suffix=False)
+            new_col = blender_utils.create_collection(view_layer.name, suffix=False, parent=root_col)
 
             if view_layer.name == "Master":
                 master_col = new_col
@@ -591,25 +602,20 @@ class BlenderLightingWork(BlenderWork):
 
             elif view_layer.name == "Glass":
                 glass_col = new_col
-                for obj in bpy.data.objects:
-                    if obj.type == "MESH":
-                        for mat in obj.data.materials:
-                            if not mat:
-                                continue
-                            if mat.get("Glass"):
-                                try:
-                                    glass_col.objects.link(obj)
-                                    master_col.objects.unlink(obj)
-                                except:
-                                    pass
+                glass_obj = [obj for obj in bpy.data.objects if obj.get("Glass")]
+                blender_utils.switch_collection(glass_obj, master_col, glass_col)
 
-            light_col.append(view_layer.name)
-            to_affect_col = [view_layer.name for view_layer in view_layers]
-            to_affect_col.remove(view_layer.name)
+        for view_layer in view_layers:
+            if view_layer == main_view_layer:
+                continue
 
-            for layer_col in view_layer.layer_collection.children:
+            protected_col.append(view_layer.name)
+            to_affect_col = [vl.name for vl in view_layers if vl.name != view_layer.name]
 
-                if layer_col.name not in light_col:
+            for col in bpy.data.collections:
+                layer_col = blender_utils.find_layer_collection(col.name, view_layer=view_layer)
+
+                if layer_col.name not in protected_col:
                     set_layer_collection_visibility(layer_col, "exclude", view_layer=view_layer)
 
                 if view_layer.name == "Master" and layer_col.name in to_affect_col:
@@ -642,6 +648,8 @@ class BlenderConfoAnimWork(BlenderLightingWork):
             self._init_blender_settings()
         else:
             bpy.ops.wm.open_mainfile(filepath=work_path)
+
+        blender_utils.create_collection(self.default_collection_name(), suffix=False)
 
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
