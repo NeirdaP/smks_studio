@@ -404,7 +404,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     return imported
 
 
-def append_blender_objects(blender_path, id=None, collection_pattern='*', destination=None, messager=None):
+def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix=True, destination=None, messager=None):
     import fnmatch
     if not messager:
         messager = print_message
@@ -430,12 +430,14 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', destin
         # Set the id number to the collection name
         if not id:
             id = col.name
-        int_id = get_id(id)
-        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
-        col.name = collection_name
 
-        for obj in col.all_objects:
-            obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
+        if suffix:
+            int_id = get_id(id)
+            collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
+            col.name = collection_name
+
+            for obj in col.all_objects:
+                obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
 
         imported += col.all_objects
 
