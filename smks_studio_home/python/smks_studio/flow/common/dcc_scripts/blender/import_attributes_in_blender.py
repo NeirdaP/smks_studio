@@ -1,6 +1,7 @@
 import bpy
 import json
 import os
+import re
 
 from smks_studio.flow.common.dcc_scripts.blender import utils
 
@@ -169,6 +170,9 @@ def execute_for_camera(json_path, camera):
 
 
 def set_value_on_attr(root, attr, value, frame=None, is_custom=False):
+    from smks_studio.flow.common.dcc_scripts.blender.utils import get_driver, has_driver
+
+    object = root
 
     attr_splitted = attr.split(".")
     for n in range(len(attr_splitted) - 1):
@@ -178,6 +182,13 @@ def set_value_on_attr(root, attr, value, frame=None, is_custom=False):
             root = getattr(root, attr_splitted[n])
 
     attr = attr_splitted[-1]
+
+    if has_driver(object, attr):
+        root, attr = get_driver(object, attr)
+        if "[" in attr:
+            is_custom = True
+            attr = re.findall(r'\w+', attr)[0]
+
     if is_custom:
         root[attr] = value
     else:
