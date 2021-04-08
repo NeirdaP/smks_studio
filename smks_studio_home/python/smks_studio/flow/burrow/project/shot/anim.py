@@ -1095,6 +1095,7 @@ class MayaAnimProduct(MayaProduct):
     _anim = flow.Parent(2)
 
     def _process_scene(self, job, worker):
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor
         from maya import cmds
         logger = logging.getLogger("kabaret.smks_studio.maya")
 
@@ -1119,6 +1120,8 @@ class MayaAnimProduct(MayaProduct):
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
             if isinstance(input, AssetActorInput) and input.enabled.get():
+                if not isinstance(input.actor.get_actor(), MayaActor):
+                    continue
                 namespace = input.namespace.get()
                 worker.set_progress(i, max_inputs, "Check actor %s" % namespace)
                 r = local_to_server_refpath(input, force=True, messager=worker.message)

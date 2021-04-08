@@ -611,7 +611,7 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
                 print(e)
         deleted = to_delete
         if clean_transforms:
-            clean_unsed_transforms(parents, to_keep)
+            clean_unsed_transforms(list(parents), to_keep)
 
 
 def clean_unsed_transforms(transforms=None, to_keep=None):
