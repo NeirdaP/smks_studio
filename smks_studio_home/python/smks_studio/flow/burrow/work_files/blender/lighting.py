@@ -571,6 +571,7 @@ class BlenderLightingWork(BlenderWork):
         for col in ("MT", "LT"):
             blender_utils.append_blender_objects(product.get_direct_read_path(),
                                                  collection_pattern=col,
+                                                 suffix=False,
                                                  destination=root_col)
 
     def create_view_layers(self):
