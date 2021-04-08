@@ -613,8 +613,9 @@ class BlenderLightingWork(BlenderWork):
             protected_col.append(view_layer.name)
             to_affect_col = [vl.name for vl in view_layers if vl.name != view_layer.name]
 
-            for col in bpy.data.collections:
-                layer_col = blender_utils.find_layer_collection(col.name, view_layer=view_layer)
+            main_layers_col = [layer for root_layer in view_layer.layer_collection.children for layer in root_layer.children]
+
+            for layer_col in main_layers_col:
 
                 if layer_col.name not in protected_col:
                     set_layer_collection_visibility(layer_col, "exclude", view_layer=view_layer)
