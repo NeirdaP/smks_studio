@@ -14,7 +14,7 @@ from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, ConfoAnimContextMusterGroup, \
     ConfoAnimMusterGroup, LightingContextMusterGroup, LightingMusterGroup
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD,\
-    BlenderActorRenderLO, BlenderActorRenderProxy
+    BlenderActorRenderLO, BlenderActorRenderProxy, BlenderActor, SceneDescriptionActor
 
 
 class UpdateInputsAction(flow.Action):
@@ -322,8 +322,9 @@ class BlenderLightingWork(BlenderWork):
         if product is None:
             self._task.inputs.remove(input.name())
 
-        if isinstance(product, BlenderActor) and \
-                not blender_utils.get_root_from_reference(namespace, get_type="collection"):
+        if isinstance(product, BlenderActor):
+            if blender_utils.get_root_from_reference(namespace, get_type="collection"):
+                return
             self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
@@ -350,7 +351,7 @@ class BlenderLightingWork(BlenderWork):
             product.read_and_apply()
 
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
-                and not self._shot.name() in input.product.get().get_direct_read_path():
+                and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):

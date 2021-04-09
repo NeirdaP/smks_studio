@@ -63,6 +63,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         cmds.select(objects_list)
         cmd += " -selection"
 
+    cmds.evaluationManager(mode="parallel")
     cmds.AbcExport(j=cmd)
 
 
