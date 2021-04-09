@@ -322,7 +322,7 @@ class BlenderLightingWork(BlenderWork):
         if product is None:
             self._task.inputs.remove(input.name())
 
-        if isinstance(product, BlenderActor):
+        elif isinstance(product, BlenderActor):
             if blender_utils.get_root_from_reference(namespace, get_type="collection"):
                 return
             self.ingest_actor_render(input, worker)
