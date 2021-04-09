@@ -14,7 +14,7 @@ from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, ConfoAnimContextMusterGroup, \
     ConfoAnimMusterGroup, LightingContextMusterGroup, LightingMusterGroup
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD,\
-    BlenderActorRenderLO, BlenderActorRenderProxy
+    BlenderActorRenderLO, BlenderActorRenderProxy, BlenderActor, SceneDescriptionActor
 
 
 class UpdateInputsAction(flow.Action):
