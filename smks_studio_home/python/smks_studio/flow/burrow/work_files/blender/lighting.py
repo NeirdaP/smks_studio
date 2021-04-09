@@ -306,45 +306,52 @@ class BlenderLightingWork(BlenderWork):
 
         print("\n")
 
-        # IMPORT ACTOR RENDER
+        if not input.enabled.get():
+            return
+
+        namespace = input.namespace.get()
+
+        # GET PRODUCT
         if isinstance(input, AssetActorInput):
-            namespace = input.namespace.get()
-
-            if input.enabled.get() and not blender_utils.get_root_from_reference(namespace, get_type="collection"):
-                self.ingest_actor_render(input, worker)
-
-        if isinstance(input, ProductRefInput):
+            product = input.actor.get_actor()
+        elif isinstance(input, ProductRefInput):
             product = input.product.get()
+        else:
+            return
 
-            if product is None:
-                self._task.inputs.remove(input.name())
+        if product is None:
+            self._task.inputs.remove(input.name())
 
-            elif isinstance(product, CameraDistanceJsonProduct):
-                actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
-                #product.read_and_apply(actors, blender=True)
+        if isinstance(product, BlenderActor) and \
+                not blender_utils.get_root_from_reference(namespace, get_type="collection"):
+            self.ingest_actor_render(input, worker)
 
-            elif isinstance(product, MayaActorAnimBaked):
-                self.ingest_anim_baked(input, worker)
+        elif isinstance(product, SceneDescriptionJson):
+            product.read_and_apply(BlenderSceneDescription,
+                                 sd_version=input.version.get(),
+                                 asset_visitor=None,
+                                 id_matching=self._shot.sd_id_matching())
 
-            elif isinstance(product, MayaActorLayoutBaked):
-                self.ingest_layout_baked(input, worker)
+        elif isinstance(product, CameraDistanceJsonProduct):
+            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
+            #product.read_and_apply(actors, blender=True)
 
-            elif isinstance(product, CameraBaked):
-                if not blender_utils.get_camera(self._shot.get_cameras()):
-                    self.ingest_camera(input, worker)
+        elif isinstance(product, MayaActorAnimBaked):
+            self.ingest_anim_baked(input, worker)
 
-            elif isinstance(product, SceneDescriptionJson):
-                product.read_and_apply(BlenderSceneDescription,
-                                       sd_version=input.version.get(),
-                                       asset_visitor=None,
-                                       id_matching=self._shot.sd_id_matching())
+        elif isinstance(product, MayaActorLayoutBaked):
+            self.ingest_layout_baked(input, worker)
 
-            elif isinstance(product, ActorsAttributesJsonProduct):
-                product.read_and_apply()
+        elif isinstance(product, CameraBaked):
+            if not blender_utils.get_camera(self._shot.get_cameras()):
+                self.ingest_camera(input, worker)
 
-            elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
-                    and not self._shot.name() in input.product.get().get_direct_read_path():
-                self.ingest_keyshot(worker, input=input)
+        elif isinstance(product, ActorsAttributesJsonProduct):
+            product.read_and_apply()
+
+        elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
+                and not self._shot.name() in input.product.get().get_direct_read_path():
+            self.ingest_keyshot(worker, input=input)
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
@@ -613,8 +620,9 @@ class BlenderLightingWork(BlenderWork):
             protected_col.append(view_layer.name)
             to_affect_col = [vl.name for vl in view_layers if vl.name != view_layer.name]
 
-            for col in bpy.data.collections:
-                layer_col = blender_utils.find_layer_collection(col.name, view_layer=view_layer)
+            main_layers_col = [layer for root_layer in view_layer.layer_collection.children for layer in root_layer.children]
+
+            for layer_col in main_layers_col:
 
                 if layer_col.name not in protected_col:
                     set_layer_collection_visibility(layer_col, "exclude", view_layer=view_layer)
