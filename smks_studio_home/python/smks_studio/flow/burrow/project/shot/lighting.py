@@ -15,7 +15,8 @@ from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderRenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
-    BlenderActorRenderLO, BlenderActorRenderMD
+    BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor
+
 
 class GetKeyLights(SmksAction):
     ICON = 'lighting'
@@ -32,7 +33,8 @@ class BaseLightingTask(ShotProductTask):
     @classmethod
     def enabled_casting_actor_types(cls):
         return [BlenderActorRenderHI, BlenderActorRenderUHI,
-                BlenderActorRenderLO, BlenderActorRenderMD]
+                BlenderActorRenderLO, BlenderActorRenderMD,
+                SceneDescriptionActor]
 
     def available_work_types(self):
         return [BlenderLightingWork, BlenderConfoAnimWork]
