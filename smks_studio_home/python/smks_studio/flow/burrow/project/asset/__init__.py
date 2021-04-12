@@ -713,6 +713,20 @@ class Assets(Tasks):
     with flow.group("Delivery"):
         make_delivery = flow.Child(MakeAnimaDelivery)
 
+    def _filter_item(self, item_name, filters, extra_filters):
+        for filter in filters:
+            if 'check:' in filter:
+                requested_check = filter.split('check:')[-1].lower()
+                item = self.get_mapped(item_name)
+                actor = item.get_task_of_type(ActorizationTask)
+                if actor:
+                    check = actor.last_status.get().lower()
+                    if requested_check in check:
+                        return item
+                    else:
+                        return None
+        return super(Assets, self)._filter_item(item_name, filters, extra_filters)
+
     def available_task_types(self):
         return {
             PropTask.TYPENAME: PropTask,

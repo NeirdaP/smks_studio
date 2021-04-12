@@ -292,11 +292,32 @@ class ConvertVideo(object):
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
     AUDIO_EXT = ['.wav', '.mp3', '.flac']
 
-    PLACEHOLDER_IMAGE = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-STUDIO-LOGO-2014.png"
+    PLACEHOLDER_IMAGE = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
 
     @classmethod
     def executable(cls):
         return r"I:\bin\ffmpeg\2021-ga423bc9dc2-win64\bin\ffmpeg.exe"
+
+    @classmethod
+    def get_placeholder_image(cls, resolution):
+        import tempfile
+
+        if sum(resolution) > 1:
+            placeholder_dir = os.path.join(tempfile.gettempdir(), 'SMKS_PLACEHOLDER')
+            if not os.path.isdir(placeholder_dir):
+                os.makedirs(placeholder_dir)
+            placeholder_file = os.path.join(placeholder_dir, '%s_%s.png' % resolution)
+            if not os.path.isfile(placeholder_file):
+                try:
+                    from qtpy import QtGui, QtCore
+                except ImportError:
+                    pass
+                else:
+                    image = QtGui.QImage(cls.PLACEHOLDER_IMAGE)
+                    image = image.scaled(resolution[0], resolution[1], QtCore.Qt.KeepAspectRatio)
+                    image.save(placeholder_file)
+            return placeholder_file
+        return cls.PLACEHOLDER_IMAGE
 
     @classmethod
     def get_pattern_from_sequence_directory(cls, source_path):
@@ -522,6 +543,30 @@ class ConvertVideo(object):
                                                output_audio_codec="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
                                                double_audio=True, sounds=None, layer=None, gamma=None):
+        """
+        :param pattern:
+        :param start:
+        :param destination_path:
+        :param output_video_format:
+        :param frame_rate:
+        :param duration:
+        :param resolution:
+        :param sound_file:
+        :param input_decode_mode:
+        :param output_video_codec:
+        :param output_pixel_format:
+        :param output_encode_mode:
+        :param video_bits_rate:
+        :param output_audio_codec:
+        :param audio_sampling_frequency:
+        :param audio_bits_rate:
+        :param double_audio:
+        :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
+          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
+        :param layer:
+        :param gamma:
+        :return:
+        """
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
         directory = os.path.dirname(pattern)
@@ -564,16 +609,21 @@ class ConvertVideo(object):
             mixout = ''.join('[l%d][r%d]' % (input_id+id, input_id+id) for id in range(nb_sounds)) + \
                      "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds*2, nb_sounds*2+1)
             for sound in sounds:
-                offset = int(1000 * sound["offset"] / frame_rate)
-                source_start = frames_to_timecode(sound["source_start"], frame_rate)
-                source_end = frames_to_timecode(min(sound["source_start"]-sound["source_end"], duration), frame_rate)
-                # if sum(offset) > 1:
-                #     args += ['-itsoffset', '%02d:%02d:%02d.%02d' % offset]
                 args += ['-i', sound["path"]]
-                if sum(source_start) > 1:
-                    args += ["-ss", str_timecode(source_start)]
+
+                if "source_start" in sound:
+                    source_start = frames_to_timecode(sound["source_start"], frame_rate)
+                    if sum(source_start) > 1:
+                        args += ["-ss", str_timecode(source_start)]
+                if "source_end" in sound:
+                    source_end = frames_to_timecode(min(sound["source_end"]-sound["source_start"], duration), frame_rate)
                     if sum(source_end) > 1:
                         args += ["-t", str_timecode(source_end)]
+                if "offset" in sound:
+                    offset = int(1000 * sound["offset"] / frame_rate)
+                else:
+                    offset = 0
+
                 filter += "[%d]adelay=%d|%d,channelsplit[l%d][r%d];" % \
                           (input_id, offset, offset, input_id, input_id)
                 input_id += 1
@@ -649,7 +699,7 @@ class ConvertVideo(object):
             start = sequence.get("edit_start", 0)
             if start > end + 1:
                 offset = (start - end - 1) / frame_rate
-                args += ['-loop', '1', '-t', str(offset), '-i', cls.PLACEHOLDER_IMAGE]
+                args += ['-loop', '1', '-t', str(offset), '-i', cls.get_placeholder_image(resolution)]
                 input_id += 1
             end = start + sequence.get("duration", 1)
             args += ['-f', 'image2', '-r', str(frame_rate)]
@@ -661,8 +711,9 @@ class ConvertVideo(object):
         videos_ids = []
         for i in range(input_id):
             if resolution[0] + resolution[1] > 0:
-                videos_params.append("[%s]scale=%s:%s,pad=%s:%s:(ow-iw)/2:(oh-ih)/2,setsar=1[v%s]"
-                                  % (i, resolution[0], resolution[1], resolution[0], resolution[1], i))
+                videos_params.append("[%(id)s]scale=w=min(iw*%(h)s/ih\,%(w)s):h=min(%(h)s\,ih*%(w)s/iw), "
+                                     "pad=w=%(w)s:h=%(h)s:x=(%(w)s-iw)/2:y=(%(h)s-ih)/2,setsar=1[v%(id)s]" %
+                                     dict(id=i, w=resolution[0], h=resolution[1]))
             else:
                 videos_params.append("[%s]setsar=1[v%s]" % (i, i))
             videos_ids.append('[v%s]' % i)
@@ -688,16 +739,22 @@ class ConvertVideo(object):
             mixout = ''.join('[l%d][r%d]' % (input_id + id, input_id + id) for id in range(nb_sounds)) + \
                      "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds * 2, nb_sounds * 2 + 1)
             for sound in sounds:
-                offset = int(1000 * sound["offset"] / frame_rate)
-                source_start = frames_to_timecode(sound["source_start"], frame_rate)
-                source_end = frames_to_timecode(sound["source_end"], frame_rate)
-                # if sum(offset) > 1:
-                #     args += ['-itsoffset', '%02d:%02d:%02d.%02d' % offset]
                 args += ['-i', sound["path"]]
-                if sum(source_start) > 1:
-                    args += ["-ss", "%02d:%02d:%02d.%02d" % source_start]
+
+                if "source_start" in sound:
+                    source_start = frames_to_timecode(sound["source_start"], frame_rate)
+                    if sum(source_start) > 1:
+                        args += ["-ss", str_timecode(source_start)]
+                if "source_end" in sound:
+                    source_end = frames_to_timecode(min(sound["source_end"] - sound["source_start"], duration),
+                                                    frame_rate)
                     if sum(source_end) > 1:
-                        args += ["-to", "%02d:%02d:%02d.%02d" % source_end]
+                        args += ["-t", str_timecode(source_end)]
+                if "offset" in sound:
+                    offset = int(1000 * sound["offset"] / frame_rate)
+                else:
+                    offset = 0
+
                 filter += "[%d]adelay=%d|%d,channelsplit[l%d][r%d];" % \
                           (input_id, offset, offset, input_id, input_id)
                 input_id += 1
@@ -769,6 +826,30 @@ class ConvertVideo(object):
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                          audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, sounds=None, layer=None,
                          gamma=None):
+        """
+        :param pattern:
+        :param start:
+        :param destination_path:
+        :param output_video_format:
+        :param frame_rate:
+        :param duration:
+        :param resolution:
+        :param sound_file:
+        :param input_decode_mode:
+        :param output_video_codec:
+        :param output_pixel_format:
+        :param output_encode_mode:
+        :param video_bits_rate:
+        :param output_audio_codec:
+        :param audio_sampling_frequency:
+        :param audio_bits_rate:
+        :param double_audio:
+        :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
+          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
+        :param layer:
+        :param gamma:
+        :return:
+        """
         command_args = ConvertVideo.build_sequence_conversion_command_args(
             pattern, start, destination_path,
             output_video_format, frame_rate, duration,

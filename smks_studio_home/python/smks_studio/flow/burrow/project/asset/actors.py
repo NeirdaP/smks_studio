@@ -603,7 +603,6 @@ class MayaGPUActor(MayaActor):
         node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
         cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
-        utils.lock_transforms(node)
 
         world_ctrl = []
         for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
@@ -631,6 +630,7 @@ class MayaGPUActor(MayaActor):
             actorize([node], size=max(dimension[0], dimension[2]), add_anim_grp=False, add_root_grp=True,
                      add_vray_attr=False, add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             cmds.delete(alembic_nodes)
+        utils.lock_transforms(node)
 
         self.post_configure_scene(job, worker)
 
