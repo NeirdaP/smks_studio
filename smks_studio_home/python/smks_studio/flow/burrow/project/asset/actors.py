@@ -1149,6 +1149,7 @@ class ActorizationTask(AssetProductTask):
         from smks_studio.utils.color import VALID_COLOR, WARNING_COLOR
         import time
         import json
+        delta = time.time() - self._last_check.get()
 
         lookdev_description = self.get_product_of_type(BlenderAssetDescription)
         setup_description = self.get_product_of_type(MayaAssetDescription)
@@ -1203,13 +1204,20 @@ class ActorizationTask(AssetProductTask):
         self.check_c_rig_add(setup_description, warnings)
         self.check_blender_root_and_ids(lookdev_description, warnings)
 
-        self._last_check.set(time.time())
+        self._asset.update_from_prod_tracker()
+        deliver_task = self._asset.get_task("Assets_Deliver")
+
         if warnings:
             for warning in warnings:
                 logger.warning(warning)
+            if deliver_task and (delta > 60 or 'VALID' in self.last_status.get()):
+                deliver_task.add_comment("Sanity Check met some errors !", status="Retake Technique ou Interne")
             self.last_status.set("<h3><font color='%s'>This asset has some errors</font></h3>" % WARNING_COLOR)
         else:
+            if deliver_task and (delta > 60 or 'errors' in self.last_status.get()):
+                deliver_task.add_comment("Sanity Check has been passed !", status="Approval")
             self.last_status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
+        self._last_check.set(time.time())
 
     def on_validate(self, product):
         import time
