@@ -141,7 +141,6 @@ def get_material_textures(material):
                     textures.append(node.image.filepath)
                 except AttributeError as e:
                     print(e)
-                    break
         return textures
     else:
         return [tex_slot.texture for tex_slot in material.texture_paint_slots]
