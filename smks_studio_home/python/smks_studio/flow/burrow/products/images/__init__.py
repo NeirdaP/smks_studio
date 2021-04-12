@@ -208,11 +208,11 @@ class SendToProdTracker(SmksAction):
             else:
                 self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                 movie_path = self._product.movie.path()
-        #
-        # try:
-        #     prod_tracker.add_preview(prod_tracker_id, movie_path)
-        # except:
-        #     pass
+
+        try:
+            prod_tracker.add_preview(prod_tracker_id, movie_path)
+        except:
+            pass
 
     def get_product_images_info(self):
         """
