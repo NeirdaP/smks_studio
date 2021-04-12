@@ -322,7 +322,7 @@ class BlenderLightingWork(BlenderWork):
         if product is None:
             self._task.inputs.remove(input.name())
 
-        if isinstance(product, BlenderActor):
+        elif isinstance(product, BlenderActor):
             if blender_utils.get_root_from_reference(namespace, get_type="collection"):
                 return
             self.ingest_actor_render(input, worker)
@@ -554,6 +554,7 @@ class BlenderLightingWork(BlenderWork):
             product.read_and_apply(camera)
 
     def ingest_keyshot(self, worker, input=None):
+        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         product = None
@@ -575,8 +576,11 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("KeyShot not found in inputs")
             return
 
-        root_col = blender_utils.create_collection(self.default_collection_name(), suffix=False)
         for col in ("MT", "LT"):
+            if not bpy.data.get(col):
+                continue
+
+            root_col = blender_utils.create_collection(self.default_collection_name(), suffix=False)
             blender_utils.append_blender_objects(product.get_direct_read_path(),
                                                  collection_pattern=col,
                                                  suffix=False,

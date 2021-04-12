@@ -458,7 +458,6 @@ class Shot(TasksGroupTask):
             for f in files:
                 if f.endswith('.wav') and '_16b' not in f:
                     sounds_list.append('/'.join([root, f]))
-
         return sounds_list
 
     def get_camera_product(self):
@@ -484,6 +483,23 @@ class Shot(TasksGroupTask):
                 maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
             except:
                 continue
+
+    def get_key_shot(self, task):
+
+        task_name = list(self.TASK_TYPES.keys())[list(self.TASK_TYPES.values()).index(type(task))]
+        print(task_name)
+
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+
+        data = prod_tracker.get_entity_from_id(task._prod_tracker_id.get(), "task")
+
+        key_shot = None
+        if "zzz-keyshot-parent" in data["data"].keys():
+            key_shot = data["data"].get("zzz-keyshot-parent")
+
+        if key_shot:
+            return project.shots.get_mapped(key_shot).get_task(task_name).default_product()
 
 
 class GoToSettings(flow.Action):

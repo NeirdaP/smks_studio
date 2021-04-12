@@ -21,9 +21,10 @@ from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, B
 class GetKeyLights(SmksAction):
     ICON = 'lighting'
     _task = flow.Parent()
+    _shot = flow.Parent(3)
 
     def run(self, button):
-        key_shot_product = self._task.get_master_key_shots()
+        key_shot_product = self._shot.get_key_shot(task=self._task)
         if key_shot_product:
             self._task.inputs.add_input_from_product(key_shot_product)
 
@@ -49,7 +50,7 @@ class BaseLightingTask(ShotProductTask):
         return BlenderProduct
 
     def allow_bab(self):
-        return False
+        return True
 
     def on_validate(self, product):
         super(BaseLightingTask, self).on_validate(product)
@@ -60,16 +61,6 @@ class BaseLightingTask(ShotProductTask):
             new_product = self.get_product_of_type(BlenderProduct, create=True)
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
-
-    def get_master_key_shots(self):
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-
-        data = prod_tracker.get_entity_from_id(self._prod_tracker_id.get(), "task")
-        key_shot = data["data"].get("zzz-keyshot-parent")
-
-        if key_shot:
-            return project.shots.get_mapped(key_shot).get_task("Lighting").default_product()
 
 
 class ConfoAnimTask(BaseLightingTask):
@@ -91,7 +82,7 @@ class ConfoAnimTask(BaseLightingTask):
                 next_task.inputs.update_from_casting()
 
                 if task_type is LightingTask:
-                    key_shot_product = self.get_master_key_shots()
+                    key_shot_product = self._shot.get_key_shot(task_type=LightingTask)
                     if key_shot_product:
                         next_task.inputs.add_input_from_product(key_shot_product)
 

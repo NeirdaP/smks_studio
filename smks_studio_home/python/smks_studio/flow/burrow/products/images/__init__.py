@@ -172,17 +172,10 @@ class SendToProdTracker(SmksAction):
             meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
 
             data = {}
-            sounds = []
-
             logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
             if os.path.exists(meta_file):
                 with open(meta_file) as fp:
                     data = json.load(fp)
-                sounds = data.get("sounds", [])
-                if data.get("sound"):
-                    sounds.append(data.get("sound"))
-                for i in range(len(sounds)):
-                    sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
                 fps = data.get("frame_rate", fps)
 
             if data:
@@ -196,15 +189,16 @@ class SendToProdTracker(SmksAction):
                     del parameters['output_video_format']
             else:
                 parameters = dict()
+                parameters["output_pixel_format"] = "yuv420p"
+                parameters["output_video_codec"] = "libx264"
 
             ext = source_path.split(".")[-1]
             if ext == "exr":
                 parameters["layer"] = self._product.get_main_exr_layer()
                 parameters["gamma"] = 2.2
-                parameters["output_pixel_format"] = "yuv420p"
-                parameters["output_video_codec"] = "libx264"
 
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+            sounds = self.get_sounds()
             ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
                                           sounds=sounds, **parameters)
             try:
@@ -214,11 +208,11 @@ class SendToProdTracker(SmksAction):
             else:
                 self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                 movie_path = self._product.movie.path()
-
-        try:
-            prod_tracker.add_preview(prod_tracker_id, movie_path)
-        except:
-            pass
+        #
+        # try:
+        #     prod_tracker.add_preview(prod_tracker_id, movie_path)
+        # except:
+        #     pass
 
     def get_product_images_info(self):
         """
@@ -252,6 +246,28 @@ class SendToProdTracker(SmksAction):
                     current_frame += 1
                 current_frame = frame
         return source_path, start, duration
+
+    def get_sounds(self):
+        import glob
+        import json
+
+        sounds = []
+
+        source_path, start, duration = self.get_product_images_info()
+        directory = os.path.dirname(source_path)
+        meta_files = glob.glob1(directory, "*.meta")
+        meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+
+        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+        if os.path.exists(meta_file):
+            with open(meta_file) as fp:
+                data = json.load(fp)
+            sounds = data.get("sounds", [])
+            if data.get("sound"):
+                sounds.append(data.get("sound"))
+            for i in range(len(sounds)):
+                sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
+        return sounds
 
     def _process(self):
         id = self._task._prod_tracker_id.get()
