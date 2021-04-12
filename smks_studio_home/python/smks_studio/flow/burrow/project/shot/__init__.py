@@ -1463,7 +1463,6 @@ class Shots(Tasks):
                 regex = r'(Act\d*_Seq\d*)_(Sh.*)'
                 capture = re.search(regex, asset)
                 sequence_name, shot_name = capture.groups()
-
                 shot = self.get_shot_from_filename({}, asset)
                 if not shot:
                     logger.error('Ingest - Cannot find shot for file: {}'.format(asset))
@@ -1490,10 +1489,12 @@ class Shots(Tasks):
             except Exception as e:
                 errors.append(asset)
                 logger.error('Shot {} could not be ingested, error: {}'.format(asset, str(e)))
-                task_id = self.get_shot_taskid(sequence_name, shot_name, 'Anima Delivery')
-                error = '<span style="color:red;font-weight:bold">Shot could not be ingested. Error:</span><br>' + str(e)
-                prodtracker.post_task_comment(task_id, error)
-                prodtracker.set_shot_task_status(sequence_name, shot_name, 'Anima Delivery', 'todo')
+                error = '<span style="color:red;font-weight:bold">Shot could not be ingested. ERROR:</span><br>' + str(e)
+                tasks = ['Anima Delivery', 'Confo anim']
+                for task in tasks:
+                    task_id = self.get_shot_taskid(sequence_name, shot_name, task)
+                    prodtracker.post_task_comment(task_id, error)
+                    prodtracker.set_shot_task_status(sequence_name, shot_name, task, 'Hld')
 
         if ingest_do_confo_anim:
             for folder in folders:
