@@ -49,7 +49,7 @@ class BaseLightingTask(ShotProductTask):
         return BlenderProduct
 
     def allow_bab(self):
-        return False
+        return True
 
     def on_validate(self, product):
         super(BaseLightingTask, self).on_validate(product)

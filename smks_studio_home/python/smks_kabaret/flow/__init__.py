@@ -575,6 +575,9 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         return None
 
     def rows_extra_filters(self):
+        """
+        Define filters according to some custom Param
+        """
         return dict()
 
     def rows(self, filter='', page_size=None):

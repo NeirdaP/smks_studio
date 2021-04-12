@@ -559,17 +559,7 @@ class MayaAnimWork(MayaWork):
             self._shot.load_shot_sounds_in_maya()
         else:
             shot_in = sequence_in + shot.montage.first.get()
-            extra_folder = shot.extra_resources.path()
-            sounds_list = []
-            for root, dirs, files in os.walk(extra_folder):
-                if 'anim' not in os.path.relpath(root, extra_folder).lower():
-                    continue
-                if os.path.basename(root).startswith('.'):
-                    continue
-                for f in files:
-                    if f.endswith('.wav') and '_16b' not in f:
-                        sounds_list.append('/'.join([root, f]))
-
+            sounds_list = shot.get_sounds()
             for sound in sounds_list:
                 try:
                     sound = sound.replace('\\', '/')

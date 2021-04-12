@@ -458,7 +458,6 @@ class Shot(TasksGroupTask):
             for f in files:
                 if f.endswith('.wav') and '_16b' not in f:
                     sounds_list.append('/'.join([root, f]))
-
         return sounds_list
 
     def get_camera_product(self):
