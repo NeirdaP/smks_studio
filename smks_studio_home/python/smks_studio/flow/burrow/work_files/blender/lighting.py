@@ -593,13 +593,13 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("KeyShot not found in inputs")
             return
 
-        for col in ("MT", "LT"):
-            if not bpy.data.get(col):
+        for col_name in ("MT", "LT"):
+            if blender_utils.find_collection(col_name):
                 continue
 
             root_col = blender_utils.create_collection(self.default_collection_name(), suffix=False)
             blender_utils.append_blender_objects(product.get_direct_read_path(),
-                                                 collection_pattern=col,
+                                                 collection_pattern=col_name,
                                                  suffix=False,
                                                  destination=root_col)
 
@@ -609,7 +609,11 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender.lighting import set_layer_collection_visibility
 
         root_col = blender_utils.create_collection(self.view_layers_collection_name(), suffix=False)
-        protected_col = ["CM", "LT", "MT", self.default_collection_name(), self.view_layers_collection_name()]
+
+        root_col_names = [self.default_collection_name(), self.view_layers_collection_name()]
+        lighting_col_names = ["CM", "LT", "MT"]
+        protected_col_names = root_col_names + lighting_col_names
+
         view_layers = bpy.context.scene.view_layers
         main_view_layer = view_layers.get("All")
 
@@ -622,13 +626,21 @@ class BlenderLightingWork(BlenderWork):
             if view_layer.name == "Master":
                 master_col = new_col
                 for obj in bpy.data.objects:
-                    if obj.type == "MESH":
-                        for used_col in obj.users_collection:
-                            if not blender_utils.find_layer_collection(used_col.name, view_layer=main_view_layer).exclude:
-                                try:
-                                    master_col.objects.link(obj)
-                                except:
-                                    pass
+
+                    # get only meshes
+                    if obj.type != "MESH":
+                        continue
+                    # do not evaluated object in lighting_col
+                    hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
+                    if any(col_name in [col.name for col in hierarchy_collections] for col_name in lighting_col_names):
+                        continue
+
+                    for used_col in obj.users_collection:
+                        if not blender_utils.find_layer_collection(used_col.name, view_layer=main_view_layer).exclude:
+                            try:
+                                master_col.objects.link(obj)
+                            except:
+                                pass
 
             elif view_layer.name == "Glass":
                 glass_col = new_col
@@ -639,14 +651,14 @@ class BlenderLightingWork(BlenderWork):
             if view_layer == main_view_layer:
                 continue
 
-            protected_col.append(view_layer.name)
+            protected_col_names.append(view_layer.name)
             to_affect_col = [vl.name for vl in view_layers if vl.name != view_layer.name]
 
             main_layers_col = [layer for root_layer in view_layer.layer_collection.children for layer in root_layer.children]
 
             for layer_col in main_layers_col:
 
-                if layer_col.name not in protected_col:
+                if layer_col.name not in protected_col_names:
                     set_layer_collection_visibility(layer_col, "exclude", view_layer=view_layer)
 
                 if view_layer.name == "Master" and layer_col.name in to_affect_col:
