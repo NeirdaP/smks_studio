@@ -191,29 +191,29 @@ def burn_text(src_path, text, dst_path, bottom_text='' ,font="verdana", size_fon
     from qtpy import QtWidgets, QtGui, QtCore
 
     # get a font
-    #font = ImageFont.truetype(font, size_font)
+    font = QtGui.QFont(font, size_font, QtGui.QFont.Bold)
     p = QtGui.QPainter()
     image = QtGui.QImage(src_path)
     p.begin(image)
     p.setRenderHint(QtGui.QPainter.Antialiasing)
     p.setPen(QtGui.QPen(QtCore.Qt.white))
-    p.setFont(QtGui.QFont(font, size_font, QtGui.QFont.Bold))
-
-
+    p.setFont(font)
 
     '''Create Rectangle'''
     size = image.size()
     width = size.width()
     height = size.height()
-    xLen = width / 5
-
+    metrics = QtGui.QFontMetrics(font)
+    text_w = metrics.size(QtCore.Qt.TextWordWrap, text).width()
+    text_h = QtGui.QFontMetrics(font).height() * len(text.split('\n'))
 
     '''Fill color black'''
     p.setBrush(QtGui.QColor(0, 0, 0, 128))
-    p.drawRect(QtCore.QRect(width - xLen - 1, 0, xLen, height / 4))
+    p.drawRect(QtCore.QRect(width - text_w - margin_x*2, 0,
+                            text_w + margin_x*2, text_h + margin_y * 2))
 
     # Make text info
-    p.drawText(image.rect().adjusted(20, 20, -20, -20), QtCore.Qt.AlignRight, text)
+    p.drawText(image.rect().adjusted(margin_x, margin_x, -margin_y, -margin_y), QtCore.Qt.AlignRight, text)
 
     # put Text in the imageBase
     #d.text((10, 10), text, (255, 255, 255), font=font)

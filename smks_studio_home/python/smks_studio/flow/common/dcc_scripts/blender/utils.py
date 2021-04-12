@@ -581,6 +581,23 @@ def link_obj_to_collection(objName, collectionName):
     collectionName.objects.link(objName)
 
 
+def get_parent_collection(collection, parents):
+  for parent_collection in bpy.data.collections:
+    if collection.name in parent_collection.children.keys():
+      parents.append(parent_collection)
+      get_parent_collection(parent_collection, parents)
+      return
+
+
+def get_collections_hierarchy(obj):
+  root_collection = obj.users_collection[0]
+  parents = []
+  parents.append(root_collection)
+  get_parent_collection(root_collection, parents)
+  parents.reverse()
+  return parents
+
+
 def list_meshes(collection_pattern='*', get_hierarchy=False):
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene

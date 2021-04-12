@@ -18,6 +18,34 @@ from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
 
 
+def local_to_server_refpath(input, force=False, messager=None):
+    """Clean Maya Actors that have a bad path.
+    It will take all Kabaret inputs and compare it with the scene. If one reference path is not accessible,
+    it will then update the actor type in Kabaret depending on the one set in the Maya scene and replace the path
+    with the one in Kabaret.
+    """
+    from maya import cmds
+    from smks_studio.utils.file import make_smart_path
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+    # Clean maya actors
+    namespace = input.namespace.get()
+    refnode = namespace + 'RN'
+    if not cmds.objExists(refnode):
+        return '{}: does not exist in maya - check casting'.format(namespace)
+    ref_filepath = cmds.referenceQuery(refnode, filename=True, withoutCopyNumber=True)
+    if not force and os.path.exists(os.path.expandvars(ref_filepath)):
+        return
+    input.actor.set_from_path(ref_filepath)  # Set the correct actor type from reference filepath
+    input_path = input.get_direct_read_path()
+    input_path = make_smart_path(input_path)
+    ext = os.path.splitext(input_path)[-1]
+    if not input_path or not os.path.exists(os.path.expandvars(input_path)) or ext not in ('.ma', '.mb', '.abc'):
+        # Ensure reference filepath is correct
+        raise RuntimeError('The input path of %s is not correct: %r' % (namespace, input_path))
+    maya_utils.change_reference(refnode, input_path, messager)
+    maya_utils.load_reference(refnode, messager)
+
+
 class MakeMayaProductJob(MayaLocalJob):
 
     _product = flow.Parent(2)
@@ -94,6 +122,21 @@ class MayaProduct(Product):
     def _apply_hooks(self, job, worker):
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
             hook.apply(self)
+
+    def fix_local_paths(self, job, worker):
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+
+        max_inputs = len(self._task.inputs)
+        for i, input in enumerate(self._task.inputs.mapped_items()):
+            if isinstance(input, AssetActorInput) and input.enabled.get():
+                if not isinstance(input.actor.get_actor(), MayaActor):
+                    continue
+                namespace = input.namespace.get()
+                worker.set_progress(i, max_inputs, "Check actor %s" % namespace)
+                r = local_to_server_refpath(input, force=True, messager=worker.message)
+                if r:
+                    worker.warning(r)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
