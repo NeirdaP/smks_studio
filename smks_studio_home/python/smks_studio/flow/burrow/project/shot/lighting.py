@@ -21,6 +21,7 @@ from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, B
 class GetKeyLights(SmksAction):
     ICON = 'lighting'
     _task = flow.Parent()
+    _shot = flow.Parent(3)
 
     def run(self, button):
         key_shot_product = self._shot.get_key_shot(task=self._task)
