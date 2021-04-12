@@ -137,7 +137,10 @@ def get_material_textures(material):
         textures = []
         for node in material.node_tree.nodes:
             if isinstance(node, bpy.types.ShaderNodeTexImage):
-                textures.append(node.image.filepath)
+                try:
+                    textures.append(node.image.filepath)
+                except AttributeError as e:
+                    print(e)
         return textures
     else:
         return [tex_slot.texture for tex_slot in material.texture_paint_slots]
