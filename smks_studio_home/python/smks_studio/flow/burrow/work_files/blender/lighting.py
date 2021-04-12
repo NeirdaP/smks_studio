@@ -296,7 +296,9 @@ class BlenderLightingWork(BlenderWork):
             super(BlenderWork, self).update(**kwargs)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender import fx as blender_fx
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
@@ -349,6 +351,21 @@ class BlenderLightingWork(BlenderWork):
 
         elif isinstance(product, ActorsAttributesJsonProduct):
             product.read_and_apply()
+
+            # particles set
+            for col in bpy.data.collections:
+                if not "namespace" in col.keys():
+                    continue
+
+                ctrl = [obj for obj in col.all_objects if "rigAdd" in obj.name]
+                emitters = [obj for obj in col.all_objects if obj.particle_systems]
+                if emitters:
+                    if not ctrl:
+                        worker.warning("%s : no CTRL_rigAdd found to bake particles" % namespace)
+                    else:
+                        blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
+                        blender_fx.bake_particles(emitters)
+
 
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
                 and not self._shot.name() in product.get_direct_read_path():
@@ -456,7 +473,7 @@ class BlenderLightingWork(BlenderWork):
                 asset_root["reference_id"] = namespace
                 asset_root["actor_resolution"] = actor_res
             else:
-                worker.warning("%s : import actor failed" % namespace)
+                worker.warning("%s : import actor incorrect" % namespace)
                 return
 
             # hide useless collection
