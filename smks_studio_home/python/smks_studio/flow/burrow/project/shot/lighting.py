@@ -24,7 +24,7 @@ class GetKeyLights(SmksAction):
     _shot = flow.Parent(3)
 
     def run(self, button):
-        key_shot_product = self._shot.get_key_shot(task=self._task)
+        key_shot_product = self._shot.get_key_shot(self._task)
         if key_shot_product:
             self._task.inputs.add_input_from_product(key_shot_product)
 
@@ -82,7 +82,7 @@ class ConfoAnimTask(BaseLightingTask):
                 next_task.inputs.update_from_casting()
 
                 if task_type is LightingTask:
-                    key_shot_product = self._shot.get_key_shot(task_type=LightingTask)
+                    key_shot_product = self._shot.get_key_shot(next_task)
                     if key_shot_product:
                         next_task.inputs.add_input_from_product(key_shot_product)
 

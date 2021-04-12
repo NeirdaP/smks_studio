@@ -487,7 +487,6 @@ class Shot(TasksGroupTask):
     def get_key_shot(self, task):
 
         task_name = list(self.TASK_TYPES.keys())[list(self.TASK_TYPES.values()).index(type(task))]
-        print(task_name)
 
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
