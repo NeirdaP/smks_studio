@@ -66,7 +66,10 @@ class BaseLightingTask(ShotProductTask):
         prod_tracker = project.production_tracker_client()
 
         data = prod_tracker.get_entity_from_id(self._prod_tracker_id.get(), "task")
-        key_shot = data["data"].get("zzz-keyshot-parent")
+
+        key_shot = None
+        if "zzz-keyshot-parent" in data["data"].keys():
+            key_shot = data["data"].get("zzz-keyshot-parent")
 
         if key_shot:
             return project.shots.get_mapped(key_shot).get_task("Lighting").default_product()
