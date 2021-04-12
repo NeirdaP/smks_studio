@@ -136,7 +136,7 @@ class SendToProdTracker(SmksAction):
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
 
-    def send_to_prod_traker(self, project, prod_tracker_id, force=False, preset=None):
+    def send_to_prod_tracker(self, project, prod_tracker_id, force=False, preset=None):
         import glob
         import json
         import shutil
@@ -277,7 +277,7 @@ class SendToProdTracker(SmksAction):
 
         folder = self._product.folder
         try:
-            self.send_to_prod_traker(project, id, force=self.force.get(), preset=preset)
+            self.send_to_prod_tracker(project, id, force=self.force.get(), preset=preset)
             logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sended to prod tracker !" %
                                                                (self._product.name(), folder.get_valid_versions()))
         except Exception as e:
