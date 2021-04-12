@@ -1446,6 +1446,8 @@ class Shots(Tasks):
         import re
         logger = logging.getLogger('kabaret.smks_studio.ingest')
         logger.info('Start Ingest From Anima')
+        prodtracker = self.root().project().production_tracker_client()
+        errors = []
         folders = {}
         for folder in source_folders:
             r = self.get_anim_folders(folder)
@@ -1456,41 +1458,51 @@ class Shots(Tasks):
         step = 0
 
         for folder in folders:
-            asset = os.path.basename(folder)
-            regex = r'(Act\d*_Seq\d*)_(Sh.*)'
-            capture = re.search(regex, asset)
-            sequence_name, shot_name = capture.groups()
-
-            shot = self.get_shot_from_filename({}, asset)
-            if not shot:
-                logger.error('Ingest - Cannot find shot for file: {}'.format(asset))
-                continue
             try:
-                task = shot.get_task("Animation")
-            except flow.MappedNameError:
-                task = shot.add_task("Animation", AnimTask)
-            folders[folder] = task
+                asset = os.path.basename(folder)
+                regex = r'(Act\d*_Seq\d*)_(Sh.*)'
+                capture = re.search(regex, asset)
+                sequence_name, shot_name = capture.groups()
+                shot = self.get_shot_from_filename({}, asset)
+                if not shot:
+                    logger.error('Ingest - Cannot find shot for file: {}'.format(asset))
+                    continue
+                try:
+                    task = shot.get_task("Animation")
+                except flow.MappedNameError:
+                    task = shot.add_task("Animation", AnimTask)
+                folders[folder] = task
 
-            if ingest_blasts:
-                step += 1
-                logger.info("Ingest - Copy Blasts %s\nprogress:%d" % (asset, 100. * step / total))
-                self.ingest_blasts(sequence_name, shot_name, task, asset, folder)
+                if ingest_blasts:
+                    step += 1
+                    logger.info("Ingest - Copy Blasts %s\nprogress:%d" % (asset, 100. * step / total))
+                    self.ingest_blasts(sequence_name, shot_name, task, asset, folder)
 
-            if ingest_mayascenes:
-                step += 1
-                logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100. * step / total))
-                self.ingest_mayascenes(sequence_name, shot_name, task, folder)
+                if ingest_mayascenes:
+                    step += 1
+                    logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100. * step / total))
+                    self.ingest_mayascenes(sequence_name, shot_name, task, folder)
 
-            logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
-            prodtracker = self.root().project().production_tracker_client()
-            prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
-            logger.info('Ingest for {} finished'.format(asset))
+                logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
+                prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
+                logger.info('Ingest for {} finished'.format(asset))
+            except Exception as e:
+                errors.append(asset)
+                logger.error('Shot {} could not be ingested, error: {}'.format(asset, str(e)))
+                error = '<span style="color:red;font-weight:bold">Shot could not be ingested. ERROR:</span><br>' + str(e)
+                tasks = ['Anima Delivery', 'Confo anim']
+                for task in tasks:
+                    task_id = self.get_shot_taskid(sequence_name, shot_name, task)
+                    prodtracker.post_task_comment(task_id, error)
+                    prodtracker.set_shot_task_status(sequence_name, shot_name, task, 'Hld')
 
         if ingest_do_confo_anim:
             for folder in folders:
                 step += 1
                 logger.info("Ingest - Start Confo Anim %s\nprogress:%d" % (folder, 100. * step / total))
                 self.ingest_do_confo_anim(folders[folder])
+        if errors:
+            logger.error('Those shots had critical errors and could not be ingested: {}'.format(errors))
         logger.info("Ingest Anima Finished\nprogress:100")
         logger.info('Ingest Anima Finished')
 
@@ -1522,12 +1534,12 @@ class Shots(Tasks):
                     # logs = regex.findall(logs)
                     # logs = '<span style="color:orange">' + re.sub(r'\n', '<br>', logs) + '</span>'
                     if warnings:
-                        task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
                         warnings = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(product.FAMILY) + '<br>'.join(warnings)
                     else:
                         warnings = '<span style="color:green;font-weight:bold">No warning detected for {}</span>'.format(product.FAMILY)
                     warnings = warnings + '<br><br>'
                     note = note + warnings
+            task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
             prodtracker = self.root().project().production_tracker_client()
             prodtracker.post_task_comment(task_id, note)
         else:
@@ -1539,8 +1551,7 @@ class Shots(Tasks):
         tasks = prod_tracker.get_shot_tasks(shot_id)
         for task in tasks:
             if task['task_type_name'] == task_name:
-                task_id = task['id']
-        return task_id
+                return task['id']
 
     def ingest_blasts(self, sequence_name, shot_name, task, asset, folder):
         """Import color blast then SSAO blast in Kabaret"""
