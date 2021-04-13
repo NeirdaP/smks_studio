@@ -458,21 +458,69 @@ class NukeWork(Work):
 
         max_inputs = len(self._task.inputs)
         max_y = origin_pos[1]
+
+        existing_nodes = dict()
+        if is_update:
+            for read_node in all_nodes:
+                basename = os.path.splitext(os.path.basename(read_node['file'].getValue()))[0]
+                existing_nodes[basename] = read_node
+
         for i, input in enumerate(self._task.inputs.mapped_items()):
             job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             pos = list(origin_pos)
-            self._ingest_input(worker, input, is_update, first, last, nodes, pos)
+            self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
             origin_pos[0] = max(origin_pos[0], pos[0]) + self.NODE_MARGINS[0]
             max_y = max(max_y, pos[1])
 
-        if not nuke.toNode("Out"):
-            w = nuke.nodes.Write(name="Out")
-            configure_write_node(w)
+        write_node = None
+        out_node = nuke.toNode("Out")
+        out_dot = nuke.toNode("OutputDot")
+
+        max_y = max(max_y, out_node['ypos'].getValue())
+
+        if not out_dot:
+            out_dot = nuke.nodes.Dot(name="OutputDot")
+            if out_node:
+                input = out_node.input(0)
+                if input:
+                    out_dot.setInput(0, input)
+                nuke.delete(out_node)
+            else:
+                out_dot.setInput(0, list(nodes.values())[-1][-1])
+
+        max_y = max(max_y, out_dot['ypos'].getValue())
+        origin_pos[0] = out_dot['xpos'].getValue()
+
+        if not nuke.toNode("Output"):
+            write_node = nuke.nodes.Write(name="Output")
+            configure_write_node(write_node)
+            write_node["file_type"].setValue("png")
+            write_node.setInput(0, out_dot)
+
+            write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 4)
+            write_node['xpos'].setValue(origin_pos[0] + 50)
+
+        if not nuke.toNode("OutputEXR"):
+            colorspace = nuke.nodes.Colorspace(name="ColorspaceREC709")
+            colorspace["channels"].setValue("rgb")
+            colorspace["colorspace_in"].setValue("linear")
+            colorspace["colorspace_out"].setValue("rec709")
+            colorspace.setInput(0, out_dot)
+
+            write_node = nuke.nodes.Write(name="OutputEXR")
+            configure_write_node(write_node)
+            write_node["file_type"].setValue("exr")
+            write_node["channels"].setValue("all")
+            write_node["colorspace"].setValue("linear")
+            write_node["compression"].setValue("Zip")
+            write_node.setInput(0, colorspace)
+
+            write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 4)
+            write_node['xpos'].setValue(origin_pos[0] + 150)
+
+        if write_node:
             v = nuke.nodes.Viewer(name="Viewer")
-            v.setInput(0, w)
-            if nodes:
-                w.setInput(0, list(nodes.values())[-1][-1])
-            w['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 4)
+            v.setInput(0, write_node)
             v['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 8)
 
         job.set_progress(75, 100, "Saving")
@@ -492,7 +540,7 @@ class NukeWork(Work):
             result[name] = result.get(name, []) + [pattern]
         return result
 
-    def _ingest_input(self, worker, input, is_update, first_frame, last_frame, nodes, origin_pos):
+    def _ingest_input(self, worker, input, is_update, first_frame, last_frame, nodes, origin_pos, existing_nodes):
         import nuke
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
@@ -507,6 +555,10 @@ class NukeWork(Work):
         if isinstance(input, BaseProduct) or isinstance(input, VersionableInput):
             if enabled and isinstance(input, RenderProduct):
                 worker.message("Computing %r" % input)
+                basename = os.path.splitext(os.path.basename(input.file_path()))
+                if basename in existing_nodes:
+                    worker.message("\tAlready exists. Skip.")
+                    return
                 read_file_patterns = self.get_read_file_patterns(input)
                 for key, patterns in read_file_patterns.items():
                     created_nodes = []

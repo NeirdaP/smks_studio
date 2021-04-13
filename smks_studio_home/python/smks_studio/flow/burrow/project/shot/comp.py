@@ -67,4 +67,3 @@ class CompTask(ShotProductTask):
 
     def allow_bab(self):
         return True
-
