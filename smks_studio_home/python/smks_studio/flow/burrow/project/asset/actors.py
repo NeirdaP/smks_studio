@@ -13,6 +13,7 @@ from smks_kabaret.flow import SmksAction, indexed_relation
 from smks_studio.flow.common.jobs.local_job import (
     OrganLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
 )
+from smks_studio.flow.common.file.file import File
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Products, Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
@@ -976,8 +977,28 @@ class ActorSanityCheckJob(OrganLocalJob):
     show_formatted_log = flow.Child(ShowFormattedLog)
 
     def run_job(self, worker):
+        import time
+        from smks_studio.utils.color import VALID_COLOR, WARNING_COLOR
+        delta = time.time() - self._actor._last_check.get()
+        asset = self._actor._asset
+
         worker.set_log_filename(self.get_log_filename())
-        self._actor.check_actors()
+        warnings = self._actor.check_actors()
+
+        asset.update_from_prod_tracker()
+        deliver_task = asset.get_task("Assets_Deliver")
+
+        if warnings:
+            if deliver_task and (delta > 60 or 'VALID' in self._actor.last_status.get()):
+                deliver_task.add_comment("Sanity Check met some errors !"
+                                         "\nPlease check %s" % self._jobs.report.path(),
+                                         status="Retake Technique ou Interne")
+            self._actor.last_status.set("<h3><font color='%s'>This asset has some errors</font></h3>" % WARNING_COLOR)
+        else:
+            if deliver_task and (delta > 60 or 'errors' in self._actor.last_status.get()):
+                deliver_task.add_comment("Sanity Check has been passed !", status="Approval")
+            self._actor.last_status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
+        self.write_formatted_log(self._jobs.report.path())
 
 
 class SubmitSanityCheck(RunJobAction):
@@ -991,13 +1012,25 @@ class SubmitSanityCheck(RunJobAction):
         return self._jobs
 
 
+class HTMLFile(File):
+
+    def path_extension(self):
+        return "html"
+
+
 class ActorSanityCheckJobs(SingleRunningJobs):
 
+    _actor = flow.Parent()
+
     submit = flow.Child(SubmitSanityCheck)
+    report = flow.Child(HTMLFile)
 
     @classmethod
     def mapped_type(cls):
         return ActorSanityCheckJob
+
+    def path(self):
+        return self._actor.path()
 
 
 class ActorizationTask(AssetProductTask):
@@ -1126,6 +1159,8 @@ class ActorizationTask(AssetProductTask):
 
     def check_c_rig_add(self, setup_description, warnings):
         setup_attributes = set()
+        if "extra" not in setup_description:
+            return
         maya_c_rig_adds = setup_description["extra"].get("controllers", dict())
         if maya_c_rig_adds:
             for c_rig_add, data in maya_c_rig_adds.items():
@@ -1145,11 +1180,8 @@ class ActorizationTask(AssetProductTask):
 
     def check_actors(self):
         import os
-
-        from smks_studio.utils.color import VALID_COLOR, WARNING_COLOR
         import time
         import json
-        delta = time.time() - self._last_check.get()
 
         lookdev_description = self.get_product_of_type(BlenderAssetDescription)
         setup_description = self.get_product_of_type(MayaAssetDescription)
@@ -1204,20 +1236,11 @@ class ActorizationTask(AssetProductTask):
         self.check_c_rig_add(setup_description, warnings)
         self.check_blender_root_and_ids(lookdev_description, warnings)
 
-        self._asset.update_from_prod_tracker()
-        deliver_task = self._asset.get_task("Assets_Deliver")
-
         if warnings:
             for warning in warnings:
                 logger.warning(warning)
-            if deliver_task and (delta > 60 or 'VALID' in self.last_status.get()):
-                deliver_task.add_comment("Sanity Check met some errors !", status="Retake Technique ou Interne")
-            self.last_status.set("<h3><font color='%s'>This asset has some errors</font></h3>" % WARNING_COLOR)
-        else:
-            if deliver_task and (delta > 60 or 'errors' in self.last_status.get()):
-                deliver_task.add_comment("Sanity Check has been passed !", status="Approval")
-            self.last_status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
         self._last_check.set(time.time())
+        return warnings
 
     def on_validate(self, product):
         import time
