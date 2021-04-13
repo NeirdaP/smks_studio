@@ -1959,12 +1959,11 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
         cmds.currentTime(frame)
 
         for namespace in namespaces_list:
-            namespace_dist = namespace + ' distance'
-            namespace_size = namespace + ' size'
-            namespace_visible = namespace + ' visible'
-            data[namespace_dist] = []
-            data[namespace_size] = []
-            data[namespace_visible] = []
+            data[namespace] = {}
+            data[namespace]["distance"] = []
+            data[namespace]["size"] = []
+            data[namespace]["visible"] = False
+
             max_bb = [0, 0, 0, 0, 0, 0]
 
             print(namespace)
@@ -1998,8 +1997,8 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
 
             cam_x, cam_y, cam_z= get_world_transformations(camera)[0]
             distance = math.sqrt((x - cam_x)**2 + (y - cam_y)**2 + (z - cam_z) ** 2)
-            data[namespace_dist].append(distance)
-            data[namespace_size].append(size)
+            data[namespace]["distance"].append(distance)
+            data[namespace]["size"].append(size)
 
             # make only geo and gpuCache visible
             active_view = 'modelPanel4'
@@ -2034,23 +2033,20 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
                 obj = transform_dag_path.fullPathName()
                 if cmds.objExists(obj):
                     visible_objs.append(obj)
-
-            data[namespace_visible] = False
             
             for shape in cmds.ls(cmds.referenceQuery("%sRN" % namespace, nodes=True), l=True, et=("mesh", "gpuCache")):
                 for transform in cmds.listRelatives(shape, parent=True, type="transform", f=True):
                     if transform in visible_objs:
-                        data[namespace_visible] = True
+                        data[namespace]["visible"] = True
 
 
     for namespace in namespaces_list:
-        namespace_dist = namespace + ' distance'
-        namespace_size = namespace + ' size'
-        data[namespace_dist] = min(data[namespace_dist])
-        data[namespace_size] = min(data[namespace_size])
-        if not data[namespace_dist]:
-            del data[namespace_dist]
-        if not data[namespace_size]:
-            del data[namespace_size]
+
+        data[namespace]["distance"] = min(data[namespace]["distance"])
+        data[namespace]["size"] = min(data[namespace]["size"])
+        if not data[namespace]["distance"]:
+            del data[namespace]["distance"]
+        if not data[namespace]["size"]:
+            del data[namespace]["size"]
 
     return data
