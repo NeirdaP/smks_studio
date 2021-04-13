@@ -23,7 +23,8 @@ class CompRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendCompToProdTracker)
 
     def on_validate(self, file):
-        super(CompRenderProduct, self).on_validate(file)
+        if not file.path().endswith('EXR'):
+            super(CompRenderProduct, self).on_validate(file)
 
 
 class CompTask(ShotProductTask):
