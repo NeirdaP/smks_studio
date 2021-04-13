@@ -62,6 +62,9 @@ def set_resolution(write_node, width, height):
 def prepare_write_node(write_node):
     import nuke  # @UnresolvedImport
 
+    from .out_config import OutConfig
+    out_config_name = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME')
+    print("CONFIG", out_config_name)
     logger = logging.getLogger('kabaret.organ.nuke')
 
     logger.debug('Organ preparing Write Node', write_node.name())
@@ -73,7 +76,13 @@ def prepare_write_node(write_node):
             raise Exception('Could not configure the write node %r to render, no sequence path found in env :/' % (write_node.name(),))
 
         out_sequence = out_sequence.replace('#', '%04d')
-        logger.debug('Organ setting output path:', out_sequence)
+
+        if not out_config_name:
+            extension = write_node['file_type'].value()
+            if not out_sequence.endswith(extension):
+                out_sequence += '.' + extension
+
+        print('Organ setting output path:', out_sequence)
         write_node['file'].fromUserText(out_sequence)
 
     width = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH')
@@ -81,17 +90,10 @@ def prepare_write_node(write_node):
     if width and height:
         set_resolution(write_node, width, height)
 
-    from .out_config import OutConfig
-    out_config_name = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME')
     if out_config_name:
         config = OutConfig.get_config(out_config_name)
         config.apply(write_node)
-    else:
-        extension = write_node['file_type'].value()
-        out_sequence = write_node['file'].value()
-        if not out_sequence.endswith(extension):
-            out_sequence += '.' + extension
-            write_node['file'].fromUserText(out_sequence)
+
 
     color_space = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE')
     if color_space and nuke.root()["colorManagement"].value() == "OCIO":
