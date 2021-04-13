@@ -88,8 +88,14 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifi
 
         # move modifier to top
         if type == "modifier":
-            for i in range(len(obj.modifiers)-1):
+            modifiers = obj.modifiers.values()
+            modifiers.reverse()
+            modifiers.remove(modifier)
+            for i, mod in enumerate(modifiers):
+                if mod.name.startswith("KEEP"):
+                    break
                 bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
+
 
         clean_transforms(obj)
 
