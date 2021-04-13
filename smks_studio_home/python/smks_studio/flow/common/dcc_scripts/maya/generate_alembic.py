@@ -92,6 +92,10 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
         children = cmds.listRelatives(parent, children=True, type="transform", pa=True)
         if children:
             parent = children[0]
+            for child in children:
+                loc, rot, scl = utils.get_transformations(child)
+                if loc == [0, 0, 0]:
+                    parent = child
         else:
             messager("%s : no c_fly child found, ensure the actor type is correct " % namespace)
 
