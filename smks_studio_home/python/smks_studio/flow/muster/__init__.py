@@ -118,7 +118,7 @@ class PasswordInfoValue(flow.values.Value):
 
 class MusterConfig(flow.Object):
     password_mode = flow.Param('Using Default', PasswordInfoValue).ui(editable=False)
-    server_address = flow.Param('supafarm01').ui(editable=False)
+    server_address = flow.Param('supafarm01').ui(hidden=True)
     server_port = flow.Param(9881).ui(editable=False)
     install_path = flow.Computed()
     sdk_path = flow.Computed()
@@ -616,8 +616,9 @@ class Muster(SmksObject):
             img_basename = script_basename + '-Render_' + render_node_name
             output_folder = render_folders.get_folder(img_basename, True)
             destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
-            image_name = os.path.join(destination_folder, img_basename) + '.%04d.'
-            image_name += out_config.get_config_extension(image_extension)
+            image_name = os.path.join(destination_folder, img_basename) + '.%04d'
+            if image_extension:
+                image_name += '.' + out_config.get_config_extension(image_extension)
 
             job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
             job['job_file'] = script_path

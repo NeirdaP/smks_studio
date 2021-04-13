@@ -99,7 +99,7 @@ def get_visibility_driver(node):
         if cmds.keyframe(node, attribute=attrib, query=True):
             visible = False
 
-        elif source_attr and not visible:
+        elif source_attr:
             return source_attr[0].rsplit('.')
 
     else:
