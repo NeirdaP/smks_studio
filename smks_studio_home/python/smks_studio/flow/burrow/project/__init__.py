@@ -344,16 +344,12 @@ class CompExtensionValue(flow.values.ChoiceValue):
 
     def choices(self):
         import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
-        return out_config.get_config_names()
-
-    def get_extension(self):
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
-        return out_config.get_config_extension(self.get())
+        return [''] + out_config.get_config_names()
 
 
 class CompositingSettings(SmksObject):
     ICON = 'settings'
-    format = flow.Param('exr', CompExtensionValue)
+    format = flow.Param('', CompExtensionValue)
 
     def as_dict(self):
         ret = dict(
@@ -491,7 +487,7 @@ class BurrowProject(SmksProject):
                     del existing[task_id]
                 if task['is_from_shot']:
                     try:
-                        task_object = self.shots.get_mapped(task['parent_name'])
+                        task_object = self.shots.get_mapped(task['parent_name'].lower())
                     except flow.MappedNameError:
                         pass
                 else:
