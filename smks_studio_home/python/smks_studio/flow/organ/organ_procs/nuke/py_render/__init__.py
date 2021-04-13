@@ -86,6 +86,12 @@ def prepare_write_node(write_node):
     if out_config_name:
         config = OutConfig.get_config(out_config_name)
         config.apply(write_node)
+    else:
+        extension = write_node['file_type'].value()
+        out_sequence = write_node['file'].value()
+        if not out_sequence.endswith(extension):
+            out_sequence += '.' + extension
+            write_node['file'].fromUserText(out_sequence)
 
     color_space = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE')
     if color_space and nuke.root()["colorManagement"].value() == "OCIO":
