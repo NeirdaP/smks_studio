@@ -989,7 +989,14 @@ class MakeAnimaDelivery(CopyAssetsAction):
                                               'movie.VALID.mp4')
                 to_copy.add(movie_path + '|%s.mp4' % basename)
 
-    def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
+    def update_file(self, src, dst):
+        import shutil
+        from smks_studio.utils.file import file_modification_date
+
+        if file_modification_date(dst) + 50 < file_modification_date(src):
+            shutil.copyfile(src, dst)
+
+    def _add_anim_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         import logging
         import tempfile
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -1010,6 +1017,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 asset = input.asset.get()
                 if not asset or isinstance(asset, SetTask):
                     continue
+                if asset in asset_dependencies:
+                    continue
                 asset_dependencies.add(asset)
 
                 # add surfacing
@@ -1017,7 +1026,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 if surfacing_task:
                     for output in surfacing_task.outputs.mapped_items():
                         if output.file.is_versioned():
-                            to_copy.add(output.get_direct_read_path())
+                            to_copy.add(output.get_direct_read_path(None))
                         else:
                             to_copy.add(output.file_path())
 
@@ -1028,33 +1037,33 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         to_copy.add(output.get_direct_read_path())
             elif not isinstance(input, ProductRefInput):
                 to_copy.add(input.get_direct_read_path())
-        for work in task.works.mapped_items():
-            print('WORK : ', work.file_path())
-            if self.force_import_camera_from_ref.get():
-                env = self.root().project().get_environment('Maya')
-                script = "from smks_studio.flow.common.dcc_scripts.maya import utils;" \
-                         "utils.open_scene(%r);" \
-                         "utils.reap_references_for_pattern('CM_*');" \
-                         "utils.clean_ref_nodes();" \
-                         "utils.save_scene(%r)" % (work.file_path(), work.file_path())
 
-                mayapy_subprocess.execute_mayapy(env.get_mayapy(), script, env.get_env(None, False)).wait()
-            to_copy.add(work.file_path())
+        if self.anim.get():
+            for work in task.works.mapped_items():
+                print('WORK : ', work.file_path())
+                if self.force_import_camera_from_ref.get():
+                    env = self.root().project().get_environment('Maya')
+                    script = "from smks_studio.flow.common.dcc_scripts.maya import utils;" \
+                             "utils.open_scene(%r);" \
+                             "utils.reap_references_for_pattern('CM_*');" \
+                             "utils.clean_ref_nodes();" \
+                             "utils.save_scene(%r)" % (work.file_path(), work.file_path())
 
-        if copy_outputs:
-            # if type = MayaBlastProduct recup attribut movie
-            for output in task.outputs.mapped_items():
-                print('OUTPUT rp: ', output.get_direct_read_path())
-                print('OUTPUT fp: ', output.file_path())
-                to_copy.add(output.get_direct_read_path())
-                to_copy.add(output.file_path())
+                    mayapy_subprocess.execute_mayapy(env.get_mayapy(), script, env.get_env(None, False)).wait()
+                to_copy.add(work.file_path())
+
+            if copy_outputs:
+                # if type = MayaBlastProduct recup attribut movie
+                for output in task.outputs.mapped_items():
+                    print('OUTPUT rp: ', output.get_direct_read_path())
+                    print('OUTPUT fp: ', output.file_path())
+                    to_copy.add(output.get_direct_read_path())
+                    to_copy.add(output.file_path())
 
     def process(self, process_assets=True):
         import shutil
         import logging
         import os
-
-        from smks_studio.utils.file import file_modification_date
 
         max = len(self.to_package.get()) * 10
         logger = logging.getLogger("kabaret.smks_studio")
@@ -1072,6 +1081,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
             # traval all assets/shots selected by the user
             copy_progress_coef = 25.0 / max
             project_path = self.root().project().path()
+            dependencies = set()
             for i, shot_name in enumerate(self.to_package.get()):
                 # process the corresponding shot
                 logger.info("shot copy %s %d/%d \nprogress:%s"
@@ -1080,7 +1090,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 camera_product = None
                 camera = None
 
-                dependencies = set()
                 # get camera files
                 if self.cameras.get():
                     try:
@@ -1093,13 +1102,12 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         if camera_product:
                             dependencies.add(camera_product)
 
-                if self.anim.get():
-                    try:
-                        animation = shot.get_task("Animation")
-                    except flow.MappedNameError:
-                        pass
-                    else:
-                        self._add_product_task(animation, to_copy, dependencies)
+                try:
+                    animation = shot.get_task("Animation")
+                except flow.MappedNameError:
+                    pass
+                else:
+                    self._add_anim_task(animation, to_copy, dependencies)
 
                 if self.movies.get():
                     for task_name in ["Reference_S", "Layout"]:
@@ -1149,10 +1157,9 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         pass
                     try:
                         if os.path.isfile(src):
-                            if file_modification_date(dst) + 50 < file_modification_date(src):
-                                shutil.copyfile(src, dst)
+                            self.update_file(src, dst)
                         else:
-                            shutil.copytree(src, dst)
+                            shutil.copytree(src, dst, copy_function=self.update_file)
                     except Exception as e:
                         print(e)
                     else:
@@ -1177,7 +1184,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def do_validate_delivery(self, rootpath):
         import smks_studio.flow.burrow.project.shot.delivery as delivery
-        logs = delivery.validate_delivery(rootpath)
+        logs = delivery.validate_delivery(rootpath, self.anim.get(), self.assets.get())
         if logs:
             logging.getLogger("kabaret.smks_studio").warning('Validate Delivery\nThere are some errors, check the file "errors.txt"!')
         else:
@@ -1443,6 +1450,8 @@ class Shots(Tasks):
         - import SSAO blasts and blast image sequence in "Anim deliver" task with "REV TECH" status
         """
         import re
+        from smks_studio.flow.burrow.project.shot.anim import MayaLayoutProduct
+
         logger = logging.getLogger('kabaret.smks_studio.ingest')
         logger.info('Start Ingest From Anima')
         prodtracker = self.root().project().production_tracker_client()
@@ -1485,6 +1494,12 @@ class Shots(Tasks):
                 logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
                 prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
                 logger.info('Ingest for {} finished'.format(asset))
+
+                confo_task = shot.get_task("Confo_Layout")
+                layout_product = confo_task.get_product_of_type(MayaLayoutProduct)
+                job = layout_product.synchro_casting_jobs.create_job()
+                job.submit()
+                job.wait(raise_error=True)
             except Exception as e:
                 errors.append(asset)
                 logger.error('Shot {} could not be ingested, error: {}'.format(asset, str(e)))
