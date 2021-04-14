@@ -1450,7 +1450,6 @@ class Shots(Tasks):
         - import SSAO blasts and blast image sequence in "Anim deliver" task with "REV TECH" status
         """
         import re
-        from smks_studio.flow.burrow.project.shot.anim import MayaLayoutProduct
 
         logger = logging.getLogger('kabaret.smks_studio.ingest')
         logger.info('Start Ingest From Anima')
@@ -1489,17 +1488,11 @@ class Shots(Tasks):
                 if ingest_mayascenes:
                     step += 1
                     logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100. * step / total))
-                    self.ingest_mayascenes(sequence_name, shot_name, task, folder)
+                    self.ingest_mayascenes(sequence_name, shot_name, task, shot, folder)
 
                 logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
                 prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
                 logger.info('Ingest for {} finished'.format(asset))
-
-                confo_task = shot.get_task("Confo_Layout")
-                layout_product = confo_task.get_product_of_type(MayaLayoutProduct)
-                job = layout_product.synchro_casting_jobs.create_job()
-                job.submit()
-                job.wait(raise_error=True)
             except Exception as e:
                 errors.append(asset)
                 logger.error('Shot {} could not be ingested, error: {}'.format(asset, str(e)))
@@ -1520,39 +1513,55 @@ class Shots(Tasks):
         logger.info("Ingest Anima Finished\nprogress:100")
         logger.info('Ingest Anima Finished')
 
-    def ingest_mayascenes(self, sequence_name, shot_name, task, folder):
+    def ingest_mayascenes(self, sequence_name, shot_name, task, shot, folder):
         """Import maya scenes in Kabaret"""
         import shutil
-        from smks_studio.flow.burrow.project.shot.anim import MayaAnimProduct
+        from smks_studio.flow.burrow.project.shot.anim import MayaLayoutProduct, MayaAnimProduct
         from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
+
         logger = logging.getLogger("kabaret.smks_studio.ingest")
         work = task.works.mapped_items()[0]
         maya_folder = os.path.join(folder, 'Animation', 'WORKS')
         basename = os.path.basename(work.file_path())
         maya_scene = os.path.join(maya_folder, basename)
+
+        def get_logs(product, job):
+            warnings = critical = []
+            if job:
+                try:
+                    job.wait(raise_error=True)
+                    logs = job.get_log()  # We need that line to get the warnings
+                    warnings = job.warnings.get()
+                except Exception as e:
+                    critical = e
+            if critical:
+                msg = '<span style="color:red;font-weight:bold">{} CRITICAL:</span><br>{}<br>'.format(product.FAMILY, critical)
+            elif warnings:
+                msg = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(product.FAMILY) + '<br>'.join(warnings)
+            else:
+                msg = '<span style="color:green;font-weight:bold">{}: No warning detected</span>'.format(product.FAMILY)
+            msg = msg + '<br><br>'
+            return msg
+
         if os.path.isfile(maya_scene):
             logger.debug('Copy and publish maya scene: {}'.format(maya_scene))
             shutil.copyfile(maya_scene, work.file_path())
             work.file.do_publish('Ingest From Anima', also_validate=True)
             note = ''
-            for product in [MayaSceneDescription, MayaAnimProduct]:
-                product = task.outputs.get_product_of_type(product)
+            for product_type in [MayaSceneDescription, MayaAnimProduct]:
+                product = task.outputs.get_product_of_type(product_type)
                 if not product:
+                    note = note + '<span style="color:orange;font-weight:bold">{}: No job found </span><br><br>'.format(product_type.FAMILY)
                     continue
                 job = product.make_product_jobs.last_job()
-                if job:
-                    job.wait()
-                    logs = job.get_log()  # We need that line to get the warnings
-                    warnings = job.warnings.get()
-                    # regex = re.compile(r'^((?:ERROR|WARNING): .*)$')
-                    # logs = regex.findall(logs)
-                    # logs = '<span style="color:orange">' + re.sub(r'\n', '<br>', logs) + '</span>'
-                    if warnings:
-                        warnings = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(product.FAMILY) + '<br>'.join(warnings)
-                    else:
-                        warnings = '<span style="color:green;font-weight:bold">No warning detected for {}</span>'.format(product.FAMILY)
-                    warnings = warnings + '<br><br>'
-                    note = note + warnings
+                note = note + get_logs(product, job)
+
+            confo_task = shot.get_task("Confo_Layout")
+            product = confo_task.get_product_of_type(MayaLayoutProduct)
+            job = product.synchro_casting_jobs.create_job()
+            job.submit()
+            note = note + get_logs(product, job)
+
             task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
             prodtracker = self.root().project().production_tracker_client()
             prodtracker.post_task_comment(task_id, note)
@@ -1600,19 +1609,19 @@ class Shots(Tasks):
             logger.error('The Image Sequence Blast is not available for shot "{}"'.format(asset))
 
     def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None, force=False):
-            # Add blasts to Kitsu
-            logger = logging.getLogger('kabaret.smks_studio.ingest')
-            prod_tracker = self.root().project().production_tracker_client()
-            shot_id = prod_tracker.find_shot_id(sequence_name, shot_name)
-            tasks = prod_tracker.get_shot_tasks(shot_id)
-            for task in tasks:
-                if task['task_type_name'] == task_name:
-                    task_id = task['id']
-            try:
-                prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status, force=force)
-                logger.debug('Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
-            except NameError:
-                logger.error('Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
+        # Add blasts to Kitsu
+        logger = logging.getLogger('kabaret.smks_studio.ingest')
+        prod_tracker = self.root().project().production_tracker_client()
+        shot_id = prod_tracker.find_shot_id(sequence_name, shot_name)
+        tasks = prod_tracker.get_shot_tasks(shot_id)
+        for task in tasks:
+            if task['task_type_name'] == task_name:
+                task_id = task['id']
+        try:
+            prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status, force=force)
+            logger.debug('Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
+        except NameError:
+            logger.error('Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
 
     def ingest_do_confo_anim(self, task):
         logger = logging.getLogger("kabaret.smks_studio.ingest")
