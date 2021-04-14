@@ -672,9 +672,8 @@ class MayaAnimWork(MayaWork):
 
         maya_utils.set_range(first, last, messager)
 
-        if self._shot.shot.get():
+        if self._shot.shot.get():  # If Anim Shot
             self.load_shot_sounds()
-            return
 
         ##  Layout init
         if not is_update:
@@ -684,66 +683,66 @@ class MayaAnimWork(MayaWork):
             camera_parent = cmds.ls("ASSETS|CM") or maya_utils.make_transforms("ASSETS|CM")
             if isinstance(camera_parent, list):
                 camera_parent = camera_parent[0]
-            if not self._shot.shot.get():
+            if self._shot.shot.get():  # Anim
+                shot_list = [self._shot]
+            else:  # Layout
                 shot_list = self._shot.get_sequence_shots()
-                sequence_in = first
+            sequence_in = first
 
-                ns_set = set()
+            ns_set = set()
 
-                for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
-                    if ns.startswith(':CM_Act'):
-                        ns_set.add(ns)
+            for ns in cmds.namespaceInfo(listOnlyNamespaces=True, absoluteName=True):
+                if ns.startswith(':CM_Act'):
+                    ns_set.add(ns)
 
-                topass = {}
-                parents = cmds.listRelatives('ASSETS|CM', children=True, fullPath=True)
-                for ns in ns_set:
+            topass = {}
+            parents = cmds.listRelatives('ASSETS|CM', children=True, fullPath=True)
+            for ns in ns_set:
+                try:
+                    nodes = cmds.namespaceInfo(ns, listNamespace=True, dagPath=True, recurse=True)
+                    parent = [i for i in nodes if i in parents]
+                    if parent and not cmds.referenceQuery(parent[0], isNodeReferenced=True):
+                        cmds.addAttr(parent[0], longName='oldnamespace', dataType='string')
+                        cmds.setAttr(parent[0] + '.oldnamespace', ns[1:], type='string')
+                        cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
+                    elif parent and cmds.referenceQuery(parent[0], isNodeReferenced=True):
+                        topass[ns.replace(':CM_', '')] = ns  # If it is a reference, pass it
+                except Exception as e:
+                    print(str(e))
+
+                    # check if camera reference exists
                     try:
-                        nodes = cmds.namespaceInfo(ns, listNamespace=True, dagPath=True, recurse=True)
-                        parent = [i for i in nodes if i in parents]
-                        if parent and not cmds.referenceQuery(parent[0], isNodeReferenced=True):
-                            cmds.addAttr(parent[0], longName='oldnamespace', dataType='string')
-                            cmds.setAttr(parent[0] + '.oldnamespace', ns[1:], type='string')
-                            cmds.namespace(removeNamespace=ns, mergeNamespaceWithRoot=True)
-                        elif parent and cmds.referenceQuery(parent[0], isNodeReferenced=True):
-                            topass[ns.replace(':CM_', '')] = ns  # If it is a reference, pass it
-                    except Exception as e:
-                        print(str(e))
-
-                        # check if camera reference exists
-                        try:
-                            camera_path = cmds.referenceQuery(ns+'RN', filename=True)
-                        except RuntimeError:
-                            pass
-                        else:
-                            if camera_path:
-                                topass[ns.replace(':CM_', '')] = ns
-
-                for shot in shot_list:
-                    if '_Sh' not in shot.name():
-                        continue
-                    self.load_shot_sounds(shot, sequence_in)
-                    if shot.name() in topass:
-                        print('PASS REFCAMERA ALREADY EXISTS:', shot.name())
-
-                        camera_product = shot.get_camera_product()
-                        if camera_product:
-                            maya_utils.ensure_reference(make_smart_path(camera_product.get_direct_read_path()),
-                                                        topass[shot.name()])
-
-                        shot_in = sequence_in + shot.montage.first.get()
-                        shot_out = sequence_in + shot.montage.last.get()
-                        nodes = cmds.namespaceInfo(topass[shot.name()], listNamespace=True, dagPath=True, recurse=True)
-                        cameras = cmds.ls(nodes, type='camera')
-                        for cam in cameras:
-                            try:
-                                maya_utils.organize_sequencer(cam, shot_in, shot_out)
-                            except:
-                                pass
-                        continue
+                        camera_path = cmds.referenceQuery(ns+'RN', filename=True)
+                    except RuntimeError:
+                        pass
                     else:
-                        self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
-            else:
-                self.load_shot_sounds()
+                        if camera_path:
+                            topass[ns.replace(':CM_', '')] = ns
+
+            for shot in shot_list:
+                if '_Sh' not in shot.name():
+                    continue
+                self.load_shot_sounds(shot, sequence_in)
+                if shot.name() in topass:
+                    print('PASS REFCAMERA ALREADY EXISTS:', shot.name())
+
+                    camera_product = shot.get_camera_product()
+                    if camera_product:
+                        maya_utils.ensure_reference(make_smart_path(camera_product.get_direct_read_path()),
+                                                    topass[shot.name()])
+
+                    shot_in = sequence_in + shot.montage.first.get()
+                    shot_out = sequence_in + shot.montage.last.get()
+                    nodes = cmds.namespaceInfo(topass[shot.name()], listNamespace=True, dagPath=True, recurse=True)
+                    cameras = cmds.ls(nodes, type='camera')
+                    for cam in cameras:
+                        try:
+                            maya_utils.organize_sequencer(cam, shot_in, shot_out)
+                        except:
+                            pass
+                    continue
+                else:
+                    self.load_shot_camera(shot, sequence_in, camera_parent, worker.message)
 
         for shot in cmds.sequenceManager(listShots=True) or []:
             cmds.shot(shot, edit=True, lock=True)
