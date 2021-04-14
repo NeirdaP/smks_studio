@@ -468,7 +468,7 @@ class NukeWork(Work):
         for i, input in enumerate(self._task.inputs.mapped_items()):
             job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             pos = list(origin_pos)
-            self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
+            all_nodes += self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
             origin_pos[0] = max(origin_pos[0], pos[0]) + self.NODE_MARGINS[0]
             max_y = max(max_y, pos[1])
 
@@ -476,7 +476,8 @@ class NukeWork(Work):
         out_node = nuke.toNode("Out")
         out_dot = nuke.toNode("OutputDot")
 
-        max_y = max(max_y, out_node['ypos'].getValue())
+        if out_node:
+            max_y = max(max_y, out_node['ypos'].getValue())
 
         if not out_dot:
             out_dot = nuke.nodes.Dot(name="OutputDot")
@@ -485,8 +486,8 @@ class NukeWork(Work):
                 if input:
                     out_dot.setInput(0, input)
                 nuke.delete(out_node)
-            else:
-                out_dot.setInput(0, list(nodes.values())[-1][-1])
+            elif all_nodes:
+                out_dot.setInput(0, all_nodes[-1])
 
         max_y = max(max_y, out_dot['ypos'].getValue())
         origin_pos[0] = out_dot['xpos'].getValue()
@@ -552,6 +553,8 @@ class NukeWork(Work):
         if isinstance(input, ProductRefInput):
             input = input.product.get()
 
+        result = []
+
         if isinstance(input, BaseProduct) or isinstance(input, VersionableInput):
             if enabled and isinstance(input, RenderProduct):
                 worker.message("Computing %r" % input)
@@ -568,6 +571,7 @@ class NukeWork(Work):
                         r['first'].setValue(first_frame)
                         r['last'].setValue(last_frame)
                         created_nodes.append(r)
+                        result.append(r)
                     nodes[key] = created_nodes
         x, y = origin_pos[0], origin_pos[1]
 
@@ -587,3 +591,4 @@ class NukeWork(Work):
                                           self.NODE_MARGINS,
                                           (r, g, b), font_size)
         origin_pos[0], origin_pos[1] = x, y
+        return result
