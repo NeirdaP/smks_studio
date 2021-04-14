@@ -132,21 +132,22 @@ def get_all_keyframes_from_attribute(asset, attrib):
 
     keyframeList = cmds.keyframe(asset, attribute=attrib, query=True)
 
-    if not keyframeList:
-        if cmds.attributeQuery(attrib, node=asset, exists=True):
-            if cmds.attributeQuery(attrib, node=asset, hidden=True) is False:
-                try:
-                    keyframeListValues['1'] = cmds.getAttr('{0}.{1}'.format(str(asset), str(attrib)))
-                except RuntimeError:
-                    print('RuntimeError : ', asset, attrib)
-    else:
+    if keyframeList:
         for key in keyframeList:
             key = int(key)
-            cmds.currentTime(key)
-            if cmds.attributeQuery(attrib, node=asset, exists=True):
-                if cmds.attributeQuery(attrib, node=asset, hidden=True):
-                    continue
-                keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
+            keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib), time=key)
+
+    else:
+        start, end = [int(v) for v in maya_utils.get_range()]
+        keyframeListValues[start] = cmds.getAttr('{0}.{1}'.format(asset, attrib), time=start)
+        n = 0
+        for frame in range(start + 1, end):
+            n += 1
+            value = cmds.getAttr('{0}.{1}'.format(asset, attrib), time=frame)
+
+            if value != keyframeListValues[frame - n]:
+                keyframeListValues[frame] = value
+                n = 0
 
     return keyframeListValues
 
