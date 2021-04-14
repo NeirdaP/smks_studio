@@ -833,10 +833,8 @@ class SubmitAction(SmksAction):
     def needs_dialog(self):
         return True
 
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
+    def process(self, button):
+        import logging
         if button == self.DRAFT:
             with self.configure_draft():
                 job_ids = self._muster_group.do_submit()
@@ -844,8 +842,18 @@ class SubmitAction(SmksAction):
             job_ids = self._muster_group.do_submit()
         self._muster_group.jobs.touch()
         if job_ids:
-            self._open_muster.message.set("Your job has been submitted (Job ids: %s). Would you open Muster Console ?" %
-                                          ', '.join((str(job_id) for job_id in job_ids)))
+            logging.getLogger("kabaret.smks_studio.muster").info("Jobs %s have been submitted." % job_ids)
+        else:
+            logging.getLogger("kabaret.smks_studio.muster").error("Nothing has been submitted !")
+
+    def run(self, button):
+        import threading
+        if button == self.CANCEL:
+            return
+
+        threading.Thread(target=self.process, args=[button]).start()
+        time.sleep(5)
+        self._open_muster.message.set("Would you open Muster Console ?")
         return self.get_result(next_action=self._open_muster.oid())
 
 #

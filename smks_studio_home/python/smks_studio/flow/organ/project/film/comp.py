@@ -449,7 +449,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
             first=first, last=last, step=step, image_extension=image_extension,
             width=width, height=height, color_space=color_space, environment=environment,
             template_params=muster_template_params,
-            pools=pools, priority=priority, packet_size=packet_size, paused=paused
+            pools=pools, priority=priority, packet_size=packet_size, paused=paused, all_in_one=False
         )
         self.comp.layers.touch()
         return job_ids
