@@ -566,7 +566,7 @@ class Muster(SmksObject):
             render_node_names,
             first, last, step, image_extension,
             environment, template_params, width, height, color_space="",
-            pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
+            pools='SUPA_ALL', priority=1, packet_size=5, paused=True, all_in_one=False,
             job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK
     ):
         from . import maya_render_vrak_hooker
@@ -610,9 +610,12 @@ class Muster(SmksObject):
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
         i = 0
         max = len(render_node_names)
+        job = dict()
+
         for render_node_name in render_node_names:
             messager("Configure Job for %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
-            job = dict()
+            if not all_in_one:
+                job = dict()
             img_basename = script_basename + '-Render_' + render_node_name
             output_folder = render_folders.get_folder(img_basename, True)
             destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
@@ -624,11 +627,16 @@ class Muster(SmksObject):
             job['job_file'] = script_path
             job['job_output_folder'] = os.path.dirname(image_name)
             job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
+            if all_in_one:
+                job_env['SMKS_RENDER_OUT_PATH_%s' % render_node_name] = image_name.replace('=', '__MUSTERENV_EQUAL__')
             job['env'] = job_env.copy()
 
-            job['extra'] = '-X ' + render_node_name
-            jobs.append(job)
+            if not all_in_one:
+                job['extra'] = '-X ' + render_node_name
+                jobs.append(job)
 
+        if all_in_one:
+            jobs.append(job)
         specific_params = template_params
 
         jobs_id = []

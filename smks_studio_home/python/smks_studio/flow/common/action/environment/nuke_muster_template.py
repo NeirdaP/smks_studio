@@ -1,9 +1,12 @@
 ''' Muster 8 Maya Vray base template class '''
 
+''' Import Muster base modules '''
 import MClientAPI
 import MTemplateAPI
 
+''' Import Python base lib modules '''
 import os.path
+import re
 
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
@@ -15,17 +18,21 @@ def install_python_environment(job=None):
     import os
     import sys
 
-    system_python_dir = os.getenv("PYTHONDIR", DEFAULT_PYTHON_DIR)
+    system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON_DIR)
     virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
-        return
+        virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
     exec(open(activate_this).read(), {'__file__': activate_this})
 
     smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
-        smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
-    sys.path.append(smks_path)
+        if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
+            smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
+        for path in list(sys.path):
+            if 'smks_studio' in path:
+                sys.path.remove(path)
+        sys.path.append(smks_path)
     return smks_path
 
 
@@ -161,10 +168,12 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
         cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
                                                              "Specify the arguments to send to cluster", "0", 1, 0, 0)
+        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
 
         self.addSubmissionAdditionalItem("Custom flags",customFlags)
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
+        self.addSubmissionItem(smks_path)
 
         ''' Windows support '''
         self.platformWindows.setPlatformEnabled(True)
@@ -235,6 +244,12 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
 
     def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
         pathOut.setString(clientTemplatePreferences['NUKEHOME'])
+        if not self.session:
+            self.session = self.WorkerSession(job)
+        pathOut.setString(os.path.dirname(self.session.get_executable(job)))
+        if self.session:
+                del self.session
+        self.session = None
         return MTemplateAPI.MTemplateError()
 
     def onCheckForSubframeAdvancingString(self, job, chunk, line):
@@ -320,7 +335,7 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         if not self.session:
             self.session = self.WorkerSession(job)
         environment = existingEnvironment
-        smks_path = install_python_environment()
+        smks_path = install_python_environment(job)
 
         import smks_studio.flow.organ.organ_procs.nuke
         NUKE_PATH = []
@@ -341,15 +356,10 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         return environment
 
     def onApplicationFinder(self, moduleRegExp, moduleTag):
+        ''' Search nuke '''
+        moduleTag.setString("Nuke")
         platform = MClientAPI.GetPlatform()
-        ''' Search maya.exe '''
-        if platform == MClientAPI.kPlatformWindows:
-            moduleRegExp.setString("mayabatch.exe")
-        elif platform == MClientAPI.kPlatformOSX:
-            moduleRegExp.setString("mayabatch")
-        elif platform == MClientAPI.kPlatformLinux:
-            moduleRegExp.setString("maya")
-        moduleTag.setString("Maya")
+        moduleRegExp.setString("Nuke\d+\.\dv\d+.*?")
         return MTemplateAPI.kTemplateScanModule
 
     def onFindApplication(self, basePath, clientTemplatePreferences):
