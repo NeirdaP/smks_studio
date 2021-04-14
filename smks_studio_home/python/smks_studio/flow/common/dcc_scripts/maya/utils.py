@@ -1937,17 +1937,33 @@ def uniform_scale(object, scale, freeze=False):
 
 def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=None):
     import math
+    import maya.OpenMaya as om
+    import maya.OpenMayaUI as omu
 
     messager = messager or print_message
 
     data = {}
 
     start, end = get_range()
+
+    # disable reference display
+    objs = cmds.ls(type=['mesh', 'transform'], l=1)
+
+    for obj in objs:
+        try:
+            cmds.setAttr(obj + '.overrideDisplayType', 0)
+        except:
+            pass
+
     for frame in range(int(start), int(end), frame_step):
         cmds.currentTime(frame)
 
         for namespace in namespaces_list:
-            data[namespace] = []
+            data[namespace] = {}
+            data[namespace]["distance"] = []
+            data[namespace]["size"] = []
+            data[namespace]["visible"] = False
+
             max_bb = [0, 0, 0, 0, 0, 0]
 
             print(namespace)
@@ -1971,14 +1987,67 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
             y = max_bb[4] - (D * 0.5)
             z = max_bb[5] - (H * 0.5)
 
+            bounding_box = cmds.xform(transform, q=True, bb=True, ws=True)
+
+            x_size = abs(bounding_box[3] - bounding_box[0])
+            y_size = abs(bounding_box[4] - bounding_box[1])
+            z_size = abs(bounding_box[5] - bounding_box[2])
+
+            size = x_size * y_size * z_size
+
             cam_x, cam_y, cam_z= get_world_transformations(camera)[0]
             distance = math.sqrt((x - cam_x)**2 + (y - cam_y)**2 + (z - cam_z) ** 2)
-            data[namespace].append(distance)
+            data[namespace]["distance"].append(distance)
+            data[namespace]["size"].append(size)
+
+            # make only geo and gpuCache visible
+            active_view = 'modelPanel4'
+
+            cmds.modelEditor(active_view, e=1, alo=0)
+            cmds.modelEditor(active_view, e=1, polymeshes=1)
+            cmds.modelEditor(active_view, e=1, pluginObjects=('gpuCacheDisplayFilter', 1))
+
+            # get all objects in camera view
+            mdag_path = om.MDagPath()
+            sel = om.MSelectionList()
+            sel.add(camera)
+            sel.getDagPath(0, mdag_path)
+
+            # Create frustum object with camera.
+            draw_traversal = omu.MDrawTraversal()
+            draw_traversal.setFrustum(mdag_path, cmds.getAttr("defaultResolution.width"),
+                                      cmds.getAttr("defaultResolution.height"))  # Use render's resolution.
+            draw_traversal.traverse()  # Traverse scene to get all objects in the camera's view.
+
+            visible_objs = []
+
+            # Loop through objects within frustum.
+            for i in range(draw_traversal.numberOfItems()):
+                # It will return shapes at first, so we need to fetch its transform.
+                shape_dag_path = om.MDagPath()
+                draw_traversal.itemPath(i, shape_dag_path)
+                transform_dag_path = om.MDagPath()
+                om.MDagPath.getAPathTo(shape_dag_path.transform(), transform_dag_path)
+
+                # Get object's long name and make sure it's a valid transform.
+                obj = transform_dag_path.fullPathName()
+                if cmds.objExists(obj):
+                    visible_objs.append(obj)
+            
+            for shape in cmds.ls(cmds.referenceQuery("%sRN" % namespace, nodes=True), l=True, et=("mesh", "gpuCache")):
+                for transform in cmds.listRelatives(shape, parent=True, type="transform", f=True):
+                    if transform in visible_objs:
+                        data[namespace]["visible"] = True
+
 
     for namespace in namespaces_list:
-        data[namespace] = min(data[namespace])
-        if not data[namespace]:
-            del data[namespace]
+
+        data[namespace]["distance"] = min(data[namespace]["distance"])
+        data[namespace]["size"] = min(data[namespace]["size"])
+        if not data[namespace]["distance"]:
+            del data[namespace]["distance"]
+        if not data[namespace]["size"]:
+            del data[namespace]["size"]
 
     return data
 

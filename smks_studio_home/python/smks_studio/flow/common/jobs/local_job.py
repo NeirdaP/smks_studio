@@ -107,11 +107,43 @@ class StopJobAction(flow.Action):
 
 class LocalJob(SmksObject):
     '''
-
     Subclass this and implement the get_log_filename() and _build_script() methods.
     (and _get_worker_client_executable too)
-        
     '''
+
+    REPORT_STYLE = """
+        body { font-family: monospace; line-height: 1.5em; }
+        h3 { margin: 0;}
+        h1, h5, th { text-align: center; }
+        table { margin: auto; font-family: Segoe UI; border: thin ridge grey; }
+        th { background: #0046c3; color: #fff; max-width: 400px; padding: 5px 10px; }
+        td { vertical-align: top; font-size: 11px; padding: 5px 20px; color: #000; }
+        tr { background: #b8d1f3; }
+        tr:nth-child(even) { background: #dae5f4; }
+        tr:nth-child(odd) { background: #b8d1f3; }
+        div.asset {
+            padding: 5px 20px;
+        }
+        h3.maya {
+            background: turquoise;
+            padding: 5px;
+        }
+        h3.blender {
+            background: orange;
+            padding: 5px;
+        }
+        h4.valid {
+            background: green;
+            color: white;
+            padding: 5px;
+        }
+        ul.warnings {
+            margin-top: 0;
+            background: cornsilk;
+            padding: 5px;
+            padding-left: 30px;
+        }
+    """
 
     class AbortedError(Exception):
 
@@ -463,76 +495,6 @@ class LocalJob(SmksObject):
 #        env = os.environ.copy()
 #        subprocess.Popen(cmd, shell=True, env=env)
 
-
-class ShowWarning(LocalJobLogEditAction):
-
-    _job = flow.Parent()
-
-    def allow_context(self, context):
-        filename = self._job.log_filename.get()
-        return filename and os.path.isfile(filename)
-
-    def _get_command_args(self, button):
-        '''
-        Subclasses may return None here to cancel the command.
-        '''
-        import tempfile
-
-        filename = self._get_edited_path(button)
-        executable = self._get_executable(button)
-
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.log', delete=False)
-        warnings = []
-        with open(filename) as log_fp:
-            for line in log_fp.readlines():
-                if 'warning' in line.lower() or 'error' in line.lower():
-                    warnings.append(line.encode('utf-8'))
-        tmp_file.writelines(warnings)
-        return [executable, tmp_file.name]
-
-
-class ShowFormattedLog(SmksAction):
-
-    REPORT_STYLE = """
-        body { font-family: monospace; line-height: 1.5em; }
-        h3 { margin: 0;}
-        h1, h5, th { text-align: center; }
-        table { margin: auto; font-family: Segoe UI; border: thin ridge grey; }
-        th { background: #0046c3; color: #fff; max-width: 400px; padding: 5px 10px; }
-        td { vertical-align: top; font-size: 11px; padding: 5px 20px; color: #000; }
-        tr { background: #b8d1f3; }
-        tr:nth-child(even) { background: #dae5f4; }
-        tr:nth-child(odd) { background: #b8d1f3; }
-        div.asset {
-            padding: 5px 20px;
-        }
-        h3.maya {
-            background: turquoise;
-            padding: 5px;
-        }
-        h3.blender {
-            background: orange;
-            padding: 5px;
-        }
-        h4.valid {
-            background: green;
-            color: white;
-            padding: 5px;
-        }
-        ul.warnings {
-            margin-top: 0;
-            background: cornsilk;
-            padding: 5px;
-            padding-left: 30px;
-        }
-    """
-
-    _job = flow.Parent()
-
-    def allow_context(self, context):
-        filename = self._job.log_filename.get()
-        return filename and os.path.isfile(filename)
-
     def process_warning(self, low_line, line):
         if low_line.startswith('error:'):
             low_line = low_line[7:]
@@ -559,19 +521,12 @@ class ShowFormattedLog(SmksAction):
             line = line.replace('(Maya)', '')
         return warning_type, line
 
-    def run(self, button):
-        '''
-        Subclasses may return None here to cancel the command.
-        '''
-        import tempfile
-
-        filename = self._job.log_filename.get()
-
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.html', encoding='utf-8', mode='w', delete=False)
+    def write_formatted_log(self, report_filename):
         assets = dict()
-        title = self._job.title()
+        title = self.title()
         current_asset = title
         assets[current_asset] = dict(warnings=dict(), errors=dict())
+        filename = self.log_filename.get()
 
         current_warning = None
 
@@ -604,25 +559,71 @@ class ShowFormattedLog(SmksAction):
                             continue
                         assets[current_asset]['warnings'][warning_type].append(line)
 
-        tmp_file.write("<style>%s</style>" % self.REPORT_STYLE)
-        for asset, info in assets.items():
-            if asset == title:
-                tmp_file.write('<h2>%s</h2>' % asset)
-            else:
-                tmp_file.write('<h1>%s</h1>' % asset)
-            tmp_file.write('<div class="asset">')
-            warnings_dict = info['warnings']
-            if warnings_dict:
-                for type, warnings in warnings_dict.items():
-                    tmp_file.write('<h3 class="%s">%s</h3>' % (type.lower(), type))
-                    tmp_file.write('<ul class="warnings">')
-                    for warning in warnings:
-                        tmp_file.write('<li>%s</li>' % warning)
-                    tmp_file.write('</ul>')
-            elif asset != title or len(assets) == 1:
-                tmp_file.write('<h4 class="valid">Everything is ok</h4>')
-            tmp_file.write('</div>')
+        with open(report_filename, mode='w') as report:
+            report.write("<style>%s</style>" % self.REPORT_STYLE)
+            for asset, info in assets.items():
+                if asset == title:
+                    report.write('<h2>%s</h2>' % asset)
+                else:
+                    report.write('<h1>%s</h1>' % asset)
+                report.write('<div class="asset">')
+                warnings_dict = info['warnings']
+                if warnings_dict:
+                    for type, warnings in warnings_dict.items():
+                        report.write('<h3 class="%s">%s</h3>' % (type.lower(), type))
+                        report.write('<ul class="warnings">')
+                        for warning in warnings:
+                            report.write('<li>%s</li>' % warning)
+                        report.write('</ul>')
+                elif asset != title or len(assets) == 1:
+                    report.write('<h4 class="valid">Everything is ok</h4>')
+                report.write('</div>')
 
+
+class ShowWarning(LocalJobLogEditAction):
+
+    _job = flow.Parent()
+
+    def allow_context(self, context):
+        filename = self._job.log_filename.get()
+        return filename and os.path.isfile(filename)
+
+    def _get_command_args(self, button):
+        '''
+        Subclasses may return None here to cancel the command.
+        '''
+        import tempfile
+
+        filename = self._get_edited_path(button)
+        executable = self._get_executable(button)
+
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.log', delete=False)
+        warnings = []
+        with open(filename) as log_fp:
+            for line in log_fp.readlines():
+                if 'warning' in line.lower() or 'error' in line.lower():
+                    warnings.append(line.encode('utf-8'))
+        tmp_file.writelines(warnings)
+        return [executable, tmp_file.name]
+
+
+class ShowFormattedLog(SmksAction):
+
+    _job = flow.Parent()
+
+    def allow_context(self, context):
+        filename = self._job.log_filename.get()
+        return filename and os.path.isfile(filename)
+
+    def run(self, button):
+        '''
+        Subclasses may return None here to cancel the command.
+        '''
+        import tempfile
+
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.html', encoding='utf-8', mode='w', delete=False)
+        tmp_file.close()
+        self._job.write_formatted_log(tmp_file.name)
         os.startfile(tmp_file.name)
 
 

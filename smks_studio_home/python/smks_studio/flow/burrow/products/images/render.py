@@ -259,7 +259,19 @@ class RenderProduct(FolderProduct):
         return ""
 
 
+class SendBlenderRenderToProdTracker(SendRenderToProdTracker):
+    _task = flow.Parent(3)
+    _shot = flow.Parent(5)
+
+    burn_in = flow.Param(False).ui(hidden=True)
+
+    def get_sounds(self):
+        return [dict(path=sound) for sound in self._shot.get_sounds()]
+
+
 class BlenderRenderProduct(RenderProduct):
+
+    send_to_prod_tracker = flow.Child(SendBlenderRenderToProdTracker)
 
     def __init__(self, parent, name):
         super(BlenderRenderProduct, self).__init__(parent, name)

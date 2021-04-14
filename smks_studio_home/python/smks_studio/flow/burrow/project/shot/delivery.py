@@ -21,25 +21,27 @@ def pathjoin(*args):
     return normpath(path)
 
 
-def validate_delivery(rootpath):
+def validate_delivery(rootpath, check_shots=True, check_assets=True):
     """This will parse all the folders in the destination folder of the delivery to check for errors:
     - Each sequence and shots will be checked accordingly
     """
     logs = []
     shots_path = pathjoin(rootpath, 'SHOTS', 'shots')
-    for shot in os.listdir(shots_path):
-        shot = pathjoin(shots_path, shot)
-        if re.match('.*_Sh\\d*$', shot):  # This is an Anim shot:
-            logs += validate_animshot(shot)
-        else:
-            logs += validate_shot(shot)
+    if check_shots:
+        for shot in os.listdir(shots_path):
+            shot = pathjoin(shots_path, shot)
+            if re.match('.*_Sh\\d*$', shot):  # This is an Anim shot:
+                logs += validate_animshot(shot)
+            else:
+                logs += validate_shot(shot)
 
-    types_path = pathjoin(rootpath, 'ASSETS')
-    for typ in os.listdir(types_path):
-        if not typ.endswith('CAMS'):
-            assets_path = pathjoin(types_path, typ)
-            for asset in os.listdir(assets_path):
-                logs += validate_asset_actors(pathjoin(assets_path, asset))  # 4 Actors
+    if check_assets:
+        types_path = pathjoin(rootpath, 'ASSETS')
+        for typ in os.listdir(types_path):
+            if not typ.endswith('CAMS'):
+                assets_path = pathjoin(types_path, typ)
+                for asset in os.listdir(assets_path):
+                    logs += validate_asset_actors(pathjoin(assets_path, asset))  # 4 Actors
     logs.sort()
     logs += validate_txfiles(rootpath)
     return logs

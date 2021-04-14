@@ -487,7 +487,6 @@ class Shot(TasksGroupTask):
     def get_key_shot(self, task):
 
         task_name = list(self.TASK_TYPES.keys())[list(self.TASK_TYPES.values()).index(type(task))]
-        print(task_name)
 
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
@@ -990,7 +989,14 @@ class MakeAnimaDelivery(CopyAssetsAction):
                                               'movie.VALID.mp4')
                 to_copy.add(movie_path + '|%s.mp4' % basename)
 
-    def _add_product_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
+    def update_file(self, src, dst):
+        import shutil
+        from smks_studio.utils.file import file_modification_date
+
+        if file_modification_date(dst) + 50 < file_modification_date(src):
+            shutil.copyfile(src, dst)
+
+    def _add_anim_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         import logging
         import tempfile
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -1011,6 +1017,8 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 asset = input.asset.get()
                 if not asset or isinstance(asset, SetTask):
                     continue
+                if asset in asset_dependencies:
+                    continue
                 asset_dependencies.add(asset)
 
                 # add surfacing
@@ -1018,7 +1026,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 if surfacing_task:
                     for output in surfacing_task.outputs.mapped_items():
                         if output.file.is_versioned():
-                            to_copy.add(output.get_direct_read_path())
+                            to_copy.add(output.get_direct_read_path(None))
                         else:
                             to_copy.add(output.file_path())
 
@@ -1029,33 +1037,33 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         to_copy.add(output.get_direct_read_path())
             elif not isinstance(input, ProductRefInput):
                 to_copy.add(input.get_direct_read_path())
-        for work in task.works.mapped_items():
-            print('WORK : ', work.file_path())
-            if self.force_import_camera_from_ref.get():
-                env = self.root().project().get_environment('Maya')
-                script = "from smks_studio.flow.common.dcc_scripts.maya import utils;" \
-                         "utils.open_scene(%r);" \
-                         "utils.reap_references_for_pattern('CM_*');" \
-                         "utils.clean_ref_nodes();" \
-                         "utils.save_scene(%r)" % (work.file_path(), work.file_path())
 
-                mayapy_subprocess.execute_mayapy(env.get_mayapy(), script, env.get_env(None, False)).wait()
-            to_copy.add(work.file_path())
+        if self.anim.get():
+            for work in task.works.mapped_items():
+                print('WORK : ', work.file_path())
+                if self.force_import_camera_from_ref.get():
+                    env = self.root().project().get_environment('Maya')
+                    script = "from smks_studio.flow.common.dcc_scripts.maya import utils;" \
+                             "utils.open_scene(%r);" \
+                             "utils.reap_references_for_pattern('CM_*');" \
+                             "utils.clean_ref_nodes();" \
+                             "utils.save_scene(%r)" % (work.file_path(), work.file_path())
 
-        if copy_outputs:
-            # if type = MayaBlastProduct recup attribut movie
-            for output in task.outputs.mapped_items():
-                print('OUTPUT rp: ', output.get_direct_read_path())
-                print('OUTPUT fp: ', output.file_path())
-                to_copy.add(output.get_direct_read_path())
-                to_copy.add(output.file_path())
+                    mayapy_subprocess.execute_mayapy(env.get_mayapy(), script, env.get_env(None, False)).wait()
+                to_copy.add(work.file_path())
+
+            if copy_outputs:
+                # if type = MayaBlastProduct recup attribut movie
+                for output in task.outputs.mapped_items():
+                    print('OUTPUT rp: ', output.get_direct_read_path())
+                    print('OUTPUT fp: ', output.file_path())
+                    to_copy.add(output.get_direct_read_path())
+                    to_copy.add(output.file_path())
 
     def process(self, process_assets=True):
         import shutil
         import logging
         import os
-
-        from smks_studio.utils.file import file_modification_date
 
         max = len(self.to_package.get()) * 10
         logger = logging.getLogger("kabaret.smks_studio")
@@ -1073,6 +1081,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
             # traval all assets/shots selected by the user
             copy_progress_coef = 25.0 / max
             project_path = self.root().project().path()
+            dependencies = set()
             for i, shot_name in enumerate(self.to_package.get()):
                 # process the corresponding shot
                 logger.info("shot copy %s %d/%d \nprogress:%s"
@@ -1081,7 +1090,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
                 camera_product = None
                 camera = None
 
-                dependencies = set()
                 # get camera files
                 if self.cameras.get():
                     try:
@@ -1094,13 +1102,12 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         if camera_product:
                             dependencies.add(camera_product)
 
-                if self.anim.get():
-                    try:
-                        animation = shot.get_task("Animation")
-                    except flow.MappedNameError:
-                        pass
-                    else:
-                        self._add_product_task(animation, to_copy, dependencies)
+                try:
+                    animation = shot.get_task("Animation")
+                except flow.MappedNameError:
+                    pass
+                else:
+                    self._add_anim_task(animation, to_copy, dependencies)
 
                 if self.movies.get():
                     for task_name in ["Reference_S", "Layout"]:
@@ -1150,10 +1157,9 @@ class MakeAnimaDelivery(CopyAssetsAction):
                         pass
                     try:
                         if os.path.isfile(src):
-                            if file_modification_date(dst) + 50 < file_modification_date(src):
-                                shutil.copyfile(src, dst)
+                            self.update_file(src, dst)
                         else:
-                            shutil.copytree(src, dst)
+                            shutil.copytree(src, dst, copy_function=self.update_file)
                     except Exception as e:
                         print(e)
                     else:
@@ -1178,7 +1184,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def do_validate_delivery(self, rootpath):
         import smks_studio.flow.burrow.project.shot.delivery as delivery
-        logs = delivery.validate_delivery(rootpath)
+        logs = delivery.validate_delivery(rootpath, self.anim.get(), self.assets.get())
         if logs:
             logging.getLogger("kabaret.smks_studio").warning('Validate Delivery\nThere are some errors, check the file "errors.txt"!')
         else:
@@ -1444,8 +1450,11 @@ class Shots(Tasks):
         - import SSAO blasts and blast image sequence in "Anim deliver" task with "REV TECH" status
         """
         import re
+
         logger = logging.getLogger('kabaret.smks_studio.ingest')
         logger.info('Start Ingest From Anima')
+        prodtracker = self.root().project().production_tracker_client()
+        errors = []
         folders = {}
         for folder in source_folders:
             r = self.get_anim_folders(folder)
@@ -1456,78 +1465,104 @@ class Shots(Tasks):
         step = 0
 
         for folder in folders:
-            asset = os.path.basename(folder)
-            regex = r'(Act\d*_Seq\d*)_(Sh.*)'
-            capture = re.search(regex, asset)
-            sequence_name, shot_name = capture.groups()
-
-            shot = self.get_shot_from_filename({}, asset)
-            if not shot:
-                logger.error('Ingest - Cannot find shot for file: {}'.format(asset))
-                continue
             try:
-                task = shot.get_task("Animation")
-            except flow.MappedNameError:
-                task = shot.add_task("Animation", AnimTask)
-            folders[folder] = task
+                asset = os.path.basename(folder)
+                regex = r'(Act\d*_Seq\d*)_(Sh.*)'
+                capture = re.search(regex, asset)
+                sequence_name, shot_name = capture.groups()
+                shot = self.get_shot_from_filename({}, asset)
+                if not shot:
+                    logger.error('Ingest - Cannot find shot for file: {}'.format(asset))
+                    continue
+                try:
+                    task = shot.get_task("Animation")
+                except flow.MappedNameError:
+                    task = shot.add_task("Animation", AnimTask)
+                folders[folder] = task
 
-            if ingest_blasts:
-                step += 1
-                logger.info("Ingest - Copy Blasts %s\nprogress:%d" % (asset, 100. * step / total))
-                self.ingest_blasts(sequence_name, shot_name, task, asset, folder)
+                if ingest_blasts:
+                    step += 1
+                    logger.info("Ingest - Copy Blasts %s\nprogress:%d" % (asset, 100. * step / total))
+                    self.ingest_blasts(sequence_name, shot_name, task, asset, folder)
 
-            if ingest_mayascenes:
-                step += 1
-                logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100. * step / total))
-                self.ingest_mayascenes(sequence_name, shot_name, task, folder)
+                if ingest_mayascenes:
+                    step += 1
+                    logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100. * step / total))
+                    self.ingest_mayascenes(sequence_name, shot_name, task, shot, folder)
 
-            logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
-            prodtracker = self.root().project().production_tracker_client()
-            prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
-            logger.info('Ingest for {} finished'.format(asset))
+                logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
+                prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
+                logger.info('Ingest for {} finished'.format(asset))
+            except Exception as e:
+                errors.append(asset)
+                logger.error('Shot {} could not be ingested, error: {}'.format(asset, str(e)))
+                error = '<span style="color:red;font-weight:bold">Shot could not be ingested. ERROR:</span><br>' + str(e)
+                tasks = ['Anima Delivery', 'Confo anim']
+                for task in tasks:
+                    task_id = self.get_shot_taskid(sequence_name, shot_name, task)
+                    prodtracker.post_task_comment(task_id, error)
+                    prodtracker.set_shot_task_status(sequence_name, shot_name, task, 'Hld')
 
         if ingest_do_confo_anim:
             for folder in folders:
                 step += 1
                 logger.info("Ingest - Start Confo Anim %s\nprogress:%d" % (folder, 100. * step / total))
                 self.ingest_do_confo_anim(folders[folder])
+        if errors:
+            logger.error('Those shots had critical errors and could not be ingested: {}'.format(errors))
         logger.info("Ingest Anima Finished\nprogress:100")
         logger.info('Ingest Anima Finished')
 
-    def ingest_mayascenes(self, sequence_name, shot_name, task, folder):
+    def ingest_mayascenes(self, sequence_name, shot_name, task, shot, folder):
         """Import maya scenes in Kabaret"""
         import shutil
-        from smks_studio.flow.burrow.project.shot.anim import MayaAnimProduct
+        from smks_studio.flow.burrow.project.shot.anim import MayaLayoutProduct, MayaAnimProduct
         from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
+
         logger = logging.getLogger("kabaret.smks_studio.ingest")
         work = task.works.mapped_items()[0]
         maya_folder = os.path.join(folder, 'Animation', 'WORKS')
         basename = os.path.basename(work.file_path())
         maya_scene = os.path.join(maya_folder, basename)
+
+        def get_logs(product, job):
+            warnings = critical = []
+            if job:
+                try:
+                    job.wait(raise_error=True)
+                    logs = job.get_log()  # We need that line to get the warnings
+                    warnings = job.warnings.get()
+                except Exception as e:
+                    critical = e
+            if critical:
+                msg = '<span style="color:red;font-weight:bold">{} CRITICAL:</span><br>{}<br>'.format(product.FAMILY, critical)
+            elif warnings:
+                msg = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(product.FAMILY) + '<br>'.join(warnings)
+            else:
+                msg = '<span style="color:green;font-weight:bold">{}: No warning detected</span>'.format(product.FAMILY)
+            msg = msg + '<br><br>'
+            return msg
+
         if os.path.isfile(maya_scene):
             logger.debug('Copy and publish maya scene: {}'.format(maya_scene))
             shutil.copyfile(maya_scene, work.file_path())
             work.file.do_publish('Ingest From Anima', also_validate=True)
             note = ''
-            for product in [MayaSceneDescription, MayaAnimProduct]:
-                product = task.outputs.get_product_of_type(product)
+            for product_type in [MayaSceneDescription, MayaAnimProduct]:
+                product = task.outputs.get_product_of_type(product_type)
                 if not product:
+                    note = note + '<span style="color:orange;font-weight:bold">{}: No job found </span><br><br>'.format(product_type.FAMILY)
                     continue
                 job = product.make_product_jobs.last_job()
-                if job:
-                    job.wait()
-                    logs = job.get_log()  # We need that line to get the warnings
-                    warnings = job.warnings.get()
-                    # regex = re.compile(r'^((?:ERROR|WARNING): .*)$')
-                    # logs = regex.findall(logs)
-                    # logs = '<span style="color:orange">' + re.sub(r'\n', '<br>', logs) + '</span>'
-                    if warnings:
-                        task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
-                        warnings = '<span style="color:orange;font-weight:bold">{} WARNINGS:</span><br>'.format(product.FAMILY) + '<br>'.join(warnings)
-                    else:
-                        warnings = '<span style="color:green;font-weight:bold">No warning detected for {}</span>'.format(product.FAMILY)
-                    warnings = warnings + '<br><br>'
-                    note = note + warnings
+                note = note + get_logs(product, job)
+
+            confo_task = shot.get_task("Confo_Layout")
+            product = confo_task.get_product_of_type(MayaLayoutProduct)
+            job = product.synchro_casting_jobs.create_job()
+            job.submit()
+            note = note + get_logs(product, job)
+
+            task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
             prodtracker = self.root().project().production_tracker_client()
             prodtracker.post_task_comment(task_id, note)
         else:
@@ -1539,8 +1574,7 @@ class Shots(Tasks):
         tasks = prod_tracker.get_shot_tasks(shot_id)
         for task in tasks:
             if task['task_type_name'] == task_name:
-                task_id = task['id']
-        return task_id
+                return task['id']
 
     def ingest_blasts(self, sequence_name, shot_name, task, asset, folder):
         """Import color blast then SSAO blast in Kabaret"""
@@ -1575,19 +1609,19 @@ class Shots(Tasks):
             logger.error('The Image Sequence Blast is not available for shot "{}"'.format(asset))
 
     def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None, force=False):
-            # Add blasts to Kitsu
-            logger = logging.getLogger('kabaret.smks_studio.ingest')
-            prod_tracker = self.root().project().production_tracker_client()
-            shot_id = prod_tracker.find_shot_id(sequence_name, shot_name)
-            tasks = prod_tracker.get_shot_tasks(shot_id)
-            for task in tasks:
-                if task['task_type_name'] == task_name:
-                    task_id = task['id']
-            try:
-                prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status, force=force)
-                logger.debug('Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
-            except NameError:
-                logger.error('Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
+        # Add blasts to Kitsu
+        logger = logging.getLogger('kabaret.smks_studio.ingest')
+        prod_tracker = self.root().project().production_tracker_client()
+        shot_id = prod_tracker.find_shot_id(sequence_name, shot_name)
+        tasks = prod_tracker.get_shot_tasks(shot_id)
+        for task in tasks:
+            if task['task_type_name'] == task_name:
+                task_id = task['id']
+        try:
+            prod_tracker.add_previews(task_id, previews, is_main_preview=is_main_preview, status=status, force=force)
+            logger.debug('Added previews to {} for shot {}_{}'.format(task_name, sequence_name, shot_name))
+        except NameError:
+            logger.error('Cannot update previews for {}_{} {}'.format(sequence_name, shot_name, task_name))
 
     def ingest_do_confo_anim(self, task):
         logger = logging.getLogger("kabaret.smks_studio.ingest")
