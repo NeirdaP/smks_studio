@@ -1981,3 +1981,40 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
             del data[namespace]
 
     return data
+
+
+def list_objects_in_camera_frustum(cam, cam_shape):
+    import maya.OpenMaya as OpenMaya
+    import maya.OpenMayaUI as OpenMayaUI
+
+    # Display camera frustum
+    cmds.setAttr("{}.displayCameraFrustum".format(cam), True)
+
+    # Add camera to MDagPath.
+    mdag_path = OpenMaya.MDagPath()
+    sel = OpenMaya.MSelectionList()
+    sel.add(cam)
+    sel.getDagPath(0, mdag_path)
+
+    # Create frustum object with camera.
+    draw_traversal = OpenMayaUI.MDrawTraversal()
+    draw_traversal.setFrustum(mdag_path, cmds.getAttr("defaultResolution.width"),
+                              cmds.getAttr("defaultResolution.height"))  # Use render's resolution.
+    draw_traversal.traverse()  # Traverse scene to get all objects in the camera's view.
+
+    frustum_objs = []
+
+    # Loop through objects within frustum.
+    for i in range(draw_traversal.numberOfItems()):
+        # It will return shapes at first, so we need to fetch its transform.
+        shape_dag_path = OpenMaya.MDagPath()
+        draw_traversal.itemPath(i, shape_dag_path)
+        transform_dag_path = OpenMaya.MDagPath()
+        OpenMaya.MDagPath.getAPathTo(shape_dag_path.transform(), transform_dag_path)
+
+        # Get object's long name and make sure it's a valid transform.
+        obj = transform_dag_path.fullPathName()
+        if cmds.objExists(obj):
+            frustum_objs.append(obj)
+
+    return frustum_objs
