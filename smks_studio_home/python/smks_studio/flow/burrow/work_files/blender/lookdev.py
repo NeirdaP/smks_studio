@@ -26,6 +26,8 @@ def repath_broken_textures(messager=None):
 
     errors = []
     processed = []
+    for material in bpy.data.materials:
+        material.use_fake_user = False
 
     for image in bpy.data.images:
         image_path = image.filepath
