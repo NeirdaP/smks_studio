@@ -156,10 +156,17 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
 
 class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
     pool = flow.Param('NUKE', muster_submit.PoolValue)
+    all_in_one = flow.Param(True, muster_submit.SettingValue).ui(editor="bool")
 
     def reset(self):
         super(NukeJobSettingsGroup, self).reset()
         self.pool.set('NUKE')
+        self.all_in_one.set(True)
+
+    def parameters(self):
+        parameters = super(NukeJobSettingsGroup, self).parameters()
+        parameters[self.all_in_one.name()] = self.all_in_one
+        return parameters
 
 
 class GoToRenderSettingsAction(flow.Action):
@@ -328,6 +335,7 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
+        all_in_one = settings_dict['job.all_in_one']
 
         template_id = int(environment.muster_template.get_template_id())
 
@@ -339,7 +347,7 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
             width=width, height=height, color_space=color_space, environment=environment,
             template_params=muster_template_params,
             pools=pools, priority=priority, packet_size=packet_size, paused=paused,
-            job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT
+            all_in_one=all_in_one, job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT
         )
         self._task.inputs.touch()
         return job_ids

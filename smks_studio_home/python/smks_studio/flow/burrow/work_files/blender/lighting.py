@@ -636,11 +636,12 @@ class BlenderLightingWork(BlenderWork):
                         continue
 
                     for used_col in obj.users_collection:
-                        if not blender_utils.find_layer_collection(used_col.name, view_layer=main_view_layer).exclude:
-                            try:
+                        try:
+                            if not blender_utils.find_layer_collection(used_col.name,
+                                                                       view_layer=main_view_layer).exclude:
                                 master_col.objects.link(obj)
-                            except:
-                                pass
+                        except:
+                            pass
 
             elif view_layer.name == "Glass":
                 glass_col = new_col
