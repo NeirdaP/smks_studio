@@ -17,10 +17,11 @@ except ImportError:
 _THE_PANEL = None
 
 
-def visible_assets_in_cameras(maya, camera, frame):
+def visible_assets_in_cameras(shot, maya, camera, frame):
     om = maya.OpenMaya
     mui = maya.OpenMayaUI
     cmds = maya.cmds
+    import smks_studio.flow.common.dcc_scripts.maya.utils as maya_utils
 
     if cmds.window("Kabaret_Casting_Finder", exists=True):
         cmds.deleteUI("Kabaret_Casting_Finder", window=True)
@@ -29,15 +30,31 @@ def visible_assets_in_cameras(maya, camera, frame):
     pan = cmds.modelPanel()
     cmds.showWindow(window)
 
-    cmds.currentTime(frame)
-
     cmds.modelPanel(pan, e=True, camera=camera)
     cmds.modelEditor(pan, e=True, activeView=True)
-    activeView = mui.M3dView.active3dView()
+    # activeView = mui.M3dView.active3dView()
 
-    om.MGlobal.selectFromScreen(0, 0, activeView.portWidth(), activeView.portHeight(), om.MGlobal.kReplaceList)
-    items = cmds.ls(["*", "*::*"], sl=True, objectsOnly=True, long=True)
+    shot_name = shot.shot_infos['name']
 
+    items = []
+    ## playbackOptions from shot first & last
+    cam_shape = cmds.listRelatives(camera, shapes=True)
+
+    min_time = cmds.playbackOptions(query=True, minTime=True)
+    max_time = cmds.playbackOptions(query=True, maxTime=True)
+
+    # pas = fraction du range + min & max
+    for frame in range(int(min_time), int(max_time), 10):
+        cmds.currentTime(frame)
+        frustum_objects = maya_utils.list_objects_in_camera_frustum(camera, cam_shape)
+        for obj in frustum_objects:
+            if obj in items:
+                continue
+
+            items.append(obj)
+
+    # om.MGlobal.selectFromScreen(0, 0, activeView.portWidth(), activeView.portHeight(), om.MGlobal.kReplaceList)
+    # items = cmds.ls(["*", "*::*"], sl=True, objectsOnly=True, long=True)
     return items
 
 
@@ -50,7 +67,9 @@ def select_visible_assets(maya, frame, layout, shot):
             raise RuntimeError("Please select a viewer !")
         camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
 
-    objects = visible_assets_in_cameras(maya, camera, frame)
+    objects = visible_assets_in_cameras(shot, maya, camera, frame)
+    maya.cmds.select(objects, replace=True)
+
     # add_assets_to_shot(layout, shot, objects)
 
 
