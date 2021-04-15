@@ -30,7 +30,10 @@ def install_python_environment(job=None):
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
         if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
             smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
-    sys.path.append(smks_path)
+        for path in list(sys.path):
+            if 'smks_studio' in path:
+                sys.path.remove(path)
+        sys.path.append(smks_path)
     return smks_path
 
 
@@ -94,7 +97,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                 else:
                     job_name = "Server"
                 now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-                log_folder = r'L:\__TEMP__\fire\muster\%s\%s' % (job_name.strip().replace(':',''), platform.node())
+                log_folder = r'E:\system\profiles\fluce\Documents\DEV\MUSTER\%s\%s' % (job_name.strip().replace(':',''), platform.node())
                 try:
                     os.makedirs(log_folder)
                 except OSError as e:
@@ -108,6 +111,8 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                         fp.write('\n')
 
             def get_executable(self, job):
+                smks_path = install_python_environment(job=job)
+                self.muster_log(smks_path.replace(" ", "_"))
                 # execute the script
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
@@ -126,8 +131,8 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         self.WorkerSession = WorkerSession
         self.session = None
-        self.setID(2045)
-        self.setName("SMKS Blender")
+        self.setID(4098)
+        self.setName("SMKS Blender Test")
         self.setIconFilename("blender.png")
         self.setDescription("Blender render")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
@@ -239,20 +244,21 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         return MTemplateAPI.MTemplateError()
 
     def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
-        from smks_studio.flow.common.dcc_scripts.blender import blender_scripts
-
+        import sys
         if not self.session:
             self.session = self.WorkerSession(job)
         environment = existingEnvironment
         smks_path = install_python_environment(job=job)
         self.session.muster_log(smks_path, job)
 
+        from smks_studio.flow.common.dcc_scripts.blender import blender_scripts
+
         PYTHONPATH = []
         if existingEnvironment.hasValue('PYTHONPATH'):
             PYTHONPATH = existingEnvironment.getValue('PYTHONPATH').split(';')
-        PYTHONPATH.append(SMKS_PYTHON_PATH)
+        PYTHONPATH.append(smks_path)
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
-        environment.setValue('SMKS_STUDIO_HOME', SMKS_PYTHON_PATH.replace('\\', '/'))
+        environment.setValue('SMKS_STUDIO_HOME', smks_path.replace('\\', '/'))
         environment.setValue('KABARET_ENVIRONMENT_OID', job.attributeGetString("ENV_OID"))
 
         environment.setValue("BLENDER_USER_SCRIPTS", os.path.dirname(blender_scripts.__file__))
@@ -271,7 +277,6 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         renderOutpath = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUT"))
         if renderOutpath.find("#") == -1:
             sceneFile = os.path.basename(blenderFile)
-            self.session.muster_log(renderOutpath)
             renderOutpath = os.path.join(renderOutpath, os.path.splitext(sceneFile)[0] + "####")
             self.session.muster_log(renderOutpath)
         renderCmd += " -o \"" + renderOutpath + "\""
@@ -428,3 +433,4 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 ''' Create an instance of the template class and install it into the template manager context '''
 template = SmksBlenderTemplate()
 manager.installPyTemplate(template)
+
