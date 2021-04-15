@@ -21,7 +21,12 @@ from . import BlenderWork
 
 
 def repath_broken_textures(job, messager=None):
+    import tempfile
+    import shutil
+    from smks_studio.utils.file import is_image
+
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
+    from smks_studio.utils.file import compute_smart_path, make_smart_path
     import bpy
 
     errors = []
@@ -47,7 +52,20 @@ def repath_broken_textures(job, messager=None):
                 else:
                     for output in surfacing.outputs.mapped_items():
                         if output.folder.can_publish()[0]:
-                            output.folder.do_publish("Auto Publish", also_validate=True)
+                            path = output.folder.path()
+                            copy_dir = os.path.join(tempfile.gettempdir(), os.path.basename(path))
+                            if os.path.isdir(copy_dir):
+                                shutil.rmtree(copy_dir)
+                            shutil.copytree(path, copy_dir, dirs_exist_ok=True,
+                                            ignore=lambda dir, files:
+                                            [f for f in files if
+                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
+                            print("COPY !", path, copy_dir)
+                            output.file.do_publish("Auto Publish", True)
+                            shutil.copytree(copy_dir, path, dirs_exist_ok=True,
+                                            ignore=lambda dir, files:
+                                            [f for f in files if
+                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
                         else:
                             textures_path = output.get_direct_read_path("lo")
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
