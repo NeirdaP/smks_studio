@@ -484,21 +484,40 @@ class Shot(TasksGroupTask):
             except:
                 continue
 
-    def get_key_shot(self, task):
+    def get_key_shot_task_product(self, task):
+        key_shot = self.get_key_shot()
+        if not key_shot:
+            return None
+        try:
+            key_task = key_shot.get_task(task.name())
+        except Exception:
+            key_task = key_shot.get_task_of_type(type(task))
+        return key_task.default_product()
 
-        task_name = list(self.TASK_TYPES.keys())[list(self.TASK_TYPES.values()).index(type(task))]
-
+    def get_key_shot(self):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
+        prod_id = self._prod_tracker_id.get()
 
-        data = prod_tracker.get_entity_from_id(task._prod_tracker_id.get(), "task")
+        if not prod_id:
+            raise RuntimeError("%s is not connected to Prod Tracker" % self.name())
+
+        shot = prod_tracker.get_shot(prod_id)
 
         key_shot = None
-        if "zzz-keyshot-parent" in data["data"].keys():
-            key_shot = data["data"].get("zzz-keyshot-parent")
+        try:
+            key_shot = shot["data"].get("zzz-keyshot-parent")
+        except KeyError:
+            pass
 
-        if key_shot:
-            return project.shots.get_mapped(key_shot).get_task(task_name).default_product()
+        if not key_shot:
+            return None
+
+        try:
+            key_shot = project.shots.get_mapped(key_shot)
+        except flow.MappedNameError:
+            raise RuntimeError("Cannot find Keyshot %s" % key_shot)
+        return key_shot
 
 
 class GoToSettings(flow.Action):
