@@ -143,10 +143,6 @@ def get_all_keyframes_from_attribute(asset, attrib):
             keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib), time=key)
 
     else:
-        if not cmds.attributeQuery(attrib, node=asset, exists=True)\
-            and cmds.attributeQuery(attrib, node=asset, hidden=True):
-                return keyframeListValues
-
         try:
             cmds.getAttr('{0}.{1}'.format(asset, attrib))
         except:
