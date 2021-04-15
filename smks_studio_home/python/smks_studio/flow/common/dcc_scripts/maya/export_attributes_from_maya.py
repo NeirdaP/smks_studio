@@ -95,12 +95,17 @@ def get_visibility_driver(node):
     if cmds.attributeQuery(attrib, node=node, exists=True):
         source_attr = cmds.listConnections('%s.%s' % (node, attrib), s=True, p=True)
         visible = cmds.getAttr('%s.%s' % (node, attrib))
+        keys = cmds.keyframe(node, attribute=attrib, query=True)
 
-        if cmds.keyframe(node, attribute=attrib, query=True):
-            visible = False
+        if keys:
+            visible = not any([not cmds.getAttr('%s.%s' % (node, attrib),t=key) for key in keys])
 
-        elif source_attr:
-            return source_attr[0].rsplit('.')
+        elif source_attr and not cmds.nodeType(source_attr).startswith("animCurve"):
+            start, end = [int(v) for v in maya_utils.get_range()]
+            visible = not any([not cmds.getAttr('%s.%s' % (node, attrib), t=frame) for frame in range(start , end)])
+
+            if not visible:
+                return source_attr[0].rsplit('.')
 
     else:
         return node, attrib  # The node is not a DAG node, thus not "visible"
@@ -138,10 +143,6 @@ def get_all_keyframes_from_attribute(asset, attrib):
             keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib), time=key)
 
     else:
-        if not cmds.attributeQuery(attrib, node=asset, exists=True)\
-            and cmds.attributeQuery(attrib, node=asset, hidden=True):
-                return keyframeListValues
-
         try:
             cmds.getAttr('{0}.{1}'.format(asset, attrib))
         except:
