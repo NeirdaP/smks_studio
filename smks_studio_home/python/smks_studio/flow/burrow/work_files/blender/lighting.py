@@ -571,7 +571,6 @@ class BlenderLightingWork(BlenderWork):
             product.read_and_apply(camera)
 
     def ingest_keyshot(self, worker, input=None):
-        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         product = None
@@ -726,10 +725,10 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
     def apply_blender_settings(self, scene=None):
         super(BlenderConfoAnimWork, self).apply_blender_settings()
+        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         if not scene:
-            import bpy
             scene = bpy.context.scene
 
         scene.render.engine = 'BLENDER_EEVEE'
