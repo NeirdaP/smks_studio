@@ -456,6 +456,8 @@ class Shot(TasksGroupTask):
             if os.path.basename(root).startswith('.'):
                 continue
             for f in files:
+                if 'Humans_Rabbids' in f:
+                    return ['/'.join([root, f])]
                 if f.endswith('.wav') and '_16b' not in f:
                     sounds_list.append('/'.join([root, f]))
         return sounds_list
