@@ -20,7 +20,7 @@ from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRende
 from . import BlenderWork
 
 
-def repath_broken_textures(messager=None):
+def repath_broken_textures(job, messager=None):
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
     import bpy
 
@@ -31,7 +31,31 @@ def repath_broken_textures(messager=None):
 
     for image in bpy.data.images:
         image_path = image.filepath
-        new_path = repair_texture_path(image_path)
+        asset = image_path.replace('\\', '/').split('/Surfacing/')[0].split('/')[-1]
+        new_path = ''
+        if asset:
+            basename = os.path.basename(image_path)
+            try:
+                asset = job.root().project().assets.get_mapped(asset)
+            except Exception:
+                pass
+            else:
+                surfacing = asset.get_task("Surfacing")
+                for output in surfacing.outputs.mapped_items():
+                    if output.folder.can_publish()[0]:
+                        output.folder.do_publish("Auto Publish", also_validate=True)
+                    else:
+                        textures_path = output.get_direct_read_path("lo")
+                        if not os.path.isdir(textures_path) or not os.listdir(textures_path):
+                            output.generate_multi_resolutions(asynchrone=False)
+                        if basename in os.listdir(textures_path):
+                            new_path = os.path.join(textures_path, basename)
+
+        if not new_path:
+            new_path = repair_texture_path(image_path, low=True)
+        else:
+            new_path = repair_texture_path(new_path, low=True)
+
         if os.path.abspath(new_path) != os.path.abspath(image_path):
             if os.path.isfile(new_path):
                 messager('\tChange path %s' % new_path)
@@ -394,7 +418,7 @@ class RepathTexturesJob(BlenderJob):
 
         main_source = self._work.file
         bpy.ops.wm.open_mainfile(filepath=main_source.working_path())
-        processed, errors = repath_broken_textures(messager=worker.message)
+        processed, errors = repath_broken_textures(self, messager=worker.message)
 
         if errors:
             for error in errors:

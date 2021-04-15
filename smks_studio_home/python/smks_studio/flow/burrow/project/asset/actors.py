@@ -28,6 +28,8 @@ REPATH_REGEX = None
 
 
 def repair_texture_path(path, low=False):
+    from smks_studio.utils.file import compute_smart_path, make_smart_path
+
     import re
     global REPATH_REGEX
 
@@ -39,18 +41,26 @@ def repair_texture_path(path, low=False):
     if '/OUTPUTS/' not in path:
         return path
 
-    new_path = path.replace('.WORK/', '.VALID/')
+    texture_basename = os.path.basename(path)
+    new_path = compute_smart_path(path).replace('.WORK/', '.VALID/')
     if '.VALID/' not in new_path:
         texture_root, texture_path = new_path.rsplit('/OUTPUTS/', 1)
-        texture_path = texture_path.split('/', 1)
-        texture_path = 'VERSIONS/%s.VALID/%s' % (texture_path[0], texture_path[1])
-        new_path = '%s/OUTPUTS/%s' % (texture_root, texture_path)
+        for texture_folder in os.listdir(os.path.join(texture_root, 'OUTPUTS')):
+            texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, 'lo' if low else 'hi')
+            new_path = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
+            if os.path.isfile(os.path.join(new_path, texture_basename)):
+                break
 
     if not REPATH_REGEX.findall(new_path):
         if low:
             new_path = new_path.replace('.VALID/', '.VALID/lo/')
         else:
             new_path = new_path.replace('.VALID/', '.VALID/hi/')
+    else:
+        if low:
+            new_path = REPATH_REGEX.sub('.VALID/lo/', new_path)
+        else:
+            new_path = REPATH_REGEX.sub('.VALID/hi/', new_path)
     return new_path
 
 

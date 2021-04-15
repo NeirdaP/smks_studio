@@ -14,7 +14,7 @@ from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJ
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 
 
-def repath_broken_textures(messager=None):
+def repath_broken_textures(job, messager=None):
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
     from smks_studio.utils.file import compute_smart_path, make_smart_path
     import maya.cmds as cmds
@@ -25,14 +25,38 @@ def repath_broken_textures(messager=None):
 
     for node in file_nodes:
         image_path = cmds.getAttr(node + '.fileTextureName')
-        new_path = repair_texture_path(image_path, low=True)
+        asset = image_path.replace('\\', '/').split('/Surfacing/')[0].split('/')[-1]
+        new_path = ''
+        if asset:
+            basename = os.path.basename(image_path)
+            try:
+                asset = job.root().project().assets.get_mapped(asset)
+            except Exception:
+                pass
+            else:
+                surfacing = asset.get_task("Surfacing")
+                for output in surfacing.outputs.mapped_items():
+                    if output.folder.can_publish()[0]:
+                        output.folder.do_publish("Auto Publish", also_validate=True)
+                    else:
+                        textures_path = output.get_direct_read_path("lo")
+                        if not os.path.isdir(textures_path) or not os.listdir(textures_path):
+                            output.generate_multi_resolutions(asynchrone=False)
+                        if basename in os.listdir(textures_path):
+                            new_path = os.path.join(textures_path, basename)
+
+        if not new_path:
+            new_path = repair_texture_path(image_path, low=True)
+        else:
+            new_path = repair_texture_path(new_path, low=True)
+
         if new_path != image_path:
             if os.path.isfile(compute_smart_path(new_path)):
                 messager('\tChange path %s to %s' % (os.path.basename(image_path), new_path))
                 cmds.setAttr(node + '.fileTextureName', new_path, type='string')
             else:
-                messager('\tFailed to change path: cannot find valid path for %s'
-                               % os.path.basename(image_path))
+                messager('\tFailed to change path: cannot find valid path for %s (new_path=%s)'
+                               % (os.path.basename(image_path), new_path))
                 errors.append(os.path.basename(image_path))
     return processed, errors
 
@@ -75,7 +99,7 @@ class RepathTexturesJob(MayaLocalJob):
 
         main_source = self._work.file
         utils.open_scene(main_source.working_path())
-        processed, errors = repath_broken_textures(messager=worker.message)
+        processed, errors = repath_broken_textures(self, messager=worker.message)
 
         if errors:
             for error in errors:
