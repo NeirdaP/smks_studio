@@ -149,6 +149,8 @@ class MayaWork(Work):
             if namespace.startswith(':'):
                 namespace = namespace[1:]
             namespace = namespace.split(':')[0]
+            if namespace.startswith('CM_'):
+                continue
             sub_asset, id = namespace.rsplit('_id', 1)
             try:
                 id = int(id)

@@ -198,6 +198,21 @@ class ConvertAudioCodec(flow.values.ChoiceValue):
         return self.get().split(':', 1)[0].lower()
 
 
+class ConvertAudioSamples(flow.values.ChoiceValue):
+
+    def __init__(self, parent, name):
+        super(ConvertAudioSamples, self).__init__(parent, name)
+        self.codecs = []
+
+    def choices(self):
+        if not self.codecs:
+            self.codecs = ConvertVideo.available_audio_samples()
+        return self.codecs
+
+    def get_samples(self):
+        return self.get().split(':', 1)[0].lower()
+
+
 class RemoveConversionParameters(flow.Action):
 
     _parameters = flow.Parent()
@@ -238,6 +253,7 @@ class ConversionParameters(flow.Object):
     frame_height = flow.Param(0).ui(label="Height (use source height by default)")
     video_bits_rate = flow.Param(0).ui(label="Video bits rate (in Kbits/s)")
     output_audio_codec = flow.Param("", ConvertAudioCodec).ui(placeholder="Source codec by default")
+    output_audio_samples = flow.Param("", ConvertAudioSamples).ui(placeholder="Source samples by default")
     audio_sampling_frequency = flow.Param("").ui(label="Audio Sampling (in Hz)")
     audio_bits_rate = flow.Param(0).ui(label="Audio bits rate (in Kbits/s)")
 
@@ -255,6 +271,7 @@ class ConversionParameters(flow.Object):
             video_bits_rate=self.video_bits_rate.get(),
             output_audio_codec=self.output_audio_codec.get_codec(),
             audio_sampling_frequency=self.audio_sampling_frequency.get(),
+            output_audio_samples=self.output_audio_samples.get_samples(),
             audio_bits_rate=self.audio_bits_rate.get(),
         )
 
@@ -444,7 +461,7 @@ class ConvertVideo(object):
                            frame_rate, range=(-1, -1), resolution=(0, 0),
                            sound_file="", input_decode_mode="", output_video_codec="",
                            output_pixel_format="",
-                           output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+                           output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True,
                            crop_width=0, crop_height=0):
         import subprocess
@@ -509,6 +526,8 @@ class ConvertVideo(object):
 
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
+        if output_audio_samples:
+            args += ['-sample_fmts', output_audio_samples]
         if resolution[0] and resolution[1]:
             args += ['-s', '%dx%d' % resolution]
         if output_pixel_format:
@@ -540,7 +559,7 @@ class ConvertVideo(object):
                                                output_video_codec="",
                                                output_pixel_format="",
                                                output_encode_mode="", video_bits_rate=0,
-                                               output_audio_codec="",
+                                               output_audio_codec="", output_audio_samples="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
                                                double_audio=True, sounds=None, layer=None, gamma=None):
         """
@@ -558,6 +577,7 @@ class ConvertVideo(object):
         :param output_encode_mode:
         :param video_bits_rate:
         :param output_audio_codec:
+        :param output_audio_samples:
         :param audio_sampling_frequency:
         :param audio_bits_rate:
         :param double_audio:
@@ -644,6 +664,8 @@ class ConvertVideo(object):
 
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
+        if output_audio_samples:
+            args += ['-sample_fmts', output_audio_samples]
         # else:
         #     args += ["-c:a", "copy"]
         if resolution[0] and resolution[1]:
@@ -681,7 +703,7 @@ class ConvertVideo(object):
                                                     output_video_codec="",
                                                     output_pixel_format="",
                                                     output_encode_mode="", video_bits_rate=0,
-                                                    output_audio_codec="",
+                                                    output_audio_codec="", output_audio_samples="",
                                                     audio_sampling_frequency=0, audio_bits_rate=0,
                                                     double_audio=True, sounds=None):
         from smks_studio.utils.time import frames_to_timecode, str_timecode
@@ -775,6 +797,8 @@ class ConvertVideo(object):
 
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
+        if output_audio_samples:
+            args += ['-sample_fmts', output_audio_samples]
         # else:
         #     args += ["-c:a", "copy"]
         if resolution[0] and resolution[1]:
@@ -807,12 +831,13 @@ class ConvertVideo(object):
     @classmethod
     def convert(cls, source_path, destination_path, output_video_format, frame_rate=None, range=(-1, -1),
                 resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
-                output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+                output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
                 audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, crop_width=0, crop_height=0):
         command_args = ConvertVideo.build_command_args(source_path, destination_path, output_video_format, frame_rate,
                                                        range, resolution, sound_file, input_decode_mode,
                                                        output_video_codec, output_pixel_format,
                                                        output_encode_mode, video_bits_rate, output_audio_codec,
+                                                       output_audio_samples,
                                                        audio_sampling_frequency, audio_bits_rate, double_audio,
                                                        crop_width, crop_height)
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
@@ -824,7 +849,8 @@ class ConvertVideo(object):
     def convert_sequence(cls, pattern, start, duration, frame_rate, destination_path, output_video_format,
                          resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                         audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, sounds=None, layer=None,
+                         output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+                         double_audio=True, sounds=None, layer=None,
                          gamma=None):
         """
         :param pattern:
@@ -841,6 +867,7 @@ class ConvertVideo(object):
         :param output_encode_mode:
         :param video_bits_rate:
         :param output_audio_codec:
+        :param output_audio_samples:
         :param audio_sampling_frequency:
         :param audio_bits_rate:
         :param double_audio:
@@ -855,7 +882,7 @@ class ConvertVideo(object):
             output_video_format, frame_rate, duration,
             resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
-            output_encode_mode, video_bits_rate, output_audio_codec,
+            output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds, layer=layer, gamma=gamma
         )
 
@@ -866,7 +893,8 @@ class ConvertVideo(object):
     def convert_multi_sequences(cls, sequences, destination_path, output_video_format, duration=0,
                          resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                         audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, sounds=None):
+                         output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+                         double_audio=True, sounds=None):
         import shutil
         from smks_studio.utils import file as file_utils
 
@@ -907,7 +935,7 @@ class ConvertVideo(object):
             output_video_format,
             duration, resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
-            output_encode_mode, video_bits_rate, output_audio_codec,
+            output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds
         )
 
@@ -1021,10 +1049,31 @@ class ConvertVideo(object):
         result = ['']
         for codec in codecs:
             codec = codec.lower()
-            if 'audio' in codec or 'h26' in codec or 'apple' in codec:
+            if 'audio' in codec or 'h26' in codec or 'apple' in codec or ('pcm' in codec and 'signed' in codec):
                 codec = codec.replace('\t', ' ').strip().split(' ')
                 codec = [c for c in codec if c]
                 result.append(codec[0].upper() + ':\t' + ' '.join(codec[1:]))
+        return result
+
+    @classmethod
+    def available_audio_samples(cls):
+        """
+        :return: all audio samples (bits depth)
+        """
+        import subprocess
+        args = [cls.executable(), '-hide_banner', '-sample_fmts']
+        out = subprocess.check_output(args)
+        codecs = [codec for codec in out.decode().replace('\r', '').split('\n') if 'name' not in codec]
+        result = ['']
+        for codec in codecs:
+            codec = codec.lower()
+            part = [p for p in codec.split(' ') if p.strip()]
+            try:
+                int(part[-1])
+            except (ValueError, TypeError, IndexError):
+                pass
+            else:
+                result.append(part[0].upper() + ':\t' + ' '.join(part[1:]))
         return result
 
 
