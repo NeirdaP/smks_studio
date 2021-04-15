@@ -28,6 +28,7 @@ def repath_broken_textures(messager=None):
         new_path = repair_texture_path(image_path, low=True)
         if new_path != image_path:
             if os.path.isfile(compute_smart_path(new_path)):
+                messager('\tChange path %s to %s' % (os.path.basename(image_path), new_path))
                 cmds.setAttr(node + '.fileTextureName', new_path, type='string')
             else:
                 messager('\tFailed to change path: cannot find valid path for %s'
