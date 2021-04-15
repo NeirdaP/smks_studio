@@ -486,7 +486,7 @@ class MayaAnimWork(MayaWork):
                             maya_utils.add_objects_to_set([ref_node], "%s_Uncasted" % self._shot.name())
                         reference = input_path
                     handled = True
-                elif isinstance(anim_input, SceneDescriptionJson):
+                elif isinstance(anim_input, SceneDescriptionJson) and enabled:
                     asset_parent = self._shot.casting.get_mapped(namespace)
 
                     def reparent_asset(namespace, asset):
