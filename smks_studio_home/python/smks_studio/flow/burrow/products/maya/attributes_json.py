@@ -127,16 +127,16 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
         with open(json_filepath) as json_file:
             data = json.load(json_file)
 
-        all_distances = [d for d in data.values() if isinstance(d, float)]
-        all_sizes = []
+        all_numbers = [v for v in data.values()]
+        all_distances = [v["distance"] for v in all_numbers if isinstance(v["distance"], float)]
         min_dst = min(all_distances)
         max_dst = max(all_distances)
+        all_sizes = [v["size"] for v in all_numbers if isinstance(v["size"], float)]
         min_size = min(all_sizes)
         max_size = max(all_sizes)
 
         for input_actor in input_actors:
-            namespace_size = input_actor.namespace.get() + ' size'
-            all_sizes.append(data[namespace_size])
+            all_sizes.append(data[input_actor.namespace.get()]["size"])
 
         dist = max_dst - min_dst
         size = max_size - min_size
@@ -154,29 +154,35 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
                 ((min_size + size * 0.25) * focal / (min_dst + dist * 0.75), min_size * focal / max_dst): BlenderActorRenderProxy
             }
 
+        print("...................")
+        print(LOD)
+
         if maya:
             return
 
         for input_actor in input_actors:
             namespace = input_actor.namespace.get()
-            namespace_size = namespace + ' size'
-            namespace_dst = namespace + ' distance'
-            namespace_visible = namespace + ' visible'
-
             if not data.get(namespace):
                 continue
 
-            asset_distance = data[namespace_dst]
-            asset_size = data[namespace_size]
-            asset_visible = data[namespace_visible]
+            asset_distance = data[namespace]["distance"]
+            asset_size = data[namespace]["size"]
+            asset_visible = data[namespace]["visible"]
+
+            if not asset_visible or not asset_size or not asset_distance:
+                continue
+
             asset_size_in_image = asset_size * focal / asset_distance
+
+            print("...", namespace)
 
             if not asset_visible:
                 asset_size_in_image = size * focal / max_dst
 
             for lod_range in LOD.keys():
-                if not asset_visible:
-                    asset_size_in_image = size * focal / max_dst
+
+                print("......", asset_size_in_image)
+
                 if asset_size_in_image >= lod_range[0] and asset_size_in_image < lod_range[1]:
                     print("switch", namespace, "to", LOD[lod_range].type_name())
                     input_actor.actor.set(LOD[lod_range].type_name())

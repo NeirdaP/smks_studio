@@ -2044,10 +2044,6 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
 
         data[namespace]["distance"] = min(data[namespace]["distance"])
         data[namespace]["size"] = min(data[namespace]["size"])
-        if not data[namespace]["distance"]:
-            del data[namespace]["distance"]
-        if not data[namespace]["size"]:
-            del data[namespace]["size"]
 
     return data
 
