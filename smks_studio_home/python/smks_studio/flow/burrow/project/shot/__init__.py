@@ -1481,7 +1481,7 @@ class Shots(Tasks):
             r = self.get_anim_folders(folder)
             if r:
                 folders = dict(folders, **r)
-        logger.info('Ingest - Folders detected: {}'.format(folders.keys()))
+        logger.info('Ingest - Folders detected: {}'.format([os.path.basename(i) for i in folders.keys()]))
         total = len(folders) * ingest_mayascenes + len(folders) * ingest_blasts + len(folders) * ingest_do_confo_anim
         step = 0
 
@@ -1515,9 +1515,11 @@ class Shots(Tasks):
                 prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
                 logger.info('Ingest for {} finished'.format(asset))
             except Exception as e:
+                import traceback
+                err = traceback.format_exc()
                 errors.append(asset)
-                logger.error('Shot {} could not be ingested, error: {}'.format(asset, str(e)))
-                error = '<span style="color:red;font-weight:bold">Shot could not be ingested. ERROR:</span><br>' + str(e)
+                logger.error('Shot {} could not be ingested, <span style="color:red;font-weight:bold">ERROR</span>: {}'.format(asset, err))
+                error = '<span style="color:red;font-weight:bold">Shot could not be ingested. ERROR:</span><br>' + str(err)
                 tasks = ['Anima Delivery', 'Confo anim']
                 for task in tasks:
                     task_id = self.get_shot_taskid(sequence_name, shot_name, task)
@@ -1530,9 +1532,10 @@ class Shots(Tasks):
                 logger.info("Ingest - Start Confo Anim %s\nprogress:%d" % (folder, 100. * step / total))
                 self.ingest_do_confo_anim(folders[folder])
         if errors:
-            logger.error('Those shots had critical errors and could not be ingested: {}'.format(errors))
-        logger.info("Ingest Anima Finished\nprogress:100")
-        logger.info('Ingest Anima Finished')
+            logger.error('Ingest finished with <span style="color:red;font-weight:bold">critical errors</span>. These shots could not be ingested: {}\nprogress:100'.format(errors))
+        else:
+            logger.info("Ingest Anima Finished")
+        logger.info('progress:100')
 
     def ingest_mayascenes(self, sequence_name, shot_name, task, shot, folder):
         """Import maya scenes in Kabaret"""
@@ -1576,12 +1579,10 @@ class Shots(Tasks):
                     continue
                 job = product.make_product_jobs.last_job()
                 note = note + get_logs(product, job)
-
-            confo_task = shot.get_task("Confo_Layout")
-            product = confo_task.get_product_of_type(MayaLayoutProduct)
-            job = product.synchro_casting_jobs.create_job()
-            job.submit()
-            note = note + get_logs(product, job)
+                if product_type.FAMILY == 'AnimProduct':
+                    job = product.synchro_casting_jobs.create_job()
+                    job.submit()
+                    note = note + get_logs(product, job)
 
             task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
             prodtracker = self.root().project().production_tracker_client()

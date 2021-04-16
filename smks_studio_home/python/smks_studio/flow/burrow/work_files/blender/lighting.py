@@ -37,6 +37,26 @@ class UpdateViewLayersAction(flow.Action):
         self._work.create_view_layers()
 
 
+class RemoveEmptyViewLayersAction(flow.Action):
+    _work = flow.Parent(3)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+
+        view_layers = bpy.context.scene.view_layers
+        collections = bpy.data.collections
+
+        for collection in collections.get(self._work.view_layers_collection_name()).children:
+            if not collection.all_objects:
+                view_layer = view_layers.get(collection.name)
+                view_layers.remove(view_layer)
+
+                bpy.data.collections.remove(collection)
+
+
 class SelectionToViewLayerAction(flow.Action):
     _work = flow.Parent(3)
 
@@ -89,6 +109,7 @@ class SelectionToCustom(SelectionToViewLayerAction):
 class ViewLayerManager(flow.Object):
     with flow.group("View Layer Manager"):
         update_view_layers = flow.Child(UpdateViewLayersAction)
+        remove_empty = flow.Child(RemoveEmptyViewLayersAction)
     with flow.group("Selection to"):
         master = flow.Child(SelectionToMaster)
         glass = flow.Child(SelectionToGlass)
@@ -571,7 +592,6 @@ class BlenderLightingWork(BlenderWork):
             product.read_and_apply(camera)
 
     def ingest_keyshot(self, worker, input=None):
-        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         product = None
@@ -726,10 +746,10 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
     def apply_blender_settings(self, scene=None):
         super(BlenderConfoAnimWork, self).apply_blender_settings()
+        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         if not scene:
-            import bpy
             scene = bpy.context.scene
 
         scene.render.engine = 'BLENDER_EEVEE'
