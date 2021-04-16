@@ -100,7 +100,7 @@ def get_visibility_driver(node):
         if keys:
             visible = not any([not cmds.getAttr('%s.%s' % (node, attrib),t=key) for key in keys])
 
-        elif source_attr and not cmds.nodeType(source_attr).startswith("animCurve"):
+        elif source_attr and not cmds.nodeType(source_attr[0]).startswith("animCurve"):
             start, end = [int(v) for v in maya_utils.get_range()]
             visible = not any([not cmds.getAttr('%s.%s' % (node, attrib), t=frame) for frame in range(start , end)])
 
