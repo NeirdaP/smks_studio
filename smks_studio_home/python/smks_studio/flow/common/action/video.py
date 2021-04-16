@@ -540,8 +540,8 @@ class ConvertVideo(object):
             args += ['-b:a', '%sk' % audio_bits_rate]
         if audio_sampling_frequency:
             args += ['-ar:a', str(audio_sampling_frequency)]
-        if double_audio:
-            args += ['-ac', '2']
+        # if double_audio:
+        #     args += ['-ac', '2']
 
         args += ['-threads', '0', '-y']
         args.append(destination_path)
@@ -680,8 +680,8 @@ class ConvertVideo(object):
             args += ['-b:a', '%sk'% audio_bits_rate]
         if audio_sampling_frequency:
             args += ['-ar:a', str(audio_sampling_frequency)]
-        if double_audio:
-            args += ['-ac', '2']
+        # if double_audio:
+        #     args += ['-ac', '2']
 
         args += ['-threads', '0', '-y']
         if duration:
@@ -813,8 +813,8 @@ class ConvertVideo(object):
             args += ['-b:a', '%sk'% audio_bits_rate]
         if audio_sampling_frequency:
             args += ['-ar:a', str(audio_sampling_frequency)]
-        if double_audio:
-            args += ['-ac', '2']
+        # if double_audio:
+        #     args += ['-ac', '2']
 
         args += ['-threads', '0', '-y']
         if duration:
