@@ -49,7 +49,7 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
     :type new_resolution: int
     """
     import shutil
-    from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
+    from qtpy import QtCore, QtGui
 
     if not progress_vistor:
         progress_vistor = default_progress_visitor
@@ -67,13 +67,10 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
     for i, src_file in enumerate(elements):
         full_path = os.path.join(source_path, src_file)
         if os.path.isfile(full_path) and is_image(full_path):
-            try:
-                img = Image.open(full_path)
-            except UnidentifiedImageError:
-                continue
+            img = QtGui.QImage(full_path)
             dst_file = os.path.join(destination_path, src_file)
-            if new_resolution < img.width:
-                img = img.resize((new_resolution, new_resolution), resample=Image.NEAREST)
+            if new_resolution < img.width():
+                img = img.scaled(new_resolution, new_resolution, QtCore.Qt.KeepAspectRatio)
                 progress_vistor("Resize %s into %sx%s -> %s" % (src_file, new_resolution, new_resolution, dst_file),
                                 float(i) / files_count)
             else:
@@ -85,12 +82,6 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
                 progress_vistor("Cannot save %s due to %s" % (dst_file, e),
                                 float(i) / files_count)
                 shutil.copyfile(full_path, dst_file)
-                try:
-                    img.save(dst_file, compression='tiff_jpeg')
-                except Exception as e2:
-                    progress_vistor("Cannot save %s due to %s" % (dst_file, e2),
-                                    float(i) / files_count)
-
 
 
 def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFont=12, logo_size=(0.1, 0.1),

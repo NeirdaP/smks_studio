@@ -20,8 +20,13 @@ from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRende
 from . import BlenderWork
 
 
-def repath_broken_textures(messager=None):
+def repath_broken_textures(job, messager=None):
+    import tempfile
+    import shutil
+    from smks_studio.utils.file import is_image
+
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
+    from smks_studio.utils.file import compute_smart_path, make_smart_path
     import bpy
 
     errors = []
@@ -31,7 +36,48 @@ def repath_broken_textures(messager=None):
 
     for image in bpy.data.images:
         image_path = image.filepath
-        new_path = repair_texture_path(image_path)
+        asset = image_path.replace('\\', '/').split('/Surfacing/')[0].split('/')[-1]
+        new_path = ''
+        if asset:
+            basename = os.path.basename(image_path)
+            try:
+                asset = job.root().project().assets.get_mapped(asset)
+            except Exception:
+                pass
+            else:
+                try:
+                    surfacing = asset.get_task("Surfacing")
+                except flow.MappedNameError:
+                    pass
+                else:
+                    for output in surfacing.outputs.mapped_items():
+                        if output.folder.can_publish()[0]:
+                            path = output.folder.path()
+                            copy_dir = os.path.join(tempfile.gettempdir(), os.path.basename(path))
+                            if os.path.isdir(copy_dir):
+                                shutil.rmtree(copy_dir)
+                            shutil.copytree(path, copy_dir, dirs_exist_ok=True,
+                                            ignore=lambda dir, files:
+                                            [f for f in files if
+                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
+                            print("COPY !", path, copy_dir)
+                            output.file.do_publish("Auto Publish", True)
+                            shutil.copytree(copy_dir, path, dirs_exist_ok=True,
+                                            ignore=lambda dir, files:
+                                            [f for f in files if
+                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
+                        else:
+                            textures_path = output.get_direct_read_path("lo")
+                            if not os.path.isdir(textures_path) or not os.listdir(textures_path):
+                                output.generate_multi_resolutions(asynchrone=False)
+                            if basename in os.listdir(textures_path):
+                                new_path = os.path.join(textures_path, basename)
+
+        if not new_path:
+            new_path = repair_texture_path(image_path, low=True)
+        else:
+            new_path = repair_texture_path(new_path, low=True)
+
         if os.path.abspath(new_path) != os.path.abspath(image_path):
             if os.path.isfile(new_path):
                 messager('\tChange path %s' % new_path)
@@ -394,7 +440,7 @@ class RepathTexturesJob(BlenderJob):
 
         main_source = self._work.file
         bpy.ops.wm.open_mainfile(filepath=main_source.working_path())
-        processed, errors = repath_broken_textures(messager=worker.message)
+        processed, errors = repath_broken_textures(self, messager=worker.message)
 
         if errors:
             for error in errors:
