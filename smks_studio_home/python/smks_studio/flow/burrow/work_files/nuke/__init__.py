@@ -435,6 +435,8 @@ class NukeWork(Work):
         import os
 
         from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
+        from smks_studio.flow.burrow.project.shot.comp import CompTask
+
         super(NukeWork, self).build(job, worker)
 
         comp = self.file
@@ -451,6 +453,15 @@ class NukeWork(Work):
             except OSError:
                 pass
             nuke.scriptSave(comp_script)
+            # TODO: should be in a subclass of NukeWork (ShotNukeWork)
+            # try:
+            #     keyshot = self._asset.get_key_shot()
+            # except RuntimeError as e:
+            #     worker.warning(str(e))
+            # else:
+            #     if keyshot:
+            #         keyshot_comp = keyshot.get_task_of_type(CompTask)
+            #         keyshot_comp = keyshot_comp.default_work()
 
         first, last = self.configure_nuke_script(worker)
         nodes = dict()
@@ -538,11 +549,13 @@ class NukeWork(Work):
             job.set_progress(80, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
-    def get_read_file_patterns(self, input):
+    def get_read_file_patterns(self, input, messager):
         from smks_studio.utils.file import get_nuke_sequence_pattern
         result = dict()
         products = input.folder.products()
+
         for product in products.values():
+            messager(str(product))
             frame_path = product[1]
             pattern = get_nuke_sequence_pattern(frame_path)
             name = product[0].split('.', 1)[0]
@@ -570,10 +583,11 @@ class NukeWork(Work):
                 if basename in existing_nodes:
                     worker.message("\tAlready exists. Skip.")
                     return
-                read_file_patterns = self.get_read_file_patterns(input)
+                read_file_patterns = self.get_read_file_patterns(input, worker.message)
                 for key, patterns in read_file_patterns.items():
                     created_nodes = []
                     for pattern in patterns:
+                        pattern = pattern.replace('\\', '/')
                         worker.message("Add Read Node %r" % pattern)
                         r = nuke.nodes.Read(file=pattern)
                         r['first'].setValue(first_frame)
