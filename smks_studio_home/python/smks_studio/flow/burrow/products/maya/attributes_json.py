@@ -53,7 +53,7 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
 
     def export(self, product_file, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
+        from smks_studio.flow.common.dcc_scripts.maya import export_attributes_from_maya as exp_attr
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
@@ -62,10 +62,10 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
             if input.enabled.get() and isinstance(input, AssetActorInput):
                 namespace = input.namespace.get()
                 asset = input.asset.get().name()
-                to_export.append(namespace)
+                to_export.append(exp_attr.get_rig_add_in_scene(namespace=namespace))
                 to_export += maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)), relatives=False)
 
-        execute_in_maya(to_export, product_file)
+        exp_attr.execute_in_maya(to_export, product_file)
 
     def read_and_apply(self):
         from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender import execute_in_blender
