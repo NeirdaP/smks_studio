@@ -431,6 +431,8 @@ class BlenderLightingWork(BlenderWork):
         scene.frame_start = first
         scene.frame_end = last
 
+        scene.render.use_simplify = False
+
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
             json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
@@ -756,21 +758,14 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
         scene.eevee.taa_render_samples = 8
         scene.eevee.taa_samples = 8
-
         scene.eevee.use_gtao = True
         scene.eevee.gtao_distance = 0.2
         scene.eevee.gtao_factor = 1.5
         scene.eevee.gtao_quality = 0.5
         scene.eevee.use_gtao_bent_normals = False
 
-        scene.render.use_simplify = False
-
-        scene.render.image_settings.file_format = 'FFMPEG'
-        scene.render.ffmpeg.format = 'MPEG4'
-        scene.render.ffmpeg.constant_rate_factor = 'HIGH'
-        scene.render.ffmpeg.codec = 'H264'
-        scene.render.ffmpeg.gopsize = scene.render.fps
-        scene.render.ffmpeg.audio_codec = 'MP3'
+        scene.render.use_simplify = True
+        scene.render.simplify_subdivision = 1
 
         camera = blender_utils.get_camera(self._shot.get_cameras())
         if camera:
