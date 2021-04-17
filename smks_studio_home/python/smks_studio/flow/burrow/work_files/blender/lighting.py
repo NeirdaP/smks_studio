@@ -325,7 +325,7 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
         from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
-            CameraDistanceJsonProduct
+            CameraDistanceJsonProduct, CameraAttributesJsonProduct
 
         print("\n")
 
@@ -358,7 +358,13 @@ class BlenderLightingWork(BlenderWork):
 
         elif isinstance(product, CameraDistanceJsonProduct):
             actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
-            #product.read_and_apply(actors, blender=True)
+            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
+                               and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
+
+            focal_animation = camera_json.get_value("focalLength")
+            max_focal = max(focal_animation.values())
+
+            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
 
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)
