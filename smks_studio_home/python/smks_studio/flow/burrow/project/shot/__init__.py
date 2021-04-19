@@ -462,6 +462,19 @@ class Shot(TasksGroupTask):
                     sounds_list.append('/'.join([root, f]))
         return sounds_list
 
+    def get_all_sounds(self):
+        extra_folder = self.extra_resources.path()
+        sounds_list = []
+        for root, dirs, files in os.walk(extra_folder):
+            if 'anim' not in os.path.relpath(root, extra_folder).lower():
+                continue
+            if os.path.basename(root).startswith('.'):
+                continue
+            for f in files:
+                if f.endswith('.wav') and '_16b' not in f:
+                    sounds_list.append('/'.join([root, f]))
+        return sounds_list
+
     def get_camera_product(self):
         shot_camera_task = self.get_task_of_type(CameraTask, create=True)
         camera_product = None
