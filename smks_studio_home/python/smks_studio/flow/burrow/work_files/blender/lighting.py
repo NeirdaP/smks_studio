@@ -679,8 +679,11 @@ class BlenderLightingWork(BlenderWork):
             elif view_layer.name == "FX":
                 fx_col = new_col
                 fx_obj = [obj for obj in fx_col.all_objects if obj.type == "MESH"]
-                root_col.children.link(fx_col)
-                blender_utils.switch_collection(fx_obj, master_col, fx_col)
+                try:
+                    root_col.children.link(fx_col)
+                    blender_utils.switch_collection(fx_obj, master_col, fx_col)
+                except:
+                    pass
 
         for view_layer in view_layers:
             if view_layer == main_view_layer:
