@@ -693,12 +693,11 @@ class BlenderLightingWork(BlenderWork):
                 if view_layer.name == "Master" and layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
 
-                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
-                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+                elif layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
 
-                if view_layer.name == "Holo" and layer_col.name in to_affect_col:
-                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
+                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
