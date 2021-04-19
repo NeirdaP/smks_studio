@@ -532,8 +532,8 @@ class BlenderLightingWork(BlenderWork):
 
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
-            path = abc_obj_path.path.lower().replace("_", "").replace("-", "")
-            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            path = abc_obj_path.path.lower().replace("_", "").replace("-", "").replace("0", "")
+            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "").replace("0", "")
             return fnmatch(path, maya_name)
 
         obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
@@ -679,8 +679,11 @@ class BlenderLightingWork(BlenderWork):
             elif view_layer.name == "FX":
                 fx_col = new_col
                 fx_obj = [obj for obj in fx_col.all_objects if obj.type == "MESH"]
-                root_col.children.link(fx_col)
-                blender_utils.switch_collection(fx_obj, master_col, fx_col)
+                try:
+                    root_col.children.link(fx_col)
+                    blender_utils.switch_collection(fx_obj, master_col, fx_col)
+                except:
+                    pass
 
         for view_layer in view_layers:
             if view_layer == main_view_layer:
