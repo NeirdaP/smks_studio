@@ -531,7 +531,7 @@ class MayaAnimWork(MayaWork):
             self._shot.load_shot_sounds_in_maya()
         else:
             shot_in = sequence_in + shot.montage.first.get()
-            sounds_list = shot.get_sounds()
+            sounds_list = shot.get_all_sounds()
             for sound in sounds_list:
                 try:
                     sound = sound.replace('\\', '/')
