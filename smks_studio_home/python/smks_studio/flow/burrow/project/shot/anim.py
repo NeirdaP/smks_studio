@@ -1061,7 +1061,12 @@ class MayaAnimProduct(MayaProduct):
 
     def _process_scene(self, job, worker):
         from maya import cmds
+        from smks_studio.flow.common.dcc_scripts.maya.utils import set_range
         logger = logging.getLogger("kabaret.smks_studio.maya")
+
+        # set timeline
+        first, last = self._task._shot.montage.get_scene_range()
+        set_range(first, last, messager=worker.message)
 
         # Update casting from duplicated assets
         casting = self._anim.get_casting()
