@@ -53,7 +53,7 @@ def install_blender_environment():
     system_python_dir = os.getenv("PYTHONDIR")
     if not system_python_dir or '2' in os.path.basename(system_python_dir):
         system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON3_DIR)
-    virtual_env_path = os.path.join(system_python_dir, "maya_env", "Lib", "site-packages")
+    virtual_env_path = os.path.join(system_python_dir, "smks_env", "Lib", "site-packages")
     if not os.path.isdir(virtual_env_path):
         print("=" * 20 + "\n\n\tWARNING: Cannot find any python environment\n\n" + "=" * 20)
         return
