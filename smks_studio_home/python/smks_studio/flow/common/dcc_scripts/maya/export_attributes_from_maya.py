@@ -63,8 +63,14 @@ def get_visibility_animation(jsonPath, assets_list=None):
                 keys_data[asset] = {}
             visibility = asset in visible
 
-            keys_data[asset][frame] = visibility
-            n = 0
+            if frame == start:
+                keys_data[asset][start] = visibility
+                n = 0
+                continue
+
+            elif keys_data[asset][frame-n] != visibility:
+                keys_data[asset][frame] = visibility
+                n = 0
 
     for asset in assets_list:
         parse_attributes_for_json(asset, attrib, keys_data[asset], jsonPath)

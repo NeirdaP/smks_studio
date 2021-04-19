@@ -166,12 +166,14 @@ class BuildActorJob(MayaLocalJob):
 
     def get_after_reap_script(self):
         script = self._task_group.shad_anim.asset.bank.get_for_anim_script()
-        if script:
+        if script and os.path.isfile(script):
             try:
                 with open(script):
                     return script
             except Exception as e:
                 logging.getLogger('kabaret.smks_studio.organ').warning("Error: %r\nCan't read %r" % (str(e), script))
+        else:
+            logging.getLogger('kabaret.smks_studio.organ').info("No hook executed")
         return ''
     
     def on_validated_for_anim(self):
