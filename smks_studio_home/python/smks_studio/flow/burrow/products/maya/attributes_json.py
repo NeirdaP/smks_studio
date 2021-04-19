@@ -175,6 +175,7 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
                 for lod_range in LOD.keys():
                     if asset_size_in_image >= lod_range[0] and asset_size_in_image < lod_range[1]:
                         actor_to_switch = LOD[lod_range].type_name()
+                        break
             else:
                 actor_to_switch = INVISIBLE.type_name()
 
@@ -183,4 +184,3 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
                 input_actor.actor.set(actor_to_switch)
             else:
                 worker.warning("%s : cannot switch to %s" % (namespace, actor_to_switch))
-            break
