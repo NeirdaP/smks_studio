@@ -325,7 +325,7 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
         from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
-            CameraDistanceJsonProduct
+            CameraDistanceJsonProduct, CameraAttributesJsonProduct
 
         print("\n")
 
@@ -356,9 +356,15 @@ class BlenderLightingWork(BlenderWork):
                                  asset_visitor=None,
                                  id_matching=self._shot.sd_id_matching())
 
-        elif isinstance(product, CameraDistanceJsonProduct):
+        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
             actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
-            #product.read_and_apply(actors, blender=True)
+            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
+                               and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
+
+            focal_animation = camera_json.get_value("focalLength")
+            max_focal = max(focal_animation.values())
+
+            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
 
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)
@@ -430,6 +436,8 @@ class BlenderLightingWork(BlenderWork):
         scene.view_layers[0].name = "All"
         scene.frame_start = first
         scene.frame_end = last
+
+        scene.render.use_simplify = False
 
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
@@ -524,8 +532,8 @@ class BlenderLightingWork(BlenderWork):
 
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
-            path = abc_obj_path.path.lower().replace("_", "").replace("-", "")
-            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            path = abc_obj_path.path.lower().replace("_", "").replace("-", "").replace("0", "")
+            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "").replace("0", "")
             return fnmatch(path, maya_name)
 
         obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
@@ -565,7 +573,7 @@ class BlenderLightingWork(BlenderWork):
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: abc_obj_path.path.endswith("%s:locator" % obj["reference_id"]),
+            is_match=lambda obj, abc_obj_path: abc_obj_path.path == "/%s:locator" % obj["reference_id"],
             type="constraint",
             scale=1)
 
@@ -668,6 +676,15 @@ class BlenderLightingWork(BlenderWork):
                 glass_obj = [obj for obj in bpy.data.objects if obj.get("Glass")]
                 blender_utils.switch_collection(glass_obj, master_col, glass_col)
 
+            elif view_layer.name == "FX":
+                fx_col = new_col
+                fx_obj = [obj for obj in fx_col.all_objects if obj.type == "MESH"]
+                try:
+                    root_col.children.link(fx_col)
+                    blender_utils.switch_collection(fx_obj, master_col, fx_col)
+                except:
+                    pass
+
         for view_layer in view_layers:
             if view_layer == main_view_layer:
                 continue
@@ -685,12 +702,11 @@ class BlenderLightingWork(BlenderWork):
                 if view_layer.name == "Master" and layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
 
-                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
-                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+                elif layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
 
-                if view_layer.name == "Holo" and layer_col.name in to_affect_col:
-                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
+                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
@@ -756,21 +772,14 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
         scene.eevee.taa_render_samples = 8
         scene.eevee.taa_samples = 8
-
         scene.eevee.use_gtao = True
         scene.eevee.gtao_distance = 0.2
         scene.eevee.gtao_factor = 1.5
         scene.eevee.gtao_quality = 0.5
         scene.eevee.use_gtao_bent_normals = False
 
-        scene.render.use_simplify = False
-
-        scene.render.image_settings.file_format = 'FFMPEG'
-        scene.render.ffmpeg.format = 'MPEG4'
-        scene.render.ffmpeg.constant_rate_factor = 'HIGH'
-        scene.render.ffmpeg.codec = 'H264'
-        scene.render.ffmpeg.gopsize = scene.render.fps
-        scene.render.ffmpeg.audio_codec = 'MP3'
+        scene.render.use_simplify = True
+        scene.render.simplify_subdivision = 1
 
         camera = blender_utils.get_camera(self._shot.get_cameras())
         if camera:

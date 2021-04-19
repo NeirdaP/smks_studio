@@ -49,13 +49,13 @@ def repath_broken_textures(job, messager=None):
                             copy_dir = os.path.join(tempfile.gettempdir(), os.path.basename(path))
                             if os.path.isdir(copy_dir):
                                 shutil.rmtree(copy_dir)
-                            shutil.copytree(path, copy_dir, dirs_exist_ok=True,
+                            shutil.copytree(path, copy_dir,
                                             ignore=lambda dir, files:
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
                             print("COPY !", path, copy_dir)
                             output.file.do_publish("Auto Publish", True)
-                            shutil.copytree(copy_dir, path, dirs_exist_ok=True,
+                            shutil.copytree(copy_dir, path,
                                             ignore=lambda dir, files:
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])

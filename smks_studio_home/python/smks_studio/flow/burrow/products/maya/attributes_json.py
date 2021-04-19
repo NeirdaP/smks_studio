@@ -44,6 +44,16 @@ class AttributesJsonProduct(MayaProduct):
         meshes = maya_utils.list_set_content(get_bksn_name(self._asset.name()))
         execute_in_maya(meshes, product_file)
 
+    def get_value(self, key):
+        data = {}
+
+        json_filepath = self.file.path()
+        if os.path.exists(json_filepath):
+            with open(json_filepath) as file:
+                data = json.load(file)
+
+        return data.get(key, None)
+
 
 class ActorsAttributesJsonProduct(AttributesJsonProduct):
     FAMILY = 'ActorsAttributes'
@@ -53,7 +63,7 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
 
     def export(self, product_file, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_in_maya
+        from smks_studio.flow.common.dcc_scripts.maya import export_attributes_from_maya as exp_attr
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
@@ -62,10 +72,10 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
             if input.enabled.get() and isinstance(input, AssetActorInput):
                 namespace = input.namespace.get()
                 asset = input.asset.get().name()
-                to_export.append(namespace)
+                to_export.append(exp_attr.get_rig_add_in_scene(namespace=namespace))
                 to_export += maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)), relatives=False)
 
-        execute_in_maya(to_export, product_file)
+        exp_attr.execute_in_maya(to_export, product_file)
 
     def read_and_apply(self):
         from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender import execute_in_blender
@@ -118,7 +128,7 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
         with open(product_file, 'w') as outfile:
             json.dump(data, outfile, indent=4, sort_keys=True)
 
-    def read_and_apply(self, input_actors, focal=50, blender=False, maya=False):
+    def read_and_apply(self, worker, input_actors, focal=50, blender=False, maya=False):
 
         json_filepath = self.file.path()
         if not os.path.exists(json_filepath):
@@ -127,35 +137,22 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
         with open(json_filepath) as json_file:
             data = json.load(json_file)
 
-        all_numbers = [v for v in data.values()]
-        all_distances = [v["distance"] for v in all_numbers if isinstance(v["distance"], float)]
-        min_dst = min(all_distances)
-        max_dst = max(all_distances)
-        all_sizes = [v["size"] for v in all_numbers if isinstance(v["size"], float)]
-        min_size = min(all_sizes)
-        max_size = max(all_sizes)
-
-        for input_actor in input_actors:
-            all_sizes.append(data[input_actor.namespace.get()]["size"])
-
-        dist = max_dst - min_dst
-        size = max_size - min_size
-
         LOD = {}
+        INVISIBLE = None
+
+        focal_converted = focal * 0.1 # mm to cm
 
         if blender:
             from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD, \
                 BlenderActorRenderLO, BlenderActorRenderProxy
 
             LOD = {
-                (max_size * focal / min_dst, (min_size + size * 0.75) * focal / (min_dst + dist * 0.25)): BlenderActorRenderHI,
-                ((min_size + size * 0.75) * focal / (min_dst + dist * 0.25), (min_size + size * 0.5) * focal / (min_dst + dist * 0.5)): BlenderActorRenderMD,
-                ((min_size + size * 0.5) * focal / (min_dst + dist * 0.5), (min_size + size * 0.25) * focal / (min_dst + dist * 0.75)): BlenderActorRenderLO,
-                ((min_size + size * 0.25) * focal / (min_dst + dist * 0.75), min_size * focal / max_dst): BlenderActorRenderProxy
+                (0*focal_converted, 100*focal_converted): BlenderActorRenderHI,
+                (100*focal_converted, 1000*focal_converted): BlenderActorRenderMD,
+                (1000*focal_converted, 10000*focal_converted): BlenderActorRenderLO,
+                (10000*focal_converted, float('inf')): BlenderActorRenderProxy
             }
-
-        print("...................")
-        print(LOD)
+            INVISIBLE = BlenderActorRenderProxy
 
         if maya:
             return
@@ -174,17 +171,16 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
 
             asset_size_in_image = asset_size * focal / asset_distance
 
-            print("...", namespace)
+            if asset_visible:
+                for lod_range in LOD.keys():
+                    if asset_size_in_image >= lod_range[0] and asset_size_in_image < lod_range[1]:
+                        actor_to_switch = LOD[lod_range].type_name()
+                        break
+            else:
+                actor_to_switch = INVISIBLE.type_name()
 
-            if not asset_visible:
-                asset_size_in_image = size * focal / max_dst
-
-            for lod_range in LOD.keys():
-
-                print("......", asset_size_in_image)
-
-                if asset_size_in_image >= lod_range[0] and asset_size_in_image < lod_range[1]:
-                    print("switch", namespace, "to", LOD[lod_range].type_name())
-                    input_actor.actor.set(LOD[lod_range].type_name())
-
-                    break
+            if actor_to_switch in input_actor.actor.choices():
+                worker.message("switch", namespace, "to", actor_to_switch)
+                input_actor.actor.set(actor_to_switch)
+            else:
+                worker.warning("%s : cannot switch to %s" % (namespace, actor_to_switch))
