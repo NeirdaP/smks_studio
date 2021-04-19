@@ -786,7 +786,7 @@ class ConvertVideo(object):
                 else:
                     offset = 0
 
-                filter += "[%d]adelay=%d|%d,channelsplit[a%d];" % \
+                filter += "[%d]adelay=%d|%d[a%d];" % \
                           (input_id, offset, offset, input_id)
                 input_id += 1
 

@@ -356,7 +356,7 @@ class BlenderLightingWork(BlenderWork):
                                  asset_visitor=None,
                                  id_matching=self._shot.sd_id_matching())
 
-        elif isinstance(product, CameraDistanceJsonProduct):
+        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
             actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
             camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                                and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
