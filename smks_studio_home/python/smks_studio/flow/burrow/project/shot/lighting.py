@@ -92,9 +92,22 @@ class ConfoAnimTask(BaseLightingTask):
                     work.initialize(force=True, do_publish=True, do_validate=False)
 
 
+class ReinitRenderProductsAction(SmksAction):
+
+    _task = flow.Parent()
+
+    def run(self, button):
+        for output in self._task.outputs.mapped_items():
+            if type(output) == RenderProduct:
+                self._task.outputs.change_type(output.name(), BlenderRenderProduct)
+        self._task.outputs.touch()
+
+
 class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
+
+    reinit_render_products = flow.Child(ReinitRenderProductsAction)
 
     with flow.group("Pipe Stuff"):
         get_keylight = flow.Child(GetKeyLights)

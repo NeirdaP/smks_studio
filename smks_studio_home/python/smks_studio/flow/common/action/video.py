@@ -343,6 +343,9 @@ class ConvertVideo(object):
         pattern = ''
         start = 0
         start_number, end_number = -1, -1
+        source_path = source_path.strip()
+        if not os.path.isdir(source_path):
+            return start, pattern
         for file in os.listdir(source_path):
             for img_ext in cls.IMG_EXT:
                 if file.lower().endswith(img_ext):
@@ -632,8 +635,8 @@ class ConvertVideo(object):
         if sounds:
             filter = ''
             nb_sounds = len(sounds)
-            mixout = ''.join('[l%d][r%d]' % (input_id+id, input_id+id) for id in range(nb_sounds)) + \
-                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds*2, nb_sounds*2+1)
+            mixout = ''.join('[a%d]' % (input_id+id) for id in range(nb_sounds)) + \
+                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds+1)
             for sound in sounds:
                 args += ['-i', sound["path"]]
 
@@ -650,13 +653,12 @@ class ConvertVideo(object):
                 else:
                     offset = 0
 
-                filter += "[%d]adelay=%d|%d,channelsplit[l%d][r%d];" % \
-                          (input_id, offset, offset, input_id, input_id)
+                filter += "[%d]adelay=%d|%d[a%d];" % \
+                          (input_id, offset, offset, input_id)
                 input_id += 1
 
             filter += mixout
             maps += ['-filter_complex', filter]
-            # maps += ['-map', '[mixout]']
             maps += ['-metadata:s:a', 'language=fra']
 
         args += maps
@@ -765,8 +767,8 @@ class ConvertVideo(object):
         if sounds:
             filter = ''
             nb_sounds = len(sounds)
-            mixout = ''.join('[l%d][r%d]' % (input_id + id, input_id + id) for id in range(nb_sounds)) + \
-                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds * 2, nb_sounds * 2 + 1)
+            mixout = ''.join('[a%d]' % (input_id + id) for id in range(nb_sounds)) + \
+                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds + 1)
             for sound in sounds:
                 args += ['-i', sound["path"]]
 
@@ -784,8 +786,8 @@ class ConvertVideo(object):
                 else:
                     offset = 0
 
-                filter += "[%d]adelay=%d|%d,channelsplit[l%d][r%d];" % \
-                          (input_id, offset, offset, input_id, input_id)
+                filter += "[%d]adelay=%d|%d,channelsplit[a%d];" % \
+                          (input_id, offset, offset, input_id)
                 input_id += 1
 
             filter += mixout
