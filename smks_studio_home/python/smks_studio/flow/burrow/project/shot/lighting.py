@@ -33,8 +33,8 @@ class BaseLightingTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [BlenderActorRenderHI, BlenderActorRenderUHI,
-                BlenderActorRenderLO, BlenderActorRenderMD,
+        return [BlenderActorRenderMD, BlenderActorRenderHI,
+                BlenderActorRenderLO, BlenderActorRenderUHI,
                 SceneDescriptionActor]
 
     def available_work_types(self):

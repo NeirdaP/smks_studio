@@ -674,7 +674,10 @@ class BlenderLightingWork(BlenderWork):
             elif view_layer.name == "Glass":
                 glass_col = new_col
                 glass_obj = [obj for obj in bpy.data.objects if obj.get("Glass")]
-                blender_utils.switch_collection(glass_obj, master_col, glass_col)
+                try:
+                    blender_utils.switch_collection(glass_obj, master_col, glass_col)
+                except:
+                    pass
 
             elif view_layer.name == "FX":
                 fx_col = new_col
