@@ -257,7 +257,7 @@ class BlenderLightingWork(BlenderWork):
         return "VIEW_LAYERS"
 
     def get_default_actor_resolution(self):
-        return "Actor Render HI"
+        return "Actor Render MD"
 
     def build(self, job, worker):
         import bpy
@@ -713,7 +713,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
     muster = flow.Child(ConfoAnimMusterGroup)
 
     def get_default_actor_resolution(self):
-        return "Actor Render HI"
+        return "Actor Render MD"
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
