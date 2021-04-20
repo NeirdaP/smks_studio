@@ -63,12 +63,16 @@ def get_visibility_animation(jsonPath, assets_list=None):
                 keys_data[asset] = {}
             visibility = asset in visible
 
-            if frame == start:
-                keys_data[asset][start] = visibility
-                n = 0
-                continue
+            try:
+                if frame == start:
+                    keys_data[asset][start] = visibility
+                    n = 0
+                    continue
 
-            elif keys_data[asset][frame-n] != visibility:
+                elif keys_data[asset][frame-n] != visibility:
+                    keys_data[asset][frame] = visibility
+                    n = 0
+            except:
                 keys_data[asset][frame] = visibility
                 n = 0
 

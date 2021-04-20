@@ -257,7 +257,7 @@ class BlenderLightingWork(BlenderWork):
         return "VIEW_LAYERS"
 
     def get_default_actor_resolution(self):
-        return "Actor Render HI"
+        return "Actor Render MD"
 
     def build(self, job, worker):
         import bpy
@@ -674,7 +674,10 @@ class BlenderLightingWork(BlenderWork):
             elif view_layer.name == "Glass":
                 glass_col = new_col
                 glass_obj = [obj for obj in bpy.data.objects if obj.get("Glass")]
-                blender_utils.switch_collection(glass_obj, master_col, glass_col)
+                try:
+                    blender_utils.switch_collection(glass_obj, master_col, glass_col)
+                except:
+                    pass
 
             elif view_layer.name == "FX":
                 fx_col = new_col
@@ -713,7 +716,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
     muster = flow.Child(ConfoAnimMusterGroup)
 
     def get_default_actor_resolution(self):
-        return "Actor Render HI"
+        return "Actor Render MD"
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
