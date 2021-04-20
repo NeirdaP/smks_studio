@@ -59,8 +59,9 @@ def repair_texture_path(path, low=False, environ=None):
         else:
             new_path = new_path.replace('.VALID/', '.VALID/hi/')
     else:
-        if low and '/lo/' not in new_path:
-            new_path = REPATH_REGEX.sub('.VALID/lo/', new_path)
+        if low:
+            if '/lo/' not in new_path:
+                new_path = REPATH_REGEX.sub('.VALID/lo/', new_path)
         elif '/hi/' not in new_path:
             new_path = REPATH_REGEX.sub('.VALID/hi/', new_path)
     return new_path
@@ -1191,6 +1192,7 @@ class ActorizationTask(AssetProductTask):
                             warnings.append("Cannot match Blender attribute %s (%s) in Maya !" % (attr, maya_attr))
 
     def check_actors(self):
+        from . import LibraryTask
         import os
         import time
         import json
@@ -1224,26 +1226,27 @@ class ActorizationTask(AssetProductTask):
             for mesh in setup_description.get("meshes", dict()).values() if 'shape' in mesh
         )
 
-        if not setup_description["meshes"]:
-            warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
-        else:
-            for mesh_name, data in lookdev_description.get("meshes", dict()).items():
-                if not data.get('parent'):
-                    warnings.append("Blender object %s has not parent !" % mesh_name)
-                user_attributes = data.get("user_attributes", dict())
-                try:
-                    maya_name = user_attributes["maya_name"]
-                except KeyError:
-                    warnings.append("Cannot find 'maya_name' in %s !" % mesh_name)
-                    continue
-                maya_name = maya_name.lower().replace('_', '').replace('-', '') + 'shape'
-                match = [mesh for mesh in setup_meshes if maya_name in mesh]
-                if not match:
-                    warnings.append("Cannot match Blender object %s (maya_name: %s, short_name: %s) in Maya !"
-                                    % (mesh_name, user_attributes["maya_name"], maya_name))
-                elif len(match) > 1:
-                    warnings.append("Too many match for Blender object %s (maya_name: %s, short_name: %s) in Maya !"
-                                    "\n\t%s" % (mesh_name, user_attributes["maya_name"], maya_name, ', '.join(match)))
+        if not isinstance(self._asset, LibraryTask):
+            if not setup_description["meshes"]:
+                warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
+            else:
+                for mesh_name, data in lookdev_description.get("meshes", dict()).items():
+                    if not data.get('parent'):
+                        warnings.append("Blender object %s has not parent !" % mesh_name)
+                    user_attributes = data.get("user_attributes", dict())
+                    try:
+                        maya_name = user_attributes["maya_name"]
+                    except KeyError:
+                        warnings.append("Cannot find 'maya_name' in %s !" % mesh_name)
+                        continue
+                    maya_name = maya_name.lower().replace('_', '').replace('-', '') + 'shape'
+                    match = [mesh for mesh in setup_meshes if maya_name in mesh]
+                    if not match:
+                        warnings.append("Cannot match Blender object %s (maya_name: %s, short_name: %s) in Maya !"
+                                        % (mesh_name, user_attributes["maya_name"], maya_name))
+                    elif len(match) > 1:
+                        warnings.append("Too many match for Blender object %s (maya_name: %s, short_name: %s) in Maya !"
+                                        "\n\t%s" % (mesh_name, user_attributes["maya_name"], maya_name, ', '.join(match)))
 
         self.check_c_rig_add(setup_description, warnings)
         self.check_blender_root_and_ids(lookdev_description, warnings)
