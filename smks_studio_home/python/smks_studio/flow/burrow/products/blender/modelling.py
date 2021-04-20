@@ -33,6 +33,9 @@ class BlenderModellingFBX(BlenderProduct):
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
         job.set_progress(25, 100, "Export")
+
+        utils.kill_instances()
+
         meshes = utils.list_meshes("*%s*:MODEL*" % self._asset.name(), get_hierarchy=True)
         if not meshes:
             raise RuntimeError("Cannot find meshes from *%s*:MODEL*" % self._asset.name())
