@@ -375,6 +375,20 @@ class NukeWork(Work):
         self.default_width = 80  # cannot get real width due to batch mode
         self.default_height = 80  # cannot get real height due to batch mode
 
+    def pre_build_work(self):
+        from smks_studio.flow.burrow.project.shot.comp import CompTask
+
+        super(NukeWork, self).pre_build_work()
+        # TODO: should be in a subclass of NukeWork (ShotNukeWork)
+        try:
+            keyshot = self._asset.get_key_shot()
+        except RuntimeError as e:
+            pass
+        else:
+            if keyshot:
+                keyshot_comp = keyshot.get_task_of_type(CompTask)
+                keyshot_comp = keyshot_comp.default_work()
+
     def _injection_provider(self, slot_name, default_type):
         return NukeScript
 
@@ -453,15 +467,6 @@ class NukeWork(Work):
             except OSError:
                 pass
             nuke.scriptSave(comp_script)
-            # TODO: should be in a subclass of NukeWork (ShotNukeWork)
-            # try:
-            #     keyshot = self._asset.get_key_shot()
-            # except RuntimeError as e:
-            #     worker.warning(str(e))
-            # else:
-            #     if keyshot:
-            #         keyshot_comp = keyshot.get_task_of_type(CompTask)
-            #         keyshot_comp = keyshot_comp.default_work()
 
         first, last = self.configure_nuke_script(worker)
         nodes = dict()
@@ -520,7 +525,8 @@ class NukeWork(Work):
             write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 4)
             write_node['xpos'].setValue(origin_pos[0] + 50)
 
-        if not nuke.toNode("OutputEXR"):
+        write_node = nuke.toNode("OutputEXR")
+        if not write_node:
             colorspace = nuke.nodes.Colorspace(name="ColorspaceREC709")
             colorspace["channels"].setValue("rgb")
             colorspace["colorspace_in"].setValue("linear")
@@ -528,15 +534,16 @@ class NukeWork(Work):
             colorspace.setInput(0, out_dot)
 
             write_node = nuke.nodes.Write(name="OutputEXR")
-            configure_write_node(write_node)
-            write_node["file_type"].setValue("exr")
-            write_node["channels"].setValue("all")
-            write_node["colorspace"].setValue("linear")
-            write_node["compression"].setValue("Zip")
             write_node.setInput(0, colorspace)
 
             write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 4)
             write_node['xpos'].setValue(origin_pos[0] + 150)
+
+        configure_write_node(write_node)
+        write_node["file_type"].setValue("exr")
+        write_node["channels"].setValue("all")
+        write_node["colorspace"].setValue("linear")
+        write_node["compression"].setValue("none")
 
         if write_node:
             v = nuke.nodes.Viewer(name="Viewer")

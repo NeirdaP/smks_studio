@@ -27,6 +27,8 @@ def repath_broken_textures(job, messager=None):
     processed = []
     file_nodes = cmds.ls(type='file')
 
+    asset_textures = dict()
+
     for node in file_nodes:
         image_path = cmds.getAttr(node + '.fileTextureName')
         asset = image_path.replace('\\', '/').split('/Surfacing/')[0].split('/')[-1]
@@ -55,6 +57,7 @@ def repath_broken_textures(job, messager=None):
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
                             print("COPY !", path, copy_dir)
                             output.file.do_publish("Auto Publish", True)
+                            shutil.rmtree(path)
                             shutil.copytree(copy_dir, path,
                                             ignore=lambda dir, files:
                                             [f for f in files if
@@ -63,8 +66,17 @@ def repath_broken_textures(job, messager=None):
                             textures_path = output.get_direct_read_path("lo")
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
                                 output.generate_multi_resolutions(asynchrone=False)
-                            if basename in os.listdir(textures_path):
-                                new_path = os.path.join(textures_path, basename)
+
+                            if asset.name() not in asset_textures:
+                                asset_textures[asset.name()] = dict()
+
+                                for texture in os.listdir(textures_path):
+                                    base = texture.rsplit('.', 1)[0]
+                                    asset_textures[asset.name()][base] = os.path.join(textures_path, texture)
+
+                            base = basename.rsplit('.', 1)[0]
+                            if base in asset_textures[asset.name()]:
+                                new_path = asset_textures[asset.name()][base]
 
         if not new_path:
             new_path = repair_texture_path(image_path, low=True)

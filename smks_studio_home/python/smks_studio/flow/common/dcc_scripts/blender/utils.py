@@ -263,6 +263,20 @@ def get_id(id):
     return int_id
 
 
+def kill_instances():
+    for col in bpy.data.collections:
+        col.make_local()
+        select(col.objects)
+        bpy.ops.object.make_local(type='SELECT_OBDATA')
+
+    select(bpy.data.objects)
+    bpy.ops.object.make_local(type='SELECT_OBDATA')
+    select(bpy.data.objects)
+    bpy.ops.object.duplicates_make_real(use_base_parent=True, use_hierarchy=True)
+    select(bpy.data.objects)
+    bpy.ops.object.make_single_user(type='SELECTED_OBJECTS', object=True, obdata=True)
+
+
 def reference_external_scene(blender_path, library_override=False, collection_pattern='*',
                              instanciate=True, id=None, destination=None, messager=None):
     """
@@ -719,7 +733,10 @@ def select(objects, replace=True):
         except Exception as e:
             print(e)
     if object:
-        set_object_as_current(object)
+        try:
+            set_object_as_current(object)
+        except RuntimeError as e:
+            print(e)
 
 
 def unselect_all():
