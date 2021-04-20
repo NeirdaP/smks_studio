@@ -949,6 +949,153 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
             self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
 
 
+class MakeUbiDelivery(CopyAssetsAction):
+    _shots = flow.Parent()
+
+    REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
+
+    def __init__(self, parent, name):
+        super(MakeUbiDelivery, self).__init__(parent, name)
+
+    def update_file(self, src, dst):
+        import shutil
+        from smks_studio.utils.file import file_modification_date
+
+        if file_modification_date(dst) + 50 < file_modification_date(src):
+            shutil.copyfile(src, dst)
+
+    def _init_files_to_copy(self, task, to_copy):
+        import logging
+        from smks_studio.flow.burrow.project.shot.comp import CompRenderProduct
+
+        # get all pertinent files from task
+        out = task.outputs.mapped_items()
+        for output in out:
+            if isinstance(output, CompRenderProduct):
+                # path = output.get_direct_read_path()
+                # path = path.replace(".VALID", "")
+                name = output.file_path()
+                if name.endswith("_Output"):
+                    # Add video path to to_copy
+                    to_copy.add(output.movie.get_direct_read_path())
+                elif name.endswith("_OutputEXR"):
+                    # Add folder with exr files path to to_copy
+                    to_copy.add(output.get_direct_read_path())
+
+
+    def process(self, process_assets=True):
+        import shutil
+        import logging
+        import os
+        import json
+
+        max = len(self.to_package.get()) * 10
+        logger = logging.getLogger("kabaret.smks_studio")
+        dst_folder = self.destination_folder.get()
+        package_name = self.package_name.get()
+        src_path = self.root().project().path()
+        to_copy = set()
+
+        if not os.path.isdir(dst_folder):
+            os.makedirs(dst_folder)
+
+        # Init CSV and HTML
+        self.init_report(dst_folder, package_name)
+        json_data = {}
+
+        try:
+            json_file = open(os.path.join(dst_folder, package_name) + '.json', 'r')
+        except:
+            pass
+        else:
+            json_data = json.load(json_file)
+            json_file.close()
+
+        with self.open_report_table(self.REPORT_HEADER):
+            # travel all assets/shots selected by the user
+            copy_progress_coef = 25.0 / max
+            for i, shot_name in enumerate(self.to_package.get()):
+                # process the corresponding shot
+                logger.info("shot copy %s %d/%d \nprogress:%s"
+                            % (shot_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
+                shot = self._shots.get_mapped(shot_name)
+
+                try:
+                    compo = shot.get_task("Compositing")
+                except flow.MappedNameError:
+                    pass
+                else:
+                    self._init_files_to_copy(compo, to_copy)
+
+                    # Add shot datas to json datas
+                    json_data[shot_name] = []
+                    json_data[shot_name].append({
+                        'scene range': shot.montage.get_scene_range()
+                    })
+
+        # Add datas in json file
+        with open(os.path.join(dst_folder, package_name) + '.json', 'w') as json_file:
+            json.dump(json_data, json_file, sort_keys=True, indent=2)
+
+        self.csv_writer.writerow([])
+        result = {}
+        if to_copy:
+            with self.open_report_table(["Delivered Files"]):
+                copy_progress_coef = 75.0 / len(to_copy)
+                # copy all files
+                for j, src in enumerate(sorted(to_copy)):
+                    if not src:
+                        continue
+
+                    # Find the good destination path
+                    if '|' in src:
+                        src, dst_basename = src.split('|')
+                        if not os.path.exists(src):
+                            continue
+                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
+                        dst = os.path.join(os.path.dirname(dst), dst_basename)
+
+                    else:
+                        if not os.path.exists(src):
+                            continue
+                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
+
+                    # Log progress
+                    result[src] = dst
+                    # Ubisoft's nomenclature
+                    dst = dst.replace('/', '\\').replace("SHOTS\\", "").replace("\s", "\S").replace("OUTPUTS\VERSIONS\\", "").replace("Render_Output", "").replace(".VALID", "")
+                    # Remove '_' from movie
+                    dst = dst.replace("Compositing_.", "Compositing.")
+
+                    logger.info("File Copy %s -> %s \nprogress:%s"
+                                % (src, dst, 25 + j * copy_progress_coef))
+
+                    # create or update direction folder and copy files inside
+                    try:
+                        os.makedirs(os.path.dirname(dst))
+                    except OSError:
+                        pass
+
+                    try:
+                        if os.path.isfile(src):
+                            self.update_file(src, dst)
+                        else:
+                            shutil.copytree(src, dst, copy_function=self.update_file)
+                    except Exception as e:
+                        print(e)
+                    else:
+                        self.add_report_row([dst])
+        else:
+            logger.warning("Nothing to copy !")
+
+        logger.info("Shots Packaging\nPost Process")
+
+        logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
+
+        self.close_report()
+        self.json_file
+
+
 class MakeAnimaDelivery(CopyAssetsAction):
     _shots = flow.Parent()
 
@@ -1256,7 +1403,8 @@ class Shots(Tasks):
     ingest_anima = flow.Child(IngestAnimaAction)
 
     with flow.group("Delivery"):
-        make_delivery = flow.Child(MakeAnimaDelivery)
+        make_anima_delivery = flow.Child(MakeAnimaDelivery)
+        make_ubi_delivery = flow.Child(MakeUbiDelivery)
 
     copy_files_to = flow.Child(SmksAction).ui(hidden=True)
 
