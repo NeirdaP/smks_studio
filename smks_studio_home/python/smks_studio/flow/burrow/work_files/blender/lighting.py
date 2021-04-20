@@ -257,7 +257,7 @@ class BlenderLightingWork(BlenderWork):
         return "VIEW_LAYERS"
 
     def get_default_actor_resolution(self):
-        return "Actor Render HI"
+        return "Actor Render MD"
 
     def build(self, job, worker):
         import bpy
@@ -356,7 +356,7 @@ class BlenderLightingWork(BlenderWork):
                                  asset_visitor=None,
                                  id_matching=self._shot.sd_id_matching())
 
-        elif isinstance(product, CameraDistanceJsonProduct):
+        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
             actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
             camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                                and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
@@ -532,8 +532,8 @@ class BlenderLightingWork(BlenderWork):
 
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
-            path = abc_obj_path.path.lower().replace("_", "").replace("-", "")
-            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            path = abc_obj_path.path.lower().replace("_", "").replace("-", "").replace("0", "")
+            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "").replace("0", "")
             return fnmatch(path, maya_name)
 
         obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
@@ -676,6 +676,15 @@ class BlenderLightingWork(BlenderWork):
                 glass_obj = [obj for obj in bpy.data.objects if obj.get("Glass")]
                 blender_utils.switch_collection(glass_obj, master_col, glass_col)
 
+            elif view_layer.name == "FX":
+                fx_col = new_col
+                fx_obj = [obj for obj in fx_col.all_objects if obj.type == "MESH"]
+                try:
+                    root_col.children.link(fx_col)
+                    blender_utils.switch_collection(fx_obj, master_col, fx_col)
+                except:
+                    pass
+
         for view_layer in view_layers:
             if view_layer == main_view_layer:
                 continue
@@ -693,19 +702,18 @@ class BlenderLightingWork(BlenderWork):
                 if view_layer.name == "Master" and layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
 
-                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
-                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+                elif layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
 
-                if view_layer.name == "Holo" and layer_col.name in to_affect_col:
-                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
+                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
     muster = flow.Child(ConfoAnimMusterGroup)
 
     def get_default_actor_resolution(self):
-        return "Actor Render HI"
+        return "Actor Render MD"
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils

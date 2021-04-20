@@ -239,11 +239,14 @@ class SendToProdTracker(SmksAction):
             except ValueError:
                 pass
             else:
-                while frame > current_frame + 1:
-                    basename = file.split('.')[0]
-                    shutil.copyfile(SUPA_LOGO,
-                                    os.path.join(directory, "%s.%s.png" % (basename, current_frame+1)))
-                    current_frame += 1
+                ext = os.path.splitext(file)[-1]
+                supa_logo = os.path.splitext(SUPA_LOGO)[0]+ext
+                if supa_logo:
+                    while frame > current_frame + 1:
+                        basename = file.split('.')[0]
+                        shutil.copyfile(supa_logo,
+                                        os.path.join(directory, "%s.%s%s" % (basename, current_frame+1, ext)))
+                        current_frame += 1
                 current_frame = frame
         return source_path, start, duration
 

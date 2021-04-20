@@ -33,8 +33,8 @@ class BaseLightingTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [BlenderActorRenderHI, BlenderActorRenderUHI,
-                BlenderActorRenderLO, BlenderActorRenderMD,
+        return [BlenderActorRenderMD, BlenderActorRenderHI,
+                BlenderActorRenderLO, BlenderActorRenderUHI,
                 SceneDescriptionActor]
 
     def available_work_types(self):
@@ -92,9 +92,22 @@ class ConfoAnimTask(BaseLightingTask):
                     work.initialize(force=True, do_publish=True, do_validate=False)
 
 
+class ReinitRenderProductsAction(SmksAction):
+
+    _task = flow.Parent()
+
+    def run(self, button):
+        for output in self._task.outputs.mapped_items():
+            if type(output) == RenderProduct:
+                self._task.outputs.change_type(output.name(), BlenderRenderProduct)
+        self._task.outputs.touch()
+
+
 class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
+
+    reinit_render_products = flow.Child(ReinitRenderProductsAction)
 
     with flow.group("Pipe Stuff"):
         get_keylight = flow.Child(GetKeyLights)

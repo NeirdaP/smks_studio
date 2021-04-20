@@ -1962,7 +1962,7 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
             data[namespace] = {}
             data[namespace]["distance"] = []
             data[namespace]["size"] = []
-            data[namespace]["visible"] = False
+            data[namespace]["visible"] = True
 
             max_bb = [0, 0, 0, 0, 0, 0]
 
@@ -2015,9 +2015,12 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
 
             # Create frustum object with camera.
             draw_traversal = omu.MDrawTraversal()
-            draw_traversal.setFrustum(mdag_path, cmds.getAttr("defaultResolution.width"),
-                                      cmds.getAttr("defaultResolution.height"))  # Use render's resolution.
-            draw_traversal.traverse()  # Traverse scene to get all objects in the camera's view.
+            try:
+                draw_traversal.setFrustum(mdag_path, cmds.getAttr("defaultResolution.width"),
+                                          cmds.getAttr("defaultResolution.height"))  # Use render's resolution.
+                draw_traversal.traverse()  # Traverse scene to get all objects in the camera's view.
+            except:
+                pass
 
             visible_objs = []
 
@@ -2033,11 +2036,11 @@ def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=No
                 obj = transform_dag_path.fullPathName()
                 if cmds.objExists(obj):
                     visible_objs.append(obj)
-            
+
             for shape in cmds.ls(cmds.referenceQuery("%sRN" % namespace, nodes=True), l=True, et=("mesh", "gpuCache")):
                 for transform in cmds.listRelatives(shape, parent=True, type="transform", f=True):
-                    if transform in visible_objs:
-                        data[namespace]["visible"] = True
+                    if visible_objs and transform not in visible_objs:
+                        data[namespace]["visible"] = False
 
 
     for namespace in namespaces_list:
