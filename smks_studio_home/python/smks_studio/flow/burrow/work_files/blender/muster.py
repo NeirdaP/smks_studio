@@ -99,6 +99,12 @@ class SequenceSettingsGroup(muster_submit.SettingsGroup):
         return int(self.last.resolved()) - int(self.first.resolved())
 
 
+class CheckFramesJobValue(muster_submit.SettingValue):
+
+    def get_unset_value(self):
+        return False
+
+
 class PausedValue(muster_submit.SettingValue):
 
     def get_unset_value(self):
@@ -117,6 +123,7 @@ class JobSettingsGroup(muster_submit.JobSettingsGroup):
     pool = flow.Param("RR", muster_submit.PoolValue)
     packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
+    check_frames_job = flow.Param(True, CheckFramesJobValue).ui(editor='bool', tooltip='Create an additionnal Muster job with only the first, middle and last frame with a high priority.')
 
     def parameters(self):
         return dict([
@@ -124,7 +131,8 @@ class JobSettingsGroup(muster_submit.JobSettingsGroup):
             (self.priority.name(), self.priority),
             (self.packet_size.name(), self.packet_size),
             (self.paused.name(), self.paused),
-            (self.template.name(), self.template)
+            (self.template.name(), self.template),
+            (self.check_frames_job.name(), self.check_frames_job)
         ])
 
 
@@ -252,14 +260,15 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
         template_id = settings_dict['job.template'] or int(environment.muster_template.get_template_id())
 
-        check_step = int((last - first) / 2)  # Render only first and last frame
-        muster.submit_blender_render_job(
-            template_id, dept, self._asset.name(),
-            scene_object, render_folders, render_basename, version, engine, cam_name,
-            first, last, check_step, frame_rate, image_width, image_height, format, use_scene_settings,
-            environment, muster_template_params, pools=pools, priority=10,
-            packet_size=1, paused=paused
-        )
+        if self.job_settings.check_frames_job.get():
+            check_step = int((last - first) / 2)  # Render only first and last frame
+            muster.submit_blender_render_job(
+                template_id, dept, self._asset.name(),
+                scene_object, render_folders, render_basename, version, engine, cam_name,
+                first, last, check_step, frame_rate, image_width, image_height, format, use_scene_settings,
+                environment, muster_template_params, pools=pools, priority=10,
+                packet_size=1, paused=paused
+            )
 
         job_ids = muster.submit_blender_render_job(
             template_id, dept, self._asset.name(),
