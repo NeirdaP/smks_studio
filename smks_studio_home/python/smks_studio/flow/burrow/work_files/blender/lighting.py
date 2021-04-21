@@ -27,8 +27,10 @@ from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttribut
 class UpdateInputsAction(flow.Action):
     _task = flow.Parent(4)
     _work = flow.Parent(2)
-    extra_rig = flow.BoolParam(False)
     only_missing = flow.BoolParam(True)
+    extra_rig = flow.BoolParam(False)
+    camera_only = flow.BoolParam(False)
+    apply_set_dress = flow.BoolParam(False)
     #selected_assets = flow.BoolParam(False)
 
     def needs_dialog(self):
@@ -37,8 +39,10 @@ class UpdateInputsAction(flow.Action):
     def run(self, button):
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
-        self._work.update(extra_attributes=self.extra_rig.get(),
-                          only_missing=self.only_missing.get())
+        self._work.update(only_missing=self.only_missing.get(),
+                          extra_attributes=self.extra_rig.get(),
+                          camera=self.camera_only.get(),
+                          scene_description = self.apply_set_dress.get())
 
         logger.info("Update Ended")
 
@@ -414,6 +418,16 @@ class BlenderLightingWork(BlenderWork):
 
                 if kwargs.get("extra_attributes") and not isinstance(product, ActorsAttributesJsonProduct):
                     continue
+
+                if kwargs.get("scene_description") and not isinstance(product, SceneDescriptionJson):
+                    continue
+
+                if kwargs.get("camera"):
+                    if not isinstance(product, CameraBaked):
+                        continue
+                    cam = utils.get_camera(self._shot.get_cameras())
+                    if cam:
+                        bpy.data.objects.remove(cam)
 
                 self._ingest_input(FakeBlenderWorker(), source_path, input, True)
             if errors:

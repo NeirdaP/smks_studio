@@ -725,6 +725,14 @@ class Assets(Tasks):
                         return item
                     else:
                         return None
+            if 'type:' in filter:
+                requested_type = filter.split('type:')[-1].lower()
+                item = self.get_mapped(item_name)
+                type = item.TYPENAME.lower()
+                if requested_type in type:
+                    return item
+                else:
+                    return None
         return super(Assets, self)._filter_item(item_name, filters, extra_filters)
 
     def available_task_types(self):
