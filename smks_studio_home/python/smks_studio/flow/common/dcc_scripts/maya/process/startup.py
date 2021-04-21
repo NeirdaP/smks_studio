@@ -250,7 +250,6 @@ def install_kabaret_ui_client():
                               label="Show Kabaret Context", command=restart_and_show_kabaret)
             except RuntimeError:
                 logging.getLogger('kabaret.organ.maya').error("Error occured when installing Kabaret Menu")
-                raise
 
         def register_view_types(self):
             self.register_view_type(MayaFlowContextView)

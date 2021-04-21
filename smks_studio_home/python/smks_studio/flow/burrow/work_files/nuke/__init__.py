@@ -388,6 +388,8 @@ class NukeWork(Work):
             if keyshot:
                 keyshot_comp = keyshot.get_task_of_type(CompTask)
                 keyshot_comp = keyshot_comp.default_work()
+                if keyshot_comp:
+                    self.main_source.set(keyshot_comp)
 
     def _injection_provider(self, slot_name, default_type):
         return NukeScript
@@ -456,17 +458,28 @@ class NukeWork(Work):
         comp = self.file
         comp_script = comp.path().replace('\\', '/')
         is_update = job.update.get()
+        main_source = self.main_source.get()
+        main_read = None
 
         worker.set_progress(0, 100, 'Initializing Compo.')
 
         if os.path.exists(comp_script) and is_update:
             nuke.scriptOpen(comp_script)
         else:
+            if main_source:
+                main_source_path = main_source.get_direct_read_path()
+                if main_source_path.endswith('nk') and os.path.isfile(main_source_path):
+                    nuke.scriptOpen(main_source_path)
+                    main_name = os.path.basename(main_source.file_path()).split("-Compo")[0]
+                    main_read = [node for node in nuke.allNodes("Read") if main_name in node["file"].getValue()]
+                    main_read = main_read[-1] if main_read else None
             try:
                 os.makedirs(os.path.dirname(comp_script))
             except OSError:
                 pass
             nuke.scriptSave(comp_script)
+
+        print("MAIN READ", main_read)
 
         first, last = self.configure_nuke_script(worker)
         nodes = dict()
@@ -489,10 +502,17 @@ class NukeWork(Work):
                 basename = os.path.splitext(os.path.basename(read_node['file'].getValue()))[0]
                 existing_nodes[basename] = read_node
 
+        if main_read:
+            main_read['first'].setValue(first)
+            main_read['last'].setValue(last)
+
         for i, input in enumerate(self._task.inputs.mapped_items()):
             job.set_progress(10 + (i/max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             pos = list(origin_pos)
-            all_nodes += self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
+            if main_read and self._asset.name() in input.name():
+                self._update_main_read(worker, main_read, input, is_update)
+            else:
+                all_nodes += self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
             origin_pos[0] = max(origin_pos[0], pos[0]) + self.NODE_MARGINS[0]
             max_y = max(max_y, pos[1])
 
@@ -546,7 +566,8 @@ class NukeWork(Work):
         write_node["compression"].setValue("none")
 
         if write_node:
-            v = nuke.nodes.Viewer(name="Viewer")
+            v = nuke.allNodes("Viewer")
+            v = v[0] if v else nuke.nodes.Viewer(name="Viewer")
             v.setInput(0, write_node)
             v['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 8)
 
@@ -568,6 +589,31 @@ class NukeWork(Work):
             name = product[0].split('.', 1)[0]
             result[name] = result.get(name, []) + [pattern]
         return result
+
+    def _update_main_read(self, worker, main_read, input, is_update):
+        import nuke
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
+        from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+
+        enabled = input.enabled.get()
+        if isinstance(input, ProductRefInput):
+            input = input.product.get()
+
+        if isinstance(input, BaseProduct) or isinstance(input, VersionableInput):
+            if enabled and isinstance(input, RenderProduct):
+                worker.message("Computing %r" % input)
+                read_file_patterns = self.get_read_file_patterns(input, worker.message)
+                for key, patterns in read_file_patterns.items():
+                    for pattern in patterns:
+                        pattern = pattern.replace('\\', '/')
+                        worker.message("Add Read Node %r" % pattern)
+                        main_name = os.path.basename(main_read["file"].getValue()).split('.', 1)[0].replace('_', ' ')
+                        main_read['file'].setValue(pattern)
+                        for backdrop in nuke.allNodes("BackdropNode"):
+                            if main_name in backdrop["label"].getValue():
+                                backdrop["label"].setValue(os.path.basename(pattern).split('.', 1)[0].replace('_', ' '))
+                        break
 
     def _ingest_input(self, worker, input, is_update, first_frame, last_frame, nodes, origin_pos, existing_nodes):
         import nuke
