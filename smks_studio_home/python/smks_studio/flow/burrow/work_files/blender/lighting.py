@@ -441,8 +441,6 @@ class BlenderLightingWork(BlenderWork):
             self._task.inputs.remove(input.name())
 
         elif isinstance(product, BlenderActor):
-            if blender_utils.get_root_from_reference(namespace, get_type="collection"):
-                return
             self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
