@@ -950,12 +950,38 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 
 
 class MakeUbiDelivery(CopyAssetsAction):
+
+    # from smks_studio.flow.common.task.tasks import AssetsChoices
+
     _shots = flow.Parent()
+
+   # to_package = flow.Param([], AssetsChoices).watched()
 
     REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
 
     def __init__(self, parent, name):
         super(MakeUbiDelivery, self).__init__(parent, name)
+
+    # def child_value_changed(self, child_value):
+    #     if child_value is self.to_package:
+    #         selected_shots = self.to_package.get()
+    #         self.to_package.set_watched(False)
+    #         all_shots = self.to_package.unfiltered_choices()
+    #
+    #         for shot in self.to_package.get():
+    #                 if not '_Sh' in shot:
+    #                     # Filtrer tous les shots avec shot dans _shots
+    #                     filter = str(shot).lower()
+    #                     link_shots = [name for name in all_shots if filter in name.lower()]
+    #                     selected_shots += link_shots
+
+
+            # self.to_package.set(list(set(selected_shots)))
+            # self.to_package.set_watched(True)
+                #ACT01_SEQ0010
+                #Act01_Seq0010_Sh0010
+
+
 
     def update_file(self, src, dst):
         import shutil
@@ -989,7 +1015,6 @@ class MakeUbiDelivery(CopyAssetsAction):
         import os
         import json
 
-        max = len(self.to_package.get()) * 10
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
         package_name = self.package_name.get()
@@ -1013,11 +1038,25 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         with self.open_report_table(self.REPORT_HEADER):
             # travel all assets/shots selected by the user
-            copy_progress_coef = 25.0 / max
+            selected_shots = self.to_package.get()
+            all_shots = self.to_package.unfiltered_choices()
+
+            # check if sequence are selected and add the shot that are afiliate
             for i, shot_name in enumerate(self.to_package.get()):
+                if not '_Sh' in shot_name:
+                    # filter all shots from sequence "shot_name"
+                    filter = str(shot_name).lower()
+                    link_shots = [name for name in all_shots if filter in name.lower()]
+                    selected_shots += link_shots
+            selected_shots = list(set(selected_shots))
+            max = len(selected_shots) * 10
+            copy_progress_coef = 25.0 / max
+
+            for i, shot_name in enumerate(selected_shots):
                 # process the corresponding shot
                 logger.info("shot copy %s %d/%d \nprogress:%s"
                             % (shot_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
+
                 shot = self._shots.get_mapped(shot_name)
 
                 try:
@@ -1093,7 +1132,6 @@ class MakeUbiDelivery(CopyAssetsAction):
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nprogress:100")
 
         self.close_report()
-        self.json_file
 
 
 class MakeAnimaDelivery(CopyAssetsAction):
