@@ -118,7 +118,7 @@ class PasswordInfoValue(flow.values.Value):
 
 class MusterConfig(flow.Object):
     password_mode = flow.Param('Using Default', PasswordInfoValue).ui(editable=False)
-    server_address = flow.Param('supafarm01').ui(hidden=True)
+    server_address = flow.Param('supa-muster').ui(hidden=True)
     server_port = flow.Param(9881).ui(editable=False)
     install_path = flow.Computed()
     sdk_path = flow.Computed()
