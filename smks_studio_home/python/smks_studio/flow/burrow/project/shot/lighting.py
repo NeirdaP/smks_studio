@@ -26,7 +26,8 @@ class GetKeyLights(SmksAction):
     def run(self, button):
         key_shot_product = self._shot.get_key_shot_task_product(self._task)
         if key_shot_product:
-            self._task.inputs.add_input_from_product(key_shot_product)
+            input = self._task.inputs.add_input_from_product(key_shot_product)
+            input.namespace.set("keyshot")
 
 
 class BaseLightingTask(ShotProductTask):

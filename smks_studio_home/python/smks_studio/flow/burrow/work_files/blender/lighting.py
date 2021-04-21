@@ -406,7 +406,7 @@ class BlenderLightingWork(BlenderWork):
                     continue
 
                 if kwargs.get("only_missing"):
-                    if not utils.get_root_from_reference(namespace, get_type="collection"):
+                    if not utils.get_root_from_reference(namespace, get_type="collection") or namespace == "keyshot":
                         missing_assets_namespaces.append(namespace)
 
                     if namespace not in missing_assets_namespaces:
@@ -490,7 +490,6 @@ class BlenderLightingWork(BlenderWork):
                     else:
                         blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
                         blender_fx.bake_particles(emitters)
-
 
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
                 and not self._shot.name() in product.get_direct_read_path():
