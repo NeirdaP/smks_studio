@@ -35,9 +35,12 @@ class UpdateInputsAction(flow.Action):
         return True
 
     def run(self, button):
+        logger = logging.getLogger("kabaret.smks_studio.blender")
 
         self._work.update(extra_attributes=self.update_cRigAdd.get(),
                           only_missing=self.only_missing.get())
+
+        logger.info("Update Ended")
 
 
 class SynchronizeCasting(flow.Action):
@@ -108,7 +111,9 @@ class UpdateViewLayersAction(flow.Action):
         return False
 
     def run(self, button):
+        logger = logging.getLogger("kabaret.smks_studio.blender")
         self._work.create_view_layers()
+        logger.info("Update Ended")
 
 
 class RemoveEmptyViewLayersAction(flow.Action):
