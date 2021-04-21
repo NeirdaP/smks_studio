@@ -42,7 +42,7 @@ def resize_images_from_folder(source_path, destination_path, new_resolution, pro
 
 
 def reduce_images_from_folder(source_path, destination_path, new_resolution, progress_vistor=None):
-    """
+    """get_product_images_info
     :param source_path: folder which contains images to resize
     :param destination_path: destination folder
     :param new_resolution: destination resolution
@@ -188,12 +188,15 @@ def burn_text(src_path, text, dst_path, bottom_text='' ,font="verdana", size_fon
     p.begin(image)
     p.setRenderHint(QtGui.QPainter.Antialiasing)
     p.setPen(QtGui.QPen(QtCore.Qt.white))
+
+
     p.setFont(font)
 
     '''Create Rectangle'''
     size = image.size()
     width = size.width()
     height = size.height()
+
     metrics = QtGui.QFontMetrics(font)
     text_w = metrics.size(QtCore.Qt.TextWordWrap, text).width()
     text_h = QtGui.QFontMetrics(font).height() * len(text.split('\n'))
@@ -334,7 +337,6 @@ def burn_text_maya_playblast(path, dest, host_name=True, file_path=True, date=Tr
     p.drawText(image.rect(), Qt.AlignRight, p.text)
 
     '''Exit Painter'''
-
     p.end()
     #pixmap = QPixmap.fromImage(image)
 
