@@ -4,15 +4,27 @@
 from kabaret import flow
 
 from smks_studio.flow.burrow.work_files.nuke import NukeWork
-
+from smks_studio.flow.burrow.products.images.render import SendRenderToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 
 
+class SendCompToProdTracker(SendRenderToProdTracker):
+    _task = flow.Parent(3)
+    _shot = flow.Parent(5)
+
+    burn_in = flow.Param(False).ui(hidden=True)
+
+    def get_sounds(self):
+        return [dict(path=sound) for sound in self._shot.get_sounds()]
+
+
 class CompRenderProduct(RenderProduct):
+    send_to_prod_tracker = flow.Child(SendCompToProdTracker)
 
     def on_validate(self, file):
-        super(RenderProduct, self).on_validate(file)
+        if not file.path().endswith('EXR'):
+            super(CompRenderProduct, self).on_validate(file)
 
 
 class CompTask(ShotProductTask):
@@ -53,3 +65,6 @@ class CompTask(ShotProductTask):
             else:
                 raise KeyError("There is no folder with name %r" % basename)
         return render.folder
+
+    def allow_bab(self):
+        return True

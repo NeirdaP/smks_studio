@@ -4,6 +4,10 @@ import fnmatch
 
 
 def get_cache_file(name):
+
+    if len(name)>63:
+        name = name[:63]
+
     for cache_file in bpy.data.cache_files:
         if fnmatch.fnmatch(cache_file.name, name):
             return cache_file
@@ -84,8 +88,14 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifi
 
         # move modifier to top
         if type == "modifier":
-            for i in range(len(obj.modifiers)-1):
+            modifiers = obj.modifiers.values()
+            modifiers.reverse()
+            modifiers.remove(modifier)
+            for i, mod in enumerate(modifiers):
+                if mod.name.startswith("KEEP"):
+                    break
                 bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
+
 
         clean_transforms(obj)
 
@@ -128,9 +138,28 @@ def import_alembic(alembic_filepath, **kwargs):
 
 
 def have_alembic(objects):
+    try:
+        iter(objects)
+    except TypeError:
+        objects = [objects]
+
     for obj in objects:
         for stack in obj.modifiers.values() + obj.constraints.values():
             if stack.type == 'MESH_SEQUENCE_CACHE' or stack.type == 'TRANSFORM_CACHE':
                 return True
 
     return False
+
+def remove_abc(objects):
+
+    if not isinstance(objects, list):
+        objects = [objects]
+
+    for obj in objects:
+        for stack in obj.modifiers.values():
+            if stack.type == 'MESH_SEQUENCE_CACHE':
+                obj.modifiers.remove(stack)
+
+        for stack in obj.constraints.values():
+            if stack.type == 'TRANSFORM_CACHE':
+                obj.constraints.remove(stack)

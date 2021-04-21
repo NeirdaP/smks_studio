@@ -594,13 +594,6 @@ class Bank(SmksObject, FolderMixin):
         for_anim_script = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
         for_anim_script_override = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
 
-    def __init__(self, parent, name):
-        super(Bank, self).__init__(parent, name)
-        if not self.for_anim_script.get():
-            self.for_anim_script.set_default_value(
-                r'P:\DEV\dev\maya_tools\supa\projects\{}\hook.py'.format(self.root().project().name()))
-            self.for_anim_script.revert_to_default()
-
     def get_anim_bank_folder_path(self, create=False):
         import os
         path = self.anim_bank.path()

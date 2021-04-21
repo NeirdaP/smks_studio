@@ -103,6 +103,7 @@ class MayaBlastProduct(MayaProduct):
     ICON = 'sequence'
 
     _shot = flow.Parent(4)
+    _task = flow.Parent(2)
 
     play = flow.Child(BlastPlayAction)
     _publish_blast = flow.Child(PublishBlastAction)
@@ -123,7 +124,8 @@ class MayaBlastProduct(MayaProduct):
         return self._shot
 
     def get_scene(self):
-        return self.main_source.get().file
+        work = self.main_source.get() or self._task.default_work()
+        return work.file
 
     def update_products(self):
         self.folder.update_products_list()
@@ -167,12 +169,14 @@ class MayaBlastProduct(MayaProduct):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaGPUCacheActor, MayaLayoutActor
 
-        source = self.main_source.get()
+        source = self.main_source.get() or self.get_scene()
         product_file = self.file.path()
 
         STEPS = 4
 
         worker.set_progress(0, STEPS, 'Initializing Scene.')
+
+        # GPU loading before blast
         cmds.optionVar(iv=('gpuCacheBackgroundReading', False))
         cmds.optionVar(iv=('gpuCacheBackgroundReadingAuto', False))
 
@@ -216,14 +220,17 @@ class MayaBlastProduct(MayaProduct):
         #             if 'GPU' in current_path:
         #                 maya_utils.change_reference(namespace, input_path, messager=worker.message)
 
+        # update sounds
         self.load_shot_sounds()
 
+        # set hardware rendering settings
         cmds.setAttr("defaultRenderGlobals.currentRenderer", "mayaHardware2", type="string")
         cmds.setAttr("hardwareRenderingGlobals.lightingMode", 0)
         cmds.setAttr("hardwareRenderingGlobals.textureMaxResMode", 1)
         cmds.setAttr("hardwareRenderingGlobals.textureMaxResolution", 512)
         cmds.setAttr("hardwareRenderingGlobals.enableTextureMaxRes", 1)
 
+        # add lights
         worker.message("Auto Lights")
         cmds.ambientLight(intensity=0.8)
         cmds.directionalLight(intensity=1.0, rotation=[-75, 0, 0])
@@ -238,6 +245,7 @@ class MayaBlastProduct(MayaProduct):
         light = cmds.createNode("volumeLight", p=light)
         cmds.setAttr("%s.intensity" % light, 0.1)
 
+        # ensure gpu cache loaded
         sleep_time = 10 + 25*math.log(len(self._task.inputs))
         worker.message("Sleeping to ensure asset loading %s" % sleep_time)
         time.sleep(sleep_time)
@@ -250,7 +258,7 @@ class MayaBlastProduct(MayaProduct):
         width, height = maya_utils.get_render_resolution()
         sounds = maya_utils.get_all_audios(first, last)
 
-        local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(source.file_path()).split('.', 1)[0])
+        local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(anim_scene.path()).split('.', 1)[0])
         os.makedirs(local_path)
         worker.message("Blast into %s" % local_path)
         worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
@@ -260,24 +268,25 @@ class MayaBlastProduct(MayaProduct):
         blast.end = last
         worker.message("Blast path: %s" % blast.path)
 
-        worker.set_progress(3, STEPS, 'Publishing Scene.')
-        sounds_files = blast.sounds_files or []
-        if sounds_files:
-            sounds_files = [file for file in sounds_files if os.path.isfile(file)]
-
+        # Create Folder in server + version it
         vs_system = self.root().project().versioning_system()
         next_version = blast_folder.compute_new_version(default_prefix='B')
 
         worker.message('Creating folder version' + next_version + ':' + blast_folder.dirname.get())
-
         blast_folder.add_to_versioning()
         blast_folder.create_new_version(next_version, False)
         dst = blast_folder.get_version_path(next_version, in_repo=True)
         vs_system.add_version_to_version(anim_scene, next_version, "HEAD")
 
+        # check all files to send to server
         src_path = blast.seq_path()
         src_pattern = blast.seq_pattern()
         meta_file = blast.meta_file
+
+        sounds_files = blast.sounds_files or []
+        if sounds_files:
+            sounds_files = [file for file in sounds_files if os.path.isfile(file)]
+
         worker.message('Listing Blast files to copy:')
         worker.message(src_path)
         worker.message(src_pattern)
@@ -286,6 +295,7 @@ class MayaBlastProduct(MayaProduct):
             if sounds_files:
                 worker.message(sounds_files)
 
+        # COPY
         to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)
                    if first <= get_frame_id(file) <= last] + sounds_files
         for copy_file in to_copy:
@@ -295,6 +305,7 @@ class MayaBlastProduct(MayaProduct):
             worker.message('Copying %s -> %s' % (meta_file, dst))
             shutil.copy(meta_file, dst)
 
+        # PUBLISH
         if job.do_publish.get():
             worker.message("Publishing Blast")
             try:

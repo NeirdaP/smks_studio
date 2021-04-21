@@ -15,13 +15,13 @@ import os
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksConnection
+from smks_kabaret.flow import SmksObject, SmksMap, SmksConnection, SmksAction
 
 from smks_studio.flow.common.file.file import FolderMixin
 from smks_studio.flow.common.user import UserType
 from smks_studio.utils.python import load_source_as_module
 
-from .local_job import OrganLocalJob, RunJobAction, Jobs
+from .local_job import OrganLocalJob, RunJobAction, Jobs, ShowWarning, ShowFormattedLog
 
 
 class SubmitBatchJob(RunJobAction):
@@ -54,6 +54,8 @@ class BatchJob(OrganLocalJob):
     batch = flow.Parent(2)
 
     show_console = flow.Child(OrganLocalJob.show_console.related_type).ui(hidden=True)
+    show_warning = flow.Child(ShowWarning)
+    show_formatted_log = flow.Child(ShowFormattedLog)
     current_item = flow.Connection(flow.Object)
 
     def get_log_filename(self):
@@ -106,6 +108,7 @@ class BatchJob(OrganLocalJob):
                     worker.message('Copy %s to %s' % (path, destination_path))
                     shutil.copyfile(path, destination_path)
             item.touch()
+        worker.message("-- Batch ENDED --")
         if errors:
             for error in errors:
                 worker.message("%s fail: %s" % (error[0].flow_object.get().oid(), error[1]))
@@ -228,7 +231,7 @@ class BatchItem(SmksObject):
         return ('icons.status', icon)
 
 
-class ItemsToBatch(flow.Map):
+class ItemsToBatch(SmksMap):
 
     _batch = flow.Parent()
     _add_item = flow.Child(AddBatchItem)
@@ -239,6 +242,13 @@ class ItemsToBatch(flow.Map):
     @classmethod
     def mapped_type(cls):
         return BatchItem
+
+    def _filter_item(self, item_name, filters, extra_filters):
+        item = self.get_mapped(item_name)
+        oid = item.flow_object.get().oid().lower()
+        if not filters or '*' in filters or all(filter in oid for filter in filters):
+            return item
+        return None
 
     def add_batch_item(self, item):
         self._count.incr()
@@ -264,20 +274,18 @@ class ItemsToBatch(flow.Map):
         style['icon'] = item.get_icon_ref()
 
 
-class RemoveBatchAction(flow.Action):
+class RemoveBatchAction(SmksAction):
 
     _batch = flow.Parent()
     _map = flow.Parent(2)
 
     CANCEL, OK = 'Cancel', 'Remove !'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        return [self.CANCEL, self.OK]
+    DEFAULT_MESSAGE = "Remove this Batch ?"
+    USER_RESTRICTION = UserType.TECH
 
     def run(self, button):
+        if button is self.CANCEL:
+            return
         batches = self._map
         batches.remove(self._batch.name())
         batches.touch()
@@ -295,7 +303,7 @@ class Batch(SmksObject):
                         "# flow_object=current Flow Object (print(flow_object.name()))\n"
                         "# outputs= list of generated output (outputs.append('C:\\tmp\\yolo.ma'))\n"
                         ).ui(editor="textarea")
-    items = flow.Child(ItemsToBatch).ui(expanded=True)
+    items = flow.Child(ItemsToBatch).ui(expanded=True, show_filter=True)
     execute = flow.Child(SubmitBatchJob)
     jobs = flow.Child(BatchJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
     remove = flow.Child(RemoveBatchAction)

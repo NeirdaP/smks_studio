@@ -14,6 +14,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
+from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
@@ -82,10 +83,54 @@ class SetupProduct(MayaProduct):
             if not os.path.exists(path):
                 path = self.find_texture_path(path, textures_path_cache, worker.message) or path
             cmds.setAttr(texture_attr, make_smart_path(path), type="string")
+
+        self.set_bksn()
         utils.fix_broken_shader()
         utils.reap_references(worker.message)
         utils.save_scene(self.file.path())
 
+    def set_bksn(self):
+
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+
+        geo_group = 'GEO'
+        bksn_name = bake.get_bksn_name(self._asset.name())
+
+        if not cmds.objExists(bksn_name):
+            bksn_objects = self._get_all_bksn_objects([geo_group])
+
+            maya_utils.add_objects_to_set(bksn_objects, bksn_name)
+
+    def _get_all_bksn_objects(self, grps):
+
+        import maya.cmds as cmds
+
+        obj_list = []
+        for grp in grps:
+
+            if not cmds.objExists(grp):
+                continue
+
+            child_list = cmds.listRelatives(grp, f=1)
+            if not child_list:
+                continue
+
+            for child in child_list:
+
+                try:
+                    is_mesh = cmds.objectType(child, i='mesh')
+                except:
+                    cmds.error('"%s" is not a unique name, please use the "get homonyms" tool in the mod section '
+                               'of the supa tools and fix all clashing names before validate' % child)
+
+                if is_mesh:
+                    obj_list.append(grp)
+                else:
+                    obj_list.extend(self._get_all_bksn_objects(grps=[child]))
+
+        return obj_list
 
 class ForSetupInput(VersionableInput):
 
@@ -228,7 +273,7 @@ class SetupTask(AssetProductTask):
         return MayaSetupWork
 
     def available_product_types(self):
-        return [SetupProduct, MayaModAlembic, AttributesJsonProduct]
+        return [SetupProduct, MayaModAlembic, AttributesJsonProduct, MayaAssetDescription]
 
     def get_default_product_type(self):
         return SetupProduct
@@ -236,6 +281,13 @@ class SetupTask(AssetProductTask):
     def on_validate(self, product):
         super(SetupTask, self).on_validate(product)
         from .actors import ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+
+        if isinstance(product, MayaSetupWork):
+            asset_description = self.products.get_product_of_type(MayaAssetDescription, create=True)
+            if not asset_description.main_source.get():
+                asset_description.main_source.set(product)
+                asset_description.generate(force=True, do_publish=True, do_validate=True)
+
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
             actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])

@@ -1325,6 +1325,9 @@ class CreateAdditionalBksnClientAction(flow.Action):
 
 
 class ShowPlayBlastManager(flow.Action):
+
+    ICON = 'sequence'
+
     _anim = flow.Parent(2)
 
     montage_range = flow.Computed()

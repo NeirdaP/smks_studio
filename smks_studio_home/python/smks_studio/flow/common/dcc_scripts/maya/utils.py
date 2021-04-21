@@ -6,9 +6,6 @@ import re
 import datetime
 import logging
 import contextlib
-import subprocess
-from six import text_type as unicode
-
 
 try:
     import maya.cmds as cmds
@@ -37,7 +34,7 @@ def print_message(*args):
     global logger
     if logger is None:
         logger = logging.getLogger('kabaret.smks_studio.maya')
-    logger.info(' '.join(str(a) for a in args))
+    logger.debug(' '.join(str(a) for a in args))
 
 
 @contextlib.contextmanager
@@ -83,6 +80,21 @@ def unlock_transforms(object):
     try:
         cmds.setAttr("%s.inheritsTransform" % object, lock=False)
         cmds.setAttr("%s.inheritsTransform" % object, True)
+    except Exception:
+        pass
+
+
+def lock_transforms(object):
+    for attr in AXES_TRANSFORM_ATTRS:
+        if not cmds.attributeQuery(attr, node=object, exists=True):
+            continue
+        cmds.setAttr("%s.%s" % (object, attr), lock=True)
+    for attr in TRANSFORM_ATTRS:
+        if not cmds.attributeQuery(attr, node=object, exists=True):
+            continue
+        cmds.setAttr("%s.%s" % (object, attr), lock=True)
+    try:
+        cmds.setAttr("%s.inheritsTransform" % object, lock=True)
     except Exception:
         pass
 
@@ -504,7 +516,7 @@ def copy_attrs(src, dst, messager=None, to_skip=None):
 
 
 def get_shapes(objects, messager=None):
-    objects = objects + (cmds.listRelatives(objects, allDescendents=True, path=True) or [])
+    objects = objects + (cmds.listRelatives(objects, allDescendents=True, fullPath=True) or [])
     to_export = set(cmds.ls(objects, shapes=True, geometry=True) or [])
     if messager:
         messager('  get %r shape(s).' % (len(to_export)))
@@ -599,13 +611,19 @@ def delete_all_leaves(to_keep=None, clean_transforms=True):
                 print(e)
         deleted = to_delete
         if clean_transforms:
-            clean_unsed_transforms(parents, to_keep)
+            clean_unsed_transforms(list(parents), to_keep)
 
 
 def clean_unsed_transforms(transforms=None, to_keep=None):
     if not transforms:
         transforms = cmds.ls(leaf=True, transforms=True, l=True)
         transforms = cmds.listRelatives(transforms, p=True, fullPath=True) or []
+    else:
+        transforms = cmds.ls(transforms, transforms=True) or []
+
+    # Cannot remove referenced transforms
+    transforms = [transform for transform in transforms if not get_reference_of(transform)]
+
     if to_keep is None:
         to_keep = []
     for tranform in transforms:
@@ -631,6 +649,7 @@ def clean_unsed_transforms(transforms=None, to_keep=None):
                 parent = get_shape_parent(parent)
             except ValueError:
                 break
+
             cmds.delete(to_delete)
 
 
@@ -711,17 +730,17 @@ def ensure_selection_set_exists(selection_set_name, messager):
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
 
-def list_set_content(set_name):
+def list_set_content(set_name, relatives=True):
     sets = cmds.ls(set_name, sets=True, l=True)
     if not sets:
         return []
     try:
         content = cmds.ls(cmds.sets(sets, q=True), l=True)
     except ValueError:
-        return []
-    if content:
+        content = []
+    if content and relatives:
         return content + (cmds.listRelatives(content, allDescendents=True, fullPath=True) or [])
-    return []
+    return content
 
 
 def ensure_group_exists(group_path, messager):
@@ -851,8 +870,6 @@ def import_files(files_by_namespace, messager=None):
 
 
 def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=None):
-    from smks_studio.utils.file import make_smart_path
-    scene_path = make_smart_path(scene_path)
     messager = messager or print_message
     messager('Adding Reference to (%s:)%s' % (namespace, scene_path))
 
@@ -953,7 +970,7 @@ def load_reference(ref, messager=None):
         if 'RN' not in node:
             node += 'RN'
         try:
-            ref_scene_path = cmds.referenceQuery(node, filename=True)
+            ref_scene_path = cmds.referenceQuery(node, filename=True, unresolvedName=True)
         except Exception as e:
             messager("ERROR when loading %r: %r" % (node, e))
             return
@@ -1009,8 +1026,8 @@ def reload_reference(ref_scene_path, namespace, messager=None):
 
     try:
         cmds.file(ref_scene_path, selectAll=True)
-    except RuntimeError:
-        messager("Cannot find %s, going to add it !" % ref_scene_path)
+    except RuntimeError as e:
+        messager("Cannot find %s, going to add it ! (%s)" % (ref_scene_path, str(e)))
         return add_reference(ref_scene_path, namespace=namespace, messager=messager)
     else:
         node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
@@ -1027,8 +1044,25 @@ def reference_path(ref, resolved=False):
         print(e)
         filepath = cmds.referenceQuery(node+'RN', filename=True, unresolvedName=not resolved)
 
-    filepath = re.sub(r"{\d}", "", filepath)
+    filepath = re.sub(r"{\d*}", "", filepath)
     return filepath
+
+
+def get_reference_of(objects=None):
+    """
+    :param objects:
+    :return list: list of references linked to given objects, return an empty list if objects are not referenced
+    """
+    if not objects:
+        objects = cmds.ls(sl=True)
+
+    references = []
+    for object in objects:
+        namespace = object.split(':')[0]
+        for ref in cmds.ls(rf=True):
+            if ref.startswith("%sRN" % namespace):
+                references.append(ref)
+    return list(set(references))
 
 
 def roots_of(objects, reference=True):
@@ -1181,21 +1215,6 @@ def _ensure_gpuCache_loaded(messager=None):
         messager('  -> Already loaded.')
 
 
-def conform_object_name(name):
-    dst_name = name
-
-    if 'CTRL_WORLD' in name:
-        dst_name = "WORLD"
-    else:
-        if name.startswith('MSH_') or ":MSH_" in name:
-            dst_name = name.replace('MSH_', 'msh_')
-        if name.startswith('CTRL_') or ":CTRL_" in name:
-            dst_name = name.replace('CTRL_', 'C_')
-        if name.startswith('GRP_') or ":GRP_" in name:
-            dst_name = name.replace('GRP_', 'grp_')
-    return dst_name
-
-
 def conform_objects_names(messager=None):
     if not messager:
         messager = print_message
@@ -1317,7 +1336,7 @@ def filter_shape_by_attr(filter_attr_name, filter_attr_values, delete_others, me
 
         parents = set(cmds.listRelatives(unmatches, parent=True, f=True) or [])
         cmds.delete(unmatches)
-        clean_unsed_transforms(parents)
+        clean_unsed_transforms([str(parent) for parent in parents])
 
     return matches
 
@@ -1449,7 +1468,6 @@ def convert_mp4_to_mov(path):
 
 
 def create_camera_for_board(board_path, is_mov=True, parent='', offset=0, frame_in='', frame_out=''):
-    from maya import mel
     if cmds.objExists('BOARD_CAM*'):
         cmds.delete('BOARD_CAM*')
 
@@ -1558,9 +1576,15 @@ def get_all_audios(start, end):
     return sounds
 
 
-def delete_history(asset_list, **kwargs):
+def delete_history(asset_list, remove_connections=False, **kwargs):
     for asset in asset_list:
         cmds.delete(asset, constructionHistory=True, **kwargs)
+
+        if remove_connections:
+            for attr in AXES_TRANSFORM_ATTRS:
+                if not cmds.attributeQuery(attr, node=asset, exists=True):
+                    continue
+                cmds.delete(cmds.listConnections("%s.%s" % (asset, attr)))
 
 
 def get_all_actors_by_type(actor_type):
@@ -1762,6 +1786,7 @@ def fix_broken_shader(messager=None):
     import maya.cmds as cmds
     from smks_core.utils.maya.surfacing import shading
     import smks_core.utils.maya.shaders as shaders
+
     if not messager:
         messager = print_message
     if cmds.ls('lambert1', materials=True):
@@ -1769,12 +1794,11 @@ def fix_broken_shader(messager=None):
     else:
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
     for my_referenced_object in cmds.ls(type='mesh'):
-        messager("Check %s shader" % my_referenced_object)
         shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
             messager("Fix %s shader" % my_referenced_object)
             try:
-                shaders.assignObjectListToShader(objList=[my_referenced_object], shader=material)
+                shading.assign_shader(material, [my_referenced_object])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 
@@ -1789,6 +1813,7 @@ def repath_all_with_smart_paths():
     :return:
     """
     from smks_studio.utils.file import make_smart_path
+    from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox.maya_functions import get_reference
 
     for node in cmds.ls(type="AlembicNode"):
         path = cmds.getAttr("%s.abc_File" % node)
@@ -1802,7 +1827,8 @@ def repath_all_with_smart_paths():
         path = cmds.getAttr("%s.fileTextureName" % node)
         if os.path.exists(path):
             cmds.setAttr("%s.fileTextureName" % node, make_smart_path(path), type="string")
-    for reference in cmds.ls(type='reference'):
+
+    for reference in get_reference(selection=False):
         try:
             path = cmds.referenceQuery(reference, filename=True, unresolvedName=True)
         except RuntimeError:
@@ -1810,19 +1836,20 @@ def repath_all_with_smart_paths():
         if os.path.exists(path):
             change_reference(reference, path)
 
-def get_camera(name):
-    return cmds.ls(name, type="camera")[0]
+def get_camera(name, type="camera"):
+    return cmds.ls(name, type=type)[0]
 
 
 def bake_hair(namespace, first, last, export_path, name, messager):
-    messager('Exporting Hair Cache to %r' % (export_path,))
+    messager('Exporting Hair Cache to %r from %s' % (export_path, namespace))
 
     samples = 3
     exported = []
 
     try:
         nodes = cmds.namespaceInfo(namespace, lod=True, dp=True, fn=True)
-    except RuntimeError:
+    except RuntimeError as e:
+        messager(e)
         return exported
     yeti_nodes = cmds.ls(nodes, type='pgYetiMaya')
     for yeti_node in yeti_nodes:
@@ -1876,7 +1903,186 @@ def compare_transformations(transform_1, transform_2, epsilon=0.01):
     :return: True if the two transforms are equal (according to an epsilon diff)
     """
     for i in range(3):
-        diff = sum(abs(value_1-value_2) for (value_1, value_2) in zip(transform_1[0], transform_2[0]))
+        diff = sum(abs(value_1-value_2) for (value_1, value_2) in zip(transform_1[i], transform_2[i]))
         if diff > epsilon:
             return False
     return True
+
+
+def transform_is_identity(similar_transforms):
+    for i in range(2):
+        for j in range(3):
+            if abs(similar_transforms[i][j]) > 0.001:
+                return False
+    for j in range(3):
+        if abs(similar_transforms[2][j]-1) > 0.001:
+            return False
+    return True
+
+
+def uniform_scale(object, scale, freeze=False):
+    cmds.setAttr("%s.scaleX" % object, scale)
+    cmds.setAttr("%s.scaleY" % object, scale)
+    cmds.setAttr("%s.scaleZ" % object, scale)
+    if freeze:
+        try:
+            cmds.makeIdentity(
+                object, apply=True,
+                translate=False, rotate=False, scale=True,
+                normal=True, preserveNormals=True
+            )
+        except RuntimeError as e:
+            logging.getLogger('kabaret.smks_studio.maya').warning("Cannot Freeze %s: %s" % (object, e))
+
+
+def get_distance_from_camera(namespaces_list, camera, frame_step=10, messager=None):
+    import math
+    import maya.OpenMaya as om
+    import maya.OpenMayaUI as omu
+
+    messager = messager or print_message
+
+    data = {}
+
+    start, end = get_range()
+
+    # disable reference display
+    objs = cmds.ls(type=['mesh', 'transform'], l=1)
+
+    for obj in objs:
+        try:
+            cmds.setAttr(obj + '.overrideDisplayType', 0)
+        except:
+            pass
+
+    for frame in range(int(start), int(end), frame_step):
+        cmds.currentTime(frame)
+
+        for namespace in namespaces_list:
+            data[namespace] = {}
+            data[namespace]["distance"] = []
+            data[namespace]["size"] = []
+            data[namespace]["visible"] = True
+
+            max_bb = [0, 0, 0, 0, 0, 0]
+
+            print(namespace)
+            if not cmds.objExists("%sRN" % namespace,):
+                messager('%s : cannot find reference node' % namespace)
+                namespaces_list.remove(namespace)
+                continue
+
+            # create the asset bbox
+            for shape in cmds.ls(cmds.referenceQuery("%sRN" % namespace, nodes=True), l=True, et=("mesh", "gpuCache")):
+                for transform in cmds.listRelatives(shape, parent=True, type="transform", f=True):
+
+                    for n, coord in enumerate(cmds.xform(transform, q=True, bb=True, ws=True)):
+                        if abs(coord) > abs(max_bb[n]):
+                            max_bb[n] = coord
+
+            W = abs(max_bb[3] - max_bb[0])
+            D = abs(max_bb[4] - max_bb[1])
+            H = abs(max_bb[5] - max_bb[2])
+            x = max_bb[3] - (W * 0.5)
+            y = max_bb[4] - (D * 0.5)
+            z = max_bb[5] - (H * 0.5)
+
+            bounding_box = cmds.xform(transform, q=True, bb=True, ws=True)
+
+            x_size = abs(bounding_box[3] - bounding_box[0])
+            y_size = abs(bounding_box[4] - bounding_box[1])
+            z_size = abs(bounding_box[5] - bounding_box[2])
+
+            size = x_size * y_size * z_size
+
+            cam_x, cam_y, cam_z= get_world_transformations(camera)[0]
+            distance = math.sqrt((x - cam_x)**2 + (y - cam_y)**2 + (z - cam_z) ** 2)
+            data[namespace]["distance"].append(distance)
+            data[namespace]["size"].append(size)
+
+            # make only geo and gpuCache visible
+            active_view = 'modelPanel4'
+
+            cmds.modelEditor(active_view, e=1, alo=0)
+            cmds.modelEditor(active_view, e=1, polymeshes=1)
+            cmds.modelEditor(active_view, e=1, pluginObjects=('gpuCacheDisplayFilter', 1))
+
+            # get all objects in camera view
+            mdag_path = om.MDagPath()
+            sel = om.MSelectionList()
+            sel.add(camera)
+            sel.getDagPath(0, mdag_path)
+
+            # Create frustum object with camera.
+            draw_traversal = omu.MDrawTraversal()
+            try:
+                draw_traversal.setFrustum(mdag_path, cmds.getAttr("defaultResolution.width"),
+                                          cmds.getAttr("defaultResolution.height"))  # Use render's resolution.
+                draw_traversal.traverse()  # Traverse scene to get all objects in the camera's view.
+            except:
+                pass
+
+            visible_objs = []
+
+            # Loop through objects within frustum.
+            for i in range(draw_traversal.numberOfItems()):
+                # It will return shapes at first, so we need to fetch its transform.
+                shape_dag_path = om.MDagPath()
+                draw_traversal.itemPath(i, shape_dag_path)
+                transform_dag_path = om.MDagPath()
+                om.MDagPath.getAPathTo(shape_dag_path.transform(), transform_dag_path)
+
+                # Get object's long name and make sure it's a valid transform.
+                obj = transform_dag_path.fullPathName()
+                if cmds.objExists(obj):
+                    visible_objs.append(obj)
+
+            for shape in cmds.ls(cmds.referenceQuery("%sRN" % namespace, nodes=True), l=True, et=("mesh", "gpuCache")):
+                for transform in cmds.listRelatives(shape, parent=True, type="transform", f=True):
+                    if visible_objs and transform not in visible_objs:
+                        data[namespace]["visible"] = False
+
+
+    for namespace in namespaces_list:
+
+        data[namespace]["distance"] = min(data[namespace]["distance"])
+        data[namespace]["size"] = min(data[namespace]["size"])
+
+    return data
+
+
+def list_objects_in_camera_frustum(cam, cam_shape):
+    import maya.OpenMaya as OpenMaya
+    import maya.OpenMayaUI as OpenMayaUI
+
+    # Display camera frustum
+    cmds.setAttr("{}.displayCameraFrustum".format(cam), True)
+
+    # Add camera to MDagPath.
+    mdag_path = OpenMaya.MDagPath()
+    sel = OpenMaya.MSelectionList()
+    sel.add(cam)
+    sel.getDagPath(0, mdag_path)
+
+    # Create frustum object with camera.
+    draw_traversal = OpenMayaUI.MDrawTraversal()
+    draw_traversal.setFrustum(mdag_path, cmds.getAttr("defaultResolution.width"),
+                              cmds.getAttr("defaultResolution.height"))  # Use render's resolution.
+    draw_traversal.traverse()  # Traverse scene to get all objects in the camera's view.
+
+    frustum_objs = []
+
+    # Loop through objects within frustum.
+    for i in range(draw_traversal.numberOfItems()):
+        # It will return shapes at first, so we need to fetch its transform.
+        shape_dag_path = OpenMaya.MDagPath()
+        draw_traversal.itemPath(i, shape_dag_path)
+        transform_dag_path = OpenMaya.MDagPath()
+        OpenMaya.MDagPath.getAPathTo(shape_dag_path.transform(), transform_dag_path)
+
+        # Get object's long name and make sure it's a valid transform.
+        obj = transform_dag_path.fullPathName()
+        if cmds.objExists(obj):
+            frustum_objs.append(obj)
+
+    return frustum_objs

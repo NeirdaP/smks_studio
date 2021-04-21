@@ -159,11 +159,11 @@ class References(flow.Map, FolderMixin):
             prod_tracker = self.root().project().production_tracker_client()
         except Exception:
             return
-
-        for preview in prod_tracker.get_previews(prod_id):
-            key = 'K' + preview['id'].replace('-', '')
-            self._pt_references_cache[key] = preview
-        self._prod_tracker_refs.set(self._pt_references_cache)
+        # TOO heavy
+        # for preview in prod_tracker.get_previews(prod_id):
+        #     key = 'K' + preview['id'].replace('-', '')
+        #     self._pt_references_cache[key] = preview
+        # self._prod_tracker_refs.set(self._pt_references_cache)
 
     def _refresh_cache(self):
         if not self._prod_tracker_refs.get():
@@ -307,10 +307,12 @@ class ProductTask(Task):
                 return work
         return None
 
-    def get_product_of_type(self, product_type, create=False):
+    def get_product_of_type(self, product_type, create=False, strict=False):
         products = self.outputs.mapped_items()
         for product in products:
-            if isinstance(product, product_type):
+            if not strict and isinstance(product, product_type):
+                return product
+            elif type(product) is product_type:
                 return product
         if create:
             return self.outputs.add('', product_type)
@@ -381,5 +383,5 @@ class ProductTask(Task):
             message, status = message.split('status:')
         else:
             status = None
-        self.add_comment("%s has been validated with message:\n\n%s" %
-                         (os.path.basename(product.file_path()), message), status)
+        # self.add_comment("%s has been validated with message:\n\n%s" %
+        #                  (os.path.basename(product.file_path()), message), status)

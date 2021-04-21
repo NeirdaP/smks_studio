@@ -217,10 +217,10 @@ class ApplyCastingAction(SmksAction):
         self._logs = []
 
     def run(self, button):
-        if button == 'Close':
+        if button == self.CANCEL:
             return self.get_result(close=True)
 
-        if button == 'Run':
+        if button == self.OK:
             self.status.set('WIP')
             self.apply_casting()
             return self.get_result(close=False)

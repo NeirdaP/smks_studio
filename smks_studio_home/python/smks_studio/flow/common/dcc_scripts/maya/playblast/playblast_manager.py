@@ -1123,6 +1123,27 @@ class PlayBlastManager(object):
 
             self._restore_camera(restore_data)
 
+    def eval_camera_focal(self, camera, frame):
+        maya = self._get_maya()
+
+        attribute = "%s.focalLength" % camera
+        connection = maya.cmds.listConnections(attribute, s=True, d=False, plugs=True)
+        while connection:
+            connections = maya.cmds.listConnections(connection[0].split('.output')[0], s=True, d=False,
+                                                    plugs=True) or []
+            connection = [c for c in connections if 'FOV' in c or 'focal' in c]
+            if connection:
+                attribute = connection[0]
+                break
+            connection = connections
+        focal = maya.cmds.keyframe(attribute, q=True, eval=True, time=(frame, frame))
+
+        if not focal:
+            focal = maya.cmds.getAttr(attribute)
+        else:
+            focal = focal[0]
+        return focal
+
     def _make_meta_data_file(self, blast):
         import shutil
         from json import dump
@@ -1137,17 +1158,18 @@ class PlayBlastManager(object):
         focal = maya.cmds.getAttr(blast.camera + ".focalLength")
         frame_data = dict()
 
-        for frame in range(blast.start, blast.end):
+        for frame in range(blast.start, blast.end+1):
             frame_data[frame] = dict(frame=frame)
 
         for shot in (maya.cmds.sequenceManager(listShots=True) or []):
             start = int(maya.cmds.shot(shot, q=True, sequenceStartTime=True))
             end = int(maya.cmds.shot(shot, q=True, sequenceEndTime=True))
-            for frame in range(start, end):
+
+            for frame in range(start, end+1):
                 camera = maya.cmds.shot(shot, q=True, currentCamera=True)
                 if camera and frame in frame_data:
                     frame_data[frame]['camera'] = camera
-                    frame_data[frame]['camera_focal'] = maya.cmds.getAttr(camera + ".focalLength")
+                    frame_data[frame]['camera_focal'] = self.eval_camera_focal(camera, frame)
 
         meta_data = {
             "frame_rate": get_maya_frame_rate(unit),
@@ -1374,6 +1396,7 @@ class PlayBlastManager(object):
             'blast_pattern': blast.seq_pattern(),
             'meta_file': blast.meta_file,
             'sounds_files': blast.sounds_files,
+            'scene_file': blast.scene_path,
         }
 
         blast.published_version = '(publish in progress)'
@@ -1386,5 +1409,6 @@ class PlayBlastManager(object):
             blast.published_version = published_version
         except:
             blast.published_version = None
+            blast.write_info(allow_overwrite=True)
             raise
         blast.write_info(allow_overwrite=True)

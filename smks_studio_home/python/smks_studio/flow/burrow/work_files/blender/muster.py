@@ -6,6 +6,8 @@ import contextlib
 from kabaret import flow
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.common.action.environment import MusterTemplate
+from smks_studio.flow.common.action.environment.blender_env import BlenderEnvironment
 
 
 class EngineValue(muster_submit.SettingValue):
@@ -103,9 +105,31 @@ class PausedValue(muster_submit.SettingValue):
         return False
 
 
+class PacketSizeValue(muster_submit.PacketSizeValue):
+
+    def get_unset_value(self):
+        return 1
+
+
 class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
+    template = flow.Param(None, MusterTemplate)
+    pool = flow.Param("RR", muster_submit.PoolValue)
+    packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
+
+    def parameters(self):
+        return dict([
+            (self.pool.name(), self.pool),
+            (self.priority.name(), self.priority),
+            (self.packet_size.name(), self.packet_size),
+            (self.paused.name(), self.paused),
+            (self.template.name(), self.template)
+        ])
+
+
+class GpuJobSettingsGroup(JobSettingsGroup):
+    pool = flow.Param("GPU", muster_submit.PoolValue)
 
 
 class SubmitBlenderRenderMirror(ActionMirror):
@@ -226,7 +250,16 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
         render_basename = render_folders.path_basename() + ".####"
 
-        template_id = int(environment.muster_template.get_template_id())
+        template_id = settings_dict['job.template'] or int(environment.muster_template.get_template_id())
+
+        check_step = last - first  # Render only first and last frame
+        muster.submit_blender_render_job(
+            template_id, dept, self._asset.name(),
+            scene_object, render_folders, render_basename, version, engine, cam_name,
+            first, last, check_step, frame_rate, image_width, image_height, format, use_scene_settings,
+            environment, muster_template_params, pools=pools, priority=10,
+            packet_size=packet_size, paused=paused
+        )
 
         job_ids = muster.submit_blender_render_job(
             template_id, dept, self._asset.name(),
@@ -289,6 +322,20 @@ class LightingMusterGroup(BlenderMusterGroup):
 
 
 class LightingContextMusterGroup(LightingMusterGroup):
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+
+class ConfoAnimMusterGroup(BlenderMusterGroup):
+    with flow.group("Settings"):
+        job_settings = flow.Child(GpuJobSettingsGroup)
+
+    def get_dept(self):
+        return 'Confo_anim'
+
+
+class ConfoAnimContextMusterGroup(ConfoAnimMusterGroup):
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)

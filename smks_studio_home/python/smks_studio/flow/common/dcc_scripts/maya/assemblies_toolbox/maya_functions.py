@@ -79,21 +79,19 @@ def switch_selectability(selection):
 
 
 def get_reference(selection=True):
-
     if not selection:
-        return cmds.ls(rf=True)
-
+        references = cmds.file(query=True, reference=True)
+        return [cmds.referenceQuery(i, referenceNode=True) for i in references]
     references = []
     for asset in cmds.ls(sl=True):
-        namespace = asset.split(':')[0]
-        for ref in cmds.ls(rf=True):
-            if ref.startswith("%sRN" % namespace):
-                references.append(ref)
-
+        try:
+            references.append(cmds.referenceQuery(asset, referenceNode=True))
+        except RuntimeError:
+            pass
     if not references:
         raise Exception("no reference found for %s" % cmds.ls(sl=True))
-
-    return list(set(references))
+    references = list(set(references))
+    return references
 
 
 def replace_reference(ref, actor=''):

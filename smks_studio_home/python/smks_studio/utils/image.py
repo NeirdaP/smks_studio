@@ -48,7 +48,8 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
     :param new_resolution: destination resolution
     :type new_resolution: int
     """
-    from PIL import Image, ImageDraw, ImageFont
+    import shutil
+    from qtpy import QtCore, QtGui
 
     if not progress_vistor:
         progress_vistor = default_progress_visitor
@@ -65,17 +66,22 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
     files_count = float(len(elements))
     for i, src_file in enumerate(elements):
         full_path = os.path.join(source_path, src_file)
-        if is_image(full_path):
-            img = Image.open(full_path)
+        if os.path.isfile(full_path) and is_image(full_path):
+            img = QtGui.QImage(full_path)
             dst_file = os.path.join(destination_path, src_file)
-            if new_resolution < img.width:
-                img = img.resize((new_resolution, new_resolution))
+            if new_resolution < img.width():
+                img = img.scaled(new_resolution, new_resolution, QtCore.Qt.KeepAspectRatio)
                 progress_vistor("Resize %s into %sx%s -> %s" % (src_file, new_resolution, new_resolution, dst_file),
                                 float(i) / files_count)
             else:
                 progress_vistor("%s is smaller than %sx%s, save as it" % (src_file, new_resolution, new_resolution),
                                 float(i) / files_count)
-            img.save(dst_file)
+            try:
+                img.save(dst_file)
+            except Exception as e:
+                progress_vistor("Cannot save %s due to %s" % (dst_file, e),
+                                float(i) / files_count)
+                shutil.copyfile(full_path, dst_file)
 
 
 def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFont=12, logo_size=(0.1, 0.1),
@@ -176,26 +182,32 @@ def burn_text(src_path, text, dst_path, bottom_text='' ,font="verdana", size_fon
     from qtpy import QtWidgets, QtGui, QtCore
 
     # get a font
-    #font = ImageFont.truetype(font, size_font)
+    font = QtGui.QFont(font, size_font, QtGui.QFont.Bold)
     p = QtGui.QPainter()
     image = QtGui.QImage(src_path)
     p.begin(image)
     p.setRenderHint(QtGui.QPainter.Antialiasing)
     p.setPen(QtGui.QPen(QtCore.Qt.white))
-    p.setFont(QtGui.QFont(font, size_font, QtGui.QFont.Bold))
+
+
+    p.setFont(font)
 
     '''Create Rectangle'''
     size = image.size()
     width = size.width()
     height = size.height()
-    xLen = width / 6
+
+    metrics = QtGui.QFontMetrics(font)
+    text_w = metrics.size(QtCore.Qt.TextWordWrap, text).width()
+    text_h = QtGui.QFontMetrics(font).height() * len(text.split('\n'))
 
     '''Fill color black'''
     p.setBrush(QtGui.QColor(0, 0, 0, 128))
-    p.drawRect(QtCore.QRect(width - xLen - 1, 0, xLen, height / 4))
+    p.drawRect(QtCore.QRect(width - text_w - margin_x*2, 0,
+                            text_w + margin_x*2, text_h + margin_y * 2))
 
     # Make text info
-    p.drawText(image.rect().adjusted(20, 20, -20, -20), QtCore.Qt.AlignRight, text)
+    p.drawText(image.rect().adjusted(margin_x, margin_x, -margin_y, -margin_y), QtCore.Qt.AlignRight, text)
 
     # put Text in the imageBase
     #d.text((10, 10), text, (255, 255, 255), font=font)

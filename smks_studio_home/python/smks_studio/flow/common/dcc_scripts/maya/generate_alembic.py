@@ -54,7 +54,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         cmds.setAttr("%s.scaleY" % locator, scale)
         cmds.setAttr("%s.scaleZ" % locator, scale)
 
-    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -selection" % (alembic_filepath, start, end)
+    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (alembic_filepath, start, end)
 
     if root:
         cmd += " -root %s" % root
@@ -63,6 +63,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         cmds.select(objects_list)
         cmd += " -selection"
 
+    cmds.evaluationManager(mode="parallel")
     cmds.AbcExport(j=cmd)
 
 
@@ -88,7 +89,15 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
             messager("too much %s, it won't be exported" % parent)
             continue
 
-        parent = cmds.listRelatives(parent, children=True, type="transform", pa=True)[0] or parent
+        children = cmds.listRelatives(parent, children=True, type="transform", pa=True)
+        if children:
+            parent = children[0]
+            for child in children:
+                loc, rot, scl = utils.get_transformations(child)
+                if loc == [0, 0, 0]:
+                    parent = child
+        else:
+            messager("%s : no c_fly child found, ensure the actor type is correct " % namespace)
 
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
         cmds.parentConstraint(parent, locator)
@@ -123,7 +132,7 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
 
     # if camera don't have key, or is not abc and parent is not a root cam
     if (not cmds.keyframe(camera, q=True) or not any(map(lambda nd: cmds.nodeType(nd) == "AlembicNode", cmds.listConnections(camera) or []))) \
-            and not any(map(lambda nd: nd == "CM", cmds.listRelatives(camera, parent=True))):
+            and not any(map(lambda nd: nd == "CM", cmds.listRelatives(camera, parent=True) or [])):
 
         parent = cmds.listRelatives(camera, parent=True)
         if parent:
@@ -133,7 +142,10 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
             cmds.parentConstraint(parent, camera)
             cmds.scaleConstraint(parent, camera)
 
-    cmds.parent(camera, world=True)
+    try:
+        cmds.parent(camera, world=True)
+    except:
+        pass
 
     export_alembic(alembic_filepath, objects_list=[cam_shape], start=start, end=end, scale=scale)
 
@@ -200,7 +212,7 @@ def double_alembic_export_by_geocache(asset, alembic_path, start=1, end=1, scale
         asset_reparent = cmds.parent(mesh, root_loc)[0]
         asset_list.append(asset_reparent)
 
-    utils.delete_history(asset_list, constraints=True)
+    utils.delete_history(asset_list, remove_connections=True, constraints=True, icn=True)
     utils.clean_transforms(asset_list)
     utils.remove_transforms(asset_list)
 

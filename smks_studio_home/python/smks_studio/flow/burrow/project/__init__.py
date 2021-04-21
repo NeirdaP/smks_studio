@@ -49,10 +49,12 @@ def register_products():
     from ..products.images import TexturesFolderProduct
     from ..products.maya import MayaProduct
     from ..products.blender import BlenderProduct
+    from ..products.images.render import RenderProduct
     from .asset.setup import SetupProduct
 
     ProductTask.register_product_file_class(BlenderSurfacing)
     ProductTask.register_product_file_class(TexturesFolderProduct)
+    ProductTask.register_product_file_class(RenderProduct)
     ProductTask.register_product_file_class(MayaProduct)
     ProductTask.register_product_file_class(SetupProduct)
     ProductTask.register_product_file_class(BlenderProduct)
@@ -342,16 +344,12 @@ class CompExtensionValue(flow.values.ChoiceValue):
 
     def choices(self):
         import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
-        return out_config.get_config_names()
-
-    def get_extension(self):
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
-        return out_config.get_config_extension(self.get())
+        return [''] + out_config.get_config_names()
 
 
 class CompositingSettings(SmksObject):
     ICON = 'settings'
-    format = flow.Param('exr', CompExtensionValue)
+    format = flow.Param('', CompExtensionValue)
 
     def as_dict(self):
         ret = dict(
@@ -423,9 +421,9 @@ class BurrowProject(SmksProject):
     products = flow.Child(ProductsReferences).ui(hidden=True)
     common_resources = flow.Child(CommonResources)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(25, 20, 10, 20),
-                                   default_height=400, auto_fit=False, page_size=20)
+                                   default_height=400, auto_fit=False, page_size=30)
     shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20),
-                                 default_height=400, auto_fit=False, page_size=20)
+                                 default_height=400, auto_fit=False, page_size=40)
 
     with flow.group('Tech'):
         batches = flow.Child(Batches)
@@ -436,11 +434,15 @@ class BurrowProject(SmksProject):
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)
-        if not self.root().project():
-            self.root()._set_project(self)
+        try:
+            if not self.root().project():
+                self.root()._set_project(self)
+        except AttributeError:
+            pass
+        else:
+            self.update_current_user_tasks()
         register_work_files()
         register_products()
-        self.update_current_user_tasks()
 
     def get_default_bank(self):
         return self.common_resources
@@ -485,7 +487,7 @@ class BurrowProject(SmksProject):
                     del existing[task_id]
                 if task['is_from_shot']:
                     try:
-                        task_object = self.shots.get_mapped(task['parent_name'])
+                        task_object = self.shots.get_mapped(task['parent_name'].lower())
                     except flow.MappedNameError:
                         pass
                 else:

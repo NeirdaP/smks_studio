@@ -2,21 +2,68 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 from collections import OrderedDict
 from kabaret import flow
 
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, indexed_relation
 
+from smks_studio.flow.common.jobs.local_job import (
+    OrganLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
+)
+from smks_studio.flow.common.file.file import File
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Products, Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
-
+from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
 
 from .asset_task import AssetProductTask
+
+REPATH_REGEX = None
+
+
+def repair_texture_path(path, low=False, environ=None):
+    from smks_studio.utils.file import compute_smart_path, make_smart_path
+
+    import re
+    global REPATH_REGEX
+
+    if not REPATH_REGEX:
+        REPATH_REGEX = re.compile(r'.VALID/(\w\w)/?')
+
+    path = path.replace('\\', '/')
+
+    if '/OUTPUTS/' not in path:
+        return path
+
+    texture_basename = os.path.basename(path)
+    new_path = compute_smart_path(path, environ=environ).replace('.WORK/', '.VALID/')
+    if '.VALID/' not in new_path:
+        texture_root, texture_path = new_path.rsplit('/OUTPUTS/', 1)
+        for texture_folder in os.listdir(os.path.join(texture_root, 'OUTPUTS')):
+            texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, 'lo' if low else 'hi')
+            texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
+            if os.path.isfile(os.path.join(texture_folder, texture_basename)):
+                new_path = os.path.join(texture_folder, texture_basename)
+                break
+
+    new_path = new_path.replace('\\', '/')
+    if not REPATH_REGEX.findall(new_path):
+        if low:
+            new_path = new_path.replace('.VALID/', '.VALID/lo/')
+        else:
+            new_path = new_path.replace('.VALID/', '.VALID/hi/')
+    else:
+        if low and '/lo/' not in new_path:
+            new_path = REPATH_REGEX.sub('.VALID/lo/', new_path)
+        elif '/hi/' not in new_path:
+            new_path = REPATH_REGEX.sub('.VALID/hi/', new_path)
+    return new_path
 
 
 class BlenderActor(BlenderProduct):
@@ -87,14 +134,13 @@ class BlenderActor(BlenderProduct):
         project = self.root().project()
         lib_aov = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
 
-        for aov in ("normal_camera", "position_world"):
+        for aov in ("normal_camera", "position_world", "holo_effect"):
             lighting.assign_aov(aov, aov_library_file=lib_aov.path())
 
         # HIDE COLLECTIONS
         for col in bpy.data.collections:
-            if "%s:HIDE" % self._asset.name() in col.name:
-                layer = utils.find_layer_collection(col.name)
-                layer.exclude=True
+            if "HIDE" in col.name:
+                utils.remove_all_in_collection(col)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
@@ -145,6 +191,7 @@ class BlenderActorRenderHI(BlenderActor):
 class BlenderActorRenderMD(BlenderActor):
     FAMILY = 'ActorRenderMD'
     MATERIALS_OUTPUT_NAMES = ['md', 'lo']
+    TEXTURES_MAP_QUALITY = 'md'
 
     @classmethod
     def type_name(cls):
@@ -159,6 +206,22 @@ class BlenderActorRenderLO(BlenderActor):
     @classmethod
     def type_name(cls):
         return "Actor Render LO"
+
+    def configure_actor(self):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        super(BlenderActorRenderLO, self).configure_actor()
+
+        for object in bpy.data.objects:
+            if object.type == "MESH":
+                for modifier in object.modifiers:
+                    if "SMOOTH" in modifier.type or modifier.type == "SUBSURF":
+                        modifier.levels -= 1
+                        if modifier.levels <= 0:
+                            object.modifiers.remove(modifier)
+                            break
+                        modifier.render_levels -= 1
 
 
 class BlenderActorRenderProxy(BlenderActor):
@@ -185,7 +248,8 @@ class BlenderActorRenderProxy(BlenderActor):
                 modifier = object.modifiers.new("Decimate", "DECIMATE")
                 modifier.ratio = 0.15
                 utils.set_object_as_current(object)
-                bpy.ops.object.modifier_apply(modifier=modifier.name)
+                if bpy.context.object is object:
+                    bpy.ops.object.modifier_apply(modifier=modifier.name)
 
 
 class MayaActor(MayaProduct):
@@ -247,6 +311,22 @@ class MayaActor(MayaProduct):
             path = new_path
         return path
 
+    def repath_textures_to_low(self, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.utils.file import compute_smart_path, make_smart_path
+
+        textures_path_cache = dict()
+        for texture_attr, path in shading.textures_path():
+            path = compute_smart_path(path)
+            if not os.path.exists(path):
+                try:
+                    path = self.find_texture_path(path, textures_path_cache, worker.message) or path
+                except ValueError as e:
+                    worker.message(str(e))
+            path = self.repath_to_low(path)
+            cmds.setAttr(texture_attr, make_smart_path(path), type="string")
+
     def find_texture_path(self, original_path, textures_path_cache, messager):
         """
         :param original_path:
@@ -288,24 +368,67 @@ class MayaActor(MayaProduct):
                 return textures_path_cache[basename]
         return new_path
 
-    def post_configure_scene(self, job, worker):
+    def set_shaders_color_for_meshes(self, meshes, attribute, color, force_disconnect=True):
         import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import shading
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.utils.file import compute_smart_path, make_smart_path
+        from smks_core.utils.maya.shaders import get_assigned_shaders
 
-        textures_path_cache = dict()
-        for texture_attr, path in shading.textures_path():
-            path = compute_smart_path(path)
-            if not os.path.exists(path):
-                try:
-                    path = self.find_texture_path(path, textures_path_cache, worker.message) or path
-                except ValueError as e:
-                    worker.message(str(e))
-            path = self.repath_to_low(path)
-            cmds.setAttr(texture_attr, make_smart_path(path), type="string")
+        shaders = set()
+        for object in cmds.ls(meshes, shapes=True):
+            object_shaders = get_assigned_shaders(object)
+            if object_shaders:
+                shaders.add(str(object_shaders[0]))
+
+        for shader in shaders:
+            shader_attr = "%s.%s" % (shader, attribute)
+            if cmds.objExists(shader_attr):
+                if force_disconnect:
+                    connection = cmds.connectionInfo(shader_attr, sourceFromDestination=True)
+                    if connection:
+                        cmds.disconnectAttr(connection, shader_attr)
+                cmds.setAttr(shader_attr, *color, type="double3")
+
+    def clean_eyes(self):
+        # clean specular of eyes meshes
+        self.set_shaders_color_for_meshes(["msh_eyeball*", "msh_iris*", "msh_pupil*", "msh_cornea*"],
+                                          "specularColor", [0, 0, 0])
+
+        # clean transparency of msh_specu*
+        self.set_shaders_color_for_meshes(["msh_specu*"],
+                                          "transparency", [0, 0, 0])
+
+    def fix_broken_textures(self):
+        import maya.cmds as cmds
+        from smks_studio.utils.file import compute_smart_path, make_smart_path
+        from .surfacing import SurfacingTask
+
+        available_textures = dict()
+        surfacing = self._asset.get_task_of_type(SurfacingTask)
+        if not surfacing:
+            return
+        for output in surfacing.outputs.mapped_items():
+            output_valid_path = output.get_direct_read_path()
+            if output_valid_path and os.path.isdir(output_valid_path):
+                for image in os.listdir(output_valid_path):
+                    available_textures[image.rsplit('.', 1)[0].lower().replace('_', '')] = os.path.join(output_valid_path, image)
+
+        for node in cmds.ls(type='file'):
+            path = cmds.getAttr("%s.fileTextureName" % node)
+            if not os.path.exists(compute_smart_path(path)):
+                basename = os.path.basename(path).rsplit('.', 1)[0]
+                print("%s does not exists" % basename)
+                basename = basename.lower().replace('_', '')
+                if basename in available_textures:
+                    cmds.setAttr("%s.fileTextureName" % node,
+                                 make_smart_path(available_textures[basename]), type="string")
+
+    def post_configure_scene(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        self.fix_broken_textures()
         utils.fix_broken_shader()
         utils.clean_renders_nodes()
+        self.clean_eyes()
+        self.repath_textures_to_low(worker)
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -491,7 +614,7 @@ class MayaGPUActor(MayaActor):
                 worker.message("Cannot process dimension of %s: %r" % (parent_node, e))
 
         node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
-        cmds.setAttr("%s.overrideEnabled" % node, True)
+        cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
         world_ctrl = []
@@ -520,6 +643,7 @@ class MayaGPUActor(MayaActor):
             actorize([node], size=max(dimension[0], dimension[2]), add_anim_grp=False, add_root_grp=True,
                      add_vray_attr=False, add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
             cmds.delete(alembic_nodes)
+        utils.lock_transforms(node)
 
         self.post_configure_scene(job, worker)
 
@@ -858,17 +982,83 @@ class ActorOutputs(Products):
         return product
 
 
+class ActorSanityCheckJob(OrganLocalJob):
+
+    _actor = flow.Parent(2)
+    show_warnings = flow.Child(ShowWarning)
+    show_formatted_log = flow.Child(ShowFormattedLog)
+
+    def run_job(self, worker):
+        import time
+        from smks_studio.utils.color import VALID_COLOR, WARNING_COLOR
+        delta = time.time() - self._actor._last_check.get()
+        asset = self._actor._asset
+
+        worker.set_log_filename(self.get_log_filename())
+        warnings = self._actor.check_actors()
+
+        asset.update_from_prod_tracker()
+        deliver_task = asset.get_task("Assets_Deliver")
+
+        if warnings:
+            if deliver_task and (delta > 60 or 'VALID' in self._actor.last_status.get()):
+                deliver_task.add_comment("Sanity Check met some errors !"
+                                         "\nPlease check %s" % self._jobs.report.path(),
+                                         status="Retake Technique ou Interne")
+            self._actor.last_status.set("<h3><font color='%s'>This asset has some errors</font></h3>" % WARNING_COLOR)
+        else:
+            if deliver_task and (delta > 60 or 'errors' in self._actor.last_status.get()):
+                deliver_task.add_comment("Sanity Check has been passed !", status="Approval")
+            self._actor.last_status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
+        self.write_formatted_log(self._jobs.report.path())
+
+
+class SubmitSanityCheck(RunJobAction):
+
+    _jobs = flow.Parent()
+
+    def _configure_job(self, job, button):
+        pass
+
+    def _get_jobs(self, button):
+        return self._jobs
+
+
+class HTMLFile(File):
+
+    def path_extension(self):
+        return "html"
+
+
+class ActorSanityCheckJobs(SingleRunningJobs):
+
+    _actor = flow.Parent()
+
+    submit = flow.Child(SubmitSanityCheck)
+    report = flow.Child(HTMLFile)
+
+    @classmethod
+    def mapped_type(cls):
+        return ActorSanityCheckJob
+
+    def path(self):
+        return self._actor.path()
+
+
 class ActorizationTask(AssetProductTask):
     TYPENAME = 'Actorize'
     ICON = "actor"
+
+    _last_check = flow.Param(0)
+    last_status = indexed_relation(flow.Param(""), 1).ui(editor="label", label='')
 
     works = copy_child(AssetProductTask.works).ui(expanded=False, hidden=True)
     outputs = copy_child(AssetProductTask.outputs, ActorOutputs).ui(expanded=True)
 
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
+    sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
     alembic_from_double_export = flow.BoolParam().ui(icon="actor")
-
 
     def __init__(self, parent, name):
         super(ActorizationTask, self).__init__(parent, name)
@@ -923,4 +1113,161 @@ class ActorizationTask(AssetProductTask):
         self._thread = threading.Thread(target=self.process_actors, args=[actors, True])
         self._thread.start()
         self.outputs.touch()
+
+    def check_textures(self, description, description_name, warnings, check_lo=True):
+        from smks_studio.utils.file import compute_smart_path, make_smart_path
+        environ = dict()
+
+        try:
+            environ['PROJECT_ASSETS_PATH'] = self.root().project().get_assets_path()
+            environ['PROJECT_SHOTS_PATH'] = self.root().project().get_shots_path()
+        except (AttributeError, NotImplementedError):
+            pass
+        environ['PROJECT_PATH'] = self.root().project().path()
+
+        for texture in description.get("textures", []):
+            texture = texture.replace('\\', '/')
+            errors = []
+            if not os.path.exists(compute_smart_path(texture, environ)):
+                errors.append('Original does not exist')
+            if 'OUTPUTS' in texture:
+                if 'VERSIONS' not in texture and 'VALID' not in texture:
+                    errors.append('Is not VALID')
+                elif check_lo and '/lo/' not in texture:
+                    errors.append('Is not LOW')
+                valid_textures = repair_texture_path(texture, check_lo, environ=environ)
+                if not os.path.exists(compute_smart_path(valid_textures, environ=environ)):
+                    errors.append('Cannot find VALID (%s)' % valid_textures)
+            if errors:
+                warnings.append("(%s) Texture %s has some errors:\n\t- %s"
+                                % (description_name, texture, '\n\t- '.join(errors)))
+
+    def check_blender_root_and_ids(self, lookdev_description, warnings):
+        from smks_studio.utils.math_utils import transform_is_identity
+        try:
+            roots = lookdev_description['extra'].get('roots', dict())
+        except KeyError as e:
+            print(e)
+            return
+        if not roots:
+            warnings.append("No Blender ROOT found !")
+        elif len(roots) > 1:
+            warnings.append("Too much Blender ROOT found ! (%s)" % (', '.join(list(roots))))
+        else:
+            root_name, root = list(roots.items())[0]
+            root_id = root.get('id', 1)
+            transforms = root.get('transforms')
+            if transforms:
+                if not transform_is_identity((transforms["translation"], transforms["rotation"], transforms["scale"])):
+                    warnings.append("Blender ROOT %s has non null transforms" % root_name)
+            for name, mesh in lookdev_description['meshes'].items():
+                id = name.rsplit('.', 1)[-1]
+                try:
+                    id = int(id)
+                except (TypeError, ValueError) as e:
+                    id = 0
+                if id != root_id:
+                    warnings.append("Blender object %s ID does not match to root ID (%03d)" % (name, root_id))
+
+    def check_c_rig_add(self, setup_description, warnings):
+        setup_attributes = set()
+        if "extra" not in setup_description:
+            return
+        maya_c_rig_adds = setup_description["extra"].get("controllers", dict())
+        if maya_c_rig_adds:
+            for c_rig_add, data in maya_c_rig_adds.items():
+                for attr, value in data['user_attributes'].items():
+                    setup_attributes.add(attr.replace('_', '').lower())
+
+            if not setup_attributes:
+                warnings.append("Cannot find any C Rig Add attributes in Maya Setup !")
+            else:
+                blender_c_rig_adds = setup_description["extra"].get("controllers", dict())
+                for c_rig_add, data in blender_c_rig_adds.items():
+                    for attr, value in data['user_attributes'].items():
+                        maya_attr = attr.split('__')[0]
+                        maya_attr = maya_attr.replace('_', '').lower()
+                        if maya_attr not in setup_attributes:
+                            warnings.append("Cannot match Blender attribute %s (%s) in Maya !" % (attr, maya_attr))
+
+    def check_actors(self):
+        import os
+        import time
+        import json
+
+        lookdev_description = self.get_product_of_type(BlenderAssetDescription)
+        setup_description = self.get_product_of_type(MayaAssetDescription)
+
+        if not lookdev_description or not setup_description:
+            return
+
+        lookdev_path = lookdev_description.get_direct_read_path()
+        setup_path = setup_description.get_direct_read_path()
+        if not os.path.isfile(lookdev_path):
+            return
+        if not os.path.isfile(setup_path):
+            return
+        warnings = []
+
+        logger = logging.getLogger("kabaret.smks_studio.asset")
+        with open(lookdev_path) as fp:
+            lookdev_description = json.load(fp)
+
+        with open(setup_path) as fp:
+            setup_description = json.load(fp)
+
+        self.check_textures(setup_description, "Maya", warnings)
+        self.check_textures(lookdev_description, "Blender", warnings, check_lo=False)
+
+        setup_meshes = set(
+            mesh['shape'].rsplit(':', 1)[-1].lower().replace('_', '').replace('-', '')
+            for mesh in setup_description.get("meshes", dict()).values() if 'shape' in mesh
+        )
+
+        if not setup_description["meshes"]:
+            warnings.append("Cannot find any mesh in Maya Setup ! (Please check BKSN)")
+        else:
+            for mesh_name, data in lookdev_description.get("meshes", dict()).items():
+                if not data.get('parent'):
+                    warnings.append("Blender object %s has not parent !" % mesh_name)
+                user_attributes = data.get("user_attributes", dict())
+                try:
+                    maya_name = user_attributes["maya_name"]
+                except KeyError:
+                    warnings.append("Cannot find 'maya_name' in %s !" % mesh_name)
+                    continue
+                maya_name = maya_name.lower().replace('_', '').replace('-', '') + 'shape'
+                match = [mesh for mesh in setup_meshes if maya_name in mesh]
+                if not match:
+                    warnings.append("Cannot match Blender object %s (maya_name: %s, short_name: %s) in Maya !"
+                                    % (mesh_name, user_attributes["maya_name"], maya_name))
+                elif len(match) > 1:
+                    warnings.append("Too many match for Blender object %s (maya_name: %s, short_name: %s) in Maya !"
+                                    "\n\t%s" % (mesh_name, user_attributes["maya_name"], maya_name, ', '.join(match)))
+
+        self.check_c_rig_add(setup_description, warnings)
+        self.check_blender_root_and_ids(lookdev_description, warnings)
+
+        if warnings:
+            for warning in warnings:
+                logger.warning(warning)
+        self._last_check.set(time.time())
+        return warnings
+
+    def on_validate(self, product):
+        import time
+        super(ActorizationTask, self).on_validate(product)
+        if isinstance(product, MayaAnimActor):
+            asset_description = self.get_product_of_type(MayaAssetDescription, create=True)
+            asset_description.main_source.set(product)
+            asset_description.generate(force=True, do_publish=True, do_validate=True)
+        elif isinstance(product, BlenderActorRenderHI):
+            asset_description = self.get_product_of_type(BlenderAssetDescription, create=True)
+            asset_description.main_source.set(product)
+            asset_description.generate(force=True, do_publish=True, do_validate=True)
+        elif isinstance(product, MayaAssetDescription) or isinstance(product, BlenderAssetDescription):
+            job = self.sanity_check_jobs.create_job(force=True)
+            job.submit()
+            self.sanity_check_jobs.touch()
+            job.touch()
 

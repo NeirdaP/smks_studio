@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
 from kabaret import flow
 
 from smks_studio.flow.common.file.json_file import JsonFile
@@ -30,6 +31,9 @@ class MayaSceneDescription(SceneDescriptionJson):
     def get_asset_info(self, reference_id, asset_name):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
+        if not utils.ls("%sRN" % reference_id):
+            return dict()
+
         found_objects = utils.ls("*%s*:WORLD*" % reference_id)
         if not found_objects:
             found_objects = utils.ls("|*%s*:*" % reference_id)
@@ -56,10 +60,11 @@ class MayaSceneDescription(SceneDescriptionJson):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.utils import cmds
 
-        print(sd_reference_id, scene_reference_id, asset_dict)
+        logger = logging.getLogger('kabaret.smks_studio.maya')
+
         try:
             assetRoot = maya_utils.reference_roots(scene_reference_id)
-        except RuntimeError:
+        except RuntimeError as e:
             return
         if not assetRoot:
             return
@@ -70,23 +75,30 @@ class MayaSceneDescription(SceneDescriptionJson):
                 assetRoot = rel
                 break
 
-        transform = asset_dict['translation'], asset_dict['rotation'], asset_dict['scale']
+        try:
+            transform = asset_dict['translation'], asset_dict['rotation'], asset_dict['scale']
+        except KeyError:
+            logger.warning("Cannot find transform for %s" % scene_reference_id)
+            return
 
-        if "translation" in asset_dict:
-            for similar_ref in cmds.ls("%s*" % asset_dict['name'], rf=True):
+        for similar_ref in cmds.ls("%s_id*" % asset_dict['name'], rf=True):
+            try:
                 namespace = cmds.referenceQuery(similar_ref, namespace=True)[1:]
-                if namespace == scene_reference_id:
+            except RuntimeError:
+                continue
+            if namespace == scene_reference_id:
+                continue
+            world = cmds.ls("%s:WORLD" % namespace)
+            if world:
+                world = world[0]
+                similar_transforms = maya_utils.get_world_transformations(world)
+                if maya_utils.transform_is_identity(similar_transforms):
                     continue
-                world = cmds.ls("%s:WORLD" % namespace)
-                if world:
-                    world = world[0]
-                    similar_transforms = maya_utils.get_world_transformations(world)
-                    print("Compare %s with %s" % (assetRoot, world))
-                    if maya_utils.compare_transformations(similar_transforms, transform):
-                        maya_utils.unload_reference(similar_ref)
-                        return
+                if maya_utils.compare_transformations(similar_transforms, transform):
+                    maya_utils.unload_reference(scene_reference_id)
+                    return
 
-            maya_utils.move_to_matrix_position(
-                assetRoot,
-                *transform
-            )
+        maya_utils.move_to_matrix_position(
+            assetRoot,
+            *transform
+        )

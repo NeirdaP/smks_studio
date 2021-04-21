@@ -10,8 +10,9 @@ from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.common.file.file import Versionable, File, Folder
-from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder
+from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder, PlayerProgramChoice
 from smks_studio.flow.common.file.video import Video
+from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.browsing.browser import PDPlayer
@@ -214,9 +215,20 @@ class RenderVideo(Video):
         return basename + ext
 
 
+class OpenWithAction(ActionMirror):
+    _product = flow.Parent()
+
+    player = flow.Param(PlayerProgramChoice.default(), PlayerProgramChoice)
+
+    def __init__(self, parent, name):
+        super(OpenWithAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._product.file.open_with)
+
+
 class RenderProduct(FolderProduct):
     FAMILY = 'Rendered'
 
+    open_with = flow.Child(OpenWithAction)
     update_action = flow.Child(flow.Action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendRenderToProdTracker)
@@ -235,10 +247,35 @@ class RenderProduct(FolderProduct):
 
         if file is self.folder:
             self.send_to_prod_tracker.force.set(True)
-            self.send_to_prod_tracker.run('')
+            threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
             time.sleep(2)
             threading.Thread(target=self.folder.update_products_list).start()
             time.sleep(2)
 
     def update_from_source(self, source):
         return
+
+    def get_main_exr_layer(self):
+        return ""
+
+
+class SendBlenderRenderToProdTracker(SendRenderToProdTracker):
+    _task = flow.Parent(3)
+    _shot = flow.Parent(5)
+
+    burn_in = flow.Param(False).ui(hidden=True)
+
+    def get_sounds(self):
+        return [dict(path=sound) for sound in self._shot.get_sounds()]
+
+
+class BlenderRenderProduct(RenderProduct):
+
+    send_to_prod_tracker = flow.Child(SendBlenderRenderToProdTracker)
+
+    def __init__(self, parent, name):
+        super(BlenderRenderProduct, self).__init__(parent, name)
+        self.send_to_prod_tracker.burn_in.set(False)
+
+    def get_main_exr_layer(self):
+        return "Master.Combined"

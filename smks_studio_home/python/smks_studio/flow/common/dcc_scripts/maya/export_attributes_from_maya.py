@@ -2,28 +2,25 @@ from maya import cmds
 import json
 import os
 
+from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
-def get_rig_add_in_scene():
+
+def get_rig_add_in_scene(namespace=None):
     """
     Check if the ctl c_rigAdd exists in scene
     :return: 'c_rigAdd' ctl
     :rtype: string
     """
-    if cmds.objExists('c_rigAdd'):
-        return cmds.ls('c_rigAdd')[0]
 
+    ctrl = "c_rigAdd"
+    if namespace:
+        ctrl = "%s:%s" % (namespace, ctrl)
 
-def get_asset_visibility(asset):
-    """
-    get the .visibility attribute value of input asset
-    :param asset: asset name
-    :type asset: string
-    :return: value of the visibility attribute
-    :rtype: bool
-    """
-    visibilityAttr = cmds.getAttr('{0}.visibility'.format(asset))
+    if cmds.objExists(ctrl):
+        return cmds.ls(ctrl)[0]
+    else:
+        return ''
 
-    return visibilityAttr
 
 
 def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
@@ -48,6 +45,39 @@ def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
         else:
             keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
             parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
+
+
+def get_visibility_animation(jsonPath, assets_list=None):
+    start, end = [int(handle) for handle in maya_utils.get_range()]
+    attrib = "visibility"
+    keys_data = {}
+
+    n = 0
+    for frame in range(start, end):
+        n += 1
+        cmds.currentTime(frame)
+        visible = cmds.ls(assets_list, v=True, l=True)
+
+        for asset in assets_list:
+            if not keys_data.get(asset):
+                keys_data[asset] = {}
+            visibility = asset in visible
+
+            try:
+                if frame == start:
+                    keys_data[asset][start] = visibility
+                    n = 0
+                    continue
+
+                elif keys_data[asset][frame-n] != visibility:
+                    keys_data[asset][frame] = visibility
+                    n = 0
+            except:
+                keys_data[asset][frame] = visibility
+                n = 0
+
+    for asset in assets_list:
+        parse_attributes_for_json(asset, attrib, keys_data[asset], jsonPath)
 
 
 def list_asset_attr_to_save(asset, attributeList=None):
@@ -86,6 +116,38 @@ def unfold_enum_attrib(asset, attrib):
     return attribBoolNameDict
 
 
+def get_visibility_driver(node):
+
+    attrib = "visibility"
+
+    if cmds.attributeQuery(attrib, node=node, exists=True):
+        source_attr = cmds.listConnections('%s.%s' % (node, attrib), s=True, p=True)
+        visible = cmds.getAttr('%s.%s' % (node, attrib))
+        keys = cmds.keyframe(node, attribute=attrib, query=True)
+
+        if keys:
+            visible = not any([not cmds.getAttr('%s.%s' % (node, attrib),t=key) for key in keys])
+
+        elif source_attr and not cmds.nodeType(source_attr[0]).startswith("animCurve"):
+            start, end = [int(v) for v in maya_utils.get_range()]
+            visible = not any([not cmds.getAttr('%s.%s' % (node, attrib), t=frame) for frame in range(start , end)])
+
+            if not visible:
+                return source_attr[0].rsplit('.')
+
+    else:
+        return node, attrib  # The node is not a DAG node, thus not "visible"
+
+    if visible:
+        parent = cmds.listRelatives(node, parent=True, path=True)
+        if parent:
+            return get_visibility_driver(parent[0])
+        else:
+            return node, attrib
+    else:
+        return node, attrib
+
+
 def get_all_keyframes_from_attribute(asset, attrib):
     """
     list all keyframe from the given asset attribute.
@@ -97,23 +159,34 @@ def get_all_keyframes_from_attribute(asset, attrib):
     :rtype: list
     """
     keyframeListValues = {}
+
+    if attrib == "visibility":
+        asset, attrib = get_visibility_driver(asset)
+
     keyframeList = cmds.keyframe(asset, attribute=attrib, query=True)
 
-    if not keyframeList:
-        if cmds.attributeQuery(attrib, node=asset, exists=True):
-            if cmds.attributeQuery(attrib, node=asset, hidden=True) is False:
-                try:
-                    keyframeListValues['1'] = cmds.getAttr('{0}.{1}'.format(str(asset), str(attrib)))
-                except RuntimeError:
-                    print('RuntimeError : ', asset, attrib)
-    else:
+    if keyframeList:
         for key in keyframeList:
             key = int(key)
-            cmds.currentTime(key)
-            if cmds.attributeQuery(attrib, node=asset, exists=True):
-                if cmds.attributeQuery(attrib, node=asset, hidden=True):
-                    continue
-                keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib))
+            keyframeListValues[key] = cmds.getAttr('{0}.{1}'.format(asset, attrib), time=key)
+
+    else:
+        try:
+            cmds.getAttr('{0}.{1}'.format(asset, attrib))
+        except:
+            print('RuntimeError : ', asset, attrib)
+            return keyframeListValues
+
+        start, end = [int(v) for v in maya_utils.get_range()]
+        keyframeListValues[start] = cmds.getAttr('{0}.{1}'.format(asset, attrib), time=start)
+        n = 0
+        for frame in range(start + 1, end):
+            n += 1
+            value = cmds.getAttr('{0}.{1}'.format(asset, attrib), time=frame)
+
+            if value != keyframeListValues[frame - n]:
+                keyframeListValues[frame] = value
+                n = 0
 
     return keyframeListValues
 
@@ -133,6 +206,7 @@ def get_json_file(jsonPath):
 def parse_attributes_for_json(asset, attribut, keyframeListValues, jsonPath):
 
     data = get_json_file(jsonPath)
+    asset = asset.split("|")[-1]
 
     if data is None or data == {}:
         data = {asset: [{attribut: keyframeListValues}]}
@@ -178,29 +252,39 @@ def execute_in_maya(meshList, jsonPath):
     if not meshList:
         write_json({}, jsonPath)
 
+    asset_to_visibility = []
+
     for asset in meshList:
-        if cmds.objExists(asset):
-            attributes = list_asset_attr_to_save(asset)
+        if asset == '%s:c_rigAdd' % asset:
+            parse_additive_rig_attributes(jsonPath, asset=asset)
+
+        elif cmds.objExists(asset):
+            asset_to_visibility.append(asset)
+
+            """
+            attributes = [attr for attr in list_asset_attr_to_save(asset) if attr != "visibility"]
             for attrib in attributes:
                 keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
                 parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)
+            """
 
-        c_rig_add = '%s:c_rigAdd' % asset
-        if cmds.objExists(c_rig_add):
-            parse_additive_rig_attributes(jsonPath, asset=c_rig_add)
+    get_visibility_animation(jsonPath, assets_list=asset_to_visibility)
 
 
 def execute_for_camera(camera, json_path, start, end):
     delete_json(json_path)
 
-    if not camera:
+    if not camera or not cmds.objExists(camera):
         raise ValueError("Invalid camera")
 
     data = {}
-    for attr in cmds.listAnimatable(camera):
-        short_attr = attr.split(".")[-1]
-        data[short_attr] = {}
+    for short_attr in cmds.listAttr(camera):
+        attr = "%s.%s" % (camera, short_attr)
 
+        if not cmds.objExists(attr):
+            continue
+
+        data[short_attr] = {}
         cmds.bakeResults(attr, t=(start, end))
         key_values = cmds.keyframe(attr, q=True, vc=True)
 
@@ -208,8 +292,13 @@ def execute_for_camera(camera, json_path, start, end):
             if frame == 0:
                 data[short_attr][int(start + frame)] = value
                 continue
-            if value != key_values[frame - 1]:
-                data[short_attr][int(start + frame)] = value
+            data[short_attr][int(start + frame)] = value
+
+        if not key_values:
+            try:
+                data[short_attr][int(start)] = cmds.getAttr(attr)
+            except RuntimeError:
+                continue
 
     with open(json_path, "w") as file:
         json.dump(data, file, indent=4)

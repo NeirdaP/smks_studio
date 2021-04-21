@@ -6,6 +6,7 @@ from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.blast import PlayBlastGroup
 
 from .fx_task import FXTask
 from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools
@@ -70,6 +71,12 @@ class OpenSceneAction(ActionMirror):
         self.set_mirrored_action(self._hair.scene.maya_edit)
 
 
+class HairPlayBlastGroup(PlayBlastGroup):
+
+    def get_scene(self):
+        return self._task.scene
+
+
 class HairFX(FXTask):
     initialize_hair_action = flow.Child(InitializeHairAction).ui(label="Init Hair")
     initialize_scene = flow.Child(InitHairSceneGroup).ui(hidden=True)
@@ -78,6 +85,7 @@ class HairFX(FXTask):
     scene = flow.Child(HairScene)
     maya_tools = flow.Child(HairSceneTools).ui(hidden=True)
 
+    blast = flow.Child(HairPlayBlastGroup)
     bake_action = flow.Child(BakeHairAction).ui(label="Bake Hair")
     bake_hair = flow.Child(BakeHairGroup).ui(hidden=True)
     hair_cache = flow.Child(HairCacheFolder)

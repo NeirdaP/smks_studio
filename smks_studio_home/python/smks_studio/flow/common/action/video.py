@@ -198,6 +198,21 @@ class ConvertAudioCodec(flow.values.ChoiceValue):
         return self.get().split(':', 1)[0].lower()
 
 
+class ConvertAudioSamples(flow.values.ChoiceValue):
+
+    def __init__(self, parent, name):
+        super(ConvertAudioSamples, self).__init__(parent, name)
+        self.codecs = []
+
+    def choices(self):
+        if not self.codecs:
+            self.codecs = ConvertVideo.available_audio_samples()
+        return self.codecs
+
+    def get_samples(self):
+        return self.get().split(':', 1)[0].lower()
+
+
 class RemoveConversionParameters(flow.Action):
 
     _parameters = flow.Parent()
@@ -238,8 +253,10 @@ class ConversionParameters(flow.Object):
     frame_height = flow.Param(0).ui(label="Height (use source height by default)")
     video_bits_rate = flow.Param(0).ui(label="Video bits rate (in Kbits/s)")
     output_audio_codec = flow.Param("", ConvertAudioCodec).ui(placeholder="Source codec by default")
+    output_audio_samples = flow.Param("", ConvertAudioSamples).ui(placeholder="Source samples by default")
     audio_sampling_frequency = flow.Param("").ui(label="Audio Sampling (in Hz)")
     audio_bits_rate = flow.Param(0).ui(label="Audio bits rate (in Kbits/s)")
+    double_audio = flow.BoolParam(False).ui(tooltip="Duplicate audio track")
 
     remove = flow.Child(RemoveConversionParameters)
 
@@ -255,7 +272,9 @@ class ConversionParameters(flow.Object):
             video_bits_rate=self.video_bits_rate.get(),
             output_audio_codec=self.output_audio_codec.get_codec(),
             audio_sampling_frequency=self.audio_sampling_frequency.get(),
+            output_audio_samples=self.output_audio_samples.get_samples(),
             audio_bits_rate=self.audio_bits_rate.get(),
+            double_audio=self.double_audio.get()
         )
 
 
@@ -292,17 +311,41 @@ class ConvertVideo(object):
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
     AUDIO_EXT = ['.wav', '.mp3', '.flac']
 
-    PLACEHOLDER_IMAGE = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-STUDIO-LOGO-2014.png"
+    PLACEHOLDER_IMAGE = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
 
     @classmethod
     def executable(cls):
         return r"I:\bin\ffmpeg\2021-ga423bc9dc2-win64\bin\ffmpeg.exe"
 
     @classmethod
+    def get_placeholder_image(cls, resolution):
+        import tempfile
+
+        if sum(resolution) > 1:
+            placeholder_dir = os.path.join(tempfile.gettempdir(), 'SMKS_PLACEHOLDER')
+            if not os.path.isdir(placeholder_dir):
+                os.makedirs(placeholder_dir)
+            placeholder_file = os.path.join(placeholder_dir, '%s_%s.png' % resolution)
+            if not os.path.isfile(placeholder_file):
+                try:
+                    from qtpy import QtGui, QtCore
+                except ImportError:
+                    pass
+                else:
+                    image = QtGui.QImage(cls.PLACEHOLDER_IMAGE)
+                    image = image.scaled(resolution[0], resolution[1], QtCore.Qt.KeepAspectRatio)
+                    image.save(placeholder_file)
+            return placeholder_file
+        return cls.PLACEHOLDER_IMAGE
+
+    @classmethod
     def get_pattern_from_sequence_directory(cls, source_path):
         pattern = ''
         start = 0
         start_number, end_number = -1, -1
+        source_path = source_path.strip()
+        if not os.path.isdir(source_path):
+            return start, pattern
         for file in os.listdir(source_path):
             for img_ext in cls.IMG_EXT:
                 if file.lower().endswith(img_ext):
@@ -375,16 +418,16 @@ class ConvertVideo(object):
         output = process.communicate()
         match = re.search(b"Duration:\s+(\d+):(\d+):(\d+)\.(\d+),", output[1])
         if match:
-            result["hours"] = match.group(1)
-            result["minutes"] = match.group(2)
-            result["seconds"] = match.group(3)
-            result["mseconds"] = match.group(4)
+            result["hours"] = match.group(1).decode()
+            result["minutes"] = match.group(2).decode()
+            result["seconds"] = match.group(3).decode()
+            result["mseconds"] = match.group(4).decode()
         match = re.search(b"Video:(.| )+\n", output[1])
         if match:
             match = re.search(b"(\d+)x(\d+),", match.group())
             if match:
-                result["width"] = match.group(1)
-                result["height"] = match.group(2)
+                result["width"] = match.group(1).decode()
+                result["height"] = match.group(2).decode()
         return result
 
     @classmethod
@@ -423,8 +466,8 @@ class ConvertVideo(object):
                            frame_rate, range=(-1, -1), resolution=(0, 0),
                            sound_file="", input_decode_mode="", output_video_codec="",
                            output_pixel_format="",
-                           output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                           audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True,
+                           output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
+                           audio_sampling_frequency=0, audio_bits_rate=0, double_audio=False,
                            crop_width=0, crop_height=0):
         import subprocess
         from smks_studio.utils.time import frames_to_timecode, str_timecode
@@ -456,9 +499,11 @@ class ConvertVideo(object):
             args += ["-filter:v", "crop=%s:%s" % (crop_width or "iw", crop_height or "ih")]
 
         if sound_file:
-            args += ['-i', sound_file, '-map', '1:a']
+            args += ['-i', sound_file]
             if double_audio:
-                args += ['-filter_complex', '[1:a]channelsplit']
+                args += ["-map", "1:a:0", "-map", "1:a:0"]
+            else:
+                args += ["-map", "1:a"]
             args += ['-metadata:s:a', 'language=fra']
         elif os.path.isfile(source_path):
             try:
@@ -469,9 +514,10 @@ class ConvertVideo(object):
             else:
                 out = process.stdout.read().decode("latin-1") + process.stderr.read().decode("latin-1")
                 if "Audio:" in out:
-                    args += ['-map', '0:a']
                     if double_audio:
-                        args += ['-filter_complex', '[0:a]channelsplit']
+                        args += ["-map", "0:a:0", "-map", "0:a:0"]
+                    else:
+                        args += ["-map", "0:a"]
                     args += ['-metadata:s:a', 'language=fra']
         args += ['-map', '0:v']
         args += ['-f', output_video_format]
@@ -488,6 +534,8 @@ class ConvertVideo(object):
 
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
+        if output_audio_samples:
+            args += ['-sample_fmts', output_audio_samples]
         if resolution[0] and resolution[1]:
             args += ['-s', '%dx%d' % resolution]
         if output_pixel_format:
@@ -519,9 +567,34 @@ class ConvertVideo(object):
                                                output_video_codec="",
                                                output_pixel_format="",
                                                output_encode_mode="", video_bits_rate=0,
-                                               output_audio_codec="",
+                                               output_audio_codec="", output_audio_samples="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
-                                               double_audio=True, sounds=None):
+                                               double_audio=False, sounds=None, layer=None, gamma=None):
+        """
+        :param pattern:
+        :param start:
+        :param destination_path:
+        :param output_video_format:
+        :param frame_rate:
+        :param duration:
+        :param resolution:
+        :param sound_file:
+        :param input_decode_mode:
+        :param output_video_codec:
+        :param output_pixel_format:
+        :param output_encode_mode:
+        :param video_bits_rate:
+        :param output_audio_codec:
+        :param output_audio_samples:
+        :param audio_sampling_frequency:
+        :param audio_bits_rate:
+        :param double_audio:
+        :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
+          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
+        :param layer:
+        :param gamma:
+        :return:
+        """
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
         directory = os.path.dirname(pattern)
@@ -536,6 +609,12 @@ class ConvertVideo(object):
             sound_file = cls.find_audio_file(directory)
         args += ['-start_number', str(start)]
 
+        if gamma:
+            args += ['-gamma', str(gamma)]
+
+        if layer:
+            args += ['-layer', layer]
+
         args += ['-i', os.path.relpath(pattern, directory)]
         maps += ['-map', '0:v']
 
@@ -546,35 +625,40 @@ class ConvertVideo(object):
 
         if sound_file:
             args += ['-i', sound_file]
-            maps += ['-map', '%s:a' % input_id]
             if double_audio:
-                args += ['-filter_complex', '[1:a]channelsplit']
+                args += ["-map", "%s:a:0" % input_id, "-map", "%s:a:0" % input_id]
+            else:
+                args += ["-map", "%s:a" % input_id]
             args += ['-metadata:s:a', 'language=fra']
             input_id += 1
 
         if sounds:
             filter = ''
             nb_sounds = len(sounds)
-            mixout = ''.join('[l%d][r%d]' % (input_id+id, input_id+id) for id in range(nb_sounds)) + \
-                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds*2, nb_sounds*2+1)
+            mixout = ''.join('[a%d]' % (input_id+id) for id in range(nb_sounds)) + \
+                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds+1)
             for sound in sounds:
-                offset = int(1000 * sound["offset"] / frame_rate)
-                source_start = frames_to_timecode(sound["source_start"], frame_rate)
-                source_end = frames_to_timecode(min(sound["source_start"]-sound["source_end"], duration), frame_rate)
-                # if sum(offset) > 1:
-                #     args += ['-itsoffset', '%02d:%02d:%02d.%02d' % offset]
                 args += ['-i', sound["path"]]
-                if sum(source_start) > 1:
-                    args += ["-ss", str_timecode(source_start)]
+
+                if "source_start" in sound:
+                    source_start = frames_to_timecode(sound["source_start"], frame_rate)
+                    if sum(source_start) > 1:
+                        args += ["-ss", str_timecode(source_start)]
+                if "source_end" in sound:
+                    source_end = frames_to_timecode(min(sound["source_end"]-sound["source_start"], duration), frame_rate)
                     if sum(source_end) > 1:
                         args += ["-t", str_timecode(source_end)]
-                filter += "[%d]adelay=%d|%d,channelsplit[l%d][r%d];" % \
-                          (input_id, offset, offset, input_id, input_id)
+                if "offset" in sound:
+                    offset = int(1000 * sound["offset"] / frame_rate)
+                else:
+                    offset = 0
+
+                filter += "[%d]adelay=%d|%d[a%d];" % \
+                          (input_id, offset, offset, input_id)
                 input_id += 1
 
             filter += mixout
             maps += ['-filter_complex', filter]
-            # maps += ['-map', '[mixout]']
             maps += ['-metadata:s:a', 'language=fra']
 
         args += maps
@@ -588,6 +672,8 @@ class ConvertVideo(object):
 
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
+        if output_audio_samples:
+            args += ['-sample_fmts', output_audio_samples]
         # else:
         #     args += ["-c:a", "copy"]
         if resolution[0] and resolution[1]:
@@ -625,9 +711,9 @@ class ConvertVideo(object):
                                                     output_video_codec="",
                                                     output_pixel_format="",
                                                     output_encode_mode="", video_bits_rate=0,
-                                                    output_audio_codec="",
+                                                    output_audio_codec="", output_audio_samples="",
                                                     audio_sampling_frequency=0, audio_bits_rate=0,
-                                                    double_audio=True, sounds=None):
+                                                    double_audio=False, sounds=None):
         from smks_studio.utils.time import frames_to_timecode, str_timecode
         maps = []
         args = [cls.executable(), '-hide_banner']
@@ -643,7 +729,7 @@ class ConvertVideo(object):
             start = sequence.get("edit_start", 0)
             if start > end + 1:
                 offset = (start - end - 1) / frame_rate
-                args += ['-loop', '1', '-t', str(offset), '-i', cls.PLACEHOLDER_IMAGE]
+                args += ['-loop', '1', '-t', str(offset), '-i', cls.get_placeholder_image(resolution)]
                 input_id += 1
             end = start + sequence.get("duration", 1)
             args += ['-f', 'image2', '-r', str(frame_rate)]
@@ -655,8 +741,9 @@ class ConvertVideo(object):
         videos_ids = []
         for i in range(input_id):
             if resolution[0] + resolution[1] > 0:
-                videos_params.append("[%s]scale=%s:%s,pad=%s:%s:(ow-iw)/2:(oh-ih)/2,setsar=1[v%s]"
-                                  % (i, resolution[0], resolution[1], resolution[0], resolution[1], i))
+                videos_params.append("[%(id)s]scale=w=min(iw*%(h)s/ih\,%(w)s):h=min(%(h)s\,ih*%(w)s/iw), "
+                                     "pad=w=%(w)s:h=%(h)s:x=(%(w)s-iw)/2:y=(%(h)s-ih)/2,setsar=1[v%(id)s]" %
+                                     dict(id=i, w=resolution[0], h=resolution[1]))
             else:
                 videos_params.append("[%s]setsar=1[v%s]" % (i, i))
             videos_ids.append('[v%s]' % i)
@@ -670,30 +757,37 @@ class ConvertVideo(object):
             args += ['-tune', input_decode_mode]
         if sound_file:
             args += ['-i', sound_file]
-            maps += ['-map', '%s:a' % input_id]
             if double_audio:
-                args += ['-filter_complex', '[1:a]channelsplit']
+                args += ["-map", "%s:a:0" % input_id, "-map", "%s:a:0" % input_id]
+            else:
+                args += ["-map", "%s:a" % input_id]
             args += ['-metadata:s:a', 'language=fra']
             input_id += 1
 
         if sounds:
             filter = ''
             nb_sounds = len(sounds)
-            mixout = ''.join('[l%d][r%d]' % (input_id + id, input_id + id) for id in range(nb_sounds)) + \
-                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds * 2, nb_sounds * 2 + 1)
+            mixout = ''.join('[a%d]' % (input_id + id) for id in range(nb_sounds)) + \
+                     "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds + 1)
             for sound in sounds:
-                offset = int(1000 * sound["offset"] / frame_rate)
-                source_start = frames_to_timecode(sound["source_start"], frame_rate)
-                source_end = frames_to_timecode(sound["source_end"], frame_rate)
-                # if sum(offset) > 1:
-                #     args += ['-itsoffset', '%02d:%02d:%02d.%02d' % offset]
                 args += ['-i', sound["path"]]
-                if sum(source_start) > 1:
-                    args += ["-ss", "%02d:%02d:%02d.%02d" % source_start]
+
+                if "source_start" in sound:
+                    source_start = frames_to_timecode(sound["source_start"], frame_rate)
+                    if sum(source_start) > 1:
+                        args += ["-ss", str_timecode(source_start)]
+                if "source_end" in sound:
+                    source_end = frames_to_timecode(min(sound["source_end"] - sound["source_start"], duration),
+                                                    frame_rate)
                     if sum(source_end) > 1:
-                        args += ["-to", "%02d:%02d:%02d.%02d" % source_end]
-                filter += "[%d]adelay=%d|%d,channelsplit[l%d][r%d];" % \
-                          (input_id, offset, offset, input_id, input_id)
+                        args += ["-t", str_timecode(source_end)]
+                if "offset" in sound:
+                    offset = int(1000 * sound["offset"] / frame_rate)
+                else:
+                    offset = 0
+
+                filter += "[%d]adelay=%d|%d[a%d];" % \
+                          (input_id, offset, offset, input_id)
                 input_id += 1
 
             filter += mixout
@@ -712,6 +806,8 @@ class ConvertVideo(object):
 
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
+        if output_audio_samples:
+            args += ['-sample_fmts', output_audio_samples]
         # else:
         #     args += ["-c:a", "copy"]
         if resolution[0] and resolution[1]:
@@ -744,12 +840,13 @@ class ConvertVideo(object):
     @classmethod
     def convert(cls, source_path, destination_path, output_video_format, frame_rate=None, range=(-1, -1),
                 resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="", output_pixel_format="",
-                output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, crop_width=0, crop_height=0):
+                output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
+                audio_sampling_frequency=0, audio_bits_rate=0, double_audio=False, crop_width=0, crop_height=0):
         command_args = ConvertVideo.build_command_args(source_path, destination_path, output_video_format, frame_rate,
                                                        range, resolution, sound_file, input_decode_mode,
                                                        output_video_codec, output_pixel_format,
                                                        output_encode_mode, video_bits_rate, output_audio_codec,
+                                                       output_audio_samples,
                                                        audio_sampling_frequency, audio_bits_rate, double_audio,
                                                        crop_width, crop_height)
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
@@ -761,15 +858,43 @@ class ConvertVideo(object):
     def convert_sequence(cls, pattern, start, duration, frame_rate, destination_path, output_video_format,
                          resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                         audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, sounds=None):
+                         output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+                         double_audio=False, sounds=None, layer=None,
+                         gamma=None):
+        """
+        :param pattern:
+        :param start:
+        :param destination_path:
+        :param output_video_format:
+        :param frame_rate:
+        :param duration:
+        :param resolution:
+        :param sound_file:
+        :param input_decode_mode:
+        :param output_video_codec:
+        :param output_pixel_format:
+        :param output_encode_mode:
+        :param video_bits_rate:
+        :param output_audio_codec:
+        :param output_audio_samples:
+        :param audio_sampling_frequency:
+        :param audio_bits_rate:
+        :param double_audio:
+        :param sounds: list of dict ("path": sound path, "offset": sound offset in frames,
+          "source_start": first frame of sound to take, "source_end": last frame of sound to take)
+        :param layer:
+        :param gamma:
+        :return:
+        """
         command_args = ConvertVideo.build_sequence_conversion_command_args(
             pattern, start, destination_path,
             output_video_format, frame_rate, duration,
             resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
-            output_encode_mode, video_bits_rate, output_audio_codec,
-            audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds
+            output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
+            audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds, layer=layer, gamma=gamma
         )
+
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
         subprocess.check_call(command_args, cwd=os.path.dirname(pattern))
 
@@ -777,7 +902,8 @@ class ConvertVideo(object):
     def convert_multi_sequences(cls, sequences, destination_path, output_video_format, duration=0,
                          resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                         audio_sampling_frequency=0, audio_bits_rate=0, double_audio=True, sounds=None):
+                         output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+                         double_audio=False, sounds=None):
         import shutil
         from smks_studio.utils import file as file_utils
 
@@ -818,7 +944,7 @@ class ConvertVideo(object):
             output_video_format,
             duration, resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
-            output_encode_mode, video_bits_rate, output_audio_codec,
+            output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
             audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds
         )
 
@@ -932,10 +1058,31 @@ class ConvertVideo(object):
         result = ['']
         for codec in codecs:
             codec = codec.lower()
-            if 'audio' in codec or 'h26' in codec or 'apple' in codec:
+            if 'audio' in codec or 'h26' in codec or 'apple' in codec or ('pcm' in codec and 'signed' in codec):
                 codec = codec.replace('\t', ' ').strip().split(' ')
                 codec = [c for c in codec if c]
                 result.append(codec[0].upper() + ':\t' + ' '.join(codec[1:]))
+        return result
+
+    @classmethod
+    def available_audio_samples(cls):
+        """
+        :return: all audio samples (bits depth)
+        """
+        import subprocess
+        args = [cls.executable(), '-hide_banner', '-sample_fmts']
+        out = subprocess.check_output(args)
+        codecs = [codec for codec in out.decode().replace('\r', '').split('\n') if 'name' not in codec]
+        result = ['']
+        for codec in codecs:
+            codec = codec.lower()
+            part = [p for p in codec.split(' ') if p.strip()]
+            try:
+                int(part[-1])
+            except (ValueError, TypeError, IndexError):
+                pass
+            else:
+                result.append(part[0].upper() + ':\t' + ' '.join(part[1:]))
         return result
 
 
@@ -1052,10 +1199,11 @@ class ConvertVideoAction(EditAction):
             if width and height:
                 self.export_name.set("%s[%sx%s_%smin%s].%s" % (
                                      basename, width, height,
-                                     str(mins), str(seconds),
+                                     mins, seconds,
                                      format
                                      ))
-            self.export_path.set(os.path.dirname(path))
+            if not self.export_path.get() or not os.path.exists(self.export_path.get()):
+                self.export_path.set(os.path.dirname(path))
         self.message.set("Convert %r to:" % path[:255])
         return [self.CANCEL, self.OK]
 

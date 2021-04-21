@@ -111,6 +111,9 @@ class KitsuClient(ProdTrackerClient):
             shots.append(shot)
         return shots
 
+    def get_shot(self, shot_id):
+        return gazu.shot.get_shot(shot_id)
+
     @handle_route_error
     def get_asset_tasks(self, asset):
         tasks = []
@@ -198,8 +201,7 @@ class KitsuClient(ProdTrackerClient):
         if is_main_preview:
             gazu.task.set_main_preview(preview_file)
 
-    @handle_route_error
-    def add_previews(self, task, preview_files, is_main_preview=False, status=None):
+    def add_previews(self, task, preview_files, is_main_preview=False, status=None, force=False):
         import tempfile
         from smks_studio.utils.file import is_video
         from smks_studio.flow.common.action.video import ConvertVideo
@@ -213,7 +215,7 @@ class KitsuClient(ProdTrackerClient):
             if is_video(preview_file):
                 basename = os.path.basename(preview_file)
                 dst_file = os.path.join(tempfile.gettempdir(), basename+'.mp4')
-                if os.path.basename(dst_file) not in existing_files:
+                if force or os.path.basename(dst_file) not in existing_files:
                     ConvertVideo.convert(preview_file, dst_file, 'mp4')
                     filtered_files.append(dst_file)
                     handled.append(preview_file)
@@ -315,8 +317,16 @@ class KitsuClient(ProdTrackerClient):
 
     @handle_route_error
     def set_task_status(self, task_id, status):
-        status = gazu.task.get_task_status_by_short_name(status.lower())
+        status = gazu.task.get_task_status_by_short_name(status)
         gazu.task.add_comment(task_id, status, "%s change the status" % getpass.getuser())
+
+    def set_shot_task_status(self, sequence_name, shot_name, task_name, status):
+        shot_id = self.find_shot_id(sequence_name, shot_name)
+        tasks = self.get_shot_tasks(shot_id)
+        for task in tasks:
+            if task['task_type_name'] == task_name:
+                task_id = task['id']
+        self.set_task_status(task_id, status)
 
     def get_status_by_name(self, name):
         self._update_status()
@@ -401,3 +411,11 @@ class KitsuClient(ProdTrackerClient):
             for i in range(casted.get("nb_occurences", 1)):
                 casting.append((casted["asset_name"], casted["asset_id"]))
         return casting
+
+    def get_entity_from_id(self, id, type):
+        if type == "shot":
+            return gazu.shot.get_shot(id)["entity"]
+        elif type == "asset":
+            return gazu.asset.get_asset(id)["entity"]
+        elif type == "task":
+            return gazu.task.get_task(id)["entity"]

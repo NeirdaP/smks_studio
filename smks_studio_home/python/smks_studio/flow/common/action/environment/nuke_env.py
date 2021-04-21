@@ -61,6 +61,7 @@ class NukeEnvironment(Environment):
     project_tools_path = flow.Computed()
     nuke_project_tools_path = flow.Computed()
     license_server = flow.Param('4101@supafarm01')
+    neat_license_server = flow.Param('25053@supafarm01')
     user_away_path = flow.Computed()
 
     def __init__(self, parent, name):
@@ -112,6 +113,9 @@ class NukeEnvironment(Environment):
 
     def setup_editor_variable(self, for_rendering):
         self._env['foundry_LICENSE'] = self.license_server.get()
+        if for_rendering:
+            self._env['neatlab_LICENSE'] = self.neat_license_server.get()
+
         self._env['NUKE'] = self.get_editor()
 
         self._env['NUKE_NUM_THREAD'] = "%NUMBER_OF_PROCESSORS%"

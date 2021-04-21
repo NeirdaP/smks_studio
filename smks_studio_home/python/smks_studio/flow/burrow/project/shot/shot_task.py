@@ -65,6 +65,7 @@ class UpdateInputsFromCastingAction(SmksAction):
 
     def run(self, button):
         self._inputs.update_from_casting()
+        self._inputs.touch()
 
 
 class ShotInputs(Inputs):
@@ -208,12 +209,17 @@ class MakeBAB(SmksAction):
     OK = "Launch the rabbid !"
     DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
 
-    def run(self, button):
-        if button is self.CANCEL:
-            return
+    def process(self):
         self._bab.build(self.burn_in.get())
         if self.send_to_prod_tracker.get():
             self._bab.send_to_prod_tracker(self.change_status.get())
+
+    def run(self, button):
+        import threading
+
+        if button is self.CANCEL:
+            return
+        threading.Thread(target=self.process).start()
 
 
 class BABGroup(Video):
@@ -278,6 +284,7 @@ class BABGroup(Video):
             lens = 'unknown'
             user = 'unknown'
 
+            shot_sounds = []
             if os.path.exists(meta_file):
                 with open(meta_file) as fp:
                     data = json.load(fp)
@@ -287,6 +294,13 @@ class BABGroup(Video):
                     sound["path"] = os.path.join(source_dir, sound["filename"])
                     sounds.append(sound)
                 fps = data.get("frame_rate", fps)
+
+            if not shot_sounds:
+                for sound_path in shot.get_sounds():
+                    sound = dict()
+                    sound["offset"] = shot.montage.first.get()
+                    sound["path"] = sound_path
+                    sounds.append(sound)
 
             if data:
                 duration = data.get('frame_count')

@@ -472,6 +472,8 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     def _fill_ui(self, ui):
         super(SmksAction, self)._fill_ui(ui)
 
+        if ui.get('icon', 'action') == 'action' and 'remove' in self.name() or 'delete' in self.name():
+            ui['icon'] = 'delete'
         if ui.get("tooltip") is None:
             ui["tooltip"] = self.action_brief()
 
@@ -568,11 +570,14 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         :param (dict) extra_filters: extra dict defined by rows_extra_filters method
         :return:
         """
-        if not filters or '*' in filters or any(filter in item_name.lower() for filter in filters):
+        if not filters or '*' in filters or all(filter in item_name.lower() for filter in filters):
             return self.get_mapped(item_name)
         return None
 
     def rows_extra_filters(self):
+        """
+        Define filters according to some custom Param
+        """
         return dict()
 
     def rows(self, filter='', page_size=None):
@@ -675,7 +680,7 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     def mapped_names(self, page_num=0, page_size=None):
         if page_size is not None:
             first = (page_num * page_size)
-            last = first + page_size
+            last = first + page_size - 1
             return self._mapped_names.get_range(first, last)
         return self._mapped_names.get()
 

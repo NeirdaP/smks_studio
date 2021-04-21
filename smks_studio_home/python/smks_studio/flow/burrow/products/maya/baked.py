@@ -75,9 +75,12 @@ class MayaAnimBaked(MayaAlembicBaked):
     FAMILY = 'AnimBaked'
     _shot = flow.Parent(4)
 
+    def update_from_source(self, source):
+        pass
+
 
 class CameraBaked(MayaAnimBaked):
-
+    INGEST_PRIORITY = 100
     FAMILY = 'CameraBaked'
 
     def build(self, job, worker):
@@ -105,18 +108,21 @@ class CameraBaked(MayaAnimBaked):
 
 
 class MayaActorAnimBaked(MayaAnimBaked):
+    INGEST_PRIORITY = 200
     FAMILY = 'ActorAnimBaked'
 
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)
 
     def link_to_asset(self):
-        for asset in self._shot.casting.mapped_items():
-            if asset.name() == self.namespace.get():
-                self.asset_from.set(asset.casted)
+        namespace = self.namespace.get()
+        input = self._task.inputs.get_mapped(namespace)
 
-    def update_from_source(self, source):
-        pass
+        if not input:
+            return False
+
+        self.asset_from.set(input.asset.get())
+        return True
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -159,6 +165,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
 class MayaActorLayoutBaked(MayaAnimBaked):
     FAMILY = 'ActorLayoutBaked'
+    INGEST_PRIORITY = 230
 
     assets_linked = flow.Param("")
 
@@ -188,7 +195,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
 
         worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
         ctrls_fly = ["%s:c_FLY" % namespace for namespace in namespaces]
-        export_transforms(ctrls_fly, product_file, messager=worker.message, scale=0.1)
+        export_transforms(ctrls_fly, product_file, messager=worker.warning, scale=0.1)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():

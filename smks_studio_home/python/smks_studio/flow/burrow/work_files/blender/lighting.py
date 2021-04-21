@@ -11,26 +11,120 @@ from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.common.action.blender import BlenderContext
-from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LightingContextMusterGroup, LightingMusterGroup
-from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
-    BlenderActorRenderLO, BlenderActorRenderMD
+from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, ConfoAnimContextMusterGroup, \
+    ConfoAnimMusterGroup, LightingContextMusterGroup, LightingMusterGroup
+from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD,\
+    BlenderActorRenderLO, BlenderActorRenderProxy, BlenderActor, SceneDescriptionActor
 
 
-from kabaret.flow.values import ChoiceValue
-class ActorRenderChoices(ChoiceValue):
+class UpdateInputsAction(flow.Action):
+    _work = flow.Parent(2)
 
-    def __init__(self, parent, name):
-        super(ActorRenderChoices, self).__init__(parent, name)
-        self._choices = {
-            BlenderActorRenderUHI.type_name(): BlenderActorRenderUHI,
-            BlenderActorRenderHI.type_name(): BlenderActorRenderHI,
-            BlenderActorRenderMD.type_name(): BlenderActorRenderMD,
-            BlenderActorRenderLO.type_name(): BlenderActorRenderLO
-        }
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._work.update()
+
+
+class UpdateViewLayersAction(flow.Action):
+    _work = flow.Parent(3)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._work.create_view_layers()
+
+
+class RemoveEmptyViewLayersAction(flow.Action):
+    _work = flow.Parent(3)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+
+        view_layers = bpy.context.scene.view_layers
+        collections = bpy.data.collections
+
+        for collection in collections.get(self._work.view_layers_collection_name()).children:
+            if not collection.all_objects:
+                view_layer = view_layers.get(collection.name)
+                view_layers.remove(view_layer)
+
+                bpy.data.collections.remove(collection)
+
+
+class SelectionToViewLayerAction(flow.Action):
+    _work = flow.Parent(3)
+
+    def get_target_collection(self):
+        raise NotImplementedError()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import create_view_layer
+
+        create_view_layer(self.get_target_collection())
+        root_col = blender_utils.create_collection(self._work.view_layers_collection_name(), suffix=False)
+
+        for obj in bpy.context.selected_objects:
+            target_col = blender_utils.create_collection(self.get_target_collection(), suffix=False, parent=root_col)
+
+            for col in obj.users_collection:
+                if col.name in [view_layer.name for view_layer in bpy.context.scene.view_layers]:
+                    col.objects.unlink(obj)
+
+            target_col.objects.link(obj)
+
+
+class SelectionToMaster(SelectionToViewLayerAction):
+    def get_target_collection(self):
+        return "Master"
+
+
+class SelectionToGlass(SelectionToViewLayerAction):
+    def get_target_collection(self):
+        return "Glass"
+
+
+class SelectionToHolo(SelectionToViewLayerAction):
+    def get_target_collection(self):
+        return "Holo"
+
+
+class SelectionToCustom(SelectionToViewLayerAction):
+    _group = flow.Parent(1)
+
+    def get_target_collection(self):
+        return self._group.custom_name.get()
+
+
+class ViewLayerManager(flow.Object):
+    with flow.group("View Layer Manager"):
+        update_view_layers = flow.Child(UpdateViewLayersAction)
+        remove_empty = flow.Child(RemoveEmptyViewLayersAction)
+    with flow.group("Selection to"):
+        master = flow.Child(SelectionToMaster)
+        glass = flow.Child(SelectionToGlass)
+        holo = flow.Child(SelectionToHolo)
+    with flow.group("Selection to custom"):
+        custom_name = flow.Param("")
+        custom = flow.Child(SelectionToCustom)
+
 
 class SwitchActorAction(flow.Action):
+    _group = flow.Parent()
     _work = flow.Parent(3)
-    actor_manager_group = flow.Parent()
+
+    def get_actor_resolution(self):
+        raise NotImplementedError()
 
     def needs_dialog(self):
         return False
@@ -40,13 +134,16 @@ class SwitchActorAction(flow.Action):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender.utils import replace_linked_collection
 
-        actor_choose = self.actor_manager_group.actor.get()
+        actor_choose = self.get_actor_resolution()
 
-        objects = bpy.context.selected_objects
+        if self._work.selected_asset.get():
+            objects = bpy.context.selected_objects
+        else:
+            objects = bpy.data.objects
 
         asset_collections = set()
         for obj in objects:
-            asset_collections.update(obj.users_collections)
+            asset_collections.update(obj.users_collection)
 
         for collection in asset_collections:
             if not "reference_id" in collection.keys():
@@ -60,6 +157,26 @@ class SwitchActorAction(flow.Action):
             collection["actor_resolution"] = actor_choose
 
 
+class SwitchToActorHigh(SwitchActorAction):
+    def get_actor_resolution(self):
+        return BlenderActorRenderHI.type_name()
+
+
+class SwitchToActorMid(SwitchActorAction):
+    def get_actor_resolution(self):
+        return BlenderActorRenderMD.type_name()
+
+
+class SwitchToActorLow(SwitchActorAction):
+    def get_actor_resolution(self):
+        return BlenderActorRenderLO.type_name()
+
+
+class SwitchToActorProxy(SwitchActorAction):
+    def get_actor_resolution(self):
+        return BlenderActorRenderProxy.type_name()
+
+
 class ShowActorsManager(flow.Object):
 
     _asset = flow.Parent(6)
@@ -67,18 +184,12 @@ class ShowActorsManager(flow.Object):
     _work = flow.Parent(2)
 
     with flow.group("Switch actor"):
+        #from_camera_distance = flow.Child(UpdateActorFromCamera)
         selected_asset = flow.BoolParam(True)
-        actor = flow.Param([], ActorRenderChoices)
-
-
-class UpdateInputsAction(flow.Action):
-    _work = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        self._work.update()
+        switch_to_high = flow.Child(SwitchToActorHigh)
+        switch_to_mid = flow.Child(SwitchToActorMid)
+        switch_to_low = flow.Child(SwitchToActorLow)
+        switch_to_proxy = flow.Child(SwitchToActorProxy)
 
 
 class LightingContext(BlenderContext):
@@ -87,6 +198,7 @@ class LightingContext(BlenderContext):
 
     update_inputs = flow.Child(UpdateInputsAction)
     switch_actors = flow.Child(ShowActorsManager)
+    view_layer_manager = flow.Child(ViewLayerManager)
     muster = flow.Child(LightingContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
@@ -113,6 +225,10 @@ class LightingContext(BlenderContext):
             session.create_view(bl_space_type="VIEW_3D")
 
 
+class ConfoAnimContext(LightingContext):
+    muster = flow.Child(ConfoAnimContextMusterGroup)
+
+
 class BlenderLightingWork(BlenderWork):
 
     _shot = flow.Parent(4)
@@ -135,10 +251,13 @@ class BlenderLightingWork(BlenderWork):
         return self._shot.set_shots_info(info)
 
     def default_collection_name(self):
-        return self._shot.name()
+        return "ASSETS"
+
+    def view_layers_collection_name(self):
+        return "VIEW_LAYERS"
 
     def get_default_actor_resolution(self):
-        return "Actor Render HI"
+        return "Actor Render MD"
 
     def build(self, job, worker):
         import bpy
@@ -154,18 +273,19 @@ class BlenderLightingWork(BlenderWork):
         if main_source:
             source_path = main_source.file_path()
 
-        job.set_progress(0, 100, "Initialize")
         self.pre_configure_scene(job, worker, source_path, work_path, is_update)
 
         if not is_update:
-            self.configure_scene(worker, source_path)
+            self.configure_scene(job, worker, source_path)
 
-        job.set_progress(75, 100, "Saving")
+        job.set_progress(80, 100, "Saving")
         bpy.ops.file.make_paths_absolute()
         bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
 
+        # self.post_configure_scene(job, worker)
+
         if job.do_publish.get():
-            job.set_progress(80, 100, "Publishing")
+            job.set_progress(90, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def update(self, **kwargs):
@@ -177,18 +297,18 @@ class BlenderLightingWork(BlenderWork):
             in_blender_gui = (bpy.app.background is not None) and not bpy.app.background
 
         if in_blender_gui:
-            from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
             from smks_studio.flow.burrow.work_files.blender import FakeBlenderWorker
+            from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 
             main_source = self.main_source.get()
-            default_collection = blender_utils.create_collection(self.default_collection_name())
             source_path = ''
             if main_source:
                 source_path = main_source.file_path()
 
+            self._task.inputs.update_from_casting()
+
             errors = []
             for input in self._task.inputs.mapped_items():
-                blender_utils.set_active_collection(default_collection.name)
                 self._ingest_input(FakeBlenderWorker(), source_path, input, True)
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
@@ -197,64 +317,111 @@ class BlenderLightingWork(BlenderWork):
             super(BlenderWork, self).update(**kwargs)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender import fx as blender_fx
         from ...project.casting.asset_actor_input import AssetActorInput
-
         from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
         from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
         from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
-        from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
+        from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
+            CameraDistanceJsonProduct, CameraAttributesJsonProduct
 
         print("\n")
 
-        # IMPORT ACTOR RENDER
+        if not input.enabled.get():
+            return
+
+        namespace = input.namespace.get()
+
+        # GET PRODUCT
         if isinstance(input, AssetActorInput):
-            self.ingest_actor_render(input, worker, is_update)
-
-        if isinstance(input, ProductRefInput):
+            product = input.actor.get_actor()
+        elif isinstance(input, ProductRefInput):
             product = input.product.get()
+        else:
+            return
 
-            if isinstance(product, MayaActorAnimBaked):
-                self.ingest_anim_baked(input, worker, is_update)
+        if product is None:
+            self._task.inputs.remove(input.name())
 
-            elif isinstance(product, MayaActorLayoutBaked):
-                self.ingest_layout_baked(input, worker, is_update)
+        elif isinstance(product, BlenderActor):
+            if blender_utils.get_root_from_reference(namespace, get_type="collection"):
+                return
+            self.ingest_actor_render(input, worker)
 
-            elif isinstance(product, CameraBaked):
-                self.ingest_camera(input, worker, is_update)
+        elif isinstance(product, SceneDescriptionJson):
+            product.read_and_apply(BlenderSceneDescription,
+                                 sd_version=input.version.get(),
+                                 asset_visitor=None,
+                                 id_matching=self._shot.sd_id_matching())
 
-            elif isinstance(product, SceneDescriptionJson):
-                product.read_and_apply(BlenderSceneDescription,
-                                       sd_version=input.version.get(),
-                                       asset_visitor=None)
+        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
+            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
+            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
+                               and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
 
-            elif isinstance(product, ActorsAttributesJsonProduct):
-                product.read_and_apply()
+            focal_animation = camera_json.get_value("focalLength")
+            max_focal = max(focal_animation.values())
 
-            """elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend":
-                lights_collection = blender_utils.create_collection("LT")
-                blender_utils.append_blender_objects(product.get_direct_read_path(),
-                                                     collection_pattern='LT',
-                                                     destination=lights_collection)"""
+            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
+
+        elif isinstance(product, MayaActorAnimBaked):
+            self.ingest_anim_baked(input, worker)
+
+        elif isinstance(product, MayaActorLayoutBaked):
+            self.ingest_layout_baked(input, worker)
+
+        elif isinstance(product, CameraBaked):
+            if not blender_utils.get_camera(self._shot.get_cameras()):
+                self.ingest_camera(input, worker)
+
+        elif isinstance(product, ActorsAttributesJsonProduct):
+            product.read_and_apply()
+
+            # particles set
+            for col in bpy.data.collections:
+                if not "namespace" in col.keys():
+                    continue
+
+                ctrl = [obj for obj in col.all_objects if "rigAdd" in obj.name]
+                emitters = [obj for obj in col.all_objects if obj.particle_systems]
+                if emitters:
+                    if not ctrl:
+                        worker.warning("%s : no CTRL_rigAdd found to bake particles" % namespace)
+                    else:
+                        blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
+                        blender_fx.bake_particles(emitters)
+
+
+        elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
+                and not self._shot.name() in product.get_direct_read_path():
+            self.ingest_keyshot(worker, input=input)
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import remove_all_in_collection
+
+        job.set_progress(0, 100, "Copy Confo")
         bpy.ops.wm.open_mainfile(filepath=source_path)
-
-    def configure_scene(self, worker, source_path):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        super(BlenderLightingWork, self).configure_scene(worker, source_path)
-
-        camera = blender_utils.get_camera(self._shot.get_cameras())
-        blender_utils.set_active_camera(camera)
 
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
 
-        blender_utils.create_collection("Hologram", suffix=False)
+        for col in bpy.data.collections:
+            if col.name in ("MT", "LT"):
+                remove_all_in_collection(col)
 
-        holdout_col = blender_utils.create_collection("Holdout", suffix=False)
-        blender_utils.find_layer_collection(holdout_col.name).holdout = True
+        job.set_progress(30, 100, "Ingest keyShot")
+        self.ingest_keyshot(worker)
+
+    def configure_scene(self, job, worker, source_path):
+        job.set_progress(60, 100, "Configure scene")
+        super(BlenderLightingWork, self).configure_scene(worker, source_path)
+        self.create_view_layers()
+
+    def post_configure_scene(self, job, worker):
+        return
 
     def apply_blender_settings(self, scene=None):
         from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
@@ -266,9 +433,11 @@ class BlenderLightingWork(BlenderWork):
             import bpy
             scene = bpy.context.scene
 
-        scene.view_layers[0].name = "Master"
+        scene.view_layers[0].name = "All"
         scene.frame_start = first
         scene.frame_end = last
+
+        scene.render.use_simplify = False
 
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
@@ -285,7 +454,7 @@ class BlenderLightingWork(BlenderWork):
 
         return False
 
-    def ingest_actor_render(self, input, worker, is_update=None):
+    def ingest_actor_render(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
             reference_external_scene, get_root_from_reference, find_layer_collection
 
@@ -303,7 +472,8 @@ class BlenderLightingWork(BlenderWork):
         if type(actor_input) in self._task.enabled_casting_actor_types() \
                 and actor_input._asset.ASSET_SHORT_TYPE != "BG":
 
-            asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False)
+            root_col = create_collection(self.default_collection_name(), suffix=False)
+            asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
             actor_filepath = actor_input.get_direct_read_path()
 
             if not os.path.isfile(actor_filepath):
@@ -332,7 +502,7 @@ class BlenderLightingWork(BlenderWork):
                 asset_root["reference_id"] = namespace
                 asset_root["actor_resolution"] = actor_res
             else:
-                worker.warning("%s : import actor failed" % namespace)
+                worker.warning("%s : import actor incorrect" % namespace)
                 return
 
             # hide useless collection
@@ -341,9 +511,9 @@ class BlenderLightingWork(BlenderWork):
                     layer = find_layer_collection(col.name)
                     layer.exclude = True
 
-    def ingest_anim_baked(self, input, worker, is_update=None):
+    def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects, have_alembic
 
         namespace = input.namespace.get()
         product = input.product.get()
@@ -355,17 +525,34 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("%s : cannot find collection" % namespace)
             return
 
+        if have_alembic(asset_collection.all_objects):
+            return
+
         worker.message("%s : apply ActorAnimBaked" % namespace)
+
+        def matching_func(obj, abc_obj_path):
+            from fnmatch import fnmatch
+            path = abc_obj_path.path.lower().replace("_", "").replace("-", "").replace("0", "")
+            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "").replace("0", "")
+            return fnmatch(path, maya_name)
+
+        obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]
+
         assign_alembic_to_objects(
-            asset_collection.all_objects,
+            obj_to_assign,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: "%sShape" % obj["maya_name"] in abc_obj_path.path,
+            is_match=matching_func,
             type="modifier",
             read_data={"VERT", "POLY"})
+        assign_alembic_to_objects(
+            obj_to_assign,
+            abc_filepath,
+            is_match=matching_func,
+            type="constraint")
 
-    def ingest_layout_baked(self, input, worker, is_update=None):
+    def ingest_layout_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import assign_alembic_to_objects, have_alembic
 
         namespace = input.namespace.get()
         product = input.product.get()
@@ -375,20 +562,22 @@ class BlenderLightingWork(BlenderWork):
         asset_roots = []
         for sub_namespace in list(namespace.split(", ")):
             root = get_root_from_reference(sub_namespace, get_type="object")
+
             if root:
                 worker.message("%s : apply actorLayoutBaked" % sub_namespace)
-                asset_roots.append(root)
+                if not have_alembic(root):
+                    asset_roots.append(root)
             else:
                 worker.warning("%s : cannot find root" % sub_namespace)
 
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: abc_obj_path.path.endswith("%s:locator" % obj["reference_id"]),
+            is_match=lambda obj, abc_obj_path: abc_obj_path.path == "/%s:locator" % obj["reference_id"],
             type="constraint",
             scale=1)
 
-    def ingest_camera(self, input, worker, is_update=None):
+    def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
 
         from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
@@ -397,7 +586,8 @@ class BlenderLightingWork(BlenderWork):
 
         product = input.product.get()
 
-        cam_col = create_collection("CM", suffix=False)
+        root_col = create_collection(self.default_collection_name(), suffix=False)
+        cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
         import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
 
@@ -409,15 +599,130 @@ class BlenderLightingWork(BlenderWork):
             camera = get_camera(self._shot.get_cameras())
             product.read_and_apply(camera)
 
+    def ingest_keyshot(self, worker, input=None):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        product = None
+
+        if not input:
+            for input in self._task.inputs.mapped_items():
+
+                if isinstance(input, ProductRefInput):
+                    if input.product.get() is None:
+                        self._task.inputs.remove(input.name())
+
+                    elif os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
+                            and not self._shot.name() in input.product.get().get_direct_read_path():
+                        product = input.product.get()
+        else:
+            product = input.product.get()
+
+        if not product:
+            worker.warning("KeyShot not found in inputs")
+            return
+
+        for col_name in ("MT", "LT"):
+            if blender_utils.find_collection(col_name):
+                continue
+
+            root_col = blender_utils.create_collection(self.default_collection_name(), suffix=False)
+            blender_utils.append_blender_objects(product.get_direct_read_path(),
+                                                 collection_pattern=col_name,
+                                                 suffix=False,
+                                                 destination=root_col)
+
+    def create_view_layers(self):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import set_layer_collection_visibility
+
+        root_col = blender_utils.create_collection(self.view_layers_collection_name(), suffix=False)
+
+        root_col_names = [self.default_collection_name(), self.view_layers_collection_name()]
+        lighting_col_names = ["CM", "LT", "MT"]
+        protected_col_names = root_col_names + lighting_col_names
+
+        view_layers = bpy.context.scene.view_layers
+        main_view_layer = view_layers.get("All")
+
+        for view_layer in view_layers:
+            if view_layer == main_view_layer:
+                continue
+
+            new_col = blender_utils.create_collection(view_layer.name, suffix=False, parent=root_col)
+
+            if view_layer.name == "Master":
+                master_col = new_col
+                for obj in bpy.data.objects:
+
+                    # get only meshes
+                    if obj.type != "MESH":
+                        continue
+                    # do not evaluated object in lighting_col
+                    hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
+                    if any(col_name in [col.name for col in hierarchy_collections] for col_name in lighting_col_names):
+                        continue
+
+                    for used_col in obj.users_collection:
+                        try:
+                            if not blender_utils.find_layer_collection(used_col.name,
+                                                                       view_layer=main_view_layer).exclude:
+                                master_col.objects.link(obj)
+                        except:
+                            pass
+
+            elif view_layer.name == "Glass":
+                glass_col = new_col
+                glass_obj = [obj for obj in bpy.data.objects if obj.get("Glass")]
+                try:
+                    blender_utils.switch_collection(glass_obj, master_col, glass_col)
+                except:
+                    pass
+
+            elif view_layer.name == "FX":
+                fx_col = new_col
+                fx_obj = [obj for obj in fx_col.all_objects if obj.type == "MESH"]
+                try:
+                    root_col.children.link(fx_col)
+                    blender_utils.switch_collection(fx_obj, master_col, fx_col)
+                except:
+                    pass
+
+        for view_layer in view_layers:
+            if view_layer == main_view_layer:
+                continue
+
+            protected_col_names.append(view_layer.name)
+            to_affect_col = [vl.name for vl in view_layers if vl.name != view_layer.name]
+
+            main_layers_col = [layer for root_layer in view_layer.layer_collection.children for layer in root_layer.children]
+
+            for layer_col in main_layers_col:
+
+                if layer_col.name not in protected_col_names:
+                    set_layer_collection_visibility(layer_col, "exclude", view_layer=view_layer)
+
+                if view_layer.name == "Master" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+
+                elif layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "holdout", view_layer=view_layer)
+
+                if view_layer.name == "Glass" and layer_col.name in to_affect_col:
+                    set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+
 
 class BlenderConfoAnimWork(BlenderLightingWork):
+    muster = flow.Child(ConfoAnimMusterGroup)
 
     def get_default_actor_resolution(self):
-        return "Actor Render HI"
+        return "Actor Render MD"
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
+
+        job.set_progress(0, 100, "Initialize")
 
         if not is_update or not os.path.isfile(work_path):
             blender_utils.remove_all()
@@ -427,48 +732,67 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         else:
             bpy.ops.wm.open_mainfile(filepath=work_path)
 
+        blender_utils.create_collection(self.default_collection_name(), suffix=False)
+
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress(10 + (i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+            job.set_progress((i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
             self._ingest_input(worker, source_path, input, is_update)
 
-    def configure_scene(self, worker, source_path):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-
-        camera = blender_utils.get_camera(self._shot.get_cameras())
-
-        if camera:
-            blender_utils.set_active_camera(camera)
-            camera.data.dof.use_dof = True
-            camera.data.dof.aperture_fstop = 0.8
-
+    def configure_scene(self, job, worker, source_path):
+        job.set_progress(70, 100, "Configure scene")
         self.apply_blender_settings()
+
+        """
+        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
+        import bpy
+        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
+        vs_system = self.root().project().versioning_system()
+        render_product.ensure_version_exists(version, in_repo=True)
+        bpy.data.scene.render.filepath = render_product.folder.path_basename() + ".####"
+        """
+
+    def post_configure_scene(self, job, worker):
+        import bpy
+        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
+
+        job.set_progress(70, 100, "Rendering preview")
+
+        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
+        bpy.context.scene.render.filepath = render_product.folder.path() + ".####"
+
+        bpy.ops.render.render(animation=True)
 
     def apply_blender_settings(self, scene=None):
         super(BlenderConfoAnimWork, self).apply_blender_settings()
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         if not scene:
-            import bpy
             scene = bpy.context.scene
 
         scene.render.engine = 'BLENDER_EEVEE'
 
         scene.eevee.taa_render_samples = 8
         scene.eevee.taa_samples = 8
-
         scene.eevee.use_gtao = True
-        scene.eevee.gtao_distance = 0.1
+        scene.eevee.gtao_distance = 0.2
         scene.eevee.gtao_factor = 1.5
         scene.eevee.gtao_quality = 0.5
         scene.eevee.use_gtao_bent_normals = False
 
         scene.render.use_simplify = True
-        scene.render.simplify_subdivision = 2
-        scene.render.simplify_subdivision_render = 2
+        scene.render.simplify_subdivision = 1
 
-        scene.render.image_settings.file_format = 'FFMPEG'
-        scene.render.ffmpeg.format = 'MPEG4'
-        scene.render.ffmpeg.constant_rate_factor = 'HIGH'
-        scene.render.ffmpeg.codec = 'H264'
-        scene.render.ffmpeg.gopsize = scene.render.fps
+        camera = blender_utils.get_camera(self._shot.get_cameras())
+        if camera:
+            blender_utils.set_active_camera(camera)
+            camera.data.dof.use_dof = False
+            camera.data.passepartout_alpha = 0.95
 
+        for world in bpy.data.worlds:
+            node_tree = world.node_tree
+            sky_node = node_tree.nodes.new("ShaderNodeTexSky")
+            bg = node_tree.nodes.get("Background")
+            if bg:
+                node_tree.links.new(sky_node.outputs[0], bg.inputs[0])

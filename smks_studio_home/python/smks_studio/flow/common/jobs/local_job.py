@@ -107,11 +107,43 @@ class StopJobAction(flow.Action):
 
 class LocalJob(SmksObject):
     '''
-
     Subclass this and implement the get_log_filename() and _build_script() methods.
     (and _get_worker_client_executable too)
-        
     '''
+
+    REPORT_STYLE = """
+        body { font-family: monospace; line-height: 1.5em; }
+        h3 { margin: 0;}
+        h1, h5, th { text-align: center; }
+        table { margin: auto; font-family: Segoe UI; border: thin ridge grey; }
+        th { background: #0046c3; color: #fff; max-width: 400px; padding: 5px 10px; }
+        td { vertical-align: top; font-size: 11px; padding: 5px 20px; color: #000; }
+        tr { background: #b8d1f3; }
+        tr:nth-child(even) { background: #dae5f4; }
+        tr:nth-child(odd) { background: #b8d1f3; }
+        div.asset {
+            padding: 5px 20px;
+        }
+        h3.maya {
+            background: turquoise;
+            padding: 5px;
+        }
+        h3.blender {
+            background: orange;
+            padding: 5px;
+        }
+        h4.valid {
+            background: green;
+            color: white;
+            padding: 5px;
+        }
+        ul.warnings {
+            margin-top: 0;
+            background: cornsilk;
+            padding: 5px;
+            padding-left: 30px;
+        }
+    """
 
     class AbortedError(Exception):
 
@@ -160,6 +192,10 @@ class LocalJob(SmksObject):
     def __init__(self, parent, name):
         super(LocalJob, self).__init__(parent, name)
         self._process = None
+
+    def title(self):
+        from smks_studio.utils.python.string import titlelized
+        return '%s (%s)' % (titlelized(self.__class__.__name__), self.name().replace('_', ' ').title())
 
     def get_environment_namespace(self):
         raise NotImplementedError()
@@ -342,6 +378,9 @@ class LocalJob(SmksObject):
         if self.status.get() == self.ERROR_STATUS:
             type = 'error'
             status = '<b><font color="#F05656">ERROR</font></b>'
+        elif self.warnings.get():
+            type='warning'
+            status = '<b><font color="#FFA700">DONE</font></b>'
         elif not self.notify_end.get():
             self._parent.touch()
             return
@@ -360,8 +399,8 @@ class LocalJob(SmksObject):
             user=getpass.getuser(),
             type=type,
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content="The job %s from %s ended with status %s<br/><br/>Message: %s" % (
-                self.name(), self._mng.parent.oid(),
+            content="The job <b>%s</b> from %s ended with status %s<br/><br/>Message: %s" % (
+                self.title(), self._mng.parent.oid(),
                 status, message
             )
         )))
@@ -438,6 +477,14 @@ class LocalJob(SmksObject):
         return "%s: <b>Progression</b>=%d%% <b>Status</b>=%s" % \
                (self._jobs.name(), self.progress.get(), status)
 
+    def get_log(self):
+        try:
+            with open(self.log_filename.get()) as fp:
+                return fp.read()
+        except Exception as e:
+            print(e)
+            return ""
+
     def submit(self):
         '''
         Must be implemented to execute the job in another process.
@@ -447,6 +494,137 @@ class LocalJob(SmksObject):
 #        cmd = ('start', 'cmd', '/C', executable, self.oid()) # use /K instead of /C to keep shell open
 #        env = os.environ.copy()
 #        subprocess.Popen(cmd, shell=True, env=env)
+
+    def process_warning(self, low_line, line):
+        if low_line.startswith('error:'):
+            low_line = low_line[7:]
+        low_line = low_line.split(':', 1)[-1]
+        line = line.split('kabaret.smks_studio', 1)[-1].split(': ', 1)[-1]
+        warning_type = 'Unclassified'
+        if 'texture' in low_line or 'does not exist' in low_line:
+            warning_type = 'Path'
+        elif 'match' in low_line:
+            warning_type = 'Match'
+            if 'object' in low_line:
+                warning_type = 'Object Match'
+            if 'attribute' in low_line:
+                warning_type = 'Attribute Match'
+            if ' id ' in low_line:
+                warning_type = 'ID Match'
+        elif 'bksn' in low_line:
+            warning_type = 'BKSN'
+        if 'blender' in low_line:
+            warning_type = 'Blender %s' % warning_type
+            line = line.replace('(Blender)', '')
+        elif 'maya' in low_line:
+            warning_type = 'Maya %s' % warning_type
+            line = line.replace('(Maya)', '')
+        return warning_type, line
+
+    def write_formatted_log(self, report_filename):
+        assets = dict()
+        title = self.title()
+        current_asset = title
+        assets[current_asset] = dict(warnings=dict(), errors=dict())
+        filename = self.log_filename.get()
+
+        current_warning = None
+
+        with open(filename) as log_fp:
+            for line in log_fp.readlines():
+                if current_warning:
+                    if line.startswith('\t'):
+                        current_warning[2].append(line)
+                        continue
+                    else:
+                        warning_type, warning, sublines = current_warning
+                        warning += '<ul>%s</ul>' % ''.join('<li>%s</li>' % sl.replace('\t-', '') for sl in sublines)
+                        assets[current_asset]['warnings'][warning_type].append(warning)
+                        current_warning = None
+                if 'Batch ENDED' in line:
+                    break
+
+                if 'Execute script for' in line:
+                    current_asset = line.rsplit('Execute script for', 1)[-1]
+                    if current_asset not in assets:
+                        assets[current_asset] = dict(warnings=dict(), errors=dict())
+                if current_asset:
+                    low_line = line.lower()
+                    if ' warning' in low_line or ' error' in low_line or ' ERR:' in line:
+                        warning_type, line = self.process_warning(low_line, line)
+                        if warning_type not in assets[current_asset]['warnings']:
+                            assets[current_asset]['warnings'][warning_type] = []
+                        if line.endswith(':\n'):
+                            current_warning = (warning_type, line, [])
+                            continue
+                        assets[current_asset]['warnings'][warning_type].append(line)
+
+        with open(report_filename, mode='w') as report:
+            report.write("<style>%s</style>" % self.REPORT_STYLE)
+            for asset, info in assets.items():
+                if asset == title:
+                    report.write('<h2>%s</h2>' % asset)
+                else:
+                    report.write('<h1>%s</h1>' % asset)
+                report.write('<div class="asset">')
+                warnings_dict = info['warnings']
+                if warnings_dict:
+                    for type, warnings in warnings_dict.items():
+                        report.write('<h3 class="%s">%s</h3>' % (type.lower(), type))
+                        report.write('<ul class="warnings">')
+                        for warning in warnings:
+                            report.write('<li>%s</li>' % warning)
+                        report.write('</ul>')
+                elif asset != title or len(assets) == 1:
+                    report.write('<h4 class="valid">Everything is ok</h4>')
+                report.write('</div>')
+
+
+class ShowWarning(LocalJobLogEditAction):
+
+    _job = flow.Parent()
+
+    def allow_context(self, context):
+        filename = self._job.log_filename.get()
+        return filename and os.path.isfile(filename)
+
+    def _get_command_args(self, button):
+        '''
+        Subclasses may return None here to cancel the command.
+        '''
+        import tempfile
+
+        filename = self._get_edited_path(button)
+        executable = self._get_executable(button)
+
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.log', delete=False)
+        warnings = []
+        with open(filename) as log_fp:
+            for line in log_fp.readlines():
+                if 'warning' in line.lower() or 'error' in line.lower():
+                    warnings.append(line.encode('utf-8'))
+        tmp_file.writelines(warnings)
+        return [executable, tmp_file.name]
+
+
+class ShowFormattedLog(SmksAction):
+
+    _job = flow.Parent()
+
+    def allow_context(self, context):
+        filename = self._job.log_filename.get()
+        return filename and os.path.isfile(filename)
+
+    def run(self, button):
+        '''
+        Subclasses may return None here to cancel the command.
+        '''
+        import tempfile
+
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.html', encoding='utf-8', mode='w', delete=False)
+        tmp_file.close()
+        self._job.write_formatted_log(tmp_file.name)
+        os.startfile(tmp_file.name)
 
 
 class OrganLocalJob(LocalJob):
@@ -463,6 +641,10 @@ class OrganLocalJob(LocalJob):
 
         command_args = [python, '-m', organ_worker.__name__, self.oid()]
         env_dict = os.environ.copy()
+        for key in list(env_dict):
+            if 'python' in key.lower():
+                del env_dict[key]
+
         env_dict['PYTHONPATH'] = ';'.join((
             os.path.dirname(os.path.dirname(smks_studio.__file__)),
             os.path.dirname(organ_worker.__file__)
@@ -774,10 +956,10 @@ class SingleRunningJobs(Jobs):
 
         self.running_job.set(None)
 
-    def wait_current_job(self, raise_error=False):
+    def wait_current_job(self, timeout=-1, raise_error=False):
         current_job = self.running_job.get()
         if current_job:
-            current_job.wait(raise_error=raise_error)
+            current_job.wait(timeout=timeout, raise_error=raise_error)
 
     def lock(self, job):
         if job != self.running_job.get():

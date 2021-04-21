@@ -48,6 +48,7 @@ class CheckBKSN(MayaCheck):
             for node in duplicates:
                 nodes = nodes + [i for i in set_elements if i.endswith(node)]
                 self.nodes = self.nodes + nodes
+            if nodes:
                 self.logger('error', "The BKSN '{}' have different meshes with the same names: {}".format(selectionset, nodes))
         if nothing or self.emptysets or self.nodes:
             raise sc.ValidationError
@@ -85,7 +86,6 @@ class CheckMainCtrlsHierarchy(MayaCheck):
                 else:
                     break  # The hierarchy from that children is either malformed or inexistant
             else:
-                self.logger('success', 'The main controllers of the rig are valid')
                 break  # Stop the loop, all controllers have been found
         else:
             self.logger('error', 'The main controllers are malformed')
@@ -96,7 +96,8 @@ class CheckMainCtrlsHierarchy(MayaCheck):
         if len(self.nodes) != len(self.hierarchy):
             self.logger('error', 'Some ctrls are not unique: ' + str(self.nodes))
             raise sc.ValidationError
-        self.logger('success', 'The main controllers of the rig are valid')
+        else:
+            self.logger('success', 'The main controllers of the rig are valid')
 
 
 def launch_ui(checks=[], category=''):

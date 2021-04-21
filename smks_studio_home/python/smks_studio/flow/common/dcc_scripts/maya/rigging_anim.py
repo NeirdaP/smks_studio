@@ -124,6 +124,51 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
     utils.save_scene()
 
 
+def shift_time(start, end, time_shift, messager=None):
+    messager = messager or utils.print_message
+
+    if has_keyframes(start, end):
+        try:
+            shift_keys(start, end, time_shift, messager)
+        except RuntimeError as e:
+            messager("ERROR: %r" % e)
+
+    for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
+        offset_value = cmds.getAttr('{0}.offset'.format(node))
+        camera_offset = offset_value + time_shift
+        cmds.setAttr('{0}.offset'.format(node), camera_offset)
+
+    to_shift = []
+
+    for particule in cmds.ls(type="nParticle"):
+        attribute = "%s.startFrame" % particule
+        connection = cmds.listConnections(attribute, s=True, d=False, plugs=True)
+        while connection and 'animCurve' not in cmds.objectType(connection[0].split('.')[0]):
+            attribute = connection[0]
+            connection = cmds.listConnections(attribute, s=True, d=False, plugs=True)
+        to_shift.append(attribute)
+
+    for particule in cmds.ls(type="pointEmitter"):
+        attribute = "%s.rate" % particule
+        connection = cmds.listConnections(attribute, s=True, d=False, plugs=True)
+        while connection and 'animCurve' not in cmds.objectType(connection[0].split('.')[0]):
+            attribute = connection[0]
+            connection = cmds.listConnections(attribute.split('.output')[0].split('.outColor')[0], s=True, d=False,
+                                              plugs=True)
+        if 'frame' in attribute.lower():
+            to_shift.append(attribute)
+
+    for attribute in to_shift:
+        keyframes = cmds.keyframe(attribute, q=True, valueChange=True, timeChange=True)
+        if keyframes:
+            for i in range(int(len(keyframes) / 2)):
+                key_i = i * 2
+                time, value = keyframes[key_i], keyframes[key_i + 1]
+                cmds.keyframe(attribute, e=True, time=(time, time), valueChange=value + time_shift)
+        else:
+            cmds.setAttr(attribute, cmds.getAttr(attribute) + time_shift)
+
+
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                  references, original_first=None, original_last=None,
                  to_delete=None, messager=None):
@@ -137,7 +182,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     if original_first is None or original_last is None:
         original_first, original_last = utils.get_range(messager)
     duration = last - first
-    time_shift = start_frame_to_keep = end_frame_to_keep = 0
+    shift_value = start_frame_to_keep = end_frame_to_keep = 0
 
     for namespace, to_load in references.items():
         if not to_load:
@@ -150,20 +195,11 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                 messager("Error when loading %r: %r\n%s\n" % (namespace, e, traceback.format_exc()))
 
     if shots_start_frame:
-        time_shift = shots_start_frame - first
-        start_frame_to_keep = int(original_first - duration + time_shift)
-        end_frame_to_keep = int(original_last + duration - time_shift)
+        shift_value = shots_start_frame - first
+        start_frame_to_keep = int(original_first - duration + shift_value)
+        end_frame_to_keep = int(original_last + duration - shift_value)
 
-        if has_keyframes(start_frame_to_keep, end_frame_to_keep):
-            try:
-                shift_keys(start_frame_to_keep, end_frame_to_keep, time_shift, messager)
-            except RuntimeError as e:
-                messager("ERROR: %r" % e)
-        for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
-            offset_value = cmds.getAttr('{0}.offset'.format(node))
-            camera_offset = offset_value + time_shift
-            messager("Offset %s = %s" % (node, camera_offset))
-            cmds.setAttr('{0}.offset'.format(node), camera_offset)
+        shift_time(start_frame_to_keep, end_frame_to_keep, shift_value, messager)
 
         utils.set_range(shots_start_frame, shots_start_frame + duration, messager)
     else:
@@ -184,12 +220,8 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     except RuntimeError:  # There are no more commands to undo.
         pass
 
-    if time_shift:
-        shift_keys(start_frame_to_keep-duration, end_frame_to_keep + duration, -time_shift, messager)
-        for node in (cmds.ls(type="AlembicNode") + cmds.ls(type="audio")):
-            offset_value = cmds.getAttr('{0}.offset'.format(node))
-            camera_offset = offset_value - time_shift
-            cmds.setAttr('{0}.offset'.format(node), camera_offset)
+    if shift_value:
+        shift_time(start_frame_to_keep-duration, end_frame_to_keep + duration, -shift_value, messager)
     utils.set_range(original_first, original_last, messager)
 
 

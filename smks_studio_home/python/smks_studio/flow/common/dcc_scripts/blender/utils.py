@@ -305,7 +305,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
         external_cols = [user for user in lib.users_id if isinstance(user, Collection) if
                             fnmatch.fnmatch(user.name, collection_pattern)]
-
     else:
         with bpy.data.libraries.load(filepath=blender_path, link=True) as (data_src, data_dst):
             data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
@@ -405,7 +404,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     return imported
 
 
-def append_blender_objects(blender_path, id=None, collection_pattern='*', destination=None, messager=None):
+def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix=True, destination=None, messager=None):
     import fnmatch
     if not messager:
         messager = print_message
@@ -431,12 +430,14 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', destin
         # Set the id number to the collection name
         if not id:
             id = col.name
-        int_id = get_id(id)
-        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
-        col.name = collection_name
 
-        for obj in col.all_objects:
-            obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
+        if suffix:
+            int_id = get_id(id)
+            collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
+            col.name = collection_name
+
+            for obj in col.all_objects:
+                obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
 
         imported += col.all_objects
 
@@ -580,6 +581,23 @@ def link_obj_to_collection(objName, collectionName):
     collectionName.objects.link(objName)
 
 
+def get_parent_collection(collection, parents):
+  for parent_collection in bpy.data.collections:
+    if collection.name in parent_collection.children.keys():
+      parents.append(parent_collection)
+      get_parent_collection(parent_collection, parents)
+      return
+
+
+def get_collections_hierarchy(obj):
+  root_collection = obj.users_collection[0]
+  parents = []
+  parents.append(root_collection)
+  get_parent_collection(root_collection, parents)
+  parents.reverse()
+  return parents
+
+
 def list_meshes(collection_pattern='*', get_hierarchy=False):
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene
@@ -621,8 +639,8 @@ def get_root_from_reference(reference_id, get_type="object"):
 
     id = get_id(reference_id)
     basename = reference_id.split("_id")[0]
-    asset_name = "*%s:ROOT.%03d" % (basename, id)
-    asset_collection = "*%s:MODEL.%03d" % (basename, id)
+    asset_root = r"^[^_]+_%s:ROOT.%03d" % (basename, id)
+    asset_collection = r"^[^_]+_%s:MODEL.%03d" % (basename, id)
 
     if get_type == "object":
         all = bpy.data.objects
@@ -630,21 +648,39 @@ def get_root_from_reference(reference_id, get_type="object"):
         all = bpy.data.collections
 
     for element in all:
-        if fnmatch.fnmatch(element.name, asset_collection):
-            return element
 
-        elif fnmatch.fnmatch(element.name, asset_name):
-            return element
-
-        elif element.get("reference_id"):
+        if element.get("reference_id"):
             if element["reference_id"] == reference_id:
                 return element
+
+        elif re.findall(asset_collection, element.name):
+            return element
+
+        elif re.findall(asset_root, element.name):
+            return element
+
+
+def get_asset_roots(asset_name, get_type="object"):
+    asset_root = r"_%s:ROOT." % asset_name
+    asset_collection = r"_%s:MODEL." % asset_name
+
+    roots = []
+
+    if get_type == "collection":
+        for element in bpy.data.collections:
+            if asset_collection in element.name:
+                roots.append(element)
+    else:
+        for element in bpy.data.objects:
+            if asset_root in element.name:
+                roots.append(element)
+    return roots
 
 
 def save_scene(filepath=None, messager=None):
     """
     save scene as new version.
-    save as .v000 if does not exists
+    save as .v000 if does not exist
     """
     if messager:
         messager("Save %s" % (filepath or bpy.data.libraries[0].filepath))
@@ -803,7 +839,7 @@ def list_controllers(collection_pattern='*', get_hierarchy=False):
 
 
 def set_maya_name_attribute(meshes):
-    from ..maya.utils import conform_object_name
+    from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
     for mesh in meshes:
         maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
         mesh["initial_name"] = maya_name
@@ -826,6 +862,8 @@ def all_children(object):
 def reset_normals(objects):
     for object in objects:
         if not object.data:
+            continue
+        if not object.type == 'MESH':
             continue
         normals = []
         for v in object.data.vertices:
@@ -902,3 +940,43 @@ def hide_collection(collection):
     collection.hide_render = True
     collection.hide_select = True
     collection.hide_viewport = True
+
+
+def remove_all_in_collection(collection):
+    for obj in collection.all_objects:
+        bpy.data.objects.remove(obj)
+    for child in collection.children:
+        bpy.data.collections.remove(child)
+    bpy.data.collections.remove(collection)
+
+
+def get_driver(obj, attr):
+    anim = obj.animation_data
+    if not anim:
+        return
+
+    for driver in anim.drivers:
+        if not driver.data_path == attr:
+            continue
+
+        for variable in driver.driver.variables:
+            for target in variable.targets:
+                return (target.id, target.data_path)
+
+
+def has_driver(obj, attr):
+    anim = obj.animation_data
+    if not anim:
+        return False
+
+    for driver in anim.drivers:
+        if driver.data_path == attr:
+            return True
+
+    return False
+
+
+def switch_collection(objects, from_col, to_col):
+    for obj in objects:
+        to_col.objects.link(obj)
+        from_col.objects.unlink(obj)

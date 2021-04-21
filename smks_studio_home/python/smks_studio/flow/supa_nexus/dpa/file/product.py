@@ -104,14 +104,16 @@ class AvailableProductType(flow.values.ChoiceValue):
     def choices(self):
         if not self.choices_dict:
             self.choices_dict = dict((type.type_name(), type) for type in self._work.available_product_types())
-            default = self._work.get_default_product_type()
-            if default:
-                self.set(default.type_name())
-            elif not self.get():
-                try:
-                    self.set(next(iter(self.choices_dict.keys())))
-                except StopIteration:
-                    pass
+            if self.choices_dict:
+                default = self._work.get_default_product_type()
+                if default:
+                    self.set_default_value(default.type_name())
+                    self.set(default.type_name())
+                else:
+                    default = next(iter(self.choices_dict.keys()))
+                    self.set_default_value(default)
+                    if not self.get() or self.get() not in self.choices_dict:
+                        self.set(default)
         return self.choices_dict.keys()
 
     def get_type(self):
@@ -147,6 +149,12 @@ class ValidateLastVersionMirror(ActionMirror):
     def __init__(self, parent, name):
         super(ValidateLastVersionMirror, self).__init__(parent, name)
         self.set_mirrored_action(self._product.file.validate_last_version)
+
+    def run(self, button):
+        result = super(ValidateLastVersionMirror, self).run(button)
+        self.message.set(self._mirrored.message.get())
+        self._product.touch()
+        return result
 
 
 class RemoveProductAction(SmksAction):
@@ -343,9 +351,7 @@ class Product(BaseProduct):
     def __init__(self, parent, name):
         super(Product, self).__init__(parent, name)
 
-        if self.main_source.get():
-            return
-
+    def pre_make_product(self):
         work = self._task.default_work()
         if work:
             self.main_source.set(work)
@@ -361,7 +367,10 @@ class ExploreProductAction(ExploreEditAction):
     _product = flow.Parent()
 
     def _get_edited_path(self, button):
-        return self._product.folder.get_version_path("HEAD")
+        head = self._product.folder.get_version_path("HEAD")
+        if os.path.isdir(head) and os.listdir(head):
+            return head
+        return self._product.folder.path()
 
 
 class FolderProduct(BaseProduct):
@@ -420,6 +429,20 @@ class AddProductAction(SmksAction):
         self._task.touch()
 
 
+class ClearOutputs(SmksAction):
+
+    _outputs = flow.Parent()
+
+    DEFAULT_MESSAGE = "Are you sure to clear all outputs"
+    OK = "Clear"
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._outputs.clear()
+        self._outputs.touch()
+
+
 class Products(SmksMap, FolderMixin):
 
     ICON = "output"
@@ -428,6 +451,7 @@ class Products(SmksMap, FolderMixin):
     _asset = flow.Parent(3)
 
     add_product_action = flow.Child(AddProductAction).ui(label="Add Product")
+    clear_outputs = flow.Child(ClearOutputs)
 
     @classmethod
     def mapped_type(cls):
@@ -502,9 +526,11 @@ class Products(SmksMap, FolderMixin):
     def _fill_row_style(self, style, item, row):
          item.file._fill_ui(style)
 
-    def get_product_of_type(self, product_type, create=False):
+    def get_product_of_type(self, product_type, create=False, strict=False):
         for item in self.mapped_items():
-            if isinstance(item, product_type):
+            if not strict and isinstance(item, product_type):
+                return item
+            elif type(item) is product_type:
                 return item
         if create:
             return self.add('', product_type)

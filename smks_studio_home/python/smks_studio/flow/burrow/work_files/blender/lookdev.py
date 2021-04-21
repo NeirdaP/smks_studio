@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import re
 import logging
 
 try:
@@ -17,6 +18,75 @@ from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LookdevContextMusterGroup, LookdevMusterGroup
 
 from . import BlenderWork
+
+
+def repath_broken_textures(job, messager=None):
+    import tempfile
+    import shutil
+    from smks_studio.utils.file import is_image
+
+    from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
+    from smks_studio.utils.file import compute_smart_path, make_smart_path
+    import bpy
+
+    errors = []
+    processed = []
+    for material in bpy.data.materials:
+        material.use_fake_user = False
+
+    for image in bpy.data.images:
+        image_path = image.filepath
+        asset = image_path.replace('\\', '/').split('/Surfacing/')[0].split('/')[-1]
+        new_path = ''
+        if asset:
+            basename = os.path.basename(image_path)
+            try:
+                asset = job.root().project().assets.get_mapped(asset)
+            except Exception:
+                pass
+            else:
+                try:
+                    surfacing = asset.get_task("Surfacing")
+                except flow.MappedNameError:
+                    pass
+                else:
+                    for output in surfacing.outputs.mapped_items():
+                        if output.folder.can_publish()[0]:
+                            path = output.folder.path()
+                            copy_dir = os.path.join(tempfile.gettempdir(), os.path.basename(path))
+                            if os.path.isdir(copy_dir):
+                                shutil.rmtree(copy_dir)
+                            shutil.copytree(path, copy_dir, dirs_exist_ok=True,
+                                            ignore=lambda dir, files:
+                                            [f for f in files if
+                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
+                            print("COPY !", path, copy_dir)
+                            output.file.do_publish("Auto Publish", True)
+                            shutil.copytree(copy_dir, path, dirs_exist_ok=True,
+                                            ignore=lambda dir, files:
+                                            [f for f in files if
+                                             not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
+                        else:
+                            textures_path = output.get_direct_read_path("lo")
+                            if not os.path.isdir(textures_path) or not os.listdir(textures_path):
+                                output.generate_multi_resolutions(asynchrone=False)
+                            if basename in os.listdir(textures_path):
+                                new_path = os.path.join(textures_path, basename)
+
+        if not new_path:
+            new_path = repair_texture_path(image_path, low=True)
+        else:
+            new_path = repair_texture_path(new_path, low=True)
+
+        if os.path.abspath(new_path) != os.path.abspath(image_path):
+            if os.path.isfile(new_path):
+                messager('\tChange path %s' % new_path)
+                image.filepath = new_path
+            else:
+                messager('\tFailed to change path: cannot find valid path for %s'
+                               % os.path.basename(image_path))
+                errors.append(os.path.basename(image_path))
+    return processed, errors
 
 
 class UpdateInputsAction(flow.Action):
@@ -136,6 +206,55 @@ class OpenSubstanceAction(flow.Action):
         work.edit.run(work.edit.OK)
 
 
+def do_sanity_checks():
+    import bpy
+    import mathutils
+    root = ''
+    logs = []
+    nomenclature = []
+    no_initial_names = []
+    regex = '\w*:\w*\.001$'
+    try:
+        root = [i for i in bpy.data.objects if ':ROOT' in i.name_full][0]
+        attributes = {'location': (0, 0, 0), 'rotation_euler': (0, 0, 0), 'scale': (1, 1, 1)}
+        for a in attributes:
+            attr = getattr(root, a)
+            if mathutils.Vector(attr) != mathutils.Vector(attributes[a]):
+                logs.append(':ROOT {} is not at {}'.format(a))
+        if root.parent:
+            logs.append(':ROOT is not at root')
+        for i in root.children:
+            if not re.match(regex, i.name):
+                nomenclature.append(i.name)
+            if i.type == 'MESH':
+                try:
+                    if not i['initial_name']:
+                        # If the attribute is empty
+                        no_initial_names.append(i.name)
+                except KeyError:
+                    no_initial_names.append(i.name)
+        if nomenclature:
+            logs.append('These nodes have a wrong nomenclature: {}'.format(nomenclature))
+        if no_initial_names:
+            logs.append('These nodes have no "initial_name": {}'.format(no_initial_names))
+    except IndexError:
+        logs.append('No ":ROOT" node found in the scene.')
+    return logs
+
+
+class SanityChecks(flow.Action):
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        logger = logging.getLogger("kabaret.smks_studio")
+        logs = do_sanity_checks()
+        if logs:
+            logger.error('\n'.join(logs))
+        else:
+            logger.info('Everything seems fine')
+
+
 class BlenderQARun(flow.Action):
 
     _ctx = flow.Parent()
@@ -145,10 +264,10 @@ class BlenderQARun(flow.Action):
 
     def needs_dialog(self):
         return True
-    
+
     def get_buttons(self):
         return [self._qa()._BUTTON_RUN_TEST]
-    
+
     def run(self, button):
         self.message.set('Running tests...')
         r = self._qa().run(button)
@@ -189,6 +308,7 @@ class LookdevContext(BlenderContext):
     open_substance = flow.Child(OpenSubstanceAction)
     muster = flow.Child(LookdevContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)
+    sanity_checks = flow.Child(SanityChecks)
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
@@ -314,37 +434,17 @@ class RepathTexturesJob(BlenderJob):
         import bpy
         import os
         from smks_studio.flow.common.dcc_scripts.blender import utils
+        import time
+
+        worker.set_log_filename(self.get_log_filename())
 
         main_source = self._work.file
-        bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
-        errors = []
-        processed = []
-
-        for image in bpy.data.images:
-            image_path = image.filepath
-            if 'OUTPUTS' in image_path and '.VALID' not in image_path:
-                texture_root, texture_path = image_path.replace('\\', '/').rsplit('/OUTPUTS/', 1)
-                worker.message(texture_path)
-                texture_path = texture_path.split('/', 1)
-                texture_path = 'VERSIONS/%s.VALID/%s' % (texture_path[0], texture_path[1])
-                new_path = '%s/OUTPUTS/%s' % (texture_root, texture_path)
-
-                processed.append(os.path.basename(texture_path))
-                if os.path.exists(os.path.dirname(new_path)):
-                    worker.message("\tChange to %s" % new_path)
-                    image.filepath = new_path
-                else:
-                    new_path = new_path.replace('.VALID/', '.VALID/hi/')
-                    if os.path.exists(os.path.dirname(new_path)):
-                        worker.message("\tChange to %s" % new_path)
-                        image.filepath = new_path
-                    else:
-                        worker.message('\tFailed to change path: cannot find valid path for %s'
-                                       % os.path.basename(texture_path))
-                        errors.append(os.path.basename(texture_path))
+        bpy.ops.wm.open_mainfile(filepath=main_source.working_path())
+        processed, errors = repath_broken_textures(self, messager=worker.message)
 
         if errors:
-            raise RuntimeError("Some images met errors:\n-%s" % '\n-'.join(errors))
+            for error in errors:
+                worker.warning('\tFailed to change path: cannot find valid path for %s' % error)
 
         message = "SMKS Repath (%s images processed)" % len(processed)
         utils.save_scene(filepath=main_source.working_path())
@@ -365,11 +465,17 @@ class RepathTexturesJobs(SingleRunningJobs):
         return RepathTexturesJob
 
 
+class SubmitRepathJob(RunJobAction):
+
+    def _configure_job(self, job, button):
+        pass
+
+
 class RepathTexturesGroup(flow.Object):
 
     done = flow.BoolParam()
-    jobs = flow.Child(RescaleJobs).ui(expanded=True)
-    submit = flow.Child(SubmitRescaleJob)
+    jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
+    submit = flow.Child(SubmitRepathJob)
 
 
 class FlowTests(QATest):
@@ -380,7 +486,7 @@ class FlowTests(QATest):
     important but I can't tell what because I have
     poney right now but let's have a beer someday
     and I'll tell you everything !
-    
+
     """
     def can_fix(self, context):
         return False, "We gonna need a bigger boat."
@@ -401,7 +507,7 @@ class FlowTests(QATest):
         work = context.get('TESTED')
         if work is None:
             return False, "Lookdev work oject not found in context."
-        
+
         passed = True
         why = 'GG !'
         with self.log.section('Checking Work file'):
@@ -439,18 +545,18 @@ class DefaultCollectionExists(QATest):
 
     def can_fix(self, context):
         return True, ""
-    
+
     def fix(self, context):
         import bpy
         collection_name = context['TESTED'].default_collection_name()
         collection = bpy.data.collections.new(collection_name)
         bpy.context.scene.collection.children.link(collection)
-                
+
         return True, "Mattafix !"
 
     def test(self, context):
         import bpy
-        
+
         work = context['TESTED']
 
         collection_name = work.default_collection_name()
@@ -469,7 +575,7 @@ class DefaultCollectionExists(QATest):
 class SceneContentTests(QATest):
     """
     Tests to perform while inside Blender.
-    """ 
+    """
 
     @classmethod
     def test_name(self):
@@ -487,7 +593,7 @@ class SceneContentTests(QATest):
             import bpy
         except ImportError:
             return (
-                False, 
+                False,
                 "Scene content can only be tested from inside blender."
             )
         else:
@@ -569,7 +675,7 @@ class BlenderLookdevWork(BlenderWork):
                 handled = True
 
                 layer_col = blender_utils.find_layer_collection(asset_collection.name)
-                layer_col.exclude = not input.enabled()
+                layer_col.exclude = not input.enabled.get()
 
         elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):

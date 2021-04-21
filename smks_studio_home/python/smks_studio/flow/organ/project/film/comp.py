@@ -449,7 +449,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
             first=first, last=last, step=step, image_extension=image_extension,
             width=width, height=height, color_space=color_space, environment=environment,
             template_params=muster_template_params,
-            pools=pools, priority=priority, packet_size=packet_size, paused=paused
+            pools=pools, priority=priority, packet_size=packet_size, paused=paused, all_in_one=False
         )
         self.comp.layers.touch()
         return job_ids
@@ -496,9 +496,7 @@ class InitializeCompAction(RunJobAction):
     def needs_dialog(self):
         if os.path.exists(self._comp.script.path()):
             self.set_warning_message('Compo Scene Already exists !', "Override ?")
-            return True
-        else:
-            return False
+        return True
 
     def _get_jobs(self, button):
         return self._comp.init_jobs
@@ -899,12 +897,10 @@ class SubmitMusterShortcut(ActionMirror):
 class ChoicesMirror(flow.values.MultiChoiceValue):
     _comp = flow.Parent(2)
 
-    inputs = flow.Param([], CompInputChoices)
-
     def __init__(self, parent, name):
         super(ChoicesMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._comp.script.initialize.inputs)
-        self.set(self._mirrored.get())
+        self._mirrored = self._comp.script.initialize.inputs
+        self.set(self._comp.script.initialize.inputs.get())
 
     def choices(self):
         return self._mirrored.choices()
@@ -921,6 +917,9 @@ class InitNukeScriptShortcut(ActionMirror):
     def __init__(self, parent, name):
         super(InitNukeScriptShortcut, self).__init__(parent, name)
         self.set_mirrored_action(self._comp.script.initialize)
+
+    def needs_dialog(self):
+        return True
 
 
 class Comp(ShotTask):

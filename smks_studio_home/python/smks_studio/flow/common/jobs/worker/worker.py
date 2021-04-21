@@ -41,6 +41,23 @@ class WriteTee(object):
         self._orig.flush()
 
 
+class JobWarningHandler(logging.Handler):
+
+    def __init__(self, job, worker):
+        super(JobWarningHandler, self).__init__()
+        self._job = job
+        self._worker = worker
+
+    def emit(self, record):
+        try:
+            msg = self.format(record)
+            self._job.show_warning(msg)
+        except self._job.AbortedError:
+            raise
+        except Exception:
+            self.handleError(record)
+
+
 class WorkerSession(KabaretSession):
 
     def __init__(self, job_oid, name):
@@ -62,13 +79,13 @@ class WorkerSession(KabaretSession):
 
         self.job_oid = job_oid
 
-        smks_logger = logging.getLogger("kabaret.smks_studio")
-        formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s: %(message)s')
-        smks_logger.setLevel(logging.DEBUG)
+        self.logger = logging.getLogger("kabaret.smks_studio")
+        self.log_formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s: %(message)s')
+        self.logger.setLevel(logging.DEBUG)
 
         default_log_handler = logging.StreamHandler(sys.stdout)
-        default_log_handler.setFormatter(formatter)
-        smks_logger.addHandler(default_log_handler)
+        default_log_handler.setFormatter(self.log_formatter)
+        self.logger.addHandler(default_log_handler)
 
         for sig in (signal.SIGABRT, signal.SIGTERM):
             signal.signal(sig, self.cancel)
@@ -95,6 +112,12 @@ class WorkerSession(KabaretSession):
         self.set_progress(0, 1, "Initialisation of Job")
         self.job = self.get_actor('Flow').get_object(self.job_oid)
         self.action = self.job  # needed by legacy job implementation (we renamed it to self.job)
+
+        formatter = logging.Formatter(' %(levelname)s: %(message)s')
+        warning_log = JobWarningHandler(self.job, self)
+        warning_log.setLevel(logging.WARNING)
+        warning_log.setFormatter(formatter)
+        self.logger.addHandler(warning_log)
 
         # execute the script
         if self.job.should_stop():
@@ -158,9 +181,9 @@ class WorkerSession(KabaretSession):
 
         handler = logging.StreamHandler(self._log_fh)
         handler.setLevel(logging.DEBUG)
-        formatter = logging.Formatter('%(asctime)s - %(name)s: %(message)s')
-        handler.setFormatter(formatter)
+        handler.setFormatter(self.log_formatter)
         self.logger.addHandler(handler)
+
         sys.stdout.write("Start LOGGING\n")
         self.message("Start LOGGING %r\n" % self._log_filename)
         if self.job:
@@ -185,7 +208,8 @@ class WorkerSession(KabaretSession):
 
     def warning(self, *args):
         message = ' '.join((str(arg) for arg in args))
-        self.logger.warning('WARNING: %s', message)
+        # self.logger.warning(message)  # logger is connected to worker.warning, skip it to avoid double calls
+        print("WARNING:", message)
         self.job.show_warning(message)
 
     def set_progress(self, step, nb_step, message):
@@ -194,7 +218,8 @@ class WorkerSession(KabaretSession):
             self.job.set_progress(step, nb_step, message)
 
     def log_error(self, message, *args, **kwargs):
-        self.logger.error('ERROR:', message)
+        # self.logger.error(message)  # logger is connected to worker.warning, skip it to avoid double calls
+        print("ERROR:", message)
         if self.job:
             self.job.on_error(message)
 
