@@ -1072,7 +1072,7 @@ class MayaAnimProduct(MayaProduct):
         casting = self._anim.get_casting()
         refs = {}
         if cmds.ls('duplicate_asset', type='objectSet'):
-            nodes = cmds.sets('duplicate_asset', query=True)
+            nodes = cmds.sets('duplicate_asset', query=True) or []
             for n in nodes:
                 namespace = cmds.referenceQuery(n, namespace=True).replace(':', '')
                 refs[namespace] = cmds.referenceQuery(n, filename=True, withoutCopyNumber=True)
