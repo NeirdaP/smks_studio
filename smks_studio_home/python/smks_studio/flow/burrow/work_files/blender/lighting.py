@@ -27,7 +27,7 @@ from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttribut
 class UpdateInputsAction(flow.Action):
     _task = flow.Parent(4)
     _work = flow.Parent(2)
-    update_cRigAdd = flow.BoolParam(True)
+    extra_rig = flow.BoolParam(False)
     only_missing = flow.BoolParam(True)
     #selected_assets = flow.BoolParam(False)
 
@@ -37,7 +37,7 @@ class UpdateInputsAction(flow.Action):
     def run(self, button):
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
-        self._work.update(extra_attributes=self.update_cRigAdd.get(),
+        self._work.update(extra_attributes=self.extra_rig.get(),
                           only_missing=self.only_missing.get())
 
         logger.info("Update Ended")
