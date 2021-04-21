@@ -412,7 +412,7 @@ class BlenderLightingWork(BlenderWork):
                     if namespace not in missing_assets_namespaces:
                         continue
 
-                if not kwargs.get("extra_attributes") and isinstance(product, ActorsAttributesJsonProduct):
+                if kwargs.get("extra_attributes") and not isinstance(product, ActorsAttributesJsonProduct):
                     continue
 
                 self._ingest_input(FakeBlenderWorker(), source_path, input, True)
