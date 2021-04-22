@@ -777,9 +777,11 @@ class BlenderLightingWork(BlenderWork):
                     # get only meshes
                     if obj.type != "MESH":
                         continue
-                    # do not evaluated object in lighting_col
+
+                    # do not evaluated object in viewLayers or in lighting_col
                     hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
-                    if any(col_name in [col.name for col in hierarchy_collections] for col_name in lighting_col_names):
+                    if any(col_name in [col.name for col in hierarchy_collections] for col_name in lighting_col_names) or \
+                            any(col_name in [col.name for col in hierarchy_collections] for col_name in [v.name for v in view_layers]):
                         continue
 
                     for used_col in obj.users_collection:
