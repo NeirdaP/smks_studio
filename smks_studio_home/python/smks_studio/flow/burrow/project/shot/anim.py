@@ -1082,7 +1082,7 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
         return self._shot
 
     def get_render_file_object(self):
-        return self._task
+        return self._task.actors_anim_to_bake
 
     def get_render_folders(self):
         return self._task
