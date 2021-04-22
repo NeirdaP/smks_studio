@@ -30,6 +30,7 @@ class UpdateInputsAction(flow.Action):
     only_missing = flow.BoolParam(True)
     extra_rig = flow.BoolParam(False)
     camera_only = flow.BoolParam(False)
+    apply_set_dress = flow.BoolParam(False)
     #selected_assets = flow.BoolParam(False)
 
     def needs_dialog(self):
@@ -40,7 +41,8 @@ class UpdateInputsAction(flow.Action):
 
         self._work.update(only_missing=self.only_missing.get(),
                           extra_attributes=self.extra_rig.get(),
-                          camera=self.camera_only.get())
+                          camera=self.camera_only.get(),
+                          scene_description = self.apply_set_dress.get())
 
         logger.info("Update Ended")
 
@@ -415,6 +417,9 @@ class BlenderLightingWork(BlenderWork):
                         continue
 
                 if kwargs.get("extra_attributes") and not isinstance(product, ActorsAttributesJsonProduct):
+                    continue
+
+                if kwargs.get("scene_description") and not isinstance(product, SceneDescriptionJson):
                     continue
 
                 if kwargs.get("camera"):
