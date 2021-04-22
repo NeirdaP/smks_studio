@@ -173,6 +173,11 @@ class SmksNukeSession(KabaretSession):
         self._timer = None
         self.kabaret_context = None
 
+    def log(self, context, *words):
+        if 'cluster' in context.lower():
+            return
+        super(SmksNukeSession, self).log(context, *words)
+
     def _create_actors(self):
         '''
         Instanciate the session actors.

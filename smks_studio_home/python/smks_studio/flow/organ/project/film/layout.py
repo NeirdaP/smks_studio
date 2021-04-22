@@ -148,6 +148,9 @@ class Layout(Anim):
     log = flow.Child(EventLog).ui(hidden=True)
     bab = flow.Child(EmptyObject).ui(hidden=True)
 
+    def env_namespace(self):
+        return "Anim"
+
     def get_film_seq_shot_dept(self):
         seq = self.sequence
         film = seq.film

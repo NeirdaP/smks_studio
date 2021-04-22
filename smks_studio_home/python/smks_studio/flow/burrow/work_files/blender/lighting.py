@@ -8,6 +8,7 @@ import logging
 from kabaret import flow
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.common.action.blender import BlenderContext
@@ -16,15 +17,95 @@ from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRende
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD,\
     BlenderActorRenderLO, BlenderActorRenderProxy, BlenderActor, SceneDescriptionActor
 
+from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
+from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
+from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
+    CameraDistanceJsonProduct, CameraAttributesJsonProduct
+
 
 class UpdateInputsAction(flow.Action):
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+    only_missing = flow.BoolParam(True)
+    extra_rig = flow.BoolParam(False)
+    camera_only = flow.BoolParam(False)
+    apply_set_dress = flow.BoolParam(False)
+    #selected_assets = flow.BoolParam(False)
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        self._work.update(only_missing=self.only_missing.get(),
+                          extra_attributes=self.extra_rig.get(),
+                          camera=self.camera_only.get(),
+                          scene_description = self.apply_set_dress.get())
+
+        logger.info("Update Ended")
+
+
+class SynchronizeCasting(flow.Action):
     _work = flow.Parent(2)
 
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        self._work.update()
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        main_asset = self._work._shot
+        assets_collections = utils.find_collections("*:MODEL.*")
+
+        existing = set(main_asset.casting.mapped_names())
+        added = []
+        removed = []
+
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        for asset_col in assets_collections:
+
+            namespace = asset_col.get("reference_id")
+            if not namespace:
+                asset_name = asset_col.name.split('_', 1)[-1].split(':')[0]
+                id = int(asset_col.name.rsplit('.', 1)[-1])
+                namespace = "%s_id%d" % (asset_name, id)
+
+            asset_name = namespace.split("_id")[0]
+            id = int(namespace.split("_id")[-1])
+
+            casted = main_asset.casting.find(asset_name, id)
+
+            if not casted:
+                try:
+                    sub_asset = self.root().project().assets.get_mapped(asset_name)
+                except Exception as e:
+                    print(e)
+                else:
+                    print("Not Found, add %s" % sub_asset)
+                    main_asset.casting.add(sub_asset, id,
+                                          origin="Synchro Casting of %s" % self._work.file.path_basename())
+                    added.append(dict(asset=sub_asset, cast_id=id))
+
+            if casted:
+                print("Found %s" % casted.reference_id.get())
+                if casted.name() in existing:
+                    existing.remove(casted.name())
+
+        for name in existing:
+            print("Remove %s" % name)
+            removed.append(name)
+            main_asset.casting.remove(name)
+
+        if removed:
+            main_asset.casting.notify_modification(removed, 'remove')
+        if added:
+            main_asset.casting.notify_modification(added, 'add')
+        self._work._task.inputs.update_from_casting()
+
+        logger.info("Synchronize Ended")
+        print("\nSynchronize Ended\n\n")
 
 
 class UpdateViewLayersAction(flow.Action):
@@ -34,7 +115,9 @@ class UpdateViewLayersAction(flow.Action):
         return False
 
     def run(self, button):
+        logger = logging.getLogger("kabaret.smks_studio.blender")
         self._work.create_view_layers()
+        logger.info("Update Ended")
 
 
 class RemoveEmptyViewLayersAction(flow.Action):
@@ -197,6 +280,7 @@ class LightingContext(BlenderContext):
     _work = flow.Parent()
 
     update_inputs = flow.Child(UpdateInputsAction)
+    synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
     muster = flow.Child(LightingContextMusterGroup)
@@ -297,8 +381,8 @@ class BlenderLightingWork(BlenderWork):
             in_blender_gui = (bpy.app.background is not None) and not bpy.app.background
 
         if in_blender_gui:
+            from smks_studio.flow.common.dcc_scripts.blender import utils
             from smks_studio.flow.burrow.work_files.blender import FakeBlenderWorker
-            from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 
             main_source = self.main_source.get()
             source_path = ''
@@ -307,8 +391,44 @@ class BlenderLightingWork(BlenderWork):
 
             self._task.inputs.update_from_casting()
 
+            for i in range(5):
+                bpy.data.orphans_purge()
+
+            missing_assets_namespaces = []
+
             errors = []
             for input in self._task.inputs.mapped_items():
+
+                namespace = input.namespace.get()
+
+                # GET PRODUCT
+                if isinstance(input, AssetActorInput):
+                    product = input.actor.get_actor()
+                elif isinstance(input, ProductRefInput):
+                    product = input.product.get()
+                else:
+                    continue
+
+                if kwargs.get("only_missing"):
+                    if not utils.get_root_from_reference(namespace, get_type="collection") or namespace == "keyshot":
+                        missing_assets_namespaces.append(namespace)
+
+                    if namespace not in missing_assets_namespaces:
+                        continue
+
+                if kwargs.get("extra_attributes") and not isinstance(product, ActorsAttributesJsonProduct):
+                    continue
+
+                if kwargs.get("scene_description") and not isinstance(product, SceneDescriptionJson):
+                    continue
+
+                if kwargs.get("camera"):
+                    if not isinstance(product, CameraBaked):
+                        continue
+                    cam = utils.get_camera(self._shot.get_cameras())
+                    if cam:
+                        bpy.data.objects.remove(cam)
+
                 self._ingest_input(FakeBlenderWorker(), source_path, input, True)
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
@@ -320,12 +440,6 @@ class BlenderLightingWork(BlenderWork):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import fx as blender_fx
-        from ...project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
-        from smks_studio.flow.burrow.products.scene_description.blender import BlenderSceneDescription
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
-        from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
-            CameraDistanceJsonProduct, CameraAttributesJsonProduct
 
         print("\n")
 
@@ -346,8 +460,6 @@ class BlenderLightingWork(BlenderWork):
             self._task.inputs.remove(input.name())
 
         elif isinstance(product, BlenderActor):
-            if blender_utils.get_root_from_reference(namespace, get_type="collection"):
-                return
             self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
@@ -392,7 +504,6 @@ class BlenderLightingWork(BlenderWork):
                     else:
                         blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
                         blender_fx.bake_particles(emitters)
-
 
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
                 and not self._shot.name() in product.get_direct_read_path():
@@ -459,14 +570,8 @@ class BlenderLightingWork(BlenderWork):
             reference_external_scene, get_root_from_reference, find_layer_collection
 
         namespace = input.namespace.get()
+        actor_res = input.actor.get()
         worker.message("%s : ingest actor render" % namespace)
-
-        # switch actor render
-        actor_res = self.get_default_actor_resolution()
-        if actor_res in input.actor.choices():
-            input.actor.set(actor_res)
-        else:
-            worker.message("%s : cannot switch to %s" % (namespace, actor_res))
 
         actor_input = input.actor.get_actor()
         if type(actor_input) in self._task.enabled_casting_actor_types() \
