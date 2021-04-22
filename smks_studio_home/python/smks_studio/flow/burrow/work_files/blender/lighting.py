@@ -134,12 +134,16 @@ class RemoveEmptyViewLayersAction(flow.Action):
         view_layers = bpy.context.scene.view_layers
         collections = bpy.data.collections
 
-        for collection in collections.get(self._work.view_layers_collection_name()).children:
-            if not collection.all_objects:
-                view_layer = view_layers.get(collection.name)
-                view_layers.remove(view_layer)
+        for view_layer in view_layers:
+            if view_layer.name == "All":
+                continue
 
-                bpy.data.collections.remove(collection)
+            col = collections.get(view_layer.name)
+            if not col:
+                view_layers.remove(view_layer)
+            elif not col.all_objects:
+                view_layers.remove(view_layer)
+                collections.remove(col)
 
 
 class SelectionToViewLayerAction(flow.Action):
