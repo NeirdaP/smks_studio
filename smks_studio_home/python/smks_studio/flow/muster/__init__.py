@@ -713,7 +713,7 @@ class Muster(SmksObject):
             self, template_id, dept, asset_name,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             first, last, step, fps, image_width, image_height, format, use_scene_settings,
-            environment, template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True
+            environment, template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_folder_path=[]
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
@@ -739,6 +739,7 @@ class Muster(SmksObject):
         vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
 
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
+        if not job_folder_path:
         job_folder_path = self.job_folder_path_task_by_department(dept, asset_name)
 
         jobs = []

@@ -261,13 +261,15 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         template_id = settings_dict['job.template'] or int(environment.muster_template.get_template_id())
 
         if self.job_settings.check_frames_job.get():
+            project_name = str(self.root().project().name())
+            job_folder_path = ['__Priority', project_name]
             check_step = int((last - first) / 2)  # Render only first and last frame
             muster.submit_blender_render_job(
                 template_id, dept, self._asset.name(),
                 scene_object, render_folders, render_basename, version, engine, cam_name,
                 first, last, check_step, frame_rate, image_width, image_height, format, use_scene_settings,
-                environment, muster_template_params, pools=pools, priority=10,
-                packet_size=1, paused=paused
+                environment, muster_template_params, pools=['RRSpecial'], priority=10,
+                packet_size=1, paused=False, job_folder_path=job_folder_path
             )
 
         job_ids = muster.submit_blender_render_job(
