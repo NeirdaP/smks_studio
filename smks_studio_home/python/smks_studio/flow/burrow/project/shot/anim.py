@@ -17,7 +17,6 @@ from smks_studio.flow.common.action.maya_client_actions import (
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 from smks_studio.flow.burrow.products.maya import MayaProduct, local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
@@ -33,6 +32,7 @@ from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controll
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
 from ..casting.asset_actor_input import AssetActorInput
+from .anim_ingest import AnimaBlastProduct
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -1199,7 +1199,8 @@ class AnimTask(BaseAnimTask):
             self.products.remove(anim_baked.name())
 
     def available_product_types(self):
-        return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked, MayaBlastProduct, MayaSceneDescription,
+        return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
+                MayaBlastProduct, AnimaBlastProduct, MayaSceneDescription,
                 ActorsAttributesJsonProduct, CameraDistanceJsonProduct]
 
     def get_default_product_type(self):
@@ -1658,7 +1659,8 @@ class LayoutTask(BaseAnimTask):
         split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
-        return [MayaLayoutProduct, MayaAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
+        return [MayaLayoutProduct, MayaAnimBaked, MayaBlastProduct,
+                MayaSceneDescription, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaLayoutProduct

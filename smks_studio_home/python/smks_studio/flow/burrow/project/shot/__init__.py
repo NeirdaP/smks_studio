@@ -19,7 +19,7 @@ from smks_studio.flow.common.task.tasks import Tasks
 
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
-from smks_studio.flow.common.task import STATUS_DONE
+from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaProduct, MayaAlembicBaked
@@ -151,6 +151,13 @@ class UpdateAllInputs(SmksAction):
             task.inputs.update_from_casting()
 
 
+class UpdateShotFromProdTracker(UpdateFromProdTracker):
+
+    def run(self, button):
+        self._task.update_casting_from_prod_tracker()
+        super(UpdateShotFromProdTracker, self).run(button)
+
+
 class Shot(TasksGroupTask):
 
     TASK_TYPES = {
@@ -182,6 +189,9 @@ class Shot(TasksGroupTask):
     update_all_inputs = flow.Child(UpdateAllInputs)
     extra_resources = flow.Child(ExtraResources)
     shots = flow.Child(SequenceShots).ui(expanded=True)
+
+    with flow.group("Prod Tracker"):
+        sync_with_prod_tracker = flow.Child(UpdateShotFromProdTracker)
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
@@ -217,7 +227,6 @@ class Shot(TasksGroupTask):
 
         super(Shot, self).update_from_prod_tracker()
         self.status.set(self.get_task("Shot_Status").status.get())
-        self.update_casting_from_prod_tracker()
         self.reset_tasks_types()
 
     def get_casting(self):
@@ -486,12 +495,16 @@ class Shot(TasksGroupTask):
         return camera_product
 
     def load_shot_sounds_in_maya(self):
+        import maya.cmds as cmds
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         shot_in, shot_out = self.montage.get_scene_range()
 
-        for sound in self.get_sounds():
+        for sound in cmds.ls(type="audio"):
+            cmds.delete(sound)
+
+        for sound in self.get_all_sounds():
             try:
                 sound = sound.replace('\\', '/')
                 sound_name = sound.split('/')[-1].split('.wav')[0]
@@ -799,6 +812,7 @@ class IngestAnimaAction(SmksAction):
     maya_scenes = flow.BoolParam()
     blasts = flow.BoolParam()
     do_confo_anim = flow.BoolParam()
+    make_blast = flow.BoolParam()
 
     DEFAULT_MESSAGE = "Update Shots from Anima receptions"
     OK = 'Ingest'
@@ -823,7 +837,8 @@ class IngestAnimaAction(SmksAction):
                                                     source_folders=folders,
                                                     ingest_mayascenes=self.maya_scenes.get(),
                                                     ingest_blasts=self.blasts.get(),
-                                                    ingest_do_confo_anim=self.do_confo_anim.get()
+                                                    ingest_do_confo_anim=self.do_confo_anim.get(),
+                                                    make_blast=self.make_blast.get()
                                                 ))
         self._ingest_process.start()
 
@@ -1437,14 +1452,16 @@ class Shots(Tasks):
     edit_settings = flow.Child(GoToSettings)
     sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
-    ingest_ubisoft = flow.Child(IngestUbisoftAction)
-    ingest_anima = flow.Child(IngestAnimaAction)
+
+    with flow.group("Ingest"):
+        ingest_ubisoft = flow.Child(IngestUbisoftAction)
+        ingest_anima = flow.Child(IngestAnimaAction)
 
     with flow.group("Delivery"):
         make_anima_delivery = flow.Child(MakeAnimaDelivery)
         make_ubi_delivery = flow.Child(MakeUbiDelivery)
 
-    copy_files_to = flow.Child(SmksAction).ui(hidden=True)
+    # copy_files_to = flow.Child(SmksAction).ui(hidden=True)
 
     with flow.group("filter"):
         toggle_show_sequence = flow.Child(ToggleSequenceAction)
@@ -1664,7 +1681,9 @@ class Shots(Tasks):
         cam_product.main_source.set(cam_work)
         jobs.append(cam_work.initialize(do_publish=True, do_validate=True))
 
-    def ingest_from_anima(self, source_folders, ingest_mayascenes=True, ingest_blasts=True, ingest_do_confo_anim=False):
+    def ingest_from_anima(self, source_folders, ingest_mayascenes=True,
+                          ingest_blasts=True, ingest_do_confo_anim=False,
+                          make_blast=True):
         """For each folders specified as arguments it will traverse the hierarchy to find animation shots and:
         - import .ma scenes into Kabaret as a WORK anim
         - import SSAO blasts and blast image sequence in "Anim deliver" task with "REV TECH" status
@@ -1672,7 +1691,7 @@ class Shots(Tasks):
         import re
 
         logger = logging.getLogger('kabaret.smks_studio.ingest')
-        logger.info('Start Ingest From Anima')
+        logger.info('Start Ingest From Anima\nprogress:0')
         prodtracker = self.root().project().production_tracker_client()
         errors = []
         folders = {}
@@ -1681,7 +1700,7 @@ class Shots(Tasks):
             if r:
                 folders = dict(folders, **r)
         logger.info('Ingest - Folders detected: {}'.format([os.path.basename(i) for i in folders.keys()]))
-        total = len(folders) * ingest_mayascenes + len(folders) * ingest_blasts + len(folders) * ingest_do_confo_anim
+        total = 1 + len(folders) * ingest_mayascenes + len(folders) * ingest_blasts + len(folders) * ingest_do_confo_anim
         step = 0
 
         for folder in folders:
@@ -1709,6 +1728,8 @@ class Shots(Tasks):
                     step += 1
                     logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100. * step / total))
                     self.ingest_mayascenes(sequence_name, shot_name, task, shot, folder)
+
+                self.make_anima_blast(shot, task, make_blast)
 
                 logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
                 prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
@@ -1788,6 +1809,13 @@ class Shots(Tasks):
             prodtracker.post_task_comment(task_id, note)
         else:
             logger.error('Cannot find Maya scene: {}'.format(maya_scene))
+
+    def make_anima_blast(self, shot, task, generate_now=True):
+        from smks_studio.flow.burrow.project.shot.anim_ingest import AnimaBlastProduct
+        product = task.get_product_of_type(AnimaBlastProduct, create=True, strict=True)
+        if generate_now:
+            job = product.generate(force=True, do_publish=True, do_validate=True)
+            job.wait()
 
     def get_shot_taskid(self, sequence_name, shot_name, task_name):
         prod_tracker = self.root().project().production_tracker_client()
