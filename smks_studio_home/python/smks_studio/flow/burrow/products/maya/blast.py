@@ -196,30 +196,6 @@ class MayaBlastProduct(MayaProduct):
 
         worker.set_progress(2, STEPS, 'Processing Scene.')
 
-        # for input in self._task.inputs.mapped_items():
-        #     if isinstance(input, AssetActorInput):
-        #         if not input.actor.get_actor_type() in (MayaGPUActor, MayaGPUCacheActor):
-        #             continue
-        #         try:
-        #             layout_actor = input.actor.get_actor(MayaLayoutActor.type_name())
-        #         except Exception as e:
-        #             worker.message(str(e))
-        #             continue
-        #
-        #         input_path = layout_actor.get_direct_read_path()
-        #         if not os.path.isfile(input_path):
-        #             continue
-        #
-        #         ext = os.path.splitext(input_path)[1]
-        #         namespace = input.namespace.get()
-        #
-        #         input_path = make_smart_path(input_path.replace('\\', '/'))
-        #         if cmds.objExists(namespace + 'RN'):
-        #             current_path = maya_utils.reference_path(namespace + 'RN')
-        #             worker.message("Change input path from %s to %s" % (current_path, input_path))
-        #             if 'GPU' in current_path:
-        #                 maya_utils.change_reference(namespace, input_path, messager=worker.message)
-
         # update sounds
         self.load_shot_sounds()
 
@@ -256,7 +232,10 @@ class MayaBlastProduct(MayaProduct):
             camera = cmds.listRelatives(cameras[0], parent=True)[0]
         first, last = self._shot.montage.get_scene_range()
         width, height = maya_utils.get_render_resolution()
-        sounds = maya_utils.get_all_audios(first, last)
+        all_sounds = maya_utils.get_all_audios(first, last)
+        sounds = [sound for sound in all_sounds if 'Humans_Rabbids' in sound]
+        if not sounds:
+            sounds = all_sounds
 
         local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(anim_scene.path()).split('.', 1)[0])
         os.makedirs(local_path)
