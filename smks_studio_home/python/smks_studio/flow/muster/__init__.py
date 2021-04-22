@@ -740,7 +740,7 @@ class Muster(SmksObject):
 
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
         if not job_folder_path:
-        job_folder_path = self.job_folder_path_task_by_department(dept, asset_name)
+            job_folder_path = self.job_folder_path_task_by_department(dept, asset_name)
 
         jobs = []
         job_env = environment.get_env(scene_object.get_context_node(), for_rendering=True)
