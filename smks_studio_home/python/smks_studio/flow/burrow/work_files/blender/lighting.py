@@ -658,7 +658,7 @@ class BlenderLightingWork(BlenderWork):
             abc_filepath,
             is_match=matching_func,
             type="modifier",
-            read_data={"VERT", "POLY"})
+            read_data={"VERT"})
         assign_alembic_to_objects(
             obj_to_assign,
             abc_filepath,
