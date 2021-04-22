@@ -560,8 +560,6 @@ class BlenderLightingWork(BlenderWork):
         scene.frame_start = first
         scene.frame_end = last
 
-        scene.render.use_simplify = False
-
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
             json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
