@@ -1226,7 +1226,6 @@ def conform_objects_names(messager=None):
             continue
         if dst_name != obj:
             try:
-                messager("Rename %r to %r" % (obj, dst_name))
                 obj = cmds.rename(obj, dst_name)
             except RuntimeError as e:
                 messager("Cannot rename %s: %s" % (obj, e))
