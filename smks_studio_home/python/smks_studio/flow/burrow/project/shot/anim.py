@@ -1050,6 +1050,8 @@ class AssetAnimBakedGroup(SmksObject):
 
 class AnimBakeSubmitAction(muster_submit.SubmitAction):
 
+    anim_actor = flow.Param([], ActorAnimChoices)
+    rescale = flow.BoolParam(True)
     job_settings = flow.Child(muster_submit.JobSettingsGroup)
 
     def get_shot(self):
@@ -1062,7 +1064,9 @@ class AnimBakeSubmitAction(muster_submit.SubmitAction):
         self.job_settings.reset()
 
     def as_dict(self):
-        settings=self.job_settings.as_dict('job')
+        settings = self.job_settings.as_dict('job')
+        settings['anim_actor'] = self.anim_actor.get()
+        settings['rescale'] = self.rescale.get()
         return settings
 
 
@@ -1100,6 +1104,8 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
     ):
         from smks_studio.flow.muster import Muster
         job = self._task.actors_anim_to_bake.jobs.create_job()
+        job.anim_actor.set(settings_dict['anim_actor'])
+        job.rescale.set(settings_dict['rescale'])
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
