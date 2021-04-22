@@ -45,12 +45,14 @@ def repair_texture_path(path, low=False, environ=None):
     new_path = compute_smart_path(path, environ=environ).replace('.WORK/', '.VALID/')
     if '.VALID/' not in new_path:
         texture_root, texture_path = new_path.rsplit('/OUTPUTS/', 1)
-        for texture_folder in os.listdir(os.path.join(texture_root, 'OUTPUTS')):
-            texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, 'lo' if low else 'hi')
-            texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
-            if os.path.isfile(os.path.join(texture_folder, texture_basename)):
-                new_path = os.path.join(texture_folder, texture_basename)
-                break
+        textures_outputs = os.path.join(texture_root, 'OUTPUTS')
+        if os.path.isdir(textures_outputs):
+            for texture_folder in os.listdir(textures_outputs):
+                texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, 'lo' if low else 'hi')
+                texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
+                if os.path.isfile(os.path.join(texture_folder, texture_basename)):
+                    new_path = os.path.join(texture_folder, texture_basename)
+                    break
 
     new_path = new_path.replace('\\', '/')
     if not REPATH_REGEX.findall(new_path):
