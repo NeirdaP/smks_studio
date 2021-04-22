@@ -27,11 +27,12 @@ from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttribut
 class UpdateInputsAction(flow.Action):
     _task = flow.Parent(4)
     _work = flow.Parent(2)
+
+    selected_assets = flow.BoolParam(False)
     only_missing = flow.BoolParam(True)
     extra_rig = flow.BoolParam(False)
     camera_only = flow.BoolParam(False)
     apply_set_dress = flow.BoolParam(False)
-    #selected_assets = flow.BoolParam(False)
 
     def needs_dialog(self):
         return True
@@ -42,7 +43,8 @@ class UpdateInputsAction(flow.Action):
         self._work.update(only_missing=self.only_missing.get(),
                           extra_attributes=self.extra_rig.get(),
                           camera=self.camera_only.get(),
-                          scene_description = self.apply_set_dress.get())
+                          scene_description=self.apply_set_dress.get(),
+                          selected_assets=self.selected_assets.get())
 
         logger.info("Update Ended")
 
@@ -391,10 +393,19 @@ class BlenderLightingWork(BlenderWork):
 
             self._task.inputs.update_from_casting()
 
+            missing_assets = []
+            if kwargs.get("selected_assets"):
+                asset_col_lists = set()
+                for obj in utils.selected_objects():
+                    asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
+                    asset_col_lists.add(asset_col)
+
+                for asset_col in asset_col_lists:
+                    missing_assets.append(asset_col.get("reference_id"))
+                    utils.remove_all_in_collection(asset_col)
+
             for i in range(5):
                 bpy.data.orphans_purge()
-
-            missing_assets_namespaces = []
 
             errors = []
             for input in self._task.inputs.mapped_items():
@@ -411,9 +422,10 @@ class BlenderLightingWork(BlenderWork):
 
                 if kwargs.get("only_missing"):
                     if not utils.get_root_from_reference(namespace, get_type="collection") or namespace == "keyshot":
-                        missing_assets_namespaces.append(namespace)
+                        missing_assets.append(namespace)
 
-                    if namespace not in missing_assets_namespaces:
+                if missing_assets:
+                    if namespace not in missing_assets:
                         continue
 
                 if kwargs.get("extra_attributes") and not isinstance(product, ActorsAttributesJsonProduct):
