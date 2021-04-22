@@ -272,8 +272,11 @@ class SendToProdTracker(SmksAction):
                 sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
         return sounds
 
+    def _get_prod_tracker_id(self):
+        return self._task._prod_tracker_id.get()
+
     def _process(self):
-        id = self._task._prod_tracker_id.get()
+        id = self._get_prod_tracker_id()
         project = self.root().project()
         preset = self.conversion_preset.get_preset()
         prod_tracker = project.production_tracker_client()

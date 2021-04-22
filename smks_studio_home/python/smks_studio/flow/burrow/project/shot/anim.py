@@ -9,6 +9,7 @@ import logging
 from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.values.choices import SmksMultiChoice
+from smks_studio.flow.muster import submit as muster_submit
 
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
@@ -16,7 +17,6 @@ from smks_studio.flow.common.action.maya_client_actions import (
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
 from smks_studio.flow.burrow.products.maya import MayaProduct, local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
@@ -32,6 +32,7 @@ from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controll
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
 from ..casting.asset_actor_input import AssetActorInput
+from .anim_ingest import AnimaBlastProduct
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -1047,6 +1048,75 @@ class AssetAnimBakedGroup(SmksObject):
     jobs = flow.Child(AssetAnimBakedJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
+class AnimBakeSubmitAction(muster_submit.SubmitAction):
+
+    anim_actor = flow.Param([], ActorAnimChoices)
+    rescale = flow.BoolParam(True)
+    job_settings = flow.Child(muster_submit.JobSettingsGroup)
+
+    def get_shot(self):
+        return self._muster_group.render.shot
+
+    def get_montage(self):
+        return self.get_shot().montage
+
+    def reset(self):
+        self.job_settings.reset()
+
+    def as_dict(self):
+        settings = self.job_settings.as_dict('job')
+        settings['anim_actor'] = self.anim_actor.get()
+        settings['rescale'] = self.rescale.get()
+        return settings
+
+
+class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
+
+    _shot = flow.Parent(2)
+    _task = flow.Parent()
+    submit = flow.Child(AnimBakeSubmitAction)
+
+    def get_dept(self):
+        return 'Anim'
+
+    def get_settings(self):
+        return self.submit
+
+    def get_shot(self):
+        return self._shot
+
+    def get_render_file_object(self):
+        return self._task.actors_anim_to_bake
+
+    def get_render_folders(self):
+        return self._task
+
+    def get_environment(self, scene_object):
+        return None
+
+    def get_project_path(self):
+        return ''
+
+    def _submit_job(
+            self, muster, project_name, project_tools_path, dept,
+            anim_task, vrak_object, render_folders, project_path,
+            settings_dict, environment, muster_template_params
+    ):
+        from smks_studio.flow.muster import Muster
+        job = self._task.actors_anim_to_bake.jobs.create_job()
+        job.anim_actor.set(settings_dict['anim_actor'])
+        job.rescale.set(settings_dict['rescale'])
+        pools = settings_dict['job.pool']
+        priority = settings_dict['job.priority']
+        packet_size = settings_dict['job.packet_size']
+        paused = settings_dict['job.paused']
+        worker_module_name = "smks_studio.flow.common.jobs.run_job"
+        flags = '-m {} {}'.format(worker_module_name, job.oid())
+        muster = self.root().project().muster
+        job_ids = muster.submit_script_job(anim_task, "I:/bin/Python3KBR/python.exe", flags, dept, anim_task, env=None, pools=pools, priority=priority, packet_size=packet_size, paused=paused, job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
+        return job_ids
+
+
 class MayaLayoutProduct(MayaProduct):
     FAMILY = "LayoutProduct"
 
@@ -1118,6 +1188,7 @@ class AnimTask(BaseAnimTask):
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)
+        muster_bake_anim_data = flow.Child(AnimBakeMusterGroup)
         actors_anim_to_bake = flow.Child(AssetAnimBakedGroup)
 
     def __init__(self, parent, name):
@@ -1128,7 +1199,8 @@ class AnimTask(BaseAnimTask):
             self.products.remove(anim_baked.name())
 
     def available_product_types(self):
-        return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked, MayaBlastProduct, MayaSceneDescription,
+        return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
+                MayaBlastProduct, AnimaBlastProduct, MayaSceneDescription,
                 ActorsAttributesJsonProduct, CameraDistanceJsonProduct]
 
     def get_default_product_type(self):
@@ -1587,7 +1659,8 @@ class LayoutTask(BaseAnimTask):
         split_group = flow.Child(SplitGroup)
 
     def available_product_types(self):
-        return [MayaLayoutProduct, MayaAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
+        return [MayaLayoutProduct, MayaAnimBaked, MayaBlastProduct,
+                MayaSceneDescription, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaLayoutProduct

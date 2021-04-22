@@ -486,10 +486,14 @@ class Products(SmksMap, FolderMixin):
 
         if object_type and not basename.endswith(object_type.FAMILY):
             basename = "%s-%s" % (basename, object_type.FAMILY)
+
+        mapped_name = basename.replace('-', '_')
         try:
-            new_entry = super(Products, self).add(basename.replace('-', '_'), object_type)
+            new_entry = super(Products, self).add(mapped_name, object_type)
         except (ValueError, TypeError):
-            return self.get_mapped(basename.replace('-', '_'))
+            if object_type:
+                self.change_type(mapped_name, object_type)
+            return self.get_mapped(mapped_name)
         new_entry.basename.set(basename)
         basename, ext = os.path.splitext(basename)
         i = 1

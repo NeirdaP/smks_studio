@@ -27,11 +27,12 @@ from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttribut
 class UpdateInputsAction(flow.Action):
     _task = flow.Parent(4)
     _work = flow.Parent(2)
+
+    selected_assets = flow.BoolParam(False)
     only_missing = flow.BoolParam(True)
     extra_rig = flow.BoolParam(False)
     camera_only = flow.BoolParam(False)
     apply_set_dress = flow.BoolParam(False)
-    #selected_assets = flow.BoolParam(False)
 
     def needs_dialog(self):
         return True
@@ -42,7 +43,8 @@ class UpdateInputsAction(flow.Action):
         self._work.update(only_missing=self.only_missing.get(),
                           extra_attributes=self.extra_rig.get(),
                           camera=self.camera_only.get(),
-                          scene_description = self.apply_set_dress.get())
+                          scene_description=self.apply_set_dress.get(),
+                          selected_assets=self.selected_assets.get())
 
         logger.info("Update Ended")
 
@@ -132,12 +134,16 @@ class RemoveEmptyViewLayersAction(flow.Action):
         view_layers = bpy.context.scene.view_layers
         collections = bpy.data.collections
 
-        for collection in collections.get(self._work.view_layers_collection_name()).children:
-            if not collection.all_objects:
-                view_layer = view_layers.get(collection.name)
-                view_layers.remove(view_layer)
+        for view_layer in view_layers:
+            if view_layer.name == "All":
+                continue
 
-                bpy.data.collections.remove(collection)
+            col = collections.get(view_layer.name)
+            if not col:
+                view_layers.remove(view_layer)
+            elif not col.all_objects:
+                view_layers.remove(view_layer)
+                collections.remove(col)
 
 
 class SelectionToViewLayerAction(flow.Action):
@@ -391,10 +397,19 @@ class BlenderLightingWork(BlenderWork):
 
             self._task.inputs.update_from_casting()
 
+            missing_assets = []
+            if kwargs.get("selected_assets"):
+                asset_col_lists = set()
+                for obj in utils.selected_objects():
+                    asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
+                    asset_col_lists.add(asset_col)
+
+                for asset_col in asset_col_lists:
+                    missing_assets.append(asset_col.get("reference_id"))
+                    utils.remove_all_in_collection(asset_col)
+
             for i in range(5):
                 bpy.data.orphans_purge()
-
-            missing_assets_namespaces = []
 
             errors = []
             for input in self._task.inputs.mapped_items():
@@ -411,9 +426,10 @@ class BlenderLightingWork(BlenderWork):
 
                 if kwargs.get("only_missing"):
                     if not utils.get_root_from_reference(namespace, get_type="collection") or namespace == "keyshot":
-                        missing_assets_namespaces.append(namespace)
+                        missing_assets.append(namespace)
 
-                    if namespace not in missing_assets_namespaces:
+                if missing_assets:
+                    if namespace not in missing_assets:
                         continue
 
                 if kwargs.get("extra_attributes") and not isinstance(product, ActorsAttributesJsonProduct):
@@ -548,8 +564,6 @@ class BlenderLightingWork(BlenderWork):
         scene.frame_start = first
         scene.frame_end = last
 
-        scene.render.use_simplify = False
-
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
             json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
@@ -648,7 +662,7 @@ class BlenderLightingWork(BlenderWork):
             abc_filepath,
             is_match=matching_func,
             type="modifier",
-            read_data={"VERT", "POLY"})
+            read_data={"VERT"})
         assign_alembic_to_objects(
             obj_to_assign,
             abc_filepath,
@@ -763,9 +777,11 @@ class BlenderLightingWork(BlenderWork):
                     # get only meshes
                     if obj.type != "MESH":
                         continue
-                    # do not evaluated object in lighting_col
+
+                    # do not evaluated object in viewLayers or in lighting_col
                     hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
-                    if any(col_name in [col.name for col in hierarchy_collections] for col_name in lighting_col_names):
+                    if any(col_name in [col.name for col in hierarchy_collections] for col_name in lighting_col_names) or \
+                            any(col_name in [col.name for col in hierarchy_collections] for col_name in [v.name for v in view_layers]):
                         continue
 
                     for used_col in obj.users_collection:
