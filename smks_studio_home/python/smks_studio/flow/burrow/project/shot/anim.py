@@ -9,6 +9,7 @@ import logging
 from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.values.choices import SmksMultiChoice
+from smks_studio.flow.muster import submit as muster_submit
 
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
@@ -1047,6 +1048,69 @@ class AssetAnimBakedGroup(SmksObject):
     jobs = flow.Child(AssetAnimBakedJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
+class AnimBakeSubmitAction(muster_submit.SubmitAction):
+
+    job_settings = flow.Child(muster_submit.JobSettingsGroup)
+
+    def get_shot(self):
+        return self._muster_group.render.shot
+
+    def get_montage(self):
+        return self.get_shot().montage
+
+    def reset(self):
+        self.job_settings.reset()
+
+    def as_dict(self):
+        settings=self.job_settings.as_dict('job')
+        return settings
+
+
+class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
+
+    _shot = flow.Parent(2)
+    _task = flow.Parent()
+    submit = flow.Child(AnimBakeSubmitAction)
+
+    def get_dept(self):
+        return 'Anim'
+
+    def get_settings(self):
+        return self.submit
+
+    def get_shot(self):
+        return self._shot
+
+    def get_render_file_object(self):
+        return self._task
+
+    def get_render_folders(self):
+        return self._task
+
+    def get_environment(self, scene_object):
+        return None
+
+    def get_project_path(self):
+        return ''
+
+    def _submit_job(
+            self, muster, project_name, project_tools_path, dept,
+            anim_task, vrak_object, render_folders, project_path,
+            settings_dict, environment, muster_template_params
+    ):
+        from smks_studio.flow.muster import Muster
+        job = self._task.actors_anim_to_bake.jobs.create_job()
+        pools = settings_dict['job.pool']
+        priority = settings_dict['job.priority']
+        packet_size = settings_dict['job.packet_size']
+        paused = settings_dict['job.paused']
+        worker_module_name = "smks_studio.flow.common.jobs.run_job"
+        flags = '-m {} {}'.format(worker_module_name, job.oid())
+        muster = self.root().project().muster
+        job_ids = muster.submit_script_job(anim_task, "I:/bin/Python3KBR/python.exe", flags, dept, anim_task, env=None, pools=pools, priority=priority, packet_size=packet_size, paused=paused, job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
+        return job_ids
+
+
 class MayaLayoutProduct(MayaProduct):
     FAMILY = "LayoutProduct"
 
@@ -1118,6 +1182,7 @@ class AnimTask(BaseAnimTask):
 
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)
+        muster_bake_anim_data = flow.Child(AnimBakeMusterGroup)
         actors_anim_to_bake = flow.Child(AssetAnimBakedGroup)
 
     def __init__(self, parent, name):
