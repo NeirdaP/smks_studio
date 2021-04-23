@@ -429,7 +429,9 @@ class BlenderLightingWork(BlenderWork):
                         missing_assets.append(namespace)
 
                 if missing_assets:
-                    if namespace not in missing_assets:
+                    if "," in namespace and not any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
+                        continue
+                    elif not "," in namespace and namespace not in missing_assets:
                         continue
 
                 if kwargs.get("extra_attributes") and not isinstance(product, ActorsAttributesJsonProduct):
