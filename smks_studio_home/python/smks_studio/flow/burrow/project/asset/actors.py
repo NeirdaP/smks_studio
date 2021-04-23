@@ -1136,8 +1136,12 @@ class ActorizationTask(AssetProductTask):
             if 'OUTPUTS' in texture:
                 if 'VERSIONS' not in texture and 'VALID' not in texture:
                     errors.append('Is not VALID')
-                elif check_lo and '/lo/' not in texture:
-                    errors.append('Is not LOW')
+                elif check_lo:
+                    if '/lo/' not in texture:
+                        errors.append('Is not LOW')
+                else:
+                    if '/hi/' not in texture:
+                        errors.append('Is not HIGH')
                 valid_textures = repair_texture_path(texture, check_lo, environ=environ)
                 if not os.path.exists(compute_smart_path(valid_textures, environ=environ)):
                     errors.append('Cannot find VALID (%s)' % valid_textures)
