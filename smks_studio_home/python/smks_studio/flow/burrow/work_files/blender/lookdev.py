@@ -75,9 +75,9 @@ def repath_broken_textures(job, messager=None):
                                 new_path = os.path.join(textures_path, basename)
 
         if not new_path:
-            new_path = repair_texture_path(image_path, low=True)
+            new_path = repair_texture_path(image_path, low=False)
         else:
-            new_path = repair_texture_path(new_path, low=True)
+            new_path = repair_texture_path(new_path, low=False)
 
         if os.path.abspath(new_path) != os.path.abspath(image_path):
             if os.path.isfile(new_path):
