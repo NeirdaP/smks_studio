@@ -193,7 +193,7 @@ def double_alembic_export(asset, alembic_path, start=None, end=None, scale=1.0):
 def double_alembic_export_by_geocache(asset, alembic_path, start=1, end=1, scale=1):
     from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
-    utils.reap_references(rmv_namespace=False)
+    utils.reap_reference(asset.split(":")[0], rmv_namespace=False)
 
     bksn = get_bksn_name(asset)
 

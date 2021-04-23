@@ -398,6 +398,18 @@ def export_scene(file_path, objects=None, messager=None):
         cmds.file(file_path, force=True, exportSelected=True)
 
 
+def reap_reference(namespace, rmv_namespace=True):
+
+    if not cmds.objExists(namespace+'RN'):
+        return
+
+    ref_path = cmds.referenceQuery(namespace+'RN', filename=True)
+    cmds.file(ref_path, importReference=True)
+
+    if rmv_namespace:
+        cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+
+
 def reap_references(rmv_namespace=True, messager=None):
     messager = messager or print_message
     messager('Reaping scene references')
@@ -1023,6 +1035,10 @@ def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload
 def reload_reference(ref_scene_path, namespace, messager=None):
     messager = messager or print_message
     messager('Reloading Reference to (%s:)%s' % (namespace, ref_scene_path))
+
+    ref_node = cmds.ls(namespace+'RN', rf=True)
+    if ref_node:
+        ref_scene_path = cmds.referenceQuery(ref_node, filename=True)
 
     try:
         cmds.file(ref_scene_path, selectAll=True)
