@@ -23,6 +23,10 @@ class MessageBox(QtWidgets.QDialog):
         parent = kwargs.get('parent', parent)
 
         super(MessageBox, self).__init__(parent)
+
+        self._original_pos = QtCore.QPoint()
+        self._lock_move = True
+
         self.setWindowTitle(title)
         self._message_box = QtWidgets.QMessageBox(icon, title, text, buttons, None)
         self._message_box.setVisible(False)
@@ -87,9 +91,20 @@ class MessageBox(QtWidgets.QDialog):
         size = QtCore.QSize()
         size.setHeight(25 + (detail_size.height()+text_size.height()) * 1.1)
         size.setWidth(25 + max(detail_size.width(), text_size.width()) * 1.3)
+        if self._original_pos.isNull() or self.pos() == self._original_pos:
+            desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
+            self._lock_move = True
+            self.move((desktop_geometry.width() - self.width()) / 2,
+                      (desktop_geometry.height() - self.height()) / 2)
+            self._original_pos = self.pos()
+            self._lock_move = False
+
         self.resize(size)
         self.message_lbl.setWordWrap(True)
         self.detail.setWordWrap(True)
+
+    def moveEvent(self, event):
+        super(MessageBox, self).moveEvent(event)
 
     def setText(self, message):
         self.message_lbl.setText(message)
@@ -122,6 +137,8 @@ class MessageBox(QtWidgets.QDialog):
     def showEvent(self, event):
         super(MessageBox, self).showEvent(event)
         self.auto_size()
+        self._original_pos = self.pos()
+        self._lock_move = False
 
     def exec_(self):
         self.setResult(self.Rejected)

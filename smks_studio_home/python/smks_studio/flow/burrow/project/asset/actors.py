@@ -45,12 +45,14 @@ def repair_texture_path(path, low=False, environ=None):
     new_path = compute_smart_path(path, environ=environ).replace('.WORK/', '.VALID/')
     if '.VALID/' not in new_path:
         texture_root, texture_path = new_path.rsplit('/OUTPUTS/', 1)
-        for texture_folder in os.listdir(os.path.join(texture_root, 'OUTPUTS')):
-            texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, 'lo' if low else 'hi')
-            texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
-            if os.path.isfile(os.path.join(texture_folder, texture_basename)):
-                new_path = os.path.join(texture_folder, texture_basename)
-                break
+        textures_outputs = os.path.join(texture_root, 'OUTPUTS')
+        if os.path.isdir(textures_outputs):
+            for texture_folder in os.listdir(textures_outputs):
+                texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, 'lo' if low else 'hi')
+                texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
+                if os.path.isfile(os.path.join(texture_folder, texture_basename)):
+                    new_path = os.path.join(texture_folder, texture_basename)
+                    break
 
     new_path = new_path.replace('\\', '/')
     if not REPATH_REGEX.findall(new_path):
@@ -1134,8 +1136,12 @@ class ActorizationTask(AssetProductTask):
             if 'OUTPUTS' in texture:
                 if 'VERSIONS' not in texture and 'VALID' not in texture:
                     errors.append('Is not VALID')
-                elif check_lo and '/lo/' not in texture:
-                    errors.append('Is not LOW')
+                elif check_lo:
+                    if '/lo/' not in texture:
+                        errors.append('Is not LOW')
+                else:
+                    if '/hi/' not in texture:
+                        errors.append('Is not HIGH')
                 valid_textures = repair_texture_path(texture, check_lo, environ=environ)
                 if not os.path.exists(compute_smart_path(valid_textures, environ=environ)):
                     errors.append('Cannot find VALID (%s)' % valid_textures)

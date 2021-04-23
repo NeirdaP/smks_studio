@@ -103,6 +103,8 @@ class TexturesFolderProduct(FolderProduct):
 
         from smks_studio.utils.image import reduce_images_from_folder
         src_path = self.folder.get_version_path("VALID")
+        if not src_path or not os.path.isdir(src_path):
+            return
         logger = logging.getLogger("kabaret.smks_studio.image")
 
         sources_path = os.path.join(src_path, self.HIGH_DIR)
@@ -272,8 +274,11 @@ class SendToProdTracker(SmksAction):
                 sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
         return sounds
 
+    def _get_prod_tracker_id(self):
+        return self._task._prod_tracker_id.get()
+
     def _process(self):
-        id = self._task._prod_tracker_id.get()
+        id = self._get_prod_tracker_id()
         project = self.root().project()
         preset = self.conversion_preset.get_preset()
         prod_tracker = project.production_tracker_client()

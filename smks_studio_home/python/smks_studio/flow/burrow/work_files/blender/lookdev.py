@@ -68,16 +68,17 @@ def repath_broken_textures(job, messager=None):
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
                         else:
-                            textures_path = output.get_direct_read_path("lo")
+                            textures_path = output.get_direct_read_path("hi")
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
                                 output.generate_multi_resolutions(asynchrone=False)
+                                textures_path = output.get_direct_read_path("hi")
                             if basename in os.listdir(textures_path):
                                 new_path = os.path.join(textures_path, basename)
 
         if not new_path:
-            new_path = repair_texture_path(image_path, low=True)
+            new_path = repair_texture_path(image_path, low=False)
         else:
-            new_path = repair_texture_path(new_path, low=True)
+            new_path = repair_texture_path(new_path, low=False)
 
         if os.path.abspath(new_path) != os.path.abspath(image_path):
             if os.path.isfile(new_path):
