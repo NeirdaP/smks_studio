@@ -1122,7 +1122,7 @@ class MayaLayoutProduct(MayaProduct):
 
     def _process_scene(self, job, worker):
         super(MayaLayoutProduct, self)._process_scene(job, worker)
-        self.fix_local_paths(job, worker)
+        self.fix_actors_paths(job, worker)
 
 
 class MayaAnimProduct(MayaProduct):
@@ -1156,7 +1156,7 @@ class MayaAnimProduct(MayaProduct):
                 self._task.inputs.add_input_from_asset(asset, id)
 
         # Clean Maya Actors
-        self.fix_local_paths(job, worker)
+        self.fix_actors_paths(job, worker)
 
 
 class BaseAnimTask(ShotProductTask):
