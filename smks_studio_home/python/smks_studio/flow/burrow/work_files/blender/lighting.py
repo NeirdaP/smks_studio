@@ -588,11 +588,13 @@ class BlenderLightingWork(BlenderWork):
         worker.message("%s : ingest actor render" % namespace)
 
         actor_input = input.actor.get_actor()
+        asset = input.asset.get()
         if type(actor_input) in self._task.enabled_casting_actor_types() \
                 and actor_input._asset.ASSET_SHORT_TYPE != "BG":
 
             root_col = create_collection(self.default_collection_name(), suffix=False)
-            asset_type_col = create_collection(actor_input._asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
+            asset_type_col = create_collection(asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
+            asset_col_pattern = '*_%s:MODEL.*' % asset.name()
             actor_filepath = actor_input.get_direct_read_path()
 
             if not os.path.isfile(actor_filepath):
@@ -602,7 +604,7 @@ class BlenderLightingWork(BlenderWork):
             if self.is_actor_anim(namespace):
                 append_blender_objects(actor_filepath,
                                        id=namespace,
-                                       collection_pattern='*:MODEL*',
+                                       collection_pattern=asset_col_pattern,
                                        destination=asset_type_col)
 
             else:
@@ -610,7 +612,7 @@ class BlenderLightingWork(BlenderWork):
                                          library_override=False,
                                          id=namespace,
                                          instanciate=False,
-                                         collection_pattern='*:MODEL*',
+                                         collection_pattern=asset_col_pattern,
                                          destination=asset_type_col)
 
             asset_col = get_root_from_reference(namespace, get_type="collection")
