@@ -103,6 +103,8 @@ class TexturesFolderProduct(FolderProduct):
 
         from smks_studio.utils.image import reduce_images_from_folder
         src_path = self.folder.get_version_path("VALID")
+        if not src_path or not os.path.isdir(src_path):
+            return
         logger = logging.getLogger("kabaret.smks_studio.image")
 
         sources_path = os.path.join(src_path, self.HIGH_DIR)
