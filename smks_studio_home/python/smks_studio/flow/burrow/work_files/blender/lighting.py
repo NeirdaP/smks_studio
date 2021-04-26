@@ -57,10 +57,10 @@ class SynchronizeCasting(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        main_asset = self._work._shot
+        shot = self._work._shot
         assets_collections = utils.find_collections("*:MODEL.*")
 
-        existing = set(main_asset.casting.mapped_names())
+        existing = set(shot.casting.mapped_names())
         added = []
         removed = []
 
@@ -77,7 +77,7 @@ class SynchronizeCasting(flow.Action):
             asset_name = namespace.split("_id")[0]
             id = int(namespace.split("_id")[-1])
 
-            casted = main_asset.casting.find(asset_name, id)
+            casted = shot.casting.find(asset_name, id)
 
             if not casted:
                 try:
@@ -86,7 +86,7 @@ class SynchronizeCasting(flow.Action):
                     print(e)
                 else:
                     print("Not Found, add %s" % sub_asset)
-                    main_asset.casting.add(sub_asset, id,
+                    shot.casting.add(sub_asset, id,
                                           origin="Synchro Casting of %s" % self._work.file.path_basename())
                     added.append(dict(asset=sub_asset, cast_id=id))
 
@@ -100,12 +100,12 @@ class SynchronizeCasting(flow.Action):
         for name in existing:
             print("Remove %s" % name)
             removed.append(name)
-            main_asset.casting.remove(name)
+            shot.casting.remove(name)
 
         if removed:
-            main_asset.casting.notify_modification(removed, 'remove')
+            shot.casting.notify_modification(removed, 'remove')
         if added:
-            main_asset.casting.notify_modification(added, 'add')
+            shot.casting.notify_modification(added, 'add')
         self._work._task.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
