@@ -542,9 +542,18 @@ class BlenderLightingWork(BlenderWork):
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
 
-        for col in bpy.data.collections:
-            if col.name in ("MT", "LT"):
-                remove_all_in_collection(col)
+        # remove MT collection if is not actor anim
+        mt_col = bpy.data.get("MT")
+        if mt_col:
+            keep = False
+            for child in mt_col.children:
+                namespace = child.get("reference_id")
+                if self.is_actor_anim(namespace):
+                    keep = True
+                else:
+                    remove_all_in_collection(child)
+            if not keep:
+                remove_all_in_collection(mt_col)
 
         job.set_progress(30, 100, "Ingest keyShot")
         self.ingest_keyshot(worker)
