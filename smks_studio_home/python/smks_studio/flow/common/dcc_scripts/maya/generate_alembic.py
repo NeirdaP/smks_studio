@@ -193,7 +193,7 @@ def double_alembic_export(asset, alembic_path, start=None, end=None, scale=1.0):
 def double_alembic_export_by_geocache(asset, alembic_path, start=1, end=1, scale=1):
     from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
-    utils.reap_references(rmv_namespace=False)
+    utils.reap_reference(asset.split(":")[0], rmv_namespace=False)
 
     bksn = get_bksn_name(asset)
 
@@ -216,7 +216,8 @@ def double_alembic_export_by_geocache(asset, alembic_path, start=1, end=1, scale
     utils.clean_transforms(asset_list)
     utils.remove_transforms(asset_list)
 
-    utils.import_mcx_cacheList(asset_list, temp_file)
+    shape_list = [cmds.listRelatives(asset, shapes=True, fullPath=True)[0] for asset in asset_list]
+    utils.import_mcx_cacheList(shape_list, temp_file)
     export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale)
 
     cmds.select(root_loc, hi=True)

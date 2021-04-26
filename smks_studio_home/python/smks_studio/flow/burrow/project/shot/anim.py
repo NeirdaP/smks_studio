@@ -954,8 +954,14 @@ class AssetAnimBakedJob(MayaLocalJob):
     rescale = flow.BoolParam()
 
     def run_job(self, worker):
+        from maya import cmds
+        from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
+
+        scale = 0.1
+        if not self.rescale.get():
+            scale = 1
 
         worker.set_log_filename(self.get_log_filename())
 
@@ -967,7 +973,13 @@ class AssetAnimBakedJob(MayaLocalJob):
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
         range = self._task._shot.get_range_with_preroll()
 
+        worker.set_progress(1, max, 'Unloading References')
+        for ref in cmds.ls(rf=True):
+            maya_utils.unload_reference(ref)
+
         for n, namespace in enumerate(self.anim_actor.get()):
+
+            # INITIALIAZE PRODUCT
             product_name = "%s_%s" % (self._task._shot.name(), namespace)
 
             if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
@@ -976,23 +988,21 @@ class AssetAnimBakedJob(MayaLocalJob):
                 product = self._task.outputs.add(product_name, object_type=MayaActorAnimBaked)
             product.main_source.set(source)
             product.namespace.set(namespace)
+            product.file.add_to_versioning()
 
             if not product.link_to_asset():
                 worker.warning("%s : cannot find asset from" % namespace)
                 continue
 
+            # LOAD REFERENCE
+            ref_path = make_smart_path(self._task.inputs.get_mapped(namespace).get_direct_read_path())
+            maya_utils.reload_reference(ref_path, namespace)
+
             asset_name = product.asset_from.get().name()
             maya_name = "%s:%s" % (namespace, asset_name)
             filepath = product.file.path().replace("\\", "/")
 
-            scale = 0.1
-            if not self.rescale.get():
-                scale = 1
-
-            product.file.add_to_versioning()
-            with open(product.file.path(), 'w'):
-                pass
-
+            # EXPORT ABC
             worker.set_progress(1+n, max, 'exporting alembic %s.' % namespace)
             try:
                 abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=scale)
@@ -1003,7 +1013,8 @@ class AssetAnimBakedJob(MayaLocalJob):
                 except Exception as error:
                     worker.warning("%s : cannot export geocache because %s" % (namespace, error))
 
-            worker.set_progress(2+n, max, 'Publishing Bake.')
+            maya_utils.unload_reference(namespace)
+
             product.file.do_publish("Product Generation", True)
 
 
@@ -1122,7 +1133,7 @@ class MayaLayoutProduct(MayaProduct):
 
     def _process_scene(self, job, worker):
         super(MayaLayoutProduct, self)._process_scene(job, worker)
-        self.fix_local_paths(job, worker)
+        self.fix_actors_paths(job, worker)
 
 
 class MayaAnimProduct(MayaProduct):
@@ -1156,7 +1167,7 @@ class MayaAnimProduct(MayaProduct):
                 self._task.inputs.add_input_from_asset(asset, id)
 
         # Clean Maya Actors
-        self.fix_local_paths(job, worker)
+        self.fix_actors_paths(job, worker)
 
 
 class BaseAnimTask(ShotProductTask):

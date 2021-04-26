@@ -256,7 +256,7 @@ def get_id(id):
     int_id = 1
 
     try:
-        int_id = int(re.findall(r"\d+", id)[0])
+        int_id = int(re.findall(r"\d+$", id)[0])
     except Exception as e:
         print("Cannot find id number in %s: %s" % (id, e))
 
@@ -394,13 +394,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
-            for obj in col.all_objects:
-                obj.select_set(True)
-                obj.name = obj.name.rsplit('.', 1)[0] + ".%03d" % int_id
-                # obj.id_data.make_local()
-
+            select(col.all_objects)
             bpy.ops.object.make_local(type='SELECT_OBJECT')
             unselect_all()
+            for obj in col.all_objects:
+                obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
 
             cols.add(col)
 

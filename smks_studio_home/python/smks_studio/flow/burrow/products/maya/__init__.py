@@ -123,7 +123,26 @@ class MayaProduct(Product):
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
             hook.apply(self)
 
-    def fix_local_paths(self, job, worker):
+    def swith_actor_from_extra_rig(self, input, messager=None):
+        from maya import cmds
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.utils.file import make_smart_path
+
+        # Clean maya actors
+        namespace = input.namespace.get()
+        refnode = namespace + 'RN'
+        if not cmds.objExists(refnode):
+            return '{}: does not exist in maya - check casting'.format(namespace)
+
+        all_edits = cmds.referenceQuery(refnode, editNodes=True, failedEdits=True)
+        if any(edit.endswith("%s:c_rigAdd" % namespace) for edit in all_edits):
+            input.actor.set(MayaAnimActor.type_name())
+            path = make_smart_path(input.get_direct_read_path())
+            maya_utils.change_reference(refnode, path)
+            messager("%s : change actor type for extra rig" % namespace)
+
+    def fix_actors_paths(self, job, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset.actors import MayaActor
 
@@ -134,7 +153,10 @@ class MayaProduct(Product):
                     continue
                 namespace = input.namespace.get()
                 worker.set_progress(i, max_inputs, "Check actor %s" % namespace)
-                r = local_to_server_refpath(input, force=True, messager=worker.message)
+
+                r = self.swith_actor_from_extra_rig(input, messager=worker.message)
+                if not r:
+                    r = local_to_server_refpath(input, force=True, messager=worker.message)
                 if r:
                     worker.warning(r)
 
