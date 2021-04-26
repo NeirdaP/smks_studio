@@ -1005,10 +1005,12 @@ class MakeUbiDelivery(CopyAssetsAction):
         if file_modification_date(dst) + 50 < file_modification_date(src):
             shutil.copyfile(src, dst)
 
-    def _init_files_to_copy(self, task, to_copy):
+    def _init_files_to_copy(self, task, to_copy, logger, shot_name):
         import logging
         from smks_studio.flow.burrow.project.shot.comp import CompRenderProduct
 
+        bool_EXR_exist = False
+        bool_movie_exist = False
         # get all pertinent files from task
         out = task.outputs.mapped_items()
         for output in out:
@@ -1016,12 +1018,20 @@ class MakeUbiDelivery(CopyAssetsAction):
                 # path = output.get_direct_read_path()
                 # path = path.replace(".VALID", "")
                 name = output.file_path()
-                if name.endswith("_Output"):
-                    # Add video path to to_copy
-                    to_copy.add(output.movie.get_direct_read_path())
-                elif name.endswith("_OutputEXR"):
+                if "_OutputEXR" in name:
                     # Add folder with exr files path to to_copy
                     to_copy.add(output.get_direct_read_path())
+                    bool_EXR_exist = True
+                elif  "_Output" in name:
+                    # Add video path to to_copy
+                    to_copy.add(output.movie.get_direct_read_path())
+                    bool_movie_exist = True
+
+        if not (bool_EXR_exist and bool_movie_exist):
+            logger.warning("Shot %s : OutputEXR or Output folders not found" % shot_name)
+            return False
+
+        return True
 
 
     def process(self, process_assets=True):
@@ -1079,13 +1089,14 @@ class MakeUbiDelivery(CopyAssetsAction):
                 except flow.MappedNameError:
                     pass
                 else:
-                    self._init_files_to_copy(compo, to_copy)
+                    bool_found_outputs = self._init_files_to_copy(compo, to_copy, logger,shot_name)
 
-                    # Add shot datas to json datas
-                    json_data[shot_name] = []
-                    json_data[shot_name].append({
-                        'scene range': shot.montage.get_scene_range()
-                    })
+                    if bool_found_outputs:
+                        # Add shot datas to json datas
+                        json_data[shot_name] = []
+                        json_data[shot_name].append({
+                            'scene range': shot.montage.get_scene_range()
+                        })
 
         # Add datas in json file
         with open(os.path.join(dst_folder, package_name) + '.json', 'w') as json_file:

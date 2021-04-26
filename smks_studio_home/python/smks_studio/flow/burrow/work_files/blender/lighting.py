@@ -57,10 +57,10 @@ class SynchronizeCasting(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        main_asset = self._work._shot
+        shot = self._work._shot
         assets_collections = utils.find_collections("*:MODEL.*")
 
-        existing = set(main_asset.casting.mapped_names())
+        existing = set(shot.casting.mapped_names())
         added = []
         removed = []
 
@@ -77,7 +77,7 @@ class SynchronizeCasting(flow.Action):
             asset_name = namespace.split("_id")[0]
             id = int(namespace.split("_id")[-1])
 
-            casted = main_asset.casting.find(asset_name, id)
+            casted = shot.casting.find(asset_name, id)
 
             if not casted:
                 try:
@@ -86,24 +86,26 @@ class SynchronizeCasting(flow.Action):
                     print(e)
                 else:
                     print("Not Found, add %s" % sub_asset)
-                    main_asset.casting.add(sub_asset, id,
+                    shot.casting.add(sub_asset, id,
                                           origin="Synchro Casting of %s" % self._work.file.path_basename())
                     added.append(dict(asset=sub_asset, cast_id=id))
 
             if casted:
                 print("Found %s" % casted.reference_id.get())
-                if casted.name() in existing:
+                if utils.find_layer_collection(asset_col.name).exclude:
+                    continue
+                elif casted.name() in existing:
                     existing.remove(casted.name())
 
         for name in existing:
             print("Remove %s" % name)
             removed.append(name)
-            main_asset.casting.remove(name)
+            shot.casting.remove(name)
 
         if removed:
-            main_asset.casting.notify_modification(removed, 'remove')
+            shot.casting.notify_modification(removed, 'remove')
         if added:
-            main_asset.casting.notify_modification(added, 'add')
+            shot.casting.notify_modification(added, 'add')
         self._work._task.inputs.update_from_casting()
 
         logger.info("Synchronize Ended")
@@ -540,9 +542,18 @@ class BlenderLightingWork(BlenderWork):
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
 
-        for col in bpy.data.collections:
-            if col.name in ("MT", "LT"):
-                remove_all_in_collection(col)
+        # remove MT collection if is not actor anim
+        mt_col = bpy.data.get("MT")
+        if mt_col:
+            keep = False
+            for child in mt_col.children:
+                namespace = child.get("reference_id")
+                if self.is_actor_anim(namespace):
+                    keep = True
+                else:
+                    remove_all_in_collection(child)
+            if not keep:
+                remove_all_in_collection(mt_col)
 
         job.set_progress(30, 100, "Ingest keyShot")
         self.ingest_keyshot(worker)
@@ -658,8 +669,8 @@ class BlenderLightingWork(BlenderWork):
 
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
-            path = abc_obj_path.path.lower().replace("_", "").replace("-", "").replace("0", "")
-            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "").replace("0", "")
+            path = abc_obj_path.path.lower().replace("_", "").replace("-", "")
+            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
             return fnmatch(path, maya_name)
 
         obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]

@@ -103,23 +103,33 @@ class UpdateInputsAction(flow.Action):
 
 class SynchronizeCasting(flow.Action):
     _work = flow.Parent(2)
-    do_update_scene = flow.BoolParam(False)
 
     def needs_dialog(self):
-        return True
+        return False
+
+    def get_main(self):
+        return self._work._asset
+
+    def get_objects(self):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        main_asset = self.get_main()
+        collection = utils.find_collection("*%s*:MODEL*" % main_asset.name())
+        return collection.all_objects
 
     def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-        main_asset = self._work._asset
-        collection = utils.find_collection("*%s*:MODEL*" % main_asset.name())
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        main_asset = self.get_main()
+        if not main_asset:
+            logger.error("Cannot find main_asset to change casting")
 
         existing = set(main_asset.casting.mapped_names())
         added = []
         removed = []
 
-        logger = logging.getLogger("kabaret.smks_studio.blender")
+        print("....", main_asset)
 
-        for object in collection.all_objects:
+        for object in self.get_objects():
             if object.instance_collection:
                 print("Process %s" % object)
                 id = object.name.rsplit('.', 1)[-1]
@@ -147,10 +157,11 @@ class SynchronizeCasting(flow.Action):
                     if casted.name() in existing:
                         existing.remove(casted.name())
 
-        for name in existing:
-            print("Remove %s" % name)
-            removed.append(name)
-            main_asset.casting.remove(name)
+        if not isinstance(self, SynchronizeShotCasting):
+            for name in existing:
+                print("Remove %s" % name)
+                removed.append(name)
+                main_asset.casting.remove(name)
 
         if removed:
             main_asset.casting.notify_modification(removed, 'remove')
@@ -158,11 +169,40 @@ class SynchronizeCasting(flow.Action):
             main_asset.casting.notify_modification(added, 'add')
         self._work._task.inputs.update_from_casting()
 
-        if self.do_update_scene.get():
-            self._work.update()
-
         logger.info("Synchronize Ended")
         print("\nSynchronize Ended\n\n")
+
+
+class SynchronizeShotCasting(SynchronizeCasting):
+    shot_name = flow.Param()
+
+    def needs_dialog(self):
+        return True
+
+    def get_main(self):
+        import re
+
+        numbers = re.findall(r"\d+", self.shot_name.get())
+        shot_name = "Seq%04d_Sh%04d" % (int(numbers[0]), int(numbers[1]))
+
+        shot = None
+        for act_num in range(1, 4):
+            try:
+                all_shot_name = "Act%02d_%s" % (act_num, shot_name)
+                shot = self._work.root().project().shots.get_mapped(all_shot_name)
+            except:
+                continue
+
+        if not shot:
+            for shot in self._work.root().project().shots.mapped_items():
+                if shot_name in shot.name():
+                    break
+
+        return shot
+
+    def get_objects(self):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        return utils.selected_objects()
 
 
 class OpenSubstanceAction(flow.Action):
@@ -307,6 +347,7 @@ class LookdevContext(BlenderContext):
     QA = flow.Child(BlenderQARun).ui(label='QA')
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
+    add_to_shot_casting = flow.Child(SynchronizeShotCasting)
     open_substance = flow.Child(OpenSubstanceAction)
     muster = flow.Child(LookdevContextMusterGroup)
     submit_muster = flow.Child(SubmitBlenderRenderMirror)

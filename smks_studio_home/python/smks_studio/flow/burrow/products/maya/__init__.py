@@ -123,9 +123,8 @@ class MayaProduct(Product):
         for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
             hook.apply(self)
 
-    def swith_actor_from_extra_rig(self, input, messager=None):
+    def force_switch_actor(self, input, actor_type, condition,  messager=None):
         from maya import cmds
-        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.utils.file import make_smart_path
 
@@ -135,16 +134,26 @@ class MayaProduct(Product):
         if not cmds.objExists(refnode):
             return '{}: does not exist in maya - check casting'.format(namespace)
 
-        all_edits = cmds.referenceQuery(refnode, editNodes=True, failedEdits=True)
-        if any(edit.endswith("%s:c_rigAdd" % namespace) for edit in all_edits):
-            input.actor.set(MayaAnimActor.type_name())
+        if condition(namespace):
+            input.actor.set(actor_type.type_name())
             path = make_smart_path(input.get_direct_read_path())
             maya_utils.change_reference(refnode, path)
-            messager("%s : change actor type for extra rig" % namespace)
+            messager("%s : switch actor to %s" % (namespace, actor_type.type_name()))
 
     def fix_actors_paths(self, job, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor
+
+        def matching_switch(namespace):
+            from maya import cmds
+
+            if namespace.split("_id")[0] in ("Mars_Day", "Nebulous_Cloudy", "Island_dusk"):
+                return True
+            elif cmds.objExists(namespace+"RN"):
+                all_edits = cmds.referenceQuery(namespace+"RN", editNodes=True, failedEdits=True)
+                if any(edit.endswith("%s:c_rigAdd" % namespace) for edit in all_edits):
+                    return True
+            return False
 
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
@@ -154,7 +163,7 @@ class MayaProduct(Product):
                 namespace = input.namespace.get()
                 worker.set_progress(i, max_inputs, "Check actor %s" % namespace)
 
-                r = self.swith_actor_from_extra_rig(input, messager=worker.message)
+                r = self.force_switch_actor(input, MayaAnimActor, matching_switch, messager=worker.message)
                 if not r:
                     r = local_to_server_refpath(input, force=True, messager=worker.message)
                 if r:

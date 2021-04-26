@@ -394,7 +394,8 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
-            select(col.all_objects)
+            for obj in col.all_objects:
+                obj.select_set(True)
             bpy.ops.object.make_local(type='SELECT_OBJECT')
             unselect_all()
             for obj in col.all_objects:
