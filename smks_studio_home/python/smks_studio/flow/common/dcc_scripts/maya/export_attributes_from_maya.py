@@ -255,7 +255,7 @@ def execute_in_maya(meshList, jsonPath):
     asset_to_visibility = []
 
     for asset in meshList:
-        if asset == '%s:c_rigAdd' % asset:
+        if "c_rigAdd" in asset:
             parse_additive_rig_attributes(jsonPath, asset=asset)
 
         elif cmds.objExists(asset):
