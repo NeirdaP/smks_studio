@@ -31,7 +31,7 @@ class UpdateInputsAction(flow.Action):
     selected_assets = flow.BoolParam(False)
     only_missing = flow.BoolParam(True)
     extra_rig = flow.BoolParam(False)
-    camera_only = flow.BoolParam(False)
+    camera = flow.BoolParam(False)
     apply_set_dress = flow.BoolParam(False)
 
     def needs_dialog(self):
@@ -42,7 +42,7 @@ class UpdateInputsAction(flow.Action):
 
         self._work.update(only_missing=self.only_missing.get(),
                           extra_attributes=self.extra_rig.get(),
-                          camera=self.camera_only.get(),
+                          camera=self.camera.get(),
                           scene_description=self.apply_set_dress.get(),
                           selected_assets=self.selected_assets.get())
 
@@ -398,6 +398,7 @@ class BlenderLightingWork(BlenderWork):
             self._task.inputs.update_from_casting()
 
             missing_assets = []
+            to_update = []
             if kwargs.get("selected_assets"):
                 asset_col_lists = set()
                 for obj in utils.selected_objects():
@@ -424,30 +425,29 @@ class BlenderLightingWork(BlenderWork):
                 else:
                     continue
 
+                if (kwargs.get("extra_attributes") and isinstance(product, ActorsAttributesJsonProduct))\
+                        or (kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson))\
+                        or (kwargs.get("camera") and isinstance(product, CameraBaked)):
+                    to_update.append(input)
+
                 if kwargs.get("only_missing"):
-                    if not utils.get_root_from_reference(namespace, get_type="collection") or namespace == "keyshot":
+                    if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace, get_type="collection"):
+                        missing_assets.append(namespace)
+                    elif namespace == "keyshot":
                         missing_assets.append(namespace)
 
                 if missing_assets:
-                    if "," in namespace and not any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
-                        continue
-                    elif not "," in namespace and namespace not in missing_assets:
-                        continue
+                    if "," in namespace and any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
+                        to_update.append(input)
+                    elif namespace in missing_assets:
+                        to_update.append(input)
 
-                if kwargs.get("extra_attributes") and not isinstance(product, ActorsAttributesJsonProduct):
-                    continue
+            for input in to_update:
+                try:
+                    self._ingest_input(FakeBlenderWorker(), source_path, input, True)
+                except Exception as e:
+                    errors.append("%s -> %s" % (input, e))
 
-                if kwargs.get("scene_description") and not isinstance(product, SceneDescriptionJson):
-                    continue
-
-                if kwargs.get("camera"):
-                    if not isinstance(product, CameraBaked):
-                        continue
-                    cam = utils.get_camera(self._shot.get_cameras())
-                    if cam:
-                        bpy.data.objects.remove(cam)
-
-                self._ingest_input(FakeBlenderWorker(), source_path, input, True)
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
                                                                        "\n-".join(errors))
@@ -503,8 +503,11 @@ class BlenderLightingWork(BlenderWork):
             self.ingest_layout_baked(input, worker)
 
         elif isinstance(product, CameraBaked):
-            if not blender_utils.get_camera(self._shot.get_cameras()):
-                self.ingest_camera(input, worker)
+            if is_update:
+                cam = blender_utils.get_camera(self._shot.get_cameras())
+                if cam:
+                    bpy.data.objects.remove(cam)
+            self.ingest_camera(input, worker)
 
         elif isinstance(product, ActorsAttributesJsonProduct):
             product.read_and_apply()
