@@ -92,7 +92,9 @@ class SynchronizeCasting(flow.Action):
 
             if casted:
                 print("Found %s" % casted.reference_id.get())
-                if casted.name() in existing:
+                if utils.find_layer_collection(asset_col.name).exclude:
+                    continue
+                elif casted.name() in existing:
                     existing.remove(casted.name())
 
         for name in existing:
