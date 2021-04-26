@@ -287,12 +287,14 @@ class LightingContext(BlenderContext):
 
     _work = flow.Parent()
 
+
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
-    switch_actors = flow.Child(ShowActorsManager)
+    #switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
-    muster = flow.Child(LightingContextMusterGroup)
-    submit_muster = flow.Child(SubmitBlenderRenderMirror)
+    with flow.group("muster"):
+        muster = flow.Child(LightingContextMusterGroup)
+        submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
     def __init__(self, parent, name):
         super(LightingContext, self).__init__(parent, name)
