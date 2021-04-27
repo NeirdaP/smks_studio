@@ -536,26 +536,11 @@ class BlenderLightingWork(BlenderWork):
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender.utils import remove_all_in_collection
 
         job.set_progress(0, 100, "Copy Confo")
         bpy.ops.wm.open_mainfile(filepath=source_path)
 
-        for world in bpy.data.worlds:
-            bpy.data.worlds.remove(world)
-
-        # remove MT collection if is not actor anim
-        mt_col = bpy.data.get("MT")
-        if mt_col:
-            keep = False
-            for child in mt_col.children:
-                namespace = child.get("reference_id")
-                if self.is_actor_anim(namespace):
-                    keep = True
-                else:
-                    remove_all_in_collection(child)
-            if not keep:
-                remove_all_in_collection(mt_col)
+        self.remove_environment()
 
         job.set_progress(30, 100, "Ingest keyShot")
         self.ingest_keyshot(worker)
@@ -851,6 +836,26 @@ class BlenderLightingWork(BlenderWork):
 
                 if view_layer.name == "Glass" and layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
+
+    def remove_environment(self):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import remove_all_in_collection
+
+        for world in bpy.data.worlds:
+            bpy.data.worlds.remove(world)
+
+        # remove MT collection if is not actor anim
+        mt_col = bpy.data.collections.get("MT")
+        if mt_col:
+            keep = False
+            for child in mt_col.children:
+                namespace = child.get("reference_id")
+                if self.is_actor_anim(namespace):
+                    keep = True
+                else:
+                    remove_all_in_collection(child)
+            if not keep:
+                remove_all_in_collection(mt_col)
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
