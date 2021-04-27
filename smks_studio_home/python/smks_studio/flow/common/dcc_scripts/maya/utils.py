@@ -1167,6 +1167,7 @@ def bake_constrained_ctrls(*args, **kwargs):
             ctrls = ctrls + [cmds.connectionInfo(constraint + '.constraintParentInverseMatrix', sourceFromDestination=True).split('.')[0]]
         except (ValueError, IndexError, AttributeError):
             pass
+    ctrls = [i for i in ctrls if i]  # Remove empty constraints
     cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
     return ctrls
 
