@@ -268,7 +268,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
                 template_id, dept, self._asset.name(),
                 scene_object, render_folders, render_basename, version, engine, cam_name,
                 first, last, check_step, frame_rate, image_width, image_height, format, use_scene_settings,
-                environment, muster_template_params, pools=pools, priority=10,
+                environment, muster_template_params, pools='GPU', priority=10,
                 packet_size=1, paused=False, job_folder_path=job_folder_path
             )
 
