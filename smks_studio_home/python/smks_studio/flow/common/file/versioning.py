@@ -1291,9 +1291,16 @@ class Versionable(SmksObject):
         image = ""
 
         if vs_system:
-            if not vs_system.is_versioned(self):
+            exception = ""
+            try:
+                is_versioned = vs_system.is_versioned(self)
+            except Exception as e:
+                is_versioned = False
+                exception = " : %s" % e
+
+            if not is_versioned:
                 image = resources.get('icons.flow', 'dead_file')
-                text[0] = "<font color='#C42'> Not reversioned</font>"
+                text[0] = "<font color='#C42'> Not reversioned%s</font>" % exception
             else:
                 locker, is_you = vs_system.get_locker(self)
                 if locker:

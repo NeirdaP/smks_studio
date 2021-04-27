@@ -92,12 +92,16 @@ class MessageBox(QtWidgets.QDialog):
         size.setHeight(25 + (detail_size.height()+text_size.height()) * 1.1)
         size.setWidth(25 + max(detail_size.width(), text_size.width()) * 1.3)
         if self._original_pos.isNull() or self.pos() == self._original_pos:
-            desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
-            self._lock_move = True
-            self.move((desktop_geometry.width() - self.width()) / 2,
-                      (desktop_geometry.height() - self.height()) / 2)
-            self._original_pos = self.pos()
-            self._lock_move = False
+            try:
+                desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
+            except AttributeError:
+                pass
+            else:
+                self._lock_move = True
+                self.move((desktop_geometry.width() - self.width()) / 2,
+                          (desktop_geometry.height() - self.height()) / 2)
+                self._original_pos = self.pos()
+                self._lock_move = False
 
         self.resize(size)
         self.message_lbl.setWordWrap(True)

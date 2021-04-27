@@ -19,8 +19,8 @@ def bake_particles(objects=[]):
         bpy.context.view_layer.update()
         bpy.context.object.select_set(True)
 
-    bpy.ops.nla.bake(frame_start=bpy.data.scenes[0].frame_start, frame_end=bpy.data.scenes[0].frame_end,
-                     only_selected=False, visual_keying=True, clear_constraints=True, clear_parents=True,
+    bpy.ops.nla.bake(frame_start=bpy.context.scene.frame_start, frame_end=bpy.context.scene.frame_end,
+                     only_selected=True, visual_keying=True, clear_constraints=False, clear_parents=False,
                      bake_types={'OBJECT'})
 
 

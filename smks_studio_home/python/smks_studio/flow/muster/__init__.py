@@ -219,7 +219,6 @@ class Muster(SmksObject):
             return
         ui['hidden'] = UserType.get_level_of(current_user['type']) <= UserType.get_level_of(UserType.LEAD_ARTIST)
 
-
     def _log(self, event_name, details):
         self.log.add_entry(event_name, details)
 

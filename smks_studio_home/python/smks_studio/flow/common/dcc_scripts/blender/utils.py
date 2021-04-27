@@ -909,25 +909,23 @@ def set_range(start, end):
 
 
 def replace_linked_collection(objects, new_filepath):
+    with bpy.data.libraries.load(filepath=new_filepath, link=True) as (data_src, data_dst):
+        data_dst.collections = data_src.collections
 
     for obj in objects:
         if obj.is_instancer:
             name = obj.instance_collection.name
         else:
-            continue
+            name = obj.users_collection[0].name
 
-        with bpy.data.libraries.load(filepath=new_filepath, link=True) as (data_src, data_dst):
-            data_dst.collections = [col for col in data_src.collections if col in name]
-
-        if data_dst.collections:
-            tmp_col = data_dst.collections[0]
+        tmp_col = next(col for col in data_dst.collections if name in col.name)
 
         bpy.context.scene.collection.children.link(tmp_col)
 
         if obj.is_instancer:
             obj.instance_collection = tmp_col
         else:
-            obj.data = tmp_col.objects[0].data
+            obj.data = tmp_col.objects[obj.name].data
 
         bpy.context.scene.collection.children.unlink(tmp_col)
 
