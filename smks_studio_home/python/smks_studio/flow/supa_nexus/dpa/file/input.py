@@ -568,10 +568,7 @@ class Inputs(SmksMap, FolderMixin):
             n = 2
             while input.product.get() != product:
                 input_name = input_name + str(n)
-                try:
-                    input = self.add(input_name, ProductRefInput)
-                except:
-                    input = self.get_mapped(input_name)
+                input = self.add(input_name, ProductRefInput)
                 input.product.set(product)
                 n += 1
         return input
