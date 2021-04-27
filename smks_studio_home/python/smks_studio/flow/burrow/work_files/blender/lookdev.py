@@ -344,14 +344,17 @@ class LookdevContext(BlenderContext):
     _work = flow.Parent()
     _asset = flow.Parent(5)
 
-    QA = flow.Child(BlenderQARun).ui(label='QA')
+
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
-    add_to_shot_casting = flow.Child(SynchronizeShotCasting)
     open_substance = flow.Child(OpenSubstanceAction)
-    muster = flow.Child(LookdevContextMusterGroup)
-    submit_muster = flow.Child(SubmitBlenderRenderMirror)
-    sanity_checks = flow.Child(SanityChecks)
+    with flow.group("Muster"):
+        muster = flow.Child(LookdevContextMusterGroup)
+        submit_muster = flow.Child(SubmitBlenderRenderMirror)
+    with flow.group("Check"):
+        sanity_checks = flow.Child(SanityChecks)
+        QA = flow.Child(BlenderQARun).ui(label='QA')
+    add_to_shot_casting = flow.Child(SynchronizeShotCasting)
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
