@@ -127,8 +127,6 @@ class SynchronizeCasting(flow.Action):
         added = []
         removed = []
 
-        print("....", main_asset)
-
         for object in self.get_objects():
             if object.instance_collection:
                 print("Process %s" % object)
@@ -203,6 +201,16 @@ class SynchronizeShotCasting(SynchronizeCasting):
     def get_objects(self):
         from smks_studio.flow.common.dcc_scripts.blender import utils
         return utils.selected_objects()
+
+    def run(self, button):
+        super(SynchronizeShotCasting, self).run(button)
+
+        shot = self.get_main()
+        bg = self._work._asset
+
+        casted = shot.casting.find(bg.name(), 1)
+        if not casted:
+            shot.casting.add(bg, 1, origin="Synchro Casting of %s" % self._work.file.path_basename())
 
 
 class OpenSubstanceAction(flow.Action):
@@ -344,14 +352,17 @@ class LookdevContext(BlenderContext):
     _work = flow.Parent()
     _asset = flow.Parent(5)
 
-    QA = flow.Child(BlenderQARun).ui(label='QA')
+
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
-    add_to_shot_casting = flow.Child(SynchronizeShotCasting)
     open_substance = flow.Child(OpenSubstanceAction)
-    muster = flow.Child(LookdevContextMusterGroup)
-    submit_muster = flow.Child(SubmitBlenderRenderMirror)
-    sanity_checks = flow.Child(SanityChecks)
+    with flow.group("Muster"):
+        muster = flow.Child(LookdevContextMusterGroup)
+        submit_muster = flow.Child(SubmitBlenderRenderMirror)
+    with flow.group("Check"):
+        sanity_checks = flow.Child(SanityChecks)
+        QA = flow.Child(BlenderQARun).ui(label='QA')
+    add_to_shot_casting = flow.Child(SynchronizeShotCasting)
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
