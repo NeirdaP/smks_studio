@@ -366,7 +366,7 @@ class ProductTask(Task):
         return self.inputs.mapped_items()
 
     def add_work_file(self, name, type):
-        self.works.add(name, type)
+        return self.works.add(name, type)
 
     def get_outputs(self):
         return self.outputs.mapped_items()

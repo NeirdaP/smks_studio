@@ -520,8 +520,9 @@ class NukeWork(Work):
         out_node = nuke.toNode("Out")
         out_dot = nuke.toNode("OutputDot")
 
-        if out_node:
-            max_y = max(max_y, out_node['ypos'].getValue())
+        if not out_node:
+            out_node = nuke.allNodes("Viewer")
+            out_node = out_node[-1] if out_node else None
 
         if not out_dot:
             out_dot = nuke.nodes.Dot(name="OutputDot")
@@ -533,8 +534,12 @@ class NukeWork(Work):
             elif all_nodes:
                 out_dot.setInput(0, all_nodes[-1])
 
-        max_y = max(max_y, out_dot['ypos'].getValue())
-        origin_pos[0] = out_dot['xpos'].getValue()
+        if out_node:
+            max_y = max(max_y, out_node['ypos'].getValue())
+            origin_pos[0] = out_node['xpos'].getValue()
+        else:
+            max_y = max(max_y, out_dot['ypos'].getValue())
+            origin_pos[0] = out_dot['xpos'].getValue()
 
         if not nuke.toNode("Output"):
             write_node = nuke.nodes.Write(name="Output")
@@ -561,7 +566,7 @@ class NukeWork(Work):
 
         configure_write_node(write_node)
         write_node["file_type"].setValue("exr")
-        write_node["channels"].setValue("all")
+        write_node["channels"].setValue("rgba")
         write_node["colorspace"].setValue("linear")
         write_node["compression"].setValue("none")
 
