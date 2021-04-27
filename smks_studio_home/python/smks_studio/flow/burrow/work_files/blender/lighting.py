@@ -518,14 +518,14 @@ class BlenderLightingWork(BlenderWork):
 
             # particles set
             for col in bpy.data.collections:
-                if not "namespace" in col.keys():
+                if not "reference_id" in col.keys():
                     continue
 
                 ctrl = [obj for obj in col.all_objects if "rigAdd" in obj.name]
                 emitters = [obj for obj in col.all_objects if obj.particle_systems]
                 if emitters:
                     if not ctrl:
-                        worker.warning("%s : no CTRL_rigAdd found to bake particles" % namespace)
+                        worker.warning("%s : no c_rigAdd found to bake particles" % namespace)
                     else:
                         blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
                         blender_fx.bake_particles(emitters)
