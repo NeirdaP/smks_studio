@@ -61,9 +61,10 @@ class BlenderProduct(Product):
     def freeze_actors_version(self, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender.utils import replace_linked_collection
+        from smks_studio.flow.burrow.project.asset.actors import BlenderActor
 
         for input in self._task.inputs.mapped_items():
-            if not isinstance(input, AssetActorInput):
+            if not isinstance(input, AssetActorInput) or not isinstance(input.actor.get(), BlenderActor):
                 continue
             namespace = input.namespace.get()
             version = input.actor.get_actor().file.get_valid_versions()
@@ -74,5 +75,5 @@ class BlenderProduct(Product):
             try:
                 asset_col = next(col for col in bpy.data.collections if col.get("reference_id") == namespace)
                 replace_linked_collection(asset_col.all_objects, filepath)
-            except:
-                worker.warning("%s : cannot freeze input version" % namespace)
+            except Exception as e:
+                worker.warning("%s : cannot freeze input version --> %s" % (namespace, e))

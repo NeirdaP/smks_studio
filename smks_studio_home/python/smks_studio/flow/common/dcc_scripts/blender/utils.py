@@ -918,14 +918,15 @@ def replace_linked_collection(objects, new_filepath):
         else:
             name = obj.users_collection[0].name
 
-        tmp_col = next(col for col in data_dst.collections if name in col.name)
+        name = re.sub(r".\d+", ".001", name)
 
+        tmp_col = next(col for col in data_dst.collections if name in col.name)
         bpy.context.scene.collection.children.link(tmp_col)
 
         if obj.is_instancer:
             obj.instance_collection = tmp_col
         else:
-            obj.data = tmp_col.objects[obj.name].data
+            obj.data = tmp_col.objects[re.sub(r".\d+", ".001", obj.name)].data
 
         bpy.context.scene.collection.children.unlink(tmp_col)
 
