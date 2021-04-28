@@ -1168,7 +1168,8 @@ def bake_constrained_ctrls(*args, **kwargs):
         except (ValueError, IndexError, AttributeError):
             pass
     ctrls = [i for i in ctrls if i]  # Remove empty constraints
-    cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
+    if ctrls:
+        cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
     return ctrls
 
 

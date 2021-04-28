@@ -97,6 +97,11 @@ class BlastVideo(Video):
         return basename + ext
 
 
+class MakeBlastProductJob(MakeMayaProductJob):
+
+    update_prod_tracker = flow.BoolParam(True)
+
+
 class MayaBlastProduct(MayaProduct):
     FAMILY = "Blast"
 
@@ -114,6 +119,9 @@ class MayaBlastProduct(MayaProduct):
     def __init__(self, parent, name):
         super(MayaBlastProduct, self).__init__(parent, name)
         self.folder = self.file
+
+    def get_make_product_job_type(self):
+        return MakeBlastProductJob
 
     def _injection_provider(self, slot_name, default_type):
         if default_type is Versionable:
@@ -298,7 +306,13 @@ class MayaBlastProduct(MayaProduct):
             else:
                 blast_folder.do_validate_last_version()
             blast_folder.touch()
-        self._task.add_comment("Auto Blast %s" % next_version, status="Supervisor review")
+        try:
+            update_prod_tracker = job.update_prod_tracker.get()
+        except AttributeError:
+            update_prod_tracker = True
+
+        if update_prod_tracker:
+            self._task.add_comment("Auto Blast %s" % next_version, status="Supervisor review")
 
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()

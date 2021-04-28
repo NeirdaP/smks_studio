@@ -71,19 +71,36 @@ class SetupProduct(MayaProduct):
                 return textures_path_cache[basename]
         return new_path
 
+    def delete_non_deformer_history(self, worker):
+        import maya.cmds as cmds
+
+        for shape in cmds.ls(geometry=True):
+            try:
+                cmds.select([shape])
+                cmds.bakePartialHistory(prePostDeformers=True)
+            except Exception as e:
+                worker.warning(str(e))
+
     def _process_scene(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import shading
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import compute_smart_path, make_smart_path
+        utils.reap_references(worker.message)
+
 
         textures_path_cache = dict()
         for texture_attr, path in shading.textures_path():
             path = compute_smart_path(path)
+            if not path.strip():
+                worker.warning("%s is empty !" % texture_attr)
+                cmds.delete(texture_attr.split('.', 1)[0])
+                continue
             if not os.path.exists(path):
                 path = self.find_texture_path(path, textures_path_cache, worker.message) or path
             cmds.setAttr(texture_attr, make_smart_path(path), type="string")
 
+        # self.delete_non_deformer_history(worker)
         self.set_bksn()
         utils.fix_broken_shader()
         utils.reap_references(worker.message)
