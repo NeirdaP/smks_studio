@@ -969,9 +969,13 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         max = 1 + len(self.anim_actor.get())
 
-        worker.set_progress(0, max, 'Opening Scene.')
+        worker.set_progress(0, max, 'Opening Scene')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
         range = self._task._shot.get_range_with_preroll()
+
+        worker.set_progress(0.5, max, 'Baking Constraints')
+        maya_utils.bake_constrained_ctrls()
+
 
         worker.set_progress(1, max, 'Unloading References')
         for ref in cmds.ls(rf=True):

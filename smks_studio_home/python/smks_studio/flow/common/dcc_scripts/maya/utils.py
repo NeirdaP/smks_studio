@@ -1154,6 +1154,25 @@ def handle_baked_assignations(messager):
     assign_from_baked_assignations(None)
 
 
+def bake_constrained_ctrls(*args, **kwargs):
+    """It will bake all controllers connected to a constraint not referenced.
+    May not work if a constraint is not directly connected to the attribute constraintParentInverseMatrix (How can we make it more robust?)
+    """
+    ctrls = []
+    start = cmds.playbackOptions(query=True, animationStartTime=True)
+    end = cmds.playbackOptions(query=True, animationEndTime=True)
+    constraints = [i for i in cmds.ls(type='constraint') if not cmds.referenceQuery(i, isNodeReferenced=True)]
+    for constraint in constraints:
+        try:
+            ctrls = ctrls + [cmds.connectionInfo(constraint + '.constraintParentInverseMatrix', sourceFromDestination=True).split('.')[0]]
+        except (ValueError, IndexError, AttributeError):
+            pass
+    ctrls = [i for i in ctrls if i]  # Remove empty constraints
+    if ctrls:
+        cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
+    return ctrls
+
+
 def add_selection_to_set(name, messager=None):
     messager = messager or print_message
 

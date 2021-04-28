@@ -490,16 +490,6 @@ class BlenderLightingWork(BlenderWork):
                                  asset_visitor=None,
                                  id_matching=self._shot.sd_id_matching())
 
-        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
-            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
-            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
-                               and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
-
-            focal_animation = camera_json.get_value("focalLength")
-            max_focal = max(focal_animation.values())
-
-            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
-
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)
 
@@ -518,14 +508,14 @@ class BlenderLightingWork(BlenderWork):
 
             # particles set
             for col in bpy.data.collections:
-                if not "namespace" in col.keys():
+                if not "reference_id" in col.keys():
                     continue
 
                 ctrl = [obj for obj in col.all_objects if "rigAdd" in obj.name]
                 emitters = [obj for obj in col.all_objects if obj.particle_systems]
                 if emitters:
                     if not ctrl:
-                        worker.warning("%s : no CTRL_rigAdd found to bake particles" % namespace)
+                        worker.warning("%s : no c_rigAdd found to bake particles" % namespace)
                     else:
                         blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
                         blender_fx.bake_particles(emitters)
@@ -533,6 +523,18 @@ class BlenderLightingWork(BlenderWork):
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
                 and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
+
+        """
+        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
+            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
+            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
+                              and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
+
+            focal_animation = camera_json.get_value("focalLength")
+            max_focal = max(focal_animation.values())
+
+            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
+        """
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
