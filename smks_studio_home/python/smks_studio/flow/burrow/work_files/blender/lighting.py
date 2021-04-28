@@ -24,6 +24,44 @@ from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttribut
     CameraDistanceJsonProduct, CameraAttributesJsonProduct
 
 
+# class ExportActorAttributes(flow.Action):
+#     _task = flow.Parent(4)
+#
+#     def run(self, button):
+#         from smks_studio.flow.common.dcc_scripts.blender import export_attributes_from_blender as exp
+#
+#         for ipt in self._task.inputs.mapped_items():
+#
+#             if isinstance(ipt, ProductRefInput):
+#                 product = ipt.product.get()
+#
+#                 if isinstance(product, ActorsAttributesJsonProduct):
+#                     exp.execute_in_blender(product.get_direct_read_path())
+#
+#     def needs_dialog(self):
+#         return False
+
+
+class ExcludeSelected(flow.Action):
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        utils.exclude_collections_from_selection()
+
+    def needs_dialog(self):
+        return False
+
+
+class SelectCollections(flow.Action):
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        utils.select_all_collections_from_selection()
+
+    def needs_dialog(self):
+        return False
+
+
 class UpdateInputsAction(flow.Action):
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -321,6 +359,10 @@ class LightingContext(BlenderContext):
 
 class ConfoAnimContext(LightingContext):
     muster = flow.Child(ConfoAnimContextMusterGroup)
+
+    with flow.group("Utils"):
+        select_collections = flow.Child(SelectCollections)
+        exclude_selected = flow.Child(ExcludeSelected)
 
 
 class BlenderLightingWork(BlenderWork):
@@ -861,6 +903,7 @@ class BlenderLightingWork(BlenderWork):
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
+    _context = flow.Child(ConfoAnimContext)
     muster = flow.Child(ConfoAnimMusterGroup)
 
     def get_default_actor_resolution(self):
