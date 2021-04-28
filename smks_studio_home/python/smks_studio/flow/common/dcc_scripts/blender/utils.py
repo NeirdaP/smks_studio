@@ -399,7 +399,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             bpy.ops.object.make_local(type='SELECT_OBJECT')
             unselect_all()
             for obj in col.all_objects:
-                obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
+                obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
             cols.add(col)
 
@@ -450,7 +450,7 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix
             col.name = collection_name
 
             for obj in col.all_objects:
-                obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
+                obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
         imported += col.all_objects
 
@@ -908,24 +908,27 @@ def set_range(start, end):
     bpy.context.scene.frame_end = end
 
 
-def replace_linked_collection(objects, new_filepath):
+def replace_linked_collection(objects, new_filepath, root_collection=None):
     with bpy.data.libraries.load(filepath=new_filepath, link=True) as (data_src, data_dst):
         data_dst.collections = data_src.collections
 
     for obj in objects:
         if obj.is_instancer:
             name = obj.instance_collection.name
+        elif root_collection:
+            name = root_collection.name
         else:
             name = obj.users_collection[0].name
 
-        tmp_col = next(col for col in data_dst.collections if name in col.name)
+        name = re.sub(r".\d+$", ".001", name)
 
+        tmp_col = next(col for col in data_dst.collections if name in col.name)
         bpy.context.scene.collection.children.link(tmp_col)
 
         if obj.is_instancer:
             obj.instance_collection = tmp_col
         else:
-            obj.data = tmp_col.objects[obj.name].data
+            obj.data = tmp_col.objects[re.sub(r".\d+$", ".001", obj.name)].data
 
         bpy.context.scene.collection.children.unlink(tmp_col)
 

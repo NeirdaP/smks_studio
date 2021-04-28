@@ -98,7 +98,6 @@ def prepare_write_node(write_node):
         config = OutConfig.get_config(out_config_name)
         config.apply(write_node)
 
-
     color_space = os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE')
     if color_space and nuke.root()["colorManagement"].value() == "OCIO":
         if "ACES" in color_space:
