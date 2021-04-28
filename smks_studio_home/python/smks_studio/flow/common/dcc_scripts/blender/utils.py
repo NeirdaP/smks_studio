@@ -993,7 +993,15 @@ def has_driver(obj, attr):
     return False
 
 
+def switch_collection(objects, from_col, to_col):
+    for obj in objects:
+        to_col.objects.link(obj)
+        from_col.objects.unlink(obj)
+
+
 def exclude_collections_from_selection():
+    from .lighting import set_layer_collection_visibility
+
     selection = selected_objects()
     collections = []
     for obj in selection:
@@ -1001,7 +1009,9 @@ def exclude_collections_from_selection():
         if collection:
             if not collection in collections:
                 collections.append(collection[0])
-    exclude_collections(collections)
+
+    for col in collections:
+        set_layer_collection_visibility(col.name, "exclude")
 
 
 def select_all_collections_from_selection():
