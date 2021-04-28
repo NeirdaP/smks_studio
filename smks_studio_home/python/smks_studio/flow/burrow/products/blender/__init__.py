@@ -70,8 +70,6 @@ class BlenderProduct(Product):
             version = input.actor.get_actor().file.get_valid_versions()
             filepath = input.get_direct_read_path().replace("VALID", version[-1])
 
-            print("\n...", filepath)
-
             try:
                 asset_col = next(col for col in bpy.data.collections if col.get("reference_id") == namespace)
                 replace_linked_collection(asset_col.all_objects, filepath)
