@@ -97,7 +97,7 @@ def file_size(path):
 
 
 def copy_file(source, destination_folder, destination_name='',
-              if_exists_behavior=REPLACE_IF_EXISTS, logger=None):
+              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False):
     import shutil
     import os
 
@@ -126,6 +126,12 @@ def copy_file(source, destination_folder, destination_name='',
 
     if do_it:
         logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+        if ensure_dir_exists:
+            try:
+                os.makedirs(destination_folder)
+            except OSError:
+                pass
+
         with open(destination, 'w'):
             pass
 
@@ -416,3 +422,51 @@ def compute_smart_path(path, environ=None):
         if var_name in environ:
             path = path.replace('$%s' % var_name, environ[var_name])
     return path
+
+
+def find_common_dirs(files, depth_lower_limit=3):
+    """
+    :param files:
+    :param depth_lower_limit: find common dirs which depth is at least depth_limit
+    (ex: depth_lower_limit=3, P:/KABARET_PROJECTS/TED will not be returned but
+     P:/KABARET_PROJECTS/TED/banks will be)
+    :return:
+    """
+    import os
+    dirs = []
+
+    for file in files:
+        if len(file) > 1:
+            dirs.append(os.path.dirname(file))
+
+    roots = set()
+    for dir in dirs:
+        current_root = ''
+        for dir2 in dirs:
+            if dir2 == dir:
+                continue
+            dir2_parts = dir2.split('/')
+            dir2_root = dir2_parts[0]
+            for part in dir2_parts[1:]:
+                if not dir.startswith(dir2_root):
+                    break
+                dir2_root += '/%s' % part
+            if dir2_root.count('/') <= depth_lower_limit:
+                continue
+            dir2_root = dir2_root.rsplit('/', 1)[0]
+
+            if len(dir2_root) > len(current_root):
+                current_root = dir2_root
+        roots.add(current_root or os.path.dirname(dir))
+    roots = sorted(list(roots), key=lambda x: len(x))
+
+    commons = []
+    for root in roots:
+        ok = True
+        for existing in commons:
+            if existing + '/' in root:
+                ok = False
+                break
+        if ok:
+            commons.append(root)
+    return commons
