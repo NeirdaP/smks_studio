@@ -931,14 +931,17 @@ def replace_linked_collection(objects, new_filepath, root_collection=None):
         name = re.sub(r".\d+$", ".001", name)
 
         tmp_col = next(col for col in data_dst.collections if name in col.name)
-        bpy.context.scene.collection.children.link(tmp_col)
+        try:
+            bpy.context.scene.collection.children.link(tmp_col)
 
-        if obj.is_instancer:
-            obj.instance_collection = tmp_col
-        else:
-            obj.data = tmp_col.objects[re.sub(r".\d+$", ".001", obj.name)].data
-
-        bpy.context.scene.collection.children.unlink(tmp_col)
+            if obj.is_instancer:
+                obj.instance_collection = tmp_col
+            else:
+                obj.data = tmp_col.objects[re.sub(r".\d+$", ".001", obj.name)].data
+        except:
+            raise Exception
+        finally:
+            bpy.context.scene.collection.children.unlink(tmp_col)
 
 
 def get_world_transformations(object):
