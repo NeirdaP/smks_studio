@@ -758,13 +758,14 @@ class Muster(SmksObject):
         target['job_name'] = self.get_job_name(project_name, scene_path, version, '', cam_name)
         target['job_file'] = scene_path
         target['frames_range'] = "%s-%sx%s" % (first, last, step)
-        target['job_output_folder'] = os.path.join(destination_folder, render_basename)
+        target['job_output_folder'] = destination_folder
         target['env'] = job_env.copy()
 
         jobs.append(target)
 
         specific_params = {
-            'MAYADIGITS': ('int', 1)
+            'MAYADIGITS': ('int', 1),
+            'BLENDEROUTPUTFILE': ('string', render_basename)
         }
         specific_params.update(template_params)
 
