@@ -394,12 +394,20 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
+            # make local object and drivered materials + rename by id
             for obj in col.all_objects:
                 obj.select_set(True)
             bpy.ops.object.make_local(type='SELECT_OBJECT')
             unselect_all()
+
             for obj in col.all_objects:
+                from .lighting import switch_material_slot
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
+                for slot in obj.material_slots:
+                    mat = slot.material
+                    if has_driver(mat):
+                        switch_material_slot(obj, mat, make_local=True)
+                        mat.name = re.sub(r"\.\d+$", ".%03d" % int_id, mat.name)
 
             cols.add(col)
 
@@ -967,27 +975,36 @@ def remove_all_in_collection(collection):
     bpy.data.collections.remove(collection)
 
 
-def get_driver(obj, attr):
+def get_driver(obj, attr=None):
     anim = obj.animation_data
     if not anim:
         return
 
+    drivers_list = []
+
     for driver in anim.drivers:
-        if not driver.data_path == attr:
+        if attr and not driver.data_path == attr:
             continue
 
         for variable in driver.driver.variables:
             for target in variable.targets:
-                return (target.id, target.data_path)
+                if attr:
+                    return (target.id, target.data_path)
+                else:
+                    drivers_list.append((target.id, target.data_path))
+
+    return drivers_list
 
 
-def has_driver(obj, attr):
+def has_driver(obj, attr=None):
     anim = obj.animation_data
     if not anim:
         return False
 
     for driver in anim.drivers:
-        if driver.data_path == attr:
+        if attr and driver.data_path == attr:
+            return True
+        elif driver.data_path:
             return True
 
     return False

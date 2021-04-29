@@ -164,18 +164,26 @@ def set_attr(root, data):
             setattr(root, attr, value)
 
 
-def switch_material_slot(obj, target="OBJECT", make_local=False):
+def switch_material_slot(obj, materials, target="OBJECT", make_local=False):
     """
     link materials object on DATA or OBJECT slot
 
     Args:
         obj (blender obj): blender object
+        materials (list) : materials list to switch
         target (str): "OBJECT" or "DATA"
         make_local (bool): if the material must be make local
     """
 
+    if not isinstance(materials, list):
+        materials = [materials]
+
     for slot in obj.material_slots:
         mat = slot.material
+
+        if mat not in materials:
+            continue
+
         slot.link = target
         slot.material = mat
 
