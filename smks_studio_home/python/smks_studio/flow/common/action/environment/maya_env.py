@@ -199,7 +199,7 @@ class VrayEnvironment(PluginEnvironment):
         # self.add_environment_path('MAYA_MODULE_PATH', get_vray_path('maya_root/modules'))
         os.environ['VRAY_PATH'] = get_vray_path('maya_vray/bin')
         self.add_environment_path('VRAY_TOOLS_MAYA%s%s' % (maya_version, prefix), get_vray_path('maya_vray/bin'))
-        self.add_environment_path('VRAY_PLUGINS%s', get_vray_path('maya_vray/plug-ins'))
+        self.add_environment_path('VRAY_PLUGINS', get_vray_path('maya_vray/vrayplugins'))
 
         sys.path.append(get_vray_path('maya_vray/scripts'))
 

@@ -19,6 +19,7 @@ def vray_matrix(matrix_array):
     from .value_types import Transform
     return Transform.from_maya_value(matrix_array).to_vray()
 
+
 class FileParam(Param):
 
     def __init__(self, default=None, enabled=True):
