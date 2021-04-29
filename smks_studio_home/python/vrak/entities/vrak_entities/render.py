@@ -368,6 +368,7 @@ class VrayExporter(_Render):
         self.materials = dict()
         self.textures = dict()
         self.bitmaps = dict()
+        self.do_packaging = False
 
     def _create_bat_file(self, file_path, frame_range):
         import maya.cmds
@@ -492,10 +493,16 @@ class VrayExporter(_Render):
                         pass
 
     def render(self, exec_context):
+        self.do_packaging = False
+        super(VrayExporter, self).render(exec_context)
+
+    @_Render.exec_name
+    def export(self, exec_context):
         '''
         Right click option to export this render entity to vrscene
         '''
         print("EXPORT")
+        self.do_packaging = True
         exec_context.build_all_entities()
 
         # Prepare maya to export render
@@ -507,6 +514,7 @@ class VrayExporter(_Render):
         # Launch render using VRAK entities
         print("RENDER")
         self._configure_and_launch_maya_render(exec_context)
+
         # Clean maya after export
         print("RECONFIG")
         self._clean_config_vrscene(exec_context)
@@ -574,7 +582,7 @@ class VrayExporter(_Render):
 
     def package(self, destination_dir, cook_context):
         import os
-        import shutil
+        import maya.cmds
         import glob
         import vray
         import vray.utils
@@ -585,6 +593,12 @@ class VrayExporter(_Render):
         self.materials = dict()
         self.textures = dict()
         self.bitmaps = dict()
+        w, h = maya.cmds.getAttr("vraySettings.width"), maya.cmds.getAttr("vraySettings.height")
+
+        maya.cmds.vray("vfbControl", "-setregion", "reset")
+        with cook_context.log_section("Configuring for Standalone Render"):
+            for settings in vray.utils.findByType('SettingsOutput'):
+                pass  # do things with settings.set
 
         with cook_context.log_section("Packaging"):
             for node in vray.utils.findByType('Node'):
@@ -699,7 +713,14 @@ class VrayExporter(_Render):
                             except Exception:
                                 errors.append(('POSTCOOK %s' % eid, sys.exc_info()))
 
-        self.package(export_path, cook_context)
+        try:
+            do_packaging = self.do_packaging
+        except AttributeError as e:
+            print(e)
+            do_packaging = False
+
+        if do_packaging:
+            self.package(export_path, cook_context)
 
         if errors:
             for message, exc_info in errors:
