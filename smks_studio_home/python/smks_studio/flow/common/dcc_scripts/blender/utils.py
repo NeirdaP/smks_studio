@@ -399,7 +399,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             bpy.ops.object.make_local(type='SELECT_OBJECT')
             unselect_all()
             for obj in col.all_objects:
-                obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
+                obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
             cols.add(col)
 
@@ -450,7 +450,7 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix
             col.name = collection_name
 
             for obj in col.all_objects:
-                obj.name = re.sub(r"\.\d+", ".%03d" % int_id, obj.name)
+                obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
         imported += col.all_objects
 
@@ -908,24 +908,27 @@ def set_range(start, end):
     bpy.context.scene.frame_end = end
 
 
-def replace_linked_collection(objects, new_filepath):
+def replace_linked_collection(objects, new_filepath, root_collection=None):
     with bpy.data.libraries.load(filepath=new_filepath, link=True) as (data_src, data_dst):
         data_dst.collections = data_src.collections
 
     for obj in objects:
         if obj.is_instancer:
             name = obj.instance_collection.name
+        elif root_collection:
+            name = root_collection.name
         else:
             name = obj.users_collection[0].name
 
-        tmp_col = next(col for col in data_dst.collections if name in col.name)
+        name = re.sub(r".\d+$", ".001", name)
 
+        tmp_col = next(col for col in data_dst.collections if name in col.name)
         bpy.context.scene.collection.children.link(tmp_col)
 
         if obj.is_instancer:
             obj.instance_collection = tmp_col
         else:
-            obj.data = tmp_col.objects[obj.name].data
+            obj.data = tmp_col.objects[re.sub(r".\d+$", ".001", obj.name)].data
 
         bpy.context.scene.collection.children.unlink(tmp_col)
 
@@ -994,3 +997,54 @@ def switch_collection(objects, from_col, to_col):
     for obj in objects:
         to_col.objects.link(obj)
         from_col.objects.unlink(obj)
+
+
+def exclude_collections_from_selection():
+    from .lighting import set_layer_collection_visibility
+
+    selection = selected_objects()
+    collections = []
+    for obj in selection:
+        collection = obj.users_collection
+        if collection:
+            if not collection in collections:
+                collections.append(collection[0])
+
+    for col in collections:
+        set_layer_collection_visibility(col.name, "exclude")
+
+
+def select_all_collections_from_selection():
+    selection = selected_objects()
+    all_collections_objects = []
+
+    for obj in selection:
+        collections_objects = get_all_objects_in_collections(obj)
+        for col_obj in collections_objects:
+            if not col_obj in all_collections_objects:
+                all_collections_objects.append(col_obj)
+
+    for obj in all_collections_objects:
+        obj.select_set(True)
+
+
+def get_all_objects_in_collections(object):
+    if isinstance(object, bpy.types.Collection):
+        print('YES')
+    else:
+        collections = object.users_collection
+
+    all_objects = []
+    for col in collections:
+        for obj in col.all_objects:
+            if not obj in all_objects:
+                all_objects.append(obj)
+
+    return all_objects
+
+
+def exclude_collections(collections):
+    for collection in collections:
+        col_name = collection.name
+        layer_collection = find_layer_collection(col_name)
+        layer_collection.exclude = True
