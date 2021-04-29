@@ -538,8 +538,11 @@ class NukeWork(Work):
             max_y = max(max_y, out_node['ypos'].getValue())
             origin_pos[0] = out_node['xpos'].getValue()
         else:
-            max_y = max(max_y, out_dot['ypos'].getValue())
-            origin_pos[0] = out_dot['xpos'].getValue()
+            try:
+                max_y = max(max_y, out_dot['ypos'].getValue())
+                origin_pos[0] = out_dot['xpos'].getValue()
+            except ValueError:  # A PythonObject is not attached to a node
+                pass
 
         if not nuke.toNode("Output"):
             write_node = nuke.nodes.Write(name="Output")
