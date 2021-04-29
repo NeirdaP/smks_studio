@@ -42,21 +42,21 @@ from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttribut
 #         return False
 
 
-class ExcludeSelected(flow.Action):
+class ExcludeAsset(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        utils.exclude_collections_from_selection()
+        utils.exclude_selected_assets()
 
     def needs_dialog(self):
         return False
 
 
-class SelectCollections(flow.Action):
+class SelectAsset(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        utils.select_all_collections_from_selection()
+        utils.select_all_asset_objects_from_selection()
 
     def needs_dialog(self):
         return False
@@ -361,8 +361,8 @@ class ConfoAnimContext(LightingContext):
     muster = flow.Child(ConfoAnimContextMusterGroup)
 
     with flow.group("Utils"):
-        select_collections = flow.Child(SelectCollections)
-        exclude_selected = flow.Child(ExcludeSelected)
+        select_assets = flow.Child(SelectAsset)
+        exclude_assets = flow.Child(ExcludeAsset)
 
 
 class BlenderLightingWork(BlenderWork):

@@ -1016,52 +1016,59 @@ def switch_collection(objects, from_col, to_col):
         from_col.objects.unlink(obj)
 
 
-def exclude_collections_from_selection():
+def exclude_selected_assets():
     from .lighting import set_layer_collection_visibility
 
     selection = selected_objects()
     collections = []
     for obj in selection:
-        collection = obj.users_collection
+        collection = get_asset_collection(obj)
         if collection:
-            if not collection in collections:
-                collections.append(collection[0])
+            if collection not in collections:
+                collections.append(collection)
 
     for col in collections:
         set_layer_collection_visibility(col.name, "exclude")
 
 
-def select_all_collections_from_selection():
+def select_all_asset_objects_from_selection():
     selection = selected_objects()
     all_collections_objects = []
 
     for obj in selection:
-        collections_objects = get_all_objects_in_collections(obj)
+        collections_objects = get_all_objects_in_asset(obj)
         for col_obj in collections_objects:
-            if not col_obj in all_collections_objects:
+            if col_obj not in all_collections_objects:
                 all_collections_objects.append(col_obj)
 
     for obj in all_collections_objects:
         obj.select_set(True)
 
 
-def get_all_objects_in_collections(object):
-    if isinstance(object, bpy.types.Collection):
-        print('YES')
-    else:
-        collections = object.users_collection
+def get_all_objects_in_asset(object):
 
-    all_objects = []
-    for col in collections:
-        for obj in col.all_objects:
-            if not obj in all_objects:
-                all_objects.append(obj)
+    asset_collection = get_asset_collection(object)
 
-    return all_objects
+    asset_objects = []
+    
+    for obj in asset_collection.all_objects:
+        if obj not in asset_objects:
+            asset_objects.append(obj)
+
+    return asset_objects
 
 
-def exclude_collections(collections):
-    for collection in collections:
-        col_name = collection.name
-        layer_collection = find_layer_collection(col_name)
-        layer_collection.exclude = True
+def get_asset_collection(object):
+
+    parent_collections = get_collections_hierarchy(object)
+    for col in parent_collections:
+        if col.get("reference_id"):
+            return col
+
+    return None
+
+
+
+
+
+
