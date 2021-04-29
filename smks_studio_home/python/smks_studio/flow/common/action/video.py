@@ -713,7 +713,7 @@ class ConvertVideo(object):
                                                     output_encode_mode="", video_bits_rate=0,
                                                     output_audio_codec="", output_audio_samples="",
                                                     audio_sampling_frequency=0, audio_bits_rate=0,
-                                                    double_audio=False, sounds=None):
+                                                    double_audio=False, sounds=None, layer=None, gamma=None):
         from smks_studio.utils.time import frames_to_timecode, str_timecode
         maps = []
         args = [cls.executable(), '-hide_banner']
@@ -734,6 +734,13 @@ class ConvertVideo(object):
             end = start + sequence.get("duration", 1)
             args += ['-f', 'image2', '-r', str(frame_rate)]
             args += ['-start_number', str(sequence.get('images_start', 1))]
+
+            if gamma:
+                args += ['-gamma', str(gamma)]
+
+            if layer:
+                args += ['-layer', layer]
+
             args += ['-i', sequence.get('path', 24)]
             input_id += 1
 
@@ -903,7 +910,7 @@ class ConvertVideo(object):
                          resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                          output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
-                         double_audio=False, sounds=None):
+                         double_audio=False, sounds=None, layer=None, gamma=None):
         import shutil
         from smks_studio.utils import file as file_utils
 
@@ -945,7 +952,8 @@ class ConvertVideo(object):
             duration, resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
             output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
-            audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds
+            audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds,
+            layer=layer, gamma=gamma
         )
 
         logger.debug(repr(command_args))
