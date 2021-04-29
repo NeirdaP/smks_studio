@@ -3,10 +3,12 @@
 """
 
 import os
+import fnmatch
 
 from kabaret import flow
 
 from smks_kabaret.values.user_value import CustomizableParam
+from smks_kabaret.flow import SmksMap
 from smks_studio.flow.common.action.environment import EditorEnvironments, Environment, MusterTemplate
 
 
@@ -51,6 +53,26 @@ class NukeEnvironments(EditorEnvironments):
         return NukeEnvironment
 
 
+class LicenceServer(flow.Object):
+    computer_pattern = flow.Param("*OMAR*")
+    server = flow.Param("4101@supa-muster")
+    neat_server = flow.Param("4101@supa-muster")
+
+
+class CustomLicenceServers(SmksMap):
+
+    def __init__(self, parent, name):
+        super(CustomLicenceServers, self).__init__(parent, name)
+        if not len(self):
+            self.add("OMAR")
+
+    def mapped_type(cls):
+        return LicenceServer
+
+    def allow_default_add_action(self):
+        return True
+
+
 class NukeEnvironment(Environment):
 
     DEFAULT_VERSION = "10.5v5"
@@ -62,6 +84,7 @@ class NukeEnvironment(Environment):
     nuke_project_tools_path = flow.Computed()
     license_server = flow.Param('4101@supafarm01')
     neat_license_server = flow.Param('25053@supafarm01')
+    customs_servers = flow.Child(CustomLicenceServers)
     user_away_path = flow.Computed()
 
     def __init__(self, parent, name):
@@ -115,6 +138,13 @@ class NukeEnvironment(Environment):
         self._env['foundry_LICENSE'] = self.license_server.get()
         if for_rendering:
             self._env['neatlab_LICENSE'] = self.neat_license_server.get()
+
+        computer_name = os.getenv("COMPUTERNAME") or ''
+        for server in self.customs_servers.mapped_items():
+            if fnmatch.fnmatch(computer_name, server.computer_pattern.get()):
+                self._env['foundry_LICENSE'] = server.server.get()
+                if for_rendering:
+                    self._env['neatlab_LICENSE'] = server.neat_server.get()
 
         self._env['NUKE'] = self.get_editor()
 

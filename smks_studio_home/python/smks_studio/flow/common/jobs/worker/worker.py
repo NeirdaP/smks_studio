@@ -5,6 +5,7 @@ import sys
 import time
 import logging
 import signal
+import threading
 
 from six import text_type as unicode
 
@@ -152,6 +153,9 @@ class WorkerSession(KabaretSession):
                 time.sleep(1)
         else:
             self.job.finish()
+        for thread in threading.enumerate():
+            if 'main' not in thread.name and thread != threading.current_thread():
+                thread.join()
         self.job.final()
         self.close_log()
 

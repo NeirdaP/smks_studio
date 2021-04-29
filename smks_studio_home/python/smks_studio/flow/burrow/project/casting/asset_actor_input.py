@@ -91,6 +91,7 @@ class ActorProductChoice(flow.values.ChoiceValue):
                 self.set(choice)
                 return
 
+
 class AssetActorInput(BaseInput):
 
     ICON = "asset"
