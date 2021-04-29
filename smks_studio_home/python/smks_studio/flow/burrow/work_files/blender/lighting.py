@@ -829,7 +829,7 @@ class BlenderLightingWork(BlenderWork):
 
             if view_layer.name == "Master":
                 master_col = new_col
-                for obj in bpy.data.objects:
+                for obj in blender_utils.find_collection(self.default_collection_name()).all_objects:
 
                     # get only meshes
                     if obj.type != "MESH":
