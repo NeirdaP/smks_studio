@@ -431,7 +431,7 @@ class VrayExporter(_Render):
         except:
             export_path = str(self.vrscene_export_folder)
 
-        file_path = os.path.join(export_path, scene_name.rsplit('.', 1)[0] + '.vrscene')
+        file_path = os.path.join(export_path, scene_name.rsplit('.', 1)[0] + '_%s.vrscene' % self._name)
         if not os.path.exists(export_path):
             os.makedirs(export_path)
 
@@ -451,6 +451,7 @@ class VrayExporter(_Render):
         maya.cmds.setAttr('vraySettings.misc_separateFiles', self.separate_files)
 
         # Enable animation export
+        maya.cmds.setAttr("vraySettings.animBatchOnly", 0)
         maya.cmds.setAttr('vraySettings.animType', 1)
         maya.cmds.setAttr('defaultRenderGlobals.startFrame', start_frame)
         maya.cmds.setAttr('defaultRenderGlobals.endFrame', end_frame)
@@ -514,10 +515,10 @@ class VrayExporter(_Render):
         # Launch render using VRAK entities
         print("RENDER")
         self._configure_and_launch_maya_render(exec_context)
-
-        # Clean maya after export
-        print("RECONFIG")
-        self._clean_config_vrscene(exec_context)
+        #
+        # # Clean maya after export
+        # print("RECONFIG")
+        # self._clean_config_vrscene(exec_context)
 
     def add_material(self, material, node, recursive=False):
         if material.name() not in self.materials:
