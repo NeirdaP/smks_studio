@@ -1225,6 +1225,12 @@ class AnimTask(BaseAnimTask):
     def get_default_product_type(self):
         return MayaAnimProduct
 
+    def default_images_product(self):
+        product = self.get_product_of_type(MayaBlastProduct, strict=True)
+        if product:
+            return product
+        return super(AnimTask, self).default_images_product()
+
     def on_validate(self, product):
         """
         Process run when task is validate

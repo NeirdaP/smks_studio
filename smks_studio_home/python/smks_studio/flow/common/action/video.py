@@ -640,11 +640,11 @@ class ConvertVideo(object):
             for sound in sounds:
                 args += ['-i', sound["path"]]
 
-                if "source_start" in sound:
+                if sound.get("source_start"):
                     source_start = frames_to_timecode(sound["source_start"], frame_rate)
                     if sum(source_start) > 1:
                         args += ["-ss", str_timecode(source_start)]
-                if "source_end" in sound:
+                if sound.get("source_end"):
                     source_end = frames_to_timecode(min(sound["source_end"]-sound["source_start"], duration), frame_rate)
                     if sum(source_end) > 1:
                         args += ["-t", str_timecode(source_end)]
@@ -777,8 +777,6 @@ class ConvertVideo(object):
             mixout = ''.join('[a%d]' % (input_id + id) for id in range(nb_sounds)) + \
                      "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds + 1)
             for sound in sounds:
-                args += ['-i', sound["path"]]
-
                 if "source_start" in sound:
                     source_start = frames_to_timecode(sound["source_start"], frame_rate)
                     if sum(source_start) > 1:
@@ -788,6 +786,7 @@ class ConvertVideo(object):
                                                     frame_rate)
                     if sum(source_end) > 1:
                         args += ["-t", str_timecode(source_end)]
+                args += ['-i', sound["path"]]
                 if "offset" in sound:
                     offset = int(1000 * sound["offset"] / frame_rate)
                 else:

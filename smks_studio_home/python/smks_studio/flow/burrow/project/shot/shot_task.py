@@ -249,6 +249,7 @@ class BABGroup(Video):
         fps = project.get_settings().image.frame_rate.get()
         resolution = project.get_settings().image.get_resolution()
         logger = logging.getLogger("kabaret.smks_studio.images")
+        logger.info("Video Conversion starting")
 
         for shot in self._sequence.get_sequence_shots():
             try:
@@ -257,7 +258,8 @@ class BABGroup(Video):
                 continue
             shot_images = None
             layer = ''
-            default_product = shot_task.default_product()
+
+            default_product = shot_task.default_images_product()
             try:
                 shot_images = default_product.folder.default_product(force_update=True)
             except Exception as e:
@@ -302,6 +304,8 @@ class BABGroup(Video):
                 for sound in shot_sounds:
                     sound["offset"] += shot.montage.first.get()
                     sound["path"] = os.path.join(source_dir, sound["filename"])
+                    sound["source_end"] = int(sound.get("source_end", 0))
+                    sound["source_start"] = int(sound.get("source_start", 0))
                     sounds.append(sound)
                 fps = data.get("frame_rate", fps)
 
@@ -314,7 +318,6 @@ class BABGroup(Video):
 
             if data:
                 duration = data.get('frame_count')
-            logger.info("Video Conversion starting")
 
             if burn_in:
                 frames_info = data.get('frame_data', dict())
