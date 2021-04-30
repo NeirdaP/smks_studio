@@ -157,6 +157,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
 class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
     pool = flow.Param('NUKE', muster_submit.PoolValue)
     all_in_one = flow.Param(True, muster_submit.SettingValue).ui(editor="bool")
+    paused = flow.Param(False, muster_submit.PausedValue).ui(editor="bool")
 
     def reset(self):
         super(NukeJobSettingsGroup, self).reset()
