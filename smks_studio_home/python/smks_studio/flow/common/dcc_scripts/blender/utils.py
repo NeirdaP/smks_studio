@@ -394,12 +394,20 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
+            # make local object and drived materials + rename by id
             for obj in col.all_objects:
                 obj.select_set(True)
             bpy.ops.object.make_local(type='SELECT_OBJECT')
             unselect_all()
+
             for obj in col.all_objects:
+                from .lighting import switch_material_slot
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
+                for slot in obj.material_slots:
+                    mat = slot.material
+                    if has_driver(mat):
+                        switch_material_slot(obj, mat, make_local=True)
+                        mat.name = re.sub(r"\.\d+$", ".%03d" % int_id, mat.name)
 
             cols.add(col)
 
@@ -923,14 +931,17 @@ def replace_linked_collection(objects, new_filepath, root_collection=None):
         name = re.sub(r".\d+$", ".001", name)
 
         tmp_col = next(col for col in data_dst.collections if name in col.name)
-        bpy.context.scene.collection.children.link(tmp_col)
+        try:
+            bpy.context.scene.collection.children.link(tmp_col)
 
-        if obj.is_instancer:
-            obj.instance_collection = tmp_col
-        else:
-            obj.data = tmp_col.objects[re.sub(r".\d+$", ".001", obj.name)].data
-
-        bpy.context.scene.collection.children.unlink(tmp_col)
+            if obj.is_instancer:
+                obj.instance_collection = tmp_col
+            else:
+                obj.data = tmp_col.objects[re.sub(r".\d+$", ".001", obj.name)].data
+        except:
+            raise Exception
+        finally:
+            bpy.context.scene.collection.children.unlink(tmp_col)
 
 
 def get_world_transformations(object):
@@ -967,30 +978,68 @@ def remove_all_in_collection(collection):
     bpy.data.collections.remove(collection)
 
 
-def get_driver(obj, attr):
+def get_drivers(obj):
     anim = obj.animation_data
-    if not anim:
-        return
+    if anim:
+        return anim.drivers
+    else:
+        return None
 
-    for driver in anim.drivers:
-        if not driver.data_path == attr:
+
+def has_driver(obj, attr=None):
+    drivers = get_drivers(obj)
+    if not drivers:
+        return False
+    elif not attr and drivers:
+        return True
+    elif any(driver.data_path == attr for driver in drivers):
+        return True
+    else:
+        return False
+
+
+def get_driver_obj(obj, attr=None):
+    drivers_list = []
+
+    for driver in get_drivers(obj):
+        if attr and not driver.data_path == attr:
             continue
 
         for variable in driver.driver.variables:
             for target in variable.targets:
-                return (target.id, target.data_path)
+                if attr:
+                    return (target.id, target.data_path)
+                else:
+                    drivers_list.append((target.id, target.data_path))
+
+    return drivers_list
 
 
-def has_driver(obj, attr):
-    anim = obj.animation_data
-    if not anim:
-        return False
+def replace_drivers(objects, namespace):
+    driven_obj_list = []
 
-    for driver in anim.drivers:
-        if driver.data_path == attr:
-            return True
+    for obj in objects:
+        if has_driver(obj):
+            driven_obj_list.append(obj)
 
-    return False
+        for slot in obj.material_slots:
+            mat = slot.material
+            if has_driver(mat):
+                driven_obj_list.append(mat)
+
+    for driven_obj in driven_obj_list:
+        all_drivers = get_drivers(driven_obj)
+        # all_drivers_obj = get_driver_obj(driven_obj)
+
+        int_id = get_id(namespace)
+
+        for driver in all_drivers:
+            for variable in driver.driver.variables:
+                for target in variable.targets:
+                    new_driver_obj = bpy.data.objects.get(re.sub(r"\.\d+$", ".%03d" % int_id, target.id.name))
+                    if target.id != new_driver_obj:
+                        print('driver : replace', target.id, "by", new_driver_obj)
+                        target.id = new_driver_obj
 
 
 def switch_collection(objects, from_col, to_col):
