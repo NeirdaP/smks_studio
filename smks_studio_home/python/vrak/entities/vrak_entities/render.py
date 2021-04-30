@@ -382,7 +382,7 @@ class VrayExporter(_Render):
         layers = maya.cmds.ls("VRAK", type='renderSetupLayer') or maya.cmds.ls(type='renderLayer')
 
         env = dict((key, value) for key, value in os.environ.items()
-                   if any(asked in key for asked in ('PATH', 'PLUGIN', 'LICENSE')))
+                   if any(asked in key for asked in ('VRAY', )))
         env["PATH"] = env.get("PATH", '') + ";%s" % ';'.join((
             os.path.join(vray_root_path, "vray/bin"),
             os.path.join(vray_root_path, "maya_vray/bin"),
