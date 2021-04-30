@@ -170,7 +170,7 @@ def execute_for_camera(json_path, camera):
 
 
 def set_value_on_attr(root, attr, value, frame=None, is_custom=False):
-    from smks_studio.flow.common.dcc_scripts.blender.utils import get_driver, has_driver
+    from smks_studio.flow.common.dcc_scripts.blender.utils import get_driver_obj, has_driver
 
     object = root
 
@@ -184,7 +184,7 @@ def set_value_on_attr(root, attr, value, frame=None, is_custom=False):
     attr = attr_splitted[-1]
 
     if has_driver(object, attr):
-        root, attr = get_driver(object, attr)
+        root, attr = get_driver_obj(object, attr)
         if "[" in attr:
             is_custom = True
             attr = re.findall(r'\w+', attr)[0]

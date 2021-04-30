@@ -602,7 +602,7 @@ class Muster(SmksObject):
             job_folder_path = self.job_folder_path_task_by_department(dept, script_basename)
 
         jobs = []
-        job_env = environment.get_env(None, for_rendering=True)
+        job_env = dict()
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension

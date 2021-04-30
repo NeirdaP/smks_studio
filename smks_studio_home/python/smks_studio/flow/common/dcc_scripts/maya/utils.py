@@ -1781,9 +1781,10 @@ def import_mcx_cache(geo, cache_file):
 
     # Load cache
     mel_cmd = 'doImportCacheFile "%s" "" {"%s"} {};' % (cache_file, geo)
-    print (mel_cmd)
-
-    mel.eval(mel_cmd)
+    try:
+        mel.eval(mel_cmd)
+    except Exception as e:
+        print(e)
 
 
 def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame=True, is_temp=True):

@@ -269,7 +269,8 @@ class Entity(with_metaclass(EntityType, object)):
     def __init__(self, eid, **param_values):
         super(Entity, self).__init__()
         self._eid = str(eid)
-        
+        self._parent_eid, self._name = self._eid.rsplit('/', 1)
+
         # init entity params
         self._param_values = {}
         for param in self._PARAMS.values():

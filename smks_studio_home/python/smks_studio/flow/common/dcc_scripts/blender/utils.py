@@ -394,12 +394,20 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
+            # make local object and drived materials + rename by id
             for obj in col.all_objects:
                 obj.select_set(True)
             bpy.ops.object.make_local(type='SELECT_OBJECT')
             unselect_all()
+
             for obj in col.all_objects:
+                from .lighting import switch_material_slot
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
+                for slot in obj.material_slots:
+                    mat = slot.material
+                    if has_driver(mat):
+                        switch_material_slot(obj, mat, make_local=True)
+                        mat.name = re.sub(r"\.\d+$", ".%03d" % int_id, mat.name)
 
             cols.add(col)
 
@@ -923,14 +931,17 @@ def replace_linked_collection(objects, new_filepath, root_collection=None):
         name = re.sub(r".\d+$", ".001", name)
 
         tmp_col = next(col for col in data_dst.collections if name in col.name)
-        bpy.context.scene.collection.children.link(tmp_col)
+        try:
+            bpy.context.scene.collection.children.link(tmp_col)
 
-        if obj.is_instancer:
-            obj.instance_collection = tmp_col
-        else:
-            obj.data = tmp_col.objects[re.sub(r".\d+$", ".001", obj.name)].data
-
-        bpy.context.scene.collection.children.unlink(tmp_col)
+            if obj.is_instancer:
+                obj.instance_collection = tmp_col
+            else:
+                obj.data = tmp_col.objects[re.sub(r".\d+$", ".001", obj.name)].data
+        except:
+            raise Exception
+        finally:
+            bpy.context.scene.collection.children.unlink(tmp_col)
 
 
 def get_world_transformations(object):
@@ -967,30 +978,68 @@ def remove_all_in_collection(collection):
     bpy.data.collections.remove(collection)
 
 
-def get_driver(obj, attr):
+def get_drivers(obj):
     anim = obj.animation_data
-    if not anim:
-        return
+    if anim:
+        return anim.drivers
+    else:
+        return None
 
-    for driver in anim.drivers:
-        if not driver.data_path == attr:
+
+def has_driver(obj, attr=None):
+    drivers = get_drivers(obj)
+    if not drivers:
+        return False
+    elif not attr and drivers:
+        return True
+    elif any(driver.data_path == attr for driver in drivers):
+        return True
+    else:
+        return False
+
+
+def get_driver_obj(obj, attr=None):
+    drivers_list = []
+
+    for driver in get_drivers(obj):
+        if attr and not driver.data_path == attr:
             continue
 
         for variable in driver.driver.variables:
             for target in variable.targets:
-                return (target.id, target.data_path)
+                if attr:
+                    return (target.id, target.data_path)
+                else:
+                    drivers_list.append((target.id, target.data_path))
+
+    return drivers_list
 
 
-def has_driver(obj, attr):
-    anim = obj.animation_data
-    if not anim:
-        return False
+def replace_drivers(objects, namespace):
+    driven_obj_list = []
 
-    for driver in anim.drivers:
-        if driver.data_path == attr:
-            return True
+    for obj in objects:
+        if has_driver(obj):
+            driven_obj_list.append(obj)
 
-    return False
+        for slot in obj.material_slots:
+            mat = slot.material
+            if has_driver(mat):
+                driven_obj_list.append(mat)
+
+    for driven_obj in driven_obj_list:
+        all_drivers = get_drivers(driven_obj)
+        # all_drivers_obj = get_driver_obj(driven_obj)
+
+        int_id = get_id(namespace)
+
+        for driver in all_drivers:
+            for variable in driver.driver.variables:
+                for target in variable.targets:
+                    new_driver_obj = bpy.data.objects.get(re.sub(r"\.\d+$", ".%03d" % int_id, target.id.name))
+                    if target.id != new_driver_obj:
+                        print('driver : replace', target.id, "by", new_driver_obj)
+                        target.id = new_driver_obj
 
 
 def switch_collection(objects, from_col, to_col):
@@ -999,52 +1048,59 @@ def switch_collection(objects, from_col, to_col):
         from_col.objects.unlink(obj)
 
 
-def exclude_collections_from_selection():
+def exclude_selected_assets():
     from .lighting import set_layer_collection_visibility
 
     selection = selected_objects()
     collections = []
     for obj in selection:
-        collection = obj.users_collection
+        collection = get_asset_collection(obj)
         if collection:
-            if not collection in collections:
-                collections.append(collection[0])
+            if collection not in collections:
+                collections.append(collection)
 
     for col in collections:
         set_layer_collection_visibility(col.name, "exclude")
 
 
-def select_all_collections_from_selection():
+def select_all_asset_objects_from_selection():
     selection = selected_objects()
     all_collections_objects = []
 
     for obj in selection:
-        collections_objects = get_all_objects_in_collections(obj)
+        collections_objects = get_all_objects_in_asset(obj)
         for col_obj in collections_objects:
-            if not col_obj in all_collections_objects:
+            if col_obj not in all_collections_objects:
                 all_collections_objects.append(col_obj)
 
     for obj in all_collections_objects:
         obj.select_set(True)
 
 
-def get_all_objects_in_collections(object):
-    if isinstance(object, bpy.types.Collection):
-        print('YES')
-    else:
-        collections = object.users_collection
+def get_all_objects_in_asset(object):
 
-    all_objects = []
-    for col in collections:
-        for obj in col.all_objects:
-            if not obj in all_objects:
-                all_objects.append(obj)
+    asset_collection = get_asset_collection(object)
 
-    return all_objects
+    asset_objects = []
+    
+    for obj in asset_collection.all_objects:
+        if obj not in asset_objects:
+            asset_objects.append(obj)
+
+    return asset_objects
 
 
-def exclude_collections(collections):
-    for collection in collections:
-        col_name = collection.name
-        layer_collection = find_layer_collection(col_name)
-        layer_collection.exclude = True
+def get_asset_collection(object):
+
+    parent_collections = get_collections_hierarchy(object)
+    for col in parent_collections:
+        if col.get("reference_id"):
+            return col
+
+    return None
+
+
+
+
+
+

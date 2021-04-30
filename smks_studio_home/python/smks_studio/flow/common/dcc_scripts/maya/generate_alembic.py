@@ -216,7 +216,7 @@ def double_alembic_export_by_geocache(asset, alembic_path, start=1, end=1, scale
     utils.clean_transforms(asset_list)
     utils.remove_transforms(asset_list)
 
-    shape_list = [cmds.listRelatives(asset, shapes=True, fullPath=True)[0] for asset in asset_list]
+    shape_list = [shape for asset in asset_list for shape in cmds.listRelatives(asset, shapes=True, fullPath=True)]
     utils.import_mcx_cacheList(shape_list, temp_file)
     export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale)
 

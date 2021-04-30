@@ -25,14 +25,15 @@ def install_python_environment(job=None):
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
     exec(open(activate_this).read(), {'__file__': activate_this})
 
-    smks_path = SMKS_PYTHON_PATH
+    smks_path =  r"P:\DEV\dev\smks_studio\smks_studio_home\python"
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
-        if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
-            smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
-        for path in list(sys.path):
-            if 'smks_studio' in path:
-                sys.path.remove(path)
-        sys.path.append(smks_path)
+        smks_python_path = job.attributeGetString("SMKS_PYTHON_PATH")
+        if smks_python_path and os.path.isdir(smks_python_path):
+            smks_path = smks_python_path
+            for path in list(sys.path):
+                if 'smks_studio' in path:
+                    sys.path.remove(path)
+            sys.path.append(smks_path)
     return smks_path
 
 
@@ -129,8 +130,8 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         self.session = None
 
         MTemplateAPI.MTemplate.__init__(self)
-        self.setID(4096)
-        self.setName("SMKS Nuke")
+        self.setID(4099)
+        self.setName("SMKS Nuke TEST")
         self.setIconFilename("nuke.png")
         self.setDescription("Nuke render")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
@@ -337,17 +338,36 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         environment = existingEnvironment
         smks_path = install_python_environment(job)
 
+        env_dict = self.session.env.get_env(None, for_rendering=True)
+        self.session.muster_log("SMKS PATH " + smks_path, job)
+        self.session.muster_log("COMPUTERNAME " + os.getenv("COMPUTERNAME"), job)
+        self.session.muster_log(repr(self.session.env), job)
+        self.session.muster_log(repr(self.session.env.oid()), job)
+
+        for key, value in env_dict.items():
+            self.session.muster_log("%s=%s" % (key, value), job)
+            environment.setValue(key, value)
+
+        import smks_studio
         import smks_studio.flow.organ.organ_procs.nuke
         NUKE_PATH = []
         if existingEnvironment.hasValue('NUKE_PATH'):
                NUKE_PATH = existingEnvironment.getValue('NUKE_PATH').split(';')
         nuke_start = os.path.dirname(smks_studio.flow.organ.organ_procs.nuke.__file__)
+        smks_path = os.path.dirname(os.path.dirname(smks_studio.__file__))
         NUKE_PATH.append(os.path.abspath(nuke_start))
         environment.setValue('NUKE_PATH', ';'.join(NUKE_PATH))
+
+        self.session.muster_log(smks_path)
+        self.session.muster_log(nuke_start)
 
         PYTHONPATH = []
         if existingEnvironment.hasValue('PYTHONPATH'):
             PYTHONPATH = existingEnvironment.getValue('PYTHONPATH').split(';')
+        if not smks_path:
+            raise RuntimeError("Cannot find SMKS Path")
+        if not os.path.exists(smks_path):
+            raise RuntimeError("Cannot find SMKS Path %r" % smks_path)
         PYTHONPATH.append(smks_path)
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
         environment.setValue('SMKS_STUDIO_HOME', smks_path.replace('\\', '/'))

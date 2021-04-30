@@ -157,6 +157,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
 class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
     pool = flow.Param('NUKE', muster_submit.PoolValue)
     all_in_one = flow.Param(True, muster_submit.SettingValue).ui(editor="bool")
+    paused = flow.Param(False, muster_submit.PausedValue).ui(editor="bool")
 
     def reset(self):
         super(NukeJobSettingsGroup, self).reset()
@@ -538,8 +539,11 @@ class NukeWork(Work):
             max_y = max(max_y, out_node['ypos'].getValue())
             origin_pos[0] = out_node['xpos'].getValue()
         else:
-            max_y = max(max_y, out_dot['ypos'].getValue())
-            origin_pos[0] = out_dot['xpos'].getValue()
+            try:
+                max_y = max(max_y, out_dot['ypos'].getValue())
+                origin_pos[0] = out_dot['xpos'].getValue()
+            except ValueError:  # A PythonObject is not attached to a node
+                pass
 
         if not nuke.toNode("Output"):
             write_node = nuke.nodes.Write(name="Output")

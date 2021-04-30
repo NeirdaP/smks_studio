@@ -510,7 +510,8 @@ class Products(SmksMap, FolderMixin):
         """
         try:
             new_entry = super(Products, self).add(basename, object_type)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError) as e:
+            print(e)
             return self.get_mapped(basename)
         new_entry.basename.set(basename)
         new_entry.file._basename.set(new_entry.basename.get())
