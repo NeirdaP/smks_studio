@@ -656,7 +656,7 @@ class Muster(SmksObject):
         return jobs_id
 
     def submit_script_job(self, edited_object, cmd, flags, dept, parent,
-                          env=None, pools='SUPA_ALL',
+                          env={}, pools='SUPA_ALL',
                           priority=1, packet_size=1, paused=True, job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK):
         import json
         from . import maya_render_vrak_hooker
@@ -676,9 +676,8 @@ class Muster(SmksObject):
             project_name,
             ' '.join(parent.oid().split('/')[3:-1])
         )
-        env_dict = env or os.environ.copy()
-        if 'COMPUTERNAME' in env_dict:
-            del env_dict['COMPUTERNAME']
+        if 'COMPUTERNAME' in env:
+            del env['COMPUTERNAME']
 
         job = dict()
         job['job_name'] = job_name
@@ -697,7 +696,7 @@ class Muster(SmksObject):
         jobs_id = self.run_mpython(
             submit_job.__file__.replace('.pyc', '.py'),
             template_id=4098, project_name=project_name,
-            env=env_dict, jobs=[job],
+            env=env, jobs=[job],
             job_folder_path=job_folder_path, project_path='',
             frames=(0, 1, 1), priority=priority,
             packet_size=packet_size, pools=pools,
