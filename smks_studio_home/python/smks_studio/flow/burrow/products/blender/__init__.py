@@ -79,5 +79,5 @@ class BlenderProduct(Product):
             try:
                 asset_col = next(col for col in bpy.data.collections if col.get("reference_id") == namespace)
                 replace_linked_collection(asset_col.all_objects, filepath, root_collection=asset_col)
-            except Exception as e:
-                worker.warning("%s : cannot freeze input version --> %s" % (namespace, e))
+            except:
+                worker.warning("%s : cannot freeze input version" % namespace)

@@ -628,7 +628,7 @@ class BlenderLightingWork(BlenderWork):
 
     def ingest_actor_render(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
-            reference_external_scene, get_root_from_reference, find_layer_collection
+            reference_external_scene, get_root_from_reference, find_layer_collection, replace_drivers
 
         namespace = input.namespace.get()
         actor_res = input.actor.get()
@@ -678,6 +678,10 @@ class BlenderLightingWork(BlenderWork):
                 if "HIDE" in col.name:
                     layer = find_layer_collection(col.name)
                     layer.exclude = True
+
+            if not self.is_actor_anim(namespace):
+                replace_drivers(asset_col.all_objects, namespace)
+
 
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -821,7 +825,7 @@ class BlenderLightingWork(BlenderWork):
 
             if view_layer.name == "Master":
                 master_col = new_col
-                for obj in bpy.data.objects:
+                for obj in blender_utils.find_collection(self.default_collection_name()).all_objects:
 
                     # get only meshes
                     if obj.type != "MESH":
