@@ -256,15 +256,25 @@ class BABGroup(Video):
             except flow.MappedNameError:
                 continue
             shot_images = None
-            for product in shot_task.products.mapped_items():
-                try:
-                    shot_images = product.folder.default_product(force_update=True)
-                    if not shot_images:
-                        shot_images = product.folder.products(True, True)[0]
-                except (AttributeError, IndexError, KeyError):
-                    continue
-                if shot_images:
-                    break
+            layer = ''
+            default_product = shot_task.default_product()
+            try:
+                shot_images = default_product.folder.default_product(force_update=True)
+            except Exception as e:
+                import traceback
+                logger.debug(str(e))
+
+            if not shot_images:
+                for product in shot_task.products.mapped_items():
+                    try:
+                        shot_images = product.folder.default_product(force_update=True)
+                        if not shot_images:
+                            shot_images = product.folder.products(True, True)[0]
+                    except (AttributeError, IndexError, KeyError):
+                        continue
+                    if shot_images:
+                        layer = product.get_main_exr_layer()
+                        break
 
             if not shot_images:
                 continue
@@ -304,6 +314,7 @@ class BABGroup(Video):
 
             if data:
                 duration = data.get('frame_count')
+            logger.info("Video Conversion starting")
 
             if burn_in:
                 frames_info = data.get('frame_data', dict())
@@ -311,9 +322,8 @@ class BABGroup(Video):
                     frames_info = dict()
 
                 burned_path = tempfile.mkdtemp(suffix="BURNED")
-                logger = logging.getLogger("kabaret.smks_studio.images")
-                logger.info("Burning metadata\nprogress:0")
                 max = len(os.listdir(source_dir))
+                logger.info("Burning metadata\nprogress:0")
                 for i, file in enumerate(sorted(os.listdir(source_dir))):
                     logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
                     dst = os.path.join(burned_path, file)
@@ -351,11 +361,12 @@ class BABGroup(Video):
                 del parameters['output_video_format']
         else:
             parameters = dict()
+        logger.info("Video Conversion, running ffmpeg converter...")
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
         ConvertVideo.convert_multi_sequences(images, preview, format, resolution=resolution,
                                              duration=self._sequence.montage.nb_frames.get(),
-                                             sounds=sounds, **parameters)
-
+                                             sounds=sounds, layer=layer, **parameters)
+        logger.info("Video Converted")
         self.add_to_versioning()
         shutil.copyfile(preview, self.path())
         self.do_publish("New BAB", True)

@@ -116,6 +116,9 @@ class MayaBlastProduct(MayaProduct):
 
     movie = flow.Child(BlastVideo)
 
+    with flow.group("settings"):
+        auto_send_to_prod_tracker = flow.BoolParam(True)
+
     def __init__(self, parent, name):
         super(MayaBlastProduct, self).__init__(parent, name)
         self.folder = self.file
@@ -323,7 +326,7 @@ class MayaBlastProduct(MayaProduct):
 
         print("ON VALIDATE")
 
-        if rvs_file is self.folder:
+        if rvs_file is self.folder and self.auto_send_to_prod_tracker.get():
             self.send_to_prod_tracker.force.set(True)
             self.send_to_prod_tracker.run('')
             time.sleep(2)
