@@ -123,6 +123,9 @@ class MayaBlastProduct(MayaProduct):
         super(MayaBlastProduct, self).__init__(parent, name)
         self.folder = self.file
 
+    def get_main_exr_layer(self):
+        return ""
+
     def get_make_product_job_type(self):
         return MakeBlastProductJob
 
