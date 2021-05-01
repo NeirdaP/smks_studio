@@ -54,7 +54,7 @@ class BatchJob(OrganLocalJob):
     batch = flow.Parent(2)
 
     show_console = flow.Child(OrganLocalJob.show_console.related_type).ui(hidden=True)
-    show_warning = flow.Child(ShowWarning)
+    show_warnings = flow.Child(ShowWarning)
     show_formatted_log = flow.Child(ShowFormattedLog)
     current_item = flow.Connection(flow.Object)
 

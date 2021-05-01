@@ -275,7 +275,10 @@ class BABGroup(Video):
                     except (AttributeError, IndexError, KeyError):
                         continue
                     if shot_images:
-                        layer = product.get_main_exr_layer()
+                        try:
+                            layer = product.get_main_exr_layer()
+                        except AttributeError:
+                            pass
                         break
 
             if not shot_images:
