@@ -939,7 +939,8 @@ class ConvertVideo(object):
             for sound in sounds:
                 seq_dir = os.path.dirname(sound['path'])
                 for file in os.listdir(seq_dir):
-                    file_utils.copy_file(os.path.join(seq_dir, file), cwd,
+                    if file_utils.is_audio(file):
+                        file_utils.copy_file(os.path.join(seq_dir, file), cwd,
                                          if_exists_behavior=file_utils.SKIP_IF_EXISTS, logger=logger.debug)
                 sound['path'] = os.path.basename(sound['path'])
         else:
