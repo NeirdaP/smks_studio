@@ -1228,6 +1228,8 @@ class AnimTask(BaseAnimTask):
     def default_images_product(self):
         product = self.get_product_of_type(MayaBlastProduct, strict=True)
         if product:
+            if not os.listdir(product.get_direct_read_path()):
+                return self.get_product_of_type(MayaBlastProduct)
             return product
         return super(AnimTask, self).default_images_product()
 

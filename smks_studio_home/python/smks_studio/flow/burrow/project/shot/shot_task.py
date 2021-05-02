@@ -250,6 +250,7 @@ class BABGroup(Video):
         resolution = project.get_settings().image.get_resolution()
         logger = logging.getLogger("kabaret.smks_studio.images")
         logger.info("Video Conversion starting")
+        layer = ''
 
         for shot in self._sequence.get_sequence_shots():
             try:
@@ -257,7 +258,6 @@ class BABGroup(Video):
             except flow.MappedNameError:
                 continue
             shot_images = None
-            layer = ''
 
             default_product = shot_task.default_images_product()
             try:
@@ -304,6 +304,11 @@ class BABGroup(Video):
                 with open(meta_file) as fp:
                     data = json.load(fp)
                 shot_sounds = data.get("sounds", [])
+                for sound in shot_sounds:
+                    if 'Humans_Rabbids' in sound['filename']:
+                        shot_sounds = [sound]
+                        break
+
                 for sound in shot_sounds:
                     sound["offset"] += shot.montage.first.get()
                     sound["path"] = os.path.join(source_dir, sound["filename"])
