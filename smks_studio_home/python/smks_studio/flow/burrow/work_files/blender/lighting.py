@@ -151,16 +151,12 @@ class SynchronizeCasting(flow.Action):
         print("\nSynchronize Ended\n\n")
 
 
-
-
 class UpdateAlembicAction(flow.Action):
     """
     This action change the alembic's version from the VALID to the last one
     to update it properly.
     It add to the "save_pre" handler event a function that change again the alembic's version to the VALID one.
     """
-    _task = flow.Parent(4)
-    _work = flow.Parent(2)
 
     def __init__(self, parent, name):
         super(UpdateAlembicAction, self).__init__(parent, name)
@@ -191,7 +187,8 @@ class UpdateAlembicAction(flow.Action):
             if not cache.name == last_version_file:
                 # Create the last version alembic's cache
                 last_version_path = folder + last_version_file
-                bpy.ops.cachefile.open(filepath=last_version_path)
+                if not (os.path.basename(last_version_path) in bpy.data.cache_files):
+                    bpy.ops.cachefile.open(filepath=last_version_path)
 
                 # Update timeline
                 bpy.context.scene.frame_set(bpy.context.scene.frame_current)
@@ -217,10 +214,14 @@ class UpdateAlembicAction(flow.Action):
             else:
                 print("You already have the last version !")
 
+            # Update timeline and permit blender to fix problem of cache files
+            bpy.context.scene.frame_set(bpy.context.scene.frame_current)
+
             # Return updated modifiers 'MeshSequenceCache'
             return changed_elements
 
         else:
+
             print('This element does not have any alembic')
             return False
 
@@ -243,9 +244,16 @@ class UpdateAlembicAction(flow.Action):
                 cache = bpy.data.cache_files[os.path.basename(cache_path)]
                 cache.user_clear()
 
+
+                # Update timeline and permit blender to fix problem of cache files
+                bpy.context.scene.frame_set(bpy.context.scene.frame_current)
+
+
                 # Update cache in every modifier of the element
                 for modifier in elements:
                     modifier.cache_file = cache
+
+                bpy.data.orphans_purge()
             else:
                 print('No elements to update')
 
@@ -256,7 +264,8 @@ class UpdateAlembicAction(flow.Action):
         if not self.get_back_changed_alembic_to_valid in bpy.app.handlers.save_pre:
             bpy.app.handlers.save_pre.append(self.get_back_changed_alembic_to_valid)
 
-
+    def needs_dialog(self):
+        return False
 
 class UpdateViewLayersAction(flow.Action):
     _work = flow.Parent(3)
@@ -435,7 +444,6 @@ class LightingContext(BlenderContext):
 
 
     update_inputs = flow.Child(UpdateInputsAction)
-    update_alembic = flow.Child(UpdateAlembicAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     #switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
@@ -472,6 +480,7 @@ class ConfoAnimContext(LightingContext):
     with flow.group("Utils"):
         select_assets = flow.Child(SelectAsset)
         exclude_assets = flow.Child(ExcludeAsset)
+        update_alembic = flow.Child(UpdateAlembicAction)
 
 
 class BlenderLightingWork(BlenderWork):
