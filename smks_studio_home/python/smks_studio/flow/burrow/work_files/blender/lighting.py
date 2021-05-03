@@ -633,6 +633,8 @@ class BlenderLightingWork(BlenderWork):
             self._task.inputs.remove(input.name())
 
         elif isinstance(product, BlenderActor):
+            if not isinstance(product, BlenderSceneDescription):
+                pass
             self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
@@ -745,51 +747,51 @@ class BlenderLightingWork(BlenderWork):
 
         actor_input = input.actor.get_actor()
         asset = input.asset.get()
-        if type(actor_input) in self._task.enabled_casting_actor_types() \
-                and actor_input._asset.ASSET_SHORT_TYPE != "BG":
+        if asset.ASSET_SHORT_TYPE == "MT":
+            input.actor.set(BlenderActorRenderHI.type_name())
 
-            root_col = create_collection(self.default_collection_name(), suffix=False)
-            asset_type_col = create_collection(asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
-            asset_col_pattern = '*_%s:MODEL.*' % asset.name()
-            actor_filepath = actor_input.get_direct_read_path()
+        root_col = create_collection(self.default_collection_name(), suffix=False)
+        asset_type_col = create_collection(asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
+        asset_col_pattern = '*_%s:MODEL.*' % asset.name()
+        actor_filepath = actor_input.get_direct_read_path()
 
-            if not os.path.isfile(actor_filepath):
-                worker.warning("%s : invalid filepath" % namespace)
-                return
+        if not os.path.isfile(actor_filepath):
+            worker.warning("%s : invalid filepath" % namespace)
+            return
 
-            if self.is_actor_anim(namespace):
-                append_blender_objects(actor_filepath,
-                                       id=namespace,
-                                       collection_pattern=asset_col_pattern,
-                                       destination=asset_type_col)
+        if self.is_actor_anim(namespace):
+            append_blender_objects(actor_filepath,
+                                   id=namespace,
+                                   collection_pattern=asset_col_pattern,
+                                   destination=asset_type_col)
 
-            else:
-                reference_external_scene(actor_filepath,
-                                         library_override=False,
-                                         id=namespace,
-                                         instanciate=False,
-                                         collection_pattern=asset_col_pattern,
-                                         destination=asset_type_col)
+        else:
+            reference_external_scene(actor_filepath,
+                                     library_override=False,
+                                     id=namespace,
+                                     instanciate=False,
+                                     collection_pattern=asset_col_pattern,
+                                     destination=asset_type_col)
 
-            asset_col = get_root_from_reference(namespace, get_type="collection")
-            asset_root = get_root_from_reference(namespace, get_type="object")
-            if asset_col and asset_root:
-                asset_col["reference_id"] = namespace
-                asset_col["actor_resolution"] = actor_res
-                asset_root["reference_id"] = namespace
-                asset_root["actor_resolution"] = actor_res
-            else:
-                worker.warning("%s : import actor incorrect" % namespace)
-                return
+        asset_col = get_root_from_reference(namespace, get_type="collection")
+        asset_root = get_root_from_reference(namespace, get_type="object")
+        if asset_col and asset_root:
+            asset_col["reference_id"] = namespace
+            asset_col["actor_resolution"] = actor_res
+            asset_root["reference_id"] = namespace
+            asset_root["actor_resolution"] = actor_res
+        else:
+            worker.warning("%s : import actor incorrect" % namespace)
+            return
 
-            # hide useless collection
-            for col in asset_col.children:
-                if "HIDE" in col.name:
-                    layer = find_layer_collection(col.name)
-                    layer.exclude = True
+        # hide useless collection
+        for col in asset_col.children:
+            if "HIDE" in col.name:
+                layer = find_layer_collection(col.name)
+                layer.exclude = True
 
-            if not self.is_actor_anim(namespace):
-                replace_drivers(asset_col.all_objects, namespace)
+        if not self.is_actor_anim(namespace):
+            replace_drivers(asset_col.all_objects, namespace)
 
 
     def ingest_anim_baked(self, input, worker):
