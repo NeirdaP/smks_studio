@@ -4,6 +4,7 @@
 
 import os
 import logging
+import re
 
 from kabaret import flow
 
@@ -148,6 +149,113 @@ class SynchronizeCasting(flow.Action):
 
         logger.info("Synchronize Ended")
         print("\nSynchronize Ended\n\n")
+
+
+
+
+class UpdateAlembicAction(flow.Action):
+    """
+    This action change the alembic's version from the VALID to the last one
+    to update it properly.
+    It add to the "save_pre" handler event a function that change again the alembic's version to the VALID one.
+    """
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(UpdateAlembicAction, self).__init__(parent, name)
+        self.list_changed_elements = []
+
+    def update_alembic(self):
+        import bpy
+
+        if 'MeshSequenceCache' in bpy.context.object.modifiers:
+            # Get the cache_file to update and the folder where every versions are
+            cache = bpy.context.object.modifiers["MeshSequenceCache"].cache_file
+            folder = cache.filepath.replace(cache.name, "")
+
+            # Get every files which are versioned in the folder
+            all_files = os.listdir(folder)
+            # Initialise a file for this object alembic
+            alembic_versions = []
+            changed_elements = []
+
+            # Get every alembics of the object in alembic_version
+            for file in all_files:
+                if (cache.name.replace(".VALID.abc", ".V") in file) or (re.sub("V(\d+).abc", "V", cache.name) in file):
+                    alembic_versions.append(file)
+
+            # Get the last alembic version
+            last_version_file = sorted(alembic_versions)[-2]
+
+            if not cache.name == last_version_file:
+                # Create the last version alembic's cache
+                last_version_path = folder + last_version_file
+                bpy.ops.cachefile.open(filepath=last_version_path)
+
+                # Update timeline
+                bpy.context.scene.frame_set(bpy.context.scene.frame_current)
+
+                # Get the new cache and clear it
+                last_version_cache = bpy.data.cache_files[last_version_file]
+                last_version_cache.user_clear()
+
+                # Get the collection of every elements of the asset
+                collection = bpy.context.object.users_collection[0]
+                for child in collection.all_objects:
+                    # Change the cache of every mesh with 'MeshSequenceCache' modifier
+                    if "MeshSequenceCache" in child.modifiers:
+                        child.modifiers["MeshSequenceCache"].cache_file = last_version_cache
+                        changed_elements.append(child.modifiers["MeshSequenceCache"])
+
+                # Clear users of old cache files
+                cache.user_clear()
+
+                # Purge all cache files that are not used
+                bpy.data.orphans_purge()
+
+            else:
+                print("You already have the last version !")
+
+            # Return updated modifiers 'MeshSequenceCache'
+            return changed_elements
+
+        else:
+            print('This element does not have any alembic')
+            return False
+
+    def get_back_changed_alembic_to_valid(self, scene, variablee):
+        import bpy
+
+        for elements in self.list_changed_elements:
+            if (elements):
+                old_path = elements[0].cache_file.filepath
+
+                # Get valid alembic path
+                cache_path = re.sub("V(\d+).abc", "VALID.abc", old_path)
+
+                if not (os.path.basename(cache_path) in bpy.data.cache_files):
+                    bpy.ops.cachefile.open(filepath=cache_path)
+                    # Update timeline and permit blender to fix problem of cache files
+                    bpy.context.scene.frame_set(bpy.context.scene.frame_current)
+
+                # Get the valid cache and clear it
+                cache = bpy.data.cache_files[os.path.basename(cache_path)]
+                cache.user_clear()
+
+                # Update cache in every modifier of the element
+                for modifier in elements:
+                    modifier.cache_file = cache
+            else:
+                print('No elements to update')
+
+    def run(self, button):
+        import bpy
+
+        self.list_changed_elements.append(self.update_alembic())
+        if not self.get_back_changed_alembic_to_valid in bpy.app.handlers.save_pre:
+            bpy.app.handlers.save_pre.append(self.get_back_changed_alembic_to_valid)
+
 
 
 class UpdateViewLayersAction(flow.Action):
@@ -327,6 +435,7 @@ class LightingContext(BlenderContext):
 
 
     update_inputs = flow.Child(UpdateInputsAction)
+    update_alembic = flow.Child(UpdateAlembicAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     #switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
