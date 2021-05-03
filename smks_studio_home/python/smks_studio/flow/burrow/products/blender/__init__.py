@@ -8,6 +8,8 @@ from smks_studio.flow.common.file.blender import BlenderScene
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+
 
 class MakeBlenderProductJob(BlenderJob):
 
@@ -42,6 +44,10 @@ class BlenderProduct(Product):
 
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
+
+        # TODO : use inheritance instead for this
+        self.freeze_actors_version(worker)
+
         utils.save_scene(filepath=self.file.working_path())
 
         try:
@@ -51,3 +57,27 @@ class BlenderProduct(Product):
         if not message:
             message = "Initialize Product"
         self.file.do_publish(message, True)
+
+    def freeze_actors_version(self, worker):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import replace_linked_collection
+        from smks_studio.flow.burrow.project.asset.actors import BlenderActor
+
+        work = self._task.get_default_work()
+
+        for input in self._task.inputs.mapped_items():
+            if not isinstance(input, AssetActorInput):
+                continue
+
+            namespace = input.namespace.get()
+            version = input.actor.get_actor().file.get_valid_versions()
+            filepath = input.get_direct_read_path().replace("VALID", version[-1])
+
+            if work.is_actor_anim(namespace) or not isinstance(input.actor.get_actor(), BlenderActor):
+                continue
+
+            try:
+                asset_col = next(col for col in bpy.data.collections if col.get("reference_id") == namespace)
+                replace_linked_collection(asset_col.all_objects, filepath, root_collection=asset_col)
+            except:
+                worker.warning("%s : cannot freeze input version" % namespace)

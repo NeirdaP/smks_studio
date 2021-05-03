@@ -294,6 +294,10 @@ class ProductTask(Task):
                 return product
         return None
 
+    def default_images_product(self):
+        from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
+        return self.get_product_of_type(FolderProduct)
+
     def default_work(self):
         default_work_type = self.get_default_work_type()
         if not default_work_type:
@@ -366,7 +370,7 @@ class ProductTask(Task):
         return self.inputs.mapped_items()
 
     def add_work_file(self, name, type):
-        self.works.add(name, type)
+        return self.works.add(name, type)
 
     def get_outputs(self):
         return self.outputs.mapped_items()

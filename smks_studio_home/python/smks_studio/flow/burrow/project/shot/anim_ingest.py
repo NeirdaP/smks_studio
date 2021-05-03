@@ -20,5 +20,9 @@ class SendAnimaBlastToProdTracker(SendBlastToProdTracker):
 
 
 class AnimaBlastProduct(MayaBlastProduct):
-    send_to_prod_tracker = flow.Child(SendAnimaBlastToProdTracker)
+    """
+    Send blast to Anima_Delivery
+    """
+    FAMILY = "AnimaBlast"
 
+    send_to_prod_tracker = flow.Child(SendAnimaBlastToProdTracker)

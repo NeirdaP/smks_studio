@@ -249,6 +249,8 @@ class BABGroup(Video):
         fps = project.get_settings().image.frame_rate.get()
         resolution = project.get_settings().image.get_resolution()
         logger = logging.getLogger("kabaret.smks_studio.images")
+        logger.info("Video Conversion starting")
+        layer = ''
 
         for shot in self._sequence.get_sequence_shots():
             try:
@@ -256,15 +258,28 @@ class BABGroup(Video):
             except flow.MappedNameError:
                 continue
             shot_images = None
-            for product in shot_task.products.mapped_items():
-                try:
-                    shot_images = product.folder.default_product(force_update=True)
-                    if not shot_images:
-                        shot_images = product.folder.products(True, True)[0]
-                except (AttributeError, IndexError, KeyError):
-                    continue
-                if shot_images:
-                    break
+
+            default_product = shot_task.default_images_product()
+            try:
+                shot_images = default_product.folder.default_product(force_update=True)
+            except Exception as e:
+                import traceback
+                logger.debug(str(e))
+
+            if not shot_images:
+                for product in shot_task.products.mapped_items():
+                    try:
+                        shot_images = product.folder.default_product(force_update=True)
+                        if not shot_images:
+                            shot_images = product.folder.products(True, True)[0]
+                    except (AttributeError, IndexError, KeyError):
+                        continue
+                    if shot_images:
+                        try:
+                            layer = product.get_main_exr_layer()
+                        except AttributeError:
+                            pass
+                        break
 
             if not shot_images:
                 continue
@@ -290,8 +305,15 @@ class BABGroup(Video):
                     data = json.load(fp)
                 shot_sounds = data.get("sounds", [])
                 for sound in shot_sounds:
+                    if 'Humans_Rabbids' in sound['filename']:
+                        shot_sounds = [sound]
+                        break
+
+                for sound in shot_sounds:
                     sound["offset"] += shot.montage.first.get()
                     sound["path"] = os.path.join(source_dir, sound["filename"])
+                    sound["source_end"] = int(sound.get("source_end", 0))
+                    sound["source_start"] = int(sound.get("source_start", 0))
                     sounds.append(sound)
                 fps = data.get("frame_rate", fps)
 
@@ -311,9 +333,8 @@ class BABGroup(Video):
                     frames_info = dict()
 
                 burned_path = tempfile.mkdtemp(suffix="BURNED")
-                logger = logging.getLogger("kabaret.smks_studio.images")
-                logger.info("Burning metadata\nprogress:0")
                 max = len(os.listdir(source_dir))
+                logger.info("Burning metadata\nprogress:0")
                 for i, file in enumerate(sorted(os.listdir(source_dir))):
                     logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
                     dst = os.path.join(burned_path, file)
@@ -351,11 +372,12 @@ class BABGroup(Video):
                 del parameters['output_video_format']
         else:
             parameters = dict()
+        logger.info("Video Conversion, running ffmpeg converter...")
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
         ConvertVideo.convert_multi_sequences(images, preview, format, resolution=resolution,
                                              duration=self._sequence.montage.nb_frames.get(),
-                                             sounds=sounds, **parameters)
-
+                                             sounds=sounds, layer=layer, **parameters)
+        logger.info("Video Converted")
         self.add_to_versioning()
         shutil.copyfile(preview, self.path())
         self.do_publish("New BAB", True)

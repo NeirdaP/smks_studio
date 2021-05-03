@@ -863,19 +863,22 @@ class UbiCamWork(MayaAnimWork):
 class ExportAnimData(SmksAction):
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
+    send_alembic_exports_to_muster = flow.Param(True).ui(editor="bool")
 
     def __init__(self, parent, name):
         super(ExportAnimData, self).__init__(parent, name)
         self.process = None
 
     def needs_dialog(self):
-        if self.process and self.process.is_alive():
-            return True
-        return False
+        return True
 
     def get_buttons(self):
-        self.set_warning_message("Cannot run a job when another is running")
-        return [self.CANCEL]
+        if self.process and self.process.is_alive():
+            self.set_warning_message("Cannot run a job when another is running")
+            return [self.CANCEL]
+        else:
+            self._task.muster_bake_anim_data.submit
+            return [self.CANCEL, self.OK]
 
     def run(self, button):
         if button is not self.CANCEL:
@@ -884,7 +887,6 @@ class ExportAnimData(SmksAction):
             self.process.start()
 
     def generate_camera_alembic(self, product):
-
         camera_task = self._task.get_shot().get_task_of_type(CameraTask)
         file_name = "%s-CameraAnim" % self._shot.name()
         cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
@@ -898,10 +900,13 @@ class ExportAnimData(SmksAction):
         cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
 
     def generate_actor_anim_baked(self):
-        job = self._task.actors_anim_to_bake.jobs.create_job()
-        self._task.actors_anim_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
-        job.submit()
-        job.wait()
+        if self.send_alembic_exports_to_muster.get():
+            self._task.muster_bake_anim_data.submit.process(self.OK)
+        else:
+            job = self._task.actors_anim_to_bake.jobs.create_job()
+            self._task.actors_anim_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
+            job.submit()
+            job.wait()
 
     def create_confo_anim(self):
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
@@ -969,9 +974,13 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         max = 1 + len(self.anim_actor.get())
 
-        worker.set_progress(0, max, 'Opening Scene.')
+        worker.set_progress(0, max, 'Opening Scene')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
         range = self._task._shot.get_range_with_preroll()
+
+        worker.set_progress(0.5, max, 'Baking Constraints')
+        maya_utils.bake_constrained_ctrls()
+
 
         worker.set_progress(1, max, 'Unloading References')
         for ref in cmds.ls(rf=True):
@@ -1123,8 +1132,7 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
         paused = settings_dict['job.paused']
         worker_module_name = "smks_studio.flow.common.jobs.run_job"
         flags = '-m {} {}'.format(worker_module_name, job.oid())
-        muster = self.root().project().muster
-        job_ids = muster.submit_script_job(anim_task, "I:/bin/Python3KBR/python.exe", flags, dept, anim_task, env=None, pools=pools, priority=priority, packet_size=packet_size, paused=paused, job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
+        job_ids = muster.submit_script_job(anim_task, "I:/bin/Python3KBR/python.exe", flags, dept, anim_task, env={}, pools='MID', priority=priority, packet_size=packet_size, paused=paused, job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
         return job_ids
 
 
@@ -1216,6 +1224,15 @@ class AnimTask(BaseAnimTask):
 
     def get_default_product_type(self):
         return MayaAnimProduct
+
+    def default_images_product(self):
+        product = self.get_product_of_type(MayaBlastProduct, strict=True)
+        if product:
+            read_path = product.get_direct_read_path()
+            if not read_path or not os.listdir(read_path):
+                return self.get_product_of_type(MayaBlastProduct)
+            return product
+        return super(AnimTask, self).default_images_product()
 
     def on_validate(self, product):
         """

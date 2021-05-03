@@ -174,9 +174,6 @@ class CastingItem(SmksObject):
     clean_sub_casting_action = flow.Child(CleanSubCastingAction).ui(label="Clean Sub Casting")
     pending_update = flow.Param(dict())
 
-    _is_static_override = flow.Param(None)
-    _use_shading_scene_override = flow.Param(None)
-
     def __init__(self, parent, name):
         super(CastingItem, self).__init__(parent, name)
         self.asset = self.casted  # compatibility

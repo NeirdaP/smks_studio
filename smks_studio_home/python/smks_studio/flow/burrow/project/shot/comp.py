@@ -41,6 +41,18 @@ class CompTask(ShotProductTask):
     def available_product_types(self):
         return [CompRenderProduct]
 
+    def default_product(self):
+        for product in self.products.mapped_items():
+            if '_Output' in product.name() and 'EXR' not in product.name():
+                return product
+        return super(CompTask, self).default_product()
+
+    def default_images_product(self):
+        for product in self.products.mapped_items():
+            if '_Output' in product.name() and 'EXR' not in product.name():
+                return product
+        return super(CompTask, self).default_images_product()
+
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments

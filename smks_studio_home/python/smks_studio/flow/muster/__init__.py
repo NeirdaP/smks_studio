@@ -219,7 +219,6 @@ class Muster(SmksObject):
             return
         ui['hidden'] = UserType.get_level_of(current_user['type']) <= UserType.get_level_of(UserType.LEAD_ARTIST)
 
-
     def _log(self, event_name, details):
         self.log.add_entry(event_name, details)
 
@@ -603,7 +602,7 @@ class Muster(SmksObject):
             job_folder_path = self.job_folder_path_task_by_department(dept, script_basename)
 
         jobs = []
-        job_env = environment.get_env(None, for_rendering=True)
+        job_env = dict()
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
@@ -657,7 +656,7 @@ class Muster(SmksObject):
         return jobs_id
 
     def submit_script_job(self, edited_object, cmd, flags, dept, parent,
-                          env=None, pools='SUPA_ALL',
+                          env={}, pools='SUPA_ALL',
                           priority=1, packet_size=1, paused=True, job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK):
         import json
         from . import maya_render_vrak_hooker
@@ -677,9 +676,8 @@ class Muster(SmksObject):
             project_name,
             ' '.join(parent.oid().split('/')[3:-1])
         )
-        env_dict = env or os.environ.copy()
-        if 'COMPUTERNAME' in env_dict:
-            del env_dict['COMPUTERNAME']
+        if 'COMPUTERNAME' in env:
+            del env['COMPUTERNAME']
 
         job = dict()
         job['job_name'] = job_name
@@ -698,7 +696,7 @@ class Muster(SmksObject):
         jobs_id = self.run_mpython(
             submit_job.__file__.replace('.pyc', '.py'),
             template_id=4098, project_name=project_name,
-            env=env_dict, jobs=[job],
+            env=env, jobs=[job],
             job_folder_path=job_folder_path, project_path='',
             frames=(0, 1, 1), priority=priority,
             packet_size=packet_size, pools=pools,
@@ -759,13 +757,14 @@ class Muster(SmksObject):
         target['job_name'] = self.get_job_name(project_name, scene_path, version, '', cam_name)
         target['job_file'] = scene_path
         target['frames_range'] = "%s-%sx%s" % (first, last, step)
-        target['job_output_folder'] = os.path.join(destination_folder, render_basename)
+        target['job_output_folder'] = destination_folder
         target['env'] = job_env.copy()
 
         jobs.append(target)
 
         specific_params = {
-            'MAYADIGITS': ('int', 1)
+            'MAYADIGITS': ('int', 1),
+            'BLENDEROUTPUTFILE': ('string', render_basename)
         }
         specific_params.update(template_params)
 

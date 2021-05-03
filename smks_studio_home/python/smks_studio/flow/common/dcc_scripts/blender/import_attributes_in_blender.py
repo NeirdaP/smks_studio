@@ -134,6 +134,37 @@ def transfer_data_from_json(jsonData):
                                 print(e)
 
 
+def transfer_data_from_confo_anim_json(json_data):
+    """
+    parse every mesh in scene and compare them with json[data]. Transfer values when matches
+
+    :param json_data: path to json
+    :type json_data: dict
+    """
+    for obj in bpy.data.objects:
+        if obj.type not in ('MESH', 'EMPTY'):
+            continue
+
+        if obj.name not in json_data.keys():
+            continue
+
+        for attr_dict in json_data[obj.name]:
+
+            for attr_name, fvalue in attr_dict.items():
+
+                for frame, value in fvalue.items():
+                    if attr_name == 'visibility':
+                        for attr in ["hide_render", "hide_viewport"]:
+
+                            set_value_on_attr(obj, attr, not value, frame=frame)
+                    elif attr_name in ("maya_name", "initial_name", "currentUVSet"):
+                        continue
+                    else:
+                        try:
+                            set_value_on_attr(obj, attr_name, value, frame=frame, is_custom=True)
+                        except Exception as e:
+                            print(e)
+
 
 def execute_in_blender(jsonFilePath):
     """
@@ -144,6 +175,17 @@ def execute_in_blender(jsonFilePath):
     """
     jsonData = get_json_file(jsonFilePath)
     transfer_data_from_json(jsonData)
+
+
+def execute_in_blender_lighting(jsonFilePath):
+    """
+    function to execute
+
+    :param jsonFilePath: path to json
+    :type jsonFilePath: string
+    """
+    json_data = get_json_file(jsonFilePath)
+    transfer_data_from_confo_anim_json(json_data)
 
 
 def execute_for_camera(json_path, camera):
@@ -170,7 +212,7 @@ def execute_for_camera(json_path, camera):
 
 
 def set_value_on_attr(root, attr, value, frame=None, is_custom=False):
-    from smks_studio.flow.common.dcc_scripts.blender.utils import get_driver, has_driver
+    from smks_studio.flow.common.dcc_scripts.blender.utils import get_driver_obj, has_driver
 
     object = root
 
@@ -184,7 +226,7 @@ def set_value_on_attr(root, attr, value, frame=None, is_custom=False):
     attr = attr_splitted[-1]
 
     if has_driver(object, attr):
-        root, attr = get_driver(object, attr)
+        root, attr = get_driver_obj(object, attr)
         if "[" in attr:
             is_custom = True
             attr = re.findall(r'\w+', attr)[0]

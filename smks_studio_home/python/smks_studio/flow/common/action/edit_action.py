@@ -111,7 +111,7 @@ class EditAction(SmksAction):
             "There is no settings defined. Default settings will be used...")
         try:
             return self.root().project().get_default_settings().as_dict()
-        except AttributeError:
+        except (AttributeError, NotImplementedError):
             logging.getLogger('kabaret.organ.maya').debug(
                 "There is no default settings defined in project...")
             return dict()

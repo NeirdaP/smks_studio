@@ -1825,7 +1825,8 @@ class Shots(Tasks):
         from smks_studio.flow.burrow.project.shot.anim_ingest import AnimaBlastProduct
         product = task.get_product_of_type(AnimaBlastProduct, create=True, strict=True)
         if generate_now:
-            job = product.generate(force=True, do_publish=True, do_validate=True)
+            job = product.generate(force=True, do_publish=True, do_validate=True,
+                                   update_prod_tracker=False)
             job.wait()
 
     def get_shot_taskid(self, sequence_name, shot_name, task_name):

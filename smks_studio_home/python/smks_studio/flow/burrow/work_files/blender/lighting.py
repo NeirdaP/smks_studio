@@ -25,6 +25,44 @@ from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttribut
     CameraDistanceJsonProduct, CameraAttributesJsonProduct
 
 
+# class ExportActorAttributes(flow.Action):
+#     _task = flow.Parent(4)
+#
+#     def run(self, button):
+#         from smks_studio.flow.common.dcc_scripts.blender import export_attributes_from_blender as exp
+#
+#         for ipt in self._task.inputs.mapped_items():
+#
+#             if isinstance(ipt, ProductRefInput):
+#                 product = ipt.product.get()
+#
+#                 if isinstance(product, ActorsAttributesJsonProduct):
+#                     exp.execute_in_blender(product.get_direct_read_path())
+#
+#     def needs_dialog(self):
+#         return False
+
+
+class ExcludeAsset(flow.Action):
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        utils.exclude_selected_assets()
+
+    def needs_dialog(self):
+        return False
+
+
+class SelectAsset(flow.Action):
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        utils.select_all_asset_objects_from_selection()
+
+    def needs_dialog(self):
+        return False
+
+
 class UpdateInputsAction(flow.Action):
     _task = flow.Parent(4)
     _work = flow.Parent(2)
@@ -431,6 +469,10 @@ class LightingContext(BlenderContext):
 class ConfoAnimContext(LightingContext):
     muster = flow.Child(ConfoAnimContextMusterGroup)
 
+    with flow.group("Utils"):
+        select_assets = flow.Child(SelectAsset)
+        exclude_assets = flow.Child(ExcludeAsset)
+
 
 class BlenderLightingWork(BlenderWork):
 
@@ -599,16 +641,6 @@ class BlenderLightingWork(BlenderWork):
                                  asset_visitor=None,
                                  id_matching=self._shot.sd_id_matching())
 
-        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
-            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
-            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
-                               and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
-
-            focal_animation = camera_json.get_value("focalLength")
-            max_focal = max(focal_animation.values())
-
-            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
-
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)
 
@@ -627,14 +659,14 @@ class BlenderLightingWork(BlenderWork):
 
             # particles set
             for col in bpy.data.collections:
-                if not "namespace" in col.keys():
+                if not "reference_id" in col.keys():
                     continue
 
                 ctrl = [obj for obj in col.all_objects if "rigAdd" in obj.name]
                 emitters = [obj for obj in col.all_objects if obj.particle_systems]
                 if emitters:
                     if not ctrl:
-                        worker.warning("%s : no CTRL_rigAdd found to bake particles" % namespace)
+                        worker.warning("%s : no c_rigAdd found to bake particles" % namespace)
                     else:
                         blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
                         blender_fx.bake_particles(emitters)
@@ -642,6 +674,18 @@ class BlenderLightingWork(BlenderWork):
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
                 and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
+
+        """
+        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
+            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
+            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
+                              and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
+
+            focal_animation = camera_json.get_value("focalLength")
+            max_focal = max(focal_animation.values())
+
+            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
+        """
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         import bpy
@@ -693,7 +737,7 @@ class BlenderLightingWork(BlenderWork):
 
     def ingest_actor_render(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
-            reference_external_scene, get_root_from_reference, find_layer_collection
+            reference_external_scene, get_root_from_reference, find_layer_collection, replace_drivers
 
         namespace = input.namespace.get()
         actor_res = input.actor.get()
@@ -743,6 +787,10 @@ class BlenderLightingWork(BlenderWork):
                 if "HIDE" in col.name:
                     layer = find_layer_collection(col.name)
                     layer.exclude = True
+
+            if not self.is_actor_anim(namespace):
+                replace_drivers(asset_col.all_objects, namespace)
+
 
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -886,7 +934,7 @@ class BlenderLightingWork(BlenderWork):
 
             if view_layer.name == "Master":
                 master_col = new_col
-                for obj in bpy.data.objects:
+                for obj in blender_utils.find_collection(self.default_collection_name()).all_objects:
 
                     # get only meshes
                     if obj.type != "MESH":
@@ -968,6 +1016,7 @@ class BlenderLightingWork(BlenderWork):
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
+    _context = flow.Child(ConfoAnimContext)
     muster = flow.Child(ConfoAnimMusterGroup)
 
     def get_default_actor_resolution(self):

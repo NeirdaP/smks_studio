@@ -1,13 +1,15 @@
 import pprint
+import os
 
 from slop.app.input import FormInput
 
 from ..value_types import AColor
 
-from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param
+from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param, FileParam
 from .._base_entities import Render as _Render, EntityWithTargets
 
 from .factory import VRAKRenderFactory
+
 
 @VRAKRenderFactory.register
 class Render(_Render):
@@ -225,6 +227,7 @@ class Render(_Render):
             self._collect_upstream_plugins(vray, connected_plugin, collection)
 
 
+
 @VRAKRenderFactory.register
 class VRSceneInspect(_Render):
     _DATA = {}
@@ -345,6 +348,397 @@ class VRSceneInspect(_Render):
             
         else:
             return plugin.name()
+
+
+@VRAKRenderFactory.register
+class VrayExporter(_Render):
+
+    entities = Param(None)
+    verbose = Param(False)
+    camera = Param()
+    first = Param()
+    last = Param()
+    use_yeti = Param(False)
+    use_glm = Param(False)
+    vrscene_export_folder = FileParam("")
+    separate_files = Param(True)
+
+    def __init__(self, eid, **param_values):
+        super(VrayExporter, self).__init__(eid, **param_values)
+        self.materials = dict()
+        self.textures = dict()
+        self.bitmaps = dict()
+        self.do_packaging = False
+
+    def _create_bat_file(self, file_path, frame_range):
+        import maya.cmds
+        '''
+        Create a bat file with current VRay version set
+        '''
+        # Get path
+        vray_root_path = maya.cmds.pluginInfo('vrayformaya.mll', query=True, path=True).split('maya_vray')[0].replace(
+            '/', '\\')
+        bat_file_path = file_path.replace('vrscene', 'bat')
+        layers = maya.cmds.ls("VRAK", type='renderSetupLayer') or maya.cmds.ls(type='renderLayer')
+
+        env = dict((key, value) for key, value in os.environ.items()
+                   if any(asked in key for asked in ('VRAY', )))
+        env["PATH"] = env.get("PATH", '') + ";%s" % ';'.join((
+            os.path.join(vray_root_path, "vray/bin"),
+            os.path.join(vray_root_path, "maya_vray/bin"),
+            os.path.join(vray_root_path, "maya_root/bin"),
+        ))
+
+        bat_file_content = [
+            "@echo off",
+            "cd %s" % os.path.dirname(file_path)
+        ]
+        for key, value in env.items():
+            if len(value) > 1:
+                bat_file_content.append("set %s=%s" % (key, value))
+
+        w, h = maya.cmds.getAttr("vraySettings.width"), maya.cmds.getAttr("vraySettings.height")
+
+        bat_file_content.append(
+            '%s/maya_vray/bin/vray -sceneFile="%s" '
+            '-imgFile="./OUTPUTS/%s.%s" -imgWidth %s -imgHeight %s -region=0;0;%s;%s -display=0 -frames=%d;%d '
+            '-verboseLevel=2 -progressUpdateFreq=30000'
+            % (vray_root_path, file_path.replace('\\', '/'),
+               "%s-Render_%s" % (os.path.basename(file_path).rsplit(".", 1)[0], self._name),
+               maya.cmds.getAttr("vraySettings.imageFormatStr").split('(', 1)[0].strip(),
+               w, h, w, h,
+               frame_range[0], frame_range[1])
+        )
+
+        with open(bat_file_path, 'w') as fh:
+            fh.write('\n'.join(bat_file_content))
+
+    def _configure_maya_export_vrscene(self, render, exec_context):
+        '''
+        Configure maya to export vrscene file.
+        Setting vray export options (disable render, enable export vrscene, activate file separation)
+        Setting animation export
+        '''
+        import maya.cmds
+        import os
+
+        # Manage folders
+        scene_file = maya.cmds.file(q=True, sn=True)
+        scene_name = os.path.basename(scene_file)
+
+        try:
+            export_path = self.vrscene_export_folder.get()
+        except:
+            export_path = str(self.vrscene_export_folder)
+
+        file_path = os.path.join(export_path, scene_name.rsplit('.', 1)[0] + '_%s.vrscene' % self._name)
+        if not os.path.exists(export_path):
+            os.makedirs(export_path)
+
+        # Get frame range
+        start_frame = self.first
+        if not start_frame:
+            start_frame = maya.cmds.playbackOptions(query=True, ast=True)
+
+        end_frame = self.last
+        if not end_frame:
+            end_frame = maya.cmds.playbackOptions(query=True, aet=True)
+
+        # Enable vrscene export
+        maya.cmds.setAttr('vraySettings.vrscene_on', not render)
+        maya.cmds.setAttr('vraySettings.vrscene_render_on', render)
+        maya.cmds.setAttr('vraySettings.vrscene_filename', file_path, type="string")
+        maya.cmds.setAttr('vraySettings.misc_separateFiles', self.separate_files)
+
+        # Enable animation export
+        maya.cmds.setAttr("vraySettings.animBatchOnly", render)
+        maya.cmds.setAttr('vraySettings.animType', not render)
+        maya.cmds.setAttr('defaultRenderGlobals.startFrame', start_frame)
+        maya.cmds.setAttr('defaultRenderGlobals.endFrame', end_frame)
+        frame_range = [start_frame, end_frame]
+
+        return file_path, frame_range
+
+    def _clean_config_vrscene(self, exec_context):
+        '''
+        Clean export configuration (activate render, disable export, disable anim)
+        '''
+        import maya.cmds
+
+        # Disable vrscene export
+        maya.cmds.setAttr('vraySettings.vrscene_on', 0)
+        maya.cmds.setAttr('vraySettings.vrscene_render_on', 1)
+
+        # Disable animation export
+        maya.cmds.setAttr('vraySettings.animType', 0)
+
+    def _get_camera(self):
+        return self.camera or ''  # Empty string will use the default camera (which does not always work...)
+
+    def check_modifications_before_render(self, exec_context):
+        exec_context.log('Installing VRAK Render for entity %r.', self.eid)
+
+        scene = exec_context.scene
+        if scene is None:
+            raise Exception('Render Entity without scene!?!')
+
+        entities = scene.get_typed_entities([], Light.__name__)
+        with exec_context.log_section('Applying Gizmos'):
+            eids = entities.get(Light, {}).keys()
+            for eid in eids:
+                entity = entities[Light][eid]
+                with exec_context.log_section('Applying Gizmo of %r', eid):
+                    try:
+                        entity.apply_gizmo_before_render(exec_context)
+                    except NotImplementedError:
+                        pass
+
+    def render(self, exec_context):
+        self.do_packaging = False
+        self._configure_maya_export_vrscene(True, exec_context)
+        super(VrayExporter, self).render(exec_context)
+
+    @_Render.exec_name
+    def export(self, exec_context):
+        '''
+        Right click option to export this render entity to vrscene
+        '''
+        print("EXPORT")
+        self.do_packaging = True
+        exec_context.build_all_entities()
+
+        # Prepare maya to export render
+        print("CONFIG")
+        file_path, frame_range = self._configure_maya_export_vrscene(False, exec_context)
+        # Create bat launcher
+        print("BAT")
+        self._create_bat_file(file_path, frame_range)
+        # Launch render using VRAK entities
+        print("RENDER")
+        self._configure_and_launch_maya_render(exec_context)
+        #
+        # # Clean maya after export
+        # print("RECONFIG")
+        # self._clean_config_vrscene(exec_context)
+
+    def add_material(self, material, node, recursive=False):
+        if material.name() not in self.materials:
+            self.materials[material.name()] = list()
+        self.materials[material.name()].append(node)
+        if recursive:
+            self.find_materials(node, material)
+
+    def find_materials(self, node, object):
+        import vray
+        import vray.utils
+        import vray.transform
+
+        if isinstance(object, vray.utils.PluginOutput):
+            object = object.plugin
+        if isinstance(object, vray.utils.Plugin):
+            if object.type() == 'Node':
+                self.find_materials(node, object.get('material'))
+                self.add_material(object.get('geometry'), node)
+            elif object.type().endswith('BRDF'):
+                self.find_materials(node, object.get('brdf'))
+            elif object.type() == 'MtlWrapper':
+                self.find_materials(node, object.get('base_material'))
+            elif object.type() == 'BRDFLayered':
+                for child in object.get('brdfs'):
+                    self.find_materials(node, child)
+                self.find_textures(node, object)
+            elif object.type().startswith('BRDF'):
+                self.add_material(object, node)
+            else:
+                for param in object.params(onlyExisting=True):
+                    self.find_materials(node, object.get(param))
+
+    def find_textures(self, node, object):
+        import vray
+        import vray.utils
+        import vray.transform
+
+        if isinstance(object, vray.utils.PluginOutput):
+            object = object.plugin
+        if isinstance(object, vray.utils.Plugin):
+            if object.type() == "TexBitmap":
+                self.find_textures(node, object.get("bitmap"))
+            elif object.type() == "BitmapBuffer":
+                if node.name() not in self.textures:
+                    self.textures[node.name()] = set()
+                self.textures[node.name()].add(object.name())
+            elif object.type() == "TexLayered":
+                for texture in object.get("textures"):
+                    self.find_textures(node, texture)
+            elif object.type() == "BRDFVRayMtl":
+                for param in object.params():
+                    self.find_textures(node, object.get(param))
+            else:
+                for param in object.params(onlyExisting=True):
+                    l_param = param.lower()
+                    if any(key in l_param for key in ('color', 'diffuse', 'reflect', 'texture', '_tex', 'input')):
+                        self.find_textures(node, object.get(param))
+        elif isinstance(object, list):
+            for child in object:
+                self.find_textures(node, child)
+
+    def package(self, destination_dir, cook_context):
+        import os
+        import maya.cmds
+        import glob
+        import vray
+        import vray.utils
+        import vray.transform
+
+        from smks_studio.utils import file as file_utils
+
+        self.materials = dict()
+        self.textures = dict()
+        self.bitmaps = dict()
+        w, h = maya.cmds.getAttr("vraySettings.width"), maya.cmds.getAttr("vraySettings.height")
+
+        maya.cmds.vray("vfbControl", "-setregion", "reset")
+        with cook_context.log_section("Configuring for Standalone Render"):
+            for settings in vray.utils.findByType('SettingsOutput'):
+                pass  # do things with settings.set
+
+        with cook_context.log_section("Packaging"):
+            for node in vray.utils.findByType('Node'):
+                self.find_materials(node, node)
+
+            for node in vray.utils.findByType('Light*'):
+                self.find_textures(node, node)
+
+            for material, nodes in self.materials.items():
+                for node in nodes:
+                    self.find_textures(node, vray.utils.Plugin(material))
+
+            for node, bitmaps_set in self.textures.items():
+                for bitmap in bitmaps_set:
+                    node = vray.utils.Plugin(node)
+                    bitmap = vray.utils.Plugin(bitmap)
+                    file = bitmap.get("file").replace('\\', '/')
+                    try:
+                        user_attributes = node.get("user_attributes").split(';')
+                    except Exception:
+                        user_attributes = []
+                    for attribute in user_attributes:
+                        if '=' in attribute:
+                            key, value = attribute.split('=')
+                            file = file.replace('<%s>' % key, value)
+                    if bitmap.name() not in self.bitmaps:
+                        self.bitmaps[bitmap.name()] = set()
+                    self.bitmaps[bitmap.name()].add(file)
+
+            dirs = []
+            for bitmap, files in self.bitmaps.items():
+                for file in files:
+                    dirs.append(os.path.dirname(file))
+
+            dirs = file_utils.find_common_dirs(dirs, 4)
+
+            for bitmap, files in self.bitmaps.items():
+                bitmap = vray.utils.Plugin(bitmap)
+                for file in files:
+                    for dir in dirs:
+                        if file.startswith(dir):
+                            for f in glob.glob(file.replace('<UDIM>', '*')):
+                                dst = os.path.join(destination_dir, os.path.relpath(f, dir))
+                                file_utils.copy_file(f, os.path.dirname(dst),
+                                                     if_exists_behavior=file_utils.UPDATE_IF_EXISTS, ensure_dir_exists=True)
+
+                file = bitmap.get('file').replace('\\', '/')
+                for dir in dirs:
+                    if file.startswith(dir):
+                        file = os.path.join(r".", os.path.relpath(file, dir)).replace('\\', '/')
+                bitmap.set('file', file)
+
+    def cook(self, cook_context):
+        import traceback
+        import sys
+        try:
+            export_path = self.vrscene_export_folder.get()
+        except:
+            export_path = str(self.vrscene_export_folder)
+
+        cook_context.set_verbose(self.verbose)
+
+        with cook_context.log_section('Setting Cook Context user data from Render Entity'):
+            cook_context.set_user_data('render_eid', self.eid)
+            for name, value in self.get_params().items():
+                cook_context.set_user_data(name, value)
+            for name, value in self.get_user_params().items():
+                cook_context.set_user_data(name, value)
+
+        scene = cook_context.scene
+        if scene is None:
+            raise Exception('Render Entity without scene!?!')
+
+        self.check_modifications_before_render(cook_context)
+
+        etypes = (Settings, Gizmo, Geom, Light, Shader, Util)
+        entities = scene.get_typed_entities(self.entities)
+        errors = []
+        with cook_context.log_section('[Render %r: Pre-Cook]', self.eid):
+            for etype in etypes:
+                with cook_context.log_section('Pre-Cook %s', etype.__name__):
+                    eids = sorted(entities.get(etype, {}).keys())
+                    for eid in eids:
+                        entity = entities[etype][eid]
+                        with cook_context.log_section('Pre-Cook %r', eid):
+                            try:
+                                entity.pre_cook(cook_context)
+                            except Exception:
+                                errors.append(('PRECOOK %s' % eid, sys.exc_info()))
+
+        with cook_context.log_section('[Render %r: Cook]', self.eid):
+            for etype in etypes:
+                with cook_context.log_section('Cook %s', etype.__name__):
+                    eids = sorted(entities.get(etype, {}).keys())
+                    for eid in eids:
+                        entity = entities[etype][eid]
+                        with cook_context.log_section('Cook %r', eid):
+                            try:
+                                entity.cook(cook_context)
+                            except Exception:
+                                errors.append(('COOK %s' % eid, sys.exc_info()))
+
+        with cook_context.log_section('[Render %r: Post-Cook]', self.eid):
+            for etype in etypes:
+                with cook_context.log_section('Post-Cook %s', etype.__name__):
+                    eids = sorted(entities.get(etype, {}).keys())
+                    for eid in eids:
+                        entity = entities[etype][eid]
+                        with cook_context.log_section('Post-Cook %r', eid):
+                            try:
+                                entity.post_cook(cook_context)
+                            except Exception:
+                                errors.append(('POSTCOOK %s' % eid, sys.exc_info()))
+
+        try:
+            do_packaging = self.do_packaging
+        except AttributeError as e:
+            print(e)
+            do_packaging = False
+
+        if do_packaging:
+            self.package(export_path, cook_context)
+
+        if errors:
+            for message, exc_info in errors:
+                traceback.print_exception(exc_info[0], exc_info[1], exc_info[2])
+            errors = [
+                message.replace(',', ',<br/>\n') + '<br/>\n' +
+                '\n'.join(traceback.format_exception(exc_info[0], exc_info[1], exc_info[2])[-2:])
+                for message, exc_info in errors
+            ]
+            FormInput.message_box(cook_context.app, "Error when cooking VRAK",
+                                  '\n<br/> - '.join(["Following errors have occurred:"] + errors))
+            vray = cook_context.get_vray()
+            nodes = vray.utils.findByType('Node')
+            for node in nodes:
+                vray.utils.delete(node)
+            raise RuntimeError("Vray Render Abort: ")
 
 
 @VRAKRenderFactory.register
