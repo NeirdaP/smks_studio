@@ -979,6 +979,10 @@ def remove_all_in_collection(collection):
 
 
 def get_drivers(obj):
+
+    if not obj:
+        return None
+
     anim = obj.animation_data
     if anim:
         return anim.drivers
@@ -1082,7 +1086,7 @@ def get_all_objects_in_asset(object):
     asset_collection = get_asset_collection(object)
 
     asset_objects = []
-    
+
     for obj in asset_collection.all_objects:
         if obj not in asset_objects:
             asset_objects.append(obj)
@@ -1098,6 +1102,21 @@ def get_asset_collection(object):
             return col
 
     return None
+
+
+def get_all_assets_objects_in_scene():
+
+    all_collections = bpy.context.scene.collections
+
+    all_objects = []
+    for col in all_collections:
+        if col.get("reference_id"):
+            all_objects.append(col.all_objects)
+
+    return all_objects
+
+
+
 
 
 
