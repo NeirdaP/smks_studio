@@ -413,7 +413,7 @@ class VrayExporter(_Render):
         with open(bat_file_path, 'w') as fh:
             fh.write('\n'.join(bat_file_content))
 
-    def _configure_maya_export_vrscene(self, exec_context):
+    def _configure_maya_export_vrscene(self, render, exec_context):
         '''
         Configure maya to export vrscene file.
         Setting vray export options (disable render, enable export vrscene, activate file separation)
@@ -445,14 +445,14 @@ class VrayExporter(_Render):
             end_frame = maya.cmds.playbackOptions(query=True, aet=True)
 
         # Enable vrscene export
-        maya.cmds.setAttr('vraySettings.vrscene_on', 1)
-        maya.cmds.setAttr('vraySettings.vrscene_render_on', 0)
+        maya.cmds.setAttr('vraySettings.vrscene_on', not render)
+        maya.cmds.setAttr('vraySettings.vrscene_render_on', render)
         maya.cmds.setAttr('vraySettings.vrscene_filename', file_path, type="string")
         maya.cmds.setAttr('vraySettings.misc_separateFiles', self.separate_files)
 
         # Enable animation export
-        maya.cmds.setAttr("vraySettings.animBatchOnly", 0)
-        maya.cmds.setAttr('vraySettings.animType', 1)
+        maya.cmds.setAttr("vraySettings.animBatchOnly", render)
+        maya.cmds.setAttr('vraySettings.animType', not render)
         maya.cmds.setAttr('defaultRenderGlobals.startFrame', start_frame)
         maya.cmds.setAttr('defaultRenderGlobals.endFrame', end_frame)
         frame_range = [start_frame, end_frame]
@@ -495,6 +495,7 @@ class VrayExporter(_Render):
 
     def render(self, exec_context):
         self.do_packaging = False
+        self._configure_maya_export_vrscene(True, exec_context)
         super(VrayExporter, self).render(exec_context)
 
     @_Render.exec_name
@@ -508,7 +509,7 @@ class VrayExporter(_Render):
 
         # Prepare maya to export render
         print("CONFIG")
-        file_path, frame_range = self._configure_maya_export_vrscene(exec_context)
+        file_path, frame_range = self._configure_maya_export_vrscene(False, exec_context)
         # Create bat launcher
         print("BAT")
         self._create_bat_file(file_path, frame_range)
