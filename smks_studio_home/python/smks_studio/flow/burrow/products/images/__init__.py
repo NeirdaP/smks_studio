@@ -157,7 +157,7 @@ class SendToProdTracker(SmksAction):
             except AttributeError:
                 pass
             else:
-                if os.path.isfile(movie.path()):
+                if os.path.isfile(movie.path()) and os.path.isdir(source_path):
                     movie_path = movie.get_direct_read_path()
                     last_conversion = file_modification_date(movie_path)
                     files = os.listdir(source_path)
@@ -189,6 +189,8 @@ class SendToProdTracker(SmksAction):
                 if parameters.get('output_video_format'):
                     format = parameters['output_video_format']
                     del parameters['output_video_format']
+                if parameters.get('frame_rate'):
+                    del parameters['frame_rate']
             else:
                 parameters = dict()
                 parameters["output_pixel_format"] = "yuv420p"
