@@ -23,7 +23,7 @@ class CompRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendCompToProdTracker)
 
     def on_validate(self, file):
-        if not file.path().endswith('EXR'):
+        if not file.path().endswith('EXR') and '_Output' in file.path():
             super(CompRenderProduct, self).on_validate(file)
 
 
