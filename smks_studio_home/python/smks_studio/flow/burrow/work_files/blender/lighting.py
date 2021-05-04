@@ -24,6 +24,7 @@ from smks_studio.flow.burrow.products.scene_description.blender import BlenderSc
 from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
     CameraDistanceJsonProduct, CameraAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 
 
 class ExcludeAsset(flow.Action):
@@ -580,9 +581,14 @@ class BlenderLightingWork(BlenderWork):
                 else:
                     continue
 
-                if (kwargs.get("extra_attributes") and isinstance(product, ActorsAttributesJsonProduct))\
-                        or (kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson))\
-                        or (kwargs.get("camera") and isinstance(product, CameraBaked)):
+                print("SAUCISSE", kwargs, product)
+                if (kwargs.get("extra_attributes") and isinstance(product, (ActorsAttributesJsonProduct,
+                                                                            BlenderActorsAttributesJsonProduct))):
+
+                    to_update.append(input)
+                elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
+                    to_update.append(input)
+                elif kwargs.get("camera") and isinstance(product, CameraBaked):
                     to_update.append(input)
 
                 if kwargs.get("only_missing"):
@@ -628,6 +634,7 @@ class BlenderLightingWork(BlenderWork):
             product = input.product.get()
         else:
             return
+        print(product, "SAUCISSE1")
 
         if product is None:
             self._task.inputs.remove(input.name())
@@ -656,7 +663,9 @@ class BlenderLightingWork(BlenderWork):
                     bpy.data.objects.remove(cam)
             self.ingest_camera(input, worker)
 
-        elif isinstance(product, ActorsAttributesJsonProduct):
+        elif isinstance(product, ActorsAttributesJsonProduct) or \
+                isinstance(product, BlenderActorsAttributesJsonProduct):
+            print(product, "SAUCISSE2")
             product.read_and_apply()
 
             # particles set

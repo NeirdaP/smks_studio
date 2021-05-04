@@ -1040,10 +1040,11 @@ def replace_drivers(objects, namespace):
         for driver in all_drivers:
             for variable in driver.driver.variables:
                 for target in variable.targets:
-                    new_driver_obj = bpy.data.objects.get(re.sub(r"\.\d+$", ".%03d" % int_id, target.id.name))
-                    if target.id != new_driver_obj:
-                        print('driver : replace', target.id, "by", new_driver_obj)
-                        target.id = new_driver_obj
+                    if target.id:
+                        new_driver_obj = bpy.data.objects.get(re.sub(r"\.\d+$", ".%03d" % int_id, target.id.name))
+                        if target.id != new_driver_obj:
+                            print('driver : replace', target.id, "by", new_driver_obj)
+                            target.id = new_driver_obj
 
 
 def switch_collection(objects, from_col, to_col):
@@ -1114,6 +1115,11 @@ def get_all_assets_objects_in_scene():
             all_objects.append(col.all_objects)
 
     return all_objects
+
+
+def open_scene(filepath):
+
+    bpy.ops.wm.open_mainfile(filepath=filepath)
 
 
 
