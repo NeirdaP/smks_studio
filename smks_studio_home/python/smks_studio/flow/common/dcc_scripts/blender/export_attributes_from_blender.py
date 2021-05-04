@@ -20,15 +20,20 @@ def get_all_keyframes_from_attribute(obj, prop_name):
     start_frame = bpy.context.scene.frame_start
 
     if obj.animation_data:
+
         if obj.animation_data.action:
 
             fcurves = [fc for fc in obj.animation_data.action.fcurves if fc.data_path == prop_name]
+
+            if not fcurves:
+                data[start_frame] = obj.get(prop_name)
 
             for fc in fcurves:
 
                 keyframe_points = fc.keyframe_points
 
                 for keyframe in keyframe_points:
+
                     frame = keyframe.co[0]
                     value = bool(keyframe.co[1])
                     data[frame] = value
@@ -74,9 +79,6 @@ def get_visibility_keyframes(obj):
 
             if not data.keys():
                 data[start_frame] = obj.visible_get()
-
-
-
 
     return data
 

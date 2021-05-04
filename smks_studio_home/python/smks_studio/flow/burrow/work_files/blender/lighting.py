@@ -7,6 +7,7 @@ import logging
 import re
 
 from kabaret import flow
+from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -23,24 +24,7 @@ from smks_studio.flow.burrow.products.scene_description.blender import BlenderSc
 from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
     CameraDistanceJsonProduct, CameraAttributesJsonProduct
-
-
-# class ExportActorAttributes(flow.Action):
-#     _task = flow.Parent(4)
-#
-#     def run(self, button):
-#         from smks_studio.flow.common.dcc_scripts.blender import export_attributes_from_blender as exp
-#
-#         for ipt in self._task.inputs.mapped_items():
-#
-#             if isinstance(ipt, ProductRefInput):
-#                 product = ipt.product.get()
-#
-#                 if isinstance(product, ActorsAttributesJsonProduct):
-#                     exp.execute_in_blender(product.get_direct_read_path())
-#
-#     def needs_dialog(self):
-#         return False
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 
 
 class ExcludeAsset(flow.Action):
@@ -430,7 +414,7 @@ class ShowActorsManager(flow.Object):
     _work = flow.Parent(2)
 
     with flow.group("Switch actor"):
-        #from_camera_distance = flow.Child(UpdateActorFromCamera)
+        # from_camera_distance = flow.Child(UpdateActorFromCamera)
         selected_asset = flow.BoolParam(True)
         switch_to_high = flow.Child(SwitchToActorHigh)
         switch_to_mid = flow.Child(SwitchToActorMid)
@@ -442,11 +426,11 @@ class LightingContext(BlenderContext):
 
     _work = flow.Parent()
 
-
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
-    #switch_actors = flow.Child(ShowActorsManager)
+    # switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
+
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
@@ -468,14 +452,22 @@ class LightingContext(BlenderContext):
                 def load_handler(scene):
                     self._work.apply_blender_settings(scene)
                 bpy.app.handlers.render_init.append(load_handler)
+        else:
+            print("USE PERSISTENT DATA")
+            bpy.context.scene.render.use_persistent_data = True
 
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
 
 
+class ConfoAnimLocalBlastAction(SmksAction):
+    pass
+
+
 class ConfoAnimContext(LightingContext):
     muster = flow.Child(ConfoAnimContextMusterGroup)
+    # local_blast = flow.Child(ConfoAnimLocalBlastAction)
 
     with flow.group("Utils"):
         select_assets = flow.Child(SelectAsset)
@@ -589,9 +581,14 @@ class BlenderLightingWork(BlenderWork):
                 else:
                     continue
 
-                if (kwargs.get("extra_attributes") and isinstance(product, ActorsAttributesJsonProduct))\
-                        or (kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson))\
-                        or (kwargs.get("camera") and isinstance(product, CameraBaked)):
+                print("SAUCISSE", kwargs, product)
+                if (kwargs.get("extra_attributes") and isinstance(product, (ActorsAttributesJsonProduct,
+                                                                            BlenderActorsAttributesJsonProduct))):
+
+                    to_update.append(input)
+                elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
+                    to_update.append(input)
+                elif kwargs.get("camera") and isinstance(product, CameraBaked):
                     to_update.append(input)
 
                 if kwargs.get("only_missing"):
@@ -637,6 +634,7 @@ class BlenderLightingWork(BlenderWork):
             product = input.product.get()
         else:
             return
+        print(product, "SAUCISSE1")
 
         if product is None:
             self._task.inputs.remove(input.name())
@@ -665,7 +663,9 @@ class BlenderLightingWork(BlenderWork):
                     bpy.data.objects.remove(cam)
             self.ingest_camera(input, worker)
 
-        elif isinstance(product, ActorsAttributesJsonProduct):
+        elif isinstance(product, ActorsAttributesJsonProduct) or \
+                isinstance(product, BlenderActorsAttributesJsonProduct):
+            print(product, "SAUCISSE2")
             product.read_and_apply()
 
             # particles set

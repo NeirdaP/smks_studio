@@ -160,6 +160,7 @@ def transfer_data_from_confo_anim_json(json_data):
                     elif attr_name in ("maya_name", "initial_name", "currentUVSet"):
                         continue
                     else:
+                        print(obj, attr_name, value, frame)
                         try:
                             set_value_on_attr(obj, attr_name, value, frame=frame, is_custom=True)
                         except Exception as e:

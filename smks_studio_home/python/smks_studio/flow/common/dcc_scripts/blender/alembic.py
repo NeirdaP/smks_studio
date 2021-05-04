@@ -92,9 +92,9 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifi
             modifiers.reverse()
             modifiers.remove(modifier)
             for i, mod in enumerate(modifiers):
-                if mod.name.startswith("KEEP"):
+                if mod.name == "MeshSequenceCache":
                     break
-                bpy.ops.object.modifier_move_up({"object":obj}, modifier=modifier.name)
+                bpy.ops.object.modifier_move_up({"object": obj}, modifier=modifier.name)
 
 
         clean_transforms(obj)

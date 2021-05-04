@@ -16,6 +16,9 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct, Blende
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
+from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 
 
 class GetKeyLights(SmksAction):
@@ -66,6 +69,10 @@ class BaseLightingTask(ShotProductTask):
 
 class ConfoAnimTask(BaseLightingTask):
 
+    def __init__(self, parent, name):
+        super(ConfoAnimTask, self).__init__(parent, name)
+        self.lighting_requirements = 0
+
     def available_work_types(self):
         return [BlenderLightingWork, BlenderConfoAnimWork]
 
@@ -76,7 +83,33 @@ class ConfoAnimTask(BaseLightingTask):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         super(ConfoAnimTask, self).on_validate(product)
 
-        if isinstance(product, BlenderProduct):
+        if isinstance(product, BlenderConfoAnimWork):
+            new_product = self.get_product_of_type(BlenderActorsAttributesJsonProduct, create=True)
+            new_product.main_source.set(product)
+            new_product.generate(force=True, do_publish=True, do_validate=True)
+            self.lighting_requirements = 0
+
+        if isinstance(product, BlenderActorsAttributesJsonProduct):
+            self.lighting_requirements += 1
+
+            for task_type in (LightingTask, FXTask):
+                next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
+                next_task.inputs.add_input_from_product(product)
+
+                for input in next_task.inputs.mapped_items():
+                    if isinstance(input, ProductRefInput):
+                        if isinstance(input.product.get(), ActorsAttributesJsonProduct):
+                            next_task.inputs.remove(input.name())
+
+        if type(product) is BlenderProduct:
+            for task_type in (LightingTask, FXTask):
+                next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
+                work = next_task.get_default_work(create=True)
+                work.main_source.set(product)
+                self.lighting_requirements += 1
+
+        if self.lighting_requirements >= 2:
+
             # GENERATE LIGHTING
             for task_type in (LightingTask, FXTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
@@ -87,10 +120,8 @@ class ConfoAnimTask(BaseLightingTask):
                     if key_shot_product:
                         next_task.inputs.add_input_from_product(key_shot_product)
 
-                work = next_task.get_default_work(create=True)
-                work.main_source.set(product)
-
                 next_task.status.update_from_prod_tracker()
+                work = next_task.get_default_work(create=True)
                 if not os.path.isfile(work.file_path()) or next_task.status.get() in ("TODO", "WTS"):
                     work.initialize(force=True, do_publish=True, do_validate=False)
 

@@ -68,8 +68,9 @@ class BlenderAssetDescription(AssetDescriptionJson):
                 except RuntimeError:
                     pass
                 else:
-                    material_dict['type'] = shaders[0].type
-                materials[material.name] = material_dict
+                    if shaders:
+                        material_dict['type'] = shaders[0].type
+                        materials[material.name] = material_dict
         return materials
 
     def get_asset_textures(self, materials):
