@@ -657,7 +657,8 @@ class Muster(SmksObject):
 
     def submit_script_job(self, edited_object, cmd, flags, dept, parent,
                           env={}, pools='SUPA_ALL',
-                          priority=1, packet_size=1, paused=True, job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK):
+                          priority=1, packet_size=1,
+                          paused=True, job_path_method=JOB_PATH_METHOD.DEPARTMENT_BY_TASK):
         import json
         from . import maya_render_vrak_hooker
         from .worker import submit_job

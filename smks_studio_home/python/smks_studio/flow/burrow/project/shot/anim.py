@@ -9,7 +9,6 @@ import logging
 from kabaret import flow
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_studio.flow.muster import submit as muster_submit
 
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
@@ -19,9 +18,13 @@ from smks_studio.flow.common.action.maya_client_actions import (
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.flow.burrow.products.maya import MayaProduct, local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
-from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
-from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct, ActorsAttributesJsonProduct, \
+from smks_studio.flow.burrow.products.maya.baked import (
+    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
+)
+from smks_studio.flow.burrow.products.maya.attributes_json import (
+    AttributesJsonProduct, ActorsAttributesJsonProduct,
     CameraAttributesJsonProduct, CameraDistanceJsonProduct
+)
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
 from .shot_task import ShotProductTask
@@ -33,6 +36,7 @@ from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
 from ..casting.asset_actor_input import AssetActorInput
 from .anim_ingest import AnimaBlastProduct
+from .anim_export import ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -860,282 +864,6 @@ class UbiCamWork(MayaAnimWork):
             cmds.rename(cam, ':{0}'.format(cam.split(':')[-1]))
 
 
-class ExportAnimData(SmksAction):
-    _task = flow.Parent(1)
-    _shot = flow.Parent(3)
-    send_alembic_exports_to_muster = flow.Param(True).ui(editor="bool")
-
-    def __init__(self, parent, name):
-        super(ExportAnimData, self).__init__(parent, name)
-        self.process = None
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        if self.process and self.process.is_alive():
-            self.set_warning_message("Cannot run a job when another is running")
-            return [self.CANCEL]
-        else:
-            self._task.muster_bake_anim_data.submit
-            return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        if button is not self.CANCEL:
-            import threading
-            self.process = threading.Thread(target=self.thread_process)
-            self.process.start()
-
-    def generate_camera_alembic(self, product):
-        camera_task = self._task.get_shot().get_task_of_type(CameraTask)
-        file_name = "%s-CameraAnim" % self._shot.name()
-        cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
-        if not cam_work:
-            cam_work = camera_task.add_work_file(file_name, MayaAnimCamWork)
-        else:
-            cam_work = cam_work[0]
-
-        anim_input = camera_task.inputs.add_input_from_product(product)
-        cam_work.main_source.set(anim_input)
-        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
-
-    def generate_actor_anim_baked(self):
-        if self.send_alembic_exports_to_muster.get():
-            self._task.muster_bake_anim_data.submit.process(self.OK)
-        else:
-            job = self._task.actors_anim_to_bake.jobs.create_job()
-            self._task.actors_anim_to_bake.submit._configure_job(job, SubmitAssetAnimBaked.OK_ALL)
-            job.submit()
-            job.wait()
-
-    def create_confo_anim(self):
-        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
-        from smks_studio.flow.burrow.project.shot.fx import FXTask
-
-        for product in self._task.products.mapped_items():
-            if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
-                    or type(product) not in self._task.available_product_types():
-                continue
-
-            self._task.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
-
-        confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
-        work = confo_task.get_default_work(create=True)
-        if not os.path.isfile(work.file_path()) or confo_task.status.get() in ("TODO", "WTS"):
-            work.initialize(do_publish=True, do_validate=False)
-
-    def thread_process(self):
-        anim_product_type = self._task.get_default_product_type()
-        anim_product = self._task.get_product_of_type(anim_product_type)
-
-        self.generate_camera_alembic(anim_product)
-
-        # Generate scene description and layout abc
-        for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct,
-                             CameraDistanceJsonProduct):
-            product_json = self._task.get_product_of_type(product_type, create=True)
-            product_json.main_source.set(anim_product)
-            job = product_json.generate(force=True, do_publish=True, do_validate=True)
-
-            if isinstance(product_type, ActorsAttributesJsonProduct):
-                job.wait()
-
-        self.generate_actor_anim_baked()
-
-        self.create_confo_anim()
-
-
-class AssetAnimBakedJobs(SingleRunningJobs):
-
-    @classmethod
-    def mapped_type(cls):
-        return AssetAnimBakedJob
-
-
-class AssetAnimBakedJob(MayaLocalJob):
-
-    _task = flow.Parent(3)
-    anim_actor = flow.Param([])
-    rescale = flow.BoolParam()
-
-    def run_job(self, worker):
-        from maya import cmds
-        from smks_studio.utils.file import make_smart_path
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
-
-        scale = 0.1
-        if not self.rescale.get():
-            scale = 1
-
-        worker.set_log_filename(self.get_log_filename())
-
-        source = self._task.get_product_of_type(MayaAnimProduct)
-
-        max = 1 + len(self.anim_actor.get())
-
-        worker.set_progress(0, max, 'Opening Scene')
-        maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
-        range = self._task._shot.get_range_with_preroll()
-
-        worker.set_progress(0.5, max, 'Baking Constraints')
-        maya_utils.bake_constrained_ctrls()
-
-
-        worker.set_progress(1, max, 'Unloading References')
-        for ref in cmds.ls(rf=True):
-            maya_utils.unload_reference(ref)
-
-        for n, namespace in enumerate(self.anim_actor.get()):
-
-            # INITIALIAZE PRODUCT
-            product_name = "%s_%s" % (self._task._shot.name(), namespace)
-
-            if product_name in [opt.name() for opt in self._task.outputs.mapped_items()]:
-                product = self._task.outputs.get_mapped("%s-%s" % (product_name, MayaActorAnimBaked.FAMILY))
-            else:
-                product = self._task.outputs.add(product_name, object_type=MayaActorAnimBaked)
-            product.main_source.set(source)
-            product.namespace.set(namespace)
-            product.file.add_to_versioning()
-
-            if not product.link_to_asset():
-                worker.warning("%s : cannot find asset from" % namespace)
-                continue
-
-            # LOAD REFERENCE
-            ref_path = make_smart_path(self._task.inputs.get_mapped(namespace).get_direct_read_path())
-            maya_utils.reload_reference(ref_path, namespace)
-
-            asset_name = product.asset_from.get().name()
-            maya_name = "%s:%s" % (namespace, asset_name)
-            filepath = product.file.path().replace("\\", "/")
-
-            # EXPORT ABC
-            worker.set_progress(1+n, max, 'exporting alembic %s.' % namespace)
-            try:
-                abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=scale)
-            except Exception as error:
-                worker.message("%s : cannot export normal abc because %s" % (namespace, error))
-                try:
-                    abc.double_alembic_export_by_geocache(maya_name, filepath, start=range[0], end=range[1], scale=scale)
-                except Exception as error:
-                    worker.warning("%s : cannot export geocache because %s" % (namespace, error))
-
-            maya_utils.unload_reference(namespace)
-
-            product.file.do_publish("Product Generation", True)
-
-
-class ActorAnimChoices(SmksMultiChoice):
-
-    _anim = flow.Parent(3)
-
-    def unfiltered_choices(self):
-        return [ipt.namespace.get() for ipt in self._anim.inputs.mapped_items() if isinstance(ipt, AssetActorInput) and
-                ipt.actor.get() == MayaAnimActor.type_name()]
-
-
-class SubmitAssetAnimBaked(RunJobAction):
-
-    _anim = flow.Parent(3)
-    anim_actor = flow.Param([], ActorAnimChoices)
-    rescale = flow.BoolParam(True)
-
-    CANCEL, OK, OK_ALL = 'Cancel', 'Run', 'All'
-
-    def __init__(self, parent, name):
-        super(SubmitAssetAnimBaked, self).__init__(parent, name)
-        self.anim_actor.set(self.anim_actor.unfiltered_choices())
-
-    def get_buttons(self):
-        return [self.CANCEL, self.OK]
-
-    def _configure_job(self, job, button):
-
-        job.rescale.set(self.rescale.get())
-
-        if button == self.OK:
-            job.anim_actor.set(self.anim_actor.get())
-        if button == self.OK_ALL:
-            job.anim_actor.set(self.anim_actor.unfiltered_choices())
-
-
-class AssetAnimBakedGroup(SmksObject):
-    ICON = 'job'
-
-    submit = flow.Child(SubmitAssetAnimBaked)
-    jobs = flow.Child(AssetAnimBakedJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
-
-
-class AnimBakeSubmitAction(muster_submit.SubmitAction):
-
-    anim_actor = flow.Param([], ActorAnimChoices)
-    rescale = flow.BoolParam(True)
-    job_settings = flow.Child(muster_submit.JobSettingsGroup)
-
-    def get_shot(self):
-        return self._muster_group.render.shot
-
-    def get_montage(self):
-        return self.get_shot().montage
-
-    def reset(self):
-        self.job_settings.reset()
-
-    def as_dict(self):
-        settings = self.job_settings.as_dict('job')
-        settings['anim_actor'] = self.anim_actor.get()
-        settings['rescale'] = self.rescale.get()
-        return settings
-
-
-class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
-
-    _shot = flow.Parent(2)
-    _task = flow.Parent()
-    submit = flow.Child(AnimBakeSubmitAction)
-
-    def get_dept(self):
-        return 'Anim'
-
-    def get_settings(self):
-        return self.submit
-
-    def get_shot(self):
-        return self._shot
-
-    def get_render_file_object(self):
-        return self._task.actors_anim_to_bake
-
-    def get_render_folders(self):
-        return self._task
-
-    def get_environment(self, scene_object):
-        return None
-
-    def get_project_path(self):
-        return ''
-
-    def _submit_job(
-            self, muster, project_name, project_tools_path, dept,
-            anim_task, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params
-    ):
-        from smks_studio.flow.muster import Muster
-        job = self._task.actors_anim_to_bake.jobs.create_job()
-        job.anim_actor.set(settings_dict['anim_actor'])
-        job.rescale.set(settings_dict['rescale'])
-        pools = settings_dict['job.pool']
-        priority = settings_dict['job.priority']
-        packet_size = settings_dict['job.packet_size']
-        paused = settings_dict['job.paused']
-        worker_module_name = "smks_studio.flow.common.jobs.run_job"
-        flags = '-m {} {}'.format(worker_module_name, job.oid())
-        job_ids = muster.submit_script_job(anim_task, "I:/bin/Python3KBR/python.exe", flags, dept, anim_task, env={}, pools='MID', priority=priority, packet_size=packet_size, paused=paused, job_path_method=Muster.JOB_PATH_METHOD.TASK_BY_DEPARTMENT)
-        return job_ids
-
-
 class MayaLayoutProduct(MayaProduct):
     FAMILY = "LayoutProduct"
 
@@ -1208,7 +936,8 @@ class AnimTask(BaseAnimTask):
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)
         muster_bake_anim_data = flow.Child(AnimBakeMusterGroup)
-        actors_anim_to_bake = flow.Child(AssetAnimBakedGroup)
+        actors_anim_to_bake = flow.Child(BakeAssetAnimGroup)
+        export_anim_data_jobs = flow.Child(ExportAnimDataJobs)
 
     def __init__(self, parent, name):
         super(AnimTask, self).__init__(parent, name)
@@ -1469,8 +1198,6 @@ class SplitJob(MayaLocalJob):
     def run_job(self, worker):
         import maya.cmds as cmds
         import math
-        from smks_studio.utils.file import make_smart_path
-        from smks_studio.utils.python import profiling
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
