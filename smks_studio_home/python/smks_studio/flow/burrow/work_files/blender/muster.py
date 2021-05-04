@@ -43,7 +43,7 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
     _muster_group = flow.Parent()
 
     def needs_dialog(self):
-        return False
+        return True
 
     def allow_context(self, context):
         return True
@@ -121,7 +121,7 @@ class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
     template = flow.Param(None, MusterTemplate)
     pool = flow.Param("RR", muster_submit.PoolValue)
-    packet_size = flow.Param(1, PacketSizeValue)
+    packet_size = flow.Param(5, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
     check_frames_job = flow.Param(True, CheckFramesJobValue).ui(editor='bool', tooltip='Create an additionnal Muster job with only the first, middle and last frame with a high priority.')
 
@@ -188,7 +188,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
     with flow.group("Submit"):
         version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-        use_scene_settings = flow.BoolParam(False)
+        use_scene_settings = flow.BoolParam(True)
         submit = flow.Child(SubmitBlenderRender)
 
     def get_muster_group(self):
@@ -347,6 +347,7 @@ class ConfoAnimMusterGroup(BlenderMusterGroup):
 
 
 class ConfoAnimContextMusterGroup(ConfoAnimMusterGroup):
+
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)
