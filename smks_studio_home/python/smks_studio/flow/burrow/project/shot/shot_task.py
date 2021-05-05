@@ -231,6 +231,15 @@ class BABGroup(Video):
 
     make_bab = flow.Child(MakeBAB)
 
+    def path_basename(self):
+        basename = self._basename.get()
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+
+        if basename:
+            return basename + ext
+        return "%s_%s" % (self._sequence.name(), self._task.name()) + ext
+
     def _fill_ui(self, ui):
         if not self._task.allow_bab() or self._sequence.shot.get():
             ui['hidden'] = True
