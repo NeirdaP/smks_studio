@@ -382,6 +382,7 @@ class BABGroup(Video):
                 del parameters['frame_rate']
             if parameters.get('resolution'):
                 del parameters['resolution']
+            self.type.set(format)
         else:
             parameters = dict()
             if self.path().endswith('.mov'):
