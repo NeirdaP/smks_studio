@@ -67,9 +67,10 @@ class BlenderActorsAttributesJsonProduct(BlenderAttributesJsonProduct):
 
     def read_and_apply(self):
         from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender import execute_in_blender_lighting
-        print("SAUCISSE")
+
+
         json_filepath = self.file.path()
         if os.path.exists(json_filepath):
-            print("execute")
+
             execute_in_blender_lighting(json_filepath)
 
