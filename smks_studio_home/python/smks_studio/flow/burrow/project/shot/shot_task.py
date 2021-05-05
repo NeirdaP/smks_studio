@@ -210,7 +210,7 @@ class MakeBAB(SmksAction):
     DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
 
     def process(self):
-        self._bab.build(self.burn_in.get())
+        self._bab.build(self.burn_in.get(), self.conversion_preset.get())
         if self.send_to_prod_tracker.get():
             self._bab.send_to_prod_tracker(self.change_status.get())
 
@@ -235,7 +235,7 @@ class BABGroup(Video):
         if not self._task.allow_bab() or self._sequence.shot.get():
             ui['hidden'] = True
 
-    def build(self, burn_in=True):
+    def build(self, burn_in=True, conversion_preset=None):
         from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern, file_modification_date
 
         from smks_studio.utils.image import burn_text, is_image
@@ -245,7 +245,6 @@ class BABGroup(Video):
         sounds = []
 
         project = self.root().project()
-        preset = ''
         fps = project.get_settings().image.frame_rate.get()
         resolution = project.get_settings().image.get_resolution()
         logger = logging.getLogger("kabaret.smks_studio.images")
@@ -365,13 +364,24 @@ class BABGroup(Video):
             ))
 
         format = 'mp4'
-        if preset:
-            parameters = preset.get_parameters()
+        if conversion_preset:
+            parameters = conversion_preset.get_parameters()
             if parameters.get('output_video_format'):
                 format = parameters['output_video_format']
                 del parameters['output_video_format']
+            if parameters.get('frame_rate'):
+                del parameters['frame_rate']
         else:
             parameters = dict()
+            if self.path().endswith('.mov'):
+                parameters["output_video_format"] = "mov"
+                parameters["output_pixel_format"] = "yuv422p"
+                parameters["output_video_codec"] = "prores"
+                parameters["output_encode_mode"] = "veryslow"
+            else:
+                parameters["output_pixel_format"] = "yuv420p"
+                parameters["output_video_codec"] = "libx264"
+
         logger.info("Video Conversion, running ffmpeg converter...")
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
         ConvertVideo.convert_multi_sequences(images, preview, format, resolution=resolution,
