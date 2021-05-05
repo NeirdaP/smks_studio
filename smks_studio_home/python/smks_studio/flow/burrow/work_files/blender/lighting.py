@@ -462,12 +462,78 @@ class LightingContext(BlenderContext):
 
 
 class ConfoAnimLocalBlastAction(SmksAction):
-    pass
+
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    render_now = flow.BoolParam(False)
+
+    DEFAULT_MESSAGE = "Configure Blast"
+    OK = 'Power Rander !'
+
+    def __init__(self, parent, name):
+        super(ConfoAnimLocalBlastAction, self).__init__(parent, name)
+        self._render_end_handler = None
+
+    def _send_movie(self, source, render_movie, scene):
+        import bpy
+        import shutil
+        import time
+        time.sleep(5)
+
+        destination = render_movie.path()
+
+        shutil.copyfile(source, destination)
+        render_movie.do_publish("Confo Anim Blast", True)
+        if self._render_end_handler:
+            bpy.app.handlers.render_complete.remove(self._render_end_handler)
+
+    def run(self, button):
+        import tempfile
+        import bpy
+        import functools
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+
+        if button is not self.CANCEL:
+            pass
+
+        render = self._task.get_product_of_type(RenderProduct, create=True)
+        render.main_source.set(self._work.file)
+        render_movie = render.movie
+
+        destination = render_movie.path()
+        tmp_destination = tempfile.NamedTemporaryFile(prefix=os.path.basename(destination), suffix='.mp4',
+                                                      delete=False).name
+
+        if self.render_now.get():
+            with open(render_movie.path(), 'w'):
+                pass
+            bpy.context.scene.render.filepath = tmp_destination
+        else:
+            bpy.context.scene.render.filepath = destination
+
+        bpy.context.scene.render.image_settings.file_format = 'FFMPEG'
+        bpy.context.scene.render.ffmpeg.format = 'MPEG4'
+        bpy.context.scene.render.ffmpeg.gopsize = 1
+        bpy.context.scene.render.use_stamp_frame_range = True
+        bpy.context.scene.render.use_stamp_memory = True
+        bpy.context.scene.render.use_stamp_hostname = True
+        bpy.context.scene.render.use_stamp_lens = True
+        bpy.context.scene.render.use_stamp_marker = True
+
+        if self.render_now.get():
+            bpy.ops.render.render("INVOKE_DEFAULT", animation=True, use_viewport=True)
+            if self._render_end_handler:
+                bpy.app.handlers.render_complete.remove(self._render_end_handler)
+            self._render_end_handler = functools.partial(self._send_movie, tmp_destination, render_movie)
+            bpy.app.handlers.render_complete.append(self._render_end_handler)
+
 
 
 class ConfoAnimContext(LightingContext):
     muster = flow.Child(ConfoAnimContextMusterGroup)
-    # local_blast = flow.Child(ConfoAnimLocalBlastAction)
+    local_blast = flow.Child(ConfoAnimLocalBlastAction)
 
     with flow.group("Utils"):
         select_assets = flow.Child(SelectAsset)
