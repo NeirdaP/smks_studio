@@ -102,19 +102,25 @@ class SequenceSettingsGroup(muster_submit.SettingsGroup):
 class CheckFramesJobValue(muster_submit.SettingValue):
 
     def get_unset_value(self):
-        return False
+        return self._default_value
 
 
 class PausedValue(muster_submit.SettingValue):
 
     def get_unset_value(self):
-        return False
+        return self._default_value
 
 
 class PacketSizeValue(muster_submit.PacketSizeValue):
 
     def get_unset_value(self):
-        return 1
+        return self._default_value
+
+
+class MusterTemplateSettings(MusterTemplate):
+    
+    def reset(self):
+        self.set(self._default_value)
 
 
 class JobSettingsGroup(muster_submit.JobSettingsGroup):

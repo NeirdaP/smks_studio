@@ -60,8 +60,10 @@ class BlenderMessageBoxLogger(logging.Handler):
     @classmethod
     def message_box(cls, message="", title="Message Box", info_level=logging.INFO):
         import bpy
+
         def draw(self, context):
             self.layout.label(text=message)
+
         print(info_level, cls.LEVEL_TO_ICON[info_level], message)
         context = bpy.context.copy()
         try:
