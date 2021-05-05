@@ -210,7 +210,7 @@ class MakeBAB(SmksAction):
     DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
 
     def process(self):
-        self._bab.build(self.burn_in.get(), self.conversion_preset.get())
+        self._bab.build(self.burn_in.get(), self.conversion_preset.get_preset())
         if self.send_to_prod_tracker.get():
             self._bab.send_to_prod_tracker(self.change_status.get())
 
@@ -371,6 +371,8 @@ class BABGroup(Video):
                 del parameters['output_video_format']
             if parameters.get('frame_rate'):
                 del parameters['frame_rate']
+            if parameters.get('resolution'):
+                del parameters['resolution']
         else:
             parameters = dict()
             if self.path().endswith('.mov'):
