@@ -12,6 +12,7 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder, PlayerProgramChoice
 from smks_studio.flow.common.file.video import Video
+from smks_studio.flow.common.action.video import VideoPlayerChoice
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
@@ -218,17 +219,28 @@ class RenderVideo(Video):
 class OpenWithAction(ActionMirror):
     _product = flow.Parent()
 
-    player = flow.Param(PlayerProgramChoice.default(), PlayerProgramChoice)
+    player = flow.Param(PlayerProgramChoice.get_default(), PlayerProgramChoice)
 
     def __init__(self, parent, name):
         super(OpenWithAction, self).__init__(parent, name)
         self.set_mirrored_action(self._product.file.open_with)
 
 
+class OpenVideoWithAction(ActionMirror):
+    _product = flow.Parent()
+
+    player = flow.Param(VideoPlayerChoice.get_default(), VideoPlayerChoice)
+
+    def __init__(self, parent, name):
+        super(OpenVideoWithAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._product.movie.play)
+
+
 class RenderProduct(FolderProduct):
     FAMILY = 'Rendered'
 
     open_with = flow.Child(OpenWithAction)
+    play_video = flow.Child(OpenVideoWithAction)
     update_action = flow.Child(flow.Action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendRenderToProdTracker)
@@ -251,12 +263,27 @@ class RenderProduct(FolderProduct):
             time.sleep(2)
             threading.Thread(target=self.folder.update_products_list).start()
             time.sleep(2)
+        elif file is self.movie:
+            if not os.path.isdir(self.folder.path()):
+                self.send_to_prod_tracker.force.set(False)
+                threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
+                time.sleep(2)
 
     def update_from_source(self, source):
         return
 
     def get_main_exr_layer(self):
         return ""
+
+    def get_direct_read_path(self):
+        if not os.path.isdir(self.folder.path()) and os.path.isfile(self.movie.path()):
+            return self.movie.get_direct_read_path()
+        return super(RenderProduct, self).get_direct_read_path()
+    
+    def summary(self):
+        if not os.path.isdir(self.folder.path()):
+            return self.movie.summary()
+        return super(RenderProduct, self).summary()
 
 
 class SendBlenderRenderToProdTracker(SendRenderToProdTracker):

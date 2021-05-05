@@ -15,34 +15,29 @@ def execute_in_blender(json_filepath):
 
 
 def get_all_keyframes_from_attribute(obj, prop_name):
-
     data = dict()
     start_frame = bpy.context.scene.frame_start
 
     if obj.animation_data:
-
         if obj.animation_data.action:
-
             fcurves = [fc for fc in obj.animation_data.action.fcurves if fc.data_path == prop_name]
 
             if not fcurves:
                 data[start_frame] = obj.get(prop_name)
 
             for fc in fcurves:
-
                 keyframe_points = fc.keyframe_points
-
                 for keyframe in keyframe_points:
-
                     frame = keyframe.co[0]
                     value = bool(keyframe.co[1])
                     data[frame] = value
-        else:
 
-            data[start_frame] = obj.get(prop_name)
-    else:
-
+    if not data:
         data[start_frame] = obj.get(prop_name)
+
+    for key in list(data.keys()):
+        if isinstance(data[key], object):
+            del data[key]
 
     return data
 
@@ -107,6 +102,7 @@ def export_blender_attributes(json_filepath):
 
         data[obj.name] = [prop_data]
 
+    print(data)
     json_tools.write_file(data, json_filepath)
 
 

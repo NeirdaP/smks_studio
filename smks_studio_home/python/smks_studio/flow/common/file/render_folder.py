@@ -140,7 +140,7 @@ class PlayerProgramChoice(flow.values.ChoiceValue):
     CHOICES = [BLENDER, DJV, NUKE, MR_VIEWER]
 
     @classmethod
-    def default(cls):
+    def get_default(cls):
         return cls.CHOICES[0]
 
 
@@ -207,7 +207,7 @@ class OpenRenderWith(SmksAction):
     _djview = flow.Child(RenderLayerDJVPlayer)
     _blender = flow.Child(RenderLayerBlenderEdit)
 
-    player = flow.Param(PlayerProgramChoice.default(), PlayerProgramChoice)
+    player = flow.Param(PlayerProgramChoice.get_default(), PlayerProgramChoice)
 
     OK = 'Open'
 
