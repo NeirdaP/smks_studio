@@ -23,6 +23,8 @@ class CompRenderProduct(RenderProduct):
     send_to_prod_tracker = flow.Child(SendCompToProdTracker)
 
     def on_validate(self, file):
+        if file is self.file:
+            self.movie.type.set('.mov')
         if not file.path().endswith('EXR') and '_Output' in file.path():
             super(CompRenderProduct, self).on_validate(file)
 

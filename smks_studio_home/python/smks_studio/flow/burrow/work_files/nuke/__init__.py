@@ -367,6 +367,8 @@ class SubmitCompRenderMirror(ActionMirror):
 
 class TemplatesChoices(SmksMultiChoice):
 
+    _action = flow.Parent()
+
     TEMPLATES_DIR = r"T:\TOOLZ\SCRIPT\_NUKE\NODEGRAPHS"
 
     def __init__(self, parent, name):
@@ -385,8 +387,13 @@ class TemplatesChoices(SmksMultiChoice):
         return sorted(self._choices.keys())
 
     def get_template_file(self):
+        if not self._action.get_shot().is_master_shot():
+            return []
         self.update_choices()
         return [self._choices[template] for template in self.get()]
+
+    def _fill_ui(self, ui):
+        ui["hidden"] = not self._action.get_shot().is_master_shot()
 
 
 class InitializeNukeAction(InitializeAction):
@@ -399,6 +406,9 @@ class InitializeNukeAction(InitializeAction):
         for template in self.templates.get_template_file():
             self._task.inputs.add_input_from_file(template)
         return super(InitializeNukeAction, self).run(button)
+
+    def get_shot(self):
+        return self._task._shot
 
 
 class NukeWork(Work):
@@ -491,9 +501,6 @@ class NukeWork(Work):
         import nuke  # @UnresolvedImport
         import os
 
-        from smks_studio.flow.common.dcc_scripts.nuke import utils, smks_nodes
-        from smks_studio.flow.burrow.project.shot.comp import CompTask
-
         super(NukeWork, self).build(job, worker)
 
         comp = self.file
@@ -515,6 +522,7 @@ class NukeWork(Work):
                     main_name = os.path.basename(main_source.file_path()).split("-Compo")[0]
                     main_read = [node for node in nuke.allNodes("Read") if main_name in node["file"].getValue()]
                     main_read = main_read[-1] if main_read else None
+                    main_read.setName("MainRead")
             try:
                 os.makedirs(os.path.dirname(comp_script))
             except OSError:
@@ -556,9 +564,30 @@ class NukeWork(Work):
             else:
                 if main_source_path and main_source_path == input.file_path():
                     continue
-                all_nodes += self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
+                nodes = self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
+                if not main_read and self._asset.name() in input.name():
+                    main_read = [node for node in nodes if node.Class() == 'Read']
+                    main_read = main_read[-1] if main_read else None
+
+                all_nodes += nodes
             origin_pos[0] = max(origin_pos[0], pos[0]) + self.NODE_MARGINS[0]
             max_y = max(max_y, pos[1])
+
+        self.build_write_nodes(is_update, origin_pos, max_y, worker)
+        self.configure_read_nodes(main_read, is_update, origin_pos, max_y, worker)
+
+        job.set_progress(75, 100, "Saving")
+        nuke.scriptSave(comp_script.replace('\\', '/'))
+        if job.do_publish.get():
+            job.set_progress(80, 100, "Publishing")
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+
+    def build_write_nodes(self, is_update, origin_pos, max_y, worker):
+        import nuke  # @UnresolvedImport
+        import os
+
+        from smks_studio.flow.common.dcc_scripts.nuke import utils, smks_nodes
+        from smks_studio.flow.burrow.project.shot.comp import CompTask
 
         write_node = None
         out_node = nuke.toNode("Out")
@@ -637,11 +666,23 @@ class NukeWork(Work):
             v.setInput(0, write_node)
             v['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 8)
 
-        job.set_progress(75, 100, "Saving")
-        nuke.scriptSave(comp_script.replace('\\', '/'))
-        if job.do_publish.get():
-            job.set_progress(80, 100, "Publishing")
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+    def configure_read_nodes(self, main_read, is_update, origin_pos, max_y, worker):
+        import nuke  # @UnresolvedImport
+
+        for backdrop in nuke.allNodes("BackdropNode"):
+            label = backdrop["label"].getValue().lower()
+            if "main" in label and "connect" in label:
+                backdrop.setName("MainConnect")
+
+            name = backdrop.name().lower()
+            if "main" in name and "connect" in name:
+                backdrop.selectNodes()
+                for child in nuke.selectedNodes():
+                    print(main_read, backdrop, child.name())
+                    try:
+                        child.setInput(0, main_read)
+                    except Exception as e:
+                        worker.warning("Cannot connect %r with %r (%s)" % (main_read, child, e))
 
     def get_read_file_patterns(self, input, messager):
         from smks_studio.utils.file import get_nuke_sequence_pattern

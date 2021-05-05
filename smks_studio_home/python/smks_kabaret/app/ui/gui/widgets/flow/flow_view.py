@@ -172,6 +172,7 @@ class SmksDialogView(FlowDialogView):
 
     def __init__(self, session, view_id, parent_widget, source_view_id, start_oid, root_oid, form_config):
         super(FlowDialogView, self).__init__(session, view_id, parent_widget)
+        self._position = QtCore.QPoint()
 
         self.setWindowTitle(root_oid)
         self.setLayout(QtWidgets.QVBoxLayout())
@@ -193,6 +194,18 @@ class SmksDialogView(FlowDialogView):
         size = self.flow_page.sizeHint()
         self.setMinimumSize(size*0.7)
         self.resize(size)
+
+    def resizeEvent(self, event):
+        super(SmksDialogView, self).resizeEvent(event)
+        try:
+            screen = QtWidgets.QApplication.instance().desktop().screenGeometry(self)
+        except AttributeError:
+            pass
+        else:
+            if self._position.isNull() or self._position == self.pos():
+                self._position = (screen.size() - self.rect().size()) * 0.5
+                self._position = QtCore.QPoint(self._position.width(), self._position.height())
+                self.move(self._position)
 
 
 class SmksFlowView(FlowView):
