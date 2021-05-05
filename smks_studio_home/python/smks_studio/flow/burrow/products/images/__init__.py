@@ -157,8 +157,8 @@ class SendToProdTracker(SmksAction):
             except AttributeError:
                 pass
             else:
-                if os.path.isfile(movie.path()) and os.path.isdir(source_path):
-                    movie_path = movie.get_direct_read_path()
+                movie_path = movie.get_direct_read_path()
+                if os.path.isdir(source_path):
                     last_conversion = file_modification_date(movie_path)
                     files = os.listdir(source_path)
                     for file in files:
@@ -193,8 +193,14 @@ class SendToProdTracker(SmksAction):
                     del parameters['frame_rate']
             else:
                 parameters = dict()
-                parameters["output_pixel_format"] = "yuv420p"
-                parameters["output_video_codec"] = "libx264"
+                if movie_path.endswith('.mov'):
+                    parameters["output_video_format"] = "mov"
+                    parameters["output_pixel_format"] = "yuv422p"
+                    parameters["output_video_codec"] = "prores"
+                    parameters["output_encode_mode"] = "veryslow"
+                else:
+                    parameters["output_pixel_format"] = "yuv420p"
+                    parameters["output_video_codec"] = "libx264"
 
             ext = source_path.split(".")[-1]
             if ext == "exr":
@@ -213,10 +219,7 @@ class SendToProdTracker(SmksAction):
                 self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                 movie_path = self._product.movie.path()
 
-        try:
-            prod_tracker.add_preview(prod_tracker_id, movie_path)
-        except:
-            pass
+        prod_tracker.add_preview(prod_tracker_id, movie_path)
 
     def get_product_images_info(self):
         """
@@ -285,11 +288,10 @@ class SendToProdTracker(SmksAction):
         preset = self.conversion_preset.get_preset()
         prod_tracker = project.production_tracker_client()
 
-        folder = self._product.folder
         try:
             self.send_to_prod_tracker(project, id, force=self.force.get(), preset=preset)
             logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sended to prod tracker !" %
-                                                               (self._product.name(), folder.get_valid_versions()))
+                                                               (self._product.name(), self._product.get_valid_versions()))
         except Exception as e:
             logging.getLogger("kabaret.smks_studio.image").error(str(e))
 

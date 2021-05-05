@@ -476,12 +476,12 @@ class ConfoAnimLocalBlastAction(SmksAction):
         super(ConfoAnimLocalBlastAction, self).__init__(parent, name)
         self._render_end_handler = None
 
-    def _send_movie(self, source, render_movie, scene):
+    def _send_movie(self, source, render_movie, *args):
         import bpy
         import shutil
         import time
         time.sleep(5)
-
+        print("RENDER END", *args)
         destination = render_movie.path()
 
         shutil.copyfile(source, destination)
