@@ -481,7 +481,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
         import shutil
         import time
         time.sleep(5)
-        print("RENDER END", *args)
+        print("RENDER END", args)
         destination = render_movie.path()
 
         shutil.copyfile(source, destination)
