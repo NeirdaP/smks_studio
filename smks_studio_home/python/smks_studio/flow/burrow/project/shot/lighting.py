@@ -84,9 +84,10 @@ class ConfoAnimTask(BaseLightingTask):
         super(ConfoAnimTask, self).on_validate(product)
 
         if isinstance(product, BlenderConfoAnimWork):
-            new_product = self.get_product_of_type(BlenderActorsAttributesJsonProduct, create=True)
-            new_product.main_source.set(product)
-            new_product.generate(force=True, do_publish=True, do_validate=True)
+            if not self.get_product_of_type(BlenderActorsAttributesJsonProduct):
+                new_product = self.get_product_of_type(BlenderActorsAttributesJsonProduct, create=True)
+                new_product.main_source.set(product)
+                new_product.generate(force=True, do_publish=True, do_validate=True)
             self.lighting_requirements = 0
 
         if isinstance(product, BlenderActorsAttributesJsonProduct):
