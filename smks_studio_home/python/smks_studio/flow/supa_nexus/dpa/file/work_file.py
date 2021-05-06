@@ -393,7 +393,8 @@ class Work(SmksObject, flow.InjectionProvider, FolderMixin):
         if not os.path.exists(self.file.path()):
             return self.initialize(do_publish=True)
 
-    def on_validate(self, file):
+    def _update_refs(self, file):
+        import time
         refs = file._mng.refs()
         refs += self._mng.refs()
         session = self.root().session()
@@ -409,6 +410,12 @@ class Work(SmksObject, flow.InjectionProvider, FolderMixin):
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
                     print("Cannot update ", parent_oid, e)
+                else:
+                    time.sleep(120)
+
+    def on_validate(self, file):
+        import threading
+        threading.Thread(target=self._update_refs, args=[file]).start()
         try:
             self._task.on_validate(self)
         except AttributeError as e:
