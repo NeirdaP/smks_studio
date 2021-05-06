@@ -1162,14 +1162,18 @@ def bake_constrained_ctrls(*args, **kwargs):
     start = cmds.playbackOptions(query=True, animationStartTime=True)
     end = cmds.playbackOptions(query=True, animationEndTime=True)
     constraints = [i for i in cmds.ls(type='constraint') if not cmds.referenceQuery(i, isNodeReferenced=True)]
+
     for constraint in constraints:
         try:
             ctrls = ctrls + [cmds.connectionInfo(constraint + '.constraintParentInverseMatrix', sourceFromDestination=True).split('.')[0]]
         except (ValueError, IndexError, AttributeError):
             pass
     ctrls = [i for i in ctrls if i]  # Remove empty constraints
+
     if ctrls:
         cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
+        cmds.delete(constraints)
+
     return ctrls
 
 

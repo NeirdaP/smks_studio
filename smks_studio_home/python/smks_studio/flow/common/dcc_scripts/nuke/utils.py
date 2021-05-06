@@ -33,3 +33,18 @@ def import_file(scene_path, namespace='', messager=None):
     messager("Import %s" % scene_path)
     nuke.nodePaste(scene_path)
     return nuke.selectedNodes()
+
+
+def backdrop_children(backdrop, type=None):
+    rect = [backdrop["xpos"].getValue(), backdrop["ypos"].getValue(),
+            backdrop["bdwidth"].getValue(), backdrop["bdheight"].getValue()]
+    rect[2] += rect[0]
+    rect[3] += rect[1]
+
+    children = []
+    nodes = nuke.allNodes(type) if type else nuke.allNodes()
+    for child in nodes:
+        point = child["xpos"].getValue(), child["ypos"].getValue()
+        if rect[0] < point[0] < rect[2] and rect[1] < point[1] < rect[3]:
+            children.append(child)
+    return children

@@ -403,8 +403,11 @@ class InitializeNukeAction(InitializeAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        for template in self.templates.get_template_file():
-            self._task.inputs.add_input_from_file(template)
+        templates = self.templates.get_template_file()
+        if templates:
+            self._work.use_keyshot.set(False)
+            for template in templates:
+                self._task.inputs.add_input_from_file(template)
         return super(InitializeNukeAction, self).run(button)
 
     def get_shot(self):
@@ -421,6 +424,9 @@ class NukeWork(Work):
     with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitCompRenderMirror)
 
+    with flow.group("Settings"):
+        use_keyshot = flow.BoolParam(True)
+
     def __init__(self, parent, name):
         super(NukeWork, self).__init__(parent, name)
         self.default_width = 80  # cannot get real width due to batch mode
@@ -431,16 +437,19 @@ class NukeWork(Work):
 
         super(NukeWork, self).pre_build_work()
         # TODO: should be in a subclass of NukeWork (ShotNukeWork)
-        try:
-            keyshot = self._asset.get_key_shot()
-        except RuntimeError as e:
-            pass
+        if self.use_keyshot.get():
+            try:
+                keyshot = self._asset.get_key_shot()
+            except RuntimeError as e:
+                pass
+            else:
+                if keyshot:
+                    keyshot_comp = keyshot.get_task_of_type(CompTask)
+                    keyshot_comp = keyshot_comp.default_work()
+                    if keyshot_comp:
+                        self.main_source.set(keyshot_comp)
         else:
-            if keyshot:
-                keyshot_comp = keyshot.get_task_of_type(CompTask)
-                keyshot_comp = keyshot_comp.default_work()
-                if keyshot_comp:
-                    self.main_source.set(keyshot_comp)
+            self.main_source.set(None)
 
     def _injection_provider(self, slot_name, default_type):
         return NukeScript
@@ -572,12 +581,13 @@ class NukeWork(Work):
                 all_nodes += nodes
             origin_pos[0] = max(origin_pos[0], pos[0]) + self.NODE_MARGINS[0]
             max_y = max(max_y, pos[1])
+        nuke.scriptSaveAs(comp_script, overwrite=True)
 
         self.build_write_nodes(is_update, origin_pos, max_y, worker)
         self.configure_read_nodes(main_read, is_update, origin_pos, max_y, worker)
 
         job.set_progress(75, 100, "Saving")
-        nuke.scriptSave(comp_script.replace('\\', '/'))
+        nuke.scriptSave(comp_script)
         if job.do_publish.get():
             job.set_progress(80, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
@@ -667,6 +677,7 @@ class NukeWork(Work):
             v['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 8)
 
     def configure_read_nodes(self, main_read, is_update, origin_pos, max_y, worker):
+        from smks_studio.flow.common.dcc_scripts.nuke.utils import backdrop_children
         import nuke  # @UnresolvedImport
 
         for backdrop in nuke.allNodes("BackdropNode"):
@@ -676,9 +687,8 @@ class NukeWork(Work):
 
             name = backdrop.name().lower()
             if "main" in name and "connect" in name:
-                backdrop.selectNodes()
-                for child in nuke.selectedNodes():
-                    print(main_read, backdrop, child.name())
+                for child in backdrop_children(backdrop):
+                    print(main_read, backdrop, label, child.name())
                     try:
                         child.setInput(0, main_read)
                     except Exception as e:

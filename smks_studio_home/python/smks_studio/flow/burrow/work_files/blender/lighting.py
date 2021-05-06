@@ -493,12 +493,12 @@ class ConfoAnimLocalBlastAction(SmksAction):
         import tempfile
         import bpy
         import functools
-        from smks_studio.flow.burrow.products.images.render import RenderProduct
+        from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 
         if button is not self.CANCEL:
             pass
 
-        render = self._task.get_product_of_type(RenderProduct, create=True)
+        render = self._task.get_product_of_type(BlenderBlastProduct, create=True)
         render.main_source.set(self._work.file)
         render_movie = render.movie
 
@@ -513,6 +513,12 @@ class ConfoAnimLocalBlastAction(SmksAction):
         else:
             bpy.context.scene.render.filepath = destination
 
+        bpy.context.space_data.show_gizmo = False
+        bpy.context.space_data.overlay.show_overlays = False
+        bpy.context.space_data.shading.type = 'RENDERED'
+        bpy.context.space_data.shading.use_scene_lights_render = False
+        bpy.context.space_data.shading.use_scene_world_render = False
+
         bpy.context.scene.render.image_settings.file_format = 'FFMPEG'
         bpy.context.scene.render.ffmpeg.format = 'MPEG4'
         bpy.context.scene.render.ffmpeg.gopsize = 1
@@ -523,7 +529,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
         bpy.context.scene.render.use_stamp_marker = True
 
         if self.render_now.get():
-            bpy.ops.render.render("INVOKE_DEFAULT", animation=True, use_viewport=True)
+            bpy.ops.render.render("INVOKE_DEFAULT", animation=True, use_viewport=False)
             if self._render_end_handler:
                 bpy.app.handlers.render_complete.remove(self._render_end_handler)
             self._render_end_handler = functools.partial(self._send_movie, tmp_destination, render_movie)

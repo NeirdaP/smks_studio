@@ -249,7 +249,7 @@ class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
 class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
 
     # anim_actor = flow.Param([], ActorAnimChoices)
-    # rescale = flow.BoolParam(True)
+    run_blast = flow.BoolParam(True)
     job_settings = flow.Child(BakeAssetJobSettingsGroup)
 
     OK_ALL = 'Bake All'
@@ -270,9 +270,7 @@ class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
 
     def as_dict(self):
         settings = self.job_settings.as_dict('job')
-        # if not self.anim_actor.get():
-        #     self.anim_actor.set(self.anim_actor.unfiltered_choices())
-        # settings['anim_actor'] = self.anim_actor.get()
+        settings['run_blast'] = self.run_blast.get()
         # settings['rescale'] = self.rescale.get()
         return settings
 
@@ -310,7 +308,9 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
             settings_dict, environment, muster_template_params
     ):
         from smks_studio.flow.muster import Muster
-        job = self._task.export_anim_data_jobs.create_job()
+        job = self._task.export_anim_data_jobs.create_job(force=True)
+        job.run_blast.set(settings_dict.get("run_blast", False))
+
         pools = settings_dict['job.pool']
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
@@ -328,6 +328,8 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
 class ExportAnimDataJob(OrganLocalJob):
     _task = flow.Parent(2)
     _shot = flow.Parent(4)
+
+    run_blast = flow.BoolParam(False)
 
     def run_job(self, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import \
@@ -359,8 +361,15 @@ class ExportAnimDataJob(OrganLocalJob):
         worker.set_progress(7, STEPS, "Generate Asset Bakes")
         self.generate_actor_anim_baked()
 
-        worker.set_progress(9, STEPS, "Make Confo Anim")
+        worker.set_progress(8, STEPS, "Make Confo Anim")
         self.create_confo_anim()
+
+        if self.run_blast.get():
+            worker.set_progress(9, STEPS, "Run Blast")
+            self.make_blast()
+
+        worker.set_progress(STEPS, STEPS, "Data Exported")
+
 
     def generate_camera_alembic(self, product):
         from .anim import CameraTask, MayaAnimCamWork
@@ -398,7 +407,15 @@ class ExportAnimDataJob(OrganLocalJob):
         confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
         work = confo_task.get_default_work(create=True)
         if not os.path.isfile(work.file_path()) or confo_task.status.get() in ("TODO", "WTS"):
-            work.initialize(do_publish=True, do_validate=False).wait()
+            work.initialize(force=True, do_publish=True, do_validate=False).wait()
+
+    def make_blast(self):
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
+
+        confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
+        blast = confo_task.get_product_of_type(BlenderBlastProduct, create=True)
+        blast.generate(force=True, do_publish=True, do_validate=False).wait()
 
 
 class SubmitExportAnimDataJob(RunJobAction):

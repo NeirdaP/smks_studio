@@ -17,6 +17,7 @@ class MakeBlenderProductJob(BlenderJob):
     do_publish = flow.BoolParam(True)
     do_validate = flow.BoolParam(True)
     publish_message = flow.Param("")
+    prod_tracker_status = flow.Param("")
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
