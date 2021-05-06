@@ -418,6 +418,10 @@ class Shot(TasksGroupTask):
     def get_image_settings(self):
         return self._shots.settings.image
 
+    def get_resolution(self):
+        settings = self._shots.settings.image
+        return settings.width.get(), settings.height.get()
+
     def get_montage(self):
         return self.montage
 

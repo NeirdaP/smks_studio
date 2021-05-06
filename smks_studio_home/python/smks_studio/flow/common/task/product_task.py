@@ -182,8 +182,8 @@ class References(flow.Map, FolderMixin):
                 preview = self._pt_references_cache[child.name()]
             except KeyError:
                 pass
-            else:
-                child.image_path.set(prod_tracker.download_preview(preview))
+            # else:
+            #     child.image_path.set(prod_tracker.download_preview(preview))
 
     def _get_mapped_item_type(self, mapped_name):
         if not self._pt_references_cache:

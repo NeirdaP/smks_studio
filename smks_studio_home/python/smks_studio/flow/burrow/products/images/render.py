@@ -258,6 +258,7 @@ class RenderProduct(FolderProduct):
         print("ON VALIDATE")
 
         if file is self.folder:
+            super(RenderProduct, self).on_validate(file)
             self.send_to_prod_tracker.force.set(True)
             threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
             time.sleep(2)
