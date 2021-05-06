@@ -18,6 +18,7 @@ from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, B
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 
 
@@ -72,6 +73,9 @@ class ConfoAnimTask(BaseLightingTask):
     def __init__(self, parent, name):
         super(ConfoAnimTask, self).__init__(parent, name)
         self.lighting_requirements = 0
+
+    def available_product_types(self):
+        return super(ConfoAnimTask, self).available_product_types() + [BlenderBlastProduct]
 
     def available_work_types(self):
         return [BlenderLightingWork, BlenderConfoAnimWork]
@@ -154,12 +158,19 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def on_validate(self, product):
-        super(LightingTask, self).on_validate(product)
-
+        import time
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
+        comp_task = None
         if isinstance(product, BlenderProduct) or isinstance(product, RenderProduct):
             # when validate blender product send render product to comp
             comp_task = self.get_shot().get_task_of_type(CompTask, create=True)
             render = self.get_product_of_type(RenderProduct)
             comp_task.inputs.add_input_from_product(render)
+        super(LightingTask, self).on_validate(product)
+
+        if isinstance(product, BlenderProduct) or isinstance(product, RenderProduct):
+            time.sleep(3)
+            work = comp_task.get_default_work(create=True)
+            if not os.path.isfile(work.file_path()) or comp_task.status.get() in ("TODO", "WTS"):
+                work.initialize(force=True, do_publish=True, do_validate=False)
