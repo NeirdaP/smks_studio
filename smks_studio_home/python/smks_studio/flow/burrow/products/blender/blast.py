@@ -1,0 +1,254 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+import os
+import tempfile
+import shutil
+import glob
+import json
+import datetime
+import logging
+
+from kabaret import flow
+
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+
+from smks_studio.flow.common.file.blast import BlastPlayAction, PublishBlastAction
+from smks_studio.flow.common.file.versioning import Versionable
+from smks_studio.flow.common.file.video import Video
+
+from ..images import SendToProdTracker
+from . import MakeBlenderProductJob, BlenderProduct
+
+
+class SendBlastToProdTracker(SendToProdTracker):
+
+    _blast = flow.Parent()
+    burn_in = flow.BoolParam(True)
+
+    def get_product_images_info(self):
+        from smks_studio.utils.image import burn_text_blender_rendered, is_image
+
+        source_path, start, duration = super(SendBlastToProdTracker, self).get_product_images_info()
+        source_dir, source_pattern = os.path.split(source_path)
+        if not self.burn_in.get() or not os.path.isdir(source_dir):
+            return source_path, start, duration
+
+        extra = dict()
+        version = self._blast.folder.get_valid_version_entry()
+        extra["rendered by"] = version[2]
+        extra["rendered at"] = datetime.datetime.fromtimestamp(version[1]).strftime('%Y/%m/%d %Hh%M')
+                    
+        burned_path = tempfile.mkdtemp(suffix="BURNED")
+        logger = logging.getLogger("kabaret.smks_studio.images")
+        logger.info("Burning metadata\nprogress:0")
+        max = len(os.listdir(source_dir))
+        for i, file in enumerate(sorted(os.listdir(source_dir))):
+            logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
+            dst = os.path.join(burned_path, file)
+            src = os.path.join(source_dir, file)
+            shutil.copyfile(src, dst)
+            if is_image(file):
+                burn_text_blender_rendered(dst, dst, extra=extra)
+        logger.info("Burning metadata\nprogress:100")
+
+        return os.path.join(burned_path, source_pattern), start, duration
+
+
+class BlastFolder(ReviewableFolder):
+    pass
+
+
+class BlastVideo(Video):
+
+    _product = flow.Parent()
+
+    def path_basename(self):
+        basename = self._parent.name()
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+        return basename + ext
+
+
+class MakeBlastProductJob(MakeBlenderProductJob):
+    update_prod_tracker = flow.BoolParam(True)
+    prod_tracker_status = flow.Param("Rendering")
+
+    def submit(self):
+        from smks_studio.flow.common.jobs.worker import blender_worker
+
+        command_args = [self.get_blender_exe()]
+        command_args.append("-b")
+        command_args = command_args + ["--python", blender_worker.__file__.replace(".pyc", ".py"), "--", self.oid()]
+
+        return self._create_process(command_args)
+
+
+class BlenderBlastProduct(BlenderProduct):
+    FAMILY = "Blast"
+
+    ICON = 'sequence'
+
+    _shot = flow.Parent(4)
+    _task = flow.Parent(2)
+
+    play = flow.Child(BlastPlayAction)
+    _publish_blast = flow.Child(PublishBlastAction)
+    send_to_prod_tracker = flow.Child(SendBlastToProdTracker)
+
+    movie = flow.Child(BlastVideo)
+
+    with flow.group("settings"):
+        auto_send_to_prod_tracker = flow.BoolParam(True)
+
+    def __init__(self, parent, name):
+        super(BlenderBlastProduct, self).__init__(parent, name)
+        self.folder = self.file
+
+    def get_main_exr_layer(self):
+        return ""
+
+    def get_make_product_job_type(self):
+        return MakeBlastProductJob
+
+    def _injection_provider(self, slot_name, default_type):
+        if default_type is Versionable:
+            return ReviewableFolder
+        return super(BlenderBlastProduct, self)._injection_provider(slot_name, default_type)
+
+    def get_shot(self):
+        return self._shot
+
+    def get_scene(self):
+        work = self.main_source.get() or self._task.default_work()
+        return work.file
+
+    def update_products(self):
+        self.folder.update_products_list()
+        try:
+            self.get_shot().sequence.update_bab()
+        except AttributeError:
+            pass
+
+    def update_from_source(self, source):
+        return
+
+    def _blast(self, job, worker, blast_path, start, end, width, height):
+        import bpy
+
+        worker.message("Blasting %s -> %s (%sx%s)" % (start, end, width, height))
+
+        bpy.context.scene.render.resolution_x = width
+        bpy.context.scene.render.resolution_y = height
+        bpy.context.scene.frame_start = start
+        bpy.context.scene.frame_end = end
+
+        bpy.context.scene.render.filepath = blast_path
+
+        bpy.context.scene.render.image_settings.color_mode = 'RGB'
+        bpy.context.scene.render.image_settings.compression = 0
+
+        bpy.context.scene.render.use_stamp_frame_range = True
+        bpy.context.scene.render.use_stamp_memory = True
+        bpy.context.scene.render.use_stamp_hostname = True
+        bpy.context.scene.render.use_stamp_lens = True
+        bpy.context.scene.render.use_stamp_marker = True
+
+        def render_handler(scene):
+            try:
+                worker.set_progress(1.01 * (scene.frame_current - start + 1) * 0.9, (end - start + 1),
+                             "Rendering %s" % scene.frame_current)
+            except Exception as e:
+                worker.message(str(e))
+                scene.frame_current = end
+
+        bpy.app.handlers.render_write.append(render_handler)
+        bpy.ops.render.render(animation=True, use_viewport=False)
+
+    def load_shot_sounds(self):
+        # self._shot.load_shot_sounds_in_blender()
+        pass
+
+    def build(self, job, worker):
+        import tempfile
+        import time
+        import shutil
+        import glob
+        import math
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        source = self.main_source.get() or self.get_scene()
+
+        STEPS = 10
+
+        blender_utils.open_scene(source.get_direct_read_path())
+
+        blast_folder = self.folder
+        # Publish the scene with the auto versions
+        try:
+            blender_scene = source.get_work_file()
+        except AttributeError:
+            blender_scene = source
+
+        worker.set_progress(0, STEPS, 'Processing Scene.')
+
+        # update sounds
+        self.load_shot_sounds()
+
+        camera = ''
+        first, last = self._shot.montage.get_scene_range()
+        width, height = self._shot.get_resolution()
+        sounds = []
+
+        name = os.path.basename(blender_scene.path()).split('.', 1)[0]
+        local_path = tempfile.mkdtemp(prefix=name)
+        worker.message("Blast into %s" % local_path)
+        worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
+        self._blast(job, worker, os.path.join(local_path, "%s.####" % name), first, last, width, height)
+
+        # Create Folder in server + version it
+        vs_system = self.root().project().versioning_system()
+        next_version = blast_folder.compute_new_version(default_prefix='B')
+
+        worker.message('Creating folder version ' + next_version + ':' + blast_folder.dirname.get())
+        blast_folder.add_to_versioning()
+        blast_folder.create_new_version(next_version, False)
+        dst = blast_folder.get_version_path(next_version, in_repo=True)
+        vs_system.add_version_to_version(blender_scene, next_version, "HEAD")
+
+        # COPY
+        worker.set_progress(9, STEPS, 'Copying Blast to Server')
+        to_copy = [os.path.join(local_path, file) for file in glob.glob1(local_path, "*.png")]
+        for copy_file in to_copy:
+            worker.message('Copying %s -> %s' % (copy_file, dst))
+            shutil.copy(copy_file, dst)
+
+        # PUBLISH
+        if job.do_publish.get():
+            worker.message("Publishing Blast")
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product"
+            if blast_folder.can_publish()[0]:
+                blast_folder.do_publish(message, also_validate=True)
+            else:
+                blast_folder.do_validate_last_version()
+            blast_folder.touch()
+
+        if job.update_prod_tracker.get():
+            self._task.add_comment("Auto Blast %s" % next_version, status=job.prod_tracker_status.get())
+
+    def on_validate(self, rvs_file):
+        import threading
+        import time
+
+        if rvs_file is self.folder and self.auto_send_to_prod_tracker.get():
+            self.send_to_prod_tracker.force.set(True)
+            self.send_to_prod_tracker.run('')
+            time.sleep(2)
+            threading.Thread(target=self.update_products).start()
+            time.sleep(2)
+            super(BlenderBlastProduct, self).on_validate(rvs_file)
