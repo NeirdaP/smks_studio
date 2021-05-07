@@ -141,7 +141,7 @@ class NukeEnvironment(Environment):
 
         computer_name = os.getenv("COMPUTERNAME") or ''
         for server in self.customs_servers.mapped_items():
-            patterns = server.computer_pattern.get().replace(',', ';')
+            patterns = server.computer_pattern.get().replace(',', ';').split(';')
             for pattern in patterns:
                 pattern = pattern.strip()
                 if fnmatch.fnmatch(computer_name, pattern):
