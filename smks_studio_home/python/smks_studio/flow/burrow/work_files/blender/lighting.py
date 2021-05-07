@@ -453,6 +453,9 @@ class LightingContext(BlenderContext):
                     self._work.apply_blender_settings(scene)
                 bpy.app.handlers.render_init.append(load_handler)
 
+        else:
+            bpy.context.scene.render.use_persistent_data = False
+
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
