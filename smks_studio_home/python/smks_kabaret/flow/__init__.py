@@ -500,8 +500,41 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
 
 
+class AddItemAction(flow.Action):
+
+    _map = flow.Parent()
+
+    new_name = flow.Param()
+
+    ICON = "add"
+    CANCEL, OK = 'Cancel', 'Ok'
+
+    def _fill_ui(self, ui):
+        from smks_studio.utils.python.string import titlelized
+
+        super(AddItemAction, self)._fill_ui(ui)
+        ui["label"] = "Add New %s" % titlelized(self._map.mapped_type().__name__)
+
+    def allow_context(self, context):
+        return self._map.allow_default_add_action()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._map.add(self.new_name.get())
+        self._map.touch()
+
+
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     USER_RESTRICTION = None
+
+    add_action = flow.Child(AddItemAction)
 
     with flow.group("Tech"):
         monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
@@ -521,6 +554,9 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 except Exception:
                     import traceback
                     traceback.print_exc()
+
+    def allow_default_add_action(self):
+        return False
 
     def unit_test(self):
         raise NotImplementedError()

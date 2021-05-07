@@ -141,10 +141,13 @@ class NukeEnvironment(Environment):
 
         computer_name = os.getenv("COMPUTERNAME") or ''
         for server in self.customs_servers.mapped_items():
-            if fnmatch.fnmatch(computer_name, server.computer_pattern.get()):
-                self._env['foundry_LICENSE'] = server.server.get()
-                if for_rendering:
-                    self._env['neatlab_LICENSE'] = server.neat_server.get()
+            patterns = server.computer_pattern.get().replace(',', ';')
+            for pattern in patterns:
+                pattern = pattern.strip()
+                if fnmatch.fnmatch(computer_name, pattern):
+                    self._env['foundry_LICENSE'] = server.server.get()
+                    if for_rendering:
+                        self._env['neatlab_LICENSE'] = server.neat_server.get()
 
         self._env['NUKE'] = self.get_editor()
 
