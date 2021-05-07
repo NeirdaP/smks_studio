@@ -10,7 +10,7 @@ import re
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
 
-SMKS_PYTHON_PATH = r"E:\system\profiles\firegreen\Dev\smks_studio\smks_studio_home\python"
+SMKS_PYTHON_PATH = r"Q:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
 
 
