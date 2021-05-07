@@ -418,6 +418,10 @@ class Shot(TasksGroupTask):
     def get_image_settings(self):
         return self._shots.settings.image
 
+    def get_resolution(self):
+        settings = self._shots.settings.image
+        return settings.width.get(), settings.height.get()
+
     def get_montage(self):
         return self.montage
 
@@ -511,6 +515,23 @@ class Shot(TasksGroupTask):
                 maya_utils.add_sound(make_smart_path(sound), sound_name, shot_in)
             except:
                 continue
+
+    def is_master_shot(self):
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        prod_id = self._prod_tracker_id.get()
+
+        if not prod_id:
+            raise RuntimeError("%s is not connected to Prod Tracker" % self.name())
+
+        shot = prod_tracker.get_shot(prod_id)
+
+        master_shot = False
+        try:
+            master_shot = shot["data"].get("zzz-master-shot") == 'Yes'
+        except KeyError:
+            pass
+        return master_shot
 
     def get_key_shot_task_product(self, task):
         key_shot = self.get_key_shot()

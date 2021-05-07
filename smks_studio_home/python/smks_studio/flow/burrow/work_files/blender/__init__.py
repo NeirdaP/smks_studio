@@ -169,6 +169,7 @@ class BlenderWork(Work):
             except Exception as e:
                 print(e)
             scene.cycles.use_preview_denoising = True
+            scene.render.use_persistent_data = True
 
         scene.render.use_stamp_date = True
         scene.render.use_stamp_time = True

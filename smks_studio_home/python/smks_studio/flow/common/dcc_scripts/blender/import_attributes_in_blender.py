@@ -28,7 +28,6 @@ def get_json_file(jsonFilePath):
     if os.path.exists(jsonFilePath):
         with open(jsonFilePath) as f:
             data = json.load(f)
-
             return data
 
 
@@ -149,17 +148,17 @@ def transfer_data_from_confo_anim_json(json_data):
             continue
 
         for attr_dict in json_data[obj.name]:
-
             for attr_name, fvalue in attr_dict.items():
-
                 for frame, value in fvalue.items():
+
                     if attr_name == 'visibility':
                         for attr in ["hide_render", "hide_viewport"]:
-
                             set_value_on_attr(obj, attr, not value, frame=frame)
+
                     elif attr_name in ("maya_name", "initial_name", "currentUVSet"):
                         continue
                     else:
+                        print(obj, attr_name, value, frame)
                         try:
                             set_value_on_attr(obj, attr_name, value, frame=frame, is_custom=True)
                         except Exception as e:

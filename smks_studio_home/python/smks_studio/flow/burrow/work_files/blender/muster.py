@@ -43,7 +43,7 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
     _muster_group = flow.Parent()
 
     def needs_dialog(self):
-        return False
+        return True
 
     def allow_context(self, context):
         return True
@@ -102,19 +102,25 @@ class SequenceSettingsGroup(muster_submit.SettingsGroup):
 class CheckFramesJobValue(muster_submit.SettingValue):
 
     def get_unset_value(self):
-        return False
+        return self._default_value
 
 
 class PausedValue(muster_submit.SettingValue):
 
     def get_unset_value(self):
-        return False
+        return self._default_value
 
 
 class PacketSizeValue(muster_submit.PacketSizeValue):
 
     def get_unset_value(self):
-        return 1
+        return self._default_value
+
+
+class MusterTemplateSettings(MusterTemplate):
+    
+    def reset(self):
+        self.set(self._default_value)
 
 
 class JobSettingsGroup(muster_submit.JobSettingsGroup):
@@ -188,7 +194,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
     with flow.group("Submit"):
         version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-        use_scene_settings = flow.BoolParam(False)
+        use_scene_settings = flow.BoolParam(True)
         submit = flow.Child(SubmitBlenderRender)
 
     def get_muster_group(self):
@@ -347,6 +353,7 @@ class ConfoAnimMusterGroup(BlenderMusterGroup):
 
 
 class ConfoAnimContextMusterGroup(ConfoAnimMusterGroup):
+
     _asset = flow.Parent(6)
     _task = flow.Parent(4)
     _work = flow.Parent(2)

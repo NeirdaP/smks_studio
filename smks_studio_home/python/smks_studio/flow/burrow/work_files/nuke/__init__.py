@@ -5,13 +5,15 @@ import os
 import contextlib
 
 from kabaret import flow
+from smks_kabaret.values.choices import SmksMultiChoice
+from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.common.jobs.local_job import NukeLocalJob
 from smks_studio.flow.common.file.nuke import NukeScript
 
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work, InitializeAction
 
 from smks_studio.flow.common.settings.project_settings import CompExtensionValue
 from smks_studio.utils.flow_utils import ActionMirror
@@ -363,13 +365,67 @@ class SubmitCompRenderMirror(ActionMirror):
         self.set_mirrored_action(self._task.muster.submit)
 
 
+class TemplatesChoices(SmksMultiChoice):
+
+    _action = flow.Parent()
+
+    TEMPLATES_DIR = r"T:\TOOLZ\SCRIPT\_NUKE\NODEGRAPHS"
+
+    def __init__(self, parent, name):
+        super(TemplatesChoices, self).__init__(parent, name)
+        self._choices = dict()
+
+    def update_choices(self):
+        self._choices = dict()
+        for file in os.listdir(self.TEMPLATES_DIR):
+            if file.endswith('.nk'):
+                file_name = file.rsplit('.', 1)[0].replace('TEMPLATE_', '')
+                self._choices[file_name] = os.path.join(self.TEMPLATES_DIR, file)
+
+    def unfiltered_choices(self):
+        self.update_choices()
+        return sorted(self._choices.keys())
+
+    def get_template_file(self):
+        if not self._action.get_shot().is_master_shot():
+            return []
+        self.update_choices()
+        return [self._choices[template] for template in self.get()]
+
+    def _fill_ui(self, ui):
+        ui["hidden"] = not self._action.get_shot().is_master_shot()
+
+
+class InitializeNukeAction(InitializeAction):
+    _task = flow.Parent(3)
+    templates = flow.Param([], TemplatesChoices)
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        templates = self.templates.get_template_file()
+        if templates:
+            self._work.use_keyshot.set(False)
+            for template in templates:
+                self._task.inputs.add_input_from_file(template)
+        return super(InitializeNukeAction, self).run(button)
+
+    def get_shot(self):
+        return self._task._shot
+
+
 class NukeWork(Work):
 
-    NODE_MARGINS = (10, 20)
+    NODE_MARGINS = (40, 60)
+
+    initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
 
     muster = flow.Child(CompMusterGroup)
     with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitCompRenderMirror)
+
+    with flow.group("Settings"):
+        use_keyshot = flow.BoolParam(True)
 
     def __init__(self, parent, name):
         super(NukeWork, self).__init__(parent, name)
@@ -381,16 +437,19 @@ class NukeWork(Work):
 
         super(NukeWork, self).pre_build_work()
         # TODO: should be in a subclass of NukeWork (ShotNukeWork)
-        try:
-            keyshot = self._asset.get_key_shot()
-        except RuntimeError as e:
-            pass
+        if self.use_keyshot.get():
+            try:
+                keyshot = self._asset.get_key_shot()
+            except RuntimeError as e:
+                pass
+            else:
+                if keyshot:
+                    keyshot_comp = keyshot.get_task_of_type(CompTask)
+                    keyshot_comp = keyshot_comp.default_work()
+                    if keyshot_comp:
+                        self.main_source.set(keyshot_comp)
         else:
-            if keyshot:
-                keyshot_comp = keyshot.get_task_of_type(CompTask)
-                keyshot_comp = keyshot_comp.default_work()
-                if keyshot_comp:
-                    self.main_source.set(keyshot_comp)
+            self.main_source.set(None)
 
     def _injection_provider(self, slot_name, default_type):
         return NukeScript
@@ -451,15 +510,13 @@ class NukeWork(Work):
         import nuke  # @UnresolvedImport
         import os
 
-        from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
-        from smks_studio.flow.burrow.project.shot.comp import CompTask
-
         super(NukeWork, self).build(job, worker)
 
         comp = self.file
         comp_script = comp.path().replace('\\', '/')
         is_update = job.update.get()
         main_source = self.main_source.get()
+        main_source_path = ''
         main_read = None
 
         worker.set_progress(0, 100, 'Initializing Compo.')
@@ -474,6 +531,7 @@ class NukeWork(Work):
                     main_name = os.path.basename(main_source.file_path()).split("-Compo")[0]
                     main_read = [node for node in nuke.allNodes("Read") if main_name in node["file"].getValue()]
                     main_read = main_read[-1] if main_read else None
+                    main_read.setName("MainRead")
             try:
                 os.makedirs(os.path.dirname(comp_script))
             except OSError:
@@ -513,17 +571,37 @@ class NukeWork(Work):
             if main_read and self._asset.name() in input.name():
                 self._update_main_read(worker, main_read, input, is_update)
             else:
-                all_nodes += self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
+                if main_source_path and main_source_path == input.file_path():
+                    continue
+                nodes = self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
+                if not main_read and self._asset.name() in input.name():
+                    main_read = [node for node in nodes if node.Class() == 'Read']
+                    main_read = main_read[-1] if main_read else None
+
+                all_nodes += nodes
             origin_pos[0] = max(origin_pos[0], pos[0]) + self.NODE_MARGINS[0]
             max_y = max(max_y, pos[1])
+        nuke.scriptSaveAs(comp_script, overwrite=True)
+
+        self.build_write_nodes(is_update, origin_pos, max_y, worker)
+        self.configure_read_nodes(main_read, is_update, origin_pos, max_y, worker)
+
+        job.set_progress(75, 100, "Saving")
+        nuke.scriptSave(comp_script)
+        if job.do_publish.get():
+            job.set_progress(80, 100, "Publishing")
+            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+
+    def build_write_nodes(self, is_update, origin_pos, max_y, worker):
+        import nuke  # @UnresolvedImport
+        import os
+
+        from smks_studio.flow.common.dcc_scripts.nuke import utils, smks_nodes
+        from smks_studio.flow.burrow.project.shot.comp import CompTask
 
         write_node = None
         out_node = nuke.toNode("Out")
         out_dot = nuke.toNode("OutputDot")
-
-        if not out_node:
-            out_node = nuke.allNodes("Viewer")
-            out_node = out_node[-1] if out_node else None
 
         if not out_dot:
             out_dot = nuke.nodes.Dot(name="OutputDot")
@@ -532,27 +610,40 @@ class NukeWork(Work):
                 if input:
                     out_dot.setInput(0, input)
                 nuke.delete(out_node)
-            elif all_nodes:
-                out_dot.setInput(0, all_nodes[-1])
+            else:
+                visited = set()
+                leafs = set()
+                for node in nuke.allNodes("Shuffle") + nuke.allNodes("Read"):
+                    utils.get_leafs(node, leafs, visited)
 
-        if out_node:
-            max_y = max(max_y, out_node['ypos'].getValue())
-            origin_pos[0] = out_node['xpos'].getValue()
-        else:
-            try:
-                max_y = max(max_y, out_dot['ypos'].getValue())
-                origin_pos[0] = out_dot['xpos'].getValue()
-            except ValueError:  # A PythonObject is not attached to a node
-                pass
+                out_node = [output for output in leafs if output.Class() != 'Read']
+                out_node = out_node[-1] if out_node else None
+
+                if out_node and out_node.Class() == 'Viewer':
+                    for input in range(out_node.inputs()):
+                        input = out_node.input(input)
+                        if input:
+                            out_node = input
+                            break
+                out_dot.setInput(0, out_node)
+
+                if out_node:
+                    max_y = out_node['ypos'].getValue() + self.NODE_MARGINS[1] * 4
+                    origin_pos[0] = out_node['xpos'].getValue()
+
+                    print(max_y, origin_pos)
+
+                    out_dot['xpos'].setValue(origin_pos[0])
+                    out_dot['ypos'].setValue(max_y)
 
         if not nuke.toNode("Output"):
             write_node = nuke.nodes.Write(name="Output")
-            configure_write_node(write_node)
+            smks_nodes.configure_write_node(write_node)
             write_node["file_type"].setValue("png")
             write_node.setInput(0, out_dot)
 
-            write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 4)
-            write_node['xpos'].setValue(origin_pos[0] + 50)
+            write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 6)
+            write_node['xpos'].setValue(origin_pos[0] - 50)
 
         write_node = nuke.toNode("OutputEXR")
         if not write_node:
@@ -565,14 +656,19 @@ class NukeWork(Work):
             write_node = nuke.nodes.Write(name="OutputEXR")
             write_node.setInput(0, colorspace)
 
-            write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 4)
+            colorspace['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 4)
+            colorspace['xpos'].setValue(origin_pos[0] + 150)
+
+            write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 6)
             write_node['xpos'].setValue(origin_pos[0] + 150)
 
-        configure_write_node(write_node)
+        smks_nodes.configure_write_node(write_node)
         write_node["file_type"].setValue("exr")
         write_node["channels"].setValue("rgba")
         write_node["colorspace"].setValue("linear")
         write_node["compression"].setValue("none")
+
+        max_y = max(max_y, write_node['ypos'].getValue())
 
         if write_node:
             v = nuke.allNodes("Viewer")
@@ -580,11 +676,23 @@ class NukeWork(Work):
             v.setInput(0, write_node)
             v['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 8)
 
-        job.set_progress(75, 100, "Saving")
-        nuke.scriptSave(comp_script.replace('\\', '/'))
-        if job.do_publish.get():
-            job.set_progress(80, 100, "Publishing")
-            self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+    def configure_read_nodes(self, main_read, is_update, origin_pos, max_y, worker):
+        from smks_studio.flow.common.dcc_scripts.nuke.utils import backdrop_children
+        import nuke  # @UnresolvedImport
+
+        for backdrop in nuke.allNodes("BackdropNode"):
+            label = backdrop["label"].getValue().lower()
+            if "main" in label and "connect" in label:
+                backdrop.setName("MainConnect")
+
+            name = backdrop.name().lower()
+            if "main" in name and "connect" in name:
+                for child in backdrop_children(backdrop):
+                    print(main_read, backdrop, label, child.name())
+                    try:
+                        child.setInput(0, main_read)
+                    except Exception as e:
+                        worker.warning("Cannot connect %r with %r (%s)" % (main_read, child, e))
 
     def get_read_file_patterns(self, input, messager):
         from smks_studio.utils.file import get_nuke_sequence_pattern
@@ -626,6 +734,7 @@ class NukeWork(Work):
 
     def _ingest_input(self, worker, input, is_update, first_frame, last_frame, nodes, origin_pos, existing_nodes):
         import nuke
+        from smks_studio.flow.common.dcc_scripts.nuke import utils
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
         from smks_studio.flow.burrow.products.images.render import RenderProduct
@@ -637,6 +746,10 @@ class NukeWork(Work):
             input = input.product.get()
 
         result = []
+
+        if input_path.endswith('.nk') and input:
+            if not is_update:
+                return utils.import_file(input_path, messager=worker.message)
 
         if isinstance(input, BaseProduct) or isinstance(input, VersionableInput):
             if enabled and isinstance(input, RenderProduct):

@@ -478,7 +478,7 @@ class MayaLayoutActor(MayaActor):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name, get_shapes_to_export
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import unlockChildrenOf, unlock_assets_from_list
-        from smks_core.rigging.name import RABBIDS_NAMING_CONVENTION
+        from smks_core.rigging.naming import RABBIDS_NAMING_CONVENTION
 
         super(MayaLayoutActor, self).pre_configure_scene(job, worker)
 
@@ -586,7 +586,7 @@ class MayaGPUActor(MayaActor):
 
     def build(self, job, worker):
         import maya.cmds as cmds
-        from smks_core.rigging.name import RABBIDS_NAMING_CONVENTION
+        from smks_core.rigging.naming import RABBIDS_NAMING_CONVENTION
 
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_core.rigging.actor import actorize
@@ -1075,7 +1075,8 @@ class ActorizationTask(AssetProductTask):
 
     def available_product_types(self):
         return [BlenderActorRenderUHI, BlenderActorRenderHI, BlenderActorRenderMD, BlenderActorRenderLO,
-                BlenderActorRenderProxy, MayaAnimActor, MayaAssemblyActor, MayaGPUCacheActor, MayaGPUActor]
+                BlenderActorRenderProxy, MayaAnimActor, MayaAssemblyActor, MayaGPUCacheActor, MayaGPUActor,
+                SceneDescriptionActor]
 
     def process_actors(self, actors, build=True):
         import time

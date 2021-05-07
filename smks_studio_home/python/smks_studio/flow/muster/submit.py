@@ -289,7 +289,7 @@ class PoolValue(flow.values.ChoiceValue):
         return self.__class__.POOL_LIST
 
     def reset(self):
-        self.set(self.get_default())
+        return self.set(self._default_value)
 
     def resolved(self):
         return self.get()

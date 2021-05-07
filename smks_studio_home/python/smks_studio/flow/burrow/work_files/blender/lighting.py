@@ -6,6 +6,7 @@ import os
 import logging
 
 from kabaret import flow
+from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -22,24 +23,7 @@ from smks_studio.flow.burrow.products.scene_description.blender import BlenderSc
 from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
     CameraDistanceJsonProduct, CameraAttributesJsonProduct
-
-
-# class ExportActorAttributes(flow.Action):
-#     _task = flow.Parent(4)
-#
-#     def run(self, button):
-#         from smks_studio.flow.common.dcc_scripts.blender import export_attributes_from_blender as exp
-#
-#         for ipt in self._task.inputs.mapped_items():
-#
-#             if isinstance(ipt, ProductRefInput):
-#                 product = ipt.product.get()
-#
-#                 if isinstance(product, ActorsAttributesJsonProduct):
-#                     exp.execute_in_blender(product.get_direct_read_path())
-#
-#     def needs_dialog(self):
-#         return False
+from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 
 
 class ExcludeAsset(flow.Action):
@@ -343,7 +327,7 @@ class ShowActorsManager(flow.Object):
     _work = flow.Parent(2)
 
     with flow.group("Switch actor"):
-        #from_camera_distance = flow.Child(UpdateActorFromCamera)
+        # from_camera_distance = flow.Child(UpdateActorFromCamera)
         selected_asset = flow.BoolParam(True)
         switch_to_high = flow.Child(SwitchToActorHigh)
         switch_to_mid = flow.Child(SwitchToActorMid)
@@ -355,11 +339,11 @@ class LightingContext(BlenderContext):
 
     _work = flow.Parent()
 
-
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
-    #switch_actors = flow.Child(ShowActorsManager)
+    # switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
+
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
@@ -382,13 +366,93 @@ class LightingContext(BlenderContext):
                     self._work.apply_blender_settings(scene)
                 bpy.app.handlers.render_init.append(load_handler)
 
+        else:
+            bpy.context.scene.render.use_persistent_data = False
+
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
 
 
+class ConfoAnimLocalBlastAction(SmksAction):
+
+    _asset = flow.Parent(6)
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    render_now = flow.BoolParam(False)
+
+    DEFAULT_MESSAGE = "Configure Blast"
+    OK = 'Power Rander !'
+
+    def __init__(self, parent, name):
+        super(ConfoAnimLocalBlastAction, self).__init__(parent, name)
+        self._render_end_handler = None
+
+    def _send_movie(self, source, render_movie, *args):
+        import bpy
+        import shutil
+        import time
+        time.sleep(5)
+        print("RENDER END", args)
+        destination = render_movie.path()
+
+        shutil.copyfile(source, destination)
+        render_movie.do_publish("Confo Anim Blast", True)
+        if self._render_end_handler:
+            bpy.app.handlers.render_complete.remove(self._render_end_handler)
+
+    def run(self, button):
+        import tempfile
+        import bpy
+        import functools
+        from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
+
+        if button is not self.CANCEL:
+            pass
+
+        render = self._task.get_product_of_type(BlenderBlastProduct, create=True)
+        render.main_source.set(self._work.file)
+        render_movie = render.movie
+
+        destination = render_movie.path()
+        tmp_destination = tempfile.NamedTemporaryFile(prefix=os.path.basename(destination), suffix='.mp4',
+                                                      delete=False).name
+
+        if self.render_now.get():
+            with open(render_movie.path(), 'w'):
+                pass
+            bpy.context.scene.render.filepath = tmp_destination
+        else:
+            bpy.context.scene.render.filepath = destination
+
+        bpy.context.space_data.show_gizmo = False
+        bpy.context.space_data.overlay.show_overlays = False
+        bpy.context.space_data.shading.type = 'RENDERED'
+        bpy.context.space_data.shading.use_scene_lights_render = False
+        bpy.context.space_data.shading.use_scene_world_render = False
+
+        bpy.context.scene.render.image_settings.file_format = 'FFMPEG'
+        bpy.context.scene.render.ffmpeg.format = 'MPEG4'
+        bpy.context.scene.render.ffmpeg.gopsize = 1
+        bpy.context.scene.render.use_stamp_frame_range = True
+        bpy.context.scene.render.use_stamp_memory = True
+        bpy.context.scene.render.use_stamp_hostname = True
+        bpy.context.scene.render.use_stamp_lens = True
+        bpy.context.scene.render.use_stamp_marker = True
+
+        if self.render_now.get():
+            bpy.ops.render.render("INVOKE_DEFAULT", animation=True, use_viewport=False)
+            if self._render_end_handler:
+                bpy.app.handlers.render_complete.remove(self._render_end_handler)
+            self._render_end_handler = functools.partial(self._send_movie, tmp_destination, render_movie)
+            bpy.app.handlers.render_complete.append(self._render_end_handler)
+
+
+
 class ConfoAnimContext(LightingContext):
     muster = flow.Child(ConfoAnimContextMusterGroup)
+    local_blast = flow.Child(ConfoAnimLocalBlastAction)
 
     with flow.group("Utils"):
         select_assets = flow.Child(SelectAsset)
@@ -513,9 +577,14 @@ class BlenderLightingWork(BlenderWork):
                 else:
                     continue
 
-                if (kwargs.get("extra_attributes") and isinstance(product, ActorsAttributesJsonProduct))\
-                        or (kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson))\
-                        or (kwargs.get("camera") and isinstance(product, CameraBaked)):
+                print("SAUCISSE", kwargs, product)
+                if (kwargs.get("extra_attributes") and isinstance(product, (ActorsAttributesJsonProduct,
+                                                                            BlenderActorsAttributesJsonProduct))):
+
+                    to_update.append(input)
+                elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
+                    to_update.append(input)
+                elif kwargs.get("camera") and isinstance(product, CameraBaked):
                     to_update.append(input)
 
                 if kwargs.get("only_missing"):
@@ -572,6 +641,7 @@ class BlenderLightingWork(BlenderWork):
             product = input.product.get()
         else:
             return
+        print(product, "SAUCISSE1")
 
         if product is None:
             self._task.inputs.remove(input.name())
@@ -600,7 +670,9 @@ class BlenderLightingWork(BlenderWork):
                     bpy.data.objects.remove(cam)
             self.ingest_camera(input, worker)
 
-        elif isinstance(product, ActorsAttributesJsonProduct):
+        elif isinstance(product, ActorsAttributesJsonProduct) or \
+                isinstance(product, BlenderActorsAttributesJsonProduct):
+            print(product, "SAUCISSE2")
             product.read_and_apply()
 
             # particles set
