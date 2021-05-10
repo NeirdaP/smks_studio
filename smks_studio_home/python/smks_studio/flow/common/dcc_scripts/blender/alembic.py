@@ -3,13 +3,9 @@ import bpy
 import fnmatch
 
 
-def get_cache_file(name):
-
-    if len(name)>63:
-        name = name[:63]
-
+def get_cache_file(filepath):
     for cache_file in bpy.data.cache_files:
-        if fnmatch.fnmatch(cache_file.name, name):
+        if cache_file.filepath == filepath:
             return cache_file
 
 
@@ -32,7 +28,7 @@ def create_cache_file(filepath):
 
     bpy.ops.cachefile.open(filepath=filepath)
     basename = os.path.basename(filepath)
-    cache_file = get_cache_file("%s*" % basename.split(".")[0])
+    cache_file = get_cache_file(filepath)
 
     # Init cache file for listing objects path
     obj = bpy.data.objects.get('abc')
@@ -136,6 +132,102 @@ def load_new_filecache(objects, new_abc_filepath=None):
 def import_alembic(alembic_filepath, **kwargs):
     bpy.ops.wm.alembic_import(filepath=alembic_filepath, **kwargs)
 
+def forced_update_alembic(object):
+    """
+    Change the alembic's version from the VALID to HEAD
+
+    :param object: object to update alembic
+    :return: list of modifiers changed
+    """
+
+    if 'MeshSequenceCache' not in object.modifiers:
+        print('This element does not have any alembic')
+        return False
+
+    # Get the cache_file to update and the folder where every versions are
+    cache = object.modifiers["MeshSequenceCache"].cache_file
+    changed_elements = []
+
+    head_cache_path = cache.filepath.replace(".VALID.abc", ".HEAD.abc")
+    head_file = head_cache_path.split('\\')[-1]
+
+    if cache.name == head_file:
+        print("You already have the last version !")
+        return False
+
+    # Create the last version alembic's cache
+    if not os.path.basename(head_cache_path) in bpy.data.cache_files:
+        bpy.ops.cachefile.open(filepath=head_cache_path)
+
+    # Update timeline
+    bpy.context.scene.frame_set(bpy.context.scene.frame_current)
+
+    # Get the new cache and clear it
+    last_version_cache = get_cache_file(head_cache_path)
+    last_version_cache.user_clear()
+
+    # Get the collection of every elements of the asset
+    collection = object.users_collection[0]
+    for child in collection.all_objects:
+        # Change the cache of every mesh with 'MeshSequenceCache' modifier
+        if "MeshSequenceCache" in child.modifiers:
+            child.modifiers["MeshSequenceCache"].cache_file = last_version_cache
+            changed_elements.append(child.modifiers["MeshSequenceCache"])
+
+    # Clear users of old cache files
+    cache.user_clear()
+
+    # Purge all cache files that are not used
+    bpy.data.orphans_purge()
+
+    # Update timeline and permit blender to fix problem of cache files
+    bpy.context.scene.frame_set(bpy.context.scene.frame_current)
+
+    # Return updated modifiers 'MeshSequenceCache'
+    return changed_elements
+
+def update_if_has_alembic(collection):
+    for obj in collection.all_objects:
+        for stack in obj.modifiers.values():
+            if stack.type == 'MESH_SEQUENCE_CACHE':
+                changed_elements = forced_update_alembic(obj)
+                return changed_elements
+
+
+def set_back_alembic_to_valid(list_changed_elements):
+    """
+    Change the alembic's version from the HEAD to VALID
+
+    :param list_changed_elements: list of modifiers changed
+    """
+    for elements in list_changed_elements:
+        if not elements:
+            print('No elements to update for this asset')
+            continue
+
+        old_path = elements[0].cache_file.filepath
+
+        # Get valid alembic path
+        cache_path = old_path.replace("HEAD.abc", "VALID.abc")
+
+        if not (os.path.basename(cache_path) in bpy.data.cache_files):
+            bpy.ops.cachefile.open(filepath=cache_path)
+
+            # Update timeline and permit blender to fix problem of cache files
+            bpy.context.scene.frame_set(bpy.context.scene.frame_current)
+
+        # Get the valid cache and clear it
+        cache = get_cache_file(cache_path)
+        cache.user_clear()
+
+        # Update cache in every modifier of the element
+        for modifier in elements:
+            modifier.cache_file = cache
+
+        bpy.data.orphans_purge()
+
+        # Update timeline and permit blender to fix problem of cache files
+        bpy.context.scene.frame_set(bpy.context.scene.frame_current)
 
 def have_alembic(objects):
     try:

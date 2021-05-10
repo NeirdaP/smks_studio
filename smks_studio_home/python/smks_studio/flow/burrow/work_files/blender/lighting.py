@@ -4,7 +4,6 @@
 
 import os
 import logging
-import re
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -56,18 +55,21 @@ class UpdateInputsAction(flow.Action):
     extra_rig = flow.BoolParam(False)
     camera = flow.BoolParam(False)
     apply_set_dress = flow.BoolParam(False)
+    alembic = flow.BoolParam(False)
 
     def needs_dialog(self):
         return True
 
     def run(self, button):
+
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
         self._work.update(only_missing=self.only_missing.get(),
                           extra_attributes=self.extra_rig.get(),
                           camera=self.camera.get(),
                           scene_description=self.apply_set_dress.get(),
-                          selected_assets=self.selected_assets.get())
+                          selected_assets=self.selected_assets.get(),
+                          alembic=self.alembic.get())
 
         logger.info("Update Ended")
 
@@ -146,106 +148,17 @@ class UpdateAlembicAction(flow.Action):
         super(UpdateAlembicAction, self).__init__(parent, name)
         self.list_changed_elements = []
 
-    def update_alembic(self):
-        import bpy
+    def get_back_changed_alembic_to_valid(self, scene, variables):
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import set_back_alembic_to_valid
 
-        if 'MeshSequenceCache' in bpy.context.object.modifiers:
-            # Get the cache_file to update and the folder where every versions are
-            cache = bpy.context.object.modifiers["MeshSequenceCache"].cache_file
-            folder = cache.filepath.replace(cache.name, "")
-
-            # Get every files which are versioned in the folder
-            all_files = os.listdir(folder)
-            # Initialise a file for this object alembic
-            alembic_versions = []
-            changed_elements = []
-
-            # Get every alembics of the object in alembic_version
-            for file in all_files:
-                if (cache.name.replace(".VALID.abc", ".V") in file) or (re.sub("V(\d+).abc", "V", cache.name) in file):
-                    alembic_versions.append(file)
-
-            # Get the last alembic version
-            last_version_file = sorted(alembic_versions)[-2]
-
-            if not cache.name == last_version_file:
-                # Create the last version alembic's cache
-                last_version_path = folder + last_version_file
-                if not (os.path.basename(last_version_path) in bpy.data.cache_files):
-                    bpy.ops.cachefile.open(filepath=last_version_path)
-
-                # Update timeline
-                bpy.context.scene.frame_set(bpy.context.scene.frame_current)
-
-                # Get the new cache and clear it
-                last_version_cache = bpy.data.cache_files[last_version_file]
-                last_version_cache.user_clear()
-
-                # Get the collection of every elements of the asset
-                collection = bpy.context.object.users_collection[0]
-                for child in collection.all_objects:
-                    # Change the cache of every mesh with 'MeshSequenceCache' modifier
-                    if "MeshSequenceCache" in child.modifiers:
-                        child.modifiers["MeshSequenceCache"].cache_file = last_version_cache
-                        changed_elements.append(child.modifiers["MeshSequenceCache"])
-
-                # Clear users of old cache files
-                cache.user_clear()
-
-                # Purge all cache files that are not used
-                bpy.data.orphans_purge()
-
-            else:
-                print("You already have the last version !")
-
-            # Update timeline and permit blender to fix problem of cache files
-            bpy.context.scene.frame_set(bpy.context.scene.frame_current)
-
-            # Return updated modifiers 'MeshSequenceCache'
-            return changed_elements
-
-        else:
-
-            print('This element does not have any alembic')
-            return False
-
-    def get_back_changed_alembic_to_valid(self, scene, variablee):
-        import bpy
-
-        for elements in self.list_changed_elements:
-            if (elements):
-                old_path = elements[0].cache_file.filepath
-
-                # Get valid alembic path
-                cache_path = re.sub("V(\d+).abc", "VALID.abc", old_path)
-
-                if not (os.path.basename(cache_path) in bpy.data.cache_files):
-                    bpy.ops.cachefile.open(filepath=cache_path)
-                    # Update timeline and permit blender to fix problem of cache files
-                    bpy.context.scene.frame_set(bpy.context.scene.frame_current)
-
-                # Get the valid cache and clear it
-                cache = bpy.data.cache_files[os.path.basename(cache_path)]
-                cache.user_clear()
-
-
-                # Update timeline and permit blender to fix problem of cache files
-                bpy.context.scene.frame_set(bpy.context.scene.frame_current)
-
-
-                # Update cache in every modifier of the element
-                for modifier in elements:
-                    modifier.cache_file = cache
-
-                bpy.data.orphans_purge()
-            else:
-                print('No elements to update')
+        set_back_alembic_to_valid(self.list_changed_elements)
 
     def run(self, button):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import forced_update_alembic
 
-        self.list_changed_elements.append(self.update_alembic())
-        if not self.get_back_changed_alembic_to_valid in bpy.app.handlers.save_pre:
+        self.list_changed_elements.append(forced_update_alembic(bpy.context.object))
+        if self.get_back_changed_alembic_to_valid not in bpy.app.handlers.save_pre:
             bpy.app.handlers.save_pre.append(self.get_back_changed_alembic_to_valid)
 
     def needs_dialog(self):
@@ -556,6 +469,10 @@ class BlenderLightingWork(BlenderWork):
     with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitBlenderRenderMirror)
 
+    def __init__(self, parent, name):
+        super(BlenderLightingWork, self).__init__(parent, name)
+        self.list_changed_elements = []
+
     def get_context_node(self):
         return self._context
 
@@ -576,6 +493,11 @@ class BlenderLightingWork(BlenderWork):
 
     def get_default_actor_resolution(self):
         return "Actor Render MD"
+
+    def get_back_changed_alembic_to_valid(self, scene, variables):
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import set_back_alembic_to_valid
+
+        set_back_alembic_to_valid(self.list_changed_elements)
 
     def build(self, job, worker):
         import bpy
@@ -607,6 +529,8 @@ class BlenderLightingWork(BlenderWork):
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def update(self, **kwargs):
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import update_if_has_alembic
+
         try:
             import bpy
         except:
@@ -627,8 +551,8 @@ class BlenderLightingWork(BlenderWork):
 
             missing_assets = []
             to_update = []
+            asset_col_lists = set()
             if kwargs.get("selected_assets"):
-                asset_col_lists = set()
                 for obj in utils.selected_objects():
                     asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
                     asset_col_lists.add(asset_col)
@@ -680,6 +604,17 @@ class BlenderLightingWork(BlenderWork):
                     self._ingest_input(FakeBlenderWorker(), source_path, input, True)
                 except Exception as e:
                     errors.append("%s -> %s" % (input, e))
+
+                if kwargs.get("alembic"):
+                    namespace = input.namespace.get()
+                    assets_collections = utils.find_collections("*:MODEL.*")
+                    for asset in assets_collections:
+                        sub_namespace = asset.get('reference_id')
+                        if sub_namespace in list(namespace.split(',')):
+                            self.list_changed_elements.append(update_if_has_alembic(asset))
+
+                    if self.get_back_changed_alembic_to_valid not in bpy.app.handlers.save_pre:
+                        bpy.app.handlers.save_pre.append(self.get_back_changed_alembic_to_valid)
 
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
