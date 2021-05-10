@@ -415,7 +415,9 @@ def get_render_eids_from_vrak(vrak_path, result_flag=None):
     scene = slop_app.session().stage().scene(refreshed=True)
 
     for item_id, item in scene.items():
-        if item.is_active() and item.is_branch_active() and (item.kind() == 'Render' or item.kind() == 'RenderMask'):
+        if item.is_active() and item.is_branch_active() and (item.kind() == 'Render'
+                                                             or item.kind() == 'RenderMask'
+                                                             or item.kind() == 'VrayExporter'):
             eids.append(item_id)
     if result_flag:
         sys.stdout.write(result_flag)
