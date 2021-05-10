@@ -983,8 +983,8 @@ class AnimTask(BaseAnimTask):
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
-        elif not isinstance(product, MayaBlastProduct) or not isinstance(product, MayaAnimProduct,
-                                                                         ActorsAttributesJsonProduct) \
+        elif not isinstance(product, MayaBlastProduct) \
+                or not isinstance(product, (MayaAnimProduct, ActorsAttributesJsonProduct)) \
                 or not type(product) not in self.available_product_types():
             self.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
 
