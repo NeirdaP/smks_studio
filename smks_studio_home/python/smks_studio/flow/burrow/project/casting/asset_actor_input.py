@@ -83,10 +83,13 @@ class ActorProductChoice(flow.values.ChoiceValue):
         asset = self._input.asset.get()
         task = asset.get_task_of_type(ActorizationTask)
         basename = os.path.basename(path)
+        if not self._choices:
+            self.compute_choices()
 
         for choice, product_type in self._choices.items():
             product = task.get_product_of_type(product_type)
             file = product.get_direct_read_path()
+
             if os.path.basename(file).replace(".VALID", "") == basename.replace(".VALID", ""):
                 self.set(choice)
                 return

@@ -251,8 +251,6 @@ class ReviewableFolder(Folder):
     def list_folder(cls, folder):
         from smks_studio.utils.file import is_image
         items = sorted([file for file in os.listdir(folder) if is_image(file)])
-        if len(items) > 25:
-            items = items[:10] + items[-10:]
         sub_files = (os.path.join(folder, sub_file) for sub_file in items if not sub_file.startswith('.'))
         return [sub_file for sub_file in sub_files if os.path.isfile(sub_file) and os.stat(sub_file).st_size > 5000]
 
@@ -267,6 +265,7 @@ class ReviewableFolder(Folder):
         return files
 
     def update_products_list(self):
+        from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
         from collections import OrderedDict
 
@@ -296,14 +295,21 @@ class ReviewableFolder(Folder):
             break
 
         matcher = seq_matcher()
+        frames = []
+        warnings = []
+
         for file in sorted(files):
             basename = os.path.basename(file)
-            if not file.endswith('mov') and not file.endswith('avi') and not file.endswith('mp4'):
+            if is_image(file):
+                size = file_size(file)
+                if size < 10000:
+                    warnings.append("%s weights %sKo !" % size / 1000)
                 match = matcher.search(file)
                 if match:
                     basename = basename.split(match.group(), 1)[0]
                     frame = int(match.group(2))
                     key = self.make_key_from_layer(basename)
+                    frames.append(frame)
                     if key not in products:
                         products[key] = (basename, file, frame, frame, self.oid())
                     else:
@@ -313,6 +319,16 @@ class ReviewableFolder(Folder):
                 key = self.make_key_from_layer(basename)
                 products[key] = (basename, file, -1, -1, self.oid())
         self._products_info.set(products)
+
+        frames = sorted(frames)
+        for i in range(len(frames)-1):
+            for j in range(frames[i], frames[i+1]-1):
+                warnings.append("frame %s is missing" % j)
+
+        if warnings:
+            logging.getLogger("kabaret.smks_studio.image").warning(
+                "Some images are suspect !\n\t-%s" % "\n\t-".join(warnings)
+            )
 
     def has_products(self):
         vs_system = self.root().project()

@@ -412,7 +412,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
             pass
 
         render = self._task.get_product_of_type(BlenderBlastProduct, create=True)
-        render.main_source.set(self._work.file)
+        render.main_source.set(None)
         render_movie = render.movie
 
         destination = render_movie.path()
@@ -785,7 +785,7 @@ class BlenderLightingWork(BlenderWork):
             reference_external_scene(actor_filepath,
                                      library_override=False,
                                      id=namespace,
-                                     instanciate=False,
+                                     instanciate=True,
                                      collection_pattern=asset_col_pattern,
                                      destination=asset_type_col)
 
