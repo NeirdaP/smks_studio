@@ -531,7 +531,8 @@ class NukeWork(Work):
                     main_name = os.path.basename(main_source.file_path()).split("-Compo")[0]
                     main_read = [node for node in nuke.allNodes("Read") if main_name in node["file"].getValue()]
                     main_read = main_read[-1] if main_read else None
-                    main_read.setName("MainRead")
+                    if main_read:
+                        main_read.setName("MainRead")
             try:
                 os.makedirs(os.path.dirname(comp_script))
             except OSError:
