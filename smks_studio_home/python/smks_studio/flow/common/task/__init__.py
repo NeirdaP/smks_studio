@@ -112,7 +112,7 @@ class TaskStatusValue(flow.values.ChoiceValue):
                 if value != super(TaskStatusValue, self).get():
                     self.set(value)
             except Exception:
-                pass
+                logging.getLogger("kabaret.smks_studio.task").exception("Cannot update status")
 
 
 class Planning(SmksObject):
