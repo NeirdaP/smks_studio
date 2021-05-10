@@ -43,13 +43,7 @@ class SendBlastToProdTracker(SendToProdTracker):
         logger = logging.getLogger("kabaret.smks_studio.images")
         logger.info("Burning metadata\nprogress:0")
         max = len(os.listdir(source_dir))
-        for i, file in enumerate(sorted(os.listdir(source_dir))):
-            logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
-            dst = os.path.join(burned_path, file)
-            src = os.path.join(source_dir, file)
-            shutil.copyfile(src, dst)
-            if is_image(file):
-                burn_text_blender_rendered(dst, dst, extra=extra)
+        burn_text_blender_rendered(source_dir, burned_path, extra=extra)
         logger.info("Burning metadata\nprogress:100")
 
         return os.path.join(burned_path, source_pattern), start, duration
@@ -71,14 +65,14 @@ class BlastVideo(Video):
 
 
 class MakeBlastProductJob(MakeBlenderProductJob):
-    update_prod_tracker = flow.BoolParam(True)
+    update_prod_tracker = flow.BoolParam(False)
     prod_tracker_status = flow.Param("Rendering")
 
     def submit(self):
         from smks_studio.flow.common.jobs.worker import blender_worker
 
         command_args = [self.get_blender_exe()]
-        command_args.append("-b")
+        # command_args.append("-b")
         command_args = command_args + ["--python", blender_worker.__file__.replace(".pyc", ".py"), "--", self.oid()]
 
         return self._create_process(command_args)
@@ -145,6 +139,7 @@ class BlenderBlastProduct(BlenderProduct):
 
         bpy.context.scene.render.filepath = blast_path
 
+        bpy.context.scene.render.image_settings.file_format = 'PNG'
         bpy.context.scene.render.image_settings.color_mode = 'RGB'
         bpy.context.scene.render.image_settings.compression = 0
 
@@ -161,63 +156,34 @@ class BlenderBlastProduct(BlenderProduct):
             except Exception as e:
                 worker.message(str(e))
                 scene.frame_current = end
-
         bpy.app.handlers.render_write.append(render_handler)
-        bpy.ops.render.render(animation=True, use_viewport=False)
+
+        for window in bpy.context.window_manager.windows:
+            screen = window.screen
+
+            for area in screen.areas:
+                if area.type == 'VIEW_3D':
+                    override = {'window': window, 'screen': screen, 'area': area}
+                    bpy.ops.render.opengl(override, animation=True, view_context=False)
+                    break
 
     def load_shot_sounds(self):
         # self._shot.load_shot_sounds_in_blender()
         pass
 
-    def build(self, job, worker):
-        import tempfile
-        import time
-        import shutil
-        import glob
-        import math
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-
-        source = self.main_source.get() or self.get_scene()
-
-        STEPS = 10
-
-        blender_utils.open_scene(source.get_direct_read_path())
-
+    def render_ended(self, worker, job, local_path):
         blast_folder = self.folder
-        # Publish the scene with the auto versions
-        try:
-            blender_scene = source.get_work_file()
-        except AttributeError:
-            blender_scene = source
-
-        worker.set_progress(0, STEPS, 'Processing Scene.')
-
-        # update sounds
-        self.load_shot_sounds()
-
-        camera = ''
-        first, last = self._shot.montage.get_scene_range()
-        width, height = self._shot.get_resolution()
-        sounds = []
-
-        name = os.path.basename(blender_scene.path()).split('.', 1)[0]
-        local_path = tempfile.mkdtemp(prefix=name)
-        worker.message("Blast into %s" % local_path)
-        worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
-        self._blast(job, worker, os.path.join(local_path, "%s.####" % name), first, last, width, height)
 
         # Create Folder in server + version it
-        vs_system = self.root().project().versioning_system()
         next_version = blast_folder.compute_new_version(default_prefix='B')
 
         worker.message('Creating folder version ' + next_version + ':' + blast_folder.dirname.get())
         blast_folder.add_to_versioning()
         blast_folder.create_new_version(next_version, False)
         dst = blast_folder.get_version_path(next_version, in_repo=True)
-        vs_system.add_version_to_version(blender_scene, next_version, "HEAD")
 
         # COPY
-        worker.set_progress(9, STEPS, 'Copying Blast to Server')
+        worker.set_progress(9, 10, 'Copying Blast to Server')
         to_copy = [os.path.join(local_path, file) for file in glob.glob1(local_path, "*.png")]
         for copy_file in to_copy:
             worker.message('Copying %s -> %s' % (copy_file, dst))
@@ -240,6 +206,44 @@ class BlenderBlastProduct(BlenderProduct):
 
         if job.update_prod_tracker.get():
             self._task.add_comment("Auto Blast %s" % next_version, status=job.prod_tracker_status.get())
+
+    def build(self, job, worker):
+        import tempfile
+        import functools
+        import bpy
+        import glob
+        import math
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        source = self.get_scene()
+
+        STEPS = 10
+
+        # Publish the scene with the auto versions
+        try:
+            blender_scene = source.get_work_file()
+        except AttributeError:
+            blender_scene = source
+
+        blender_utils.open_scene(blender_scene.path())
+        worker.set_progress(0, STEPS, 'Processing Scene.')
+
+        # update sounds
+        self.load_shot_sounds()
+
+        camera = ''
+        first, last = self._shot.montage.get_scene_range()
+        width, height = self._shot.get_resolution()
+        sounds = []
+
+        name = os.path.basename(blender_scene.path()).split('.', 1)[0]
+        local_path = tempfile.mkdtemp(prefix=name)
+        worker.message("Blast into %s" % os.path.join(local_path, "%s.####" % name))
+        worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
+
+        bpy.app.handlers.render_complete.append(functools.partial(self.render_ended, worker, job, local_path))
+        self._blast(job, worker, os.path.join(local_path, "%s.####" % name), first, last, width, height)
+        self.render_ended(worker, job, local_path)
 
     def on_validate(self, rvs_file):
         import threading

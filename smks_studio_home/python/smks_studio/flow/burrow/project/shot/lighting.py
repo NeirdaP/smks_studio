@@ -72,6 +72,9 @@ class ConfoAnimTask(BaseLightingTask):
 
     def __init__(self, parent, name):
         super(ConfoAnimTask, self).__init__(parent, name)
+        blast = self.get_product_of_type(BlenderBlastProduct)
+        if blast:
+            blast.main_source.set(None)
         self.lighting_requirements = 0
 
     def available_product_types(self):

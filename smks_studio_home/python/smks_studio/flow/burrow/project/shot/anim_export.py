@@ -19,6 +19,7 @@ from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 
 from ..asset.actors import MayaAnimActor
 from ..casting.asset_actor_input import AssetActorInput
+from ...products.maya import MayaProduct
 
 
 class ActorAnimChoices(SmksMultiChoice):
@@ -33,7 +34,9 @@ class ActorAnimChoices(SmksMultiChoice):
 class ExportAnimData(SmksAction):
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
+
     send_to_muster = flow.Param(True).ui(editor="bool")
+    run_blast = flow.BoolParam(False)
 
     def __init__(self, parent, name):
         super(ExportAnimData, self).__init__(parent, name)
@@ -53,6 +56,7 @@ class ExportAnimData(SmksAction):
             import threading
 
             if self.send_to_muster.get():
+                self._task.muster_bake_anim_data.submit.run_blast.set(self.run_blast.get())
                 return self._task.muster_bake_anim_data.submit.run(self.OK)
             else:
                 self.process = threading.Thread(target=self.thread_process)
@@ -82,7 +86,6 @@ class ExportAnimData(SmksAction):
     def create_confo_anim(self):
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
-        from .anim import MayaAnimProduct
 
         for product in self._task.products.mapped_items():
             if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
@@ -141,7 +144,6 @@ class AssetAnimBakedJob(MayaLocalJob):
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
-        from .anim import MayaAnimProduct
 
         scale = 0.1
         if not self.rescale.get():
@@ -149,7 +151,11 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
 
-        source = self._task.get_product_of_type(MayaAnimProduct)
+        do_pre_bake = False
+        source = self._task.get_product_of_type(MayaPreBakeProduct)
+        if not source:
+            source = self._task.get_product_of_type(MayaAnimProduct)
+            do_pre_bake = True
 
         max = 1 + len(self.anim_actor.get())
 
@@ -157,12 +163,13 @@ class AssetAnimBakedJob(MayaLocalJob):
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
         range = self._task._shot.get_range_with_preroll()
 
-        worker.set_progress(0.5, max, 'Baking Constraints')
-        maya_utils.bake_constrained_ctrls()
+        if do_pre_bake:
+            worker.set_progress(0.5, max, 'Baking Constraints')
+            maya_utils.bake_constrained_ctrls()
 
-        worker.set_progress(1, max, 'Unloading References')
-        for ref in cmds.ls(rf=True):
-            maya_utils.unload_reference(ref)
+            worker.set_progress(1, max, 'Unloading References')
+            for ref in cmds.ls(rf=True):
+                maya_utils.unload_reference(ref)
 
         for n, namespace in enumerate(self.anim_actor.get()):
 
@@ -395,7 +402,6 @@ class ExportAnimDataJob(OrganLocalJob):
     def create_confo_anim(self):
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
-        from .anim import MayaAnimProduct
 
         for product in self._task.products.mapped_items():
             if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
@@ -415,7 +421,7 @@ class ExportAnimDataJob(OrganLocalJob):
 
         confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
         blast = confo_task.get_product_of_type(BlenderBlastProduct, create=True)
-        blast.generate(force=True, do_publish=True, do_validate=False).wait()
+        blast.generate(force=True, do_publish=True, do_validate=False, update_prod_tracker=True).wait()
 
 
 class SubmitExportAnimDataJob(RunJobAction):
@@ -441,3 +447,57 @@ class ExportAnimDataJobs(SingleRunningJobs):
     @classmethod
     def mapped_type(cls):
         return ExportAnimDataJob
+
+
+class MayaAnimProduct(MayaProduct):
+    FAMILY = "AnimProduct"
+    _anim = flow.Parent(2)
+
+    def _process_scene(self, job, worker):
+        from maya import cmds
+        from smks_studio.flow.common.dcc_scripts.maya.utils import set_range
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+
+        # set timeline
+        first, last = self._task._shot.montage.get_scene_range()
+        set_range(first, last, messager=worker.message)
+
+        # Update casting from duplicated assets
+        casting = self._anim.get_casting()
+        refs = {}
+        if cmds.ls('duplicate_asset', type='objectSet'):
+            nodes = cmds.sets('duplicate_asset', query=True) or []
+            for n in nodes:
+                namespace = cmds.referenceQuery(n, namespace=True).replace(':', '')
+                refs[namespace] = cmds.referenceQuery(n, filename=True, withoutCopyNumber=True)
+        for namespace in refs:
+            asset, id = namespace.rsplit('_id', 1)
+            casted = casting.find(asset, id)
+            if not casted:
+                asset = self.root().project().assets.get_mapped(asset)
+                logger.info('Add duplicated reference {} to casting'.format(namespace))
+                casted = casting.add(asset, id, origin="Duplicated asset in Animation")
+                self._task.inputs.add_input_from_asset(asset, id)
+
+        self.post_configure_scene(worker)
+
+        # Clean Maya Actors
+        self.fix_actors_paths(job, worker)
+
+    def post_configure_scene(self, worker):
+        pass
+
+
+class MayaPreBakeProduct(MayaAnimProduct):
+    FAMILY = 'PreBake'
+
+    def post_configure_scene(self, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        worker.message('Baking Constraints')
+        maya_utils.bake_constrained_ctrls()
+
+        worker.message('Unloading References')
+        for ref in cmds.ls(rf=True):
+            maya_utils.unload_reference(ref)

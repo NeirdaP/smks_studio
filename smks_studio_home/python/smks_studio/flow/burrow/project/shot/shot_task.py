@@ -266,6 +266,7 @@ class BABGroup(Video):
             except flow.MappedNameError:
                 continue
             shot_images = None
+            shot_sounds = []
 
             default_product = shot_task.default_images_product()
             try:
@@ -289,41 +290,79 @@ class BABGroup(Video):
                             pass
                         break
 
-            if not shot_images:
-                continue
-            source_path = get_sequence_pattern(shot_images[1])
-            start = shot_images[2]
-            duration = shot_images[3] - shot_images[2] + 1
+            if shot_images:
+                source_path = get_sequence_pattern(shot_images[1])
+                start = shot_images[2]
+                duration = shot_images[3] - shot_images[2] + 1
 
-            source_dir, source_pattern = os.path.split(source_path)
-            if not os.path.isdir(source_dir):
-                continue
-            meta_files = glob.glob1(source_dir, "*.meta")
-            meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
+                source_dir, source_pattern = os.path.split(source_path)
+                if not os.path.isdir(source_dir):
+                    continue
+                meta_files = glob.glob1(source_dir, "*.meta")
+                meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
 
-            data = {}
-            logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
-            camera = 'unknown'
-            lens = 'unknown'
-            user = 'unknown'
+                data = {}
+                logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+                camera = 'unknown'
+                lens = 'unknown'
+                user = 'unknown'
 
-            shot_sounds = []
-            if os.path.exists(meta_file):
-                with open(meta_file) as fp:
-                    data = json.load(fp)
-                shot_sounds = data.get("sounds", [])
-                for sound in shot_sounds:
-                    if 'Humans_Rabbids' in sound['filename']:
-                        shot_sounds = [sound]
-                        break
+                if os.path.exists(meta_file):
+                    with open(meta_file) as fp:
+                        data = json.load(fp)
+                    shot_sounds = data.get("sounds", [])
+                    for sound in shot_sounds:
+                        if 'Humans_Rabbids' in sound['filename']:
+                            shot_sounds = [sound]
+                            break
 
-                for sound in shot_sounds:
-                    sound["offset"] += shot.montage.first.get()
-                    sound["path"] = os.path.join(source_dir, sound["filename"])
-                    sound["source_end"] = int(sound.get("source_end", 0))
-                    sound["source_start"] = int(sound.get("source_start", 0))
-                    sounds.append(sound)
-                fps = data.get("frame_rate", fps)
+                    for sound in shot_sounds:
+                        sound["offset"] += shot.montage.first.get()
+                        sound["path"] = os.path.join(source_dir, sound["filename"])
+                        sound["source_end"] = int(sound.get("source_end", 0))
+                        sound["source_start"] = int(sound.get("source_start", 0))
+                        sounds.append(sound)
+                    fps = data.get("frame_rate", fps)
+
+                if data:
+                    duration = data.get('frame_count')
+
+                if burn_in:
+                    frames_info = data.get('frame_data', dict())
+                    if not isinstance(frames_info, dict):
+                        frames_info = dict()
+
+                    burned_path = tempfile.mkdtemp(suffix="BURNED")
+                    max = len(os.listdir(source_dir))
+                    logger.info("Burning metadata\nprogress:0")
+                    for i, file in enumerate(sorted(os.listdir(source_dir))):
+                        logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
+                        dst = os.path.join(burned_path, file)
+                        src = os.path.join(source_dir, file)
+                        shutil.copyfile(src, dst)
+                        if is_image(file):
+                            try:
+                                frame = get_frame_id(file)
+                            except ValueError:
+                                continue
+                            frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
+                            date = datetime.datetime.fromtimestamp(file_modification_date(src)).strftime('%Y/%m/%d %Hh%M')
+                            info = [
+                                "Shot:%s" % shot.name(), "Start:%s" % start,
+                                "Frame:%s" % get_frame_id(file), "End:%s" % (start + duration),
+                                "Camera:%s" % frame_info.get('camera', camera),
+                                "Date:%s" % date,
+                                "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
+                            ]
+                            burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
+                    logger.info("Burning metadata\nprogress:100")
+                    source_path = os.path.join(burned_path, os.path.basename(source_path))
+
+                images.append(dict(
+                    path=source_path,
+                    images_start=start, duration=duration, fps=fps,
+                    edit_start=shot.montage.first.get()
+                ))
 
             if not shot_sounds:
                 for sound_path in shot.get_sounds():
@@ -331,46 +370,6 @@ class BABGroup(Video):
                     sound["offset"] = shot.montage.first.get()
                     sound["path"] = sound_path
                     sounds.append(sound)
-
-            if data:
-                duration = data.get('frame_count')
-
-            if burn_in:
-                frames_info = data.get('frame_data', dict())
-                if not isinstance(frames_info, dict):
-                    frames_info = dict()
-
-                burned_path = tempfile.mkdtemp(suffix="BURNED")
-                max = len(os.listdir(source_dir))
-                logger.info("Burning metadata\nprogress:0")
-                for i, file in enumerate(sorted(os.listdir(source_dir))):
-                    logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
-                    dst = os.path.join(burned_path, file)
-                    src = os.path.join(source_dir, file)
-                    shutil.copyfile(src, dst)
-                    if is_image(file):
-                        try:
-                            frame = get_frame_id(file)
-                        except ValueError:
-                            continue
-                        frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
-                        date = datetime.datetime.fromtimestamp(file_modification_date(src)).strftime('%Y/%m/%d %Hh%M')
-                        info = [
-                            "Shot:%s" % shot.name(), "Start:%s" % start,
-                            "Frame:%s" % get_frame_id(file), "End:%s" % (start + duration),
-                            "Camera:%s" % frame_info.get('camera', camera),
-                            "Date:%s" % date,
-                            "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
-                        ]
-                        burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
-                logger.info("Burning metadata\nprogress:100")
-                source_path = os.path.join(burned_path, os.path.basename(source_path))
-
-            images.append(dict(
-                path=source_path,
-                images_start=start, duration=duration, fps=fps,
-                edit_start=shot.montage.first.get()
-            ))
 
         format = 'mp4'
         if conversion_preset:
