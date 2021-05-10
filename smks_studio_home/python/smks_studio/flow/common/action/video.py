@@ -925,18 +925,24 @@ class ConvertVideo(object):
                 break
 
         if not one_directory:
+            logger.info("Downloading images...\nprogress:0")
             cwd = os.path.join(tempfile.tempdir, "SMKS_BAB_CACHE")
             try:
                 os.makedirs(cwd)
             except OSError:
                 pass
-            for sequence in sequences:
+            count = len(sequences)
+            for i, sequence in enumerate(sequences):
+                logger.info("Downloading images %s...\nprogress:%s" % (sequence['path'], 80*i/count))
                 seq_dir = os.path.dirname(sequence['path'])
                 for file in os.listdir(seq_dir):
                     file_utils.copy_file(os.path.join(seq_dir, file), cwd,
                                          if_exists_behavior=file_utils.SKIP_IF_EXISTS, logger=logger.debug)
                 sequence['path'] = os.path.basename(sequence['path'])
-            for sound in sounds:
+
+            count = len(sounds)
+            for i, sound in enumerate(sounds):
+                logger.info("Downloading sounds...\nprogress:%s" % (80+20*i/count))
                 seq_dir = os.path.dirname(sound['path'])
                 for file in os.listdir(seq_dir):
                     if file_utils.is_audio(file):
