@@ -32,11 +32,14 @@ from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyAct
 from ...work_files.maya import MayaWork
 
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.utils.flow_utils import ActionMirror
 
 from ..casting.asset_actor_input import AssetActorInput
 from .anim_ingest import AnimaBlastProduct
-from .anim_export import ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs
+from .anim_export import (
+    ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
+    MayaAnimProduct, MayaPreBakeProduct
+)
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -153,7 +156,6 @@ class UpdateCamerasAction(flow.Action):
     def run(self, button):
         if button is self.CANCEL:
             return
-        from smks_studio.flow.common.jobs.worker.worker import FakeWorker
         from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
 
         worker = FakeMayaWorker()
@@ -263,7 +265,7 @@ class ImportPrevizAction(SmksAction):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from . import UbiPrevizAlembicIngest, UbiPrevizMayaBaked
+        from . import UbiPrevizMayaBaked
 
         try:
             previz_task = self._asset.get_task("Previz")
@@ -872,40 +874,6 @@ class MayaLayoutProduct(MayaProduct):
         self.fix_actors_paths(job, worker)
 
 
-class MayaAnimProduct(MayaProduct):
-    FAMILY = "AnimProduct"
-    _anim = flow.Parent(2)
-
-    def _process_scene(self, job, worker):
-        from maya import cmds
-        from smks_studio.flow.common.dcc_scripts.maya.utils import set_range
-        logger = logging.getLogger("kabaret.smks_studio.maya")
-
-        # set timeline
-        first, last = self._task._shot.montage.get_scene_range()
-        set_range(first, last, messager=worker.message)
-
-        # Update casting from duplicated assets
-        casting = self._anim.get_casting()
-        refs = {}
-        if cmds.ls('duplicate_asset', type='objectSet'):
-            nodes = cmds.sets('duplicate_asset', query=True) or []
-            for n in nodes:
-                namespace = cmds.referenceQuery(n, namespace=True).replace(':', '')
-                refs[namespace] = cmds.referenceQuery(n, filename=True, withoutCopyNumber=True)
-        for namespace in refs:
-            asset, id = namespace.rsplit('_id', 1)
-            casted = casting.find(asset, id)
-            if not casted:
-                asset = self.root().project().assets.get_mapped(asset)
-                logger.info('Add duplicated reference {} to casting'.format(namespace))
-                casted = casting.add(asset, id, origin="Duplicated asset in Animation")
-                self._task.inputs.add_input_from_asset(asset, id)
-
-        # Clean Maya Actors
-        self.fix_actors_paths(job, worker)
-
-
 class BaseAnimTask(ShotProductTask):
     TYPENAME = 'Animation'
     ICON = 'anim'
@@ -946,6 +914,10 @@ class AnimTask(BaseAnimTask):
         if anim_baked:
             self.products.remove(anim_baked.name())
 
+        anim_product = self.get_product_of_type(MayaAnimProduct, strict=True)
+        if anim_product:
+            anim_product.main_source.set(None)
+
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
                 MayaBlastProduct, AnimaBlastProduct, MayaSceneDescription,
@@ -979,9 +951,10 @@ class AnimTask(BaseAnimTask):
         super(AnimTask, self).on_validate(product)
 
         if isinstance(product, MayaAnimWork):
-            new_product = self.get_product_of_type(MayaAnimProduct, create=True)
-            new_product.main_source.set(product)
-            new_product.generate(force=True, do_publish=True, do_validate=True)
+            if not self.get_product_of_type(MayaPreBakeProduct, strict=True):
+                new_product = self.get_product_of_type(MayaPreBakeProduct, strict=True, create=True)
+                new_product.main_source.set(product)
+                new_product.generate(force=True, do_publish=True, do_validate=True)
 
         elif not isinstance(product, MayaBlastProduct) \
                 or not isinstance(product, (MayaAnimProduct, ActorsAttributesJsonProduct)) \

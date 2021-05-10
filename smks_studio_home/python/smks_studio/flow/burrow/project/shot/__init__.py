@@ -26,7 +26,8 @@ from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, May
 from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
-from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, CameraMayaProduct, AnimTask
+from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, \
+    CameraMayaProduct, AnimTask, MayaAnimProduct
 from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
@@ -1792,7 +1793,6 @@ class Shots(Tasks):
     def ingest_mayascenes(self, sequence_name, shot_name, task, shot, folder):
         """Import maya scenes in Kabaret"""
         import shutil
-        from smks_studio.flow.burrow.project.shot.anim import MayaLayoutProduct, MayaAnimProduct
         from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
         logger = logging.getLogger("kabaret.smks_studio.ingest")
