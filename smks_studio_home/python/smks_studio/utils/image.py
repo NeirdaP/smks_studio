@@ -133,7 +133,7 @@ def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFon
 
     """
     import logging
-    from qtpy import QtGui, QtCore
+    from qtpy import QtGui
 
     logger = logging.getLogger("kabaret.smks_studio.images")
     logger.info("Burning metadata\nprogress:0")
@@ -179,7 +179,7 @@ def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFon
 def burn_text(src_path, text, dst_path, bottom_text='' ,font="verdana", size_font=12, align_x="left", align_y="top",
               margin_x=10, margin_y=10, supa_logo_size=(0.1, 0.1)):
 
-    from qtpy import QtWidgets, QtGui, QtCore
+    from qtpy import QtGui, QtCore
 
     # get a font
     font = QtGui.QFont(font, size_font, QtGui.QFont.Bold)
@@ -223,8 +223,9 @@ def burn_text(src_path, text, dst_path, bottom_text='' ,font="verdana", size_fon
         p.drawImage(0, 0, logo_scaled)
 
     # Verifing the folder destination existing
-    if not os.path.isfile(dst_path):
-        os.mkdir(os.path.dirname(dst_path))
+    parent_folder = os.path.dirname(dst_path)
+    if not os.path.isdir(parent_folder):
+        os.mkdir(parent_folder)
     image.save(dst_path)
 
 
