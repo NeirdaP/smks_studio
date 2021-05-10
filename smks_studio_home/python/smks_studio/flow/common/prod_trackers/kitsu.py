@@ -338,13 +338,11 @@ class KitsuClient(ProdTrackerClient):
 
     @handle_route_error
     def get_task_status(self, task):
-        if isinstance(task, dict):
-            task = task['id']
-        status = gazu.task.get_task_status(task)
-
-        if status not in self._status:
+        if not isinstance(task, dict):
+            task = gazu.client.get("/data/tasks/%s" % task)
+        if task['task_status_id'] not in self._status:
             self._update_status()
-        return self._status[status]['short_name'].upper()
+        return self._status[task['task_status_id']]['short_name'].upper()
 
     @handle_route_error
     def get_task_assigned_user(self, task):
