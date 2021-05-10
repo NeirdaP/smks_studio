@@ -83,6 +83,7 @@ class BlenderAssetDescription(AssetDescriptionJson):
         return textures
 
     def get_extra_description(self):
+        import logging
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
         extra_info = dict(controllers=dict(), roots=dict())
@@ -93,7 +94,11 @@ class BlenderAssetDescription(AssetDescriptionJson):
                 if type(value) in (int, float, bool, str, list, dict):
                     user_attributes[key] = value
             properties['user_attributes'] = user_attributes
-            properties['parent'] = c_rig_add.parent.name
+            parent = c_rig_add.parent
+            if parent:
+                properties['parent'] = parent.name
+            else:
+                logging.getLogger("kabaret.smks_studio.blender").warning("C Rig Add %s has no parent" % c_rig_add.name)
             extra_info["controllers"][c_rig_add.name] = properties
 
         for root in utils.find_objects("*%s:ROOT.*" % self.asset.name()):
