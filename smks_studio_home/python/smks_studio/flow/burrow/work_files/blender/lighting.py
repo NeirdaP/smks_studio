@@ -785,7 +785,7 @@ class BlenderLightingWork(BlenderWork):
             reference_external_scene(actor_filepath,
                                      library_override=False,
                                      id=namespace,
-                                     instanciate=False,
+                                     instanciate=True,
                                      collection_pattern=asset_col_pattern,
                                      destination=asset_type_col)
 
