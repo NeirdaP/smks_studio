@@ -937,7 +937,7 @@ class ConvertVideo(object):
                 seq_dir = os.path.dirname(sequence['path'])
                 for file in os.listdir(seq_dir):
                     file_utils.copy_file(os.path.join(seq_dir, file), cwd,
-                                         if_exists_behavior=file_utils.SKIP_IF_EXISTS, logger=logger.debug)
+                                         if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug)
                 sequence['path'] = os.path.basename(sequence['path'])
 
             count = len(sounds)
@@ -947,7 +947,7 @@ class ConvertVideo(object):
                 for file in os.listdir(seq_dir):
                     if file_utils.is_audio(file):
                         file_utils.copy_file(os.path.join(seq_dir, file), cwd,
-                                         if_exists_behavior=file_utils.SKIP_IF_EXISTS, logger=logger.debug)
+                                         if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug)
                 sound['path'] = os.path.basename(sound['path'])
         else:
             cwd = os.path.dirname(cls.executable())
