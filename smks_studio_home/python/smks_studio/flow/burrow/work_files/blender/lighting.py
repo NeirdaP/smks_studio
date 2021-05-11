@@ -577,10 +577,8 @@ class BlenderLightingWork(BlenderWork):
                 else:
                     continue
 
-                print("SAUCISSE", kwargs, product)
                 if (kwargs.get("extra_attributes") and isinstance(product, (ActorsAttributesJsonProduct,
                                                                             BlenderActorsAttributesJsonProduct))):
-
                     to_update.append(input)
                 elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
                     to_update.append(input)
