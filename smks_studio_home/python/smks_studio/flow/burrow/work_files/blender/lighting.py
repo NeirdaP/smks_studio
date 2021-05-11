@@ -473,6 +473,10 @@ class BlenderLightingWork(BlenderWork):
         super(BlenderLightingWork, self).__init__(parent, name)
         self.list_changed_elements = []
 
+    def on_validate(self, file):
+        super(BlenderLightingWork, self).on_validate(file)
+        return dict(next_action=self.muster.submit.oid())
+
     def get_context_node(self):
         return self._context
 
