@@ -310,14 +310,14 @@ class BABGroup(Video):
                 if os.path.exists(meta_file):
                     with open(meta_file) as fp:
                         data = json.load(fp)
-                    shot_sounds = data.get("sounds", [])
-                    for sound in shot_sounds:
-                        if 'Humans_Rabbids' in sound['filename']:
-                            shot_sounds = [sound]
-                            break
+                    # shot_sounds = data.get("sounds", [])
+                    # for sound in shot_sounds:
+                    #     if 'Humans_Rabbids' in sound['filename']:
+                    #         shot_sounds = [sound]
+                    #         break
 
                     for sound in shot_sounds:
-                        sound["offset"] += shot.montage.first.get()
+                        sound["offset"] = shot.montage.first.get()
                         sound["path"] = os.path.join(source_dir, sound["filename"])
                         sound["source_end"] = int(sound.get("source_end", 0))
                         sound["source_start"] = int(sound.get("source_start", 0))

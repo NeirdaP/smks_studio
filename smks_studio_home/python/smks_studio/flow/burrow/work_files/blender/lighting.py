@@ -175,6 +175,96 @@ class UpdateViewLayersAction(flow.Action):
         self._work.create_view_layers()
         logger.info("Update Ended")
 
+class CorrectSmokeAction(flow.Action):
+    """
+    This action set good parameters to the Smoke, delete drivers that are linked and baked the animation if the option
+    is selected.
+    """
+    velocity_normal = flow.FloatParam(0.5)
+    object_velocity = flow.FloatParam(0.2)
+    randomize = flow.FloatParam(0.1).ui(tooltip= "Set the random factor parameter")
+    multiply_number = flow.FloatParam(70).ui(tooltip="Set number to (start_frame*end_frame)*multiply_number")
+    bake_animation = flow.BoolParam(True).ui(tooltip="Check the first and latest frame of any emission and bake the animation")
+
+    def run(self, button):
+        import bpy
+        from math import ceil
+
+        frame_start_emission_min = None
+        frame_end_emission_max = None
+
+        #Check all the smoke in the scene
+        for collection in bpy.data.collections:
+            # Check if Smoke in the collection name
+            if "Smoke" in collection.name:
+                print(collection.name)
+                for obj in collection.all_objects:
+                    # Get the emitter MSH
+                    if "Emitter" in obj.name:
+                        print(obj.name)
+                        settings = obj.particle_systems['ParticleSettings'].settings
+
+                        # Set de maximum and the minimum frame of emission
+                        emission_frame_end = settings.frame_end
+                        emission_frame_start = settings.frame_start
+
+                        if frame_end_emission_max != None:
+                            if emission_frame_end > frame_end_emission_max:
+                                frame_end_emission_max = emission_frame_end
+                        else:
+                            frame_end_emission_max = emission_frame_end
+
+                        if frame_start_emission_min != None:
+                            if emission_frame_start < frame_start_emission_min:
+                                frame_start_emission_min = emission_frame_start
+                        else:
+                            frame_start_emission_min = emission_frame_start
+
+                        # Remove all the driver
+                        settings.driver_remove("lifetime")
+                        settings.driver_remove("normal_factor")
+                        settings.driver_remove("object_align_factor")
+                        settings.driver_remove("particle_size")
+                        settings.driver_remove("normal_factor")
+
+                        # Set the settings correctly
+                        # Velocity > Normal
+                        settings.normal_factor = self.velocity_normal
+                        # Velocity > Object Aligned X,Y,Z
+                        settings.object_align_factor[0] = 0
+                        settings.object_align_factor[1] = 0
+                        settings.object_align_factor[2] = 0
+                        # Velocity > Randomize
+                        settings.factor_random = self.randomize
+                        # Velocity > Objet Velocity
+                        settings.object_factor = self.object_velocity
+                        # Render > Scale
+                        settings.particle_size = settings.particle_size / 10
+
+                        # Emission > Number
+                        settings.count = (emission_frame_end - emission_frame_start) * self.multiply_number
+
+                        settings.lifetime = (emission_frame_end - emission_frame_start)
+
+                        # Emission > Frame Start
+                        settings.frame_start = settings.frame_start - ceil(settings.lifetime)
+
+        # Option for baking the animation of the smoke
+        if self.bake_animation:
+            # Bake animation
+            bpy.context.scene.render.simplify_subdivision = 0
+
+            # Take de minimum and maximum end
+            # Make sure emission start and end frame are not null
+            if (frame_start_emission_min or frame_end_emission_max) == None:
+                frame_start_emission_min = bpy.context.scene.frame_start
+                frame_end_emission_max = bpy.context.scene.frame_end
+
+            print("Bake the animation from " + str(int(frame_start_emission_min)) + " to " + str(int(frame_end_emission_max)) )
+            bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max,
+                             visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
+
+
 
 class RemoveEmptyViewLayersAction(flow.Action):
     _work = flow.Parent(3)
@@ -458,7 +548,7 @@ class ConfoAnimContext(LightingContext):
         select_assets = flow.Child(SelectAsset)
         exclude_assets = flow.Child(ExcludeAsset)
         update_alembic = flow.Child(UpdateAlembicAction)
-
+        correct_smoke = flow.Child(CorrectSmokeAction)
 
 class BlenderLightingWork(BlenderWork):
 
@@ -472,6 +562,10 @@ class BlenderLightingWork(BlenderWork):
     def __init__(self, parent, name):
         super(BlenderLightingWork, self).__init__(parent, name)
         self.list_changed_elements = []
+
+    def on_validate(self, file):
+        super(BlenderLightingWork, self).on_validate(file)
+        return dict(next_action=self.muster.submit.oid())
 
     def get_context_node(self):
         return self._context
@@ -577,10 +671,8 @@ class BlenderLightingWork(BlenderWork):
                 else:
                     continue
 
-                print("SAUCISSE", kwargs, product)
                 if (kwargs.get("extra_attributes") and isinstance(product, (ActorsAttributesJsonProduct,
                                                                             BlenderActorsAttributesJsonProduct))):
-
                     to_update.append(input)
                 elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
                     to_update.append(input)
@@ -954,8 +1046,8 @@ class BlenderLightingWork(BlenderWork):
                 master_col = new_col
                 for obj in blender_utils.find_collection(self.default_collection_name()).all_objects:
 
-                    # get only meshes
-                    if obj.type != "MESH":
+                    # get only meshes and instances
+                    if obj.type != "MESH" and not (obj.type == 'EMPTY' and obj.is_instancer):
                         continue
 
                     # do not evaluated object in viewLayers or in lighting_col

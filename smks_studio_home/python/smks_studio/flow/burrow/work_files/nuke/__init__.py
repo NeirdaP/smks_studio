@@ -432,6 +432,10 @@ class NukeWork(Work):
         self.default_width = 80  # cannot get real width due to batch mode
         self.default_height = 80  # cannot get real height due to batch mode
 
+    def on_validate(self, file):
+        super(NukeWork, self).on_validate(file)
+        return dict(next_action=self.muster.submit.oid())
+
     def pre_build_work(self):
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
