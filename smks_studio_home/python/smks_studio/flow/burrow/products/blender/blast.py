@@ -98,6 +98,7 @@ class BlenderBlastProduct(BlenderProduct):
     def __init__(self, parent, name):
         super(BlenderBlastProduct, self).__init__(parent, name)
         self.folder = self.file
+        self.send_to_prod_tracker.burn_in.set(False)
 
     def get_main_exr_layer(self):
         return ""
@@ -129,6 +130,7 @@ class BlenderBlastProduct(BlenderProduct):
 
     def _blast(self, job, worker, blast_path, start, end, width, height):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
 
         worker.message("Blasting %s -> %s (%sx%s)" % (start, end, width, height))
 
@@ -149,6 +151,10 @@ class BlenderBlastProduct(BlenderProduct):
         bpy.context.scene.render.use_stamp_lens = True
         bpy.context.scene.render.use_stamp_marker = True
 
+        bpy.context.scene.eevee.taa_render_samples = 2
+        bpy.context.scene.eevee.taa_samples = 2
+        bpy.context.scene.render.simplify_subdivision_render = 2
+
         def render_handler(scene):
             try:
                 worker.set_progress(1.01 * (scene.frame_current - start + 1) * 0.9, (end - start + 1),
@@ -157,14 +163,31 @@ class BlenderBlastProduct(BlenderProduct):
                 worker.message(str(e))
                 scene.frame_current = end
         bpy.app.handlers.render_write.append(render_handler)
+        camera = utils.get_camera([bpy.data.cameras[0].name])
+        print("CAMERA", camera, bpy.data.cameras[0].name)
+
+        for scene in bpy.data.scenes:
+            scene.camera = camera
 
         for window in bpy.context.window_manager.windows:
             screen = window.screen
-
             for area in screen.areas:
                 if area.type == 'VIEW_3D':
-                    override = {'window': window, 'screen': screen, 'area': area}
-                    bpy.ops.render.opengl(override, animation=True, view_context=False)
+                    utils.select([camera])
+
+                    for space in area.spaces:
+                        space.shading.type = 'MATERIAL'
+                        space.show_gizmo = False
+                        space.overlay.show_overlays = False
+                        space.shading.use_scene_lights = False
+                        space.shading.use_scene_world = False
+                        space.active.region_3d.view_perspective = 'CAMERA'
+                        space.camera = camera
+
+                    override = {'window': window, 'screen': screen,
+                                'space': space, 'area': area, 'camera': camera}
+                    print(override, camera)
+                    bpy.ops.render.opengl(override, animation=True, view_context=True)
                     break
 
     def load_shot_sounds(self):
