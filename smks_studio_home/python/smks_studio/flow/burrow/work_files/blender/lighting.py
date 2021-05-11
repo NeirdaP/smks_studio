@@ -954,8 +954,8 @@ class BlenderLightingWork(BlenderWork):
                 master_col = new_col
                 for obj in blender_utils.find_collection(self.default_collection_name()).all_objects:
 
-                    # get only meshes
-                    if obj.type != "MESH":
+                    # get only meshes and instances
+                    if obj.type != "MESH" and not (obj.type == 'EMPTY' and obj.is_instancer):
                         continue
 
                     # do not evaluated object in viewLayers or in lighting_col
