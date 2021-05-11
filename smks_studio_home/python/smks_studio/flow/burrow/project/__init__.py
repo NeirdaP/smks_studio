@@ -472,6 +472,8 @@ class BurrowProject(SmksProject):
         return client
     
     def update_current_user_tasks(self):
+        return
+        # TOO LONG
         client = self.production_tracker_client()
         try:
             current_user = self.root().session().cmds.Flow.current_user()

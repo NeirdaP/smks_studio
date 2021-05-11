@@ -312,8 +312,8 @@ class ProductTask(Task):
         return None
 
     def get_product_of_type(self, product_type, create=False, strict=False):
-        products = self.outputs.mapped_items()
-        for product in products:
+        for product in self.outputs.mapped_names():
+            product = self.outputs.get_mapped(product)
             if not strict and isinstance(product, product_type):
                 return product
             elif type(product) is product_type:
