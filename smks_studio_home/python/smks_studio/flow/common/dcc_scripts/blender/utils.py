@@ -705,6 +705,7 @@ def save_scene(filepath=None, messager=None):
     """
     if messager:
         messager("Save %s" % (filepath or bpy.data.libraries[0].filepath))
+    bpy.context.preferences.filepaths.save_version = 0
     bpy.context.preferences.filepaths.use_relative_paths = False
     bpy.ops.file.make_paths_absolute()
 
@@ -730,7 +731,10 @@ def select(objects, replace=True):
     if replace:
         unselect_all()
     for object in objects:
-        object.hide_select = False
+        try:
+            object.hide_select = False
+        except AttributeError:
+            pass
         try:
             object.select_set(state=True)
             if object.instance_type == "COLLECTION" and object.instance_collection:
@@ -903,8 +907,10 @@ def get_camera(names):
 
     for name in names:
         for obj in bpy.data.objects:
-            if obj.type == "CAMERA" and fnmatch.fnmatch(obj.name, name):
-                return obj
+            if obj.type == "CAMERA":
+                camera = obj.data
+                if fnmatch.fnmatch(camera.name, name):
+                    return obj
 
 
 def set_active_camera(camera):
