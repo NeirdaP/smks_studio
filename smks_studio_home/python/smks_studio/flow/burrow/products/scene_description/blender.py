@@ -73,9 +73,6 @@ class BlenderSceneDescription(SceneDescriptionJson):
         asset_root = blender_utils.get_root_from_reference(scene_reference_id)
         asset_col = blender_utils.get_root_from_reference(scene_reference_id, get_type="collection")
 
-        if not asset_col or not asset_root:
-            return
-
         if "translation" in asset_dict:
             btransforms = cls.transforms_to_blender(asset_dict.get("translation", (0, 0, 0)),
                                                     asset_dict.get("rotation", (0, 0, 0)),
@@ -89,11 +86,16 @@ class BlenderSceneDescription(SceneDescriptionJson):
                     if blender_utils.compare_transformations(similar_transforms, btransforms):
                         blender_utils.hide_collection(asset_col)
                         return
-
-            if not have_alembic(asset_col.all_objects):
-                asset_root.location = btransforms["translation"]
-                asset_root.rotation_euler = btransforms["rotation"]
-                asset_root.scale = btransforms["scale"]
+            if asset_col or asset_root:
+                if asset_col:
+                    if not have_alembic(asset_col.all_objects):
+                        asset_root.location = btransforms["translation"]
+                        asset_root.rotation_euler = btransforms["rotation"]
+                        asset_root.scale = btransforms["scale"]
+                else:
+                    asset_root.location = btransforms["translation"]
+                    asset_root.rotation_euler = btransforms["rotation"]
+                    asset_root.scale = btransforms["scale"]
 
     def transforms_to_blender(location, rotation, scale):
         import math
