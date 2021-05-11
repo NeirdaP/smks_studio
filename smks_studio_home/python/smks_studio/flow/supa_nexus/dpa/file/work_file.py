@@ -411,11 +411,13 @@ class Work(SmksObject, flow.InjectionProvider, FolderMixin):
                 except Exception as e:
                     print("Cannot update ", parent_oid, e)
                 else:
-                    time.sleep(120)
+                    time.sleep(70)
 
     def on_validate(self, file):
         import threading
+        import time
         threading.Thread(target=self._update_refs, args=[file]).start()
+        time.sleep(0.5)
         try:
             self._task.on_validate(self)
         except AttributeError as e:

@@ -1870,25 +1870,27 @@ class Shots(Tasks):
         blasts = sorted(blasts)  # SSAO blast need to be before the color one
         if len(blasts) < 2:
             logger.error('Some blasts are missing for shot "{}"'.format(asset))
-        self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH', force=True)
+        # self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH', force=True)
 
-        product = task.outputs.get_product_of_type(MayaBlastProduct, create=True)
+        product = task.outputs.get_product_of_type(MayaBlastProduct, strict=True, create=True)
         try:
             os.makedirs(os.path.dirname(product.movie.path()))  # ??? Dossier pas cree par Kabaret ?
         except OSError as exception:
             if exception.errno != errno.EEXIST:
                 raise
-        img_seq_dest = product.movie.path().replace('.mp4', '').replace('_Blast', '-Blast')
+        img_seq_dest = product.file_path()
         try:
-            shutil.rmtree(img_seq_dest)
+            os.makedirs(img_seq_dest)
         except OSError:
             pass
         img_seq_source = os.path.join(folder, 'Animation', 'OUTPUTS', os.path.split(folder)[1] + '-Blast')
         logger.debug('Copy Image Sequence blasts from {} to {}'.format(img_seq_source, img_seq_dest))
-        try:
-            shutil.copytree(img_seq_source, img_seq_dest)
-        except FileNotFoundError:
-            logger.error('The Image Sequence Blast is not available for shot "{}"'.format(asset))
+
+        for file in os.listdir(img_seq_source):
+            shutil.copyfile(os.path.join(img_seq_source, file), os.path.join(img_seq_dest, file))
+
+        product.auto_send_to_prod_tracker.set(False)
+        product.folder.do_publish("Anima Delivery", True)
 
     def add_previews_to_kitsu(self, sequence_name, shot_name, previews, task_name, is_main_preview=False, status=None, force=False):
         # Add blasts to Kitsu

@@ -104,9 +104,7 @@ class ExportAnimData(SmksAction):
             ActorsAttributesJsonProduct, CameraDistanceJsonProduct
         from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
-        anim_product_type = self._task.get_default_product_type()
-        anim_product = self._task.get_product_of_type(anim_product_type)
-
+        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
         self.generate_camera_alembic(anim_product)
 
         # Generate scene description and layout abc
@@ -189,8 +187,8 @@ class AssetAnimBakedJob(MayaLocalJob):
                 continue
 
             # LOAD REFERENCE
-            ref_path = make_smart_path(self._task.inputs.get_mapped(namespace).get_direct_read_path())
-            maya_utils.reload_reference(ref_path, namespace)
+            # ref_path = make_smart_path(self._task.inputs.get_mapped(namespace).get_direct_read_path())
+            # maya_utils.reload_reference(ref_path, namespace)
 
             asset_name = product.asset_from.get().name()
             maya_name = "%s:%s" % (namespace, asset_name)
@@ -198,6 +196,7 @@ class AssetAnimBakedJob(MayaLocalJob):
 
             # EXPORT ABC
             worker.set_progress(1+n, max, 'exporting alembic %s.' % namespace)
+            maya_utils.load_reference(namespace)
             try:
                 abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=scale)
             except Exception as error:
@@ -344,8 +343,8 @@ class ExportAnimDataJob(OrganLocalJob):
         from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
         worker.set_log_filename(self.get_log_filename())
 
-        anim_product_type = self._task.get_default_product_type()
-        anim_product = self._task.get_product_of_type(anim_product_type)
+        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
+
         STEPS = 10
 
         worker.set_progress(1, STEPS, "Generate Camera")
@@ -479,25 +478,38 @@ class MayaAnimProduct(MayaProduct):
                 casted = casting.add(asset, id, origin="Duplicated asset in Animation")
                 self._task.inputs.add_input_from_asset(asset, id)
 
-        self.post_configure_scene(worker)
-
         # Clean Maya Actors
         self.fix_actors_paths(job, worker)
+        self.post_configure_scene(job, worker)
 
-    def post_configure_scene(self, worker):
+    def post_configure_scene(self, job, worker):
         pass
 
 
 class MayaPreBakeProduct(MayaAnimProduct):
     FAMILY = 'PreBake'
 
-    def post_configure_scene(self, worker):
+    def post_configure_scene(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         worker.message('Baking Constraints')
         maya_utils.bake_constrained_ctrls()
 
+        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True, create=True)
+
+        maya_utils.save_scene(anim_product.file.path(), worker.message)
+        if job.do_publish.get():
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Initialize Product"
+            anim_product.file.do_publish(message, job.do_validate.get())
+            anim_product.file.touch()
+
         worker.message('Unloading References')
         for ref in cmds.ls(rf=True):
-            maya_utils.unload_reference(ref)
+            if not ref.startswith('CM'):
+                maya_utils.unload_reference(ref)
