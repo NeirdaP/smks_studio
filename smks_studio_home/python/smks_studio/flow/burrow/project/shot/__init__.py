@@ -1870,7 +1870,7 @@ class Shots(Tasks):
         blasts = sorted(blasts)  # SSAO blast need to be before the color one
         if len(blasts) < 2:
             logger.error('Some blasts are missing for shot "{}"'.format(asset))
-        # self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH', force=True)
+        self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH', force=True)
 
         product = task.outputs.get_product_of_type(MayaBlastProduct, strict=True, create=True)
         try:
