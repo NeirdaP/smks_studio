@@ -84,6 +84,7 @@ class ExportAnimData(SmksAction):
         job.wait()
 
     def create_confo_anim(self):
+        from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
@@ -97,7 +98,10 @@ class ExportAnimData(SmksAction):
         confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
         work = confo_task.get_default_work(create=True)
         if not os.path.isfile(work.file_path()) or confo_task.status.get() in ("TODO", "WTS"):
-            work.initialize(do_publish=True, do_validate=False)
+            work.initialize(do_publish=True, do_validate=False).wait()
+        if self.run_blast.get():
+            blast = confo_task.get_product_of_type(BlenderBlastProduct, create=True)
+            blast.generate(force=True, do_publish=True, do_validate=False, update_prod_tracker=True).wait()
 
     def thread_process(self):
         from smks_studio.flow.burrow.products.maya.attributes_json import \
