@@ -181,7 +181,7 @@ class BlenderBlastProduct(BlenderProduct):
                         space.overlay.show_overlays = False
                         space.shading.use_scene_lights = False
                         space.shading.use_scene_world = False
-                        space.active.region_3d.view_perspective = 'CAMERA'
+                        space.region_3d.view_perspective = 'CAMERA'
                         space.camera = camera
 
                     override = {'window': window, 'screen': screen,
