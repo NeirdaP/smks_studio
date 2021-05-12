@@ -9,9 +9,12 @@ from kabaret.flow import Child
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.values.user_value import UserValue
+from smks_kabaret.values.choices import SmksMultiChoice
+
 
 from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.action.video import ConversionPreset
 
 from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
@@ -470,7 +473,7 @@ class Shot(TasksGroupTask):
             if os.path.basename(root).startswith('.'):
                 continue
             for f in files:
-                if 'Humans_Rabbids' in f:
+                if 'Humans_Rabbids' in f and '_16b' not in f:
                     return ['/'.join([root, f])]
                 if f.endswith('.wav') and '_16b' not in f:
                     sounds_list.append('/'.join([root, f]))
@@ -1477,6 +1480,53 @@ class MakeAnimaDelivery(CopyAssetsAction):
         logging.getLogger("kabaret.smks_studio").info("Shots Packaging\nPost Process CLEAN PATHS IN MA FILES : DONE")
 
 
+class BABTaskChoice(flow.values.ChoiceValue):
+    CHOICES = ['Animation', 'Lighting', 'Compositing']
+
+
+class SequencesChoices(SmksMultiChoice):
+
+    _shots = flow.Parent(2)
+
+    def unfiltered_choices(self):
+        return [shot for shot in self._shots.mapped_names() if 'Sh' not in shot]
+
+
+class MakeBABsAction(SmksAction):
+    _shots = flow.Parent()
+
+    ICON = 'sequence'
+
+    DEFAULT_MESSAGE = 'Make BABs for sequences:'
+    OK = 'Davy want it !'
+
+    task = flow.Param(BABTaskChoice.CHOICES[0], BABTaskChoice)
+    send_to_prod_tracker = flow.BoolParam(True)
+    burn_in = flow.BoolParam(True)
+    # change_status = flow.BoolParam(False)
+    conversion_preset = flow.Param("", ConversionPreset).watched()
+
+    sequences = flow.Param([], SequencesChoices)
+
+    def run(self, button):
+        import threading
+        if button is self.CANCEL:
+            return
+        threading.Thread(target=self.process).start()
+
+    def process(self):
+        task_name = self.task.get()
+        burn_in, preset = self.burn_in.get(), self.conversion_preset.get_preset()
+        send_to_prod_tracker = self.send_to_prod_tracker.get()
+
+        for sequence in self.sequences.get():
+            sequence = self._shots.get_mapped(sequence)
+            task = sequence.get_task(task_name)
+            task.bab.build(burn_in, preset)
+            if send_to_prod_tracker:
+                task.bab.send_to_prod_tracker(False)
+
+
 class Shots(Tasks):
     ICON = 'sequence'
     TYPENAME = "Bank Production"
@@ -1489,6 +1539,9 @@ class Shots(Tasks):
     with flow.group("Ingest"):
         ingest_ubisoft = flow.Child(IngestUbisoftAction)
         ingest_anima = flow.Child(IngestAnimaAction)
+
+    with flow.group("BAB"):
+        make_babs = flow.Child(MakeBABsAction)
 
     with flow.group("Delivery"):
         make_anima_delivery = flow.Child(MakeAnimaDelivery)
