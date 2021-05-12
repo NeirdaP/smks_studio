@@ -399,11 +399,15 @@ def export_scene(file_path, objects=None, messager=None):
 
 
 def reap_reference(namespace, rmv_namespace=True):
+    ref = namespace
+    if not ref.endswith('RN'):
+        ref += 'RN'
 
-    if not cmds.objExists(namespace+'RN'):
+    if not cmds.objExists(ref):
         return
 
-    ref_path = cmds.referenceQuery(namespace+'RN', filename=True)
+    ref_path = cmds.referenceQuery(ref, filename=True)
+    cmds.file(ref_path, loadReference=ref)
     cmds.file(ref_path, importReference=True)
 
     if rmv_namespace:
