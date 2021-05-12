@@ -313,8 +313,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         destination = bpy.context.scene.collection
 
     # if lib already exists for instance collection, use the already linked collection
-    if instanciate and blender_path in [lib.filepath for lib in bpy.data.libraries]:
-
+    if instanciate and blender_path in [lib.filepath for lib in bpy.data.libraries if lib.users_id]:
         lib = bpy.data.libraries.get(os.path.basename(blender_path))
 
         external_cols = [user for user in lib.users_id if isinstance(user, Collection) if
