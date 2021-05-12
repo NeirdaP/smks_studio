@@ -114,6 +114,9 @@ class BlenderBlastProduct(BlenderProduct):
     def get_shot(self):
         return self._shot
 
+    def pre_make_product(self):
+        pass
+
     def get_scene(self):
         work = self.main_source.get() or self._task.default_work()
         return work.file
