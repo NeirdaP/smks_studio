@@ -12,6 +12,7 @@ from smks_studio.flow.common.file.afterfx import AfterFXScript, InitializeScript
 
 from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions
 from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.common.file.render_folder import RenderFolder
 
 from .shot_task import ShotTask
 from smks_studio.flow.common.event_log import EventLog
@@ -116,10 +117,10 @@ class CreateNewRenderVersionAction(flow.Action):
         self._polish.render.touch()
 
 
-class PolishRenderFolder(ReviewableFolder):
+class PolishRenderFolder(RenderFolder):
     
     polish = flow.Parent()
-    create_new_render_version = flow.Child(CreateNewRenderVersionAction).ui(hidden=True)
+    create_new_version_action = flow.Child(CreateNewRenderVersionAction).ui(hidden=True)
 
     show_path = flow.Child(ShowPathAction)
     
@@ -242,12 +243,27 @@ class OpenAEScriptAction(ActionMirror):
         self.set_mirrored_action(self._polish_parent.script.edit)
 
 
+class OpenRenderShortcut(ActionMirror):
+
+    ICON = 'pdplayer'
+
+    _comp = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenRenderShortcut, self).__init__(parent, name)
+        self.set_mirrored_action(self._comp.render.open)
+
+    def run(self, button):
+        return super(OpenRenderShortcut, self).run(button)
+
+
 class Polish(ShotTask):
 
     ICON = "polish"
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
 
     open_polish = flow.Child(OpenAEScriptAction).ui(default="True", hidden=True)
+    open_render = flow.Child(OpenRenderShortcut)
 
     script = flow.Child(PolishTaskScript)
     on_validate_options = flow.Child(OnValidateParams)
