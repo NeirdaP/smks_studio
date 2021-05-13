@@ -327,7 +327,7 @@ class ReviewableFolder(Folder):
 
         if warnings:
             logging.getLogger("kabaret.smks_studio.image").warning(
-                "Some images are suspect !\n\t-%s" % "\n\t-".join(warnings)
+                "Some images of %s are suspect !\n\t-%s" % (self.path(), "\n\t-".join(warnings))
             )
 
     def has_products(self):
