@@ -426,7 +426,9 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
 def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix=True, destination=None, messager=None):
     import fnmatch
+    import shutil
     import tempfile
+
     if not messager:
         messager = print_message
 
@@ -434,10 +436,16 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix
         messager("Wrong filepath %s" % blender_path)
         return
 
-    # Tweak to force import and not link with existing libraries
-    symlink = tempfile.NamedTemporaryFile(prefix=os.path.basename(blender_path).split('.', 1)[0], suffix='.blend').name
-    os.symlink(blender_path, symlink)
-    blender_path = symlink
+    for lib in bpy.data.libraries:
+        if lib.filepath == blender_path:
+            # Tweak to force import and not link with existing libraries
+            symlink = tempfile.NamedTemporaryFile(prefix=os.path.basename(blender_path).split('.', 1)[0], suffix='.blend').name
+            try:
+                os.symlink(blender_path, symlink)
+            except OSError:
+                shutil.copyfile(blender_path, symlink)
+            blender_path = symlink
+            break
 
     messager("Import %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=False) as (data_src, data_dst):
