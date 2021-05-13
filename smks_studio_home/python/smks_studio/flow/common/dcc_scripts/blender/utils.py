@@ -436,6 +436,7 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix
         messager("Wrong filepath %s" % blender_path)
         return
 
+    symlink = None
     for lib in bpy.data.libraries:
         if lib.filepath == blender_path:
             # Tweak to force import and not link with existing libraries
@@ -474,7 +475,9 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
         imported += col.all_objects
-    os.remove(symlink)
+
+    if symlink and os.path.isfile(symlink):
+        os.remove(symlink)
     return imported
 
 
