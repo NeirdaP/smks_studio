@@ -490,12 +490,13 @@ class ConfoAnimLocalBlastAction(SmksAction):
         shutil.copyfile(source, destination)
         render_movie.do_publish("Confo Anim Blast", True)
         if self._render_end_handler:
-            bpy.app.handlers.render_complete.remove(self._render_end_handler)
+            bpy.app.handlers.render_pre.remove(self._render_end_handler)
 
     def run(self, button):
         import tempfile
         import bpy
         import functools
+        from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 
         if button is not self.CANCEL:
@@ -516,12 +517,6 @@ class ConfoAnimLocalBlastAction(SmksAction):
         else:
             bpy.context.scene.render.filepath = destination
 
-        bpy.context.space_data.show_gizmo = False
-        bpy.context.space_data.overlay.show_overlays = False
-        bpy.context.space_data.shading.type = 'RENDERED'
-        bpy.context.space_data.shading.use_scene_lights_render = False
-        bpy.context.space_data.shading.use_scene_world_render = False
-
         bpy.context.scene.render.image_settings.file_format = 'FFMPEG'
         bpy.context.scene.render.ffmpeg.format = 'MPEG4'
         bpy.context.scene.render.ffmpeg.gopsize = 1
@@ -532,12 +527,55 @@ class ConfoAnimLocalBlastAction(SmksAction):
         bpy.context.scene.render.use_stamp_marker = True
 
         if self.render_now.get():
-            bpy.ops.render.render("INVOKE_DEFAULT", animation=True, use_viewport=False)
             if self._render_end_handler:
-                bpy.app.handlers.render_complete.remove(self._render_end_handler)
+                bpy.app.handlers.render_pre.remove(self._render_end_handler)
             self._render_end_handler = functools.partial(self._send_movie, tmp_destination, render_movie)
-            bpy.app.handlers.render_complete.append(self._render_end_handler)
+            bpy.app.handlers.render_pre.append(self._render_end_handler)
+            camera = utils.get_camera([bpy.data.cameras[0].name])
+            print("CAMERA", camera, bpy.data.cameras[0].name)
 
+            for scene in bpy.data.scenes:
+                scene.camera = camera
+
+            for window in bpy.context.window_manager.windows:
+                screen = window.screen
+                for area in screen.areas:
+                    if area.type == 'VIEW_3D':
+                        utils.select([camera])
+
+                        for space in area.spaces:
+                            space.shading.type = 'MATERIAL'
+                            space.show_gizmo = False
+                            space.overlay.show_overlays = False
+                            space.shading.use_scene_lights = False
+                            space.shading.use_scene_world = False
+                            space.region_3d.view_perspective = 'CAMERA'
+                            space.camera = camera
+
+                        override = {'window': window, 'screen': screen, 'area': area, 'camera': camera}
+                        bpy.ops.render.opengl(override, 'INVOKE_DEFAULT', animation=True, view_context=True)
+                        break
+
+
+class MakeInstanceRealAction(SmksAction):
+
+    def run(self, button):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils, lighting
+        assets_cols = set()
+        print("Make Instance Real !")
+        for object in utils.selected_objects():
+            if object.instance_collection:
+                assets_cols.add(object)
+
+        for asset_col in assets_cols:
+            utils.select([asset_col])
+            namespace = asset_col['reference_id']
+
+            bpy.ops.object.duplicates_make_real(use_base_parent=True, use_hierarchy=True)
+
+            objects = utils.selected_objects()
+            utils.replace_drivers(objects, namespace)
 
 
 class ConfoAnimContext(LightingContext):
@@ -547,8 +585,10 @@ class ConfoAnimContext(LightingContext):
     with flow.group("Utils"):
         select_assets = flow.Child(SelectAsset)
         exclude_assets = flow.Child(ExcludeAsset)
+        make_instance_real = flow.Child(MakeInstanceRealAction)
         update_alembic = flow.Child(UpdateAlembicAction)
         correct_smoke = flow.Child(CorrectSmokeAction)
+
 
 class BlenderLightingWork(BlenderWork):
 
@@ -895,10 +935,9 @@ class BlenderLightingWork(BlenderWork):
             if "HIDE" in col.name:
                 layer = find_layer_collection(col.name)
                 layer.exclude = True
-
-        if not self.is_actor_anim(namespace):
-            replace_drivers(asset_col.all_objects, namespace)
-
+        #
+        # if not self.is_actor_anim(namespace):
+        #     replace_drivers(asset_col.all_objects, namespace)
 
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference

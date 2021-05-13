@@ -402,11 +402,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             for obj in col.all_objects:
                 from .lighting import switch_material_slot
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
-                for slot in obj.material_slots:
-                    mat = slot.material
-                    if has_driver(mat):
-                        switch_material_slot(obj, mat, make_local=True)
-                        mat.name = re.sub(r"\.\d+$", ".%03d" % int_id, mat.name)
+                # for slot in obj.material_slots:
+                #     mat = slot.material
+                #     if has_driver(mat):
+                #         switch_material_slot(obj, mat, make_local=True)
+                #         mat.name = re.sub(r"\.\d+$", ".%03d" % int_id, mat.name)
 
             cols.add(col)
 
@@ -443,7 +443,7 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix
             symlink = tempfile.NamedTemporaryFile(prefix=os.path.basename(blender_path).split('.', 1)[0], suffix='.blend').name
             try:
                 os.symlink(blender_path, symlink)
-            except OSError:
+            except Exception:
                 shutil.copyfile(blender_path, symlink)
             blender_path = symlink
             break
@@ -1042,6 +1042,8 @@ def get_driver_obj(obj, attr=None):
 
 
 def replace_drivers(objects, namespace):
+    from .lighting import switch_material_slot
+
     driven_obj_list = []
 
     for obj in objects:
@@ -1051,6 +1053,7 @@ def replace_drivers(objects, namespace):
         for slot in obj.material_slots:
             mat = slot.material
             if has_driver(mat):
+                mat = switch_material_slot(obj, mat, make_local=True)[0]
                 driven_obj_list.append(mat)
 
     for driven_obj in driven_obj_list:
@@ -1063,8 +1066,16 @@ def replace_drivers(objects, namespace):
             for variable in driver.driver.variables:
                 for target in variable.targets:
                     if target.id:
-                        new_driver_obj = bpy.data.objects.get(re.sub(r"\.\d+$", ".%03d" % int_id, target.id.name))
-                        if target.id != new_driver_obj:
+                        target_name = target.id.name.split('.', 0)[0]
+                        new_driver_obj = None
+
+                        for object in objects:
+                            if object.name.startswith(target_name):
+                                new_driver_obj = object
+                                break
+
+                        if new_driver_obj:
+                            # new_driver_obj = bpy.data.objects.get(re.sub(r"\.\d+$", ".%03d" % int_id, target.id.name))
                             print('driver : replace', target.id, "by", new_driver_obj)
                             target.id = new_driver_obj
 
