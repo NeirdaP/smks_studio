@@ -733,7 +733,6 @@ class BlenderLightingWork(BlenderWork):
             product = input.product.get()
         else:
             return
-        print(product, "SAUCISSE1")
 
         if product is None:
             self._task.inputs.remove(input.name())
@@ -764,7 +763,6 @@ class BlenderLightingWork(BlenderWork):
 
         elif isinstance(product, ActorsAttributesJsonProduct) or \
                 isinstance(product, BlenderActorsAttributesJsonProduct):
-            print(product, "SAUCISSE2")
             product.read_and_apply()
 
             # particles set
