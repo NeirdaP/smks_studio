@@ -277,6 +277,98 @@ def kill_instances():
     bpy.ops.object.make_single_user(type='SELECTED_OBJECTS', object=True, obdata=True)
 
 
+
+
+def get_library(filepath):
+    all_lib = list(filter(lambda lib: lib.filepath == filepath, bpy.data.libraries))
+    if all_lib:
+        return all_lib[0]
+    else:
+        return None
+
+
+def make_images_local(lib):
+    for user in lib.users_id:
+        if not isinstance(user, bpy.types.Image):
+            continue
+
+        user.user_remap(user.copy())
+
+
+def import_external_scene(filepath, collection_pattern, id=None, link=True, instanciate=True, destination=None):
+    """
+        import external collection
+
+        Args:
+            filepath (str): Blender filepath to import
+            collection_pattern (str): the collection to link (Default is "*")
+            link (bool): to import as link or as append (Default is Trye)
+            instanciate (bool): to import a collection instance (Default is Trye)
+            id (str): the id of the collection, usefull to numerotate (Default is None)
+            destination (blender scene or collection): the scene to link the collection (Default is None)
+
+        Returns:
+            list: all collections or collection instances imported
+        """
+
+    if not destination:
+        destination = bpy.context.scene.collection
+
+    # if lib already exists for instance collection, use the already linked collection
+    current_lib = get_library(filepath)
+
+    if current_lib:
+        print("already in blender")
+
+        external_cols = [user.copy() for user in current_lib.users_id if isinstance(user, bpy.types.Collection) if
+                         fnmatch.fnmatch(user.name, collection_pattern)]
+
+    else:
+        with bpy.data.libraries.load(filepath=filepath, link=link) as (data_src, data_dst):
+            data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
+
+        current_lib = get_library(filepath)
+        external_cols = data_dst.collections
+
+    for col in external_cols:
+
+        if not id:
+            id = col.name
+        int_id = get_id(id)
+        collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
+
+        if instanciate:
+            instance = bpy.data.objects.new(collection_name, None)
+            instance.instance_type = "COLLECTION"
+            instance.instance_collection = col
+
+            destination.objects.link(instance)
+
+        else:
+            destination.children.link(col)
+            col.name = collection_name
+
+            for child in col.children:
+                child.make_local()
+                child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
+
+            # make local object and drived materials + rename by id
+            if not link:
+                for obj in col.all_objects:
+                    obj.select_set(True)
+                bpy.ops.object.make_local(type='SELECT_OBDATA_MATERIAL')
+                unselect_all()
+
+                make_images_local(current_lib)
+
+            for obj in col.all_objects:
+                obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
+
+    # remove_corresponding lib if not used
+    if not current_lib.users_id:
+        bpy.data.libraries.remove(current_lib)
+
+
 def reference_external_scene(blender_path, library_override=False, collection_pattern='*',
                              instanciate=True, id=None, destination=None, messager=None):
     """
@@ -402,11 +494,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             for obj in col.all_objects:
                 from .lighting import switch_material_slot
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
-                for slot in obj.material_slots:
-                    mat = slot.material
-                    if has_driver(mat):
-                        switch_material_slot(obj, mat, make_local=True)
-                        mat.name = re.sub(r"\.\d+$", ".%03d" % int_id, mat.name)
+                # for slot in obj.material_slots:
+                #     mat = slot.material
+                #     if has_driver(mat):
+                #         switch_material_slot(obj, mat, make_local=True)
+                #         mat.name = re.sub(r"\.\d+$", ".%03d" % int_id, mat.name)
 
             cols.add(col)
 
@@ -426,7 +518,9 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
 def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix=True, destination=None, messager=None):
     import fnmatch
+    import shutil
     import tempfile
+
     if not messager:
         messager = print_message
 
@@ -434,10 +528,17 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix
         messager("Wrong filepath %s" % blender_path)
         return
 
-    # Tweak to force import and not link with existing libraries
-    symlink = tempfile.NamedTemporaryFile(prefix=os.path.basename(blender_path).split('.', 1)[0], suffix='.blend').name
-    os.symlink(blender_path, symlink)
-    blender_path = symlink
+    symlink = None
+    for lib in bpy.data.libraries:
+        if lib.filepath == blender_path:
+            # Tweak to force import and not link with existing libraries
+            symlink = tempfile.NamedTemporaryFile(prefix=os.path.basename(blender_path).split('.', 1)[0], suffix='.blend').name
+            try:
+                os.symlink(blender_path, symlink)
+            except Exception:
+                shutil.copyfile(blender_path, symlink)
+            blender_path = symlink
+            break
 
     messager("Import %s" % blender_path)
     with bpy.data.libraries.load(filepath=blender_path, link=False) as (data_src, data_dst):
@@ -466,7 +567,9 @@ def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
         imported += col.all_objects
-    os.remove(symlink)
+
+    if symlink and os.path.isfile(symlink):
+        os.remove(symlink)
     return imported
 
 
@@ -1031,6 +1134,8 @@ def get_driver_obj(obj, attr=None):
 
 
 def replace_drivers(objects, namespace):
+    from .lighting import switch_material_slot
+
     driven_obj_list = []
 
     for obj in objects:
@@ -1040,6 +1145,7 @@ def replace_drivers(objects, namespace):
         for slot in obj.material_slots:
             mat = slot.material
             if has_driver(mat):
+                mat = switch_material_slot(obj, mat, make_local=True)[0]
                 driven_obj_list.append(mat)
 
     for driven_obj in driven_obj_list:
@@ -1052,8 +1158,16 @@ def replace_drivers(objects, namespace):
             for variable in driver.driver.variables:
                 for target in variable.targets:
                     if target.id:
-                        new_driver_obj = bpy.data.objects.get(re.sub(r"\.\d+$", ".%03d" % int_id, target.id.name))
-                        if target.id != new_driver_obj:
+                        target_name = target.id.name.split('.', 0)[0]
+                        new_driver_obj = None
+
+                        for object in objects:
+                            if object.name.startswith(target_name):
+                                new_driver_obj = object
+                                break
+
+                        if new_driver_obj:
+                            # new_driver_obj = bpy.data.objects.get(re.sub(r"\.\d+$", ".%03d" % int_id, target.id.name))
                             print('driver : replace', target.id, "by", new_driver_obj)
                             target.id = new_driver_obj
 

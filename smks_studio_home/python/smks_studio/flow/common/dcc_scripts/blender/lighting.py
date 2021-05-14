@@ -164,6 +164,18 @@ def set_attr(root, data):
             setattr(root, attr, value)
 
 
+def make_driven_textures_nodes_local(material):
+    for driver in material.node_tree.animation_data.drivers:
+        driver_source = driver.data_path.split(']', 1)[0]
+        try:
+            node = eval('material.node_tree.' + driver_source + ']')
+        except AttributeError as e:
+            print(e)
+        else:
+            if isinstance(node, bpy.types.ShaderNodeTexImage):
+                node.image.user_remap(node.image.copy())
+
+
 def switch_material_slot(obj, materials, target="OBJECT", make_local=False):
     """
     link materials object on DATA or OBJECT slot
@@ -178,7 +190,10 @@ def switch_material_slot(obj, materials, target="OBJECT", make_local=False):
     if not isinstance(materials, list):
         materials = [materials]
 
+    new_materials = []
+
     for slot in obj.material_slots:
+        print(obj, slot, slot.material)
         mat = slot.material
 
         if mat not in materials:
@@ -189,6 +204,10 @@ def switch_material_slot(obj, materials, target="OBJECT", make_local=False):
 
         if make_local:
             mat.make_local()
+            mat = obj.active_material
+            make_driven_textures_nodes_local(mat)
+        new_materials.append(mat)
+    return new_materials
 
 
 def create_view_layer(name, copy=True):

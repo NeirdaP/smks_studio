@@ -38,48 +38,6 @@ class RenderSettingsGroup(muster_submit.SettingsGroup):
         ))
 
 
-class SubmitBlenderRender(muster_submit.SubmitAction):
-    _work = flow.Parent(3)
-    _muster_group = flow.Parent()
-
-    def needs_dialog(self):
-        return True
-
-    def allow_context(self, context):
-        return True
-
-    def reset(self):
-        self._muster_group.job_settings.reset()
-        self._muster_group.sequence_settings.reset()
-        self._muster_group.image_settings.reset()
-
-    def as_dict(self):
-        settings = self._muster_group.job_settings.as_dict('job')
-        settings.update(self._muster_group.sequence_settings.as_dict('sequence'))
-        settings.update(self._muster_group.image_settings.as_dict('image'))
-        settings.update(self._muster_group.render_settings.as_dict('render'))
-        settings['version'] = self._muster_group.version.resolved()
-        settings['use_scene_settings'] = self._muster_group.use_scene_settings.get()
-        return settings
-
-    @contextlib.contextmanager
-    def configure_draft(self):
-        current_job = self._muster_group.job_settings.values()
-        current_seq = self._muster_group.sequence_settings.values()
-        self._muster_group.sequence_settings.step.set(int(self._muster_group.sequence_settings.duration() * 0.1))
-        self._muster_group.job_settings.packet_size.set(1)
-        error = None
-        try:
-            yield
-        except Exception as e:
-            error = e
-        finally:
-            self._muster_group.job_settings.set_dict(current_job)
-            self._muster_group.sequence_settings.set_dict(current_seq)
-        if error:
-            raise error
-
-
 class SequenceSettingsGroup(muster_submit.SettingsGroup):
 
     ICON = 'sequence'
@@ -180,22 +138,74 @@ class SubmitBlenderRenderMirror(ActionMirror):
         return super(SubmitBlenderRenderMirror, self).run(button)
 
 
+class SubmitBlenderRender(muster_submit.SubmitAction):
+    _work = flow.Parent(3)
+    _muster_group = flow.Parent()
+
+    render_settings = flow.Child(RenderSettingsGroup)
+    job_settings = flow.Child(JobSettingsGroup)
+    sequence_settings = flow.Child(SequenceSettingsGroup)
+    image_settings = flow.Child(muster_submit.ImageSettingsGroup)
+
+    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    use_scene_settings = flow.BoolParam(True)
+
+    def needs_dialog(self):
+        return True
+
+    def allow_context(self, context):
+        return True
+
+    def reset(self):
+        self.job_settings.reset()
+        self.sequence_settings.reset()
+        self.image_settings.reset()
+
+    def as_dict(self):
+        settings = self.job_settings.as_dict('job')
+        settings.update(self.sequence_settings.as_dict('sequence'))
+        settings.update(self.image_settings.as_dict('image'))
+        settings.update(self.render_settings.as_dict('render'))
+        settings['version'] = self.version.resolved()
+        settings['use_scene_settings'] = self.use_scene_settings.get()
+        return settings
+
+    @contextlib.contextmanager
+    def configure_draft(self):
+        current_job = self.job_settings.values()
+        current_seq = self.sequence_settings.values()
+        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
+        self.job_settings.packet_size.set(1)
+        error = None
+        try:
+            yield
+        except Exception as e:
+            error = e
+        finally:
+            self.job_settings.set_dict(current_job)
+            self.sequence_settings.set_dict(current_seq)
+        if error:
+            raise error
+
+
+class GoToRenderSettingsAction(flow.Action):
+    render = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        return self.get_result(goto=self.render.submit.oid())
+
+
 class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
     _asset = flow.Parent(5)
     _task = flow.Parent(3)
     _work = flow.Parent()
 
-    with flow.group("Settings"):
-        render_settings = flow.Child(RenderSettingsGroup)
-        job_settings = flow.Child(JobSettingsGroup)
-        sequence_settings = flow.Child(SequenceSettingsGroup)
-        image_settings = flow.Child(muster_submit.ImageSettingsGroup)
-
-    with flow.group("Submit"):
-        version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
-        use_scene_settings = flow.BoolParam(True)
-        submit = flow.Child(SubmitBlenderRender)
+    goto_settings = flow.Child(GoToRenderSettingsAction)
+    submit = flow.Child(SubmitBlenderRender)
 
     def get_muster_group(self):
         return self
@@ -266,7 +276,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
         template_id = settings_dict['job.template'] or int(environment.muster_template.get_template_id())
 
-        if self.job_settings.check_frames_job.get():
+        if self.submit.job_settings.check_frames_job.get():
             project_name = str(self.root().project().name())
             job_folder_path = ['__Priority', project_name]
             check_step = int((last - first) / 2)  # Render only first and last frame
