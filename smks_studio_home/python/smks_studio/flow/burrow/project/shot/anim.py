@@ -955,6 +955,8 @@ class AnimTask(BaseAnimTask):
                 new_product = self.get_product_of_type(MayaPreBakeProduct, strict=True, create=True)
                 new_product.main_source.set(product)
                 new_product.generate(force=True, do_publish=True, do_validate=True)
+            elif self.get_product_of_type(MayaAnimProduct, strict=True):
+                self.export_anim_data.generate_camera_alembic(product)
 
         elif not isinstance(product, MayaBlastProduct) \
                 or not isinstance(product, (MayaAnimProduct, ActorsAttributesJsonProduct)) \
