@@ -991,37 +991,14 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 
 class MakeUbiDelivery(CopyAssetsAction):
 
-    # from smks_studio.flow.common.task.tasks import AssetsChoices
 
     _shots = flow.Parent()
 
-   # to_package = flow.Param([], AssetsChoices).watched()
 
     REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
 
     def __init__(self, parent, name):
         super(MakeUbiDelivery, self).__init__(parent, name)
-
-    # def child_value_changed(self, child_value):
-    #     if child_value is self.to_package:
-    #         selected_shots = self.to_package.get()
-    #         self.to_package.set_watched(False)
-    #         all_shots = self.to_package.unfiltered_choices()
-    #
-    #         for shot in self.to_package.get():
-    #                 if not '_Sh' in shot:
-    #                     # Filtrer tous les shots avec shot dans _shots
-    #                     filter = str(shot).lower()
-    #                     link_shots = [name for name in all_shots if filter in name.lower()]
-    #                     selected_shots += link_shots
-
-
-            # self.to_package.set(list(set(selected_shots)))
-            # self.to_package.set_watched(True)
-                #ACT01_SEQ0010
-                #Act01_Seq0010_Sh0010
-
-
 
     def update_file(self, src, dst):
         import shutil
@@ -1030,11 +1007,11 @@ class MakeUbiDelivery(CopyAssetsAction):
         if file_modification_date(dst) + 50 < file_modification_date(src):
             shutil.copyfile(src, dst)
 
-    def _init_files_to_copy(self, task, to_copy, logger, shot_name):
+    def _init_files_to_copy(self, task, to_copy, logger, shot_name, json_data, scene_range):
         import logging
         from smks_studio.flow.burrow.project.shot.comp import CompRenderProduct
 
-        bool_EXR_exist = False
+        bool_exr_exist = False
         bool_movie_exist = False
         # get all pertinent files from task
         out = task.outputs.mapped_items()
@@ -1043,16 +1020,28 @@ class MakeUbiDelivery(CopyAssetsAction):
                 # path = output.get_direct_read_path()
                 # path = path.replace(".VALID", "")
                 name = output.file_path()
+
                 if "_OutputEXR" in name:
                     # Add folder with exr files path to to_copy
                     to_copy.add(output.get_direct_read_path())
-                    bool_EXR_exist = True
+                    bool_exr_exist = True
+                    list_versions = [output for output in output.get_valid_versions() if ( ("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
+                    list_versions_sorted = sorted(list_versions)
+                    version = (list_versions_sorted)[-1]
+
+                    # Add shot datas to json datas
+                    json_data[shot_name] = []
+                    json_data[shot_name].append({
+                        "version": version,
+                        "scene range": scene_range
+                    })
+
                 elif  "_Output" in name:
                     # Add video path to to_copy
                     to_copy.add(output.movie.get_direct_read_path())
                     bool_movie_exist = True
 
-        if not (bool_EXR_exist and bool_movie_exist):
+        if not (bool_exr_exist and bool_movie_exist):
             logger.warning("Shot %s : OutputEXR or Output folders not found" % shot_name)
             return False
 
@@ -1108,20 +1097,15 @@ class MakeUbiDelivery(CopyAssetsAction):
                             % (shot_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
 
                 shot = self._shots.get_mapped(shot_name)
-
+                version = ""
                 try:
                     compo = shot.get_task("Compositing")
                 except flow.MappedNameError:
                     pass
                 else:
-                    bool_found_outputs = self._init_files_to_copy(compo, to_copy, logger,shot_name)
-
-                    if bool_found_outputs:
-                        # Add shot datas to json datas
-                        json_data[shot_name] = []
-                        json_data[shot_name].append({
-                            'scene range': shot.montage.get_scene_range()
-                        })
+                    # Put in to_copy files to copy and add to json_data the number of the validate version
+                    scene_range = shot.montage.get_scene_range()
+                    bool_found_outputs = self._init_files_to_copy(compo, to_copy, logger, shot_name, json_data, scene_range)
 
         # Add datas in json file
         with open(os.path.join(dst_folder, package_name) + '.json', 'w') as json_file:
