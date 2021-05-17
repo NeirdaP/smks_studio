@@ -164,6 +164,7 @@ class UpdateAlembicAction(flow.Action):
     def needs_dialog(self):
         return False
 
+
 class UpdateViewLayersAction(flow.Action):
     _work = flow.Parent(3)
 
@@ -174,6 +175,7 @@ class UpdateViewLayersAction(flow.Action):
         logger = logging.getLogger("kabaret.smks_studio.blender")
         self._work.create_view_layers()
         logger.info("Update Ended")
+
 
 class CorrectSmokeAction(flow.Action):
     """
@@ -263,7 +265,6 @@ class CorrectSmokeAction(flow.Action):
             print("Bake the animation from " + str(int(frame_start_emission_min)) + " to " + str(int(frame_end_emission_max)) )
             bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max,
                              visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
-
 
 
 class RemoveEmptyViewLayersAction(flow.Action):
@@ -425,6 +426,20 @@ class ShowActorsManager(flow.Object):
         switch_to_proxy = flow.Child(SwitchToActorProxy)
 
 
+class Constraints_objects(flow.Action):
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        empty = bpy.context.object
+        source = bpy.context.selected_objects[0]
+        utils.copy_position(source, empty)
+
+
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
@@ -433,6 +448,9 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     # switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
+
+    with flow.group("Utils"):
+        constraints_objects = flow.Child(Constraints_objects)
 
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
@@ -610,7 +628,6 @@ class MakeInstanceRealAction(SmksAction):
             asset_col = utils.create_collection(asset_obj.name, parent=current_col)
             utils.switch_collection(objects, current_col, asset_col)
             """
-
 
 
 class ConfoAnimContext(LightingContext):
