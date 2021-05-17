@@ -164,6 +164,7 @@ class UpdateAlembicAction(flow.Action):
     def needs_dialog(self):
         return False
 
+
 class UpdateViewLayersAction(flow.Action):
     _work = flow.Parent(3)
 
@@ -174,6 +175,7 @@ class UpdateViewLayersAction(flow.Action):
         logger = logging.getLogger("kabaret.smks_studio.blender")
         self._work.create_view_layers()
         logger.info("Update Ended")
+
 
 class CorrectSmokeAction(flow.Action):
     """
@@ -263,7 +265,6 @@ class CorrectSmokeAction(flow.Action):
             print("Bake the animation from " + str(int(frame_start_emission_min)) + " to " + str(int(frame_end_emission_max)) )
             bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max,
                              visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
-
 
 
 class RemoveEmptyViewLayersAction(flow.Action):
@@ -425,6 +426,20 @@ class ShowActorsManager(flow.Object):
         switch_to_proxy = flow.Child(SwitchToActorProxy)
 
 
+class Constraints_objects(flow.Action):
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        empty = bpy.context.object
+        source = bpy.context.selected_objects[0]
+        utils.copy_position(source, empty)
+
+
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
@@ -433,6 +448,9 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     # switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
+
+    with flow.group("Utils"):
+        constraints_objects = flow.Child(Constraints_objects)
 
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
@@ -479,28 +497,51 @@ class ConfoAnimLocalBlastAction(SmksAction):
         super(ConfoAnimLocalBlastAction, self).__init__(parent, name)
         self._render_end_handler = None
 
+    def watch_render(self, source, render_movie):
+        import time
+        from smks_studio.utils.file import file_modification_date, file_size
+        from smks_studio.flow.common.action.video import ConvertVideo
+
+        init_time = file_modification_date(source)
+        i = 0
+        while i < 2000:
+            time.sleep(2)
+            print("Watching %s" % source)
+            if file_modification_date(source) > init_time and ConvertVideo.is_valid_video(source):
+                break
+            i += 1
+        self._send_movie(source, render_movie)
+
     def _send_movie(self, source, render_movie, *args):
         import bpy
         import shutil
         import time
         time.sleep(5)
-        print("RENDER END", args)
+
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        logger.info("RENDER END")
         destination = render_movie.path()
 
         shutil.copyfile(source, destination)
         render_movie.do_publish("Confo Anim Blast", True)
-        if self._render_end_handler:
-            bpy.app.handlers.render_pre.remove(self._render_end_handler)
+
+        prod_tracker_id = self._task._prod_tracker_id.get()
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        prod_tracker.add_preview(prod_tracker_id, render_movie.get_direct_read_path())
+        logger.info("Images sent to Prod Tracker")
 
     def run(self, button):
         import tempfile
         import bpy
         import functools
+        import threading
         from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 
-        if button is not self.CANCEL:
-            pass
+        if button is self.CANCEL:
+            return
 
         render = self._task.get_product_of_type(BlenderBlastProduct, create=True)
         render.main_source.set(None)
@@ -527,10 +568,6 @@ class ConfoAnimLocalBlastAction(SmksAction):
         bpy.context.scene.render.use_stamp_marker = True
 
         if self.render_now.get():
-            if self._render_end_handler:
-                bpy.app.handlers.render_pre.remove(self._render_end_handler)
-            self._render_end_handler = functools.partial(self._send_movie, tmp_destination, render_movie)
-            bpy.app.handlers.render_pre.append(self._render_end_handler)
             camera = utils.get_camera([bpy.data.cameras[0].name])
             print("CAMERA", camera, bpy.data.cameras[0].name)
 
@@ -555,6 +592,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
                         override = {'window': window, 'screen': screen, 'area': area, 'camera': camera}
                         bpy.ops.render.opengl(override, 'INVOKE_DEFAULT', animation=True, view_context=True)
                         break
+            threading.Thread(target=self.watch_render, args=[tmp_destination, render_movie]).start()
 
 
 class MakeInstanceRealAction(SmksAction):
@@ -590,7 +628,6 @@ class MakeInstanceRealAction(SmksAction):
             asset_col = utils.create_collection(asset_obj.name, parent=current_col)
             utils.switch_collection(objects, current_col, asset_col)
             """
-
 
 
 class ConfoAnimContext(LightingContext):
