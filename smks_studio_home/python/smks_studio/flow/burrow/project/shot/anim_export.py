@@ -65,7 +65,7 @@ class ExportAnimData(SmksAction):
     def generate_camera_alembic(self, product):
         from .anim import CameraTask, MayaAnimCamWork
 
-        camera_task = self._task.get_shot().get_task_of_type(CameraTask)
+        camera_task = self._task.get_shot().get_task_of_type(CameraTask, create=True)
         file_name = "%s-CameraAnim" % self._shot.name()
         cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
         if not cam_work:

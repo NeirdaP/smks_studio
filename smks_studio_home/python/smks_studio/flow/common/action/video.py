@@ -318,6 +318,15 @@ class ConvertVideo(object):
         return r"I:\bin\ffmpeg\2021-ga423bc9dc2-win64\bin\ffmpeg.exe"
 
     @classmethod
+    def is_valid_video(cls, file):
+        process = subprocess.Popen([cls.executable(), '-hide_banner', '-i', file],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        process.wait()
+        output = process.stdout.read().decode('latin-1') + process.stderr.read().decode('latin-1')
+        output = output.split('Duration:', 1)[-1]
+        return 'start:' in output
+
+    @classmethod
     def get_placeholder_image(cls, resolution):
         import tempfile
 
