@@ -581,21 +581,36 @@ class MakeInstanceRealAction(SmksAction):
 
     def run(self, button):
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils, lighting
-        assets_cols = set()
+        import re
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        assets_obj = set()
         print("Make Instance Real !")
         for object in utils.selected_objects():
             if object.instance_collection:
-                assets_cols.add(object)
+                assets_obj.add(object)
 
-        for asset_col in assets_cols:
-            utils.select([asset_col])
-            namespace = asset_col['reference_id']
+        for asset_obj in assets_obj:
+            utils.select([asset_obj])
+            namespace = asset_obj['reference_id']
+
+            current_col = asset_obj.users_collection[0]
 
             bpy.ops.object.duplicates_make_real(use_base_parent=True, use_hierarchy=True)
 
             objects = utils.selected_objects()
             utils.replace_drivers(objects, namespace)
+
+            int_id = utils.get_id(namespace)
+            for obj in objects:
+                obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
+
+            # TODO linked objects into asset collection
+            #  beware if id=1 the collection already exists as the one linked for instances
+            """
+            asset_col = utils.create_collection(asset_obj.name, parent=current_col)
+            utils.switch_collection(objects, current_col, asset_col)
+            """
+
 
 
 class ConfoAnimContext(LightingContext):
