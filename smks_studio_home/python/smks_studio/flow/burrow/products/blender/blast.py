@@ -184,6 +184,8 @@ class BlenderBlastProduct(BlenderProduct):
                         space.overlay.show_overlays = False
                         space.shading.use_scene_lights = False
                         space.shading.use_scene_world = False
+                        space.shading.use_scene_lights_render = False
+                        space.shading.use_scene_world_render = False
                         space.region_3d.view_perspective = 'CAMERA'
                         space.camera = camera
 

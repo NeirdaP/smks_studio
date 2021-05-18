@@ -7,7 +7,7 @@ smks_studio.organ blender Startup Stuff
 import os
 import logging
 import bpy
-from threading import Timer, Thread
+import threading
 
 _MWW = None
 _SESSION = None
@@ -56,6 +56,7 @@ class BlenderMessageBoxLogger(logging.Handler):
         super(BlenderMessageBoxLogger, self).__init__()
         bpy.utils.register_class(SMKS_OT_Report)
         self.session = session
+        self.thread = threading.current_thread()
 
     @classmethod
     def message_box(cls, message="", title="Message Box", info_level=logging.INFO):
@@ -69,11 +70,11 @@ class BlenderMessageBoxLogger(logging.Handler):
         try:
             window = bpy.context.window_manager.windows[0]
         except:
-            pass
+            return
         else:
             context['window'] = window
             context['screen'] = window.screen
-        # bpy.ops.smks.report(icon=cls.LEVEL_TO_ICON[info_level], message=message)
+        bpy.ops.smks.report(context, icon=cls.LEVEL_TO_ICON[info_level], message=message)
         bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
 
     def emit(self, record):
@@ -88,7 +89,8 @@ class BlenderMessageBoxLogger(logging.Handler):
                     msg = record.message
                 except:
                     msg = self.format(record)
-            self.message_box(msg, "Kabaret " + logging.getLevelName(record.levelno), record.levelno)
+            if threading.current_thread() is self.thread:
+                self.message_box(msg, "Kabaret " + logging.getLevelName(record.levelno), record.levelno)
         except (KeyboardInterrupt, SystemExit):
             raise
         except:

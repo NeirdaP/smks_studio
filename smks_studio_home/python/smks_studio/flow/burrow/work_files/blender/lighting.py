@@ -489,6 +489,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
     _work = flow.Parent(2)
 
     render_now = flow.BoolParam(False)
+    send_to_prod_tracker = flow.BoolParam(True)
 
     DEFAULT_MESSAGE = "Configure Blast"
     OK = 'Power Rander !'
@@ -526,11 +527,12 @@ class ConfoAnimLocalBlastAction(SmksAction):
         shutil.copyfile(source, destination)
         render_movie.do_publish("Confo Anim Blast", True)
 
-        prod_tracker_id = self._task._prod_tracker_id.get()
-        project = self.root().project()
-        prod_tracker = project.production_tracker_client()
-        prod_tracker.add_preview(prod_tracker_id, render_movie.get_direct_read_path())
-        logger.info("Images sent to Prod Tracker")
+        if self.send_to_prod_tracker.get():
+            prod_tracker_id = self._task._prod_tracker_id.get()
+            project = self.root().project()
+            prod_tracker = project.production_tracker_client()
+            prod_tracker.add_preview(prod_tracker_id, render_movie.get_direct_read_path())
+            logger.info("Images sent to Prod Tracker")
 
     def run(self, button):
         import tempfile
@@ -590,6 +592,8 @@ class ConfoAnimLocalBlastAction(SmksAction):
                             space.overlay.show_overlays = False
                             space.shading.use_scene_lights = False
                             space.shading.use_scene_world = False
+                            space.shading.use_scene_lights_render = False
+                            space.shading.use_scene_world_render = False
                             space.region_3d.view_perspective = 'CAMERA'
                             space.camera = camera
 
@@ -1230,7 +1234,12 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
             job.set_progress((i / max_inputs) * 75, 100, "Handle input %s %s/%s" % (input.file_path(), i, max_inputs))
-            self._ingest_input(worker, source_path, input, is_update)
+            try:
+                self._ingest_input(worker, source_path, input, is_update)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                raise RuntimeError("Input %s is not valid: %s" % (input.name(), e))
 
     def configure_scene(self, job, worker, source_path):
         job.set_progress(70, 100, "Configure scene")
@@ -1275,7 +1284,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.eevee.use_gtao_bent_normals = False
 
         scene.render.use_simplify = True
-        scene.render.simplify_subdivision = 1
+        scene.render.simplify_subdivision = 3
 
         camera = blender_utils.get_camera(self._shot.get_cameras())
         if camera:
