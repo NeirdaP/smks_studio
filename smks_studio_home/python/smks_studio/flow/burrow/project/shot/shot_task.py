@@ -410,7 +410,7 @@ class BABGroup(Video):
 
         task_status = "Supervisor review" if change_status else None
         prod_tracker.add_preview(id, self.path(), task_status=task_status)
-        logging.getLogger("kabaret.smks_studio.maya").info("Blast has been sended to prod tracker !")
+        logging.getLogger("kabaret.smks_studio.maya").info("BAB has been sended to prod tracker !")
 
 
 class ShotProductTask(ProductTask):

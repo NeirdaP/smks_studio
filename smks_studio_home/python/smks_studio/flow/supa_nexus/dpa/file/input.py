@@ -508,7 +508,12 @@ class Inputs(SmksMap, FolderMixin):
 
     def mapped_items(self, page_num=0, page_size=None):
         items = super(Inputs, self).mapped_items(page_num, page_size)
-        return sorted(items, key=lambda x: x.get_priority())
+        for item in items:
+            try:
+                item.__priority
+            except AttributeError:
+                item.__priority = item.get_priority()
+        return sorted(items, key=lambda x: x.__priority)
 
     def add(self, name, object_type=None):
         input = super(Inputs, self).add(name, object_type)

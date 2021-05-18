@@ -109,10 +109,12 @@ class TaskStatusValue(flow.values.ChoiceValue):
             prod_tracker = self.root().project().production_tracker_client()
             try:
                 value = prod_tracker.get_task_status(task_id)
+            except Exception:
+                raise RuntimeError("Cannot update status of %s, cannot find corresponding info in prod tracker !"
+                                   % self.oid())
+            else:
                 if value != super(TaskStatusValue, self).get():
                     self.set(value)
-            except Exception:
-                logging.getLogger("kabaret.smks_studio.task").exception("Cannot update status")
 
 
 class Planning(SmksObject):
