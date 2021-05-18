@@ -552,6 +552,10 @@ class ConfoAnimLocalBlastAction(SmksAction):
                                                       delete=False).name
 
         if self.render_now.get():
+            try:
+                os.makedirs(os.path.dirname(render_movie.path()))
+            except OSError:
+                pass
             with open(render_movie.path(), 'w'):
                 pass
             bpy.context.scene.render.filepath = tmp_destination
