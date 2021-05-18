@@ -136,7 +136,8 @@ class WorkerSession(KabaretSession):
             print(getpass.getuser(), getpass.getuser() in ('firegreen', ))
             if getpass.getuser() in ('firegreen', ):
                 # TODO: find a better condition even if I know we will not do that
-                profile_file = os.path.join("./.profiling", "blender_worker_%s_%s_.log" % (getpass.getuser(), int(time.time())))
+                profile_file = os.path.join("./.profiling",
+                                            "%s_worker_%s_%s_.log" % (self._session_name, getpass.getuser(), int(time.time())))
                 with profiling(profile_file):
                     exec (script, namespace, namespace)
             else:
