@@ -179,7 +179,7 @@ class BlenderBlastProduct(BlenderProduct):
                     utils.select([camera])
 
                     for space in area.spaces:
-                        space.shading.type = 'MATERIAL'
+                        space.shading.type = 'RENDERED'
                         space.show_gizmo = False
                         space.overlay.show_overlays = False
                         space.shading.use_scene_lights = False
@@ -188,7 +188,7 @@ class BlenderBlastProduct(BlenderProduct):
                         space.camera = camera
 
                     override = {'window': window, 'screen': screen,
-                                'space': space, 'area': area, 'camera': camera}
+                                'area': area, 'camera': camera}
                     print(override, camera)
                     bpy.ops.render.opengl(override, animation=True, view_context=True)
                     break

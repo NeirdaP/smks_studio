@@ -585,7 +585,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
                         utils.select([camera])
 
                         for space in area.spaces:
-                            space.shading.type = 'MATERIAL'
+                            space.shading.type = 'RENDERED'
                             space.show_gizmo = False
                             space.overlay.show_overlays = False
                             space.shading.use_scene_lights = False
