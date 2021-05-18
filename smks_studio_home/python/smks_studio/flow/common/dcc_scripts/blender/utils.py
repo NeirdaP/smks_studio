@@ -1263,10 +1263,28 @@ def open_scene(filepath):
     bpy.ops.wm.open_mainfile(filepath=filepath)
 
 
+def get_object_center(obj):
+    from mathutils import Vector
+    local_bbox_center = 0.125 * sum((Vector(b) for b in obj.bound_box), Vector())
+    global_bbox_center = obj.location + local_bbox_center
+
+    return global_bbox_center
 
 
+def copy_position(source, target):
+    from . import alembic
 
+    if alembic.have_alembic(source):
 
+        for frame in range(bpy.context.scene.frame_start, bpy.context.scene.frame_end + 1):
+            bpy.context.scene.frame_current = frame
 
+            bpy.context.evaluated_depsgraph_get()
+            pos = get_object_center(source)
 
+            target.location = pos
+            target.keyframe_insert(data_path="location")
 
+    else:
+        cstr = target.constraints.new("COPY_TRANSFORMS")
+        cstr.target = source
