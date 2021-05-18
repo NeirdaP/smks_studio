@@ -139,9 +139,16 @@ def profiling(profile_file=None):
         pass
 
     pr = cProfile.Profile()
+    print("START Profiling")
     pr.enable()
-    yield
+
+    error = None
+    try:
+        yield
+    except Exception as e:
+        error = e
     pr.disable()
+    print("END Profiling, saving into %s" % profile_file)
 
     s = io.StringIO()
     try:
@@ -154,3 +161,6 @@ def profiling(profile_file=None):
         ps.print_stats()
         with open(profile_file, 'w') as fd:
             fd.write(s.getvalue())
+
+    if error:
+        raise error
