@@ -107,6 +107,9 @@ class WorkerSession(KabaretSession):
 
     def execute_job(self):
         import sys
+        import time
+        import getpass
+        from smks_studio.utils.python import profiling
 
         logger = logging.getLogger('kabaret')
         logger.debug('######### EXECUTING CLIENT ACTION OBJECT %s', self.job_oid)
@@ -130,7 +133,14 @@ class WorkerSession(KabaretSession):
             self.job.start()
             namespace = globals()
             namespace['worker'] = self
-            exec (script, namespace, namespace)
+            print(getpass.getuser(), getpass.getuser() in ('firegreen', ))
+            if getpass.getuser() in ('firegreen', ):
+                # TODO: find a better condition even if I know we will not do that
+                profile_file = os.path.join("./.profiling", "blender_worker_%s_%s_.log" % (getpass.getuser(), int(time.time())))
+                with profiling(profile_file):
+                    exec (script, namespace, namespace)
+            else:
+                exec (script, namespace, namespace)
         except Exception as err:
             import traceback
             import time
