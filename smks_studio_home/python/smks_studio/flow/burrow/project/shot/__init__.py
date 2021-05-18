@@ -11,14 +11,13 @@ from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.values.user_value import UserValue
 from smks_kabaret.values.choices import SmksMultiChoice
 
-
 from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.action.video import ConversionPreset
 
-from smks_studio.flow.common.task.tasks import TasksGroupTask
+from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
-from smks_studio.flow.common.task.tasks import Tasks
+from smks_studio.flow.common.task import TaskStatusValue
 
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
@@ -30,7 +29,7 @@ from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask
 from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, \
-    CameraMayaProduct, AnimTask, MayaAnimProduct
+    CameraMayaProduct, AnimTask, MayaAnimProduct, MayaPreBakeProduct
 from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
@@ -162,6 +161,23 @@ class UpdateShotFromProdTracker(UpdateFromProdTracker):
         super(UpdateShotFromProdTracker, self).run(button)
 
 
+class ShotStatus(TaskStatusValue):
+
+    def update_from_prod_tracker(self):
+        try:
+            task = self._task.tasks.get_mapped("Shot_status")
+        except flow.MappedNameError:
+            return
+
+        task_id = task._prod_tracker_id.get()
+        if task_id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                self.set(prod_tracker.get_task_status(task_id))
+            except Exception:
+                pass
+
+
 class Shot(TasksGroupTask):
 
     TASK_TYPES = {
@@ -181,6 +197,7 @@ class Shot(TasksGroupTask):
     TYPENAME = 'Shot'
 
     _shots = flow.Parent()
+    status = flow.Child(ShotStatus)
 
     act = flow.Param("").ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
@@ -1877,7 +1894,7 @@ class Shots(Tasks):
             shutil.copyfile(maya_scene, work.file_path())
             work.file.do_publish('Ingest From Anima', also_validate=True)
             note = ''
-            for product_type in [MayaSceneDescription, MayaAnimProduct]:
+            for product_type in [MayaSceneDescription, MayaPreBakeProduct]:
                 product = task.outputs.get_product_of_type(product_type)
                 if not product:
                     note = note + '<span style="color:orange;font-weight:bold">{}: No job found </span><br><br>'.format(product_type.FAMILY)
@@ -1892,6 +1909,10 @@ class Shots(Tasks):
             task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
             prodtracker = self.root().project().production_tracker_client()
             prodtracker.post_task_comment(task_id, note)
+
+            task.export_anim_data.send_to_muster.set(True)
+            task.export_anim_data.run_blast.set(True)
+            task.export_anim_data.run('')
         else:
             logger.error('Cannot find Maya scene: {}'.format(maya_scene))
 
