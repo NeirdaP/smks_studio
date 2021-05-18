@@ -147,7 +147,7 @@ class MayaProduct(Product):
         def matching_switch(namespace):
             from maya import cmds
 
-            if namespace.split("_id")[0] in ("Mars_Day", "Nebulous_Cloudy", "Island_dusk"):
+            if namespace.split("_id")[0] in ("Mars_Day", "Nebulous_Cloudy", "Island_dusk", "Space"):
                 return True
             # elif cmds.objExists(namespace+"RN"):
             #     all_edits = cmds.referenceQuery(namespace+"RN", editNodes=True, failedEdits=True)
@@ -229,10 +229,11 @@ class MayaProduct(Product):
             if namespace.startswith(':'):
                 namespace = namespace[1:]
             namespace = namespace.split(':')[0]
-            sub_asset, id = namespace.rsplit('_id', 1)
             try:
+                sub_asset, id = namespace.rsplit('_id', 1)
                 id = int(id)
             except ValueError:
+                logger.warning("Cannot find asset for %s" % namespace)
                 continue
             print("Find %s %s" % (sub_asset, id))
             casted = main_asset.casting.find(sub_asset, id)
