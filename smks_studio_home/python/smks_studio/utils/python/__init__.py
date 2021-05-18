@@ -128,11 +128,17 @@ def profiling(profile_file=None):
     import getpass
     import time
     import os
-    import io
     import pstats
+
+    try:
+        import StringIO as io
+    except ImportError:
+        import io
 
     if not profile_file:
         profile_file = os.path.join("./.profiling", "%s_%s_.log" % (getpass.getuser(), int(time.time())))
+
+    profile_file = os.path.abspath(profile_file)
     try:
         os.makedirs(os.path.dirname(profile_file))
     except OSError:
@@ -148,19 +154,21 @@ def profiling(profile_file=None):
     except Exception as e:
         error = e
     pr.disable()
-    print("END Profiling, saving into %s" % profile_file)
 
     s = io.StringIO()
     try:
         from pstats import SortKey
     except ImportError:
-        pass
+        print("END Profiling, saving into %s" % profile_file)
+        ps = pstats.Stats(pr, stream=s).sort_stats('cumulative', 'cumtime')
     else:
+        print("END Profiling, saving into %s" % profile_file)
         sortby = SortKey.CUMULATIVE
         ps = pstats.Stats(pr, stream=s).sort_stats(sortby)
-        ps.print_stats()
-        with open(profile_file, 'w') as fd:
-            fd.write(s.getvalue())
+
+    ps.print_stats()
+    with open(profile_file, 'w') as fd:
+        fd.write(s.getvalue())
 
     if error:
         raise error

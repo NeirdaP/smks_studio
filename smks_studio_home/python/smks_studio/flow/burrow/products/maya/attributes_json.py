@@ -115,6 +115,8 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
     def export(self, product_file, worker):
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        # NOTE: NOT YET COMPLETED
+        return
 
         to_evaluate = []
         for input in self._task.inputs.mapped_items():
