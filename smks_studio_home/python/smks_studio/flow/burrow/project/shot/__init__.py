@@ -1985,7 +1985,7 @@ class Shots(Tasks):
         logger = logging.getLogger("kabaret.smks_studio.ingest")
         for output in task.outputs.mapped_items():
             logger.info('Waiting on task for Confo Anim')
-            output.make_product_jobs.wait_current_job(raise_error=True)
+            output.make_product_jobs.wait_current_job()
             logger.info('Starting Confo Anim.')
             output.file.do_validate_last_version()
 

@@ -255,6 +255,7 @@ class WorkQARun(QARun):
 
 
 class Work(SmksObject, flow.InjectionProvider, FolderMixin):
+    INGEST_PRIORITY = 100
 
     ICON = 'work'
 
