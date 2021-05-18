@@ -101,8 +101,6 @@ def export_blender_attributes(json_filepath):
             prop_data["visibility"] = get_visibility_keyframes(obj)
 
         data[obj.name] = [prop_data]
-
-    print(data)
     json_tools.write_file(data, json_filepath)
 
 

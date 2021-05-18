@@ -911,11 +911,9 @@ class BlenderLightingWork(BlenderWork):
     def is_actor_anim(self, namespace):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
 
-        for ipt in self._task.inputs.mapped_items():
-            if isinstance(ipt, ProductRefInput) and isinstance(ipt.product.get(), MayaActorAnimBaked) \
-                    and ipt.namespace.get() == namespace:
+        for ipt in self._task.inputs.mapped_names():
+            if "%s_%s" % (namespace, MayaActorAnimBaked.FAMILY) in ipt:
                 return True
-
         return False
 
     def ingest_actor_render(self, input, worker):
@@ -949,8 +947,8 @@ class BlenderLightingWork(BlenderWork):
                               collection_pattern=asset_col_pattern,
                               destination=asset_type_col)
 
+        asset_col = get_root_from_reference(namespace, get_type="collection")
         if is_anim:
-            asset_col = get_root_from_reference(namespace, get_type="collection")
             asset_col["reference_id"] = namespace
             asset_col["actor_resolution"] = actor_res
 
@@ -958,8 +956,8 @@ class BlenderLightingWork(BlenderWork):
         if asset_root:
             asset_root["reference_id"] = namespace
             asset_root["actor_resolution"] = actor_res
-        else:
-            worker.warning("%s : import actor incorrect" % namespace)
+        elif not asset_col:
+            worker.warning("Import of %s failed: cannot find neither root nor collection" % namespace)
             return
 
     def ingest_anim_baked(self, input, worker):
@@ -979,7 +977,7 @@ class BlenderLightingWork(BlenderWork):
         if have_alembic(asset_collection.all_objects):
             return
 
-        worker.message("%s : apply ActorAnimBaked" % namespace)
+        worker.message("%s : apply ActorAnimBaked into %s" % (namespace, asset_collection))
 
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
@@ -993,13 +991,13 @@ class BlenderLightingWork(BlenderWork):
             obj_to_assign,
             abc_filepath,
             is_match=matching_func,
-            type="modifier",
+            mode="modifier",
             read_data={"VERT"})
         assign_alembic_to_objects(
             obj_to_assign,
             abc_filepath,
             is_match=matching_func,
-            type="constraint")
+            mode="constraint")
 
     def ingest_layout_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -1025,7 +1023,7 @@ class BlenderLightingWork(BlenderWork):
             asset_roots,
             abc_filepath,
             is_match=lambda obj, abc_obj_path: abc_obj_path.path == "/%s:locator" % obj["reference_id"],
-            type="constraint",
+            mode="constraint",
             scale=1)
 
     def ingest_camera(self, input, worker):
@@ -1210,7 +1208,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
         max_inputs = len(self._task.inputs)
         for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress((i / max_inputs) * 75, 100, "Handle input %s" % input.file_path())
+            job.set_progress((i / max_inputs) * 75, 100, "Handle input %s %s/%s" % (input.file_path(), i, max_inputs))
             self._ingest_input(worker, source_path, input, is_update)
 
     def configure_scene(self, job, worker, source_path):

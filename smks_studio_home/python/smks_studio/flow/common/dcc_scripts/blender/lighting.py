@@ -193,7 +193,6 @@ def switch_material_slot(obj, materials, target="OBJECT", make_local=False):
     new_materials = []
 
     for slot in obj.material_slots:
-        print(obj, slot, slot.material)
         mat = slot.material
 
         if mat not in materials:

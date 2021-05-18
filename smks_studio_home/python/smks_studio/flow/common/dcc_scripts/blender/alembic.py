@@ -42,13 +42,14 @@ def create_cache_file(filepath):
     return cache_file
 
 
-def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifier", **kwargs):
+def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifier", **kwargs):
     """
     assign an alembic to a list of objects
 
     :param obj_list: a list of blender object on which apply the mesh sequence cache
     :param alembic_filepath: alembic filepath to import
     :param is_match: the function to see if alembic object path match with the current object
+    :param mode: "modifier" or "constraint"
     :param read_data: which data will be used by alembic The value can be VERT, POLY, UV and COLOR
     :return bool: true if succeeded
     """
@@ -66,9 +67,9 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifi
         except:
             continue
 
-        if type == "modifier" and obj.type in ("CURVE", "MESH"):
+        if mode == "modifier" and obj.type in ("CURVE", "MESH"):
             modifier = obj.modifiers.new(name="MeshSequenceCache", type='MESH_SEQUENCE_CACHE')
-        elif type == "constraint" and obj.type in ("CURVE", "MESH", "EMPTY"):
+        elif mode == "constraint" and obj.type in ("CURVE", "MESH", "EMPTY"):
             modifier = obj.constraints.new("TRANSFORM_CACHE")
         else:
             continue
@@ -83,18 +84,33 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, type="modifi
                 setattr(cache_file, kw, value)
 
         # move modifier to top
-        if type == "modifier":
-            modifiers = obj.modifiers.values()
-            modifiers.reverse()
-            modifiers.remove(modifier)
-            for i, mod in enumerate(modifiers):
-                if mod.name == "MeshSequenceCache":
+        if mode == "modifier":
+            modifiers = list()
+            for modifier in obj.modifiers.values():
+                if modifier.name == "MeshSequenceCache":
                     break
-                bpy.ops.object.modifier_move_up({"object": obj}, modifier=modifier.name)
+                attrs = dict()
+                for attr in dir(modifier):
+                    if attr == 'type':
+                        continue
+                    if not attr.startswith('_') and type(getattr(modifier, attr)) in (bool, str, int, float,):
+                        attrs[attr] = getattr(modifier, attr)
+                modifiers.append(dict(
+                    name=modifier.name,
+                    type=modifier.type,
+                    attrs=attrs
+                ))
+                obj.modifiers.remove(modifier)
 
+            for existing in modifiers:
+                modifier = obj.modifiers.new(name=existing["name"], type=existing["type"])
+                for key, value in existing["attrs"].items():
+                    try:
+                        setattr(modifier, key, value)
+                    except Exception as e:
+                        print(e)
 
         clean_transforms(obj)
-
     return True
 
 
@@ -185,6 +201,7 @@ def forced_update_alembic(object):
 
     # Return updated modifiers 'MeshSequenceCache'
     return changed_elements
+
 
 def update_if_has_alembic(collection):
     for obj in collection.all_objects:
