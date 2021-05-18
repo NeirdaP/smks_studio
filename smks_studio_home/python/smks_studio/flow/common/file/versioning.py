@@ -1269,6 +1269,9 @@ class Versionable(SmksObject):
                                                                               in_repo=in_repo)
 
     def get_valid_versions(self):
+        """
+        :return: list of versions matching VALID flag
+        """
         vs_system = self.root().project().versioning_system()
         valid_version = vs_system.get_valid_version()
         valid_revision = vs_system.get_version_revision(self, valid_version)

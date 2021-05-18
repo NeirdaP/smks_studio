@@ -149,10 +149,10 @@ class MayaProduct(Product):
 
             if namespace.split("_id")[0] in ("Mars_Day", "Nebulous_Cloudy", "Island_dusk"):
                 return True
-            elif cmds.objExists(namespace+"RN"):
-                all_edits = cmds.referenceQuery(namespace+"RN", editNodes=True, failedEdits=True)
-                if any(edit.endswith("%s:c_rigAdd" % namespace) for edit in all_edits):
-                    return True
+            # elif cmds.objExists(namespace+"RN"):
+            #     all_edits = cmds.referenceQuery(namespace+"RN", editNodes=True, failedEdits=True)
+            #     if any(edit.endswith("%s:c_rigAdd" % namespace) for edit in all_edits):
+            #         return True
             return False
 
         max_inputs = len(self._task.inputs)

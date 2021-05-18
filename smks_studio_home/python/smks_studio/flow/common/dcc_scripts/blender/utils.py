@@ -295,6 +295,26 @@ def make_images_local(lib):
         user.user_remap(user.copy())
 
 
+def clone_collection(collection):
+    """
+    return a copy of the collection and copy all subs collection
+    :param bpy.types.Collection collection:
+    """
+    collection = collection.copy()
+    for child in list(collection.children):
+        if isinstance(child, bpy.types.Collection):
+            cloned = clone_collection(child)
+        else:
+            cloned = child.copy()
+        collection.children.unlink(child)
+        collection.children.link(cloned)
+    for child in list(collection.objects):
+        cloned = child.copy()
+        collection.objects.unlink(child)
+        collection.objects.link(cloned)
+    return collection
+
+
 def import_external_scene(filepath, collection_pattern, id=None, link=True, instanciate=True, destination=None):
     """
         import external collection
@@ -319,10 +339,10 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True, inst
 
     if current_lib:
         print("already in blender")
-
-        external_cols = [user.copy() for user in current_lib.users_id if isinstance(user, bpy.types.Collection) if
-                         fnmatch.fnmatch(user.name, collection_pattern)]
-
+        external_cols = [user for user in current_lib.users_id if isinstance(user, bpy.types.Collection) if
+                     fnmatch.fnmatch(user.name, collection_pattern)]
+        if not link:
+            external_cols = [clone_collection(col) for col in external_cols]
     else:
         with bpy.data.libraries.load(filepath=filepath, link=link) as (data_src, data_dst):
             data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
@@ -343,7 +363,6 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True, inst
             instance.instance_collection = col
 
             destination.objects.link(instance)
-
         else:
             destination.children.link(col)
             col.name = collection_name
@@ -416,7 +435,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
         if instanciate:
             external_cols = [col for col in data_dst.collections if not get_collection_parent(col, data_dst)]
-            print("COLLECTIONS", data_dst.collections, external_cols)
         else:
             external_cols = data_dst.collections
 
@@ -1167,8 +1185,6 @@ def replace_drivers(objects, namespace):
                                 break
 
                         if new_driver_obj:
-                            # new_driver_obj = bpy.data.objects.get(re.sub(r"\.\d+$", ".%03d" % int_id, target.id.name))
-                            print('driver : replace', target.id, "by", new_driver_obj)
                             target.id = new_driver_obj
 
 
@@ -1247,10 +1263,28 @@ def open_scene(filepath):
     bpy.ops.wm.open_mainfile(filepath=filepath)
 
 
+def get_object_center(obj):
+    from mathutils import Vector
+    local_bbox_center = 0.125 * sum((Vector(b) for b in obj.bound_box), Vector())
+    global_bbox_center = obj.location + local_bbox_center
+
+    return global_bbox_center
 
 
+def copy_position(source, target):
+    from . import alembic
 
+    if alembic.have_alembic(source):
 
+        for frame in range(bpy.context.scene.frame_start, bpy.context.scene.frame_end + 1):
+            bpy.context.scene.frame_current = frame
 
+            bpy.context.evaluated_depsgraph_get()
+            pos = get_object_center(source)
 
+            target.location = pos
+            target.keyframe_insert(data_path="location")
 
+    else:
+        cstr = target.constraints.new("COPY_TRANSFORMS")
+        cstr.target = source

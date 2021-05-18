@@ -53,7 +53,6 @@ def create_and_connect_normal_texture(texture_path, material, shader_node, locat
             except KeyError:
                 image = texture_path
 
-        print("\t create normal %s" % texture_path)
         try:
             texture_node = shading.create_texture_node_from_image(material, image)
         except RuntimeError as e:
@@ -148,7 +147,6 @@ def make_shader_from_json(json_path, material_prefix='', material_suffix=''):
             bpy.data.materials[material_name]
         except KeyError:
             material = bpy.data.materials.new(material_name)
-            print("CREATE %s:" % material.name)
         else:
             return
 

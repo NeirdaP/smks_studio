@@ -474,7 +474,11 @@ class MayaAnimProduct(MayaProduct):
                 namespace = cmds.referenceQuery(n, namespace=True).replace(':', '')
                 refs[namespace] = cmds.referenceQuery(n, filename=True, withoutCopyNumber=True)
         for namespace in refs:
-            asset, id = namespace.rsplit('_id', 1)
+            try:
+                asset, id = namespace.rsplit('_id', 1)
+            except ValueError:
+                logger.warning("Reference %s is not a valid reference !" % namespace)
+                continue
             casted = casting.find(asset, id)
             if not casted:
                 asset = self.root().project().assets.get_mapped(asset)
