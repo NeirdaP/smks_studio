@@ -290,11 +290,18 @@ class ReviewableFolder(Folder):
         frames = []
         invalid = []
 
-        for file in sorted(files):
+        total_size = 0
+
+        for i, file in enumerate(sorted(files)):
             if is_image(file):
                 size = file_size(file)
                 if size < 10000:
                     continue
+                if i > 5:
+                    average_size = total_size / (i+1)
+                    if size < average_size * 0.5:
+                        continue
+                total_size += size
                 match = matcher.search(file)
                 if match:
                     frame = int(match.group(2))
@@ -304,8 +311,8 @@ class ReviewableFolder(Folder):
             raise RuntimeError("Cannot find any images/frames")
 
         frames = sorted(frames)
-        for i in range(len(frames) - 1):
-            for j in range(frames[i], frames[i + 1] - 1):
+        for i in range(len(frames)-1):
+            for j in range(frames[i]+1, frames[i+1]):
                 invalid.append(j)
         return invalid
 
@@ -343,12 +350,20 @@ class ReviewableFolder(Folder):
         frames = []
         warnings = []
 
-        for file in sorted(files):
+        total_size = 0
+
+        for i, file in enumerate(sorted(files)):
             basename = os.path.basename(file)
             if is_image(file):
                 size = file_size(file)
                 if size < 10000:
                     warnings.append("%s weights %sKo !" % size / 1000)
+                else:
+                    total_size += size
+                if i > 5:
+                    average_size = total_size / (i+1)
+                    if size < average_size * 0.5:
+                        warnings.append("%s weights %sKo !" % size / 1000)
                 match = matcher.search(file)
                 if match:
                     basename = basename.split(match.group(), 1)[0]
@@ -367,7 +382,7 @@ class ReviewableFolder(Folder):
 
         frames = sorted(frames)
         for i in range(len(frames)-1):
-            for j in range(frames[i], frames[i+1]-1):
+            for j in range(frames[i]+1, frames[i+1]):
                 warnings.append("frame %s is missing" % j)
 
         if warnings:
