@@ -766,7 +766,7 @@ class Muster(SmksObject):
         destination_folder = render_folders.ensure_version_exists(version, in_repo=True)
         target['job_name'] = self.get_job_name(project_name, scene_path, version, '', cam_name)
         target['job_file'] = scene_path
-        target['frames_range'] = frames
+        target['frames'] = frames
         target['job_output_folder'] = destination_folder
         target['env'] = job_env.copy()
 
