@@ -247,11 +247,26 @@ class LastFrameValue(MontageValue):
         except:
             return 100
 
+
 class StepFrameValue(MontageValue):
 
     def get_montage_value(self, montage):
         return 1
 
+
+class CustomFramesValue(MontageValue):
+
+    def get_montage_value(self, montage):
+        return ""
+
+    def _fill_ui(self, ui):
+        ui["placeholder"] = '1,5,10'
+
+    def resolved(self):
+        frames = super(CustomFramesValue, self).resolved()
+        if isinstance(frames, (list, tuple)):
+            return ','.join([str(frame) for frame in frames])
+        return frames
 #
 #    EVEN MORE COMPLICATED VALUES
 #
@@ -837,11 +852,15 @@ class SubmitAction(SmksAction):
 
     def process(self, button):
         import logging
-        if button == self.DRAFT:
-            with self.configure_draft():
+        try:
+            if button == self.DRAFT:
+                with self.configure_draft():
+                    job_ids = self._muster_group.do_submit()
+            else:
                 job_ids = self._muster_group.do_submit()
-        else:
-            job_ids = self._muster_group.do_submit()
+        except RuntimeError as e:
+            logging.getLogger("kabaret.smks_studio.muster").error("%s\nNothing has been submitted !" % e)
+            return
         self._muster_group.jobs.touch()
         if job_ids:
             logging.getLogger("kabaret.smks_studio.muster").info("Jobs %s have been submitted." % job_ids)
@@ -858,13 +877,12 @@ class SubmitAction(SmksAction):
         self._open_muster.message.set("Would you open Muster Console ?")
         return self.get_result(next_action=self._open_muster.oid())
 
-#
+
 #
 #    SUBMIT GROUP (and job map)
 #
-#
-class MusterJob(flow.Object):
 
+class MusterJob(flow.Object):
     ICON = 'muster8'
 
     job_id = flow.Param().ui(editable=False)
@@ -872,6 +890,15 @@ class MusterJob(flow.Object):
     user = flow.Param().ui(editable=False)
     settings = flow.Param().ui(editable=False)
     environment = VirtualChild(Environment)
+
+    def configure(self, job_id, settings, environment):
+        self.job_id.set(job_id)
+        self.timestamp.set(time.time())
+        self.user.set(getpass.getuser())
+        self.settings.set(settings)
+        if environment:
+            VirtualChild.override_child_type(self.environment, environment.__class__)
+            self.environment.copy(environment)
 
 
 class _SetNbJobDisplayAction(flow.Action):
@@ -919,6 +946,14 @@ class MusterJobs(flow.Map):
 
     def columns(self):
         return ['ID', 'Created', 'By', ]+[ self.nice_setting_name(i) for i in self._muster_group.get_setting_names_for_job_row() ]
+
+    def rows(self):
+        page_num = self.current_page_num()
+        page_size = self.page_size()
+        rows = []
+        for item in reversed(self.mapped_items(page_num, page_size)):
+            rows.append(self.row(item))
+        return rows
 
     def _fill_row_cells(self, row, item):
         setting_cols = self._muster_group.get_setting_names_for_job_row()
@@ -1035,11 +1070,14 @@ class MusterSubmitGroup(flow.Object):
     def get_project_path(self):
         return self.get_maya_settings().get_maya_project_path()
 
+    def get_muster(self):
+        project = self.root().project()
+        return project.muster
+
     def do_submit(self):
         import json
 
-        project = self.root().project()
-        muster = project.muster
+        muster = self.get_muster()
         project_name = self.get_project_name()
         project_tools_path = self.get_project_tools_path()
         dept = self.get_dept()
@@ -1065,13 +1103,7 @@ class MusterSubmitGroup(flow.Object):
 
         for job_id in job_ids:
             job = self.jobs.add(job_id)
-            job.job_id.set(job_id)
-            job.timestamp.set(time.time())
-            job.user.set(getpass.getuser())
-            job.settings.set(settings)
-            if environment:
-                VirtualChild.override_child_type(job.environment, environment.__class__)
-                job.environment.copy(environment)
+            job.configure(job_id, settings, environment)
         return job_ids
 
     def _submit_job(

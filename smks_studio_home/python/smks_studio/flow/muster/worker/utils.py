@@ -155,7 +155,7 @@ def check_connection(session_params):
 
 
 def submit_job(session, template_id, project_name, env, parent_id,
-               job_name, job_file, output_folder, project_path, frames,
+               job_name, job_file, output_folder, project_path, frames_range,
                priority, packet_size, pools, dept, paused,
                specific_params=None, extra='', notes=''):
     """
@@ -215,9 +215,13 @@ def submit_job(session, template_id, project_name, env, parent_id,
         newJob.attributeSetString('job_file', job_file)
         newJob.attributeSetString('job_project', project_path)
         newJob.attributeSetString('output_folder', output_folder)
-        newJob.attributeSetString('frames_range', '%r-%rx%r' % (frames[0], frames[1], frames[2]))
-        newJob.attributeSetFloat('by_frame', frames[2])
-        newJob.attributeSetInt('step_by', frames[2])
+
+        if isinstance(frames_range, (list, tuple)):
+            newJob.attributeSetFloat('by_frame', frames_range[2])
+            newJob.attributeSetInt('step_by', frames_range[2])
+            frames_range = '%r-%rx%r' % (frames_range[0], frames_range[1], frames_range[2])
+        if frames_range:
+            newJob.attributeSetString('frames_range', frames_range)
 
         for key, value in specific_params.items():
             getattr(newJob, "attributeSet%s" % value[0].title())(key, value[1])
