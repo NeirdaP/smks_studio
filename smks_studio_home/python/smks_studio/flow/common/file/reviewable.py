@@ -357,13 +357,13 @@ class ReviewableFolder(Folder):
             if is_image(file):
                 size = file_size(file)
                 if size < 10000:
-                    warnings.append("%s weights %sKo !" % size / 1000)
+                    warnings.append("%s weights %sKo !" % (file, size / 1000))
                 else:
                     total_size += size
                 if i > 5:
                     average_size = total_size / (i+1)
                     if size < average_size * 0.5:
-                        warnings.append("%s weights %sKo !" % size / 1000)
+                        warnings.append("%s weights %sKo !" % (file, size / 1000))
                 match = matcher.search(file)
                 if match:
                     basename = basename.split(match.group(), 1)[0]
