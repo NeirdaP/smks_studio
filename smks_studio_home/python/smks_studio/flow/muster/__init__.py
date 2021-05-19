@@ -240,6 +240,14 @@ class Muster(SmksObject):
         from smks_studio.flow.muster.worker import check_connection
         return self.run_mpython(check_connection.__file__.replace('.pyc', '.py'))
 
+    @classmethod
+    def format_frames_value_from_range(cls, first, last, step=1):
+        return "%s-%sx%s" % (first, last, step)
+
+    @classmethod
+    def format_frames_value_from_list(cls, frames):
+        return ','.join([str(frame) for frame in frames])
+
     def get_session_params(self):
         username, password = self.config.get_user_and_password()
         return {
@@ -711,8 +719,9 @@ class Muster(SmksObject):
     def submit_blender_render_job(
             self, template_id, dept, asset_name,
             scene_object, render_folders, render_basename, version, engine, cam_name,
-            first, last, step, fps, image_width, image_height, format, use_scene_settings,
-            environment, template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True, job_folder_path=[]
+            frames, fps, image_width, image_height, format, use_scene_settings,
+            environment, template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
+            job_folder_path=[],
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
@@ -757,7 +766,7 @@ class Muster(SmksObject):
         destination_folder = render_folders.ensure_version_exists(version, in_repo=True)
         target['job_name'] = self.get_job_name(project_name, scene_path, version, '', cam_name)
         target['job_file'] = scene_path
-        target['frames_range'] = "%s-%sx%s" % (first, last, step)
+        target['frames_range'] = frames
         target['job_output_folder'] = destination_folder
         target['env'] = job_env.copy()
 
@@ -774,7 +783,7 @@ class Muster(SmksObject):
             submit_job.__file__.replace('.pyc', '.py'),
             template_id=template_id, project_name=project_name,
             env=job_env, jobs=jobs,
-            job_folder_path=job_folder_path, project_path='', frames=(first, last, step),
+            job_folder_path=job_folder_path, project_path='',
             priority=priority, packet_size=packet_size, pools=pools,
             dept=dept, paused=paused,
             specific_params=specific_params,
