@@ -106,7 +106,6 @@ def launch_ui(checks=[], category=''):
     if not checks:
         checks = [CheckBKSN(), CheckMainCtrlsHierarchy()]
     checker = sc.SanityChecker(checks)
-    mainwindow = QtWidgets.QMainWindow()
     gui = sanitychecker_ui.SanityCheckerUI(checker, mainwindow)
     gui.set_category(category)
     return gui

@@ -1298,3 +1298,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
             bg = node_tree.nodes.get("Background")
             if bg:
                 node_tree.links.new(sky_node.outputs[0], bg.inputs[0])
+
+    def on_validate(self, file):
+        # Keep it, avoid to call render submit action
+        super(BlenderLightingWork, self).on_validate(file)
