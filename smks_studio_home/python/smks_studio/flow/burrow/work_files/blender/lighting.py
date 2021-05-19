@@ -426,7 +426,7 @@ class ShowActorsManager(flow.Object):
         switch_to_proxy = flow.Child(SwitchToActorProxy)
 
 
-class Constraints_objects(flow.Action):
+class ConstraintsObjects(flow.Action):
 
     def needs_dialog(self):
         return False
@@ -435,9 +435,13 @@ class Constraints_objects(flow.Action):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
-        empty = bpy.context.object
-        source = bpy.context.selected_objects[0]
-        utils.copy_position(source, empty)
+        source = bpy.context.object
+        empty = bpy.context.selected_objects[0]
+
+        if any([v.select for v in source.data.vertices]):
+            bpy.ops.object.vertex_parent_set()
+        else:
+            utils.copy_position(source, empty)
 
 
 class LightingContext(BlenderContext):
@@ -450,7 +454,7 @@ class LightingContext(BlenderContext):
     view_layer_manager = flow.Child(ViewLayerManager)
 
     with flow.group("Utils"):
-        constraints_objects = flow.Child(Constraints_objects)
+        constraints_objects = flow.Child(ConstraintsObjects)
 
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
