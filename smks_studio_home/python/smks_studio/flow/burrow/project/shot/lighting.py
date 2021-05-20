@@ -3,6 +3,7 @@
 # """
 
 import os
+import shutil
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -20,7 +21,9 @@ from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
+
 from smks_kabaret.utils import copy_child
 
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works, AddWorkAction
@@ -71,6 +74,29 @@ class BaseLightingTask(ShotProductTask):
             new_product = self.get_product_of_type(BlenderProduct, create=True)
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
+
+            work = self.get_work_of_type(FXCacheWork)
+
+            if work:
+                last_product_version = product.file.get_valid_versions()[-1]
+                last_work_version = work.file.get_valid_versions()[-1]
+
+                vs_system = self.root().project().versioning_system()
+
+                work_revision = vs_system.get_version_revision(work.file, last_work_version)
+                vs_system.add_version_to_revision(work.file, last_product_version, work_revision)
+
+                product_name = new_product.file.path_basename()
+
+                new_FX_product = self.get_product_of_type(FXCacheProduct, create=True)
+                new_FX_product.basename.set('blendcache_%s' % product_name.split('.')[0])
+
+                work_path = work.get_direct_read_path()
+                product_path = new_FX_product.file_path()
+
+                shutil.copytree(work_path, product_path, dirs_exist_ok=True)
+
+                new_FX_product.file.do_publish('Copy cache', True)
 
 
 class ConfoAnimTask(BaseLightingTask):
