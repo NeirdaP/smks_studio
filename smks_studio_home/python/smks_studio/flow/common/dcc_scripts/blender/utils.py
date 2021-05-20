@@ -1274,8 +1274,7 @@ def get_object_center(obj):
 def copy_position(source, target):
     from . import alembic
 
-    if alembic.have_alembic(source):
-
+    if source.type == "MESH" and alembic.have_alembic(source):
         for frame in range(bpy.context.scene.frame_start, bpy.context.scene.frame_end + 1):
             bpy.context.scene.frame_current = frame
 
