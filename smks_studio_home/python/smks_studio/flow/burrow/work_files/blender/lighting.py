@@ -23,6 +23,7 @@ from smks_studio.flow.burrow.products.scene_description.blender import BlenderSc
 from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
     CameraDistanceJsonProduct, CameraAttributesJsonProduct
+from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 
 
@@ -674,9 +675,10 @@ class AddBlenderCache(SmksAction):
         if button == self.CANCEL:
             return
         else:
-            fx_cache_name = self._works.name.get()
+            fx_cache_name = self._work.file.path_basename()
             fx_cache_name = 'blendcache_%s' % fx_cache_name.split('.')[0]
-            self._work.add(fx_cache_name, self._work.type.get_type())
+            self._works.add(fx_cache_name, FXCacheWork)
+            self._work.file.add_to_versioning()
             self._work.touch()
             self._works.touch()
 

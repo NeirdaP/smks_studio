@@ -8,10 +8,15 @@ from smks_studio.flow.common.file.file import Versionable
 
 
 class FXCacheWork(FolderWork):
+
     FAMILY = 'Lighting'
 
     update_action = flow.Child(flow.Action).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
+
+    @classmethod
+    def type_name(cls):
+        return 'FX Cache Work'
 
     def update_from_source(self, source):
         return

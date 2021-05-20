@@ -183,6 +183,9 @@ class ReviewableFolder(Folder):
     export = flow.Child(ExportSequenceAction)
     _products_info = flow.Param({})
 
+    def get_edit_action(self):
+        return self.explore
+
     def make_key_from_layer(self, layer_name):
         prefix = self.name()
 

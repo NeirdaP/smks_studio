@@ -257,7 +257,7 @@ class WorkQARun(QARun):
         return self._work.get_scarf_test_types()
 
 
-class Work(SmksObject, flow.InjectionProvider, FolderMixin):
+class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     INGEST_PRIORITY = 100
 
     ICON = 'work'
@@ -275,7 +275,7 @@ class Work(SmksObject, flow.InjectionProvider, FolderMixin):
     publish = flow.Child(PublishAll)
 
     with flow.group("Files"):
-        file = indexed_relation(flow.Child(File), 50).injectable(True).ui(expanded=True)
+        file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(expanded=True)
 
     with flow.group("More Actions"):
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
@@ -288,7 +288,7 @@ class Work(SmksObject, flow.InjectionProvider, FolderMixin):
         build_work_jobs = flow.Child(InitWorkJobs)
 
     def __init__(self, parent, name):
-        super(Work, self).__init__(parent, name)
+        super(BaseWork, self).__init__(parent, name)
         if self.file._basename.get() != self.basename.get():
             self.file._basename.set(self.basename.get())
 
@@ -431,6 +431,14 @@ class Work(SmksObject, flow.InjectionProvider, FolderMixin):
         return [NoQATest]
 
 
+class Work(BaseWork):
+
+    def _injection_provider(self, slot_name, default_type):
+        if default_type == Versionable:
+            return File
+        return super(Work, self)._injection_provider(slot_name, default_type)
+
+
 class CopyInputsIntoWorks(SmksAction):
 
     _works = flow.Parent()
@@ -497,7 +505,7 @@ class Works(flow.Map, FolderMixin):
             row['Name'] = os.path.relpath(item.file.path(), self.path())
         except:
             row['Name'] = os.path.relpath(item.path(), self.path())
-        row['Type'] = titlelized(item.__class__.__name__)
+        row['Type'] = item.type_name()
         row['Summary'] = item.summary()
 
     def _fill_row_style(self, style, item, row):
@@ -550,7 +558,7 @@ class FolderWork(Work):
         self.folder = self.file
 
     def _injection_provider(self, slot_name, default_type):
-        if default_type == Versionable:
+        if issubclass(File, default_type):
             return ReviewableFolder
         return super(FolderWork, self)._injection_provider(slot_name, default_type)
 
