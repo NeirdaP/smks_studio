@@ -264,6 +264,58 @@ class ReviewableFolder(Folder):
                 files += cls.list_folder(folder)
         return files
 
+    def invalid_frames(self, version='VALID'):
+        from smks_studio.utils.file import is_image, file_size
+        from smks_studio.flow.common.file import seq_matcher
+
+        files = []
+        vs_system = self.root().project().versioning_system()
+        root = vs_system.get_path(self, version=version, in_repo=False)
+
+        items = os.listdir(root)
+        if not items:
+            raise Exception("No images found")
+
+        for item in items:
+            if item.startswith('.'):
+                continue
+            file = os.path.join(root, item)
+            if os.path.isdir(file):
+                files = self.list_folders(root)
+            elif os.path.isfile(file):
+                files = self.list_folder(root)
+            break
+
+        matcher = seq_matcher()
+        frames = []
+        invalid = []
+
+        total_size = 0
+
+        for i, file in enumerate(sorted(files)):
+            if is_image(file):
+                size = file_size(file)
+                if size < 10000:
+                    continue
+                if i > 5:
+                    average_size = total_size / (i+1)
+                    if size < average_size * 0.5:
+                        continue
+                total_size += size
+                match = matcher.search(file)
+                if match:
+                    frame = int(match.group(2))
+                    frames.append(frame)
+
+        if not frames:
+            raise RuntimeError("Cannot find any images/frames")
+
+        frames = sorted(frames)
+        for i in range(len(frames)-1):
+            for j in range(frames[i]+1, frames[i+1]):
+                invalid.append(j)
+        return invalid
+
     def update_products_list(self):
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
@@ -298,12 +350,20 @@ class ReviewableFolder(Folder):
         frames = []
         warnings = []
 
-        for file in sorted(files):
+        total_size = 0
+
+        for i, file in enumerate(sorted(files)):
             basename = os.path.basename(file)
             if is_image(file):
                 size = file_size(file)
                 if size < 10000:
-                    warnings.append("%s weights %sKo !" % size / 1000)
+                    warnings.append("%s weights %sKo !" % (file, size / 1000))
+                else:
+                    total_size += size
+                if i > 5:
+                    average_size = total_size / (i+1)
+                    if size < average_size * 0.5:
+                        warnings.append("%s weights %sKo !" % (file, size / 1000))
                 match = matcher.search(file)
                 if match:
                     basename = basename.split(match.group(), 1)[0]
@@ -322,7 +382,7 @@ class ReviewableFolder(Folder):
 
         frames = sorted(frames)
         for i in range(len(frames)-1):
-            for j in range(frames[i], frames[i+1]-1):
+            for j in range(frames[i]+1, frames[i+1]):
                 warnings.append("frame %s is missing" % j)
 
         if warnings:

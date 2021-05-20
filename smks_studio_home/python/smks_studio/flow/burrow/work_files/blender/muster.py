@@ -5,7 +5,10 @@ import contextlib
 
 from kabaret import flow
 from smks_studio.utils.flow_utils import ActionMirror
+
 from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.muster.render_jobs import RenderJobs
+
 from smks_studio.flow.common.action.environment import MusterTemplate
 from smks_studio.flow.common.action.environment.blender_env import BlenderEnvironment
 
@@ -45,12 +48,14 @@ class SequenceSettingsGroup(muster_submit.SettingsGroup):
     first = flow.Param("", muster_submit.FirstFrameValue)
     last = flow.Param("", muster_submit.LastFrameValue)
     step = flow.Param(1, muster_submit.StepFrameValue)
+    custom_frames = flow.Param("", muster_submit.CustomFramesValue)
 
     def parameters(self):
         return dict([
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
+            (self.custom_frames.name(), self.custom_frames),
         ])
 
     def duration(self):
@@ -204,6 +209,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
     _task = flow.Parent(3)
     _work = flow.Parent()
 
+    jobs = flow.Child(RenderJobs)
     goto_settings = flow.Child(GoToRenderSettingsAction)
     submit = flow.Child(SubmitBlenderRender)
 
@@ -261,6 +267,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
+        custom_frames = settings_dict['sequence.custom_frames']
         image_width = settings_dict['image.width']
         image_height = settings_dict['image.height']
         pools = settings_dict['job.pool']
@@ -273,25 +280,30 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         format = settings_dict['render.format']
 
         render_basename = render_folders.path_basename() + ".####"
-
         template_id = settings_dict['job.template'] or int(environment.muster_template.get_template_id())
 
         if self.submit.job_settings.check_frames_job.get():
             project_name = str(self.root().project().name())
             job_folder_path = ['__Priority', project_name]
-            check_step = int((last - first) / 2)  # Render only first and last frame
+            frames = muster.format_frames_value_from_list((first, int((last + first) / 2), last))
+
             muster.submit_blender_render_job(
                 template_id, dept, self._asset.name(),
                 scene_object, render_folders, render_basename, version, engine, cam_name,
-                first, last, check_step, frame_rate, image_width, image_height, format, use_scene_settings,
+                frames, frame_rate, image_width, image_height, format, use_scene_settings,
                 environment, muster_template_params, pools='GPU', priority=10,
                 packet_size=1, paused=False, job_folder_path=job_folder_path
             )
 
+        if not custom_frames:
+            frames = muster.format_frames_value_from_range(first, last, step)
+        else:
+            frames = custom_frames
+
         job_ids = muster.submit_blender_render_job(
             template_id, dept, self._asset.name(),
             scene_object, render_folders, render_basename, version, engine, cam_name,
-            first, last, step, frame_rate, image_width, image_height, format, use_scene_settings,
+            frames, frame_rate, image_width, image_height, format, use_scene_settings,
             environment, muster_template_params, pools=pools, priority=priority,
             packet_size=packet_size, paused=paused
         )

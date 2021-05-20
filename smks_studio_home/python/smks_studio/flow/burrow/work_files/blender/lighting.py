@@ -80,10 +80,20 @@ class SynchronizeCasting(flow.Action):
     def needs_dialog(self):
         return False
 
+    def get_objects(self):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        assets_collections = [c for c in utils.find_collections("*:MODEL.*") if not c.library]
+        assets_instances_col = [obj for obj in bpy.data.objects if obj.is_instancer and ":MODEL" in obj.name]
+
+        return assets_collections + assets_instances_col
+
     def run(self, button):
+        from bpy.types import Collection
         from smks_studio.flow.common.dcc_scripts.blender import utils
         shot = self._work._shot
-        assets_collections = utils.find_collections("*:MODEL.*")
+        assets_collections = self.get_objects()
 
         existing = set(shot.casting.mapped_names())
         added = []
@@ -117,7 +127,7 @@ class SynchronizeCasting(flow.Action):
 
             if casted:
                 print("Found %s" % casted.reference_id.get())
-                if utils.find_layer_collection(asset_col.name).exclude:
+                if isinstance(asset_col, Collection) and utils.find_layer_collection(asset_col.name).exclude:
                     continue
                 elif casted.name() in existing:
                     existing.remove(casted.name())
@@ -426,7 +436,7 @@ class ShowActorsManager(flow.Object):
         switch_to_proxy = flow.Child(SwitchToActorProxy)
 
 
-class Constraints_objects(flow.Action):
+class ConstraintsObjects(flow.Action):
 
     def needs_dialog(self):
         return False
@@ -435,9 +445,13 @@ class Constraints_objects(flow.Action):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
-        empty = bpy.context.object
-        source = bpy.context.selected_objects[0]
-        utils.copy_position(source, empty)
+        source = bpy.context.object
+        empty = bpy.context.selected_objects[0]
+
+        if any([v.select for v in source.data.vertices]):
+            bpy.ops.object.vertex_parent_set()
+        else:
+            utils.copy_position(source, empty)
 
 
 class LightingContext(BlenderContext):
@@ -450,7 +464,7 @@ class LightingContext(BlenderContext):
     view_layer_manager = flow.Child(ViewLayerManager)
 
     with flow.group("Utils"):
-        constraints_objects = flow.Child(Constraints_objects)
+        constraints_objects = flow.Child(ConstraintsObjects)
 
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
@@ -1317,3 +1331,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
             bg = node_tree.nodes.get("Background")
             if bg:
                 node_tree.links.new(sky_node.outputs[0], bg.inputs[0])
+
+    def on_validate(self, file):
+        # Keep it, avoid to call render submit action
+        super(BlenderLightingWork, self).on_validate(file)

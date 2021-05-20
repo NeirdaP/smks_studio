@@ -854,7 +854,8 @@ class IngestAnimaAction(SmksAction):
     maya_scenes = flow.BoolParam()
     blasts = flow.BoolParam()
     do_confo_anim = flow.BoolParam()
-    make_blast = flow.BoolParam()
+    make_maya_blast = flow.BoolParam()
+    make_blender_blast = flow.BoolParam()
 
     DEFAULT_MESSAGE = "Update Shots from Anima receptions"
     OK = 'Ingest'
@@ -880,7 +881,8 @@ class IngestAnimaAction(SmksAction):
                                                     ingest_mayascenes=self.maya_scenes.get(),
                                                     ingest_blasts=self.blasts.get(),
                                                     ingest_do_confo_anim=self.do_confo_anim.get(),
-                                                    make_blast=self.make_blast.get()
+                                                    make_blender_blast=self.make_blender_blast.get(),
+                                                    make_blast=self.make_maya_blast.get()
                                                 ))
         self._ingest_process.start()
 
@@ -1770,7 +1772,7 @@ class Shots(Tasks):
 
     def ingest_from_anima(self, source_folders, ingest_mayascenes=True,
                           ingest_blasts=True, ingest_do_confo_anim=False,
-                          make_blast=True):
+                          make_blast=True, make_blender_blast=True):
         """For each folders specified as arguments it will traverse the hierarchy to find animation shots and:
         - import .ma scenes into Kabaret as a WORK anim
         - import SSAO blasts and blast image sequence in "Anim deliver" task with "REV TECH" status
@@ -1816,6 +1818,9 @@ class Shots(Tasks):
                     logger.info("Ingest - Copy Maya Scenes %s\nprogress:%d" % (asset, 100. * step / total))
                     self.ingest_mayascenes(sequence_name, shot_name, task, shot, folder)
 
+                if ingest_do_confo_anim:
+                    self.export_anim(task, make_blender_blast=make_blender_blast)
+
                 self.make_anima_blast(shot, task, make_blast)
 
                 logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
@@ -1832,14 +1837,9 @@ class Shots(Tasks):
                     task_id = self.get_shot_taskid(sequence_name, shot_name, task)
                     prodtracker.post_task_comment(task_id, error)
                     prodtracker.set_shot_task_status(sequence_name, shot_name, task, 'Hld')
-
-        if ingest_do_confo_anim:
-            for folder in folders:
-                step += 1
-                logger.info("Ingest - Start Confo Anim %s\nprogress:%d" % (folder, 100. * step / total))
-                self.ingest_do_confo_anim(folders[folder])
         if errors:
-            logger.error('Ingest finished with <span style="color:red;font-weight:bold">critical errors</span>. These shots could not be ingested: {}\nprogress:100'.format(errors))
+            logger.error('Ingest finished with <span style="color:red;font-weight:bold">critical errors</span>. '
+                         'These shots could not be ingested: {}\nprogress:100'.format(errors))
         else:
             logger.info("Ingest Anima Finished")
         logger.info('progress:100')
@@ -1893,12 +1893,13 @@ class Shots(Tasks):
             task_id = self.get_shot_taskid(sequence_name, shot_name, 'Confo anim')
             prodtracker = self.root().project().production_tracker_client()
             prodtracker.post_task_comment(task_id, note)
-
-            task.export_anim_data.send_to_muster.set(True)
-            task.export_anim_data.run_blast.set(True)
-            task.export_anim_data.run('')
         else:
             logger.error('Cannot find Maya scene: {}'.format(maya_scene))
+
+    def export_anim(self, task, make_blender_blast):
+        task.export_anim_data.send_to_muster.set(True)
+        task.export_anim_data.run_blast.set(make_blender_blast)
+        task.export_anim_data.run('')
 
     def make_anima_blast(self, shot, task, generate_now=True):
         from smks_studio.flow.burrow.project.shot.anim_ingest import AnimaBlastProduct
