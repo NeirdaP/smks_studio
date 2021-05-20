@@ -20,6 +20,11 @@ from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
+from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
+from smks_kabaret.utils import copy_child
+
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Works, AddWorkAction
+from smks_studio.flow.supa_nexus.dpa.file.work_file import AvailableWorkType
 
 
 class GetKeyLights(SmksAction):
@@ -43,7 +48,7 @@ class BaseLightingTask(ShotProductTask):
                 SceneDescriptionActor]
 
     def available_work_types(self):
-        return [BlenderLightingWork, BlenderConfoAnimWork]
+        return [BlenderLightingWork, BlenderConfoAnimWork, ]
 
     def get_default_work_type(self, for_basename=''):
         return BlenderConfoAnimWork

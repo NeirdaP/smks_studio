@@ -650,11 +650,30 @@ class ConfoAnimContext(LightingContext):
         correct_smoke = flow.Child(CorrectSmokeAction)
 
 
+class AddBlenderCache(SmksAction):
+    DEFAULT_MESSAGE = 'create blender cache'
+
+    _work = flow.Parent()
+    _works = flow.Parent(2)
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        else:
+            fx_cache_name = self._works.name.get()
+            fx_cache_name = 'blendcache_%s' % fx_cache_name.split('.')[0]
+            self._work.add(fx_cache_name, self._work.type.get_type())
+            self._work.touch()
+            self._works.touch()
+
+
 class BlenderLightingWork(BlenderWork):
 
     _shot = flow.Parent(4)
     _context = flow.Child(LightingContext)
     muster = flow.Child(LightingMusterGroup)
+
+    add_blender_cache = flow.Child(AddBlenderCache)
 
     with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitBlenderRenderMirror)

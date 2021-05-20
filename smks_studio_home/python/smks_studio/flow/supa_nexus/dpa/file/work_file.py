@@ -17,6 +17,9 @@ from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.jobs.local_job import OrganLocalJob, LocalJob, SingleRunningJobs
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+
+from smks_studio.flow.common.file.file import Versionable
 
 from smks_studio.flow.common.file.versioning import PublishAll
 
@@ -427,6 +430,7 @@ class Work(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_scarf_test_types(self):
         return [NoQATest]
 
+
 class CopyInputsIntoWorks(SmksAction):
 
     _works = flow.Parent()
@@ -535,3 +539,21 @@ class Works(flow.Map, FolderMixin):
                 new_entry.basename.set('%s%02d%s' % (basename, i, ext))
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
+
+
+class FolderWork(Work):
+
+    ICON = 'folder'
+
+    def __init__(self, parent, name):
+        super(FolderWork, self).__init__(parent, name)
+        self.folder = self.file
+
+    def _injection_provider(self, slot_name, default_type):
+        if default_type == Versionable:
+            return ReviewableFolder
+        return super(FolderWork, self)._injection_provider(slot_name, default_type)
+
+    # def on_validate(self, file):
+    #     self.folder.update_products_list()
+    #     super(FolderWork, self).on_validate(file)
