@@ -5,7 +5,6 @@ import os
 import logging
 
 from kabaret import flow
-from kabaret.flow import Child
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.values.user_value import UserValue
@@ -27,7 +26,7 @@ from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, 
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaProduct, MayaAlembicBaked
 from smks_studio.flow.burrow.project.casting import Casting
 
-from .shot_task import ShotProductTask
+from .shot_task import ShotProductTask, WhichToSend, BurninOptions
 from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, \
     CameraMayaProduct, AnimTask, MayaAnimProduct, MayaPreBakeProduct
 from .lighting import LightingTask, ConfoAnimTask
@@ -1505,6 +1504,15 @@ class SequencesChoices(SmksMultiChoice):
         return [shot for shot in self._shots.mapped_names() if 'Sh' not in shot]
 
 
+class WhichBABsToSend(WhichToSend):
+
+    _make_bab = flow.Parent()
+
+    BOTH = 'Both BAB'
+    CHOICES = [WhichToSend.NONE, WhichToSend.BURNED,
+               WhichToSend.RAW, BOTH]
+
+
 class MakeBABsAction(SmksAction):
     _shots = flow.Parent()
 
@@ -1514,12 +1522,19 @@ class MakeBABsAction(SmksAction):
     OK = 'Davy want it !'
 
     task = flow.Param(BABTaskChoice.CHOICES[0], BABTaskChoice)
-    send_to_prod_tracker = flow.BoolParam(True)
-    burn_in = flow.BoolParam(True)
-    # change_status = flow.BoolParam(False)
-    conversion_preset = flow.Param("", ConversionPreset).watched()
+    sequences = flow.Param([], SequencesChoices).ui(default_height=120)
 
-    sequences = flow.Param([], SequencesChoices)
+    burnin_options = flow.Param([], BurninOptions).watched()
+    make_raw_n_burned_bab = flow.BoolParam(False).ui(tooltip="If checked, two bab are made,"
+                                                             " one with burnin and one without").watched()
+    size_font = flow.Param(15)
+    logo_ratio = flow.Param(0.05)
+
+    conversion_preset = flow.Param("", ConversionPreset)
+
+    # add _ at the end because send_to_prod_tracker was a boolean
+    send_to_prod_tracker_ = flow.Param(WhichBABsToSend.NONE, WhichBABsToSend)
+    change_status = flow.BoolParam(False)
 
     def run(self, button):
         import threading
@@ -1527,22 +1542,56 @@ class MakeBABsAction(SmksAction):
             return
         threading.Thread(target=self.process).start()
 
+    def child_value_changed(self, child_value):
+        if child_value in (self.burnin_options, self.make_raw_n_burned_bab):
+            self.send_to_prod_tracker_.touch()
+            return
+        return super(MakeBABsAction, self).child_value_changed(child_value)
+
     def process(self):
         task_name = self.task.get()
-        burn_in, preset = self.burn_in.get(), self.conversion_preset.get_preset()
-        send_to_prod_tracker = self.send_to_prod_tracker.get()
+        preset = self.conversion_preset.get_preset()
+        burn_in = self.burnin_options.get()
+        both_bab = self.make_raw_n_burned_bab.get()
+        send_to_prod_tracker = self.send_to_prod_tracker_.get()
+        change_status = self.change_status.get()
+        font, logo = self.size_font.get(), self.logo_ratio.get()
 
         for sequence in self.sequences.get():
             sequence = self._shots.get_mapped(sequence)
             task = sequence.get_task(task_name)
-            task.bab.build(burn_in, preset)
-            if send_to_prod_tracker:
-                task.bab.send_to_prod_tracker(False)
+            if both_bab and burn_in:
+                if burn_in:
+                    second_burn_in = None
+                else:
+                    second_burn_in = ['Range', 'Frame', 'Date', 'Version']
+                task.bab.build(burn_in_options=second_burn_in, size_font=font, logo_ratio=logo, conversion_preset=preset)
+            task.bab.build(burn_in_options=burn_in, size_font=font, logo_ratio=logo, conversion_preset=preset)
+
+            if send_to_prod_tracker != WhichToSend.NONE:
+                if send_to_prod_tracker == WhichBABsToSend.BOTH:
+                    task.bab.send_to_prod_tracker(change_status=change_status,
+                                                  burned=False)
+                    if task_name == "Compositing":
+                        other_task = sequence.get_task("Ubi Delivery")
+                    else:
+                        other_task = None
+                    task.bab.send_to_prod_tracker(change_status=change_status,
+                                                burned=True, other_task=other_task)
+                else:
+                    task.bab.send_to_prod_tracker(change_status=change_status,
+                                              burned=send_to_prod_tracker == WhichToSend.BURNED)
 
 
 class Shots(Tasks):
     ICON = 'sequence'
     TYPENAME = "Bank Production"
+    BURNIN_OPTIONS = [
+        "Range", "Frame",
+        "Version", "Date",
+        'User',
+        "Camera", "Lens",
+    ]
 
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
@@ -1834,7 +1883,8 @@ class Shots(Tasks):
                 self.make_anima_blast(shot, task, make_blast)
 
                 logger.info("Ingest - set 'Confo Anim' Status to WTS %s\nprogress:%d" % (asset, 100. * step / total))
-                prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim', 'wts')
+                prodtracker.set_shot_task_status(sequence_name, shot_name, 'Confo anim',
+                                                 'RND' if ingest_do_confo_anim else 'wts')
                 logger.info('Ingest for {} finished'.format(asset))
             except Exception as e:
                 import traceback
