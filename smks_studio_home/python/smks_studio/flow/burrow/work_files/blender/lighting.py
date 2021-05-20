@@ -449,7 +449,7 @@ class ConstraintsObjects(flow.Action):
         source = bpy.context.object
         empty = bpy.context.selected_objects[0]
 
-        if any([v.select for v in source.data.vertices]):
+        if source.type == "MESH" and any([v.select for v in source.data.vertices]):
             bpy.ops.object.vertex_parent_set()
         else:
             utils.copy_position(source, empty)
