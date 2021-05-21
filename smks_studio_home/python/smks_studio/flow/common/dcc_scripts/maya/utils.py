@@ -2129,3 +2129,21 @@ def list_objects_in_camera_frustum(cam, cam_shape):
             frustum_objs.append(obj)
 
     return frustum_objs
+
+
+def switch_eval_mode(mode):
+
+    valid_modes = ["parallel", "dg", "off", "serial"]
+    start_frame = cmds.playbackOptions(min=1)
+    l_mode = mode.lower()
+
+    if l_mode not in valid_modes:
+        return
+
+    if l_mode == "dg":
+        l_mode = "off"
+
+    cmds.evaluationManager(mode=l_mode)
+    cmds.currentTime(start_frame)
+
+

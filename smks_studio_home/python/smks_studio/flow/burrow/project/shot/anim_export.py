@@ -140,6 +140,7 @@ class AssetAnimBakedJob(MayaLocalJob):
     _task = flow.Parent(3)
     anim_actor = flow.Param([])
     rescale = flow.BoolParam()
+    parallel = flow.BoolParam()
 
     def run_job(self, worker):
         from maya import cmds
@@ -198,6 +199,12 @@ class AssetAnimBakedJob(MayaLocalJob):
             maya_name = "%s:%s" % (namespace, asset_name)
             filepath = product.file.path().replace("\\", "/")
 
+            # SET EVAL MODE
+            if self.parallel.get():
+                maya_utils.switch_eval_mode("dg")
+            else:
+                maya_utils.switch_eval_mode("parallel")
+
             # EXPORT ABC
             worker.set_progress(1+n, max, 'exporting alembic %s.' % namespace)
             maya_utils.load_reference(namespace)
@@ -220,6 +227,7 @@ class SubmitBakeAssetAnim(RunJobAction):
     _anim = flow.Parent(3)
     anim_actor = flow.Param([], ActorAnimChoices)
     rescale = flow.BoolParam(True)
+    parallel = flow.BoolParam(True)
 
     CANCEL, OK, OK_ALL = 'Cancel', 'Run', 'All'
 
@@ -233,6 +241,7 @@ class SubmitBakeAssetAnim(RunJobAction):
     def _configure_job(self, job, button):
 
         job.rescale.set(self.rescale.get())
+        job.parallel.set(self.parallel.get())
 
         if button == self.OK:
             job.anim_actor.set(self.anim_actor.get())
