@@ -6,7 +6,8 @@ from kabaret import flow
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 from smks_studio.flow.burrow.products.blender import BlenderProduct
-
+from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
+from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 
 class InitRenderAction(flow.Action):
     _product = flow.Parent()
@@ -60,3 +61,18 @@ class FXTask(LightingTask):
             else:
                 raise KeyError("There is no folder with name %r" % basename)
         return render.folder
+
+    def on_validate(self, product):
+        import shutil
+
+        if isinstance(product, FXCacheProduct):
+            next_task = self.get_shot().get_task_of_type(LightingTask, create=True, strict=True)
+            work = next_task.get_work_of_type(FXCacheWork, create=True)
+            work.main_source.set(product)
+            work_path = work.file_path()
+            product_path = product.get_direct_read_path()
+
+            shutil.copytree(product_path, work_path, dirs_exist_ok=True)
+
+            work.file.do_publish('Copy cache from %s' % product.basename.get(), True)
+        return super(FXTask, self).on_validate(product)
