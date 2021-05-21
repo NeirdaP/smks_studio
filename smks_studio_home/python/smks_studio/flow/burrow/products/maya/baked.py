@@ -128,6 +128,8 @@ class MayaActorAnimBaked(MayaAnimBaked):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
 
+        import maya.cmds as cmds
+
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
             pass
@@ -150,6 +152,9 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         #worker.set_progress(1, 3, 'reaping references.')
         #maya_utils.reap_references(worker.message)
+
+        # reload reference
+        maya_utils.load_reference(namespace)
 
         worker.set_progress(1, 2, 'exporting alembic %s.' % namespace)
         range = self._shot.get_range_with_preroll()
