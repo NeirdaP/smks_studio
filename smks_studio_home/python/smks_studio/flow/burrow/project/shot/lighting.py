@@ -3,6 +3,7 @@
 # """
 
 import os
+import shutil
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -20,6 +21,13 @@ from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
+from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
+from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
+
+from smks_kabaret.utils import copy_child
+
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Works, AddWorkAction
+from smks_studio.flow.supa_nexus.dpa.file.work_file import AvailableWorkType
 
 
 class GetKeyLights(SmksAction):
@@ -43,7 +51,7 @@ class BaseLightingTask(ShotProductTask):
                 SceneDescriptionActor]
 
     def available_work_types(self):
-        return [BlenderLightingWork, BlenderConfoAnimWork]
+        return [BlenderLightingWork, BlenderConfoAnimWork, ]
 
     def get_default_work_type(self, for_basename=''):
         return BlenderConfoAnimWork
@@ -57,15 +65,45 @@ class BaseLightingTask(ShotProductTask):
     def allow_bab(self):
         return True
 
+    def copy_fx_cache(self, fx_cache, blender_work, blender_product):
+        from smks_studio.utils.file import file_modification_date
+
+        last_product_version = blender_work.file.get_valid_versions()[-1]
+        last_work_version = fx_cache.file.get_valid_versions()[-1]
+
+        vs_system = self.root().project().versioning_system()
+
+        work_revision = vs_system.get_version_revision(fx_cache.file, last_work_version)
+        vs_system.add_version_to_revision(fx_cache.file, last_product_version, work_revision)
+
+        product_name = blender_product.file.path_basename()
+
+        new_FX_product = self.get_product_of_type(FXCacheProduct, create=True)
+        new_FX_product.basename.set('blendcache_%s' % product_name.split('.')[0])
+
+        work_path = fx_cache.get_direct_read_path()
+        product_path = new_FX_product.file_path()
+
+        work_fxs = os.listdir(work_path)
+        if work_fxs:
+            if file_modification_date(os.path.join(work_path, work_fxs[0])) > file_modification_date(product_path):
+                shutil.copytree(work_path, product_path, dirs_exist_ok=True)
+                new_FX_product.file.do_publish('Copy cache from %s' % fx_cache.basename.get(), True)
+
     def on_validate(self, product):
         super(BaseLightingTask, self).on_validate(product)
 
         if isinstance(product, BlenderLightingWork):
             self.get_product_of_type(BlenderRenderProduct, create=True)
 
-            new_product = self.get_product_of_type(BlenderProduct, create=True)
+            new_product = self.get_product_of_type(BlenderProduct, create=True, strict=True)
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
+
+            fx_cache = self.get_work_of_type(FXCacheWork)
+
+            if fx_cache:
+                self.copy_fx_cache(fx_cache, product, new_product)
 
 
 class ConfoAnimTask(BaseLightingTask):
@@ -87,7 +125,8 @@ class ConfoAnimTask(BaseLightingTask):
         return BlenderConfoAnimWork
 
     def on_validate(self, product):
-        from smks_studio.flow.burrow.project.shot.fx import FXTask
+        from .fx import FXTask
+
         super(ConfoAnimTask, self).on_validate(product)
 
         if isinstance(product, BlenderConfoAnimWork):
@@ -115,6 +154,17 @@ class ConfoAnimTask(BaseLightingTask):
                 work = next_task.get_default_work(create=True)
                 work.main_source.set(product)
                 self.lighting_requirements += 1
+
+        if isinstance(product, FXCacheProduct):
+            next_task = self.get_shot().get_task_of_type(LightingTask, create=True, strict=True)
+            work = next_task.get_work_of_type(FXCacheWork, create=True)
+            work.main_source.set(product)
+            work_path = work.file_path()
+            product_path = product.get_direct_read_path()
+
+            shutil.copytree(product_path, work_path, dirs_exist_ok=True)
+
+            work.file.do_publish('Copy cache from %s' % product.basename.get(), True)
 
         if self.lighting_requirements >= 2:
 

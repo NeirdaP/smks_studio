@@ -1017,12 +1017,12 @@ class PublishAll(SmksAction):
         return "Not available !"
 
     def update_targets(self):
-        from smks_studio.flow.common.file.file import File
+        from smks_studio.flow.common.file.file import Versionable
 
         if not self._files_to_publish:
             for child in self._parent._relations:
                 if isinstance(child, flow.Child):
-                    if issubclass(child.related_type, File):
+                    if issubclass(child.related_type, Versionable):
                         self._files_to_publish.append(getattr(self._parent, child.name))
 
     def allow_context(self, context):

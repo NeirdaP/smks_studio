@@ -23,6 +23,7 @@ from smks_studio.flow.burrow.products.scene_description.blender import BlenderSc
 from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked, CameraBaked
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct, \
     CameraDistanceJsonProduct, CameraAttributesJsonProduct
+from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 
 
@@ -80,10 +81,20 @@ class SynchronizeCasting(flow.Action):
     def needs_dialog(self):
         return False
 
+    def get_objects(self):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+
+        assets_collections = [c for c in utils.find_collections("*:MODEL.*") if not c.library]
+        assets_instances_col = [obj for obj in bpy.data.objects if obj.is_instancer and ":MODEL" in obj.name]
+
+        return assets_collections + assets_instances_col
+
     def run(self, button):
+        from bpy.types import Collection
         from smks_studio.flow.common.dcc_scripts.blender import utils
         shot = self._work._shot
-        assets_collections = utils.find_collections("*:MODEL.*")
+        assets_collections = self.get_objects()
 
         existing = set(shot.casting.mapped_names())
         added = []
@@ -117,7 +128,7 @@ class SynchronizeCasting(flow.Action):
 
             if casted:
                 print("Found %s" % casted.reference_id.get())
-                if utils.find_layer_collection(asset_col.name).exclude:
+                if isinstance(asset_col, Collection) and utils.find_layer_collection(asset_col.name).exclude:
                     continue
                 elif casted.name() in existing:
                     existing.remove(casted.name())
@@ -438,7 +449,7 @@ class ConstraintsObjects(flow.Action):
         source = bpy.context.object
         empty = bpy.context.selected_objects[0]
 
-        if any([v.select for v in source.data.vertices]):
+        if source.type == "MESH" and any([v.select for v in source.data.vertices]):
             bpy.ops.object.vertex_parent_set()
         else:
             utils.copy_position(source, empty)
@@ -654,11 +665,31 @@ class ConfoAnimContext(LightingContext):
         correct_smoke = flow.Child(CorrectSmokeAction)
 
 
+class AddBlenderCache(SmksAction):
+    DEFAULT_MESSAGE = 'create blender cache'
+
+    _work = flow.Parent()
+    _works = flow.Parent(2)
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        else:
+            fx_cache_name = self._work.file.path_basename()
+            fx_cache_name = 'blendcache_%s' % fx_cache_name.split('.')[0]
+            self._works.add(fx_cache_name, FXCacheWork)
+            self._work.file.add_to_versioning()
+            self._work.touch()
+            self._works.touch()
+
+
 class BlenderLightingWork(BlenderWork):
 
     _shot = flow.Parent(4)
     _context = flow.Child(LightingContext)
     muster = flow.Child(LightingMusterGroup)
+
+    add_blender_cache = flow.Child(AddBlenderCache)
 
     with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitBlenderRenderMirror)

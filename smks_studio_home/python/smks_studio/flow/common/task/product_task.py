@@ -311,6 +311,17 @@ class ProductTask(Task):
                 return work
         return None
 
+    def get_work_of_type(self, work_type, create=False, strict=False):
+        for work in self.works.mapped_names():
+            work = self.works.get_mapped(work)
+            if not strict and isinstance(work, work_type):
+                return work
+            elif type(work) is work_type:
+                return work
+        if create:
+            return self.works.add('', work_type)
+        return None
+
     def get_product_of_type(self, product_type, create=False, strict=False):
         for product in self.outputs.mapped_names():
             product = self.outputs.get_mapped(product)
