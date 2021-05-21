@@ -1045,17 +1045,20 @@ class MakeUbiDelivery(CopyAssetsAction):
                     to_copy.add(output.get_direct_read_path())
                     bool_exr_exist = True
                     list_versions = [output for output in output.get_valid_versions() if ( ("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
-                    list_versions_sorted = sorted(list_versions)
-                    version = (list_versions_sorted)[-1]
+                    if list_versions :
+                        list_versions_sorted = sorted(list_versions)
+                        version = list_versions_sorted[-1]
 
-                    # Add shot datas to json datas
-                    json_data[shot_name] = []
-                    json_data[shot_name].append({
-                        "version": version,
-                        "scene range": scene_range
-                    })
+                        # Add shot datas to json datas
+                        json_data[shot_name] = []
+                        json_data[shot_name].append({
+                            "version": version,
+                            "scene range": scene_range
+                        })
+                    else:
+                        logger.warning("Shot %s: OutputEXR not found" % shot_name)
 
-                elif  "_Output" in name:
+                elif "_Output" in name:
                     # Add video path to to_copy
                     to_copy.add(output.movie.get_direct_read_path())
                     bool_movie_exist = True
@@ -1125,6 +1128,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     # Put in to_copy files to copy and add to json_data the number of the validate version
                     scene_range = shot.montage.get_scene_range()
                     bool_found_outputs = self._init_files_to_copy(compo, to_copy, logger, shot_name, json_data, scene_range)
+
 
         # Add datas in json file
         with open(os.path.join(dst_folder, package_name) + '.json', 'w') as json_file:
