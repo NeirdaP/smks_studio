@@ -2133,17 +2133,17 @@ def list_objects_in_camera_frustum(cam, cam_shape):
 
 def switch_eval_mode(mode):
 
-    valid_modes = ["parallel", "dg", "off", "serial"]
-    start_frame = cmds.playbackOptions(min=1)
-    l_mode = mode.lower()
+    valid_modes = ["parallel", "dg", "off", "serial", "serialuncached"]
 
+    l_mode = mode.lower()
     if l_mode not in valid_modes:
         return
 
-    if l_mode == "dg":
+    if mode == "dg":
         l_mode = "off"
+    if mode == "serialuncached":
+        l_mode = "serialUncached"
 
     cmds.evaluationManager(mode=l_mode)
+    start_frame = cmds.playbackOptions(q=1, min=1)
     cmds.currentTime(start_frame)
-
-

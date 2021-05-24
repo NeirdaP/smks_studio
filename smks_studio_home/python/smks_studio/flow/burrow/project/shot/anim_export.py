@@ -174,6 +174,11 @@ class AssetAnimBakedJob(MayaLocalJob):
             for ref in cmds.ls(rf=True):
                 maya_utils.unload_reference(ref)
 
+        if self.parallel.get():
+            maya_utils.switch_eval_mode("parallel")
+        else:
+            maya_utils.switch_eval_mode("dg")
+
         for n, namespace in enumerate(self.anim_actor.get()):
 
             # INITIALIAZE PRODUCT
@@ -506,11 +511,18 @@ class MayaAnimProduct(MayaProduct):
 class MayaPreBakeProduct(MayaAnimProduct):
     FAMILY = 'PreBake'
 
+    parallel = flow.BoolParam(True)
+
     def post_configure_scene(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         worker.message('Baking Constraints')
+
+        if self.parallel.get():
+            maya_utils.switch_eval_mode("parallel")
+        else:
+            maya_utils.switch_eval_mode("dg")
         maya_utils.bake_constrained_ctrls()
 
         anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True, create=True)
