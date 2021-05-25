@@ -193,9 +193,16 @@ class CorrectSmokeAction(flow.Action):
     This action set good parameters to the Smoke, delete drivers that are linked and baked the animation if the option
     is selected.
     """
-    velocity_normal = flow.FloatParam(0.5)
-    object_velocity = flow.FloatParam(0.2)
-    randomize = flow.FloatParam(0.1).ui(tooltip= "Set the random factor parameter")
+    velocity_normal = flow.FloatParam(0.02)
+    object_velocity = flow.FloatParam(0)
+    number_emission = flow.IntParam(8000)
+    lifetime = flow.FloatParam(71.8)
+    object_aligned_X = flow.FloatParam(0)
+    object_aligned_Y = flow.FloatParam(0)
+    object_aligned_Z = flow.FloatParam(30)
+
+    randomize = flow.FloatParam(5.690).ui(tooltip= "Set the random factor parameter") #Parameter see on Gontran's scene
+    scale_particle_size = flow.FloatParam(0.869)
     multiply_number = flow.FloatParam(70).ui(tooltip="Set number to (start_frame*end_frame)*multiply_number")
     bake_animation = flow.BoolParam(True).ui(tooltip="Check the first and latest frame of any emission and bake the animation")
 
@@ -242,25 +249,28 @@ class CorrectSmokeAction(flow.Action):
 
                         # Set the settings correctly
                         # Velocity > Normal
-                        settings.normal_factor = self.velocity_normal
+                                # Force to cast because the normal_factor want a float not a FloatType
+                        settings.normal_factor = self.velocity_normal.get()
                         # Velocity > Object Aligned X,Y,Z
-                        settings.object_align_factor[0] = 0
-                        settings.object_align_factor[1] = 0
-                        settings.object_align_factor[2] = 0
+                        settings.object_align_factor[0] = self.object_aligned_X.get()
+                        settings.object_align_factor[1] = self.object_aligned_Y.get()
+                        settings.object_align_factor[2] = self.object_aligned_Z.get()
                         # Velocity > Randomize
-                        settings.factor_random = self.randomize
+                        settings.factor_random = self.randomize.get()
                         # Velocity > Objet Velocity
-                        settings.object_factor = self.object_velocity
+                        settings.object_factor = self.object_velocity.get()
                         # Render > Scale
-                        settings.particle_size = settings.particle_size / 10
+                        settings.particle_size = self.scale_particle_size.get()
 
                         # Emission > Number
-                        settings.count = (emission_frame_end - emission_frame_start) * self.multiply_number
+                        #settings.count = (emission_frame_end - emission_frame_start) * self.multiply_number
+                        settings.count = self.number_emission.get()
 
-                        settings.lifetime = (emission_frame_end - emission_frame_start)
+                        #settings.lifetime = (emission_frame_end - emission_frame_start)
+                        settings.lifetime = self.lifetime.get()
 
                         # Emission > Frame Start
-                        settings.frame_start = settings.frame_start - ceil(settings.lifetime)
+                        # settings.frame_start = settings.frame_start - ceil(settings.lifetime)
 
         # Option for baking the animation of the smoke
         if self.bake_animation:
@@ -269,7 +279,7 @@ class CorrectSmokeAction(flow.Action):
 
             # Take de minimum and maximum end
             # Make sure emission start and end frame are not null
-            if (frame_start_emission_min or frame_end_emission_max) == None:
+            if not (frame_start_emission_min or frame_end_emission_max):
                 frame_start_emission_min = bpy.context.scene.frame_start
                 frame_end_emission_max = bpy.context.scene.frame_end
 
