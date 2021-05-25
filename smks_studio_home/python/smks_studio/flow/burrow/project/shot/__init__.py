@@ -1045,17 +1045,20 @@ class MakeUbiDelivery(CopyAssetsAction):
                     to_copy.add(output.get_direct_read_path())
                     bool_exr_exist = True
                     list_versions = [output for output in output.get_valid_versions() if ( ("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
-                    list_versions_sorted = sorted(list_versions)
-                    version = (list_versions_sorted)[-1]
+                    if list_versions :
+                        list_versions_sorted = sorted(list_versions)
+                        version = list_versions_sorted[-1]
 
-                    # Add shot datas to json datas
-                    json_data[shot_name] = []
-                    json_data[shot_name].append({
-                        "version": version,
-                        "scene range": scene_range
-                    })
+                        # Add shot datas to json datas
+                        json_data[shot_name] = []
+                        json_data[shot_name].append({
+                            "version": version,
+                            "scene range": scene_range
+                        })
+                    else:
+                        logger.warning("Shot %s: OutputEXR not found" % shot_name)
 
-                elif  "_Output" in name:
+                elif "_Output" in name:
                     # Add video path to to_copy
                     to_copy.add(output.movie.get_direct_read_path())
                     bool_movie_exist = True
