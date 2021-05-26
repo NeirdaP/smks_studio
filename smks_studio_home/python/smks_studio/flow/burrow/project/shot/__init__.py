@@ -1041,11 +1041,10 @@ class MakeUbiDelivery(CopyAssetsAction):
                 name = output.file_path()
 
                 if "_OutputEXR" in name:
-                    # Add folder with exr files path to to_copy
-                    to_copy.add(output.get_direct_read_path())
-                    bool_exr_exist = True
+                    # Get list of valid version
                     list_versions = [output for output in output.get_valid_versions() if ( ("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
-                    if list_versions :
+                    if list_versions:
+                        bool_exr_exist = True
                         list_versions_sorted = sorted(list_versions)
                         version = list_versions_sorted[-1]
 
@@ -1055,13 +1054,21 @@ class MakeUbiDelivery(CopyAssetsAction):
                             "version": version,
                             "scene range": scene_range
                         })
+                        # Add folder with exr files path to to_copy
+                        to_copy.add(output.get_direct_read_path())
                     else:
-                        logger.warning("Shot %s: OutputEXR not found" % shot_name)
+                        logger.warning("Shot %s: OutputEXR Valid not found" % shot_name)
 
                 elif "_Output" in name:
-                    # Add video path to to_copy
-                    to_copy.add(output.movie.get_direct_read_path())
-                    bool_movie_exist = True
+                    # Get list of valid version
+                    list_versions = [output for output in output.get_valid_versions() if
+                                     (("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
+                    if list_versions:
+                        bool_movie_exist = True
+                        # Add video path to to_copy
+                        to_copy.add(output.movie.get_direct_read_path())
+                    else:
+                        logger.warning("Shot %s: Movie Output Valid not found" % shot_name)
 
         if not (bool_exr_exist and bool_movie_exist):
             logger.warning("Shot %s : OutputEXR or Output folders not found" % shot_name)
