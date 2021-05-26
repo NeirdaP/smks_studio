@@ -288,6 +288,56 @@ class CorrectSmokeAction(flow.Action):
                              visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
 
 
+class CreateCtrlForAnimLight(flow.Action):
+
+    def create_rig_add(self):
+        import bpy
+        """
+        Create c_rigAdd named empty, and add it to ASSETS collection.
+        """
+        if bpy.context.scene.objects.get('rigAdd'):
+            bpy.data.objects['rigAdd'].select_set(True)
+            bpy.context.view_layer.objects.active = bpy.data.objects['rigAdd']
+        else:
+            empty = bpy.ops.object.empty_add()
+            bpy.context.selected_objects[0].name = "rigAdd"
+
+        obj = bpy.context.active_object
+        bpy.ops.collection.objects_remove_all()
+        bpy.data.collections['ASSETS'].objects.link(obj)
+
+        return obj
+
+    def connect_attributes(self, driven_obj, driver_obj, attribute):
+        import bpy
+        drv = driven_obj.driver_add('["%s"]' % attribute, -1)
+        if len(drv.driver.variables) > 0:
+            var = drv.driver.variables[0]
+        else:
+            var = drv.driver.variables.new()
+
+        drv.driver.expression = 'var'
+        var.targets[0].id = driver_obj
+        var.targets[0].data_path = '["%s"]' % attribute
+
+    def run(self, button):
+        import bpy
+        obj = self.create_rig_add()
+
+        material_list = ['ArchiNeons', 'ArchiNeonsEmissif']
+        attributes_list = ['Switch_Colo', 'Switch_OnOff']
+
+        for material in bpy.data.materials:
+            if not any(str(mat) in str(material.name) for mat in material_list):
+                continue
+
+            material_attributes = material.keys()
+
+            for attr in attributes_list:
+                obj[attr] = 1
+                drv = self.connect_attributes(material, obj, attr)
+
+
 class RemoveEmptyViewLayersAction(flow.Action):
     _work = flow.Parent(3)
 
@@ -673,6 +723,7 @@ class ConfoAnimContext(LightingContext):
         make_instance_real = flow.Child(MakeInstanceRealAction)
         update_alembic = flow.Child(UpdateAlembicAction)
         correct_smoke = flow.Child(CorrectSmokeAction)
+        hall_anim_lights_ctrl = flow.Child(CreateCtrlForAnimLight)
 
 
 class AddBlenderCache(SmksAction):
