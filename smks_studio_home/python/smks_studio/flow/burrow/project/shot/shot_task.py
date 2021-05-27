@@ -353,6 +353,11 @@ class BABGroup(Video):
         sounds = []
         threads = []
 
+        if burn_in_options:
+            bab_version = self.burned.compute_new_version()
+        else:
+            bab_version = self.compute_new_version()
+        
         if not burn_in_options:
             burn_in_options = set()
 
@@ -367,8 +372,6 @@ class BABGroup(Video):
         logger = logging.getLogger('kabaret.smks_studio.bab.%s' % bab.path_basename())
         logger.info("%s Video Conversion starting" % bab.path_basename())
         layer = ''
-
-        bab_version = self.compute_new_version()
 
         for shot in self._sequence.get_sequence_shots():
             try:
