@@ -400,7 +400,7 @@ class BABGroup(Video):
                     break
 
             if product:
-                image_version = product.folder.get_valid_versions()[0]
+                image_version = product.folder.get_valid_versions()[-1]
                 try:
                     layer = product.get_main_exr_layer()
                 except AttributeError:
