@@ -113,6 +113,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
     namespace = flow.Param("").ui(editable=False)
     asset_from = SmksConnection(flow.Object)
+    parallel = flow.BoolParam(True)
 
     def link_to_asset(self):
         namespace = self.namespace.get()
@@ -158,6 +159,12 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         worker.set_progress(1, 2, 'exporting alembic %s.' % namespace)
         range = self._shot.get_range_with_preroll()
+
+        if self.parallel.get():
+            maya_utils.switch_eval_mode("parallel")
+        else:
+            maya_utils.switch_eval_mode("dg")
+
         try:
             abc.double_alembic_export(maya_name, product_file, start=range[0], end=range[1], scale=0.1)
         except:
