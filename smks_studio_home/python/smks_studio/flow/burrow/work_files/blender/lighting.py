@@ -203,8 +203,8 @@ class CorrectSmokeAction(flow.Action):
 
     randomize = flow.FloatParam(5.690).ui(tooltip= "Set the random factor parameter") #Parameter see on Gontran's scene
     scale_particle_size = flow.FloatParam(0.869)
-    multiply_number = flow.FloatParam(70).ui(tooltip="Set number to (start_frame*end_frame)*multiply_number")
-    bake_animation = flow.BoolParam(True).ui(tooltip="Check the first and latest frame of any emission and bake the animation")
+    # multiply_number = flow.FloatParam(70).ui(tooltip="Set number to (start_frame*end_frame)*multiply_number")
+    bake_animation = flow.BoolParam(False).ui(tooltip="Check the first and latest frame of any emission and bake the animation")
 
     def run(self, button):
         import bpy
@@ -273,7 +273,7 @@ class CorrectSmokeAction(flow.Action):
                         # settings.frame_start = settings.frame_start - ceil(settings.lifetime)
 
         # Option for baking the animation of the smoke
-        if self.bake_animation:
+        if self.bake_animation.get():
             # Bake animation
             bpy.context.scene.render.simplify_subdivision = 0
 
@@ -283,9 +283,8 @@ class CorrectSmokeAction(flow.Action):
                 frame_start_emission_min = bpy.context.scene.frame_start
                 frame_end_emission_max = bpy.context.scene.frame_end
 
-            print("Bake the animation from " + str(int(frame_start_emission_min)) + " to " + str(int(frame_end_emission_max)) )
-            bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max,
-                             visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
+            print("Bake the animation from " ,str(int(frame_start_emission_min)), " to ", str(int(frame_end_emission_max)) )
+            bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max, visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
 
 
 class CreateCtrlForAnimLight(flow.Action):
