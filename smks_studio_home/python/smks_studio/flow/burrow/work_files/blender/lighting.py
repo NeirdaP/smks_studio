@@ -754,6 +754,7 @@ class AddBlenderCache(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
+
         else:
             fx_cache_name = self._work.file.path_basename()
             fx_cache_name = 'blendcache_%s' % fx_cache_name.split('.')[0]
