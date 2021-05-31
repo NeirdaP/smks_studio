@@ -550,7 +550,6 @@ class Works(flow.Map, FolderMixin):
 
 
 class FolderWork(Work):
-
     ICON = 'folder'
 
     def __init__(self, parent, name):

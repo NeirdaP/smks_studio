@@ -153,6 +153,7 @@ class VersaSystem(VersioningSystem):
             os.makedirs(os.path.dirname(file.path()))
         except OSError:
             pass
+
         if file.is_folder():
             self.send_command('add_folder "%s"' % file.path())
         else:
