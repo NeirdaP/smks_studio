@@ -1145,6 +1145,7 @@ class File(Versionable, FileMixin):
         
     def touch(self):
         self.sum_up.touch()
+
         return super(File, self).touch()
 
     def compute_child_value(self, child_value):
@@ -1766,6 +1767,7 @@ class Folder(Versionable, FolderMixin):
         path = self.path()
         if not os.path.isdir(path):
             os.makedirs(path)
+
         return super(Folder, self).add_to_versioning()
 
     @classmethod

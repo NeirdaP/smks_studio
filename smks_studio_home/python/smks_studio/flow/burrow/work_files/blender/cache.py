@@ -8,7 +8,6 @@ from smks_studio.flow.common.file.file import Versionable
 
 
 class FXCacheWork(FolderWork):
-
     FAMILY = 'Lighting'
 
     update_action = flow.Child(flow.Action).ui(hidden=True)
