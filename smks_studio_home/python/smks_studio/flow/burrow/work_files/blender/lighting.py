@@ -29,12 +29,12 @@ from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActo
 
 class ExcludeAsset(flow.Action):
 
+    def needs_dialog(self):
+        return False
+
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender import utils
         utils.exclude_selected_assets()
-
-    def needs_dialog(self):
-        return False
 
 
 class SelectAsset(flow.Action):
@@ -175,6 +175,24 @@ class UpdateAlembicAction(flow.Action):
     def needs_dialog(self):
         return False
 
+class ExcludeFromViewLayerAction(flow.Action):
+
+    master = flow.BoolParam(True)
+    fx = flow.BoolParam(True)
+    glass = flow.BoolParam(True)
+    holo = flow.BoolParam(True)
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        layers = []
+        layers_name = ["Master", "FX", "Glass", "Holo"]
+        for layer, layer_name in zip((self.master, self.fx, self.glass, self.holo), layers_name):
+            if layer.get():
+                layers.append(layer_name)
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        utils.exclude_from_view_layers(layers)
 
 class UpdateViewLayersAction(flow.Action):
     _work = flow.Parent(3)
@@ -414,6 +432,7 @@ class ViewLayerManager(flow.Object):
     with flow.group("View Layer Manager"):
         update_view_layers = flow.Child(UpdateViewLayersAction)
         remove_empty = flow.Child(RemoveEmptyViewLayersAction)
+        exclude_from_view_layer = flow.Child(ExcludeFromViewLayerAction)
     with flow.group("Selection to"):
         master = flow.Child(SelectionToMaster)
         glass = flow.Child(SelectionToGlass)
@@ -421,6 +440,7 @@ class ViewLayerManager(flow.Object):
     with flow.group("Selection to custom"):
         custom_name = flow.Param("")
         custom = flow.Child(SelectionToCustom)
+
 
 
 class SwitchActorAction(flow.Action):

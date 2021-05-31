@@ -1236,6 +1236,15 @@ def get_all_objects_in_asset(object):
     return asset_objects
 
 
+def get_all_objects_in_collection(collection):
+
+    objects = []
+    for obj in collection.children:
+        objects.append(obj)
+
+    return objects
+
+
 def get_asset_collection(object):
 
     parent_collections = get_collections_hierarchy(object)
@@ -1287,3 +1296,40 @@ def copy_position(source, target):
     else:
         cstr = target.constraints.new("COPY_TRANSFORMS")
         cstr.target = source
+
+
+def exclude_from_view_layers(view_layers):
+
+    selection = selected_objects()
+
+    for view_layer in view_layers:
+        view_layer_col = bpy.data.collections[view_layer]
+        exclude_col = None
+        exclude_col_name = "EXCLUDE_{}".format(view_layer.upper())
+
+        for col in bpy.data.collections:
+            if col.name == exclude_col_name:
+                exclude_col = bpy.data.collections[exclude_col_name]
+
+        if not exclude_col:
+            exclude_col = bpy.data.collections.new(exclude_col_name)
+            view_layer_col.children.link(exclude_col)
+
+        for obj in selection:
+            try:
+                bpy.data.collections[exclude_col_name].objects.link(obj)
+
+            except:
+                continue
+            try:
+                bpy.data.collections[view_layer].objects.unlink(obj)
+
+            except:
+                continue
+
+        vl = bpy.context.scene.view_layers[view_layer]
+        exclude_lc = find_layer_collection(exclude_col.name, view_layer=vl)
+        exclude_lc.exclude = True
+
+
+
