@@ -1036,6 +1036,8 @@ class BlenderLightingWork(BlenderWork):
 
         first, last = self._shot.montage.get_scene_range()
 
+
+
         if not scene:
             import bpy
             scene = bpy.context.scene
@@ -1043,6 +1045,8 @@ class BlenderLightingWork(BlenderWork):
         scene.view_layers[0].name = "All"
         scene.frame_start = first
         scene.frame_end = last
+        # Set frame to the 1001
+        scene.frame_set(1001)
 
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
