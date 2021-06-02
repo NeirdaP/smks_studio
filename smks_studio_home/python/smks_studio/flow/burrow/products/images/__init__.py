@@ -129,6 +129,7 @@ class SendToProdTracker(SmksAction):
 
     conversion_preset = flow.Param("", ConversionPreset).watched()
     force = flow.BoolParam()
+    task_status = flow.SessionParam(None)
 
     OK = "Launch the rabbid !"
     DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
@@ -219,7 +220,7 @@ class SendToProdTracker(SmksAction):
                 self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                 movie_path = self._product.movie.path()
 
-        prod_tracker.add_preview(prod_tracker_id, movie_path)
+        prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=self.task_status.get())
 
     def get_product_images_info(self):
         """

@@ -43,6 +43,7 @@ class KitsuClient(ProdTrackerClient):
         self.project = dict()
         self._task_types = dict()
         self._status = dict()
+        self._status_by_name = dict()
         self._asset_type = dict()
         self._persons = dict()
         self._current_user = None
@@ -195,7 +196,10 @@ class KitsuClient(ProdTrackerClient):
         if not task_status:
             task_status = task['task_status_id']
         else:
-            task_status = gazu.task.get_task_status_by_name(task_status)
+            if not self._status_by_name:
+                self._update_status()
+            task_status = self._status_by_name.get(task_status)
+            task_status = task_status['id'] if task_status else task['task_status_id']
         comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s" % preview_file, self._current_user)
         preview_file = gazu.task.add_preview(task, comment, preview_file)
         if is_main_preview:
@@ -314,6 +318,8 @@ class KitsuClient(ProdTrackerClient):
     def _update_status(self):
         for status in gazu.task.all_task_statuses():
             self._status[status['id']] = status
+            self._status_by_name[status['short_name']] = status
+            self._status_by_name[status['name']] = status
 
     @handle_route_error
     def set_task_status(self, task_id, status):

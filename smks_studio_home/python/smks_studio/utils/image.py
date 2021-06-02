@@ -176,7 +176,7 @@ def burn_text_blender_rendered(path, dest, alignX="right", alignY="top", sizeFon
     logger.info("Burning metadata\nprogress:100")
 
 
-def burn_text(src_path, text, dst_path, bottom_text='' ,font="verdana", size_font=12, align_x="left", align_y="top",
+def burn_text(src_path, text, dst_path, bottom_text='', font="verdana", size_font=12, align_x="left", align_y="top",
               margin_x=10, margin_y=10, supa_logo_size=(0.1, 0.1)):
 
     from qtpy import QtGui, QtCore
@@ -189,29 +189,19 @@ def burn_text(src_path, text, dst_path, bottom_text='' ,font="verdana", size_fon
     p.setRenderHint(QtGui.QPainter.Antialiasing)
     p.setPen(QtGui.QPen(QtCore.Qt.white))
 
-
     p.setFont(font)
 
     '''Create Rectangle'''
-    size = image.size()
-    width = size.width()
-    height = size.height()
-
-    metrics = QtGui.QFontMetrics(font)
-    text_w = metrics.size(QtCore.Qt.TextWordWrap, text).width()
-    text_h = QtGui.QFontMetrics(font).height() * len(text.split('\n'))
+    text_rect = image.rect().adjusted(margin_x*2, margin_x*2, -margin_y*2, -margin_y*2)
+    background_rect = p.boundingRect(text_rect, QtCore.Qt.AlignRight | QtCore.Qt.TextWordWrap, text)
+    background_rect = background_rect.adjusted(-margin_x, -margin_x, margin_y, margin_y)
 
     '''Fill color black'''
     p.setBrush(QtGui.QColor(0, 0, 0, 128))
-    p.drawRect(QtCore.QRect(width - text_w - margin_x*2, 0,
-                            text_w + margin_x*2, text_h + margin_y * 2))
+    p.drawRect(background_rect)
 
     # Make text info
-    p.drawText(image.rect().adjusted(margin_x, margin_x, -margin_y, -margin_y), QtCore.Qt.AlignRight, text)
-
-    # put Text in the imageBase
-    #d.text((10, 10), text, (255, 255, 255), font=font)
-
+    p.drawText(text_rect, QtCore.Qt.AlignRight, text)
 
     # Add Supamonks Logo
     if sum(supa_logo_size) > 0.001:
@@ -220,7 +210,7 @@ def burn_text(src_path, text, dst_path, bottom_text='' ,font="verdana", size_fon
         size = [int(supa_logo_size[0] * image.width()), int(supa_logo_size[1] * image.height())]
         size[1] = int(size[0] * logo.height() / logo.width())
         logo_scaled = logo.scaled(size[0], size[1], QtCore.Qt.KeepAspectRatio)
-        p.drawImage(0, 0, logo_scaled)
+        p.drawImage(margin_x, margin_y, logo_scaled)
 
     # Verifing the folder destination existing
     parent_folder = os.path.dirname(dst_path)

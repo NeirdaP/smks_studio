@@ -10,7 +10,7 @@ import re
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
 
-SMKS_PYTHON_PATH = r"Q:\DEV\dev\smks_studio\smks_studio_home\python"
+SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
 
 
@@ -135,6 +135,15 @@ class ShellTemplate(MTemplateAPI.MTemplate):
         self.addSubmissionItem(scriptFile)
         self.addSubmissionItem(scriptFlags)
 
+        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
+        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
+        cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
+                                                             "Specify the arguments to send to cluster", "0", 1, 0, 0)
+
+        self.addSubmissionItem(env_oid_item)
+        self.addSubmissionItem(cluster_args_item)
+        self.addSubmissionItem(smks_path)
+
         ''' items mapping to Muster default tags '''
         self.addMapping("SCRIPTFILE","job_file")
 
@@ -209,7 +218,7 @@ class ShellTemplate(MTemplateAPI.MTemplate):
         environment.setValue('PYTHONPATH', ';'.join(PYTHONPATH))
         environment.setValue('SMKS_STUDIO_HOME', smks_path.replace('\\', '/'))
         environment.setValue('KABARET_ENVIRONMENT_OID', job.attributeGetString("ENV_OID"))
-        self.session.muster_log("JOB ENV: %s" % os.environ["PATH"], job)
+        self.session.muster_log("JOB ENV: %s"  % PYTHONPATH, job)
 
         return environment
 
