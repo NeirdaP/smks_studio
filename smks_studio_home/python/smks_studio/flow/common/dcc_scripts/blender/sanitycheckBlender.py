@@ -25,12 +25,6 @@ def checkNumeric(data):
     result = data
     return Result
 
-'''
-print('')
-print('*'*50)
-print('*'*21 +' START '+'*'*22)
-print('*'*50)
-'''
 
 reportingError = []
 reportingWarning = []

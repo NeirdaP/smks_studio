@@ -16,10 +16,111 @@ from kabaret.app import resources
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.utils import find_attr_in_parents
 
+from smks_studio.flow.common.user import UserType
+from smks_studio.flow.common.file.path import FolderMixin
+
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 
 
+_TestFile = None
+
+
+def TestFile():
+    global _TestFile
+    from .file import File
+
+    if not _TestFile:
+        class __Test(File):
+            def path_dirname(self):
+                return os.path.join(super(_TestFile, self).path_dirname(), 'D_' + self.path_basename())
+
+        _TestFile = __Test
+    return _TestFile
+
+
+class TestFiles(flow.Map, FolderMixin):
+
+    @classmethod
+    def mapped_type(cls):
+        return TestFile()
+
+    def _get_mapped_item_type(self, mapped_name):
+        return TestFile()
+
+    def path(self):
+        return os.path.join(self.root().project().path(), '.unit_test')
+
+
+class VersioningUnitTest(SmksAction):
+    _vs_system = flow.Parent()
+    _test_files = flow.Child(TestFiles)
+
+    DEFAULT_MESSAGE = "Create files and version them"
+    OK = 'Test'
+    USER_RESTRICTION = UserType.TECH
+
+    files_count = flow.Param(10)
+    iterations = flow.Param(100)
+    file_size = flow.Param(10000)
+    verbose = flow.BoolParam(True)
+
+    def run(self, button):
+        import random
+
+        if button is self.CANCEL:
+            return
+
+        vs_system = self._vs_system
+        verbose = self.verbose.get()
+
+        for i in range(self.files_count.get()):
+            try:
+                file = self._test_files.get_mapped("File%03d" % i)
+            except flow.MappedNameError:
+                file = self._test_files.add("File%03d" % i)
+
+            for j in range(self.iterations.get()):
+                result = []
+                result.append("add_to_versioning: %s" % str(vs_system.add_to_versioning(file)))
+                result.append("get_locker: %s" % str(vs_system.get_locker(file)))
+                result.append("can_edit: %s" % str(vs_system.can_edit(file)))
+                result.append("can_steal: %s" % str(vs_system.can_steal(file)))
+
+                size = self.file_size.get()
+                size = random.randint(int(size*0.5), int(size*1.5))
+
+                if verbose:
+                    print("Making file of size: %s" % size)
+
+                with open(file.path(), 'w') as fp:
+                    for k in range(size):
+                        fp.write("*" * 800 + '\n')
+                        fp.write("." * 800 + '\n')
+
+                result.append("lock: %s" % str(vs_system.lock(file)))
+                result.append("get_locker: %s" % str(vs_system.get_locker(file)))
+                result.append("can_edit: %s" % str(vs_system.can_edit(file)))
+                result.append("can_steal: %s" % str(vs_system.can_steal(file)))
+
+                with open(file.path(), 'w') as fp:
+                    for k in range(size):
+                        fp.write("." * 800 + '\n')
+                        fp.write("*" * 800 + '\n')
+
+                result.append("publish: %s" % str(vs_system.publish(file, "UNIT TEST %d" % j, True)))
+                if verbose:
+                    print('\n'.join(result))
+
+            result = []
+            result.append("publish: %s" % str(vs_system.get_history(file)))
+            result.append("publish: %s" % str(vs_system.get_version_revision(file, vs_system.get_valid_version())))
+
+            if verbose:
+                print('\n'.join(result))
+
+
 class VersioningSystem(SmksObject):
+    unit_test = flow.Child(VersioningUnitTest)
 
     def is_versioned(self, file):
         """
