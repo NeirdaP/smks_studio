@@ -341,7 +341,7 @@ class CreateCtrlForAnimLight(flow.Action):
         import bpy
         obj = self.create_rig_add()
 
-        material_list = ['ArchiNeons', 'ArchiNeonsEmissif']
+        material_list = ['ArchiNeons', 'ArchiNeonsEmissif', 'Nebulous_EmmissifNoLight']
         attributes_list = ['Switch_Colo', 'Switch_OnOff']
 
         for material in bpy.data.materials:
