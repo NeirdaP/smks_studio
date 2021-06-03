@@ -1560,19 +1560,25 @@ class MakeBABsAction(SmksAction):
         for sequence in self.sequences.get():
             sequence = self._shots.get_mapped(sequence)
             task = sequence.get_task(task_name)
-            if both_bab and burn_in:
-                if burn_in:
-                    second_burn_in = None
-                else:
-                    second_burn_in = ['Range', 'Frame', 'Date', 'Version']
-                task.bab.build(burn_in_options=second_burn_in, size_font=font, logo_ratio=logo, conversion_preset=preset)
+            if both_bab:
+                if not burn_in:
+                    burn_in = ['Range', 'Frame', 'Date', 'Version']
+                task.bab.build(burn_in_options=None, size_font=font, logo_ratio=logo, conversion_preset=preset)
             task.bab.build(burn_in_options=burn_in, size_font=font, logo_ratio=logo, conversion_preset=preset)
+
+            if both_bab or not burn_in:
+                vs_system = self.root().project().versioning_system()
+                burned_version = [ver for ver in task.bab.burned.get_valid_versions() if ver != 'HEAD'][-1]
+                raw_version = [ver for ver in task.bab.get_valid_versions() if ver != 'HEAD'][-1]
+                vs_system.add_version_to_version(task.bab, "MATCHING_BURNED_%s" % burned_version, "HEAD")
+                vs_system.add_version_to_version(task.bab.burned, "MATCHING_RAW_%s" % raw_version, "HEAD")
 
             if send_to_prod_tracker != WhichToSend.NONE:
                 if send_to_prod_tracker == WhichBABsToSend.BOTH:
                     task.bab.send_to_prod_tracker(change_status=change_status,
                                                   burned=False)
                     if task_name == "Compositing":
+                        sequence.update_from_prod_tracker()
                         other_task = sequence.get_task("Ubi Delivery")
                     else:
                         other_task = None
