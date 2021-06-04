@@ -80,6 +80,7 @@ class VersioningUnitTest(SmksAction):
         vs_system = self._vs_system
 
         id = i + random.randint(0, 10)
+        file_size = self.file_size.get()
 
         try:
             file = self._test_files.get_mapped("File%03d" % id)
@@ -107,16 +108,24 @@ class VersioningUnitTest(SmksAction):
                 if not vs_system.can_edit(file)[0]:
                     continue
 
+                size = file_size
+                size = random.randint(int(size * 0.5), int(size * 1.5))
+                read_path = None
+
                 if vs_system.can_publish(file)[0]:
                     print("Publishing file %s" % file.path())
                     threading.Thread(target=vs_system.publish, args=(file, "UNIT TEST %d" % j, True)).start()
 
-                size = self.file_size.get()
-                size = random.randint(int(size * 0.5), int(size * 1.5))
-
-                if read_file and j % 3 == 0:
                     start = time.time()
-                    with open(read_file.path(), 'r') as fp:
+                    read_path = file.get_direct_read_path()
+                    print("Making file %s of size: %sko" % (read_path, size))
+
+                    if read_path and os.path.isfile(read_path):
+                        with open(read_path, 'r') as fp:
+                            fp.read(size)
+                    with open(file.path(), 'r') as fp:
+                        fp.read(int(size/2))
+                    with open(read_path, 'r') as fp:
                         fp.read(size)
                     end = time.time()
                     self.read_profiling.append(end - start)
