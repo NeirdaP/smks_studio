@@ -278,6 +278,9 @@ class BlenderBlastProduct(BlenderProduct):
         import time
 
         if rvs_file is self.folder and self.auto_send_to_prod_tracker.get():
+            self._task.status.update_from_prod_tracker()
+            if self._task.status.get() == 'RND':
+                self.send_to_prod_tracker.task_status.set('wts')
             self.send_to_prod_tracker.force.set(True)
             self.send_to_prod_tracker.run('')
             time.sleep(2)

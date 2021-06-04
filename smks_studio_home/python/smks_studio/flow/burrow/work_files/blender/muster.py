@@ -89,7 +89,7 @@ class MusterTemplateSettings(MusterTemplate):
 class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
     template = flow.Param(None, MusterTemplate)
-    pool = flow.Param("RR", muster_submit.PoolValue)
+    pool = flow.Param(["RR", "Ranch"], muster_submit.MultiPoolValue)
     packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
     check_frames_job = flow.Param(True, CheckFramesJobValue).ui(editor='bool', tooltip='Create an additionnal Muster job with only the first, middle and last frame with a high priority.')
