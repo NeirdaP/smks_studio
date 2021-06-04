@@ -194,7 +194,7 @@ def burn_text(src_path, text, dst_path, bottom_text='', font="verdana", size_fon
     '''Create Rectangle'''
     text_rect = image.rect().adjusted(margin_x*2, margin_x*2, -margin_y*2, -margin_y*2)
     background_rect = p.boundingRect(text_rect, QtCore.Qt.AlignRight | QtCore.Qt.TextWordWrap, text)
-    background_rect = background_rect.adjusted(-margin_x, -margin_x, margin_y, margin_y)
+    background_rect = background_rect.adjusted(-margin_x*4, -margin_y*4, margin_x, margin_y)
 
     '''Fill color black'''
     p.setBrush(QtGui.QColor(0, 0, 0, 128))
