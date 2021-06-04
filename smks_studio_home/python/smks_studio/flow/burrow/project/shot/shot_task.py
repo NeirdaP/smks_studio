@@ -193,6 +193,40 @@ class ShotInputs(Inputs):
         return input
 
 
+class BurninOptions(flow.values.MultiChoiceValue):
+
+    _bab = flow.Parent(2)
+
+    def choices(self):
+        return self._bab.BURNIN_OPTIONS
+
+
+class WhichToSend(flow.values.ChoiceValue):
+
+    _make_bab = flow.Parent()
+
+    NONE, RAW, BURNED = 'Do Not Send', 'Raw BAB', 'Burned BAB'
+    CHOICES = [NONE, BURNED, RAW]
+
+    def _choices(self):
+        if self._make_bab.make_raw_n_burned_bab.get():
+            return self.CHOICES
+        burnin_options = self._make_bab.burnin_options.get()
+        if burnin_options:
+            return [self.NONE, self.BURNED]
+        return [self.NONE, self.RAW]
+
+    def choices(self):
+        return self._choices()
+
+    def get(self):
+        value = super(WhichToSend, self).get()
+        choices = self._choices()
+        if value not in choices:
+            return choices[-1]
+        return value
+
+
 class MakeBAB(SmksAction):
 
     icon = 'sequence'
@@ -201,18 +235,42 @@ class MakeBAB(SmksAction):
     _task = flow.Parent(2)
     _bab = flow.Parent()
 
-    send_to_prod_tracker = flow.BoolParam(True)
-    burn_in = flow.BoolParam(True)
+    burnin_options = flow.Param([], BurninOptions).watched()
+    make_raw_n_burned_bab = flow.BoolParam(False).ui(tooltip="If checked, two bab are made,"
+                                                             " one with burnin and one without").watched()
+    size_font = flow.Param(15)
+    logo_ratio = flow.Param(0.05)
+
     change_status = flow.BoolParam(False)
-    conversion_preset = flow.Param("", ConversionPreset).watched()
+    conversion_preset = flow.Param("", ConversionPreset)
+
+    # add _ at the end because send_to_prod_tracker was a boolean
+    send_to_prod_tracker_ = flow.Param(WhichToSend.NONE, WhichToSend)
 
     OK = "Launch the rabbid !"
     DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
 
     def process(self):
-        self._bab.build(self.burn_in.get(), self.conversion_preset.get_preset())
-        if self.send_to_prod_tracker.get():
-            self._bab.send_to_prod_tracker(self.change_status.get())
+        burn_in = self.burnin_options.get()
+        if self.make_raw_n_burned_bab.get():
+            if not burn_in:
+                burn_in = ['Range', 'Frame', 'Date', 'Version']
+            self._bab.build(burn_in_options=None, size_font=self.size_font.get(),
+                            logo_ratio=self.logo_ratio.get(),
+                            conversion_preset=self.conversion_preset.get_preset())
+        self._bab.build(burn_in_options=burn_in, size_font=self.size_font.get(), logo_ratio=self.logo_ratio.get(),
+                        conversion_preset=self.conversion_preset.get_preset())
+
+        if self.make_raw_n_burned_bab.get() or not burn_in:
+            vs_system = self.root().project().versioning_system()
+            burned_version = [ver for ver in self._bab.burned.get_valid_versions() if ver != 'HEAD'][-1]
+            raw_version = [ver for ver in self._bab.raw.get_valid_versions() if ver != 'HEAD'][-1]
+            vs_system.add_version_to_version(self._bab, "MATCHING_BURNED_%s" % burned_version, "HEAD")
+            vs_system.add_version_to_version(self._bab.burned, "MATCHING_RAW_%s" % raw_version, "HEAD")
+
+        if self.send_to_prod_tracker_.get() != WhichToSend.NONE:
+            self._bab.send_to_prod_tracker(change_status=self.change_status.get(),
+                                           burned=self.send_to_prod_tracker_.get() == WhichToSend.BURNED)
 
     def run(self, button):
         import threading
@@ -221,14 +279,46 @@ class MakeBAB(SmksAction):
             return
         threading.Thread(target=self.process).start()
 
+    def child_value_changed(self, child_value):
+        if child_value in (self.burnin_options, self.make_raw_n_burned_bab):
+            self.send_to_prod_tracker_.touch()
+            return
+        return super(MakeBAB, self).child_value_changed(child_value)
+
+
+class BurnedBAB(Video):
+
+    _bab = flow.Parent()
+    _task = flow.Parent(2)
+    _sequence = flow.Parent(4)
+
+    def path_dirname(self):
+        return self._bab.path_dirname()
+
+    def path_basename(self):
+        basename = self._basename.get()
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+
+        if basename:
+            return basename + ext
+        return "%s_%s_BURNED" % (self._sequence.name(), self._task.name()) + ext
+
 
 class BABGroup(Video):
 
     ICON = 'sequence'
+    BURNIN_OPTIONS = [
+        "Range", "Frame",
+        "Version", "Date",
+        'User',
+        "Camera", "Lens",
+    ]
 
     _task = flow.Parent()
     _sequence = flow.Parent(3)
 
+    burned = flow.Child(BurnedBAB)
     make_bab = flow.Child(MakeBAB)
 
     def path_basename(self):
@@ -240,11 +330,20 @@ class BABGroup(Video):
             return basename + ext
         return "%s_%s" % (self._sequence.name(), self._task.name()) + ext
 
+    def path(self):
+        path = super(BABGroup, self).path()
+        if not os.path.exists(path):
+            burned = self.burned.path()
+            if os.path.isfile(burned):
+                return burned
+        return path
+
     def _fill_ui(self, ui):
         if not self._task.allow_bab() or self._sequence.shot.get():
             ui['hidden'] = True
 
-    def build(self, burn_in=True, conversion_preset=None):
+    def build(self, burn_in_options=None, size_font=15, logo_ratio=0.05, conversion_preset=None, max_threads=5):
+        import threading
         from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern, file_modification_date
 
         from smks_studio.utils.image import burn_text, is_image
@@ -252,12 +351,26 @@ class BABGroup(Video):
 
         images = []
         sounds = []
+        threads = []
+
+        if burn_in_options:
+            bab_version = self.burned.compute_new_version()
+        else:
+            bab_version = self.compute_new_version()
+        
+        if not burn_in_options:
+            burn_in_options = set()
 
         project = self.root().project()
+        if burn_in_options:
+            bab = self.burned
+        else:
+            bab = self
+
         fps = project.get_settings().image.frame_rate.get()
         resolution = project.get_settings().image.get_resolution()
-        logger = logging.getLogger("kabaret.smks_studio.images")
-        logger.info("Video Conversion starting")
+        logger = logging.getLogger('kabaret.smks_studio.bab.%s' % bab.path_basename())
+        logger.info("%s Video Conversion starting" % bab.path_basename())
         layer = ''
 
         for shot in self._sequence.get_sequence_shots():
@@ -267,13 +380,17 @@ class BABGroup(Video):
                 continue
             shot_images = None
             shot_sounds = []
+            image_version = 'unknown'
 
             default_product = shot_task.default_images_product()
+            product = None
             try:
                 shot_images = default_product.folder.default_product(force_update=True)
             except Exception as e:
                 import traceback
                 logger.debug(str(e))
+            else:
+                product = default_product
 
             if not shot_images:
                 for product in shot_task.products.mapped_items():
@@ -283,12 +400,19 @@ class BABGroup(Video):
                             shot_images = product.folder.products(True, True)[0]
                     except (AttributeError, IndexError, KeyError):
                         continue
-                    if shot_images:
-                        try:
-                            layer = product.get_main_exr_layer()
-                        except AttributeError:
-                            pass
-                        break
+                    break
+
+            if product:
+                image_versions = product.folder.get_valid_versions()
+                for version in image_versions:
+                    if version == 'HEAD':
+                        image_versions.remove(version)
+                image_version = image_versions[0]
+
+                try:
+                    layer = product.get_main_exr_layer()
+                except AttributeError:
+                    pass
 
             if shot_images:
                 source_path = get_sequence_pattern(shot_images[1])
@@ -302,7 +426,7 @@ class BABGroup(Video):
                 meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
 
                 data = {}
-                logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+                logger.debug("Loading meta: %r" % meta_file)
                 camera = 'unknown'
                 lens = 'unknown'
                 user = 'unknown'
@@ -310,11 +434,6 @@ class BABGroup(Video):
                 if os.path.exists(meta_file):
                     with open(meta_file) as fp:
                         data = json.load(fp)
-                    # shot_sounds = data.get("sounds", [])
-                    # for sound in shot_sounds:
-                    #     if 'Humans_Rabbids' in sound['filename']:
-                    #         shot_sounds = [sound]
-                    #         break
 
                     for sound in shot_sounds:
                         sound["offset"] = shot.montage.first.get()
@@ -327,17 +446,17 @@ class BABGroup(Video):
                 if data:
                     duration = data.get('frame_count')
 
-                if burn_in:
+                if burn_in_options:
                     frames_info = data.get('frame_data', dict())
                     if not isinstance(frames_info, dict):
                         frames_info = dict()
 
                     burned_path = tempfile.mkdtemp(suffix="BURNED")
                     max = len(os.listdir(source_dir))
-                    logger.info("Burning metadata\nprogress:0")
+                    logger.info("[%s] Burning metadata\nprogress:0" % bab.path_basename())
                     for i, file in enumerate(sorted(os.listdir(source_dir))):
-                        logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
-                        dst = os.path.join(burned_path, file)
+                        logger.info("[%s, %s] Burning metadata\nprogress:%s" % (bab.path_basename(), shot.name(), 100 * i / max))
+                        dst = os.path.join(burned_path, 'burned_' + file)
                         src = os.path.join(source_dir, file)
                         shutil.copyfile(src, dst)
                         if is_image(file):
@@ -348,15 +467,31 @@ class BABGroup(Video):
                             frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
                             date = datetime.datetime.fromtimestamp(file_modification_date(src)).strftime('%Y/%m/%d %Hh%M')
                             info = [
-                                "Shot:%s" % shot.name(), "Start:%s" % start,
-                                "Frame:%s" % get_frame_id(file), "End:%s" % (start + duration),
-                                "Camera:%s" % frame_info.get('camera', camera),
+                                "Range:%s -> %s" % (start, start+duration),
+                                "Frame:%s" % get_frame_id(file),
+                                "User:%s" % user,
+                                "Version:BAB %s  Image %s" % (bab_version, image_version),
                                 "Date:%s" % date,
-                                "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
+                                "Camera:%s" % frame_info.get('camera', camera),
+                                "Lens:%s" % frame_info.get('camera_focal', lens),
                             ]
-                            burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=16)
-                    logger.info("Burning metadata\nprogress:100")
-                    source_path = os.path.join(burned_path, os.path.basename(source_path))
+                            info = ["%s" % shot.name()] + [i for i in info if i.split(':', 1)[0] in burn_in_options]
+
+                            if len(threads) > max_threads:
+                                thread = threads.pop(0)
+                                thread.join()
+
+                            thread = threading.Thread(target=burn_text, args=[dst, '\n'.join(info), dst],
+                                             kwargs=dict(
+                                                 align_x='right',
+                                                 size_font=size_font,
+                                                 supa_logo_size=(logo_ratio, logo_ratio)
+                                             ))
+                            thread.start()
+                            threads.append(thread)
+
+                    logger.info("[%s, %s] Burning metadata\nprogress:100" % (bab.path_basename(), shot.name()))
+                    source_path = os.path.join(burned_path, 'burned_' + os.path.basename(source_path))
 
                 images.append(dict(
                     path=source_path,
@@ -370,6 +505,9 @@ class BABGroup(Video):
                     sound["offset"] = shot.montage.first.get()
                     sound["path"] = sound_path
                     sounds.append(sound)
+
+        for thread in threads:
+            thread.join()
 
         format = 'mp4'
         if conversion_preset:
@@ -393,23 +531,30 @@ class BABGroup(Video):
                 parameters["output_pixel_format"] = "yuv420p"
                 parameters["output_video_codec"] = "libx264"
 
-        logger.info("Video Conversion, running ffmpeg converter...")
+        logger.info("%s Video Conversion, running ffmpeg converter..." % bab.path_basename())
         preview = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
         ConvertVideo.convert_multi_sequences(images, preview, format, resolution=resolution,
                                              duration=self._sequence.montage.nb_frames.get(),
                                              sounds=sounds, layer=layer, **parameters)
-        logger.info("Video Converted")
-        self.add_to_versioning()
-        shutil.copyfile(preview, self.path())
-        self.do_publish("New BAB", True)
+        logger.info("%s Video Converted" % bab.path_basename())
 
-    def send_to_prod_tracker(self, change_status=False):
+        bab.add_to_versioning()
+        shutil.copyfile(preview, bab.path())
+        bab.do_publish("New BAB", True)
+
+    def send_to_prod_tracker(self, burned=False, change_status=False, other_task=None):
+        bab = self.burned if burned else self
+
         project = self.root().project()
-        id = self._task._prod_tracker_id.get()
+        if other_task:
+            task = other_task
+        else:
+            task = self._task
+        id = task._prod_tracker_id.get()
         prod_tracker = project.production_tracker_client()
 
         task_status = "Supervisor review" if change_status else None
-        prod_tracker.add_preview(id, self.path(), task_status=task_status)
+        prod_tracker.add_preview(id, bab.path(), task_status=task_status)
         logging.getLogger("kabaret.smks_studio.maya").info("BAB has been sended to prod tracker !")
 
 
