@@ -73,23 +73,25 @@ class VersioningUnitTest(SmksAction):
         self.errors = []
 
     def _unit_test(self, i, iterations, verbose):
+        import threading
         import random
         import time
 
         vs_system = self._vs_system
 
-        try:
-            file = self._test_files.get_mapped("File%03d" % i)
-        except flow.MappedNameError:
-            file = self._test_files.add("File%03d" % i)
+        id = i + random.randint(0, 10)
 
         try:
-            read_file = self._test_files.get_mapped("File%03d" % (i - 1))
+            file = self._test_files.get_mapped("File%03d" % id)
+        except flow.MappedNameError:
+            file = self._test_files.add("File%03d" % id)
+
+        try:
+            read_file = self._test_files.get_mapped("File%03d" % (id - 1))
         except flow.MappedNameError:
             read_file = None
 
         try:
-
             for j in range(iterations):
                 result = []
                 result.append("add_to_versioning: %s" % str(vs_system.add_to_versioning(file)))
@@ -98,18 +100,29 @@ class VersioningUnitTest(SmksAction):
                 result.append("can_steal: %s" % str(vs_system.can_steal(file)))
 
                 attempt = 0
-                while not vs_system.can_edit(file) and attempt < 5:
+                while not vs_system.can_edit(file)[0] and attempt < 5:
                     time.sleep(1)
                     attempt += 1
 
-                if not vs_system.can_edit(file):
+                if not vs_system.can_edit(file)[0]:
                     continue
+
+                if vs_system.can_publish(file)[0]:
+                    print("Publishing file %s" % file.path())
+                    threading.Thread(target=vs_system.publish, args=(file, "UNIT TEST %d" % j, True)).start()
 
                 size = self.file_size.get()
                 size = random.randint(int(size * 0.5), int(size * 1.5))
 
+                if read_file and j % 3 == 0:
+                    start = time.time()
+                    with open(read_file.path(), 'r') as fp:
+                        fp.read(size)
+                    end = time.time()
+                    self.read_profiling.append(end - start)
+
                 if verbose:
-                    print("Making file of size: %s" % size)
+                    print("Making file %s of size: %sko" % (file.path(), size))
 
                 start = time.time()
                 with open(file.path(), 'w') as fp:
@@ -139,7 +152,6 @@ class VersioningUnitTest(SmksAction):
                 end = time.time()
                 self.write_profiling.append(end - start)
 
-                result.append("publish: %s" % str(vs_system.publish(file, "UNIT TEST %d" % j, True)))
                 if verbose:
                     print('\n'.join(result))
 
