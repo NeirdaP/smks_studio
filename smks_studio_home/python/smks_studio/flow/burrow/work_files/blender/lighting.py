@@ -810,6 +810,7 @@ class BlenderLightingWork(BlenderWork):
         set_back_alembic_to_valid(self.list_changed_elements)
 
     def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
         import bpy
 
         self._task.inputs.update_from_casting()
@@ -829,10 +830,7 @@ class BlenderLightingWork(BlenderWork):
             self.configure_scene(job, worker, source_path)
 
         job.set_progress(80, 100, "Saving")
-        bpy.ops.file.make_paths_absolute()
-        bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
-
-        # self.post_configure_scene(job, worker)
+        utils.save_scene(work_path, worker.message)
 
         if job.do_publish.get():
             job.set_progress(90, 100, "Publishing")
@@ -976,7 +974,6 @@ class BlenderLightingWork(BlenderWork):
                 if cam:
                     bpy.data.objects.remove(cam)
             self.ingest_camera(input, worker)
-
         elif isinstance(product, ActorsAttributesJsonProduct) or \
                 isinstance(product, BlenderActorsAttributesJsonProduct):
             product.read_and_apply()
@@ -1036,8 +1033,6 @@ class BlenderLightingWork(BlenderWork):
 
         first, last = self._shot.montage.get_scene_range()
 
-
-
         if not scene:
             import bpy
             scene = bpy.context.scene
@@ -1078,6 +1073,8 @@ class BlenderLightingWork(BlenderWork):
         asset_type_col = create_collection(asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
         asset_col_pattern = '*_%s:MODEL.*' % asset.name()
         actor_filepath = actor_input.get_direct_read_path()
+
+        print(actor_filepath)
 
         if not os.path.isfile(actor_filepath):
             worker.warning("%s : invalid filepath" % namespace)
