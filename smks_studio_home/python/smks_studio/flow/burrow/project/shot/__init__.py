@@ -1039,7 +1039,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                 # path = path.replace(".VALID", "")
                 name = output.file_path()
 
-                if "_OutputEXR" in name:
+                if name.endswith("_OutputEXR"):
                     # Get list of valid version
                     list_versions = [output for output in output.get_valid_versions() if ( ("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
                     if list_versions:
@@ -1058,7 +1058,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     else:
                         logger.warning("Shot %s: OutputEXR Valid not found" % shot_name)
 
-                elif "_Output" in name:
+                elif name.endswith("_Output"):
                     # Get list of valid version
                     list_versions = [output for output in output.get_valid_versions() if
                                      (("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
