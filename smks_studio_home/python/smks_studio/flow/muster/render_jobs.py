@@ -40,8 +40,10 @@ class ResubmitAction(muster_submit.SubmitAction):
         if self.only_missing:
             muster_group = self.get_muster_group()
             render_folders = muster_group.get_render_folders()
+            first = settings['sequence.first']
+            last = settings['sequence.last']
             try:
-                frames = render_folders.invalid_frames(version=settings['version'])
+                frames = render_folders.invalid_frames(version=settings['version'], first=first, last=last)
             except RuntimeError:
                 pass
             else:
