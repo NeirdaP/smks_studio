@@ -21,7 +21,7 @@ def get_leafs(node, leafs, visited=None):
 
     outputs = node.dependent(nuke.INPUTS)
     if not outputs:
-        leafs.add(node)
+        leafs.append(node)
     else:
         for output in outputs:
             get_leafs(output, leafs, visited)
