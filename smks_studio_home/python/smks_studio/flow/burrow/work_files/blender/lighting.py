@@ -731,6 +731,50 @@ class MakeInstanceRealAction(SmksAction):
             utils.switch_collection(objects, current_col, asset_col)
             """
 
+#CODE MEDDY BEGIN
+class LockAssetForExport(SmksAction):
+
+    OK_BTN, DEL_BTN, CANCEL_BTN = "Set", "Remove", "Cancel"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        # Create list
+        self.message.set('Add or Remove Custom Property "Lock"')
+        button = [self.OK_BTN, self.DEL_BTN, self.CANCEL_BTN]
+        return button
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        import logging
+
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        asset_obj_lists = set()
+
+        if not utils.selected_objects():
+            logger.info("You don't have selected object")
+        else:
+            for obj in utils.selected_objects():
+                asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
+                asset_obj_lists.add(asset_col)
+
+                if button == 'Cancel':
+                    return
+
+                for asset_obj in asset_obj_lists:
+                    namespace = asset_obj.get('reference_id')
+                    root_name = get_root_from_reference(namespace)
+                    if button == 'Set':
+                        root_name['lock_asset'] = True
+                    elif button == 'Remove':
+                        del root_name['lock_asset']
+            logger.info("Update Custom property Ended")
+
+#CODE MEDDY END
+
 
 class ConfoAnimContext(LightingContext):
     muster = flow.Child(ConfoAnimContextMusterGroup)
@@ -743,7 +787,9 @@ class ConfoAnimContext(LightingContext):
         update_alembic = flow.Child(UpdateAlembicAction)
         correct_smoke = flow.Child(CorrectSmokeAction)
         hall_anim_lights_ctrl = flow.Child(CreateCtrlForAnimLight)
-
+        #CODE MEDDY BEGIN
+        lock_asset_for_export = flow.Child(LockAssetForExport)
+        #CODE MEDDY END
 
 class AddBlenderCache(SmksAction):
     DEFAULT_MESSAGE = 'create blender cache'
