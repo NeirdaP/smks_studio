@@ -962,7 +962,7 @@ class BlenderLightingWork(BlenderWork):
         elif isinstance(product, BlenderActor):
             if not isinstance(product, BlenderSceneDescription):
                 pass
-            self.ingest_actor_render(input, worker)
+            self.ingest_actor_render(input, worker, force_reload=is_update)
 
         elif isinstance(product, SceneDescriptionJson):
             product.read_and_apply(BlenderSceneDescription,
@@ -1064,7 +1064,7 @@ class BlenderLightingWork(BlenderWork):
                 return True
         return False
 
-    def ingest_actor_render(self, input, worker):
+    def ingest_actor_render(self, input, worker, force_reload=False):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
             import_external_scene, get_root_from_reference, find_layer_collection, replace_drivers
 
@@ -1090,12 +1090,15 @@ class BlenderLightingWork(BlenderWork):
 
         is_anim = self.is_actor_anim(namespace)
 
-        import_external_scene(actor_filepath,
-                              id=namespace,
-                              instanciate=not is_anim,
-                              link=not is_anim,
-                              collection_pattern=asset_col_pattern,
-                              destination=asset_type_col)
+        import_external_scene(
+            actor_filepath,
+            id=namespace,
+            instanciate=not is_anim,
+            link=not is_anim,
+            collection_pattern=asset_col_pattern,
+            destination=asset_type_col,
+            force_reload=force_reload
+        )
 
         asset_col = get_root_from_reference(namespace, get_type="collection")
         if is_anim:
