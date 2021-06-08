@@ -60,6 +60,7 @@ def set_resolution(write_node, width, height):
 
 
 def prepare_write_node(write_node):
+    # TODO: SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE should be obsolete
     import nuke  # @UnresolvedImport
 
     from .out_config import OutConfig
@@ -70,10 +71,12 @@ def prepare_write_node(write_node):
 
     logger.debug('Organ preparing Write Node', write_node.name())
 
-    print("SMKS_RENDER_OUT_PATH_%s" % write_node.name(), os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name()))
     out_sequence = os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
+    print("SMKS_RENDER_OUT_PATH_%s" % write_node.name(), os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name()))
     out_sequence = out_sequence or os.environ.get("SMKS_RENDER_OUT_PATH") \
                    or os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE')
+    print("SMKS_RENDER_OUT_PATH_%s" % write_node.name(), out_sequence)
+
     if out_sequence:
         out_sequence = out_sequence.replace('__MUSTERENV_EQUAL__', '=')
         if out_sequence is None:
@@ -88,6 +91,8 @@ def prepare_write_node(write_node):
 
         print('Organ setting output path:', out_sequence)
         write_node['file'].fromUserText(out_sequence)
+    else:
+        write_node["disable"].setValue(1)
 
     width = os.environ.get("SMKS_RENDER_OUT_WIDTH") or os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH')
     height = os.environ.get("SMKS_RENDER_OUT_HEIGHT") or os.environ.get('SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT')

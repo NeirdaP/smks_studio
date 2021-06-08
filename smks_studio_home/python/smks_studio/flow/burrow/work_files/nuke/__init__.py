@@ -588,6 +588,7 @@ class NukeWork(Work):
             max_y = max(max_y, pos[1])
         nuke.scriptSaveAs(comp_script, overwrite=True)
 
+        job.set_progress(70, 100, "Build Outputs")
         self.build_write_nodes(is_update, origin_pos, max_y, worker)
         self.configure_read_nodes(main_read, is_update, origin_pos, max_y, worker)
 
@@ -617,8 +618,8 @@ class NukeWork(Work):
                 nuke.delete(out_node)
             else:
                 visited = set()
-                leafs = set()
-                for node in nuke.allNodes("Shuffle") + nuke.allNodes("Read"):
+                leafs = []
+                for node in (nuke.allNodes("Shuffle") + nuke.allNodes("Read")):
                     utils.get_leafs(node, leafs, visited)
 
                 out_node = [output for output in leafs if output.Class() != 'Read']
@@ -642,6 +643,7 @@ class NukeWork(Work):
                     out_dot['ypos'].setValue(max_y)
 
         if not nuke.toNode("Output"):
+            worker.message("Making Output")
             write_node = nuke.nodes.Write(name="Output")
             smks_nodes.configure_write_node(write_node)
             write_node["file_type"].setValue("png")
@@ -649,9 +651,13 @@ class NukeWork(Work):
 
             write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 6)
             write_node['xpos'].setValue(origin_pos[0] - 50)
+            worker.message("Making Output x: %s, y: %s" % (write_node['xpos'], write_node['ypos']))
+        else:
+            worker.message("Output already exists")
 
         write_node = nuke.toNode("OutputEXR")
         if not write_node:
+            worker.message("Making OutputEXR")
             colorspace = nuke.nodes.Colorspace(name="ColorspaceREC709")
             colorspace["channels"].setValue("rgb")
             colorspace["colorspace_in"].setValue("linear")
@@ -666,6 +672,9 @@ class NukeWork(Work):
 
             write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 6)
             write_node['xpos'].setValue(origin_pos[0] + 150)
+            worker.message("Making OutputEXR x: %s, y: %s" % (write_node['xpos'], write_node['ypos']))
+        else:
+            worker.message("OutputEXR already exists")
 
         smks_nodes.configure_write_node(write_node)
         write_node["file_type"].setValue("exr")

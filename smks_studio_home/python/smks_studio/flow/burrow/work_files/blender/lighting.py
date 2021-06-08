@@ -341,7 +341,7 @@ class CreateCtrlForAnimLight(flow.Action):
         import bpy
         obj = self.create_rig_add()
 
-        material_list = ['ArchiNeons', 'ArchiNeonsEmissif']
+        material_list = ['ArchiNeons', 'ArchiNeonsEmissif', 'Nebulous_EmmissifNoLight']
         attributes_list = ['Switch_Colo', 'Switch_OnOff']
 
         for material in bpy.data.materials:
@@ -456,18 +456,22 @@ class SwitchActorAction(flow.Action):
     def run(self, button):
 
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender.utils import replace_linked_collection
+        from smks_studio.flow.common.dcc_scripts.blender import utils
 
         actor_choose = self.get_actor_resolution()
 
-        if self._work.selected_asset.get():
+        if self._group.selected_asset.get():
             objects = bpy.context.selected_objects
         else:
             objects = bpy.data.objects
 
         asset_collections = set()
         for obj in objects:
-            asset_collections.update(obj.users_collection)
+
+            if obj.instance_type:
+                asset_collections.add(obj)
+            else:
+                asset_collections.update(obj.users_collection)
 
         for collection in asset_collections:
             if not "reference_id" in collection.keys():
@@ -476,7 +480,11 @@ class SwitchActorAction(flow.Action):
             input = self._work._task.inputs.get_mapped(collection["reference_id"])
             input.actor.set(actor_choose)
             new_filepath = input.actor.get_actor().get_direct_read_path()
-            replace_linked_collection(collection.all_objects, new_filepath)
+            if collection.instance_type:
+                objects = [collection]
+            else:
+                objects = collection.all_objects
+            utils.replace_linked_collection(objects, new_filepath)
 
             collection["actor_resolution"] = actor_choose
 
@@ -540,7 +548,7 @@ class LightingContext(BlenderContext):
 
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
-    # switch_actors = flow.Child(ShowActorsManager)
+    switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
 
     with flow.group("Utils"):
@@ -800,6 +808,7 @@ class AddBlenderCache(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
+
         else:
             fx_cache_name = self._work.file.path_basename()
             fx_cache_name = 'blendcache_%s' % fx_cache_name.split('.')[0]
@@ -855,6 +864,7 @@ class BlenderLightingWork(BlenderWork):
         set_back_alembic_to_valid(self.list_changed_elements)
 
     def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
         import bpy
 
         self._task.inputs.update_from_casting()
@@ -874,10 +884,7 @@ class BlenderLightingWork(BlenderWork):
             self.configure_scene(job, worker, source_path)
 
         job.set_progress(80, 100, "Saving")
-        bpy.ops.file.make_paths_absolute()
-        bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
-
-        # self.post_configure_scene(job, worker)
+        utils.save_scene(work_path, worker.message)
 
         if job.do_publish.get():
             job.set_progress(90, 100, "Publishing")
@@ -1021,7 +1028,6 @@ class BlenderLightingWork(BlenderWork):
                 if cam:
                     bpy.data.objects.remove(cam)
             self.ingest_camera(input, worker)
-
         elif isinstance(product, ActorsAttributesJsonProduct) or \
                 isinstance(product, BlenderActorsAttributesJsonProduct):
             product.read_and_apply()
@@ -1088,6 +1094,8 @@ class BlenderLightingWork(BlenderWork):
         scene.view_layers[0].name = "All"
         scene.frame_start = first
         scene.frame_end = last
+        # Set frame to the 1001
+        scene.frame_set(1001)
 
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
@@ -1119,6 +1127,8 @@ class BlenderLightingWork(BlenderWork):
         asset_type_col = create_collection(asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
         asset_col_pattern = '*_%s:MODEL.*' % asset.name()
         actor_filepath = actor_input.get_direct_read_path()
+
+        print(actor_filepath)
 
         if not os.path.isfile(actor_filepath):
             worker.warning("%s : invalid filepath" % namespace)

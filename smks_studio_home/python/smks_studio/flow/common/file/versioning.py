@@ -16,10 +16,206 @@ from kabaret.app import resources
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.utils import find_attr_in_parents
 
+from smks_studio.flow.common.user import UserType
+from smks_studio.flow.common.file.path import FolderMixin
+
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 
 
+_TestFile = None
+
+
+def TestFile():
+    global _TestFile
+    from .file import File
+
+    if not _TestFile:
+        class __Test(File):
+            def path_dirname(self):
+                return os.path.join(super(_TestFile, self).path_dirname(), 'D_' + self.path_basename())
+
+        _TestFile = __Test
+    return _TestFile
+
+
+class TestFiles(flow.Map, FolderMixin):
+
+    @classmethod
+    def mapped_type(cls):
+        return TestFile()
+
+    def _get_mapped_item_type(self, mapped_name):
+        return TestFile()
+
+    def path(self):
+        return os.path.join(self.root().project().path(), '.unit_test')
+
+
+class VersioningUnitTest(SmksAction):
+    _vs_system = flow.Parent()
+    _test_files = flow.Child(TestFiles)
+
+    DEFAULT_MESSAGE = "Create files and version them"
+    OK = 'Test'
+    USER_RESTRICTION = UserType.TECH
+
+    files_count = flow.Param(10)
+    iterations = flow.Param(100)
+    file_size = flow.Param(10000)
+    max_threads = flow.Param(5)
+    verbose = flow.BoolParam(True)
+
+    def __init__(self, parent, name):
+        super(VersioningUnitTest, self).__init__(parent, name)
+        self._threads = []
+        self.read_profiling = []
+        self.write_profiling = []
+        self.errors = []
+
+    def _unit_test(self, i, iterations, verbose):
+        import threading
+        import random
+        import time
+
+        vs_system = self._vs_system
+
+        id = i + random.randint(0, 10)
+        file_size = self.file_size.get()
+
+        try:
+            file = self._test_files.get_mapped("File%03d" % id)
+        except flow.MappedNameError:
+            file = self._test_files.add("File%03d" % id)
+
+        try:
+            read_file = self._test_files.get_mapped("File%03d" % (id - 1))
+        except flow.MappedNameError:
+            read_file = None
+
+        try:
+            for j in range(iterations):
+                result = []
+                result.append("add_to_versioning: %s" % str(vs_system.add_to_versioning(file)))
+                result.append("get_locker: %s" % str(vs_system.get_locker(file)))
+                result.append("can_edit: %s" % str(vs_system.can_edit(file)))
+                result.append("can_steal: %s" % str(vs_system.can_steal(file)))
+
+                attempt = 0
+                while not vs_system.can_edit(file)[0] and attempt < 5:
+                    time.sleep(1)
+                    attempt += 1
+
+                if not vs_system.can_edit(file)[0]:
+                    continue
+
+                size = file_size
+                size = random.randint(int(size * 0.5), int(size * 1.5))
+                read_path = None
+
+                if vs_system.can_publish(file)[0]:
+                    print("Publishing file %s" % file.path())
+                    threading.Thread(target=vs_system.publish, args=(file, "UNIT TEST %d" % j, True)).start()
+
+                    start = time.time()
+                    read_path = file.get_direct_read_path()
+                    print("Making file %s of size: %sko" % (read_path, size))
+
+                    if read_path and os.path.isfile(read_path):
+                        with open(read_path, 'r') as fp:
+                            fp.read(size)
+                    with open(file.path(), 'r') as fp:
+                        fp.read(int(size/2))
+                    with open(read_path, 'r') as fp:
+                        fp.read(size)
+                    end = time.time()
+                    self.read_profiling.append(end - start)
+
+                if verbose:
+                    print("Making file %s of size: %sko" % (file.path(), size))
+
+                start = time.time()
+                with open(file.path(), 'w') as fp:
+                    for k in range(size):
+                        fp.write("*" * 800 + '\n')
+                        fp.write("." * 800 + '\n')
+                end = time.time()
+                self.write_profiling.append(end-start)
+
+                result.append("lock: %s" % str(vs_system.lock(file)))
+                result.append("get_locker: %s" % str(vs_system.get_locker(file)))
+                result.append("can_edit: %s" % str(vs_system.can_edit(file)))
+                result.append("can_steal: %s" % str(vs_system.can_steal(file)))
+
+                if read_file:
+                    start = time.time()
+                    with open(read_file.path(), 'r') as fp:
+                        fp.read(size)
+                    end = time.time()
+                    self.read_profiling.append(end - start)
+
+                start = time.time()
+                with open(file.path(), 'w') as fp:
+                    for k in range(size):
+                        fp.write("." * 800 + '\n')
+                        fp.write("*" * 800 + '\n')
+                end = time.time()
+                self.write_profiling.append(end - start)
+
+                if verbose:
+                    print('\n'.join(result))
+
+            result = []
+            result.append("publish: %s" % str(vs_system.get_history(file)))
+            result.append("publish: %s" % str(vs_system.get_version_revision(file, vs_system.get_valid_version())))
+
+            if verbose:
+                print('\n'.join(result))
+
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            self.errors.append(e)
+
+    def run(self, button):
+        import threading
+        if button is self.CANCEL:
+            return
+
+        verbose = self.verbose.get()
+        iterations = self.iterations.get()
+        max_threads = self.max_threads.get()
+        self._threads = []
+        self.read_profiling = []
+        self.write_profiling = []
+        self.errors = []
+
+        for i in range(self.files_count.get()):
+            if len(self._threads) > max_threads:
+                previous_thread = self._threads.pop(0)
+                previous_thread.join()
+            thread = threading.Thread(target=self._unit_test, args=[i, iterations, verbose])
+            thread.start()
+            self._threads.append(thread)
+
+        time.sleep(1)
+
+        for thread in self._threads:
+            thread.join()
+
+        logging.getLogger("kabaret.smks_studio.versioning").info(
+            "Unit test ended.\nBenchmark for size:%sko\nRead time: %s\nWrite time: %s\nErrors: %s" %
+            (
+                self.file_size.get(),
+                sum(self.read_profiling) / len(self.read_profiling),
+                sum(self.write_profiling) / len(self.write_profiling),
+                len(self.errors)
+            )
+        )
+
+
+
 class VersioningSystem(SmksObject):
+    unit_test = flow.Child(VersioningUnitTest)
 
     def is_versioned(self, file):
         """
@@ -1151,6 +1347,7 @@ class Versionable(SmksObject):
         return self.root().project().versioning_system().get_valid_path(self)
 
     def add_to_versioning(self):
+
         self.root().project().versioning_system().add_to_versioning(self)
 
     def get_versions(self):

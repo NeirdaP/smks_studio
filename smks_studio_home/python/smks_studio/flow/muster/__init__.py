@@ -633,9 +633,10 @@ class Muster(SmksObject):
             job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
             job['job_file'] = script_path
             job['job_output_folder'] = os.path.dirname(image_name)
-            job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
             if all_in_one:
                 job_env['SMKS_RENDER_OUT_PATH_%s' % render_node_name] = image_name.replace('=', '__MUSTERENV_EQUAL__')
+            else:
+                job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
             job['env'] = job_env.copy()
 
             if not all_in_one:

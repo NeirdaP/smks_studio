@@ -1113,13 +1113,13 @@ def remove_all_in_collection(collection):
 def get_drivers(obj):
 
     if not obj:
-        return None
+        return []
 
     anim = obj.animation_data
     if anim:
         return anim.drivers
     else:
-        return None
+        return []
 
 
 def has_driver(obj, attr=None):

@@ -284,6 +284,8 @@ class UpdatePoolsAction(flow.Action):
 
 class PoolValue(flow.values.ChoiceValue):
 
+    STRICT_CHOICES = False
+
     POOL_LIST = None
 
     update = flow.Child(UpdatePoolsAction)
@@ -308,6 +310,36 @@ class PoolValue(flow.values.ChoiceValue):
 
     def resolved(self):
         return self.get()
+
+
+class MultiPoolValue(flow.values.MultiChoiceValue):
+
+    STRICT_CHOICES = False
+
+    POOL_LIST = None
+
+    update = flow.Child(UpdatePoolsAction)
+
+    @classmethod
+    def get_default(cls):
+        return ['SUPA_ALL']
+
+    def update_pool_list(self):
+        muster = self.root().project().muster
+        self.__class__.POOL_LIST = muster.fetch_pools(True)
+        self.set(self.get())
+
+    def choices(self):
+        if not self.__class__.POOL_LIST:
+            muster = self.root().project().muster
+            self.__class__.POOL_LIST = muster.fetch_pools(False)
+        return self.__class__.POOL_LIST
+
+    def reset(self):
+        return self.set(self._default_value)
+
+    def resolved(self):
+        return ','.join(self.get())
 
 
 class SubmitVersion(flow.values.ChoiceValue):
