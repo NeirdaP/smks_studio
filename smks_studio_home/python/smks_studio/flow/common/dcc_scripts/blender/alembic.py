@@ -93,8 +93,7 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
                 for attr in dir(modifier):
                     if attr == 'type':
                         continue
-                    if not attr.startswith('_') and \
-                            isinstance(getattr(modifier, attr), (bool, str, int, float, bpy.types.Texture)):
+                    if not attr.startswith('_') and type(getattr(modifier, attr)) in (bool, str, int, float,):
                         attrs[attr] = getattr(modifier, attr)
                 modifiers.append(dict(
                     name=modifier.name,

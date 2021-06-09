@@ -6,6 +6,7 @@ from smks_studio.flow.burrow.products.images.render import \
 
 from smks_studio.flow.common.file.file import Versionable
 
+import shutil
 
 class FXCacheWork(FolderWork):
     FAMILY = 'Lighting'
@@ -20,3 +21,6 @@ class FXCacheWork(FolderWork):
     def update_from_source(self, source):
         return
 
+    def on_validate(self, file):
+        if isinstance(file, FolderWork):
+            shutil.copytree(file.get_direct_read_path(), file.path(), dirs_exist_ok=True)

@@ -165,8 +165,6 @@ def set_attr(root, data):
 
 
 def make_driven_textures_nodes_local(material):
-    if not material.node_tree.animation_data:
-        return
     for driver in material.node_tree.animation_data.drivers:
         driver_source = driver.data_path.split(']', 1)[0]
         try:
