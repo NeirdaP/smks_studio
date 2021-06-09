@@ -811,6 +811,7 @@ class BlenderLightingWork(BlenderWork):
 
     def build(self, job, worker):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         self._task.inputs.update_from_casting()
 
@@ -829,8 +830,9 @@ class BlenderLightingWork(BlenderWork):
             self.configure_scene(job, worker, source_path)
 
         job.set_progress(80, 100, "Saving")
-        bpy.ops.file.make_paths_absolute()
-        bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
+        # par defaut, blender met les paths en relatives. On retire cette option dans les preferences
+
+        blender_utils.save_scene(work_path)
 
         # self.post_configure_scene(job, worker)
 

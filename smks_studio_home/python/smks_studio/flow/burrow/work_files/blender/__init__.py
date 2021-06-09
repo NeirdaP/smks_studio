@@ -283,8 +283,7 @@ class BlenderWork(Work):
             self.configure_scene(worker, source_path)
 
         job.set_progress(75, 100, "Saving")
-        bpy.ops.file.make_paths_absolute()
-        bpy.ops.wm.save_as_mainfile(filepath=work_path, relative_remap=False)
+        blender_utils.save_scene(work_path)
 
         if job.do_publish.get():
             job.set_progress(80, 100, "Publishing")
