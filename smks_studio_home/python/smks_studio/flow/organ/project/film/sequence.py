@@ -410,10 +410,10 @@ class MakeBABJob(BlenderBABJob):
         import tempfile
         import shutil
 
-        from smks_studio.flow.common.dcc_scripts.blender import utils
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         settings = self._bab_group.get_settings()
-        utils.apply_settings(settings)
+        blender_utils.apply_settings(settings)
 
         bpy.context.scene.sequence_editor.use_cache_final = False
         bpy.context.scene.sequence_editor.use_cache_raw = True
@@ -421,12 +421,12 @@ class MakeBABJob(BlenderBABJob):
 
         bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
         images = list(self.get_images())
-        utils.import_media(images, notify_progress=self.set_load_progress)
+        blender_utils.import_media(images, notify_progress=self.set_load_progress)
 
         blender_bab = self._bab_group.blender_bab
         blender_bab.add_to_versioning()
         tmp_file = tempfile.NamedTemporaryFile(suffix='.blend', delete=False).name
-        bpy.ops.wm.save_as_mainfile(filepath=tmp_file)
+        blender_utils.save_scene(tmp_file)
         shutil.copyfile(tmp_file, blender_bab.path())
         self.set_progress(80, 100, "Publishing BAB")
         blender_bab.do_publish("Initialize BAB", True)

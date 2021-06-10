@@ -1011,7 +1011,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
 
     _shots = flow.Parent()
-    only_movies = flow.BoolParam(False)
+
 
     REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
 
@@ -1039,7 +1039,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                 # path = path.replace(".VALID", "")
                 name = output.file_path()
 
-                if name.endswith("_OutputEXR"):
+                if "_OutputEXR" in name:
                     # Get list of valid version
                     list_versions = [output for output in output.get_valid_versions() if ( ("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
                     if list_versions:
@@ -1053,13 +1053,12 @@ class MakeUbiDelivery(CopyAssetsAction):
                             "version": version,
                             "scene range": scene_range
                         })
-                        if not self.only_movies.get():
-                            # Add folder with exr files path to to_copy
-                            to_copy.add(output.get_direct_read_path())
+                        # Add folder with exr files path to to_copy
+                        to_copy.add(output.get_direct_read_path())
                     else:
                         logger.warning("Shot %s: OutputEXR Valid not found" % shot_name)
 
-                elif name.endswith("_Output"):
+                elif "_Output" in name:
                     # Get list of valid version
                     list_versions = [output for output in output.get_valid_versions() if
                                      (("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]

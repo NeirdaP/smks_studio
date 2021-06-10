@@ -251,26 +251,23 @@ class ReviewableFolder(Folder):
                     shutil.copyfile(file, dst)
 
     @classmethod
-    def list_folder(cls, folder, filter_size=5000):
+    def list_folder(cls, folder):
         from smks_studio.utils.file import is_image
         items = sorted([file for file in os.listdir(folder) if is_image(file)])
         sub_files = (os.path.join(folder, sub_file) for sub_file in items if not sub_file.startswith('.'))
-        if filter_size > 0:
-            return [file for file in sub_files if os.path.isfile(file) and os.stat(file).st_size > filter_size]
-        else:
-            return [file for file in sub_files if os.path.isfile(file) ]
+        return [sub_file for sub_file in sub_files if os.path.isfile(sub_file) and os.stat(sub_file).st_size > 5000]
 
     @classmethod
-    def list_folders(cls, root, filter_size=5000):
+    def list_folders(cls, root):
         items = sorted(os.listdir(root))
         sub_folders = (os.path.join(root, sub_file) for sub_file in items if not sub_file.startswith('.'))
         files = []
         for folder in sub_folders:
             if os.path.isdir(folder):
-                files += cls.list_folder(folder, filter_size=filter_size)
+                files += cls.list_folder(folder)
         return files
 
-    def invalid_frames(self, version='VALID', first=-1, last=-1):
+    def invalid_frames(self, version='VALID'):
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
 
@@ -287,9 +284,9 @@ class ReviewableFolder(Folder):
                 continue
             file = os.path.join(root, item)
             if os.path.isdir(file):
-                files = self.list_folders(root, filter_size=0)
+                files = self.list_folders(root)
             elif os.path.isfile(file):
-                files = self.list_folder(root, filter_size=0)
+                files = self.list_folder(root)
             break
 
         matcher = seq_matcher()
@@ -317,12 +314,6 @@ class ReviewableFolder(Folder):
             raise RuntimeError("Cannot find any images/frames")
 
         frames = sorted(frames)
-
-        if first > 0 and frames[0] != first:
-            frames = [first-1] + frames
-        if last > 0 and frames[-1] != last:
-            frames.append(last+1)
-
         for i in range(len(frames)-1):
             for j in range(frames[i]+1, frames[i+1]):
                 invalid.append(j)

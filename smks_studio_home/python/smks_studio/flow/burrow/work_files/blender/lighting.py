@@ -456,22 +456,18 @@ class SwitchActorAction(flow.Action):
     def run(self, button):
 
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
+        from smks_studio.flow.common.dcc_scripts.blender.utils import replace_linked_collection
 
         actor_choose = self.get_actor_resolution()
 
-        if self._group.selected_asset.get():
+        if self._work.selected_asset.get():
             objects = bpy.context.selected_objects
         else:
             objects = bpy.data.objects
 
         asset_collections = set()
         for obj in objects:
-
-            if obj.instance_type:
-                asset_collections.add(obj)
-            else:
-                asset_collections.update(obj.users_collection)
+            asset_collections.update(obj.users_collection)
 
         for collection in asset_collections:
             if not "reference_id" in collection.keys():
@@ -480,11 +476,7 @@ class SwitchActorAction(flow.Action):
             input = self._work._task.inputs.get_mapped(collection["reference_id"])
             input.actor.set(actor_choose)
             new_filepath = input.actor.get_actor().get_direct_read_path()
-            if collection.instance_type:
-                objects = [collection]
-            else:
-                objects = collection.all_objects
-            utils.replace_linked_collection(objects, new_filepath)
+            replace_linked_collection(collection.all_objects, new_filepath)
 
             collection["actor_resolution"] = actor_choose
 
@@ -548,7 +540,7 @@ class LightingContext(BlenderContext):
 
     update_inputs = flow.Child(UpdateInputsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
-    switch_actors = flow.Child(ShowActorsManager)
+    # switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
 
     with flow.group("Utils"):
@@ -739,50 +731,6 @@ class MakeInstanceRealAction(SmksAction):
             utils.switch_collection(objects, current_col, asset_col)
             """
 
-#CODE MEDDY BEGIN
-class LockAssetForExport(SmksAction):
-
-    OK_BTN, DEL_BTN, CANCEL_BTN = "Set", "Remove", "Cancel"
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        # Create list
-        self.message.set('Add or Remove Custom Property "Lock"')
-        button = [self.OK_BTN, self.DEL_BTN, self.CANCEL_BTN]
-        return button
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-        import logging
-
-        logger = logging.getLogger("kabaret.smks_studio.blender")
-
-        asset_obj_lists = set()
-
-        if not utils.selected_objects():
-            logger.info("You don't have selected object")
-        else:
-            for obj in utils.selected_objects():
-                asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
-                asset_obj_lists.add(asset_col)
-
-                if button == 'Cancel':
-                    return
-
-                for asset_obj in asset_obj_lists:
-                    namespace = asset_obj.get('reference_id')
-                    root_name = get_root_from_reference(namespace)
-                    if button == 'Set':
-                        root_name['lock_asset'] = True
-                    elif button == 'Remove':
-                        del root_name['lock_asset']
-            logger.info("Update Custom property Ended")
-
-#CODE MEDDY END
-
 
 class ConfoAnimContext(LightingContext):
     muster = flow.Child(ConfoAnimContextMusterGroup)
@@ -795,9 +743,7 @@ class ConfoAnimContext(LightingContext):
         update_alembic = flow.Child(UpdateAlembicAction)
         correct_smoke = flow.Child(CorrectSmokeAction)
         hall_anim_lights_ctrl = flow.Child(CreateCtrlForAnimLight)
-        #CODE MEDDY BEGIN
-        lock_asset_for_export = flow.Child(LockAssetForExport)
-        #CODE MEDDY END
+
 
 class AddBlenderCache(SmksAction):
     DEFAULT_MESSAGE = 'create blender cache'
@@ -864,8 +810,8 @@ class BlenderLightingWork(BlenderWork):
         set_back_alembic_to_valid(self.list_changed_elements)
 
     def build(self, job, worker):
-        from smks_studio.flow.common.dcc_scripts.blender import utils
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         self._task.inputs.update_from_casting()
 
@@ -884,7 +830,11 @@ class BlenderLightingWork(BlenderWork):
             self.configure_scene(job, worker, source_path)
 
         job.set_progress(80, 100, "Saving")
-        utils.save_scene(work_path, worker.message)
+        # par defaut, blender met les paths en relatives. On retire cette option dans les preferences
+
+        blender_utils.save_scene(work_path)
+
+        # self.post_configure_scene(job, worker)
 
         if job.do_publish.get():
             job.set_progress(90, 100, "Publishing")
@@ -1008,7 +958,7 @@ class BlenderLightingWork(BlenderWork):
         elif isinstance(product, BlenderActor):
             if not isinstance(product, BlenderSceneDescription):
                 pass
-            self.ingest_actor_render(input, worker, force_reload=is_update)
+            self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
             product.read_and_apply(BlenderSceneDescription,
@@ -1028,6 +978,7 @@ class BlenderLightingWork(BlenderWork):
                 if cam:
                     bpy.data.objects.remove(cam)
             self.ingest_camera(input, worker)
+
         elif isinstance(product, ActorsAttributesJsonProduct) or \
                 isinstance(product, BlenderActorsAttributesJsonProduct):
             product.read_and_apply()
@@ -1087,6 +1038,8 @@ class BlenderLightingWork(BlenderWork):
 
         first, last = self._shot.montage.get_scene_range()
 
+
+
         if not scene:
             import bpy
             scene = bpy.context.scene
@@ -1110,7 +1063,7 @@ class BlenderLightingWork(BlenderWork):
                 return True
         return False
 
-    def ingest_actor_render(self, input, worker, force_reload=False):
+    def ingest_actor_render(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
             import_external_scene, get_root_from_reference, find_layer_collection, replace_drivers
 
@@ -1128,23 +1081,18 @@ class BlenderLightingWork(BlenderWork):
         asset_col_pattern = '*_%s:MODEL.*' % asset.name()
         actor_filepath = actor_input.get_direct_read_path()
 
-        print(actor_filepath)
-
         if not os.path.isfile(actor_filepath):
             worker.warning("%s : invalid filepath" % namespace)
             return
 
         is_anim = self.is_actor_anim(namespace)
 
-        import_external_scene(
-            actor_filepath,
-            id=namespace,
-            instanciate=not is_anim,
-            link=not is_anim,
-            collection_pattern=asset_col_pattern,
-            destination=asset_type_col,
-            force_reload=force_reload
-        )
+        import_external_scene(actor_filepath,
+                              id=namespace,
+                              instanciate=not is_anim,
+                              link=not is_anim,
+                              collection_pattern=asset_col_pattern,
+                              destination=asset_type_col)
 
         asset_col = get_root_from_reference(namespace, get_type="collection")
         if is_anim:
