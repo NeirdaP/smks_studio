@@ -269,10 +269,11 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     main_source = SmksConnection(flow.Object)
     basename = flow.Param("").ui(hidden=True).watched()
 
-    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
+    
     edit = flow.Child(EditFile)
     QA = flow.Child(WorkQARun)
     publish = flow.Child(PublishAll)
+    initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
 
     with flow.group("Files"):
         file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(expanded=True)
