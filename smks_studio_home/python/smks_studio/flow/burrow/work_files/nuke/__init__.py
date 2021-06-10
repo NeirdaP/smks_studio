@@ -578,12 +578,12 @@ class NukeWork(Work):
             else:
                 if main_source_path and main_source_path == input.file_path():
                     continue
-                nodes = self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
+                created_nodes = self._ingest_input(worker, input, is_update, first, last, nodes, pos, existing_nodes)
                 if not main_read and self._asset.name() in input.name():
-                    main_read = [node for node in nodes if node.Class() == 'Read']
+                    main_read = [node for node in created_nodes if node.Class() == 'Read']
                     main_read = main_read[-1] if main_read else None
 
-                all_nodes += nodes
+                all_nodes += created_nodes
             origin_pos[0] = max(origin_pos[0], pos[0]) + self.NODE_MARGINS[0]
             max_y = max(max_y, pos[1])
         nuke.scriptSaveAs(comp_script, overwrite=True)
