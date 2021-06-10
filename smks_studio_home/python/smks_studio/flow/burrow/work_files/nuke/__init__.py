@@ -618,8 +618,8 @@ class NukeWork(Work):
                 nuke.delete(out_node)
             else:
                 visited = set()
-                leafs = []
-                for node in (nuke.allNodes("Shuffle") + nuke.allNodes("Read")):
+                leafs = set()
+                for node in nuke.allNodes("Shuffle") + nuke.allNodes("Read"):
                     utils.get_leafs(node, leafs, visited)
 
                 out_node = [output for output in leafs if output.Class() != 'Read']

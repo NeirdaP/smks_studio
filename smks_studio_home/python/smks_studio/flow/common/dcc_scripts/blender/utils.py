@@ -315,8 +315,7 @@ def clone_collection(collection):
     return collection
 
 
-def import_external_scene(filepath, collection_pattern, id=None,
-                          link=True, instanciate=True, destination=None, force_reload=False):
+def import_external_scene(filepath, collection_pattern, id=None, link=True, instanciate=True, destination=None):
     """
         import external collection
 
@@ -327,7 +326,6 @@ def import_external_scene(filepath, collection_pattern, id=None,
             instanciate (bool): to import a collection instance (Default is Trye)
             id (str): the id of the collection, usefull to numerotate (Default is None)
             destination (blender scene or collection): the scene to link the collection (Default is None)
-            force_reload (bool): if library already exists, reload the library before using it
 
         Returns:
             list: all collections or collection instances imported
@@ -340,8 +338,6 @@ def import_external_scene(filepath, collection_pattern, id=None,
     current_lib = get_library(filepath)
 
     if current_lib:
-        if force_reload:
-            current_lib.reload()
         print("already in blender")
         external_cols = [user for user in current_lib.users_id if isinstance(user, bpy.types.Collection) if
                      fnmatch.fnmatch(user.name, collection_pattern)]
@@ -1117,13 +1113,13 @@ def remove_all_in_collection(collection):
 def get_drivers(obj):
 
     if not obj:
-        return []
+        return None
 
     anim = obj.animation_data
     if anim:
         return anim.drivers
     else:
-        return []
+        return None
 
 
 def has_driver(obj, attr=None):
