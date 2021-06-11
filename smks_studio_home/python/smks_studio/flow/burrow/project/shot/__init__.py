@@ -1011,7 +1011,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
 
     _shots = flow.Parent()
-
+    only_movies = flow.BoolParam(False)
 
     REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
 
@@ -1024,6 +1024,8 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         if file_modification_date(dst) + 50 < file_modification_date(src):
             shutil.copyfile(src, dst)
+            return True
+        return False
 
     def _init_files_to_copy(self, task, to_copy, logger, shot_name, json_data, scene_range):
         import logging
@@ -1039,7 +1041,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                 # path = path.replace(".VALID", "")
                 name = output.file_path()
 
-                if "_OutputEXR" in name:
+                if name.endswith("_OutputEXR"):
                     # Get list of valid version
                     list_versions = [output for output in output.get_valid_versions() if ( ("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
                     if list_versions:
@@ -1053,12 +1055,13 @@ class MakeUbiDelivery(CopyAssetsAction):
                             "version": version,
                             "scene range": scene_range
                         })
-                        # Add folder with exr files path to to_copy
-                        to_copy.add(output.get_direct_read_path())
+                        if not self.only_movies.get():
+                            # Add folder with exr files path to to_copy
+                            to_copy.add(output.get_direct_read_path())
                     else:
                         logger.warning("Shot %s: OutputEXR Valid not found" % shot_name)
 
-                elif "_Output" in name:
+                elif name.endswith("_Output"):
                     # Get list of valid version
                     list_versions = [output for output in output.get_valid_versions() if
                                      (("VALID" not in output) and ("HEAD" not in output) and ("WORK" not in output))]
@@ -1180,7 +1183,9 @@ class MakeUbiDelivery(CopyAssetsAction):
 
                     try:
                         if os.path.isfile(src):
-                            self.update_file(src, dst)
+                            if self.update_file(src, dst):
+                                shot_files_update = dst.split('\\')[-1]
+                                logger.info("%s a été updaté." % shot_files_update.replace(".mp4",""))
                         else:
                             shutil.copytree(src, dst, copy_function=self.update_file)
                     except Exception as e:
