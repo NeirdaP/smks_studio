@@ -1168,7 +1168,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     # Log progress
                     result[src] = dst
                     # Ubisoft's nomenclature
-                    dst = dst.replace('/', '\\').replace("SHOTS\\", "").replace("\s", "\S").replace("OUTPUTS\VERSIONS\\", "").replace("Render_Output", "").replace(".VALID", "")
+                    dst = dst.replace('/', '\\').replace("SHOTS\\", "").replace(r"\s", r"\S").replace("OUTPUTS\\VERSIONS\\", "").replace("Render_Output", "").replace(".VALID", "")
                     # Remove '_' from movie
                     dst = dst.replace("Compositing_.", "Compositing.")
 
@@ -1185,7 +1185,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                         if os.path.isfile(src):
                             if self.update_file(src, dst):
                                 shot_files_update = dst.split('\\')[-1]
-                                logger.info("%s a été updaté." % shot_files_update.replace(".mp4",""))
+                                logger.info("%s has been updated." % shot_files_update.replace(".mp4",""))
                         else:
                             shutil.copytree(src, dst, copy_function=self.update_file)
                     except Exception as e:
