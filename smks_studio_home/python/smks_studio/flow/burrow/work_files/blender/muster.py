@@ -88,11 +88,21 @@ class MusterTemplateSettings(MusterTemplate):
 
 class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
+    _submit = flow.Parent(1)
+
     template = flow.Param(None, MusterTemplate)
     pool = flow.Param(["RR", "Ranch"], muster_submit.MultiPoolValue)
     packet_size = flow.Param(1, PacketSizeValue)
     paused = flow.Param(False, PausedValue).ui(editor='bool')
     check_frames_job = flow.Param(True, CheckFramesJobValue).ui(editor='bool', tooltip='Create an additionnal Muster job with only the first, middle and last frame with a high priority.')
+
+    def __init__(self, parent, name):
+        super(JobSettingsGroup, self).__init__(parent, name)
+        inputs_map = self._submit._work._task.inputs
+        # Check the number of input
+        if len(inputs_map) > self.root().project().settings.rendering.render_ranch_threshold.get():
+            self.pool.set_default_value(["RR"])
+        pass
 
     def parameters(self):
         return dict([
