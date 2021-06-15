@@ -147,7 +147,7 @@ class KitsuClient(ProdTrackerClient):
         for comment in comments:
             gazu.task.remove_comment(comment)
 
-    # Change max comments
+    # TODO : Change max comments, when -1 -> take every comments
     @handle_route_error
     def get_previews(self, task, max_comments=3):
         try:

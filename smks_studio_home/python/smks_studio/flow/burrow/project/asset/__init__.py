@@ -707,6 +707,16 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
+    def _add_valid_object(self, items, types, to_copy):
+        check_int = 0
+        for item in items:
+            if isinstance(item, types):
+                item_path = item.get_direct_read_path()
+                if 'VALID' in item_path:
+                    to_copy.add(item_path)
+                    check_int += 1
+        return check_int
+
     def _add_asset(self, asset, dst_folder, src, package_name):
 
         #TODO : Add boolean get all dependencies from the JSON asset description
@@ -715,22 +725,51 @@ class MakeUbiDelivery(CopyAssetsAction):
         import logging
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
         from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD
+        from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
+        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
 
-        nomenclature = set()
+        to_copy = set()
 
         # Actorize : Actor Anim, Actor Render LO,Hi,MD
         try:
             actorize_task = asset.get_task("Actorize")
-            out = actorize_task.outputs.mapped_items()
-            for output in out:
-                if isinstance(output, BlenderActorRenderHI):
-                    yolo = set()
-                    output_path = output.file_path()
-
         except flow.MappedNameError:
             pass
+        else:
+            out = actorize_task.outputs.mapped_items()
+            actor_number = self._add_valid_object(out, (MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD), to_copy)
 
+            if actor_number < 4:
+                logger.warning("Asset %s : %d valid actor(s) is missing" % asset.name(), 4 - actor_number)
+
+        try:
+            lookdev_task = asset.get_task("Lookdev")
+        except flow.MappedNameError:
+            pass
+        else:
+            works = lookdev_task.works.mapped_items()
+            has_work = self._add_valid_object(works, BlenderLookdevWork, to_copy)
+            if not has_work:
+                logger.warning("Asset %s : valid lookdev work is missing" % asset.name())
+
+            out = lookdev_task.outputs.mapped_items()
+            has_rendered = self._add_valid_object(out, RenderProduct, to_copy)
+            if not has_rendered:
+                logger.warning("Asset %s : valid rendered is missing" % asset.name())
+
+        try:
+            surfacing_task = asset.get_task("Surfacing")
+        except flow.MappedNameError:
+            pass
+        else:
+            out = surfacing_task.outputs.mapped_items()
+            has_texture = self._add_valid_object(out, TexturesFolderProduct, to_copy)
+            if not has_texture:
+                logger.warning("Asset %s : valid texture folder is missing" % asset.name())
+
+        '''
         #Look dev WORK + Dossier Rendered// Maybe kitsu - AssetDescription Texture => Verifier qu'on a tout recup
         try:
             lookdev_task = asset.get_task("Lookdev")
@@ -763,7 +802,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             pass
 
 
-
+        '''
         '''
         environ = dict()
 
