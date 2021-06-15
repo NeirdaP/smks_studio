@@ -88,9 +88,6 @@ class KitsuClient(ProdTrackerClient):
         sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
         return gazu.shot.get_shot_by_name(sequence, shot_name)["id"]
 
-    def find_asset_tasks(self, asset_name, task_name):
-        gazu.client.get("data/projects")
-
     def get_assets(self):
         assets = []
         for asset in gazu.asset.all_assets_for_project(self.project):
@@ -150,6 +147,7 @@ class KitsuClient(ProdTrackerClient):
         for comment in comments:
             gazu.task.remove_comment(comment)
 
+    # Change max comments
     @handle_route_error
     def get_previews(self, task, max_comments=3):
         try:
