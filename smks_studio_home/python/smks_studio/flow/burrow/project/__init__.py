@@ -315,6 +315,8 @@ class RenderingSettings(SmksObject):
     blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
     blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
 
+    render_ranch_threshold = flow.IntParam(50)
+
     def reset(self):
         self.format.set('png')
 
