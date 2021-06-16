@@ -725,11 +725,11 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
-    def _add_valid_object(self, items, types, to_copy, ):
-    '''
-    Add valid objects of a specific types (can be a tuple of type) to the given list
-    Return the number of objects that has been added to the list
-    '''
+    def _add_valid_object(self, items, types, to_copy):
+        '''
+        Add valid objects of a specific types (can be a tuple of type) to the given list
+        Return the number of objects that has been added to the list
+        '''
         check_int = 0
         for item in items:
             if isinstance(item, types):
@@ -770,6 +770,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             if actor_number < 4:
                 logger.warning("Asset %s : %d valid actor(s) is missing" % asset.name(), 4 - actor_number)
 
+        # TODO : Add check asset description all texture inside to_copy
         try:
             lookdev_task = asset.get_task("Lookdev")
         except flow.MappedNameError:
@@ -795,40 +796,25 @@ class MakeUbiDelivery(CopyAssetsAction):
             if not has_texture:
                 logger.warning("Asset %s : valid texture folder is missing" % asset.name())
 
-        '''
-        #Look dev WORK + Dossier Rendered// Maybe kitsu - AssetDescription Texture => Verifier qu'on a tout recup
-        try:
-            lookdev_task = asset.get_task("Lookdev")
-            out = lookdev_task.outputs.mapped_items()
-            for output in out:
-                name = output.file_path()
-                path = output.get_direct_read_path()
-        except flow.MappedNameError:
-            pass
-
-        # Map de texture en output
-        try:
-            surfacing_task = asset.get_task("Surfacing")
-            out = surfacing_task.outputs.mapped_items()
-            for output in out:
-                name = output.file_path()
-        except flow.MappedNameError:
-            pass
-
-        # Ref lié à l'asset dans kitsu => Si même nom => Dossier "Duplicata"
-        # Rabbid => Bon test
-        # Work surfacing + Map de texture en output
         try:
             reference_task = asset.get_task("Reference")
-            # Get kitus's preview
-            kitsu_previews = self._kitsu.get_previews(reference_task)
-            tmp_ref_path = self._kitsu.download_preview(kitsu_previews)
-
         except flow.MappedNameError:
             pass
+        else:
+            task_id = reference_task._prod_tracker_id.get()
+            if task_id:
+                prod_tracker = self.root().project().production_tracker_client()
+                task_previews = prod_tracker.get_previews(task_id, 3)
+                # TODO: Preview need to be cast to a list to get all the preview did we do it inside download_preview ?
+                #tmp_ref_path = prod_tracker.download_preview(task_previews)
+                # TODO: Clean tmp_ref_path before add it to "to_copy" - problem: we clear the path before
+                # TODO: If references have the same name putting it in a "Duplicata" directory
 
 
-        '''
+        return to_copy
+
+        print("yolo")
+
         '''
         environ = dict()
 
@@ -887,16 +873,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                 logger.info("asset copy %s %d/%d \nprogress:%s"
                             % (asset_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
                 asset = self._assets.get_mapped(asset_name)
-                '''
-                dependencies = set()
-                # get camera files
-                try:
-                    actorize = asset.get_task("Actorize")
-                except flow.MappedNameError:
-                    pass
-                else:
-                '''
-                self._add_asset(asset, dst_folder, src_path, package_name)
+
+                to_copy = self._add_asset(asset, dst_folder, src_path, package_name)
 
         self.csv_writer.writerow([])
         result = {}
