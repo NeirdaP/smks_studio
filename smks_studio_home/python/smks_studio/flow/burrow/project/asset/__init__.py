@@ -717,6 +717,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         Output:
             - Texture Folder
     '''
+
     from smks_studio.flow.common.prod_trackers.kitsu import KitsuClient
 
     _assets = flow.Parent()
@@ -724,20 +725,29 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
-    def _add_valid_object(self, items, types, to_copy):
+    def _add_valid_object(self, items, types, to_copy, ):
+    '''
+    Add valid objects of a specific types (can be a tuple of type) to the given list
+    Return the number of objects that has been added to the list
+    '''
         check_int = 0
         for item in items:
             if isinstance(item, types):
-                item_path = item.get_direct_read_path()
+                try: # Test if get_direct_read_path of the type has been override by the Firegreen Steeve - pass the "" param to doesn't get the /hi folder
+                    item_path = item.get_direct_read_path("")
+                except TypeError:
+                    item_path = item.get_direct_read_path()
                 if 'VALID' in item_path:
                     to_copy.add(item_path)
                     check_int += 1
         return check_int
 
     def _add_asset(self, asset, dst_folder, src, package_name):
-
+        '''
+        Add all the specific file of the Ubisoft asset delivery for a given asset to the destination folder
         #TODO : Add boolean get all dependencies from the JSON asset description
-        # Modifier script generation asset description pour lister tous les links de la scenes blender (2nd temps)
+        #TODO : Modifier script generation asset description pour lister tous les links de la scenes blender (2nd temps)
+        '''
 
         import logging
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
@@ -749,7 +759,6 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         to_copy = set()
 
-        # Actorize : Actor Anim, Actor Render LO,Hi,MD
         try:
             actorize_task = asset.get_task("Actorize")
         except flow.MappedNameError:
