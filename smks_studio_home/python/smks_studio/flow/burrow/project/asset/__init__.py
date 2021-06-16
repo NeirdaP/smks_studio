@@ -699,7 +699,24 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
 
 class MakeUbiDelivery(CopyAssetsAction):
-
+    '''
+    Make the asset delivery for Ubisoft with the same tree structure as the current Burrow project to keep dependencies.
+    The function copy to the destination the valid file below:
+    Task "Actorize"
+        Output:
+            - Maya Actor Anim
+            - Blender Actor Render LO
+            - Blender Actor Render HI
+            - Blender Actor Render MD
+    Task "Lookdev"
+        Work:
+            - Blender Lookdev Work
+        Output:
+            - Rendered Folder
+    Task "Surfacing"
+        Output:
+            - Texture Folder
+    '''
     from smks_studio.flow.common.prod_trackers.kitsu import KitsuClient
 
     _assets = flow.Parent()
@@ -757,7 +774,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             out = lookdev_task.outputs.mapped_items()
             has_rendered = self._add_valid_object(out, RenderProduct, to_copy)
             if not has_rendered:
-                logger.warning("Asset %s : valid rendered is missing" % asset.name())
+                logger.warning("Asset %s : valid rendered folder is missing" % asset.name())
 
         try:
             surfacing_task = asset.get_task("Surfacing")
