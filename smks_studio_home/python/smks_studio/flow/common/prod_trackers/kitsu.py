@@ -27,7 +27,10 @@ def handle_route_error(function):
 
 
 class KitsuClient(ProdTrackerClient):
+    import tempfile
+
     PREVIEWS_FOLDER = 'KITSU_PREVIEWS'
+    _default_preview_folder = os.path.join(tempfile.gettempdir(), PREVIEWS_FOLDER)
 
     ICON = 'kitsu'
 
@@ -147,7 +150,6 @@ class KitsuClient(ProdTrackerClient):
         for comment in comments:
             gazu.task.remove_comment(comment)
 
-    # TODO : Change max comments, when -1 -> take every comments
     @handle_route_error
     def get_previews(self, task, max_comments=3):
         try:
@@ -166,7 +168,7 @@ class KitsuClient(ProdTrackerClient):
                     for preview, attachment in zip(previews, attachments):
                         preview['file'] = attachment
                         all_previews[attachment['name']] = preview
-                if i >= max_comments:
+                if i >= max_comments > -1:
                     break
         return all_previews.values()
 
@@ -183,6 +185,32 @@ class KitsuClient(ProdTrackerClient):
             except gazu.exception.RouteNotFoundException:
                 return ''
         return path
+
+    def download_previews(self, previews, previews_folder=_default_preview_folder):
+
+        list_path = set()
+        for preview in list(previews):
+            path = os.path.join(previews_folder, '%s-%s.%s' % (preview['original_name'], preview['revision'], preview['extension']))
+            if not os.path.isdir(previews_folder):
+                os.makedirs(previews_folder)
+            if not os.path.isfile(path):
+                try:
+                    gazu.files.download_preview_file(preview['id'], path)
+                    list_path.add(path)
+                except gazu.exception.RouteNotFoundException:
+                    return ''
+            else:
+                duplicata_folder = os.path.join(previews_folder, "\\Duplicata")
+                duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (preview['id'], preview['extension']))
+                if not os.path.isdir(duplicata_folder):
+                    os.makedirs(duplicata_folder)
+                if not os.path.isfile(duplicata_path):
+                    try:
+                        gazu.files.download_preview_file(preview['id'], duplicata_path)
+                        list_path.add(duplicata_path)
+                    except gazu.exception.RouteNotFoundException:
+                        return ''
+        return list_path
 
     @handle_route_error
     def add_preview(self, task, preview_file, is_main_preview=False, task_status=None):

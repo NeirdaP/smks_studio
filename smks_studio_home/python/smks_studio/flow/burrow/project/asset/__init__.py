@@ -723,13 +723,18 @@ class MakeUbiDelivery(CopyAssetsAction):
     _assets = flow.Parent()
     _kitsu = flow.Child(KitsuClient)
 
+    get_dependencies = flow.BoolParam(True)
+
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
-    def _add_valid_object(self, items, types, to_copy):
+    def _add_valid_object(self, items, types, to_copy, get_dependency=False):
         '''
         Add valid objects of a specific types (can be a tuple of type) to the given list
+        If get_depency is True, it will add the textures dependencies (if a JSON Asset Description is one of the items)
         Return the number of objects that has been added to the list
         '''
+        from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
+
         check_int = 0
         for item in items:
             if isinstance(item, types):
@@ -740,11 +745,22 @@ class MakeUbiDelivery(CopyAssetsAction):
                 if 'VALID' in item_path:
                     to_copy.add(item_path)
                     check_int += 1
+            elif get_dependency:
+                if isinstance(item, BlenderAssetDescription):
+                    item_path = item.get_direct_read_path()
+                    if 'VALID' in item_path:
+                        import json
+                        with open(item_path, 'r') as json_file:
+                            asset_description = json.load(json_file)
+                            for texture_path in asset_description['textures']:
+                                to_copy.add(texture_path)
+                        check_int += 1
+
         return check_int
 
-    def _add_asset(self, asset, dst_folder, src, package_name):
+    def _add_asset_kabaret_files(self, asset):
         '''
-        Add all the specific file of the Ubisoft asset delivery for a given asset to the destination folder
+        Return a list of all the specific file of the Ubisoft asset delivery for a given asset from Kabaret
         #TODO : Add boolean get all dependencies from the JSON asset description
         #TODO : Modifier script generation asset description pour lister tous les links de la scenes blender (2nd temps)
         '''
@@ -759,9 +775,11 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         to_copy = set()
 
+        task_name = "Actorize"
         try:
-            actorize_task = asset.get_task("Actorize")
+            actorize_task = asset.get_task(task_name)
         except flow.MappedNameError:
+            logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
             pass
         else:
             out = actorize_task.outputs.mapped_items()
@@ -770,10 +788,12 @@ class MakeUbiDelivery(CopyAssetsAction):
             if actor_number < 4:
                 logger.warning("Asset %s : %d valid actor(s) is missing" % asset.name(), 4 - actor_number)
 
-        # TODO : Add check asset description all texture inside to_copy
+
+        task_name = "Lookdev"
         try:
-            lookdev_task = asset.get_task("Lookdev")
+            lookdev_task = asset.get_task(task_name)
         except flow.MappedNameError:
+            logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
             pass
         else:
             works = lookdev_task.works.mapped_items()
@@ -782,19 +802,31 @@ class MakeUbiDelivery(CopyAssetsAction):
                 logger.warning("Asset %s : valid lookdev work is missing" % asset.name())
 
             out = lookdev_task.outputs.mapped_items()
-            has_rendered = self._add_valid_object(out, RenderProduct, to_copy)
-            if not has_rendered:
-                logger.warning("Asset %s : valid rendered folder is missing" % asset.name())
+            # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
+            has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
+            if has_rendered < 2:
+                logger.warning("Asset %s : valid rendered folder or valid json asset description is missing" % asset.name())
 
+        task_name = "Surfacing"
         try:
-            surfacing_task = asset.get_task("Surfacing")
+            surfacing_task = asset.get_task(task_name)
         except flow.MappedNameError:
+            logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
             pass
         else:
             out = surfacing_task.outputs.mapped_items()
             has_texture = self._add_valid_object(out, TexturesFolderProduct, to_copy)
             if not has_texture:
                 logger.warning("Asset %s : valid texture folder is missing" % asset.name())
+
+        return to_copy
+
+    def _add_asset_kitsu_files(self, asset, dst_folder, src_path):
+        '''
+        Download in a TMP folder all the reference preview of an asset and return paths
+        '''
+
+        to_copy = set()
 
         try:
             reference_task = asset.get_task("Reference")
@@ -803,53 +835,20 @@ class MakeUbiDelivery(CopyAssetsAction):
         else:
             task_id = reference_task._prod_tracker_id.get()
             if task_id:
-                prod_tracker = self.root().project().production_tracker_client()
-                task_previews = prod_tracker.get_previews(task_id, 3)
-                # TODO: Preview need to be cast to a list to get all the preview did we do it inside download_preview ?
-                #tmp_ref_path = prod_tracker.download_preview(task_previews)
-                # TODO: Clean tmp_ref_path before add it to "to_copy" - problem: we clear the path before
-                # TODO: If references have the same name putting it in a "Duplicata" directory
+                prod_tracker = self.root().project().production_tracker_client() # Get the prod tracker kitsu
+                reference_folder = os.path.join(reference_task.path_dirname(), reference_task.path_basename()) # Get the reference folder from the Kabaret Task
+                dst_ref_kitsu = os.path.join(dst_folder,  os.path.relpath(reference_folder, src_path)) # Clean the path to get the final destination folder
 
-
+                task_previews = prod_tracker.get_previews(task_id, -1)
+                to_copy = prod_tracker.download_previews(task_previews, dst_ref_kitsu)
         return to_copy
 
-        print("yolo")
-
-        '''
-        environ = dict()
-
-        try:
-            environ['PROJECT_ASSETS_PATH'] = self.root().project().get_assets_path()
-            environ['PROJECT_SHOTS_PATH'] = self.root().project().get_shots_path()
-        except (AttributeError, NotImplementedError):
-            pass
-        environ['PROJECT_PATH'] = self.root().project().path()
-        
-        asset_description = actor_task.get_product_of_type(MayaAssetDescription, create=True)
-        description = asset_description.get_direct_read_path()
-
-        asset_description.main_source.set(actor_task.get_product_of_type(MayaAnimActor))
-        asset_description.generate(force=True, do_publish=True, do_validate=True).wait()
-
-        if description and os.path.isfile(description):
-            with open(description) as fp:
-                description_dict = json.load(fp)
-            for texture in description_dict.get('textures', []):
-                texture = compute_smart_path(texture, environ)
-                if os.path.exists(texture):
-                    to_copy.add(texture)
-                dependencies.add(texture)
-
-        # get all pertinent files from task
-        for output in actor_task.outputs.mapped_items():
-            if isinstance(output, MayaActor):
-                to_copy.add(output.get_direct_read_path())
-        '''
 
     def process(self, process_assets=True):
         import shutil
         import logging
         import os
+        import tempfile
 
         from smks_studio.utils.file import file_modification_date
 
@@ -858,7 +857,9 @@ class MakeUbiDelivery(CopyAssetsAction):
         dst_folder = self.destination_folder.get()
         package_name = self.package_name.get()
         src_path = self.root().project().path()
-        to_copy = set()
+
+        to_copy_from_kabaret = set()
+        to_copy_from_kitsu = set()
 
         if not os.path.isdir(dst_folder):
             os.makedirs(dst_folder)
@@ -868,21 +869,27 @@ class MakeUbiDelivery(CopyAssetsAction):
         with self.open_report_table(self.REPORT_HEADER):
             # traval all assets/assets selected by the user
             copy_progress_coef = 25.0 / max
+
+
+            # Pass through all assets that are selected
             for i, asset_name in enumerate(self.to_package.get()):
                 # process the corresponding asset
                 logger.info("asset copy %s %d/%d \nprogress:%s"
                             % (asset_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
                 asset = self._assets.get_mapped(asset_name)
 
-                to_copy = self._add_asset(asset, dst_folder, src_path, package_name)
+                to_copy_from_kabaret = self._add_asset_kabaret_files(asset)
+                add_ref_from_kitsu = self._add_asset_kitsu_files(asset, dst_folder, src_path)
 
         self.csv_writer.writerow([])
         result = {}
-        if to_copy:
+
+
+        if to_copy_from_kabaret:
             with self.open_report_table(["Delivered Files"]):
-                copy_progress_coef = 75.0 / len(to_copy)
+                copy_progress_coef = 75.0 / len(to_copy_from_kabaret)
                 # copy all files
-                for j, src in enumerate(sorted(to_copy)):
+                for j, src in enumerate(sorted(to_copy_from_kabaret)):
                     if not src:
                         continue
                     if '|' in src:
