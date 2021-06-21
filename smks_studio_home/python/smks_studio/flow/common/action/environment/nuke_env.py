@@ -149,7 +149,10 @@ class NukeEnvironment(Environment):
                     if for_rendering:
                         self._env['neatlab_LICENSE'] = server.neat_server.get()
 
-        self._env['NUKE'] = self.get_editor()
+        try:
+            self._env['NUKE'] = self.get_editor()
+        except RuntimeError:
+            pass
 
         self._env['NUKE_NUM_THREAD'] = "%NUMBER_OF_PROCESSORS%"
 
