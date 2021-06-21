@@ -1009,8 +1009,8 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 
 class MakeUbiDelivery(CopyAssetsAction):
 
-
     _shots = flow.Parent()
+
     only_movies = flow.BoolParam(False)
 
     REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
