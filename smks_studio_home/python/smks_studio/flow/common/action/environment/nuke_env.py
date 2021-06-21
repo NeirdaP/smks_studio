@@ -162,7 +162,7 @@ class NukeEnvironment(Environment):
         if self.project_tools_path.get():
             NUKE_PATH += [str(self.project_tools_path.get())]
 
-        self._env['NUKE_PATH'] = ';'.join(NUKE_PATH)
+        self._env['NUKE_PATH'] = ';'.join(NUKE_PATH).replace('\\', '/')
 
     def setup(self, context, for_rendering):
         self.setup_python_path()
