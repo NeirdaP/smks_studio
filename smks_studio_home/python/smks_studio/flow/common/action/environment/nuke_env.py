@@ -149,7 +149,10 @@ class NukeEnvironment(Environment):
                     if for_rendering:
                         self._env['neatlab_LICENSE'] = server.neat_server.get()
 
-        self._env['NUKE'] = self.get_editor()
+        try:
+            self._env['NUKE'] = self.get_editor()
+        except RuntimeError:
+            pass
 
         self._env['NUKE_NUM_THREAD'] = "%NUMBER_OF_PROCESSORS%"
 
@@ -159,7 +162,7 @@ class NukeEnvironment(Environment):
         if self.project_tools_path.get():
             NUKE_PATH += [str(self.project_tools_path.get())]
 
-        self._env['NUKE_PATH'] = ';'.join(NUKE_PATH)
+        self._env['NUKE_PATH'] = ';'.join(NUKE_PATH).replace('\\', '/')
 
     def setup(self, context, for_rendering):
         self.setup_python_path()
