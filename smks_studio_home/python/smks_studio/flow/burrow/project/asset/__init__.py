@@ -837,7 +837,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             if task_id:
                 prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
                 reference_folder = os.path.join(reference_task.path_dirname(), reference_task.path_basename())  # Get the reference folder from the Kabaret Task
-                reference_folder = os.path.join(reference_folder, "\\OUTPUT\\VERSIONS\\")  # Put the the path as the other output
+                reference_folder += "\\OUTPUT\\VERSIONS" # Put the the path as the other output
                 dst_ref_kitsu = os.path.join(dst_folder,  os.path.relpath(reference_folder, src_path))  # Clean the path to get the final destination folder
 
                 task_previews = prod_tracker.get_previews(task_id, -1)
