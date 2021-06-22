@@ -722,7 +722,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     TODO: Add bool for different output
     TODO: Output rendered from Kitsu and not from Kabaret - Problem Kitsu Versionning
     TODO: Add ActorLayout + ActorGPU (2nd temps)
-    TODO: Get LinkCollectionInstance -
+    TODO: Get LinkCollectionInstance
     '''
 
 
@@ -812,8 +812,12 @@ class MakeUbiDelivery(CopyAssetsAction):
             out = lookdev_task.outputs.mapped_items()
             # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
             has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
-            if has_rendered < 2:
-                logger.warning("Asset %s : valid rendered folder or valid json asset description is missing" % asset.name())
+            if self.get_dependencies.get():
+                if has_rendered < 2:
+                    logger.warning("Asset %s : valid rendered folder or valid json asset description is missing" % asset.name())
+            else:
+                if has_rendered < 1:
+                    logger.warning("Asset %s : valid rendered folder or valid json asset description is missing" % asset.name())
 
         task_name = "Surfacing"
         try:
@@ -846,10 +850,12 @@ class MakeUbiDelivery(CopyAssetsAction):
                 reference_folder += "\\OUTPUT\\VERSIONS" # Put the the path as the other output
                 dst_ref_kitsu = os.path.join(dst_folder,  os.path.relpath(reference_folder, src_path))  # Clean the path to get the final destination folder
 
-                task_previews = prod_tracker.get_previews_and_attachments(task_id)
-                file_format = "%(original_name)s-V%(revision)03d.%(extension)s"
-                # to_copy = prod_tracker.download_previews(task_previews, dst_ref_kitsu, file_format)
-                to_copy.append(prod_tracker.download_attachments(task_previews, dst_ref_kitsu, file_format))
+                task_files = prod_tracker.get_previews_and_attachments(task_id)
+                preview_format = "%(original_name)s-V%(revision)03d.%(extension)s"
+                to_copy = prod_tracker.download_previews(task_files[0], dst_ref_kitsu, preview_format)
+                # Comment because we don't need attachments anymore
+                #attachment_format = "%(name)s.%(extension)s"
+                #to_copy.append(prod_tracker.download_attachments(task_files[1], dst_ref_kitsu, attachment_format))
         return to_copy
 
 
@@ -883,7 +889,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             for i, asset_name in enumerate(self.to_package.get()):
                 # process the corresponding asset
                 logger.info("asset copy %s %d/%d \nprogress:%s"
-                            % (asset_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
+                            % (asset_name, i, len(self.to_package.get()), 10 * i * copy_progress_coef))
                 asset = self._assets.get_mapped(asset_name)
 
                 to_copy_from_kabaret = self._add_asset_kabaret_files(asset)

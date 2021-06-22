@@ -621,6 +621,55 @@ class FixCanopyDamaged(flow.Action):
             return
 
 
+class SendRenderPresetToShot(flow.Action):
+
+    _work = flow.Parent(2)
+
+    shot_name = flow.Param()
+
+    def needs_dialog(self):
+        return True
+
+    def get_main(self):
+        import re
+
+        numbers = re.findall(r"\d+", self.shot_name.get())
+        shot_name = "Seq%04d_Sh%04d" % (int(numbers[0]), int(numbers[1]))
+
+        shot = None
+        # Search in 4 Act for the shot
+        for act_num in range(1, 4):
+            try:
+                all_shot_name = "Act%02d_%s" % (act_num, shot_name)
+                shot = self._work.root().project().shots.get_mapped(all_shot_name)
+            except:
+                continue
+
+        if not shot:
+            for shot in self._work.root().project().shots.mapped_items():
+                if shot_name in shot.name():
+                    break
+
+        return shot
+
+    def run(self, button):
+        super(SendRenderPresetToShot, self).run(button)
+
+        shot = self.get_main()
+        print(shot)
+
+
+
+        """
+        bg = self._work._asset
+
+        casted = shot.casting.find(bg.name(), 1)
+        if not casted:
+            shot.casting.add(bg, 1, origin="Synchro Casting of %s" % self._work.file.path_basename())
+        """
+
+        pass
+
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
@@ -629,13 +678,14 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
-
+    send_render_preset_to_shot = flow.Child(SendRenderPresetToShot)
 
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Utils"):
+
         constraints_objects = flow.Child(ConstraintsObjects)
         lock_asset_for_export = flow.Child(LockAssetForExport)
         fix_canopy_damaged = flow.Child(FixCanopyDamaged)

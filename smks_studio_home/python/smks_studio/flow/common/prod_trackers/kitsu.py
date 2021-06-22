@@ -183,18 +183,19 @@ class KitsuClient(ProdTrackerClient):
         except gazu.exception.RouteNotFoundException:
             return []
 
-        all_previews = dict()
-        all_attachments = dict()
+        all_previews = []
+        all_attachments = []
 
         for comment in comments:
             previews = comment['previews']
             attachments = comment['attachment_files']
 
             if previews:
-                all_previews[comment['name']] = previews
+                for preview in previews:
+                    all_previews.append(preview)
             if attachments:
-                all_attachments[comment['original_name']] = attachments
-
+                for attachment in attachments:
+                    all_attachments.append(attachment)
         return all_previews, all_attachments
 
 
@@ -214,7 +215,7 @@ class KitsuClient(ProdTrackerClient):
                 return ''
         return path
 
-    def download_previews(self, task, destination_folder=_default_preview_folder, file_format="%(id)s.%(extension)s"):
+    def download_previews(self, task_previews, destination_folder=_default_preview_folder, file_format="%(id)s.%(extension)s"):
         '''
         Download all the previews of a given task
 
@@ -224,49 +225,53 @@ class KitsuClient(ProdTrackerClient):
             file_format (str) : String formatting /!\ the revision key is cast to an integer
         '''
         list_path = []
-        for preview in list(task):
+        already_download = []
+
+        for preview in sorted(task_previews, key=lambda k: k['revision'], reverse=True):
             path = file_format % dict(
                 original_name=preview['original_name'],
                 revision=int(preview['revision']),
                 extension=preview['extension'],
                 id=preview['id']
             )
+
             path = os.path.join(destination_folder, path)
             if not os.path.isdir(destination_folder):
                 os.makedirs(destination_folder)
             if not os.path.isfile(path):
-                try:
-                    gazu.files.download_preview_file(preview['id'], path)
-                    list_path.add(path)
-                except gazu.exception.RouteNotFoundException:
-                    return ''
-            else:
-                duplicata_folder = os.path.join(destination_folder, "\\Duplicata")
-                duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (preview['id'], preview['extension']))
-                if not os.path.isdir(duplicata_folder):
-                    os.makedirs(duplicata_folder)
-                if not os.path.isfile(duplicata_path):
+                if preview['original_name'] not in already_download:
                     try:
-                        gazu.files.download_preview_file(preview['id'], duplicata_path)
-                        list_path.add(duplicata_path)
+                        gazu.files.download_preview_file(preview['id'], path)
+                        list_path.append(path)
+                        already_download.append(preview['original_name'])
                     except gazu.exception.RouteNotFoundException:
                         return ''
+                else:  # Put preview to the duplicata folder if the original name already
+                    duplicata_folder = destination_folder + "\\PreviewDuplicata"
+                    duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (preview['id'], preview['extension']))
+                    if not os.path.isdir(duplicata_folder):
+                        os.makedirs(duplicata_folder)
+                    if not os.path.isfile(duplicata_path):
+                        try:
+                            gazu.files.download_preview_file(preview['id'], duplicata_path)
+                            list_path.append(duplicata_path)
+                        except gazu.exception.RouteNotFoundException:
+                            return ''
         return list_path
 
-    def download_attachments(self, task, destination_folder=_default_attachment_folder, file_format="%(id)s.%(extension)s" ):
+    def download_attachments(self, task_attachments, destination_folder=_default_attachment_folder, file_format="%(id)s.%(extension)s" ):
         '''
         Download all the attachments of a given task
 
         Args:
-            task (dict) : Dict of the kitsu task
+            task_attachments : table of all attachments which are all dict
             destination_folder (str): Destination where the preview are going to be upload
-            file_format (str) : String formatting /!\ the revision key is cast to an integer
+            file_format (str) : String formatting
         '''
         list_path = []
-        for attachment_file in list(task):
+        for attachment_file in task_attachments:
             path = file_format % dict(
-                original_name=attachment_file['original_name'],
-                revision=int(attachment_file['revision']),
+                name=attachment_file['name'],
                 extension=attachment_file['extension'],
                 id=attachment_file['id']
             )
@@ -276,21 +281,9 @@ class KitsuClient(ProdTrackerClient):
             if not os.path.isfile(path):
                 try:
                     gazu.files.download_attachment_file(attachment_file['id'], path)
-                    list_path.add(path)
+                    list_path.append(path)
                 except gazu.exception.RouteNotFoundException:
                     return ''
-            else:
-                duplicata_folder = os.path.join(destination_folder, "\\Duplicata")
-                duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (attachment_file['id'], attachment_file['extension']))
-                if not os.path.isdir(duplicata_folder):
-                    os.makedirs(duplicata_folder)
-                if not os.path.isfile(duplicata_path):
-                    try:
-                        gazu.files.download_attachment_file(attachment_file['id'], duplicata_path)
-                        list_path.add(duplicata_path)
-                    except gazu.exception.RouteNotFoundException:
-                        return ''
-
         return list_path
 
     @handle_route_error
