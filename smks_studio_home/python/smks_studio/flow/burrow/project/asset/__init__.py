@@ -742,14 +742,15 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         check_int = 0
         for item in items:
-            if isinstance(item, types):
-                try: # Test if get_direct_read_path of the type has been override by the Firegreen Steeve - pass the "" param to doesn't get the /hi folder
-                    item_path = item.get_direct_read_path("")
-                except TypeError:
-                    item_path = item.get_direct_read_path()
-                if 'VALID' in item_path:
-                    to_copy.add(item_path)
-                    check_int += 1
+            if types is not None:
+                if isinstance(item, types):
+                    try: # Test if get_direct_read_path of the type has been override by the Firegreen Steeve - pass the "" param to doesn't get the /hi folder
+                        item_path = item.get_direct_read_path("")
+                    except TypeError:
+                        item_path = item.get_direct_read_path()
+                    if 'VALID' in item_path:
+                        to_copy.add(item_path)
+                        check_int += 1
             elif get_dependency:
                 if isinstance(item, BlenderAssetDescription):
                     item_path = item.get_direct_read_path()
@@ -811,14 +812,16 @@ class MakeUbiDelivery(CopyAssetsAction):
 
             out = lookdev_task.outputs.mapped_items()
             # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
-            has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
+            # has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
+            has_rendered = self._add_valid_object(out, None, to_copy, self.get_dependencies.get())
             if self.get_dependencies.get():
-                if has_rendered < 2:
+                if has_rendered < 1:
                     logger.warning("Asset %s : valid rendered folder or valid json asset description is missing" % asset.name())
+            """
             else:
                 if has_rendered < 1:
                     logger.warning("Asset %s : valid rendered folder or valid json asset description is missing" % asset.name())
-
+            """
         task_name = "Surfacing"
         try:
             surfacing_task = asset.get_task(task_name)
@@ -847,15 +850,34 @@ class MakeUbiDelivery(CopyAssetsAction):
             if task_id:
                 prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
                 reference_folder = os.path.join(reference_task.path_dirname(), reference_task.path_basename())  # Get the reference folder from the Kabaret Task
-                reference_folder += "\\OUTPUT\\VERSIONS" # Put the the path as the other output
+                reference_folder += "\\OUTPUTS\\VERSIONS" # Put the the path as the other output
                 dst_ref_kitsu = os.path.join(dst_folder,  os.path.relpath(reference_folder, src_path))  # Clean the path to get the final destination folder
 
                 task_files = prod_tracker.get_previews_and_attachments(task_id)
-                preview_format = "%(original_name)s-V%(revision)03d.%(extension)s"
+                preview_format = "%(original_name)s_V%(revision)03d.%(extension)s"  # Format of the preview file
                 to_copy = prod_tracker.download_previews(task_files[0], dst_ref_kitsu, preview_format)
                 # Comment because we don't need attachments anymore
                 #attachment_format = "%(name)s.%(extension)s"
                 #to_copy.append(prod_tracker.download_attachments(task_files[1], dst_ref_kitsu, attachment_format))
+
+        try:
+            lookdev_task = asset.get_task("Lookdev")
+        except flow.MappedNameError:
+            pass
+        else:
+            task_id = lookdev_task._prod_tracker_id.get()
+            if task_id:
+                prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
+                lookdev_folder = os.path.join(lookdev_task.path_dirname(), lookdev_task.path_basename())  # Get the reference folder from the Kabaret Task
+                lookdev_folder += "\\OUTPUTS\\VERSIONS"  # Put the the path as the other output
+                dst_preview_kitsu = os.path.join(dst_folder, os.path.relpath(lookdev_folder, src_path))  # Clean the path to get the final destination folder
+
+                task_files = prod_tracker.get_previews_and_attachments(task_id)
+                preview_format = "{}_Lookdev_%(original_name)s_V%(revision)03d.%(extension)s".format(asset.name()) # Format of the lookdev file
+                to_copy = prod_tracker.download_previews(task_files[0], dst_preview_kitsu, preview_format)
+                # Comment because we don't need attachments anymore
+                # attachment_format = "%(name)s.%(extension)s"
+                # to_copy.append(prod_tracker.download_attachments(task_files[1], dst_lookdev_kitsu, attachment_format))
         return to_copy
 
 

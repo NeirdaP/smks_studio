@@ -178,6 +178,13 @@ class KitsuClient(ProdTrackerClient):
         return all_previews.values()
 
     def get_previews_and_attachments(self, task):
+        '''
+        Return a tuple of list that contains:
+            1: All the previews in a list of dict
+            2: All the attachments in a list of dict
+        Arg:
+            task (str) : Kitsu task ID
+        '''
         try:
             comments = gazu.task.all_comments_for_task(task)
         except gazu.exception.RouteNotFoundException:
