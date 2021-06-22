@@ -30,7 +30,9 @@ class KitsuClient(ProdTrackerClient):
     import tempfile
 
     PREVIEWS_FOLDER = 'KITSU_PREVIEWS'
+    ATTACHMENT_FOLDER = 'KITSU_ATTACHMENT'
     _default_preview_folder = os.path.join(tempfile.gettempdir(), PREVIEWS_FOLDER)
+    _default_attachment_folder = os.path.join(tempfile.gettempdir(), ATTACHMENT_FOLDER)
 
     ICON = 'kitsu'
 
@@ -168,9 +170,35 @@ class KitsuClient(ProdTrackerClient):
                     for preview, attachment in zip(previews, attachments):
                         preview['file'] = attachment
                         all_previews[attachment['name']] = preview
+                else:
+                    for preview in previews:
+                        all_previews[preview['original_name']] = preview
                 if i >= max_comments > -1:
                     break
         return all_previews.values()
+
+    def get_previews_and_attachments(self, task):
+        try:
+            comments = gazu.task.all_comments_for_task(task)
+        except gazu.exception.RouteNotFoundException:
+            return []
+
+        all_previews = dict()
+        all_attachments = dict()
+
+        for comment in comments:
+            previews = comment['previews']
+            attachments = comment['attachment_files']
+
+            if previews:
+                all_previews[comment['name']] = previews
+            if attachments:
+                all_attachments[comment['original_name']] = attachments
+
+        return all_previews, all_attachments
+
+
+
 
     def download_preview(self, preview):
         import tempfile
@@ -186,13 +214,26 @@ class KitsuClient(ProdTrackerClient):
                 return ''
         return path
 
-    def download_previews(self, previews, previews_folder=_default_preview_folder):
+    def download_previews(self, task, destination_folder=_default_preview_folder, file_format="%(id)s.%(extension)s"):
+        '''
+        Download all the previews of a given task
 
-        list_path = set()
-        for preview in list(previews):
-            path = os.path.join(previews_folder, '%s-%s.%s' % (preview['original_name'], preview['revision'], preview['extension']))
-            if not os.path.isdir(previews_folder):
-                os.makedirs(previews_folder)
+        Args:
+            task (dict) : Dict of the kitsu task
+            destination_folder (str): Destination where the preview are going to be upload
+            file_format (str) : String formatting /!\ the revision key is cast to an integer
+        '''
+        list_path = []
+        for preview in list(task):
+            path = file_format % dict(
+                original_name=preview['original_name'],
+                revision=int(preview['revision']),
+                extension=preview['extension'],
+                id=preview['id']
+            )
+            path = os.path.join(destination_folder, path)
+            if not os.path.isdir(destination_folder):
+                os.makedirs(destination_folder)
             if not os.path.isfile(path):
                 try:
                     gazu.files.download_preview_file(preview['id'], path)
@@ -200,7 +241,7 @@ class KitsuClient(ProdTrackerClient):
                 except gazu.exception.RouteNotFoundException:
                     return ''
             else:
-                duplicata_folder = os.path.join(previews_folder, "\\Duplicata")
+                duplicata_folder = os.path.join(destination_folder, "\\Duplicata")
                 duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (preview['id'], preview['extension']))
                 if not os.path.isdir(duplicata_folder):
                     os.makedirs(duplicata_folder)
@@ -210,6 +251,46 @@ class KitsuClient(ProdTrackerClient):
                         list_path.add(duplicata_path)
                     except gazu.exception.RouteNotFoundException:
                         return ''
+        return list_path
+
+    def download_attachments(self, task, destination_folder=_default_attachment_folder, file_format="%(id)s.%(extension)s" ):
+        '''
+        Download all the attachments of a given task
+
+        Args:
+            task (dict) : Dict of the kitsu task
+            destination_folder (str): Destination where the preview are going to be upload
+            file_format (str) : String formatting /!\ the revision key is cast to an integer
+        '''
+        list_path = []
+        for attachment_file in list(task):
+            path = file_format % dict(
+                original_name=attachment_file['original_name'],
+                revision=int(attachment_file['revision']),
+                extension=attachment_file['extension'],
+                id=attachment_file['id']
+            )
+            path = os.path.join(destination_folder, path)
+            if not os.path.isdir(destination_folder):
+                os.makedirs(destination_folder)
+            if not os.path.isfile(path):
+                try:
+                    gazu.files.download_attachment_file(attachment_file['id'], path)
+                    list_path.add(path)
+                except gazu.exception.RouteNotFoundException:
+                    return ''
+            else:
+                duplicata_folder = os.path.join(destination_folder, "\\Duplicata")
+                duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (attachment_file['id'], attachment_file['extension']))
+                if not os.path.isdir(duplicata_folder):
+                    os.makedirs(duplicata_folder)
+                if not os.path.isfile(duplicata_path):
+                    try:
+                        gazu.files.download_attachment_file(attachment_file['id'], duplicata_path)
+                        list_path.add(duplicata_path)
+                    except gazu.exception.RouteNotFoundException:
+                        return ''
+
         return list_path
 
     @handle_route_error
