@@ -232,13 +232,19 @@ class KitsuClient(ProdTrackerClient):
             file_format (str) : String formatting /!\ the revision key is cast to an integer
             get_duplicata (bool) : Will get all the duplicata with the same name
         '''
+
+        logger = logging.getLogger("kabaret.smks_studio")
+        previews_length = len(task_previews)
         list_path = []
         already_download = []
         version = 0
         revision = 1
         subversion = 1
+        i = 0 # For the progress bar
         # task_previews get exactly the order of Kitsu so it's important to just reversed to clean the versionning systeme
         for preview in reversed(task_previews):
+            i += 1
+            logger.info("Download previews \nprogress:%d", (i/previews_length)*100)
             # Correct the versionning system of Kitsu - increment from 1
             if version == 0:
                 revision = int(preview['revision'])

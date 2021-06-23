@@ -735,8 +735,6 @@ class MakeUbiDelivery(CopyAssetsAction):
             -Folder from Kitsu previews
 
     TODO: Make a job
-    TODO: Add bool for different output
-    TODO: Output rendered from Kitsu and not from Kabaret - Problem Kitsu Versionning
     TODO: Add ActorLayout + ActorGPU (2nd temps)
     TODO: Get LinkCollectionInstance
     '''
