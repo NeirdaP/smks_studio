@@ -713,10 +713,13 @@ class MakeUbiDelivery(CopyAssetsAction):
         Work:
             - Blender Lookdev Work
         Output:
-            - Rendered Folder
+            -Rendered Folder from Kitsu previews
     Task "Surfacing"
         Output:
             - Texture Folder
+    Task "Reference"
+        Output:
+            -Folder from Kitsu previews
 
     TODO: Make a job
     TODO: Add bool for different output
@@ -760,13 +763,23 @@ class MakeUbiDelivery(CopyAssetsAction):
                             asset_description = json.load(json_file)
                             for texture_path in asset_description['textures']:
                                 to_copy.add(texture_path)
-                                # TODO: Get HI/LO/MD from the Surfacing task
                                 to_copy.add(texture_path)
-                                texture_path.replace("hi", "lo")
-                                to_copy.add(texture_path)
-                                texture_path.replace("lo", "md")
-                                to_copy.add(texture_path)
-
+                                # TODO: Add boolean param to get other levels of texture linked
+                                if "\\hi\\" in texture_path:
+                                    texture_path = texture_path.replace("\\hi\\", "\\lo\\")
+                                    to_copy.add(texture_path)
+                                    texture_path = texture_path.replace("\\lo\\", "\\md\\")
+                                    to_copy.add(texture_path)
+                                elif "\\md\\" in texture_path:
+                                    texture_path = texture_path.replace("\\md\\", "\\lo\\")
+                                    to_copy.add(texture_path)
+                                    texture_path = texture_path.replace("\\lo\\", "\\hi\\")
+                                    to_copy.add(texture_path)
+                                elif "/lo/" in texture_path:
+                                    texture_path = texture_path.replace("\\lo\\", "\\md\\")
+                                    to_copy.add(texture_path)
+                                    texture_path = texture_path.replace("\\md\\", "\\hi\\")
+                                    to_copy.add(texture_path)
                         check_int += 1
 
         return check_int
@@ -837,7 +850,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     def _add_asset_kitsu_files(self, asset, dst_folder, src_path):
         '''
-        Download in a TMP folder all the reference preview of an asset and return paths
+        Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         '''
 
         to_copy = []
