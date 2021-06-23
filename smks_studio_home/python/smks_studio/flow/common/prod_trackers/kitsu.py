@@ -222,7 +222,7 @@ class KitsuClient(ProdTrackerClient):
                 return ''
         return path
 
-    def download_previews(self, task_previews, destination_folder=_default_preview_folder, file_format="%(id)s.%(extension)s"):
+    def download_previews(self, task_previews, destination_folder=_default_preview_folder, file_format="%(id)s.%(extension)s", get_duplicata=False):
         '''
         Download all the previews of a given task
 
@@ -230,21 +230,39 @@ class KitsuClient(ProdTrackerClient):
             task (dict) : Dict of the kitsu task
             destination_folder (str): Destination where the preview are going to be upload
             file_format (str) : String formatting /!\ the revision key is cast to an integer
+            get_duplicata (bool) : Will get all the duplicata with the same name
         '''
         list_path = []
         already_download = []
+        version = 0
+        revision = 1
+        subversion = 1
+        # task_previews get exactly the order of Kitsu so it's important to just reversed to clean the versionning systeme
+        for preview in reversed(task_previews):
+            # Correct the versionning system of Kitsu - increment from 1
+            if version == 0:
+                revision = int(preview['revision'])
+                version += 1
+            elif revision != int(preview['revision']):
+                version += 1
+                revision = int(preview['revision'])
+                subversion = 1
+            else:
+                subversion += 1
 
-        for preview in sorted(task_previews, key=lambda k: k['revision'], reverse=True):
+            dest_folder_version = destination_folder + ("\\V%03d" % version)
+
             path = file_format % dict(
                 original_name=preview['original_name'],
                 revision=int(preview['revision']),
                 extension=preview['extension'],
-                id=preview['id']
+                id=preview['id'],
+                subversion=subversion
             )
 
-            path = os.path.join(destination_folder, path)
-            if not os.path.isdir(destination_folder):
-                os.makedirs(destination_folder)
+            path = os.path.join(dest_folder_version, path)
+            if not os.path.isdir(dest_folder_version):
+                os.makedirs(dest_folder_version)
             if not os.path.isfile(path):
                 if preview['original_name'] not in already_download:
                     try:
@@ -253,7 +271,7 @@ class KitsuClient(ProdTrackerClient):
                         already_download.append(preview['original_name'])
                     except gazu.exception.RouteNotFoundException:
                         return ''
-                else:  # Put preview to the duplicata folder if the original name already
+                elif get_duplicata:  # Put preview to the duplicata folder if the original name already
                     duplicata_folder = destination_folder + "\\PreviewDuplicata"
                     duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (preview['id'], preview['extension']))
                     if not os.path.isdir(duplicata_folder):

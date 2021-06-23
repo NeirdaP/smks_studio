@@ -120,4 +120,5 @@ class BlenderAssetDescription(AssetDescriptionJson):
 
             extra_info["roots"][root.name] = properties
 
+
         return extra_info

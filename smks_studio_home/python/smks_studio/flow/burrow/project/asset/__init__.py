@@ -698,6 +698,19 @@ class MakeAnimaDelivery(CopyAssetsAction):
         # TODO:
         logging.getLogger("kabaret.smks_studio").info("Validate Delivery\nNo error detected")
 
+class OutputAssetUbiSettings(SmksObject):
+    with flow.group("Actorize"):
+        maya_actor_anim = flow.BoolParam(True)
+        blender_actor_render_lo = flow.BoolParam(True)
+        blender_actor_render_hi = flow.BoolParam(True)
+        blender_actor_render_md = flow.BoolParam(True)
+    with flow.group("Lookdev"):
+        blender_look_dev = flow.BoolParam(True)
+        render_previews_from_kitsu = flow.BoolParam(True)
+    with flow.group("Surfacing"):
+        textures_folder = flow.BoolParam(True)
+    with flow.group("Reference"):
+        reference_previews_from_kitsu = flow.BoolParam(True)
 
 class MakeUbiDelivery(CopyAssetsAction):
     '''
@@ -716,7 +729,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             -Rendered Folder from Kitsu previews
     Task "Surfacing"
         Output:
-            - Texture Folder
+            - Textures Folder
     Task "Reference"
         Output:
             -Folder from Kitsu previews
@@ -732,6 +745,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     _assets = flow.Parent()
 
     get_dependencies = flow.BoolParam(True)
+    output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
@@ -806,10 +820,20 @@ class MakeUbiDelivery(CopyAssetsAction):
             logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
         else:
             out = actorize_task.outputs.mapped_items()
-            actor_number = self._add_valid_object(out, (MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD), to_copy)
+            output_type = []
+            if self.output_files.maya_actor_anim.get():
+                output_type.append(MayaAnimActor)
+            if self.output_files.blender_actor_render_lo.get():
+                output_type.append(BlenderActorRenderLO)
+            if self.output_files.blender_actor_render_hi.get():
+                output_type.append(BlenderActorRenderHI)
+            if self.output_files.blender_actor_render_md.get():
+                output_type.append(BlenderActorRenderMD)
+            actor_number = self._add_valid_object(out, tuple(output_type), to_copy) #Need to be cast because of the isinstance() function inside - Need to be check by Steeve
 
-            if actor_number < 4:
-                logger.warning("Asset %s : %d valid actor(s) is missing" % asset.name(), 4 - actor_number)
+            actor_type_number = len(output_type)
+            if actor_number < actor_type_number:
+                logger.warning("Asset %s : %d valid actor(s) is missing" % asset.name(), actor_type_number - actor_number)
 
 
         task_name = "Lookdev"
@@ -818,15 +842,21 @@ class MakeUbiDelivery(CopyAssetsAction):
         except flow.MappedNameError:
             logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
         else:
+            # Get files from Works
             works = lookdev_task.works.mapped_items()
-            has_work = self._add_valid_object(works, BlenderLookdevWork, to_copy)
-            if not has_work:
+            output_type = []
+            if self.output_files.blender_look_dev.get():
+                output_type.append(BlenderLookdevWork)
+            has_work = self._add_valid_object(works, tuple(output_type), to_copy)
+
+            if not has_work == len(output_type):
                 logger.warning("Asset %s : valid lookdev work is missing" % asset.name())
 
+            #Get files from Output
             out = lookdev_task.outputs.mapped_items()
             # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
             # has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
-            has_rendered = self._add_valid_object(out, None, to_copy, self.get_dependencies.get())
+            has_rendered = self._add_valid_object(out, None, to_copy, self.get_dependencies.get())  # We give None because we just want dependencies
             if self.get_dependencies.get():
                 if has_rendered < 1:
                     logger.warning("Asset %s : valid rendered folder or valid json asset description is missing" % asset.name())
@@ -842,55 +872,72 @@ class MakeUbiDelivery(CopyAssetsAction):
             logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
         else:
             out = surfacing_task.outputs.mapped_items()
-            has_texture = self._add_valid_object(out, TexturesFolderProduct, to_copy)
+            output_type = []
+            if self.output_files.textures_folder.get():
+                output_type.append(TexturesFolderProduct)
+            has_texture = self._add_valid_object(out, tuple(output_type), to_copy)
             if not has_texture:
                 logger.warning("Asset %s : valid texture folder is missing" % asset.name())
 
         return to_copy
 
-    def _add_asset_kitsu_files(self, asset, dst_folder, src_path):
+    def _add_asset_kitsu_files(self, asset, dst_folder, src_path, logger):
         '''
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         '''
 
         to_copy = []
-        try:
-            reference_task = asset.get_task("Reference")
-        except flow.MappedNameError:
-            pass
-        else:
-            task_id = reference_task._prod_tracker_id.get()
-            if task_id:
-                prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
-                reference_folder = os.path.join(reference_task.path_dirname(), reference_task.path_basename())  # Get the reference folder from the Kabaret Task
-                reference_folder += "\\OUTPUTS\\VERSIONS" # Put the the path as the other output
-                dst_ref_kitsu = os.path.join(dst_folder,  os.path.relpath(reference_folder, src_path))  # Clean the path to get the final destination folder
+        if self.output_files.reference_previews_from_kitsu.get():
+            try:
+                reference_task = asset.get_task("Reference")
+            except flow.MappedNameError:
+                pass
+            else:
+                task_id = reference_task._prod_tracker_id.get()
+                if task_id:
+                    prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
+                    reference_folder = os.path.join(reference_task.path_dirname(), reference_task.path_basename())  # Get the reference folder from the Kabaret Task
+                    reference_folder += "\\OUTPUTS\\VERSIONS" # Put the the path as the other output
+                    dst_ref_kitsu = os.path.join(dst_folder,  os.path.relpath(reference_folder, src_path))  # Clean the path to get the final destination folder
 
-                task_files = prod_tracker.get_previews_and_attachments(task_id)
-                preview_format = "%(original_name)s_V%(revision)03d.%(extension)s"  # Format of the preview file
-                to_copy = prod_tracker.download_previews(task_files[0], dst_ref_kitsu, preview_format)
-                # Comment because we don't need attachments anymore
-                #attachment_format = "%(name)s.%(extension)s"
-                #to_copy.append(prod_tracker.download_attachments(task_files[1], dst_ref_kitsu, attachment_format))
+                    task_files = prod_tracker.get_previews_and_attachments(task_id)
+                    if task_files:
+                        if not task_files[0]:
+                            logger.warning("%s has no Reference preview file Kitsu" % asset.name())
+                        else:
+                            preview_format = "%(original_name)s_V%(revision)03d.%(extension)s"  # Format of the preview file
+                            to_copy = prod_tracker.download_previews(task_files[0], dst_ref_kitsu, preview_format, True)
+                        # Comment because we don't need attachments anymore
+                        #attachment_format = "%(name)s.%(extension)s"
+                        #to_copy.append(prod_tracker.download_attachments(task_files[1], dst_ref_kitsu, attachment_format))
+                    else:
+                        logger.warning("%s has no Reference preview or attachment file Kitsu" % asset.name())
 
-        try:
-            lookdev_task = asset.get_task("Lookdev")
-        except flow.MappedNameError:
-            pass
-        else:
-            task_id = lookdev_task._prod_tracker_id.get()
-            if task_id:
-                prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
-                lookdev_folder = os.path.join(lookdev_task.path_dirname(), lookdev_task.path_basename())  # Get the reference folder from the Kabaret Task
-                lookdev_folder += "\\OUTPUTS\\VERSIONS"  # Put the the path as the other output
-                dst_preview_kitsu = os.path.join(dst_folder, os.path.relpath(lookdev_folder, src_path))  # Clean the path to get the final destination folder
+        if self.output_files.render_previews_from_kitsu.get():
+            try:
+                lookdev_task = asset.get_task("Lookdev")
+            except flow.MappedNameError:
+                pass
+            else:
+                task_id = lookdev_task._prod_tracker_id.get()
+                if task_id:
+                    prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
+                    lookdev_folder = os.path.join(lookdev_task.path_dirname(), lookdev_task.path_basename())  # Get the reference folder from the Kabaret Task
+                    lookdev_folder += "\\OUTPUTS\\VERSIONS"  # Put the the path as the other output
+                    dst_preview_kitsu = os.path.join(dst_folder, os.path.relpath(lookdev_folder, src_path))  # Clean the path to get the final destination folder
 
-                task_files = prod_tracker.get_previews_and_attachments(task_id)
-                preview_format = "{}_Lookdev_%(original_name)s_V%(revision)03d.%(extension)s".format(asset.name()) # Format of the lookdev file
-                to_copy = prod_tracker.download_previews(task_files[0], dst_preview_kitsu, preview_format)
-                # Comment because we don't need attachments anymore
-                # attachment_format = "%(name)s.%(extension)s"
-                # to_copy.append(prod_tracker.download_attachments(task_files[1], dst_lookdev_kitsu, attachment_format))
+                    task_files = prod_tracker.get_previews_and_attachments(task_id)
+                    if task_files:
+                        if not task_files[0]:
+                            logger.warning("%s has no Lookdev preview file found in Kitsu" % asset.name())
+                        else:
+                            preview_format = "{}_Lookdev_V%(revision)03d_%(subversion)03d.%(extension)s".format(asset.name()) # Format of the lookdev file
+                            to_copy = prod_tracker.download_previews(task_files[0], dst_preview_kitsu, preview_format, True)
+                        # Comment because we don't need attachments anymore
+                        # attachment_format = "%(name)s.%(extension)s"
+                        # to_copy.append(prod_tracker.download_attachments(task_files[1], dst_lookdev_kitsu, attachment_format))
+                    else:
+                        logger.warning("%s has no Lookdev preview or attachment file found in Kitsu" % asset.name())
         return to_copy
 
 
@@ -928,7 +975,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                 asset = self._assets.get_mapped(asset_name)
 
                 to_copy_from_kabaret = self._add_asset_kabaret_files(asset)
-                self._add_asset_kitsu_files(asset, dst_folder, src_path)
+                self._add_asset_kitsu_files(asset, dst_folder, src_path, logger)
 
         self.csv_writer.writerow([])
         result = {}
