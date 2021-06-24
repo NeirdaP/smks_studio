@@ -775,7 +775,6 @@ class MakeUbiDelivery(CopyAssetsAction):
                             asset_description = json.load(json_file)
                             for texture_path in asset_description['textures']:
                                 to_copy.add(texture_path)
-                                to_copy.add(texture_path)
                                 # TODO: Add boolean param to get other levels of texture linked
                                 if "\\hi\\" in texture_path:
                                     texture_path = texture_path.replace("\\hi\\", "\\lo\\")
@@ -792,6 +791,9 @@ class MakeUbiDelivery(CopyAssetsAction):
                                     to_copy.add(texture_path)
                                     texture_path = texture_path.replace("\\md\\", "\\hi\\")
                                     to_copy.add(texture_path)
+                            #for object_linked in asset_description['extra']['libraries']:
+                            #    to_copy.add(object_linked)
+
                         check_int += 1
 
         return check_int
@@ -833,7 +835,6 @@ class MakeUbiDelivery(CopyAssetsAction):
             if actor_number < actor_type_number:
                 logger.warning("Asset %s : %d valid actor(s) is missing" % asset.name(), actor_type_number - actor_number)
 
-
         task_name = "Lookdev"
         try:
             lookdev_task = asset.get_task(task_name)
@@ -857,7 +858,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             has_rendered = self._add_valid_object(out, None, to_copy, self.get_dependencies.get())  # We give None because we just want dependencies
             if self.get_dependencies.get():
                 if has_rendered < 1:
-                    logger.warning("Asset %s : valid rendered folder or valid json asset description is missing" % asset.name())
+                    logger.warning("Asset %s : valid json asset description is missing" % asset.name())
             """
             else:
                 if has_rendered < 1:
@@ -903,8 +904,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                         if not task_files[0]:
                             logger.warning("%s has no Reference preview file Kitsu" % asset.name())
                         else:
-                            preview_format = "%(original_name)s_V%(revision)03d.%(extension)s"  # Format of the preview file
-                            to_copy = prod_tracker.download_previews(task_files[0], dst_ref_kitsu, preview_format, True)
+                            preview_format = "Imported_V%(version)03d\\%(original_name)s_V%(version)03d_%(subversion)03d.%(extension)s"  # Format of the preview file
+                            to_copy = prod_tracker.download_previews(task_files[0], dst_ref_kitsu, preview_format)
                         # Comment because we don't need attachments anymore
                         #attachment_format = "%(name)s.%(extension)s"
                         #to_copy.append(prod_tracker.download_attachments(task_files[1], dst_ref_kitsu, attachment_format))
@@ -929,8 +930,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                         if not task_files[0]:
                             logger.warning("%s has no Lookdev preview file found in Kitsu" % asset.name())
                         else:
-                            preview_format = "{}_Lookdev_V%(revision)03d_%(subversion)03d.%(extension)s".format(asset.name()) # Format of the lookdev file
-                            to_copy = prod_tracker.download_previews(task_files[0], dst_preview_kitsu, preview_format, True)
+                            preview_format = "Rendered_V%(version)03d\\{}_Lookdev_V%(version)03d_%(subversion)03d.%(extension)s".format(asset.name()) # Format of the lookdev file
+                            to_copy = prod_tracker.download_previews(task_files[0], dst_preview_kitsu, preview_format)
                         # Comment because we don't need attachments anymore
                         # attachment_format = "%(name)s.%(extension)s"
                         # to_copy.append(prod_tracker.download_attachments(task_files[1], dst_lookdev_kitsu, attachment_format))
@@ -951,7 +952,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
         package_name = self.package_name.get()
-        src_path = self.root().project().path()
+        src_path = os.path.dirname(self.root().project().path())
 
         to_copy_from_kabaret = set()
 
@@ -964,7 +965,6 @@ class MakeUbiDelivery(CopyAssetsAction):
             # traval all assets/assets selected by the user
             copy_progress_coef = 25.0 / max
 
-
             # Pass through all assets that are selected
             for i, asset_name in enumerate(self.to_package.get()):
                 # process the corresponding asset
@@ -972,7 +972,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                             % (asset_name, i, len(self.to_package.get()), 10 * i * copy_progress_coef))
                 asset = self._assets.get_mapped(asset_name)
 
-                to_copy_from_kabaret = self._add_asset_kabaret_files(asset)
+                to_copy_from_kabaret.update(self._add_asset_kabaret_files(asset))
                 self._add_asset_kitsu_files(asset, dst_folder, src_path, logger)
 
         self.csv_writer.writerow([])

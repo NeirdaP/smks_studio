@@ -233,7 +233,7 @@ class KitsuClient(ProdTrackerClient):
             get_duplicata (bool) : Will get all the duplicata with the same name
         '''
 
-        logger = logging.getLogger("kabaret.smks_studio")
+        logger = logging.getLogger("kabaret.smks_studio.kitsu")
         previews_length = len(task_previews)
         list_path = []
         already_download = []
@@ -244,50 +244,49 @@ class KitsuClient(ProdTrackerClient):
         # task_previews get exactly the order of Kitsu so it's important to just reversed to clean the versionning systeme
         for preview in reversed(task_previews):
             i += 1
-            logger.info("Download previews \nprogress:%d", (i/previews_length)*100)
-            # Correct the versionning system of Kitsu - increment from 1
-            if version == 0:
-                revision = int(preview['revision'])
-                version += 1
-            elif revision != int(preview['revision']):
-                version += 1
-                revision = int(preview['revision'])
-                subversion = 1
-            else:
-                subversion += 1
+            logger.info("Download kitsu previews :\n  \nprogress:%d", (i/previews_length)*100)
+            if preview['original_name'] not in already_download:
+                # Correct the versionning system of Kitsu - increment from 1
+                if version == 0:
+                    revision = int(preview['revision'])
+                    version += 1
+                elif revision != int(preview['revision']):
+                    version += 1
+                    revision = int(preview['revision'])
+                    subversion = 1
+                else:
+                    subversion += 1
 
-            dest_folder_version = destination_folder + ("\\V%03d" % version)
+                path = file_format % dict(
+                    original_name=preview['original_name'],
+                    revision=int(preview['revision']),
+                    extension=preview['extension'],
+                    id=preview['id'],
+                    subversion=subversion,
+                    version=version
+                )
 
-            path = file_format % dict(
-                original_name=preview['original_name'],
-                revision=int(preview['revision']),
-                extension=preview['extension'],
-                id=preview['id'],
-                subversion=subversion
-            )
-
-            path = os.path.join(dest_folder_version, path)
-            if not os.path.isdir(dest_folder_version):
-                os.makedirs(dest_folder_version)
-            if not os.path.isfile(path):
-                if preview['original_name'] not in already_download:
+                path = os.path.join(destination_folder, path)
+                if not os.path.isfile(path):
+                    if not os.path.isdir(os.path.dirname(path)):
+                        os.makedirs(os.path.dirname(path))
                     try:
                         gazu.files.download_preview_file(preview['id'], path)
                         list_path.append(path)
                         already_download.append(preview['original_name'])
                     except gazu.exception.RouteNotFoundException:
                         return ''
-                elif get_duplicata:  # Put preview to the duplicata folder if the original name already
-                    duplicata_folder = destination_folder + "\\PreviewDuplicata"
-                    duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (preview['id'], preview['extension']))
-                    if not os.path.isdir(duplicata_folder):
-                        os.makedirs(duplicata_folder)
-                    if not os.path.isfile(duplicata_path):
-                        try:
-                            gazu.files.download_preview_file(preview['id'], duplicata_path)
-                            list_path.append(duplicata_path)
-                        except gazu.exception.RouteNotFoundException:
-                            return ''
+            elif get_duplicata:  # Put preview to the duplicata folder if the original name already
+                duplicata_folder = destination_folder + "\\PreviewDuplicata"
+                duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (preview['id'], preview['extension']))
+                if not os.path.isdir(duplicata_folder):
+                    os.makedirs(duplicata_folder)
+                if not os.path.isfile(duplicata_path):
+                    try:
+                        gazu.files.download_preview_file(preview['id'], duplicata_path)
+                        list_path.append(duplicata_path)
+                    except gazu.exception.RouteNotFoundException:
+                        return ''
         return list_path
 
     def download_attachments(self, task_attachments, destination_folder=_default_attachment_folder, file_format="%(id)s.%(extension)s" ):
