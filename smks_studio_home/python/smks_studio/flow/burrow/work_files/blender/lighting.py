@@ -620,7 +620,6 @@ class FixCanopyDamaged(flow.Action):
         elif button == 'Cancel':
             return
 
-
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
@@ -629,13 +628,13 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
-
-
+    
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Utils"):
+
         constraints_objects = flow.Child(ConstraintsObjects)
         lock_asset_for_export = flow.Child(LockAssetForExport)
         fix_canopy_damaged = flow.Child(FixCanopyDamaged)
