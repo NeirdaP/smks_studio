@@ -555,7 +555,6 @@ class IngestAssets(SmksAction):
         import threading
         threading.Thread(target=self.process).start()
 
-
 class MakeAnimaDelivery(CopyAssetsAction):
 
     _assets = flow.Parent()
@@ -704,6 +703,8 @@ class OutputAssetUbiSettings(SmksObject):
         blender_actor_render_lo = flow.BoolParam(True)
         blender_actor_render_hi = flow.BoolParam(True)
         blender_actor_render_md = flow.BoolParam(True)
+        maya_actor_gpu = flow.BoolParam(False)
+        maya_actor_layout = flow.BoolParam(False)
     with flow.group("Lookdev"):
         blender_look_dev = flow.BoolParam(True)
         render_previews_from_kitsu = flow.BoolParam(True)
@@ -713,6 +714,7 @@ class OutputAssetUbiSettings(SmksObject):
         reference_previews_from_kitsu = flow.BoolParam(True)
 
 class MakeUbiDelivery(CopyAssetsAction):
+
     '''
     Make the asset delivery for Ubisoft with the same tree structure as the current Burrow project to keep dependencies.
     The function copy to the destination the valid file below:
@@ -735,8 +737,6 @@ class MakeUbiDelivery(CopyAssetsAction):
             -Folder from Kitsu previews
 
     TODO: Make a job
-    TODO: Add ActorLayout + ActorGPU (2nd temps)
-    TODO: Get LinkCollectionInstance
     '''
 
 
@@ -794,19 +794,41 @@ class MakeUbiDelivery(CopyAssetsAction):
                             if asset_description['libraries']:
                                 for object_linked in asset_description['libraries']:
                                     to_copy.add(object_linked)
-
+                                    # TODO: Find asset
+                                    # Run _add_asset_kabaret_files for the asset but just Lookdev + Surfacing
+                                    #to_copy.update(_add_asset_kabaret_files(THE ASSET,
+                                    #                          get_maya_actor_anim=self.outputs_files.maya_actor_anim,
+                            #                                  get_blender_actor_render_lo=False,
+                            #                                  get_blender_actor_render_hi=False,
+                            #                                  get_blender_actor_render_md=False,
+                            #                                  get_maya_actor_layout=False,
+                            #                                  get_maya_actor_gpu=False,
+                            #                                  get_blender_look_dev=False,
+                            #                                  get_textures_folder=False,
+                            #                                  get_dependencies=False
+                                    #                           Lookdev + surfacing))
                         check_int += 1
 
         return check_int
 
-    def _add_asset_kabaret_files(self, asset):
+    def _add_asset_kabaret_files(self, asset,
+                                 get_maya_actor_anim=False,
+                                 get_blender_actor_render_lo=False,
+                                 get_blender_actor_render_hi=False,
+                                 get_blender_actor_render_md=False,
+                                 get_maya_actor_layout=False,
+                                 get_maya_actor_gpu=False,
+                                 get_blender_look_dev=False,
+                                 get_textures_folder=False,
+                                 get_dependencies=False
+                                 ):
         '''
         Return a list of all the specific file of the Ubisoft asset delivery for a given asset from Kabaret
         '''
 
         import logging
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
         from smks_studio.flow.burrow.products.images.render import RenderProduct
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
@@ -822,14 +844,19 @@ class MakeUbiDelivery(CopyAssetsAction):
         else:
             out = actorize_task.outputs.mapped_items()
             output_type = []
-            if self.output_files.maya_actor_anim.get():
+            if get_maya_actor_anim:
                 output_type.append(MayaAnimActor)
-            if self.output_files.blender_actor_render_lo.get():
+            if get_blender_actor_render_lo:
                 output_type.append(BlenderActorRenderLO)
-            if self.output_files.blender_actor_render_hi.get():
+            if get_blender_actor_render_hi:
                 output_type.append(BlenderActorRenderHI)
-            if self.output_files.blender_actor_render_md.get():
+            if get_blender_actor_render_md.get():
                 output_type.append(BlenderActorRenderMD)
+            if get_maya_actor_layout.get():
+                output_type.append(MayaLayoutActor)
+            if get_maya_actor_gpu.get():
+                output_type.append(MayaGPUActor)
+
             actor_number = self._add_valid_object(out, tuple(output_type), to_copy) #Need to be cast because of the isinstance() function inside - Need to be check by Steeve
 
             actor_type_number = len(output_type)
@@ -845,7 +872,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             # Get files from Works
             works = lookdev_task.works.mapped_items()
             output_type = []
-            if self.output_files.blender_look_dev.get():
+            if get_blender_look_dev:
                 output_type.append(BlenderLookdevWork)
             has_work = self._add_valid_object(works, tuple(output_type), to_copy)
 
@@ -856,8 +883,8 @@ class MakeUbiDelivery(CopyAssetsAction):
             out = lookdev_task.outputs.mapped_items()
             # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
             # has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
-            has_rendered = self._add_valid_object(out, None, to_copy, self.get_dependencies.get())  # We give None because we just want dependencies
-            if self.get_dependencies.get():
+            has_rendered = self._add_valid_object(out, None, to_copy, get_dependencies)  # We give None because we just want dependencies
+            if get_dependencies:
                 if has_rendered < 1:
                     logger.warning("Asset %s : valid json asset description is missing" % asset.name())
         task_name = "Surfacing"
@@ -868,7 +895,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         else:
             out = surfacing_task.outputs.mapped_items()
             output_type = []
-            if self.output_files.textures_folder.get():
+            if get_textures_folder:
                 output_type.append(TexturesFolderProduct)
             has_texture = self._add_valid_object(out, tuple(output_type), to_copy)
             if not has_texture:
@@ -962,13 +989,28 @@ class MakeUbiDelivery(CopyAssetsAction):
             copy_progress_coef = 25.0 / max
 
             # Pass through all assets that are selected
+            # TODO: Boucle while
+            # asset_to_deliver = self.to_package.get()
+            # asset_already_get = []
             for i, asset_name in enumerate(self.to_package.get()):
                 # process the corresponding asset
                 logger.info("asset copy %s %d/%d \nprogress:%s"
                             % (asset_name, i, len(self.to_package.get()), 10 * i * copy_progress_coef))
                 asset = self._assets.get_mapped(asset_name)
 
-                to_copy_from_kabaret.update(self._add_asset_kabaret_files(asset))
+                to_copy_from_kabaret.update(self._add_asset_kabaret_files(
+                                                asset,
+                                                get_maya_actor_anim=self.output_files.maya_actor_anim,
+                                                get_blender_actor_render_lo=self.output_files.blender_actor_render_lo,
+                                                get_blender_actor_render_hi=self.output_files.blender_actor_render_hi,
+                                                get_blender_actor_render_md=self.output_files.blender_actor_render_md,
+                                                get_maya_actor_layout=self.output_files.maya_actor_layout,
+                                                get_maya_actor_gpu=self.output_files.maya_actor_gpu,
+                                                get_blender_look_dev=self.output_files.blender_look_dev,
+                                                get_textures_folder=self.output_files.textures_folder,
+                                                get_dependencies=self.get_dependencies
+                                                                            )
+                                            )
                 self._add_asset_kitsu_files(asset, dst_folder, src_path, logger)
 
         self.csv_writer.writerow([])
