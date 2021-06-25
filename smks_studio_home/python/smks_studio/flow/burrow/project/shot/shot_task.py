@@ -562,6 +562,8 @@ class ShotProductTask(ProductTask):
 
     _shot = flow.Parent(2)
     inputs = copy_child(ProductTask.inputs, ShotInputs).ui(show_filter=True)
+    outputs = copy_child(ProductTask.outputs).ui(show_filter=True)
+
     bab = flow.Child(BABGroup)
     
     def __init__(self, parent, name):
