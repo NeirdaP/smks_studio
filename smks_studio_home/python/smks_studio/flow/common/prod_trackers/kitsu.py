@@ -56,6 +56,8 @@ class KitsuClient(ProdTrackerClient):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
         gazu.log_in(self.login.get(), self._password.get())
         self.project = gazu.project.get_project_by_name(self.project_name.get())
+        if not self.project:
+            raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
         gazu.cache.enable()
         try:
             current_user = self.root().session().cmds.Flow.current_user()
