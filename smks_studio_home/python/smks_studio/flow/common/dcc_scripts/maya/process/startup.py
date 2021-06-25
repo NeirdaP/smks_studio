@@ -301,13 +301,13 @@ def install_kabaret_ui_client():
                 formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
                 smks_logger.setLevel(logging.DEBUG)
 
-                default_log_handler = logging.StreamHandler(sys.stdout)
-                default_log_handler.setFormatter(formatter)
-                smks_logger.addHandler(default_log_handler)
-
-                handler = DebugStreamLog()
-                handler.setLevel(logging.WARN)
-                handler.setFormatter(formatter)
+                # default_log_handler = logging.StreamHandler(sys.stdout)
+                # default_log_handler.setFormatter(formatter)
+                # smks_logger.addHandler(default_log_handler)
+                #
+                # handler = DebugStreamLog()
+                # handler.setLevel(logging.WARN)
+                # handler.setFormatter(formatter)
             smks_logger.debug("Start smks logging !")
 
         def start(self):

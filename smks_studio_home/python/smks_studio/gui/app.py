@@ -341,15 +341,15 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
             formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
             smks_logger.setLevel(logging.DEBUG)
-
-            default_log_handler = logging.StreamHandler(sys.stdout)
-            default_log_handler.setFormatter(formatter)
-            smks_logger.addHandler(default_log_handler)
-
-            handler = DebugStreamLog()
-            handler.setLevel(logging.WARN)
-            handler.setFormatter(formatter)
-            k_logger.addHandler(handler)
+            #
+            # default_log_handler = logging.StreamHandler(sys.stdout)
+            # default_log_handler.setFormatter(formatter)
+            # smks_logger.addHandler(default_log_handler)
+            #
+            # handler = DebugStreamLog()
+            # handler.setLevel(logging.WARN)
+            # handler.setFormatter(formatter)
+            # k_logger.addHandler(handler)
 
         k_logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
 
