@@ -82,12 +82,21 @@ class BlenderAssetDescription(AssetDescriptionJson):
             textures += shading.get_material_textures(bpy.data.materials[material])
         return textures
 
+    def get_asset_libraries(self):
+        import bpy
+
+        bpy.ops.file.make_paths_absolute()
+        libraries = []
+        for library in bpy.data.libraries:
+            if library.filepath not in libraries:
+                libraries.append(library.filepath)
+        return libraries
+
     def get_extra_description(self):
         import logging
-        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
-        extra_info = dict(controllers=dict(), roots=dict(), libraries=dict())
+        extra_info = dict(controllers=dict(), roots=dict())
         for c_rig_add in utils.find_objects("*%s:CTRL_rigAdd*" % self.asset.name()):
             properties = dict()
             user_attributes = dict()
@@ -119,9 +128,5 @@ class BlenderAssetDescription(AssetDescriptionJson):
                 properties['id'] = 0
 
             extra_info["roots"][root.name] = properties
-
-        bpy.ops.file.make_paths_absolute()
-        for library in bpy.data.libraries:
-            extra_info["libraries"][library.name] = library.filepath
 
         return extra_info
