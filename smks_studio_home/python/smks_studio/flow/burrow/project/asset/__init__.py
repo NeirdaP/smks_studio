@@ -786,13 +786,14 @@ class MakeUbiDelivery(CopyAssetsAction):
                                     to_copy.add(texture_path)
                                     texture_path = texture_path.replace("\\lo\\", "\\hi\\")
                                     to_copy.add(texture_path)
-                                elif "/lo/" in texture_path:
+                                elif "\\lo\\" in texture_path:
                                     texture_path = texture_path.replace("\\lo\\", "\\md\\")
                                     to_copy.add(texture_path)
                                     texture_path = texture_path.replace("\\md\\", "\\hi\\")
                                     to_copy.add(texture_path)
-                            #for object_linked in asset_description['extra']['libraries']:
-                            #    to_copy.add(object_linked)
+                            if asset_description['libraries']:
+                                for object_linked in asset_description['libraries']:
+                                    to_copy.add(object_linked)
 
                         check_int += 1
 
@@ -859,11 +860,6 @@ class MakeUbiDelivery(CopyAssetsAction):
             if self.get_dependencies.get():
                 if has_rendered < 1:
                     logger.warning("Asset %s : valid json asset description is missing" % asset.name())
-            """
-            else:
-                if has_rendered < 1:
-                    logger.warning("Asset %s : valid rendered folder or valid json asset description is missing" % asset.name())
-            """
         task_name = "Surfacing"
         try:
             surfacing_task = asset.get_task(task_name)
