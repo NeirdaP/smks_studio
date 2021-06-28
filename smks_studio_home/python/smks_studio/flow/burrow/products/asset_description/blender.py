@@ -86,6 +86,7 @@ class BlenderAssetDescription(AssetDescriptionJson):
         import logging
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
+        # TODO : Get LinkCollectionInstance for UbiDelivery (fouiller les fonctions de florentin)
 
         extra_info = dict(controllers=dict(), roots=dict(), libraries=dict())
         for c_rig_add in utils.find_objects("*%s:CTRL_rigAdd*" % self.asset.name()):
