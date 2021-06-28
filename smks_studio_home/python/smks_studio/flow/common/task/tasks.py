@@ -147,7 +147,7 @@ class CopyAssetsAction(SmksAction):
         tr { background: #b8d1f3; }
         tr:nth-child(even) { background: #dae5f4; }
         tr:nth-child(odd) { background: #b8d1f3; }
-    """
+        """
 
     _assets = flow.Parent()
 
@@ -310,7 +310,8 @@ tr:nth-child(odd) { background: #b8d1f3; }
 
     def run(self, button):
         import threading
-        threading.Thread(target=self.process).start()
+        if button == self.OK:
+            threading.Thread(target=self.process).start()
 
 
 class Tasks(SmksMap, FolderMixin):

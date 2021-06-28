@@ -60,6 +60,13 @@ class AssetDescriptionJson(Product):
         """
         return dict()
 
+    def get_asset_libraries(self):
+        """
+        :return: a dict listing all libraries of the scene
+        :rtype: dict
+        """
+        raise NotImplementedError()
+
     def open_scene(self):
         """
         Open the scene to serialize
@@ -82,13 +89,15 @@ class AssetDescriptionJson(Product):
             path=source.get_direct_read_path(),
             meshes=dict(),
             materials=dict(),
-            textures=dict()
+            textures=dict(),
+            libraries=dict()
         )
 
         sd["meshes"] = self.get_asset_meshes()
         sd["materials"] = self.get_asset_materials(sd["meshes"])
         sd["textures"] = self.get_asset_textures(sd["materials"])
         sd["extra"] = self.get_extra_description()
+        sd["libraries"] = self.get_asset_libraries()
 
         with open(product_file, 'w') as json_file:
             json.dump(sd, json_file, indent=4)
