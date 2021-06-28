@@ -81,10 +81,14 @@ class BaseLightingTask(ShotProductTask):
         new_FX_product = self.get_product_of_type(FXCacheProduct, create=True)
         new_FX_product.basename.set('blendcache_%s' % product_name.split('.')[0])
 
+        if fx_cache.file.can_publish()[0]:
+            fx_cache.file.do_publish('Auto publish from scene validation')
+
         work_path = fx_cache.get_direct_read_path()
         product_path = new_FX_product.file_path()
 
         work_fxs = os.listdir(work_path)
+
         if work_fxs:
             if file_modification_date(os.path.join(work_path, work_fxs[0])) > file_modification_date(product_path):
                 shutil.copytree(work_path, product_path, dirs_exist_ok=True)
