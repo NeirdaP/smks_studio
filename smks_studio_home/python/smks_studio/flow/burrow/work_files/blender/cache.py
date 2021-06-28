@@ -22,5 +22,6 @@ class FXCacheWork(FolderWork):
         return
 
     def on_validate(self, file):
-        if isinstance(file, FolderWork):
+        from smks_studio.flow.common.file.file import Folder
+        if isinstance(file, Folder):
             shutil.copytree(file.get_direct_read_path(), file.path(), dirs_exist_ok=True)
