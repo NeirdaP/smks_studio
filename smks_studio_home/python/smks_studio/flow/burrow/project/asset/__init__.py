@@ -1078,13 +1078,34 @@ class MakeUbiDelivery(CopyAssetsAction):
                             continue
                         dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
                     result[src] = dst
-                    logger.info("File Copy %s -> %s \nprogress:%s"
-                                % (src, dst, 25 + j * copy_progress_coef))
+
+                    # Sanity check of Maya Scene
+                    if src.endswith(".ma"):
+                        remove = False
+                        lines = []
+                        with open(src, encoding='latin-1', mode="r+") as fp:
+                            logger.info("Sanity check of file %s \nprogress:%s"
+                                        % (src, 35 + j * copy_progress_coef))
+                            for line in fp.readlines():
+                                if any(issue in line for issue in ("vaccine_gene", "breed_gene", "leukocyte")):
+                                    remove = True
+                                elif not line.startswith('\t'):
+                                    remove = False
+                                if remove:
+                                    print(line)
+                                else:
+                                    lines.append(line)
+
+                    logger.info("File Copy %s \n-> %s \nprogress:%s"
+                                % (src, dst, 35 + j * copy_progress_coef))
+
+
                     try:
                         os.makedirs(os.path.dirname(dst))
                     except OSError:
                         pass
                     try:
+
                         if os.path.isfile(src):
                             if file_modification_date(dst) + 50 < file_modification_date(src):
                                 shutil.copyfile(src, dst)
