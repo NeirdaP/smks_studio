@@ -1363,7 +1363,7 @@ def setup_logging(repo, nothreads):
     # Set up a specific logger with our desired output level
     logger = logging.getLogger('RVSFS')
     logger.setLevel(default_level)
-    formatter = logging.Formatter(' % (asctime)s - %(name)s - %(threadName)s - %(levelname)s: %(message)s')
+    formatter = logging.Formatter(' %(asctime)s - %(name)s - %(threadName)s - %(levelname)s: %(message)s')
     
     # -- Console Logging
     ch = logging.StreamHandler()
