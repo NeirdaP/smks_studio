@@ -758,23 +758,22 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         check_int = 0
         for item in items:
-            if types is not None:
-                if isinstance(item, types):
-                    try: # Test if get_direct_read_path of the type has been override by the Firegreen Steeve - pass the "" param to doesn't get the /hi folder
-                        item_path = item.get_direct_read_path("")
-                    except TypeError:
-                        item_path = item.get_direct_read_path()
-                    if 'VALID' in item_path:
-                        to_copy.add(item_path)
-                        check_int += 1
-            elif get_dependency:
+            if get_dependency:
                 if isinstance(item, BlenderAssetDescription):
                     item_path = item.get_direct_read_path()
                     if 'VALID' in item_path:
                         import json
                         with open(item_path, 'r') as json_file:
                             asset_description = json.load(json_file)
-                            for texture_path in asset_description['textures']:
+                            try:
+                                list_textures = asset_description['textures']
+                            except KeyError:
+                                logging.getLogger("kabaret.smks_studio").warning(
+                                    "%s : does not have attribute 'textures', I beg you to update it if you "
+                                                                                 "want its linked assets" % Path(item_path).parts[-1])
+                                list_textures = ()
+
+                            for texture_path in list_textures:
                                 to_copy.add(texture_path)
                                 # TODO: Add boolean param to get other levels of texture linked
                                 if "\\hi\\" in texture_path:
@@ -793,16 +792,31 @@ class MakeUbiDelivery(CopyAssetsAction):
                                     texture_path = texture_path.replace("\\md\\", "\\hi\\")
                                     to_copy.add(texture_path)
                             try:
-                                if asset_description['libraries']:
-                                    for object_linked in asset_description['libraries']:
-                                        to_copy.add(object_linked)
-                                        object_linked_path = Path(object_linked)
-                                        if object_linked_path.parts[-3] == "OUPUTS":  # Not very strong if the nomenclature change
-                                            dependencies_assets.add(object_linked_path.parts[5])
-                                        elif object_linked_path.parts[-2] == "WORKS":
-                                            dependencies_assets.add(object_linked_path.parts[4])
+                                list_libraries = asset_description['libraries']
                             except KeyError:
-                                logging.getLogger("kabaret.smks_studio").warning("%s : does not have attribute 'libraries', I beg you to update it if you want its linked assets" % Path(item_path).parts[-1])
+                                logging.getLogger("kabaret.smks_studio").warning(
+                                    "%s : does not have attribute 'libraries', I beg you to update it if you want its linked assets" %
+                                    Path(item_path).parts[-1])
+                                list_libraries = ()
+
+                            for object_linked in list_libraries:
+                                to_copy.add(object_linked)
+                                if "Actorize" in object_linked:
+                                    dependent_asset = Path(object_linked.split("\\Actorize")[0]).parts[-1]
+                                    dependencies_assets.add(dependent_asset)
+                                if "Lookdev" in object_linked:
+                                    dependent_asset = Path(object_linked.split("\\Lookdev")[0]).parts[-1]
+                                    dependencies_assets.add(dependent_asset)
+
+                        check_int += 1
+            if types is not None:
+                if isinstance(item, types):
+                    try:  # Test if get_direct_read_path of the type has been override by the Firegreen Steeve - pass the "" param to doesn't get the /hi folder
+                        item_path = item.get_direct_read_path("")
+                    except TypeError:
+                        item_path = item.get_direct_read_path()
+                    if 'VALID' in item_path:
+                        to_copy.add(item_path)
                         check_int += 1
 
         return check_int
@@ -858,11 +872,13 @@ class MakeUbiDelivery(CopyAssetsAction):
             if get_maya_actor_gpu:
                 output_type.append(MayaGPUActor)
 
-            actor_number = self._add_valid_object(out, tuple(output_type), to_copy) #Need to be cast because of the isinstance() function inside - Need to be check by Steeve
+            actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets) #Need to be cast because of the isinstance() function inside - Need to be check by Steeve
 
             actor_type_number = len(output_type)
+            if get_dependencies:
+                actor_type_number += 1
             if actor_number < actor_type_number:
-                logger.warning("Asset %s : %d valid actor(s) is missing" % (asset.name(), actor_type_number - actor_number))
+                logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (asset.name(), actor_type_number - actor_number))
 
         task_name = "Lookdev"
         try:
@@ -881,13 +897,11 @@ class MakeUbiDelivery(CopyAssetsAction):
                 logger.warning("Asset %s : valid lookdev work is missing" % asset.name())
 
             # Get files from Output
-            out = lookdev_task.outputs.mapped_items()
+            #out = lookdev_task.outputs.mapped_items()
             # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
             # has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
-            has_rendered = self._add_valid_object(out, None, to_copy, get_dependencies, dependencies_assets)  # We give None because we just want dependencies
-            if get_dependencies:
-                if has_rendered < 1:
-                    logger.warning("Asset %s : valid json asset description is missing" % asset.name())
+            #has_rendered = self._add_valid_object(out, None, to_copy, get_dependencies, dependencies_assets)  # We give None because we just want dependencies
+
         task_name = "Surfacing"
         try:
             surfacing_task = asset.get_task(task_name)
@@ -994,7 +1008,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             asset_already_get = set()
             level_dependencies = 0
 
-            while asset_to_deliver: # Iterate until asset_to_deliver is empty
+            while asset_to_deliver:  # Iterate until asset_to_deliver is empty
                 asset_numbers = len(asset_to_deliver)
                 dict_log_level_dependencies = "Asset%(level_depencies_sentences)s copy %(asset_name)s %(i)d/%(asset_numbers)d \nprogress:%(progress_bar)s %(bonus_sentences)s"
 
@@ -1079,6 +1093,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                         dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
                     result[src] = dst
 
+                    '''
                     # Sanity check & remove and  of Maya Scene
                     if src.endswith(".ma"):
                         remove = False
@@ -1098,6 +1113,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                                     lines.append(line)
                         with open(src, 'w', encoding='latin-1') as fp:
                             fp.writelines(lines)
+                    '''
 
                     logger.info("File Copy %s \n-> %s \nprogress:%s"
                                 % (src, dst, 35 + j * copy_progress_coef))
