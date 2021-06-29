@@ -743,6 +743,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     _assets = flow.Parent()
 
     get_dependencies = flow.BoolParam(True)
+    sanity_check_and_remove = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
@@ -1009,7 +1010,6 @@ class MakeUbiDelivery(CopyAssetsAction):
             level_dependencies = 0
 
             while asset_to_deliver:  # Iterate until asset_to_deliver is empty
-                asset_numbers = len(asset_to_deliver)
                 dict_log_level_dependencies = "Asset%(level_depencies_sentences)s copy %(asset_name)s %(i)d/%(asset_numbers)d \nprogress:%(progress_bar)s %(bonus_sentences)s"
 
                 level_dependencies_sentences = (
@@ -1037,7 +1037,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     dict_log = dict(
                         asset_name=asset_name,
                         i=i+1,
-                        asset_numbers=asset_numbers,
+                        asset_numbers=len(asset_to_deliver),
                         progress_bar=10*i*copy_progress_coef,
                         level_depencies_sentences=level_dependencies_sentences[level_dependencies],
                         bonus_sentences=bonus_sentences[level_dependencies]
@@ -1093,27 +1093,27 @@ class MakeUbiDelivery(CopyAssetsAction):
                         dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
                     result[src] = dst
 
-                    '''
-                    # Sanity check & remove and  of Maya Scene
-                    if src.endswith(".ma"):
-                        remove = False
-                        lines = []
-                        with open(src, encoding='latin-1', mode="r") as fp:
-                            logger.info("Sanity check of file %s \nprogress:%s"
-                                        % (src, 35 + j * copy_progress_coef))
-                            for line in fp.readlines():
-                                if any(issue in line for issue in ("vaccine_gene", "breed_gene", "leukocyte")):
-                                    remove = True
-                                    logger.warning("%s Maya Files was infected." % src)
-                                elif not line.startswith('\t'):
-                                    remove = False
-                                if remove:
-                                    print(line)
-                                else:
-                                    lines.append(line)
-                        with open(src, 'w', encoding='latin-1') as fp:
-                            fp.writelines(lines)
-                    '''
+                    if self.sanity_check_and_remove.get():
+                        # Sanity check & remove and  of Maya Scene
+                        if src.endswith(".ma"):
+                            remove = False
+                            lines = []
+                            with open(src, encoding='latin-1', mode="r") as fp:
+                                logger.info("Sanity check of file %s \nprogress:%s"
+                                            % (src, 35 + j * copy_progress_coef))
+                                for line in fp.readlines():
+                                    if any(issue in line for issue in ("vaccine_gene", "breed_gene", "leukocyte")):
+                                        remove = True
+                                        logger.warning("%s Maya Files was infected." % src)
+                                    elif not line.startswith('\t'):
+                                        remove = False
+                                    if remove:
+                                        print(line)
+                                    else:
+                                        lines.append(line)
+                            with open(src, 'w', encoding='latin-1') as fp:
+                                fp.writelines(lines)
+
 
                     logger.info("File Copy %s \n-> %s \nprogress:%s"
                                 % (src, dst, 35 + j * copy_progress_coef))
