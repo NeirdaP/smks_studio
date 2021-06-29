@@ -1079,26 +1079,28 @@ class MakeUbiDelivery(CopyAssetsAction):
                         dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
                     result[src] = dst
 
-                    # Sanity check of Maya Scene
+                    # Sanity check & remove and  of Maya Scene
                     if src.endswith(".ma"):
                         remove = False
                         lines = []
-                        with open(src, encoding='latin-1', mode="r+") as fp:
+                        with open(src, encoding='latin-1', mode="r") as fp:
                             logger.info("Sanity check of file %s \nprogress:%s"
                                         % (src, 35 + j * copy_progress_coef))
                             for line in fp.readlines():
                                 if any(issue in line for issue in ("vaccine_gene", "breed_gene", "leukocyte")):
                                     remove = True
+                                    logger.warning("%s Maya Files was infected." % src)
                                 elif not line.startswith('\t'):
                                     remove = False
                                 if remove:
                                     print(line)
                                 else:
                                     lines.append(line)
+                        with open(src, 'w', encoding='latin-1') as fp:
+                            fp.writelines(lines)
 
                     logger.info("File Copy %s \n-> %s \nprogress:%s"
                                 % (src, dst, 35 + j * copy_progress_coef))
-
 
                     try:
                         os.makedirs(os.path.dirname(dst))
