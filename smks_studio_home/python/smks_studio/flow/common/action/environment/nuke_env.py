@@ -55,8 +55,10 @@ class NukeEnvironments(EditorEnvironments):
 
 class LicenceServer(flow.Object):
     computer_pattern = flow.Param("*OMAR*")
-    server = flow.Param("4101@supa-muster")
-    neat_server = flow.Param("4101@supa-muster")
+    license_server = flow.Param("4101@supa-muster")
+    server = flow.Param().ui(hidden=True)
+    neat_license_server = flow.Param("4101@supa-muster")
+    rsmb_license_server = flow.Param('supa-muster')
 
 
 class CustomLicenceServers(SmksMap):
@@ -84,6 +86,7 @@ class NukeEnvironment(Environment):
     nuke_project_tools_path = flow.Computed()
     license_server = flow.Param('4101@supafarm01')
     neat_license_server = flow.Param('25053@supafarm01')
+    rsmb_license_server = flow.Param('supafarm01')
     customs_servers = flow.Child(CustomLicenceServers)
     user_away_path = flow.Computed()
 
@@ -134,10 +137,18 @@ class NukeEnvironment(Environment):
             PYTHONPATH.append(os.path.abspath(path))
         self._env['PYTHONPATH'] = str(';'.join(PYTHONPATH))
 
+    def _setup_licences_variables(self, params, for_rendering):
+        self._env['foundry_LICENSE'] = params.license_server.get()
+        if True or for_rendering:
+            server = params.neat_license_server.get()
+            if server:
+                self._env['neatlab_LICENSE'] = server
+            server = params.rsmb_license_server.get()
+            if server:
+                self._env['RVL_SERVER'] = server
+
     def setup_editor_variable(self, for_rendering):
-        self._env['foundry_LICENSE'] = self.license_server.get()
-        if for_rendering:
-            self._env['neatlab_LICENSE'] = self.neat_license_server.get()
+        self._setup_licences_variables(self, for_rendering)
 
         computer_name = os.getenv("COMPUTERNAME") or ''
         for server in self.customs_servers.mapped_items():
@@ -145,9 +156,7 @@ class NukeEnvironment(Environment):
             for pattern in patterns:
                 pattern = pattern.strip()
                 if fnmatch.fnmatch(computer_name, pattern):
-                    self._env['foundry_LICENSE'] = server.server.get()
-                    if for_rendering:
-                        self._env['neatlab_LICENSE'] = server.neat_server.get()
+                    self._setup_licences_variables(server, for_rendering)
 
         try:
             self._env['NUKE'] = self.get_editor()
@@ -162,7 +171,7 @@ class NukeEnvironment(Environment):
         if self.project_tools_path.get():
             NUKE_PATH += [str(self.project_tools_path.get())]
 
-        self._env['NUKE_PATH'] = ';'.join(NUKE_PATH)
+        self._env['NUKE_PATH'] = ';'.join(NUKE_PATH).replace('\\', '/')
 
     def setup(self, context, for_rendering):
         self.setup_python_path()

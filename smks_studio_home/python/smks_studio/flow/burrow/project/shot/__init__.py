@@ -1009,8 +1009,8 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 
 class MakeUbiDelivery(CopyAssetsAction):
 
-
     _shots = flow.Parent()
+
     only_movies = flow.BoolParam(False)
 
     REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
@@ -1022,10 +1022,14 @@ class MakeUbiDelivery(CopyAssetsAction):
         import shutil
         from smks_studio.utils.file import file_modification_date
 
-        if file_modification_date(dst) + 50 < file_modification_date(src):
+        if not os.path.isfile(dst):
             shutil.copyfile(src, dst)
-            return True
-        return False
+            return False
+        else:
+            if file_modification_date(dst) + 50 < file_modification_date(src):
+                shutil.copyfile(src, dst)
+                return True
+            return False
 
     def _init_files_to_copy(self, task, to_copy, logger, shot_name, json_data, scene_range):
         import logging
@@ -1156,12 +1160,14 @@ class MakeUbiDelivery(CopyAssetsAction):
                     if '|' in src:
                         src, dst_basename = src.split('|')
                         if not os.path.exists(src):
+                            logger.warning("%s is not found on the server", src)
                             continue
                         dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
                         dst = os.path.join(os.path.dirname(dst), dst_basename)
 
                     else:
                         if not os.path.exists(src):
+                            logger.warning("%s is not found on the server", src)
                             continue
                         dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
 
@@ -1175,7 +1181,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     logger.info("File Copy %s -> %s \nprogress:%s"
                                 % (src, dst, 25 + j * copy_progress_coef))
 
-                    # create or update direction folder and copy files inside
+                    # Create or update direction folder and copy files inside
                     try:
                         os.makedirs(os.path.dirname(dst))
                     except OSError:
@@ -1188,6 +1194,10 @@ class MakeUbiDelivery(CopyAssetsAction):
                                 logger.info("%s has been updated." % shot_files_update.replace(".mp4",""))
                         else:
                             shutil.copytree(src, dst, copy_function=self.update_file)
+                            length_src = len(os.listdir(src))
+                            length_dst = len(os.listdir(dst))
+                            if length_dst != length_src:
+                                logger.warning("%s %d .exr frames are missing " % (dst.split('\\')[-1], length_src - length_dst))
                     except Exception as e:
                         print(e)
                     else:

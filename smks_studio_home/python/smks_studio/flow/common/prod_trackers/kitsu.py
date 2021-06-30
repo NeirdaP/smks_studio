@@ -27,7 +27,12 @@ def handle_route_error(function):
 
 
 class KitsuClient(ProdTrackerClient):
+    import tempfile
+
     PREVIEWS_FOLDER = 'KITSU_PREVIEWS'
+    ATTACHMENT_FOLDER = 'KITSU_ATTACHMENT'
+    _default_preview_folder = os.path.join(tempfile.gettempdir(), PREVIEWS_FOLDER)
+    _default_attachment_folder = os.path.join(tempfile.gettempdir(), ATTACHMENT_FOLDER)
 
     ICON = 'kitsu'
 
@@ -53,6 +58,8 @@ class KitsuClient(ProdTrackerClient):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
         gazu.log_in(self.login.get(), self._password.get())
         self.project = gazu.project.get_project_by_name(self.project_name.get())
+        if not self.project:
+            raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
         gazu.cache.enable()
         try:
             current_user = self.root().session().cmds.Flow.current_user()
@@ -87,9 +94,6 @@ class KitsuClient(ProdTrackerClient):
     def find_shot_id(self, sequence_name, shot_name):
         sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
         return gazu.shot.get_shot_by_name(sequence, shot_name)["id"]
-
-    def find_asset_tasks(self, asset_name, task_name):
-        gazu.client.get("data/projects")
 
     def get_assets(self):
         assets = []
@@ -168,9 +172,43 @@ class KitsuClient(ProdTrackerClient):
                     for preview, attachment in zip(previews, attachments):
                         preview['file'] = attachment
                         all_previews[attachment['name']] = preview
-                if i >= max_comments:
+                else:
+                    for preview in previews:
+                        all_previews[preview['original_name']] = preview
+                if i >= max_comments > -1:
                     break
         return all_previews.values()
+
+    def get_previews_and_attachments(self, task):
+        '''
+        Return a tuple of list that contains:
+            1: All the previews in a list of dict
+            2: All the attachments in a list of dict
+        Arg:
+            task (str) : Kitsu task ID
+        '''
+        try:
+            comments = gazu.task.all_comments_for_task(task)
+        except gazu.exception.RouteNotFoundException:
+            return []
+
+        all_previews = []
+        all_attachments = []
+
+        for comment in comments:
+            previews = comment['previews']
+            attachments = comment['attachment_files']
+
+            if previews:
+                for preview in previews:
+                    all_previews.append(preview)
+            if attachments:
+                for attachment in attachments:
+                    all_attachments.append(attachment)
+        return all_previews, all_attachments
+
+
+
 
     def download_preview(self, preview):
         import tempfile
@@ -185,6 +223,100 @@ class KitsuClient(ProdTrackerClient):
             except gazu.exception.RouteNotFoundException:
                 return ''
         return path
+
+    def download_previews(self, task_previews, destination_folder=_default_preview_folder, file_format="%(id)s.%(extension)s", get_duplicata=False):
+        '''
+        Download all the previews of a given task
+
+        Args:
+            task (dict) : Dict of the kitsu task
+            destination_folder (str): Destination where the preview are going to be upload
+            file_format (str) : String formatting /!\ the revision key is cast to an integer
+            get_duplicata (bool) : Will get all the duplicata with the same name
+        '''
+
+        logger = logging.getLogger("kabaret.smks_studio.kitsu")
+        previews_length = len(task_previews)
+        list_path = []
+        already_download = []
+        version = 0
+        revision = 1
+        subversion = 1
+        i = 0 # For the progress bar
+        # task_previews get exactly the order of Kitsu so it's important to just reversed to clean the versionning systeme
+        for preview in reversed(task_previews):
+            i += 1
+            logger.info("Download kitsu previews :\n  \nprogress:%d", (i/previews_length)*100)
+            if preview['original_name'] not in already_download:
+                # Correct the versionning system of Kitsu - increment from 1
+                if version == 0:
+                    revision = int(preview['revision'])
+                    version += 1
+                elif revision != int(preview['revision']):
+                    version += 1
+                    revision = int(preview['revision'])
+                    subversion = 1
+                else:
+                    subversion += 1
+
+                path = file_format % dict(
+                    original_name=preview['original_name'],
+                    revision=int(preview['revision']),
+                    extension=preview['extension'],
+                    id=preview['id'],
+                    subversion=subversion,
+                    version=version
+                )
+
+                path = os.path.join(destination_folder, path)
+                if not os.path.isfile(path):
+                    if not os.path.isdir(os.path.dirname(path)):
+                        os.makedirs(os.path.dirname(path))
+                    try:
+                        gazu.files.download_preview_file(preview['id'], path)
+                        list_path.append(path)
+                        already_download.append(preview['original_name'])
+                    except gazu.exception.RouteNotFoundException:
+                        return ''
+            elif get_duplicata:  # Put preview to the duplicata folder if the original name already
+                duplicata_folder = destination_folder + "\\PreviewDuplicata"
+                duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (preview['id'], preview['extension']))
+                if not os.path.isdir(duplicata_folder):
+                    os.makedirs(duplicata_folder)
+                if not os.path.isfile(duplicata_path):
+                    try:
+                        gazu.files.download_preview_file(preview['id'], duplicata_path)
+                        list_path.append(duplicata_path)
+                    except gazu.exception.RouteNotFoundException:
+                        return ''
+        return list_path
+
+    def download_attachments(self, task_attachments, destination_folder=_default_attachment_folder, file_format="%(id)s.%(extension)s" ):
+        '''
+        Download all the attachments of a given task
+
+        Args:
+            task_attachments : table of all attachments which are all dict
+            destination_folder (str): Destination where the preview are going to be upload
+            file_format (str) : String formatting
+        '''
+        list_path = []
+        for attachment_file in task_attachments:
+            path = file_format % dict(
+                name=attachment_file['name'],
+                extension=attachment_file['extension'],
+                id=attachment_file['id']
+            )
+            path = os.path.join(destination_folder, path)
+            if not os.path.isdir(destination_folder):
+                os.makedirs(destination_folder)
+            if not os.path.isfile(path):
+                try:
+                    gazu.files.download_attachment_file(attachment_file['id'], path)
+                    list_path.append(path)
+                except gazu.exception.RouteNotFoundException:
+                    return ''
+        return list_path
 
     @handle_route_error
     def add_preview(self, task, preview_file, is_main_preview=False, task_status=None):

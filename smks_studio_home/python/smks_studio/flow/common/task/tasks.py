@@ -14,6 +14,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
 
 from . import Task
+from ..jobs.local_job import RunJobAction
 
 
 class TaskTypes(flow.values.ChoiceValue):
@@ -146,9 +147,12 @@ class CopyAssetsAction(SmksAction):
         tr { background: #b8d1f3; }
         tr:nth-child(even) { background: #dae5f4; }
         tr:nth-child(odd) { background: #b8d1f3; }
-    """
+        """
 
     _assets = flow.Parent()
+
+    # TODO: Appeler Steeve
+    #_jobs = flow.Map()
 
     destination_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\anima\From_Supa\RRSpecial") \
         .ui(editor="path", mode="d")
@@ -306,7 +310,8 @@ tr:nth-child(odd) { background: #b8d1f3; }
 
     def run(self, button):
         import threading
-        threading.Thread(target=self.process).start()
+        if button == self.OK:
+            threading.Thread(target=self.process).start()
 
 
 class Tasks(SmksMap, FolderMixin):
