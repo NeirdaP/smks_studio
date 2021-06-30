@@ -743,9 +743,34 @@ class MakeUbiDelivery(CopyAssetsAction):
     _assets = flow.Parent()
 
     get_dependencies = flow.BoolParam(True)
+    sanity_check_and_remove = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
+
+    def get_different_texture_levels(self, texture_path, list_path):
+        '''
+        Add different level of texture of a given texture path
+        arg:
+            texture_path (str): Path of the given texture
+            list_path (set()) : Add inside the different path of other textures
+        '''
+        if "\\hi\\" in texture_path:
+            texture_path = texture_path.replace("\\hi\\", "\\lo\\")
+            list_path.add(texture_path)
+            texture_path = texture_path.replace("\\lo\\", "\\md\\")
+            list_path.add(texture_path)
+        elif "\\md\\" in texture_path:
+            texture_path = texture_path.replace("\\md\\", "\\lo\\")
+            list_path.add(texture_path)
+            texture_path = texture_path.replace("\\lo\\", "\\hi\\")
+            list_path.add(texture_path)
+        elif "\\lo\\" in texture_path:
+            texture_path = texture_path.replace("\\lo\\", "\\md\\")
+            list_path.add(texture_path)
+            texture_path = texture_path.replace("\\md\\", "\\hi\\")
+            list_path.add(texture_path)
+        return
 
     def _add_valid_object(self, items, types, to_copy, get_dependency=False, dependencies_assets=()):
         '''
@@ -755,54 +780,52 @@ class MakeUbiDelivery(CopyAssetsAction):
         '''
         from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
         from pathlib import Path
-
+        import json
         check_int = 0
         for item in items:
+            if get_dependency:
+                if isinstance(item, BlenderAssetDescription):
+                    item_path = item.get_direct_read_path()
+                    if 'VALID' in item_path:
+                        with open(item_path, 'r') as json_file:
+                            asset_description = json.load(json_file)
+                            try:
+                                list_textures = asset_description['textures']
+                            except KeyError:
+                                logging.getLogger("kabaret.smks_studio").warning(
+                                    "%s : does not have attribute 'textures', I beg you to update it if you "
+                                                                                 "want its linked assets" % Path(item_path).parts[-1])
+                                list_textures = ()
+
+                            for texture_path in list_textures:
+                                to_copy.add(texture_path)
+                                self.get_different_texture_levels(texture_path, to_copy)  # Get the other level of textures
+                            try:
+                                list_libraries = asset_description['libraries']
+                            except KeyError:
+                                logging.getLogger("kabaret.smks_studio").warning(
+                                    "%s : does not have attribute 'libraries', I beg you to update it if you want its linked assets" %
+                                    Path(item_path).parts[-1])
+                                list_libraries = ()
+
+                            for object_linked in list_libraries:
+                                to_copy.add(object_linked)
+                                if "Actorize" in object_linked:
+                                    dependent_asset = Path(object_linked.split("\\Actorize")[0]).parts[-1]
+                                    dependencies_assets.add(dependent_asset)
+                                if "Lookdev" in object_linked:
+                                    dependent_asset = Path(object_linked.split("\\Lookdev")[0]).parts[-1]
+                                    dependencies_assets.add(dependent_asset)
+
+                        check_int += 1
             if types is not None:
                 if isinstance(item, types):
-                    try: # Test if get_direct_read_path of the type has been override by the Firegreen Steeve - pass the "" param to doesn't get the /hi folder
+                    try:  # Test if get_direct_read_path of the type has been override by the Firegreen Steeve - pass the "" param to doesn't get the /hi folder
                         item_path = item.get_direct_read_path("")
                     except TypeError:
                         item_path = item.get_direct_read_path()
                     if 'VALID' in item_path:
                         to_copy.add(item_path)
-                        check_int += 1
-            elif get_dependency:
-                if isinstance(item, BlenderAssetDescription):
-                    item_path = item.get_direct_read_path()
-                    if 'VALID' in item_path:
-                        import json
-                        with open(item_path, 'r') as json_file:
-                            asset_description = json.load(json_file)
-                            for texture_path in asset_description['textures']:
-                                to_copy.add(texture_path)
-                                # TODO: Add boolean param to get other levels of texture linked
-                                if "\\hi\\" in texture_path:
-                                    texture_path = texture_path.replace("\\hi\\", "\\lo\\")
-                                    to_copy.add(texture_path)
-                                    texture_path = texture_path.replace("\\lo\\", "\\md\\")
-                                    to_copy.add(texture_path)
-                                elif "\\md\\" in texture_path:
-                                    texture_path = texture_path.replace("\\md\\", "\\lo\\")
-                                    to_copy.add(texture_path)
-                                    texture_path = texture_path.replace("\\lo\\", "\\hi\\")
-                                    to_copy.add(texture_path)
-                                elif "\\lo\\" in texture_path:
-                                    texture_path = texture_path.replace("\\lo\\", "\\md\\")
-                                    to_copy.add(texture_path)
-                                    texture_path = texture_path.replace("\\md\\", "\\hi\\")
-                                    to_copy.add(texture_path)
-                            try:
-                                if asset_description['libraries']:
-                                    for object_linked in asset_description['libraries']:
-                                        to_copy.add(object_linked)
-                                        object_linked_path = Path(object_linked)
-                                        if object_linked_path.parts[-3] == "OUPUTS":  # Not very strong if the nomenclature change
-                                            dependencies_assets.add(object_linked_path.parts[5])
-                                        elif object_linked_path.parts[-2] == "WORKS":
-                                            dependencies_assets.add(object_linked_path.parts[4])
-                            except KeyError:
-                                logging.getLogger("kabaret.smks_studio").warning("%s : does not have attribute 'libraries', I beg you to update it if you want its linked assets" % Path(item_path).parts[-1])
                         check_int += 1
 
         return check_int
@@ -858,11 +881,13 @@ class MakeUbiDelivery(CopyAssetsAction):
             if get_maya_actor_gpu:
                 output_type.append(MayaGPUActor)
 
-            actor_number = self._add_valid_object(out, tuple(output_type), to_copy) #Need to be cast because of the isinstance() function inside - Need to be check by Steeve
+            actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets) #Need to be cast because of the isinstance() function inside - Need to be check by Steeve
 
             actor_type_number = len(output_type)
+            if get_dependencies:
+                actor_type_number += 1
             if actor_number < actor_type_number:
-                logger.warning("Asset %s : %d valid actor(s) is missing" % (asset.name(), actor_type_number - actor_number))
+                logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (asset.name(), actor_type_number - actor_number))
 
         task_name = "Lookdev"
         try:
@@ -881,13 +906,11 @@ class MakeUbiDelivery(CopyAssetsAction):
                 logger.warning("Asset %s : valid lookdev work is missing" % asset.name())
 
             # Get files from Output
-            out = lookdev_task.outputs.mapped_items()
+            #out = lookdev_task.outputs.mapped_items()
             # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
             # has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
-            has_rendered = self._add_valid_object(out, None, to_copy, get_dependencies, dependencies_assets)  # We give None because we just want dependencies
-            if get_dependencies:
-                if has_rendered < 1:
-                    logger.warning("Asset %s : valid json asset description is missing" % asset.name())
+            #has_rendered = self._add_valid_object(out, None, to_copy, get_dependencies, dependencies_assets)  # We give None because we just want dependencies
+
         task_name = "Surfacing"
         try:
             surfacing_task = asset.get_task(task_name)
@@ -972,7 +995,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         from smks_studio.utils.file import file_modification_date
 
-        max = len(self.to_package.get()) * 10
+
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
         package_name = self.package_name.get()
@@ -987,74 +1010,48 @@ class MakeUbiDelivery(CopyAssetsAction):
         self.init_report(dst_folder, package_name)
         with self.open_report_table(self.REPORT_HEADER):
             # traval all assets/assets selected by the user
-            copy_progress_coef = 25.0 / max
+
 
             # Pass through all assets that are selected
             asset_to_deliver = self.to_package.get()
             asset_already_get = set()
-            level_dependencies = 0
+            i = 0
+            while asset_to_deliver:  # Iterate until asset_to_deliver is empty
 
-            while asset_to_deliver: # Iterate until asset_to_deliver is empty
-                asset_numbers = len(asset_to_deliver)
-                dict_log_level_dependencies = "Asset%(level_depencies_sentences)s copy %(asset_name)s %(i)d/%(asset_numbers)d \nprogress:%(progress_bar)s %(bonus_sentences)s"
-
-                level_dependencies_sentences = (
-                    "",
-                    "'s first level of dependencies",
-                    "'s second level of dependencies",
-                    "'s third level of dependencies",
-                    "'s fourth level of dependencies",
-                    "'s fifth level of dependencies",
-                    "'s sixth level of dependencies",
-                    "'s seventh level of dependencies",
-                    "'s eighth level of dependencies"
+                length_asset_list = len(asset_to_deliver)
+                length_total_asset = length_asset_list + len(asset_already_get)
+                asset_name = asset_to_deliver.pop()
+                dict_log_level_dependencies = "Asset copy %(asset_name)s %(i)d/%(asset_numbers)d \nprogress:%(progress_bar)s"
+                dict_log = dict(
+                    asset_name=asset_name,
+                    i=i+1,
+                    asset_numbers=length_total_asset,
+                    progress_bar=(i+1/length_total_asset)
                 )
-                bonus_sentences = (
-                    "",
-                    "don't give up, I always know you can do it !",
-                    "alright it has almost finished !",
-                    "Okay, maybe I lied but know it's the last level mathematically !",
-                    "I am bad at math",
-                    "Wow, that's a lot of dependencies",
-                    "You can be proud of you",
-                    "I'm done, good luck..."
-                )
-                for i, asset_name in enumerate(asset_to_deliver):
-                    dict_log = dict(
-                        asset_name=asset_name,
-                        i=i+1,
-                        asset_numbers=asset_numbers,
-                        progress_bar=10*i*copy_progress_coef,
-                        level_depencies_sentences=level_dependencies_sentences[level_dependencies],
-                        bonus_sentences=bonus_sentences[level_dependencies]
-                    )
-                    # Process the corresponding asset
-                    logger.info(dict_log_level_dependencies % dict_log)
+                # Process the corresponding asset
+                logger.info(dict_log_level_dependencies % dict_log)
 
-                    asset = self._assets.get_mapped(asset_name)
-                    dependencies_assets = set()
-                    to_copy_from_kabaret.update(self._add_asset_kabaret_files(
-                                                asset,
-                                                dependencies_assets=dependencies_assets,
-                                                get_maya_actor_anim=self.output_files.maya_actor_anim.get(),
-                                                get_blender_actor_render_lo=self.output_files.blender_actor_render_lo.get(),
-                                                get_blender_actor_render_hi=self.output_files.blender_actor_render_hi.get(),
-                                                get_blender_actor_render_md=self.output_files.blender_actor_render_md.get(),
-                                                get_maya_actor_layout=self.output_files.maya_actor_layout.get(),
-                                                get_maya_actor_gpu=self.output_files.maya_actor_gpu.get(),
-                                                get_blender_look_dev=self.output_files.blender_look_dev.get(),
-                                                get_textures_folder=self.output_files.textures_folder.get(),
-                                                get_dependencies=self.get_dependencies.get()
-                                            ))
-                    asset_already_get.add(asset_name)
-                    asset_to_deliver.remove(asset_name)
-                    for asset_dependency in dependencies_assets:  # Check if they are some asset which the given asset depend
-                        if asset_dependency not in asset_already_get:  # Make sure we didn't already make pass the asset
-                            asset_to_deliver.append(asset_dependency)
-
-
+                asset = self._assets.get_mapped(asset_name)
+                dependencies_assets = set()
+                to_copy_from_kabaret.update(self._add_asset_kabaret_files(
+                                            asset,
+                                            dependencies_assets=dependencies_assets,
+                                            get_maya_actor_anim=self.output_files.maya_actor_anim.get(),
+                                            get_blender_actor_render_lo=self.output_files.blender_actor_render_lo.get(),
+                                            get_blender_actor_render_hi=self.output_files.blender_actor_render_hi.get(),
+                                            get_blender_actor_render_md=self.output_files.blender_actor_render_md.get(),
+                                            get_maya_actor_layout=self.output_files.maya_actor_layout.get(),
+                                            get_maya_actor_gpu=self.output_files.maya_actor_gpu.get(),
+                                            get_blender_look_dev=self.output_files.blender_look_dev.get(),
+                                            get_textures_folder=self.output_files.textures_folder.get(),
+                                            get_dependencies=self.get_dependencies.get()
+                                        ))
+                asset_already_get.add(asset_name)
+                for asset_dependency in dependencies_assets:  # Check if they are some asset which the given asset depend
+                    if asset_dependency not in asset_already_get:  # Make sure we didn't already make pass the asset
+                        asset_to_deliver.append(asset_dependency)
                 self._add_asset_kitsu_files(asset, dst_folder, src_path, logger)
-                level_dependencies += 1
+                i += 1
 
         self.csv_writer.writerow([])
         result = {}
@@ -1078,13 +1075,38 @@ class MakeUbiDelivery(CopyAssetsAction):
                             continue
                         dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
                     result[src] = dst
-                    logger.info("File Copy %s -> %s \nprogress:%s"
+
+                    if self.sanity_check_and_remove.get():
+                        # Sanity check & remove and  of Maya Scene
+                        if src.endswith(".ma"):
+                            remove = False
+                            lines = []
+                            with open(src, encoding='latin-1', mode="r") as fp:
+                                logger.info("Sanity check of file %s \nprogress:%s"
+                                            % (src, 25 + j * copy_progress_coef))
+                                for line in fp.readlines():
+                                    if any(issue in line for issue in ("vaccine_gene", "breed_gene", "leukocyte")):
+                                        remove = True
+                                        logger.warning("%s Maya Files was infected." % src)
+                                    elif not line.startswith('\t'):
+                                        remove = False
+                                    if remove:
+                                        print(line)
+                                    else:
+                                        lines.append(line)
+                            with open(src, 'w', encoding='latin-1') as fp:
+                                fp.writelines(lines)
+
+
+                    logger.info("File Copy %s \n-> %s \nprogress:%s"
                                 % (src, dst, 25 + j * copy_progress_coef))
+
                     try:
                         os.makedirs(os.path.dirname(dst))
                     except OSError:
                         pass
                     try:
+
                         if os.path.isfile(src):
                             if file_modification_date(dst) + 50 < file_modification_date(src):
                                 shutil.copyfile(src, dst)

@@ -1181,7 +1181,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     logger.info("File Copy %s -> %s \nprogress:%s"
                                 % (src, dst, 25 + j * copy_progress_coef))
 
-                    # create or update direction folder and copy files inside
+                    # Create or update direction folder and copy files inside
                     try:
                         os.makedirs(os.path.dirname(dst))
                     except OSError:
@@ -1194,6 +1194,10 @@ class MakeUbiDelivery(CopyAssetsAction):
                                 logger.info("%s has been updated." % shot_files_update.replace(".mp4",""))
                         else:
                             shutil.copytree(src, dst, copy_function=self.update_file)
+                            length_src = len(os.listdir(src))
+                            length_dst = len(os.listdir(dst))
+                            if length_dst != length_src:
+                                logger.warning("%s %d .exr frames are missing " % (dst.split('\\')[-1], length_src - length_dst))
                     except Exception as e:
                         print(e)
                     else:
