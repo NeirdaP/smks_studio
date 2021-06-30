@@ -1076,7 +1076,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                         dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
                     result[src] = dst
 
-                    if self.sanity_check_and_remove.get():
+                    if self.check_and_remove_covid.get():
                         # Sanity check & remove and  of Maya Scene
                         if src.endswith(".ma"):
                             remove = False
