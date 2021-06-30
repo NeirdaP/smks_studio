@@ -881,7 +881,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             if get_maya_actor_gpu:
                 output_type.append(MayaGPUActor)
 
-            actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets) #Need to be cast because of the isinstance() function inside - Need to be check by Steeve
+            actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets)
 
             actor_type_number = len(output_type)
             if get_dependencies:
@@ -1021,7 +1021,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                 length_asset_list = len(asset_to_deliver)
                 length_total_asset = length_asset_list + len(asset_already_get)
                 asset_name = asset_to_deliver.pop()
-                dict_log_level_dependencies = "Asset copy %(asset_name)s %(i)d/%(asset_numbers)d \nprogress:%(progress_bar)s"
+                log_message = "Asset copy %(asset_name)s %(i)d/%(asset_numbers)d \nprogress:%(progress_bar)s"
                 dict_log = dict(
                     asset_name=asset_name,
                     i=i+1,
@@ -1029,7 +1029,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     progress_bar=(i+1/length_total_asset)
                 )
                 # Process the corresponding asset
-                logger.info(dict_log_level_dependencies % dict_log)
+                logger.info(log_message % dict_log)
 
                 asset = self._assets.get_mapped(asset_name)
                 dependencies_assets = set()
@@ -1047,9 +1047,9 @@ class MakeUbiDelivery(CopyAssetsAction):
                                             get_dependencies=self.get_dependencies.get()
                                         ))
                 asset_already_get.add(asset_name)
-                for asset_dependency in dependencies_assets:  # Check if they are some asset which the given asset depend
-                    if asset_dependency not in asset_already_get:  # Make sure we didn't already make pass the asset
-                        asset_to_deliver.append(asset_dependency)
+                for dependency_asset in dependencies_assets:
+                    if dependency_asset not in asset_already_get:  # Make sure we didn't already make pass the asset
+                        asset_to_deliver.append(dependency_asset)
                 self._add_asset_kitsu_files(asset, dst_folder, src_path, logger)
                 i += 1
 
