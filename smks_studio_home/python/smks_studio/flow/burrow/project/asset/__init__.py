@@ -743,7 +743,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     _assets = flow.Parent()
 
     get_dependencies = flow.BoolParam(True)
-    sanity_check_and_remove = flow.BoolParam(False)
+    check_and_remove_covid = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
