@@ -549,10 +549,10 @@ class LockAssetForExport(SmksAction):
     def get_buttons(self):
         # Create list
         self.message.set('Add or Remove Custom Property "Lock"')
-        button = [self.OK_BTN, self.DEL_BTN, self.CANCEL_BTN]
-        return button
+        BUTTON = [self.OK_BTN, self.DEL_BTN, self.CANCEL_BTN]
+        return BUTTON
 
-    def run(self, button):
+    def run(self, BUTTON):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
         from smks_studio.flow.common.dcc_scripts.blender import utils
         import logging
@@ -568,14 +568,15 @@ class LockAssetForExport(SmksAction):
                 asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
                 asset_obj_lists.add(asset_col)
 
-                if button == 'Cancel':
+                if BUTTON == 'Cancel':
                     return
+
                 for asset_obj in asset_obj_lists:
                     namespace = asset_obj.get('reference_id')
                     root_name = get_root_from_reference(namespace)
-                    if button == 'Set':
+                    if BUTTON == 'Set':
                         root_name['lock_asset'] = True
-                    elif button == 'Remove':
+                    elif BUTTON == 'Remove':
                         del root_name['lock_asset']
             logger.info("Update Custom property Ended")
 
@@ -586,7 +587,7 @@ class FixCanopyDamaged(flow.Action):
     .. codeauthor:: Meddy BOUKHEDOUMA>
     """
 
-    all_btn, selection_btn, cancel_btn = "All", "Selection", "Cancel"
+    ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All", "Selection", "Cancel"
 
     def needs_dialog(self):
         return True
@@ -594,37 +595,34 @@ class FixCanopyDamaged(flow.Action):
     def get_buttons(self):
         # Create list
         # self.message.set('Add Weight Normal Modifier in "*MSH_BrkGlass*"')
-        button = [self.all_btn, self.selection_btn, self.cancel_btn]
+        button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return button
 
     def run(self, button):
         import bpy
         import logging
-
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
         obj_context = bpy.context.object
 
         '''CBB add a input text for select custom objects in the scene'''
 
-        if button == 'All':
+        if button == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
                 if 'PR_Nebulous_Canopy_Shards:Shard' in obj.name:
                     if not any([m for m in obj.modifiers if m.type == 'WEIGHTED_NORMAL']):
                         print('WEIGHTED_NORMAL : ' + str(obj.name))
                         obj.modifiers.new(name='FixDamage', type='WEIGHTED_NORMAL')
-
             logger.info("End of process for all 'PR_Nebulous_Canopy_Shards:Shard' in the scene")
 
-        elif button == 'Selection':
+        elif button == self.SELECTION_BTN:
             for obj in bpy.context.selected_objects:
                 if not any([m for m in obj.modifiers if m.type == 'WEIGHTED_NORMAL']):
                     print('WEIGHTED_NORMAL : ' + str(obj.name))
                     obj.modifiers.new(name='FixDamage', type='WEIGHTED_NORMAL')
-
             logger.info("End of process")
 
-        elif button == 'Cancel':
+        elif button == self.CANCEL_BTN:
             return
 
 class AddDisplacement(flow.Action):
@@ -632,7 +630,7 @@ class AddDisplacement(flow.Action):
     Create button import json and export json render settings.
     .. codeauthor:: Meddy BOUKHEDOUMA>
     """
-    all_btn, selection_btn, cancel_btn = "All->LB_Nebulous_Hall_Archi", "Selection->LB_Nebulous_Hall_Archi", "Cancel"
+    ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All-LB_Nebulous_Hall_Archi", "Selection-LB_Nebulous_Hall_Archi", "Cancel"
 
     def needs_dialog(self):
         return True
@@ -640,62 +638,40 @@ class AddDisplacement(flow.Action):
     def get_buttons(self):
         # Create list
         # self.message.set('Add displacement Modifier in "*LB_Nebulous_Hall_Archi*"')
-        button = [self.all_btn, self.selection_btn, self.cancel_btn]
+        button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return button
+
+    def process(self, obj):
+        if 'LB_Nebulous_Hall_Archi' in obj.name:
+            if 'MSH_FloorBlueDecals.001' in obj.name:
+                if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
+                    modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
+                    obj.modifiers["FixDisplacement"].strength = 0.006
+            elif 'MSH_WhiteBlueDecals.001' in obj.name:
+                if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
+                    modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
+                    obj.modifiers["FixDisplacement"].strength = 0.008
+            elif 'MSH_YellowDecals.001' in obj.name:
+                if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
+                    modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
+                    obj.modifiers["FixDisplacement"].strength = 0.010
 
     def run(self, button):
         import bpy
         import logging
-
         logger = logging.getLogger("kabaret.smks_studio.blender")
-        obj_context = bpy.context.object
+        logger.info("Begin the process")
 
-        '''CBB add a input text for select custom objects in the scene'''
-
-        if button == 'All->LB_Nebulous_Hall_Archi':
+        if button == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
-                #print(obj.name)
-                if 'LB_Nebulous_Hall_Archi' in obj.name:
-                    print(obj.name)
-                    #print(obj.users_collection)
-                    if 'MSH_FloorBlueDecals.001' in obj.name:
-                        if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                            print('DISPLACE : ' + str(obj.name))
-                            modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                            obj.modifiers["FixDisplacement"].strength = 0.006
-                    elif 'MSH_WhiteBlueDecals.001' in obj.name:
-                        if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                            print('DISPLACE : ' + str(obj.name))
-                            modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                            obj.modifiers["FixDisplacement"].strength = 0.008
-                    elif 'MSH_YellowDecals.001' in obj.name:
-                        if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                            print('DISPLACE : ' + str(obj.name))
-                            modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                            obj.modifiers["FixDisplacement"].strength = 0.010
-
-        elif button == 'Selection->LB_Nebulous_Hall_Archi':
+                self.process(obj)
+        elif button == self.SELECTION_BTN:
             for obj in bpy.context.selected_objects:
-                print(obj.name)
-                if 'LB_Nebulous_Hall_Archi' in obj.name:
-                    if 'MSH_FloorBlueDecals.001' in obj.name:
-                        if not any([m for m in obj.modifiers if m.type == 'FixDisplacement']):
-                            print('DISPLACE : ' + str(obj.name))
-                            modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                            obj.modifiers["FixDisplacement"].strength = 0.006
-                    elif 'MSH_WhiteBlueDecals.001' in obj.name:
-                        if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                            print('DISPLACE : ' + str(obj.name))
-                            modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                            obj.modifiers["FixDisplacement"].strength = 0.008
-                    elif 'MSH_YellowDecals.001' in obj.name:
-                        if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                            print('DISPLACE : ' + str(obj.name))
-                            modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                            obj.modifiers["FixDisplacement"].strength = 0.010
-
-        elif button == 'Cancel':
+                self.process(obj)
+        elif button == self.CANCEL_BTN:
             return
+
+        logger.info("End of process")
 
 
 class RenderSettingJsonExport(flow.Action):
@@ -704,7 +680,7 @@ class RenderSettingJsonExport(flow.Action):
     .. codeauthor:: Meddy BOUKHEDOUMA>
     """
 
-    Export_Json_Render_Settings, Import_Json_Render_Settings, cancel_btn = "Copy render settings", "Import render settings", "Cancel"
+    Export_Json_Render_Settings, Import_Json_Render_Settings, cancel_btn = "Copy", "Import", "Cancel"
     i = []
 
     def needs_dialog(self):
@@ -714,17 +690,6 @@ class RenderSettingJsonExport(flow.Action):
         button = [self.Export_Json_Render_Settings, self.Import_Json_Render_Settings, self.cancel_btn]
         return button
 
-    def is_valid(self, i):
-        # get the current scene
-        scn = bpy.context.scene
-
-        if i[0].startswith('_'):
-            return False
-        if not type(i[1]) in primitive_types:
-            return False
-        if scn.is_property_readonly(i[0]):
-            return False
-        return True
 
     def set_render_setting(self):
         import bpy
@@ -734,8 +699,7 @@ class RenderSettingJsonExport(flow.Action):
         # get the current scene
         scn = bpy.context.scene
         settings = inspect.getmembers(scn, lambda i: not (inspect.isroutine(i)))
-        primitive_types = \
-            {int, str, float, bool}
+        primitive_types = {int, str, float, bool}
 
         new_setting = dict()
         for i in settings:
