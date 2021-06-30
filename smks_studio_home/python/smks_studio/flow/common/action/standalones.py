@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 
 from kabaret import flow
 
@@ -248,7 +249,13 @@ class _NullableNoArgExecution(_NoArgExecution):
         return super(_NullableNoArgExecution, self).needs_dialog()
 
     def allow_context(self, context):
-        if self._get_executable('') is None:
+        try:
+            executable = self._get_executable('')
+        except Exception as e:
+            logging.getLogger("kabaret.smks_studio.apps").warning("Cannot use %s (%s)" % (self.name, e))
+            executable = None
+
+        if executable is None:
             return False
         return True
 
