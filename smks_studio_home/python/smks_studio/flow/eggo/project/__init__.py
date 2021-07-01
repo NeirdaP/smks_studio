@@ -5,8 +5,6 @@ EggoProject
 
 """
 
-# TODO: Remove every 'Bank' by ctrl+'F'
-
 # lib imports
 import os
 
@@ -19,7 +17,7 @@ from smks_studio.flow.common.jobs.batch import BatchesMap
 
 # from .prod.refs import Refs
 # from .prod.prod import Prods
-from .bank import Banks
+from .asset import Assets
 
 from .settings import Settings
 from .admin import Admin
@@ -37,11 +35,9 @@ class EggoProject(SmksProject):
 
     open = flow.Child(Launchers).ui(hidden=True)
 
-    # preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False)
-    # prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False)
-
-    # TODO: replace banks by assets here and update files
-    banks = flow.Child(Banks).ui(columns_width=(30, 70), auto_fit=False, expanded=True)
+    assets = flow.Child(Assets).ui(
+        show_filter=True, columns_width=(40, 40), auto_fit=False, sort_by="Name", expanded=True
+    )
 
     batches_map = flow.Child(BatchesMap)
 
@@ -72,24 +68,6 @@ class EggoProject(SmksProject):
     def get_user_away_path(self):
         return os.path.join(self.get_away_path(), 'Users', os.environ['USERNAME'])
 
-    def get_settings(self):
-        default_bank = self.banks.get_default_bank()
-        if default_bank:
-            return default_bank.settings
-        return self.get_default_settings()
-
-    def get_default_settings(self):
-        return self.banks.create_bank
-
-    def get_default_maya_settings_dict(self):
-        settings = self.get_default_settings()
-        settings_dict = settings.image.as_dict()
-        settings_dict.update(settings.maya.as_dict())
-        return settings_dict
-
-    def get_default_bank(self):
-        return self.banks.get_default_bank()
-
     def get_repo_path(self, abs_work_path):
         """
         Return the repo_root, in_repo_path for the given absolute work path.
@@ -112,13 +90,10 @@ class EggoProject(SmksProject):
         return super(EggoProject, self).object_from_path(path)
 
     def unit_test(self):
-        from smks_studio.flow.eggo.project.bank import CreatePropAction
+        from smks_studio.flow.eggo.project.asset import CreatePropAction
 
-        self.banks.create_bank.bank_name.set("BankTest")
-        self.banks.create_bank.run('')
-        bank = self.banks.get_mapped("BankTest")
-        bank.assets.create_asset.type.set(CreatePropAction.ASSET_TYPE.__name__)
-        bank.assets.create_asset.asset_name.set("AssetTest")
-        bank.assets.create_asset.run('')
-        asset = bank.assets.get_mapped("AssetTest")
+        self.assets.create_asset.type.set(CreatePropAction.ASSET_TYPE.__name__)
+        self.assets.create_asset.asset_name.set("AssetTest")
+        self.assets.create_asset.run('')
+        asset = self.assets.get_mapped("AssetTest")
         asset.unit_test()
