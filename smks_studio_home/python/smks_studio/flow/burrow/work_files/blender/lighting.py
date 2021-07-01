@@ -638,41 +638,45 @@ class AddDisplacement(flow.Action):
     def get_buttons(self):
         # Create list
         # self.message.set('Add displacement Modifier in "*LB_Nebulous_Hall_Archi*"')
-        button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
-        return button
+        BUTTON = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
+        return BUTTON
 
-    def process(self, obj):
-        if 'LB_Nebulous_Hall_Archi' in obj.name:
-            if 'MSH_FloorBlueDecals.001' in obj.name:
-                if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                    modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                    obj.modifiers["FixDisplacement"].strength = 0.006
-            elif 'MSH_WhiteBlueDecals.001' in obj.name:
-                if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                    modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                    obj.modifiers["FixDisplacement"].strength = 0.008
-            elif 'MSH_YellowDecals.001' in obj.name:
-                if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                    modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                    obj.modifiers["FixDisplacement"].strength = 0.010
+    def add_displace_modifier(self, obj, strength):
+        if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
+            modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
+            obj.modifiers["FixDisplacement"].strength = strength
 
-    def run(self, button):
+    def run(self, BUTTON):
         import bpy
         import logging
         logger = logging.getLogger("kabaret.smks_studio.blender")
         logger.info("Begin the process")
 
-        if button == self.ALL_BTN:
+        if BUTTON == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
-                self.process(obj)
-        elif button == self.SELECTION_BTN:
+                #self.add_displace_modifier(obj)
+                if 'LB_Nebulous_Hall_Archi' in obj.name:
+                    if 'MSH_FloorBlueDecals.001' in obj.name:
+                        self.add_displace_modifier(obj, 0.006)
+                    elif 'MSH_WhiteBlueDecals.001' in obj.name:
+                        self.add_displace_modifier(obj, 0.008)
+                    elif 'MSH_YellowDecals.001' in obj.name:
+                        self.add_displace_modifier(obj, 0.010)
+
+        elif BUTTON == self.SELECTION_BTN:
             for obj in bpy.context.selected_objects:
-                self.process(obj)
-        elif button == self.CANCEL_BTN:
+                #self.add_displace_modifier(obj)
+                if 'LB_Nebulous_Hall_Archi' in obj.name:
+                    self.add_displace_modifier(obj, 0.006)
+                elif 'MSH_WhiteBlueDecals.001' in obj.name:
+                    self.add_displace_modifier(obj, 0.008)
+                elif 'MSH_YellowDecals.001' in obj.name:
+                    self.add_displace_modifier(obj, 0.010)
+
+        elif BUTTON == self.CANCEL_BTN:
             return
 
         logger.info("End of process")
-
 
 class RenderSettingJsonExport(flow.Action):
     """
@@ -691,7 +695,7 @@ class RenderSettingJsonExport(flow.Action):
         return button
 
 
-    def set_render_setting(self):
+    def export_render_setting(self):
         import bpy
         import inspect
         import json
@@ -766,7 +770,7 @@ class RenderSettingJsonExport(flow.Action):
         with open('C:\RenderSetting.json', 'w', encoding='utf-8') as f:
             json.dump(new_setting, f, ensure_ascii=False, indent=4)
 
-    def get_render_setting(self):
+    def import_render_setting(self):
         import json
         import bpy
 
@@ -782,9 +786,9 @@ class RenderSettingJsonExport(flow.Action):
         import logging
         logger = logging.getLogger("kabaret.smks_studio.blender")
         if button == 'Copy render settings':
-            self.set_render_setting()
+            self.export_render_setting()
         elif button == 'Import render settings':
-            self.get_render_setting()
+            self.import_render_setting()
         elif button == 'Cancel':
             return
 
