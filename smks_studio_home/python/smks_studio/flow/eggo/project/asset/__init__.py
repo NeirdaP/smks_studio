@@ -1,0 +1,384 @@
+"""
+The Bank Module
+"""
+
+# lib imports
+import kabaret.flow as flow
+
+from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+
+# smks_studio.flow.organ imports
+from smks_studio.flow.common.user import UserDepartments
+
+from smks_studio.flow.common.file.file import Folder
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.browsing.browser import Browser
+
+from .asset import Asset, Char, Prop, Set
+from ..settings import ImageSettings, Settings
+
+from smks_studio.utils.flow_utils import SyncWithDiskAction
+
+try:
+    from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
+except ImportError:
+    InGridConfig, ShowInGridDialogAction = flow.Object, flow.Action
+
+
+class _CreateAssetAction(SmksAction):
+
+    _assets = flow.Parent()
+    asset_name = flow.Param('')
+
+    ASSET_TYPE = None  # must be set in subclasses
+
+    CANCEL, OK, OK_GOTO = 'Cancel', 'Create', 'Create and Open'
+
+    def get_buttons(self):
+        from smks_studio.flow.common.user import UserType
+        current_user = self.root().session().cmds.Flow.current_user()
+        if UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST):
+            self.message.set("<font color='orange'><b>Please ask your lead before creating an asset !</b></orange>")
+        return [self.CANCEL, self.OK, self.OK_GOTO]
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        asset_name = str(self.asset_name.get().strip())  # be sure to avoid unicodes!!
+        if not asset_name:
+            self.message.set('Please enter an Asset Name')
+            return self.get_result(close=False)
+
+        asset_names = self._assets.mapped_names()
+        if asset_name in asset_names:
+            self.message.set('The Asset %r already exists in %s.' % (asset_name, self._assets.name()))
+            return
+
+        asset = self._assets.add(asset_name, self.ASSET_TYPE)
+        self._assets.touch()
+
+        self.message.set('Asset %r Created.' % (asset_name,))
+        self.asset_name.set('')
+
+        if button == self.OK_GOTO:
+            return self.get_result(goto=asset.oid())
+        else:
+            return self.get_result(close=False)
+
+
+class CreateCharAction(_CreateAssetAction):
+
+    ASSET_TYPE = Char
+
+
+class CreatePropAction(_CreateAssetAction):
+
+    ASSET_TYPE = Prop
+
+# TODO: change set to env
+class CreateSetAction(_CreateAssetAction):
+
+    ASSET_TYPE = Set
+
+
+
+class AssetTypeChoice(flow.values.ChoiceValue):
+
+    CHOICES = {
+        CreateCharAction.ASSET_TYPE.__name__: CreateCharAction.ASSET_TYPE,
+        CreatePropAction.ASSET_TYPE.__name__: CreatePropAction.ASSET_TYPE,
+        CreateSetAction.ASSET_TYPE.__name__: CreateSetAction.ASSET_TYPE,  # TODO: change set to env
+    }
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_asset_type(self):
+        return self.CHOICES[self.get()]
+
+
+class CreateOneAssetAction(_CreateAssetAction):
+
+    ICON = 'actor'
+
+    type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice)
+
+    def get_buttons(self):
+        self.message.set("Enter the new asset name:")
+        return super(CreateOneAssetAction, self).get_buttons()
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        asset_name = str(self.asset_name.get())  # be sure to avoid unicodes!!
+        if not asset_name:
+            self.message.set("<font color='#F05656'>Please enter the new asset name:</font>")
+            return self.get_result(close=False)
+
+        asset_names = self._assets.mapped_names()
+        if asset_name in asset_names:
+            self.message.set("<font color='#F05656'>The Asset %r already exists in %s.</font>"
+                             % (asset_name, self._assets.name()))
+            return self.get_result(close=False)
+
+        new_asset = self._assets.add(asset_name, self.type.get_asset_type())
+        self._assets.touch()
+
+        self.message.set('Asset %r Created.' % (asset_name,))
+        self.asset_name.set('')
+        if button == self.OK_GOTO:
+            return self.get_result(goto=new_asset.oid())
+        return self.get_result()
+
+
+class CreateMultiAction(_CreateAssetAction):
+
+    ICON = 'actors'
+
+    type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice)
+
+    def get_buttons(self):
+        self.message.set("Enter asset names separated by space")
+        return ['Cancel', 'Create']
+
+    def run(self, button):
+        if button == 'Create':
+            for name in self.asset_name.get().replace('\n', ' ').split(' '):
+                asset_name = str(name.strip())  # be sure to avoid unicodes!!
+                if not asset_name:
+                    continue
+
+                asset_names = self._assets.mapped_names()
+                if asset_name in asset_names:
+                    self.message.set('The Asset %r already exists in %s.' % (asset_name, self._assets.name()))
+                    continue
+
+                self._assets.add(asset_name, self.type.get_asset_type())
+                self._assets.touch()
+
+                self.message.set('Asset %r Created.' % (asset_name,))
+                self.asset_name.set('')
+        return self.get_result()
+
+
+class CreateFromAction(_CreateAssetAction):
+
+    ICON = 'duplicate_actor'
+
+    from_asset = flow.Connection()
+    bash_mode = flow.Param(True).ui(editor='bool')
+    with_maps = flow.Param(True).ui(editor='bool')
+    with_cases = flow.Param(True).ui(editor='bool')
+
+    status = flow.Param('').ui(editor='textarea', editable=False, html=True)
+    CANCEL, OK = "Cancel", "Create"
+
+    def needs_dialog(self):
+        self.from_asset.set(None)
+        self.status.set("Status:\n<br>")
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        import time
+        if button == self.CANCEL:
+            return
+        if not self.asset_name.get():
+            self.status.set("<font color='#F05656'>Please set a name !</font>")
+            return self.get_result(close=False)
+        if self._assets.has_mapped_name(self.asset_name.get()):
+            self.status.set("<font color='#F05656'>Asset name is already taken !</font>")
+            return self.get_result(close=False)
+        if not self.from_asset.get():
+            self.status.set("<font color='#F05656'>Please set a valid asset !</font>")
+            return self.get_result(close=False)
+
+        asset_name = str(self.asset_name.get().strip())
+        self.ASSET_TYPE = self.from_asset.get().__class__
+        super(CreateFromAction, self).run(button)
+        asset = self._assets.get_mapped(asset_name)
+        asset.grab_from_asset.from_asset.set(self.from_asset.get())
+        asset.grab_from_asset.with_cases.set(self.with_cases.get())
+        asset.grab_from_asset.bash_mode.set(self.bash_mode.get())
+        asset.grab_from_asset.with_maps.set(self.with_maps.get())
+        asset.grab_from_asset.publish_and_validate_after_clone.set(True)
+        asset.grab_from_asset.warned = asset.grab_from_asset.sources()  # bypass warning
+        asset.grab_from_asset.run(asset.grab_from_asset.OK)
+        self.status.set(asset.grab_from_asset.status.get())
+        time.sleep(1)
+        return self.get_result(close=True)
+
+
+class ToggleChoiceSelectionAction(flow.Action):
+
+    _choice = flow.Parent()
+    _choices = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._choice.is_selected.set(not self._choice.is_selected.get())
+        self._choices.touch()
+        return self.get_result(close=False)
+
+
+class AssetChoice(flow.SessionObject):
+
+    is_selected = flow.Param(False).ui(editor='bool')
+    select = flow.Child(ToggleChoiceSelectionAction).ui(label='Select/Deselect')
+
+
+class AssetsChoices(flow.DynamicMap):
+
+    _assets = flow.Parent(2)
+
+    @classmethod
+    def mapped_type(cls):
+        return AssetChoice
+
+    def _fill_row_style(self, style, item, row):
+        if item.is_selected.get():
+            style['icon'] = ('icons.gui', 'opened_garbage')
+        else:
+            style['icon'] = ('icons.gui', 'empty')
+
+    def mapped_names(self, page_num=0, page_size=None):
+        return self._assets.mapped_names(page_num, page_size)
+
+    def get(self):
+        selected = []
+        for item in self.mapped_items():
+            if item.is_selected.get():
+                selected.append(item)
+        return selected
+
+    def set(self, asset_names):
+        selected = []
+        for item in self.mapped_items():
+            item.is_selected.set(item.name() in asset_names)
+        return selected
+
+
+class RemoveAssetsAction(SmksAction):
+
+    _assets = flow.Parent()
+
+    assets = flow.Child(AssetsChoices).ui(show_filter=True)
+    password = flow.SessionParam('').ui(editor='password')
+
+    MESSAGE = "<font color='orange'>WARNING: this action is not undoable</font>\n<br>" \
+              "Select the asset you want to remove (right-click > Select):"
+    CANCEL, OK = 'Cancel', 'Go for it man !'
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.PROD)
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set(self.MESSAGE)
+        self.password.set('')
+        self.assets.set([])
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button != self.CANCEL:
+            if self.password.get() != "FUCKIT":
+                self.message.set(self.MESSAGE + "\n<br><font color='#F05656'>Wrong password :p</font>")
+                return self.get_result(close=False)
+            for asset in self.assets.get():
+                self._assets.remove(asset.name())
+            self._assets.touch()
+
+
+class Assets(SmksMap, FolderMixin):
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
+
+    ICON = 'asset'
+
+    create_asset = flow.Child(CreateOneAssetAction)
+    create_multi = flow.Child(CreateMultiAction)
+    create_from = flow.Child(CreateFromAction)
+
+    remove_assets = flow.Child(RemoveAssetsAction).ui(group='Admin')
+
+    sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
+
+    @classmethod
+    def mapped_type(cls):
+        return Asset
+
+    # TODO: Add label (Eggo, Enemy, Boss, Level_*, Item)
+    def columns(self):
+        return ['Name', 'Type']
+
+    # TODO: sort rows
+    # TODO: Add label (Eggo, Enemy, Boss, Level_*, Item)
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        row['Type'] = type(item).__name__.rsplit('.', 1)[-1]
+
+    def _fill_row_style(self, style, item, row):
+        super(Assets, self)._fill_row_style(style, item, row)
+        if type(item) == Char:
+            style['icon'] = 'actor'
+        if type(item) == Prop:
+            style['icon'] = 'prop'
+        if type(item) == Set:
+            style['icon'] = 'set'  # TODO: change set to env
+
+    def path_basename(self):
+        return ''
+
+    def _sync_with_disk(self, logger, recursive=False):
+        asset_type_names = (
+            'char',
+            'prop',
+            'set',  # TODO: change set to env
+        )
+        for type_name in asset_type_names:
+            self._sync_assets_with_disk(type_name, logger, recursive)
+
+        logger('Done syncing', self.oid())
+
+    def _sync_assets_with_disk(self, asset_type_name, logger, recursive):
+        import os
+
+        path = self.path()+'/'+(asset_type_name+'s').upper()
+        if not os.path.isdir(path):
+            logger('No', asset_type_name, 'found on disk')
+            return
+
+        folders = [
+            name for name in
+            os.listdir(path)
+            if (
+                '.' not in name
+                and '-' not in name
+                and os.path.isdir(path+'/'+name)
+            )
+        ]
+        for name in folders:
+            if name in self.mapped_names():
+                logger(' skipping', name, '(already exists)')
+            else:
+                logger('Adding', asset_type_name, name)
+                self.create_asset.type.set(asset_type_name.title())
+                self.create_asset.asset_name.set(name)
+                self.create_asset.run(None)
+            if recursive:
+                asset = self.get_mapped(name)
+                asset._sync_with_disk(logger, recursive)
+
+        logger('Done syncing', self.oid())
