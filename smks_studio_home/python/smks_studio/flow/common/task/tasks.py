@@ -137,6 +137,38 @@ class AssetsChoices(SmksMultiChoice):
     def unfiltered_choices(self):
         return self._assets.mapped_names()
 
+class UpdateDeliveryInformation(flow.Action):
+
+    _copy_assets_action = flow.Parent()  # Is it good ?
+
+    information = flow.Computed("Salut").ui(mode='d')
+    def needs_dialog(self):
+        return False
+
+    def summary(self):
+        package = self._copy_assets_action.to_package.get()
+        if self._copy_assets_action.is_asset_delivery():
+            asset_number = len(package)
+            info = '<b>%s</b> Asset' 's' if asset_number > 1 else '' ' selected' % asset_number
+        # Check the first item to check if
+        shot_number = 0
+        sequences_number = 0
+        asset_number = 0
+        # info = "<b>%d Shots in %d Sequences</b>" % (shot_number, sequences_number)
+        return info
+
+    def get_buttons(self):
+        return ['Update Informations']
+
+    def process(self):
+
+        pass
+
+    def run(self, button):
+        import threading
+        if button == 'Update Informations':
+            self.touch()
+
 
 class CopyAssetsAction(SmksAction):
     REPORT_STYLE = """
@@ -159,6 +191,9 @@ class CopyAssetsAction(SmksAction):
     package_name = flow.Param("SmksDelivery")
     to_package = flow.Param([], AssetsChoices)
 
+    update_information = flow.Child(UpdateDeliveryInformation)
+
+
     DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
     OK = 'Copy'
 
@@ -174,6 +209,14 @@ class CopyAssetsAction(SmksAction):
         self.csv_writer = csv.writer(self.package_csv, quotechar='|', quoting=csv.QUOTE_MINIMAL)
 
         self.package_html.write("""<style>%s</style>""" % self.REPORT_STYLE)
+
+    def is_asset_delivery(self):
+        """
+        Override this function if you want to make a shot delivery
+        :return: True if the delivery is an asset delivery
+        """
+        return True
+
 
     def add_report_row(self, row):
         # write report

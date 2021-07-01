@@ -986,7 +986,6 @@ class MakeUbiDelivery(CopyAssetsAction):
                         logger.warning("%s has no Lookdev preview or attachment file found in Kitsu" % asset.name())
         return to_copy
 
-
     def process(self, process_assets=True):
         import shutil
         import logging
