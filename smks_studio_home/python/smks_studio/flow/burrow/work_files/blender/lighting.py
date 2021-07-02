@@ -221,7 +221,7 @@ class CorrectSmokeAction(flow.Action):
     object_aligned_Y = flow.FloatParam(0)
     object_aligned_Z = flow.FloatParam(30)
 
-    randomize = flow.FloatParam(5.690).ui(tooltip= "Set the random factor parameter") #Parameter see on Gontran's scene
+    randomize = flow.FloatParam(5.690).ui(tooltip="Set the random factor parameter")  # Parameter see on Gontran's scene
     scale_particle_size = flow.FloatParam(0.869)
     # multiply_number = flow.FloatParam(70).ui(tooltip="Set number to (start_frame*end_frame)*multiply_number")
     bake_animation = flow.BoolParam(False).ui(tooltip="Check the first and latest frame of any emission and bake the animation")
