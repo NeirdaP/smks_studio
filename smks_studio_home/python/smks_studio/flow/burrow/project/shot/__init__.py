@@ -1019,6 +1019,10 @@ class MakeUbiDelivery(CopyAssetsAction):
     def __init__(self, parent, name):
         super(MakeUbiDelivery, self).__init__(parent, name)
 
+    # Override this function to have the proper informations
+    def is_asset_delivery(self):
+        return False
+
     def update_file(self, src, dst):
         import shutil
         from smks_studio.utils.file import file_modification_date
