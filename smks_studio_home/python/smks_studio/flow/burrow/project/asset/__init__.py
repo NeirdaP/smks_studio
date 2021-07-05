@@ -796,10 +796,10 @@ class MakeUbiDelivery(CopyAssetsAction):
                                 to_copy.add(object_linked)
                                 if "Actorize" in object_linked:
                                     dependent_asset = Path(object_linked.split("\\Actorize")[0]).parts[-1]
-                                    dependencies_assets.add(dependent_asset)
+                                    dependencies_assets.append(dependent_asset)
                                 if "Lookdev" in object_linked:
                                     dependent_asset = Path(object_linked.split("\\Lookdev")[0]).parts[-1]
-                                    dependencies_assets.add(dependent_asset)
+                                    dependencies_assets.append(dependent_asset)
 
                         check_int += 1
             if types is not None:
@@ -824,7 +824,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                                  get_maya_actor_gpu=False,
                                  get_blender_look_dev=False,
                                  get_textures_folder=False,
-                                 get_dependencies=False,
+                                 get_dependencies=False
                                  ):
         """
         Return list of all the specific file of the Ubisoft asset delivery for a given asset from Kabaret
@@ -836,13 +836,15 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         import logging
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor, SceneDescriptionActor
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
         from smks_studio.flow.burrow.products.images.render import RenderProduct
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
 
+        is_background = isinstance(asset, SetTask)
         to_copy = set()
+
 
         task_name = "Actorize"
         try:
@@ -852,19 +854,21 @@ class MakeUbiDelivery(CopyAssetsAction):
         else:
             out = actorize_task.outputs.mapped_items()
             output_type = []
-            if get_maya_actor_anim:
-                output_type.append(MayaAnimActor)
-            if get_blender_actor_render_lo:
-                output_type.append(BlenderActorRenderLO)
-            if get_blender_actor_render_hi:
-                output_type.append(BlenderActorRenderHI)
-            if get_blender_actor_render_md:
-                output_type.append(BlenderActorRenderMD)
-            if get_maya_actor_layout:
-                output_type.append(MayaLayoutActor)
-            if get_maya_actor_gpu:
-                output_type.append(MayaGPUActor)
-
+            if not is_background:  # Check the asset is a Background
+                if get_maya_actor_anim:
+                    output_type.append(MayaAnimActor)
+                if get_blender_actor_render_lo:
+                    output_type.append(BlenderActorRenderLO)
+                if get_blender_actor_render_hi:
+                    output_type.append(BlenderActorRenderHI)
+                if get_blender_actor_render_md:
+                    output_type.append(BlenderActorRenderMD)
+                if get_maya_actor_layout:
+                    output_type.append(MayaLayoutActor)
+                if get_maya_actor_gpu:
+                    output_type.append(MayaGPUActor)
+            else:
+                output_type.append(SceneDescriptionActor)
             actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets)
 
             actor_type_number = len(output_type)
@@ -884,6 +888,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             output_type = []
             if get_blender_look_dev:
                 output_type.append(BlenderLookdevWork)
+
             has_work = self._add_valid_object(works, tuple(output_type), to_copy)
 
             if not has_work == len(output_type):
@@ -911,7 +916,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         return to_copy
 
-    def _add_asset_kitsu_files(self, asset, dst_folder, src_path, logger):
+    def _add_asset_kitsu_files(self, asset, dst_folder, src_path, logger, bool_problem=False):
         """
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         """
