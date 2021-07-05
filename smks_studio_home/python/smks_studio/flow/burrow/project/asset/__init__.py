@@ -836,42 +836,44 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         import logging
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor, SceneDescriptionActor
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
         from smks_studio.flow.burrow.products.images.render import RenderProduct
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
 
+        is_background = isinstance(asset, SetTask)
         to_copy = set()
 
-        task_name = "Actorize"
-        try:
-            actorize_task = asset.get_task(task_name)
-        except flow.MappedNameError:
-            logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
-        else:
-            out = actorize_task.outputs.mapped_items()
-            output_type = []
-            if get_maya_actor_anim:
-                output_type.append(MayaAnimActor)
-            if get_blender_actor_render_lo:
-                output_type.append(BlenderActorRenderLO)
-            if get_blender_actor_render_hi:
-                output_type.append(BlenderActorRenderHI)
-            if get_blender_actor_render_md:
-                output_type.append(BlenderActorRenderMD)
-            if get_maya_actor_layout:
-                output_type.append(MayaLayoutActor)
-            if get_maya_actor_gpu:
-                output_type.append(MayaGPUActor)
+        if not is_background:  # Check the asset is a Background
+            task_name = "Actorize"
+            try:
+                actorize_task = asset.get_task(task_name)
+            except flow.MappedNameError:
+                logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
+            else:
+                out = actorize_task.outputs.mapped_items()
+                output_type = []
+                if get_maya_actor_anim:
+                    output_type.append(MayaAnimActor)
+                if get_blender_actor_render_lo:
+                    output_type.append(BlenderActorRenderLO)
+                if get_blender_actor_render_hi:
+                    output_type.append(BlenderActorRenderHI)
+                if get_blender_actor_render_md:
+                    output_type.append(BlenderActorRenderMD)
+                if get_maya_actor_layout:
+                    output_type.append(MayaLayoutActor)
+                if get_maya_actor_gpu:
+                    output_type.append(MayaGPUActor)
 
-            actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets)
+                actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets)
 
-            actor_type_number = len(output_type)
-            if get_dependencies:
-                actor_type_number += 1
-            if actor_number < actor_type_number:
-                logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (asset.name(), actor_type_number - actor_number))
+                actor_type_number = len(output_type)
+                if get_dependencies:
+                    actor_type_number += 1
+                if actor_number < actor_type_number:
+                    logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (asset.name(), actor_type_number - actor_number))
 
         task_name = "Lookdev"
         try:
@@ -884,6 +886,8 @@ class MakeUbiDelivery(CopyAssetsAction):
             output_type = []
             if get_blender_look_dev:
                 output_type.append(BlenderLookdevWork)
+            if is_background:
+                output_type.append(SceneDescriptionActor)
             has_work = self._add_valid_object(works, tuple(output_type), to_copy)
 
             if not has_work == len(output_type):
