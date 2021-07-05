@@ -586,7 +586,7 @@ class FixCanopyDamaged(flow.Action):
 
     def get_buttons(self):
         # Create list
-        text = self.message.set('Add Weight Normal Modifier in "*MSH_BrkGlass*"')
+        self.message.set('Add Weight Normal Modifier in "*MSH_BrkGlass*"')
         button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return button
 
@@ -594,9 +594,6 @@ class FixCanopyDamaged(flow.Action):
         import bpy
         import logging
         logger = logging.getLogger("kabaret.smks_studio.blender")
-
-        obj_context = bpy.context.object
-
 
         if button == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
@@ -623,15 +620,13 @@ class AddDisplacement(flow.Action):
         return True
 
     def get_buttons(self):
-        # Create list
-        # self.message.set('Add displacement Modifier in "*LB_Nebulous_Hall_Archi*"')
         button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return button
 
 
     def add_displace_modifier(self, obj, strength):
         if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-            modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
+            obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
             obj.modifiers["FixDisplacement"].strength = strength
 
     def run(self, button):
@@ -642,7 +637,6 @@ class AddDisplacement(flow.Action):
 
         if button == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
-                #self.add_displace_modifier(obj)
                 if 'LB_Nebulous_Hall_Archi' in obj.name:
                     if 'MSH_FloorBlueDecals.001' in obj.name:
                         self.add_displace_modifier(obj, 0.006)
@@ -653,7 +647,6 @@ class AddDisplacement(flow.Action):
 
         elif button == self.SELECTION_BTN:
             for obj in bpy.context.selected_objects:
-                #self.add_displace_modifier(obj)
                 if 'LB_Nebulous_Hall_Archi' in obj.name:
                     self.add_displace_modifier(obj, 0.006)
                 elif 'MSH_WhiteBlueDecals.001' in obj.name:
@@ -685,8 +678,6 @@ class RenderSettingJsonExport(flow.Action):
         import inspect
         import json
 
-        print('__EXPORT DATA JSON__')
-
         # get the current scene
         scn = bpy.context.scene
         settings = inspect.getmembers(scn, lambda i: not (inspect.isroutine(i)))
@@ -703,8 +694,6 @@ class RenderSettingJsonExport(flow.Action):
             else:
                 new_setting.update({i})
 
-        print(new_setting)
-
         preferences = bpy.context.preferences
         cycles_preferences = preferences.addons["cycles"].preferences
         cuda_devices, opencl_devices = cycles_preferences.get_devices()
@@ -712,15 +701,11 @@ class RenderSettingJsonExport(flow.Action):
 
         for device in devices:
             if device.type == "CPU":
-                print("CPU")
                 i = ("device", device.type)
                 new_setting.update({i})
             else:
-                print("GPU")
                 i = ("device", device.type)
                 new_setting.update({i})
-
-        print(new_setting)
 
         for scene in bpy.data.scenes:
             tile_size_x = ("tile_x", scene.render.tile_x)
@@ -765,8 +750,6 @@ class RenderSettingJsonExport(flow.Action):
         with open(self.path_destination.get()) as f:
             data = json.load(f)
         for section, value in data.items():
-            #if not bpy.context.scene.is_property_readonly(section):
-            print('section : ' + str(section) + ' value : ' + str(value))
             setattr(bpy.context.scene, section, value)
 
     def run(self, button):
