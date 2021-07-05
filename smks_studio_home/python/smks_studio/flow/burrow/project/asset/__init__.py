@@ -824,7 +824,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                                  get_maya_actor_gpu=False,
                                  get_blender_look_dev=False,
                                  get_textures_folder=False,
-                                 get_dependencies=False,
+                                 get_dependencies=False
                                  ):
         """
         Return list of all the specific file of the Ubisoft asset delivery for a given asset from Kabaret
@@ -867,7 +867,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                     output_type.append(MayaLayoutActor)
                 if get_maya_actor_gpu:
                     output_type.append(MayaGPUActor)
-
+            else:
+                output_type.append(SceneDescriptionActor)
             actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets)
 
             actor_type_number = len(output_type)
@@ -887,8 +888,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             output_type = []
             if get_blender_look_dev:
                 output_type.append(BlenderLookdevWork)
-            if is_background:
-                output_type.append(SceneDescriptionActor)
+
             has_work = self._add_valid_object(works, tuple(output_type), to_copy)
 
             if not has_work == len(output_type):
@@ -916,7 +916,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         return to_copy
 
-    def _add_asset_kitsu_files(self, asset, dst_folder, src_path, logger):
+    def _add_asset_kitsu_files(self, asset, dst_folder, src_path, logger, bool_problem=False):
         """
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         """
