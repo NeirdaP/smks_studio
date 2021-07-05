@@ -22,7 +22,6 @@ class BlenderContext(SmksObject):
         #     session = self.root().session()
         #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
 
-
 class DefaultBlenderContext(BlenderContext):
 
     def load(self):

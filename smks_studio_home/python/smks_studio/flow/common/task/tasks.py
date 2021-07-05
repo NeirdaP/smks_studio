@@ -137,8 +137,74 @@ class AssetsChoices(SmksMultiChoice):
     def unfiltered_choices(self):
         return self._assets.mapped_names()
 
+class UpdateDeliveryInformation(flow.Action):
+
+    _copy_assets_action = flow.Parent()  # Is it good ?
+    _lock = False
+
+    def __init__(self, parent, name):
+        super(UpdateDeliveryInformation, self).__init__(parent, name)
+        self._info = ''
+
+    def needs_dialog(self):
+        _lock = False
+        return False
+
+    def get_related_shot_from_sequences(self, map_list, sequences_name):
+        """
+        :param map_list:
+        :param (str) sequences_name:
+        :param set() related_shot_list:
+        :return: Return the list name of the related
+        """
+        related_shots = set()
+        filter = str(sequences_name).lower()
+        related_shots.update(name for name in map_list if filter in name.lower())
+        return related_shots
+
+    def summary(self):
+        """
+        :return: (str) Label string that will be added to the right of the button
+                    It will display asset that are selected or display the number of shots/sequences selected
+                    if the map is related to the shot
+        """
+        if not self._lock:
+            package = self._copy_assets_action.to_package.get()
+            if self._copy_assets_action.is_asset_delivery():
+                asset_number = len(package)
+                self._info = '<b>%s</b> Asset' % asset_number
+                self._info += 's' if asset_number > 1 else ''
+                self._info += ' selected'
+            else:
+                shot_list = set()
+                sequence_list = set()
+                for item in package:
+                    if not '_Sh' in item and 'SEQ' in item:
+                        all_shots = self._copy_assets_action.to_package.unfiltered_choices()
+                        # add the related shot of the sequence selected
+                        shot_list.update(self.get_related_shot_from_sequences(all_shots, item))
+                        # from "ACT01_SEQ0020" take just "seq0020"
+                        sequence_list.add(str(item).lower().split('_')[1])
+                    else:
+                        # from "Act01_Seq0020_Sh0010" take just "seq0020"
+                        sequence_list.add(str(item).lower().split('_')[1])
+                        shot_list.add(item)
+
+                shot_number = len(shot_list)
+                sequence_number = len(set(sequence_list))
+                self._info = "<b>%s</b> Shot" % shot_number
+                self._info += 's' if shot_number > 1 else ''
+                self._info += " in <b>%s</b> Sequence" % sequence_number
+                self._info += 's' if sequence_number > 1 else ''
+            self._lock = True
+        return self._info
+
+    def run(self, button):
+        self._lock = False
+        self.touch()
 
 class CopyAssetsAction(SmksAction):
+
     REPORT_STYLE = """
         h1, h5, th { text-align: center; }
         table { margin: auto; font-family: Segoe UI; border: thin ridge grey; }
@@ -159,6 +225,9 @@ class CopyAssetsAction(SmksAction):
     package_name = flow.Param("SmksDelivery")
     to_package = flow.Param([], AssetsChoices)
 
+    update_information = flow.Child(UpdateDeliveryInformation)
+
+
     DEFAULT_MESSAGE = "Copy Valid files to destination folder:"
     OK = 'Copy'
 
@@ -174,6 +243,14 @@ class CopyAssetsAction(SmksAction):
         self.csv_writer = csv.writer(self.package_csv, quotechar='|', quoting=csv.QUOTE_MINIMAL)
 
         self.package_html.write("""<style>%s</style>""" % self.REPORT_STYLE)
+
+    def is_asset_delivery(self):
+        """
+        Override this function if you want to make a shot delivery
+        :return: True if the delivery is an asset delivery
+        """
+        return True
+
 
     def add_report_row(self, row):
         # write report
