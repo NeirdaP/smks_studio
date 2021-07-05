@@ -8,7 +8,6 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
-
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.versioning import PublishFilesAction
@@ -29,10 +28,9 @@ from .shad_render import ShadRender
 
 
 class RemoveAssetAction(SmksAction):
-
     ICON = 'delete'
 
-    SHOW_IN_PARENT_INLINE = False # to avoid it on the "Go back to Asset" buttons...
+    SHOW_IN_PARENT_INLINE = False  # to avoid it on the "Go back to Asset" buttons...
 
     _asset = flow.Parent()
 
@@ -61,11 +59,10 @@ class RemoveAssetAction(SmksAction):
 
 
 class AssetSourcesFolder(Browser):
-
     asset = flow.Parent()
 
     def get_root_path(self):
-        return self.asset.path()+'/'+self.name()
+        return self.asset.path() + '/' + self.name()
 
 
 class RemoveExtraFileAction(SmksAction):
@@ -100,7 +97,6 @@ class RemoveExtraFileAction(SmksAction):
 
 
 class EditExtraFileAction(ExtensionBasedEditAction):
-
     _file = flow.Parent()
     EDITOR_NAME = 'Extra File Editor'
 
@@ -109,7 +105,6 @@ class EditExtraFileAction(ExtensionBasedEditAction):
 
 
 class DepartmentsChoices(flow.values.MultiChoiceValue):
-
     ANIM, LIGHTING, FX = 'Anim', 'Lighting', 'Compo'
     CHOICES = [
         ANIM,
@@ -123,7 +118,6 @@ class DepartmentsChoices(flow.values.MultiChoiceValue):
 
 
 class ExtraFile(File):
-
     ICON = 'file'
 
     basename = flow.Param('').ui(editable=False)
@@ -144,14 +138,13 @@ class ExtraFile(File):
         return self.basename.get() + ext
 
     def _fill_ui(self, ui):
-        if self.extension.get() in ('ma', 'mb', ):
+        if self.extension.get() in ('ma', 'mb',):
             ui['icon'] = 'maya'
         elif self.extension.get() in ('jpeg', 'png', 'tiff', 'exr', 'jpg', 'gif'):
             ui['icon'] = 'image'
 
 
 class ImportExtraFileAction(SmksAction):
-
     _asset = flow.Parent(2)
     _extras = flow.Parent()
 
@@ -177,7 +170,6 @@ class ImportExtraFileAction(SmksAction):
 
 
 class ExtraSourcesFolder(SmksMap, FolderMixin):
-
     ICON = 'file'
 
     _asset = flow.Parent()
@@ -211,7 +203,7 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
 
         file_id = self._get_next_id()
         if not destination_name:
-            destination_name=os.path.basename(file_path)
+            destination_name = os.path.basename(file_path)
         else:
             if '.' not in destination_name and '.' in os.path.basename(file_path):
                 destination_name += os.path.splitext(file_path)[-1]
@@ -230,7 +222,6 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
 
 
 class PublishAllAction(PublishFilesAction):
-
     _asset = flow.Parent()
 
     def files(self):
@@ -248,7 +239,6 @@ class PublishAllAction(PublishFilesAction):
 
 
 class GrabAction(CloneAction):
-
     _asset = flow.Parent()
     from_asset = flow.Connection()
     with_cases = flow.Param(True).ui(editor='bool')
@@ -296,7 +286,7 @@ class GrabAction(CloneAction):
         """
         from_asset = self.from_asset.get()
         # \\\\\\\\ = \\\\ as regex string then = \\ when interpreted in regex
-        replacements = [(from_asset.path_dirname().replace('\\','(\\\\\\\\|/)'),
+        replacements = [(from_asset.path_dirname().replace('\\', '(\\\\\\\\|/)'),
                          self._asset.path_dirname().replace('\\', '/')),
                         ("(?<![a-zA-Z])" + from_asset.name() + "(?![a-zA-Z])", self._asset.name())]
 
@@ -307,12 +297,12 @@ class GrabAction(CloneAction):
             for i, dst_case in enumerate(dst_cases):
                 src_case = src_cases[i]
                 if src_case and dst_case:
-                    replacements.insert(0, (src_case.lighting.path().replace('\\','(\\\\\\\\|/)'),
-                                         dst_case.lighting.path().replace('\\', '/'),))
+                    replacements.insert(0, (src_case.lighting.path().replace('\\', '(\\\\\\\\|/)'),
+                                            dst_case.lighting.path().replace('\\', '/'),))
 
         if self.from_asset.get().root().project() != self._asset.root().project():
             replacements.append(("(?<![a-zA-Z])" + from_asset.root().project().name() + "(?![a-zA-Z])",
-                                self._asset.root().project().name()))
+                                 self._asset.root().project().name()))
         return replacements
 
     def paths(self):
@@ -336,7 +326,7 @@ class GrabAction(CloneAction):
                         continue
                     if basename.startswith('.'):
                         continue
-                    if os.path.splitext(basename)[-1] in ('.db', ):
+                    if os.path.splitext(basename)[-1] in ('.db',):
                         continue
                     dirname = os.path.basename(os.path.dirname(file))
                     if 'WIP' in dirname:
@@ -354,7 +344,7 @@ class GrabAction(CloneAction):
 
         cases = [(from_asset.shad_render.goto_work_case, to_asset.shad_render.goto_work_case),
                  (from_asset.shad_render.goto_use_case, to_asset.shad_render.goto_use_case)]
-        d_cases =[]
+        d_cases = []
         for s_case, d_case in cases:
             if s_case.get_existing_case():
                 d_cases.append(d_case.create_case())
@@ -363,7 +353,8 @@ class GrabAction(CloneAction):
     def run(self, button):
         if button != self.CANCEL:
             if not self.from_asset.get():
-                self.status.set("Status:\n" + "<font color='orange'>Please set a asset from which we should grab</font>")
+                self.status.set("Status:\n" +
+                                "<font color='orange'>Please set an asset from which we should grab</font>")
                 return self.get_result(close=False)
         return super(GrabAction, self).run(button)
 
@@ -384,8 +375,6 @@ class Asset(SmksObject, FolderMixin):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
 
     ICON = 'asset'
-
-    bank = flow.Parent(2)
 
     thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
     usable = flow.Param(False).ui(editor='bool')
@@ -415,70 +404,26 @@ class Asset(SmksObject, FolderMixin):
         return super(Asset, self).compute_child_value(child_value)
 
     def _get_thumbnail_path(self):
-        return os.path.join(self.path(), 'thumbnails', self.name()+'_thumbnail.png')
+        return os.path.join(self.path(), 'thumbnails', self.name() + '_thumbnail.png')
 
     def asset_type_name(self):
         return self.__class__.__name__.upper()
 
     def path_dirname(self):
         dirname = super(Asset, self).path_dirname()
-        return os.path.join(dirname, self.asset_type_name()+'S')
+        return os.path.join(dirname, self.asset_type_name() + 'S')
 
     def get_for_anim_path(self):
         return self.shad_anim.for_anim_scene.get_valid_filename()
 
-    def get_settings(self):
-        return self.bank.settings
-
-    def get_maya_settings(self):
-        return self.get_settings().maya
-
-    def get_maya_settings_dict(self):
-        return self.get_settings().get_maya_settings_dict()
-
-    def get_image_settings(self):
-        return self.get_settings().image
-
     def _sync_with_disk(self, logger, recursive=False):
         self.usable.set(True)
-        self._sync_bank_settings(logger)
         logger('   Synced', self.oid())
-
-    def _sync_bank_settings(self, logger):
-        import re
-        from smks_studio.flow.common.dcc_scripts.maya.utils import get_maya_frame_rate
-
-        resolution_pattern = re.compile("defaultResolution;\s+setAttr \".w\" (\d+);\s+setAttr \".h\" (\d+)")
-        frame_rate_pattern = re.compile("currentUnit -l centimeter -a degree -t (\w+)")
-
-        if os.path.exists(self.shad_anim.for_anim_scene.path()):
-            with open(self.shad_anim.for_anim_scene.path()) as fd:
-                content = fd.read()
-                match = resolution_pattern.search(content)
-                if not match:
-                    logger("Cannot find resolution info in maya for %r" % self.name())
-                    return
-                self.bank.settings.image.width.set(int(match.group(1)))
-                self.bank.settings.image.height.set(int(match.group(2)))
-                match = frame_rate_pattern.search(content)
-                if not match:
-                    logger("Cannot find frame_rate info in maya for %r" % self.name())
-                    return
-                self.bank.settings.image.frame_rate.set(get_maya_frame_rate(match.group(1)))
-
-        try:
-            self.asset_config
-        except AttributeError:
-            pass
-        else:
-            self.asset_config.has_hair.set(os.path.exists(self.fx_setup.hair.scene.path()))
-
-        logger(" Sync Settings of", self.oid(), "done")
 
     def get_extra_files(self, department=None):
         result = self.extras.mapped_items()
         if department:
-            result=[extra for extra in result if department in extra.departments.get()]
+            result = [extra for extra in result if department in extra.departments.get()]
         return [extra.path() for extra in result]
 
     def is_renderable(self):
@@ -524,7 +469,6 @@ GrabAction.from_asset.related_type = _CrossProjectAssetRef_
 
 
 class AssetConfig(SmksObject):
-
     ICON = 'settings'
 
     asset = flow.Parent()
@@ -550,8 +494,9 @@ class AssetConfig(SmksObject):
                             "<li>Hair:\t<b>%s</b></li>"
                             "<li>Scalp:\t<b>%s</b></li>"
                             "<li>BKSN:\t<b>%s</b></li>"
-                            "<li>Static BKSN:\t<b>%s</b></li></ul>" % (self.hair_set_name.get(), self.scalp_set_name.get(),
-                                                         self.get_bksn_set_name(), self.get_static_bksn_set_name()))
+                            "<li>Static BKSN:\t<b>%s</b></li></ul>" % (
+                            self.hair_set_name.get(), self.scalp_set_name.get(),
+                            self.get_bksn_set_name(), self.get_static_bksn_set_name()))
         else:
             return super(AssetConfig, self).compute_child_value(child_value)
 
@@ -569,7 +514,6 @@ class AssetConfig(SmksObject):
 
 
 class BakableAssetConfig(AssetConfig):
-
     bksn_set_name = flow.Computed().ui(label='BKSN Set Name').ui(hidden=False)
     bksn_static_set_name = flow.Computed().ui(label='BKSN Static Set Name').ui(hidden=False)
 
@@ -602,141 +546,26 @@ class BakableAssetConfig(AssetConfig):
 
 
 class CharAssetConfig(BakableAssetConfig):
-
     has_cfx = flow.Param(True).ui(editor='bool').ui(editable=True)
 
 
 class SetAssetConfig(BakableAssetConfig):
-
     is_static = flow.BoolParam(True).ui(**BakableAssetConfig.is_static.get_ui())
 
 
 class Char(Asset):
-
     asset_config = flow.Child(CharAssetConfig)
 
 
 class Prop(Asset):
-
     asset_config = flow.Child(BakableAssetConfig)
 
 
+# TODO: change set to env
 class Set(Asset):
-
     asset_config = flow.Child(SetAssetConfig)
 
 
 class NoHairAssetConfig(AssetConfig):
-
     has_hair = flow.Param(False).ui(editor='bool').ui(editable=False)
     has_cfx = flow.Param(False).ui(editor='bool').ui(editable=False)
-
-
-class LightSet(Asset):
-
-    asset_config = flow.Child(NoHairAssetConfig)
-
-
-class ResetRenderCamName(flow.Action):
-
-    SHOW_IN_PARENT_INLINE = False
-
-    HELP = '''
-This will reset the render cam name.
-This name must match the name of the camera inside the maya scene (with the namespace!!!).
-You can use some special tokens:
-    %(AssetName)s -> the asset's name
-    %(BankName)s -> the bank's name
-    %(AssetType)s -> the asset's type 
-    
-'''
-    _cam = flow.Parent()
-
-    def get_buttons(self):
-        self.message.set(self.HELP.strip())
-        return ['Reset']
-
-    def needs_dialog(self):
-        return True
-
-    def run(self, button):
-        if button != 'Reset':
-            return
-        self._cam.render_cam_name.set(self._cam.get_default_render_camera_name())
-
-
-class CamAssetConfig(BakableAssetConfig):
-
-    render_cam_name = flow.Param('AnimBake:%(AssetName)s')
-    reset_render_cam_name = flow.Child(ResetRenderCamName)
-
-    has_hair = flow.Param(False).ui(editor='bool').ui(editable=False)
-    has_cfx = flow.Param(False).ui(editor='bool').ui(editable=False)
-
-    def get_default_render_camera_name(self):
-        return 'AnimBake:%(AssetName)s'
-
-    def get_render_camera_name(self):
-        tokens = dict(
-            AssetName=self.asset.name(),
-            AssetType=self.asset.asset_type_name(),
-            BankName=self.asset.bank.name()
-        )
-        return self.render_cam_name.get() % tokens
-
-
-class MakeCamJob(MayaLocalJob):
-
-    _cam = flow.Parent(2)
-
-    def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-        from third_party.smks_core.rigging import cam as cam_rigging
-        from third_party.smks_core.utils.maya import cameras
-
-        worker.set_log_filename(self.get_log_filename())
-
-        setup_scene = self._cam.setup.scene
-        maya_settings = self.get_maya_settings()
-        cam_name = "camera"
-
-        setup_scene.add_to_versioning()
-        utils.open_new_scene(setup_scene.path(), maya_settings)
-        cam, cam_shape = cameras.create_default_camera(cam_name)
-        cam_rigging.rig_cam(cam_name)
-        rigging_anim.add_to_bksn([cam], self._cam.asset_config.get_bksn_set_name())
-
-        utils.save_scene(setup_scene.path())
-        setup_scene.do_publish("Init Cam", True)
-        self._cam.asset_config.render_cam_name.set("AnimBake:%s" % cam_name)
-
-    def get_maya_settings(self):
-        return self._cam.get_maya_settings_dict()
-
-    def get_image_settings(self):
-        return self._cam.get_image_settings()
-
-
-class MakeCamJobs(SingleRunningJobs):
-
-    def mapped_type(cls):
-        return MakeCamJob
-
-
-class SubmitMakeCamJob(RunJobAction):
-
-    _cam = flow.Parent()
-
-    def _configure_job(self, job, button):
-        pass
-
-    def _get_jobs(self, button):
-        return self._cam.make_cam_jobs
-
-
-class Cam(Asset):
-
-    make_cam_jobs = flow.Child(MakeCamJobs).ui(hidden=True)
-    make_cam_action = flow.Child(SubmitMakeCamJob).ui(label="Initialise Camera")
-    asset_config = flow.Child(CamAssetConfig)

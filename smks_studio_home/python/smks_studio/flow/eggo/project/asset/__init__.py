@@ -1,22 +1,15 @@
 """
-The Bank Module
+The Asset Module
 """
 
 # lib imports
 import kabaret.flow as flow
 
-from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksMap, SmksAction
 
-# smks_studio.flow.organ imports
-from smks_studio.flow.common.user import UserDepartments
-
-from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.browsing.browser import Browser
 
 from .asset import Asset, Char, Prop, Set
-from ..settings import ImageSettings, Settings
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
@@ -81,7 +74,6 @@ class CreatePropAction(_CreateAssetAction):
 class CreateSetAction(_CreateAssetAction):
 
     ASSET_TYPE = Set
-
 
 
 class AssetTypeChoice(flow.values.ChoiceValue):
@@ -167,7 +159,7 @@ class CreateFromAction(_CreateAssetAction):
 
     ICON = 'duplicate_actor'
 
-    from_asset = flow.Connection()
+    from_asset = flow.Connection(Asset)
     bash_mode = flow.Param(True).ui(editor='bool')
     with_maps = flow.Param(True).ui(editor='bool')
     with_cases = flow.Param(True).ui(editor='bool')
