@@ -714,47 +714,31 @@ class OutputAssetUbiSettings(SmksObject):
         reference_previews_from_kitsu = flow.BoolParam(True)
 
 class MakeUbiDelivery(CopyAssetsAction):
-
-    '''
+    """
     Make the asset delivery for Ubisoft with the same tree structure as the current Burrow project to keep dependencies.
-    The function copy to the destination the valid file below:
-    Task "Actorize"
-        Output:
-            - Maya Actor Anim
-            - Blender Actor Render LO
-            - Blender Actor Render HI
-            - Blender Actor Render MD
-    Task "Lookdev"
-        Work:
-            - Blender Lookdev Work
-        Output:
-            -Rendered Folder from Kitsu previews
-    Task "Surfacing"
-        Output:
-            - Textures Folder
-    Task "Reference"
-        Output:
-            -Folder from Kitsu previews
-
+    The function copy to the destination the valid file
     TODO: Make a job
-    '''
-
+    """
 
     _assets = flow.Parent()
 
     get_dependencies = flow.BoolParam(True)
     check_and_remove_covid = flow.BoolParam(False)
+    get_omit_asset = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+
     def get_different_texture_levels(self, texture_path, list_path):
-        '''
+        """
         Add different level of texture of a given texture path
         arg:
             texture_path (str): Path of the given texture
             list_path (set()) : Add inside the different path of other textures
-        '''
+        """
         if "\\hi\\" in texture_path:
             texture_path = texture_path.replace("\\hi\\", "\\lo\\")
             list_path.add(texture_path)
@@ -773,11 +757,11 @@ class MakeUbiDelivery(CopyAssetsAction):
         return
 
     def _add_valid_object(self, items, types, to_copy, get_dependency=False, dependencies_assets=()):
-        '''
+        """
         Add valid objects of a specific types (can be a tuple of type) to the given list
         If get_depency is True, it will add the textures dependencies (if a JSON Asset Description is one of the items)
         Return the number of objects that has been added to the list
-        '''
+        """
         from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
         from pathlib import Path
         import json
@@ -842,13 +826,13 @@ class MakeUbiDelivery(CopyAssetsAction):
                                  get_textures_folder=False,
                                  get_dependencies=False,
                                  ):
-        '''
+        """
         Return list of all the specific file of the Ubisoft asset delivery for a given asset from Kabaret
         param:
             - asset Kabaret object
             - all bool param to get the given output
             - get_dependencies : get the depencies of the asset
-        '''
+        """
 
         import logging
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
@@ -928,9 +912,9 @@ class MakeUbiDelivery(CopyAssetsAction):
         return to_copy
 
     def _add_asset_kitsu_files(self, asset, dst_folder, src_path, logger):
-        '''
+        """
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
-        '''
+        """
 
         to_copy = []
         if self.output_files.reference_previews_from_kitsu.get():
@@ -986,6 +970,23 @@ class MakeUbiDelivery(CopyAssetsAction):
                         logger.warning("%s has no Lookdev preview or attachment file found in Kitsu" % asset.name())
         return to_copy
 
+    def remove_omit_asset_from_list(self, asset_list):
+        """
+        Remove the OMIT asset and return a list of asset that had been deleted
+        :param asset_list: (str) list of asset name that the function will deleted the omit assets
+        :return: a list of omit asset if the get_omit_asset param is not True
+        """
+        omit_assets = set()
+
+        for asset_name in asset_list:
+            asset = self._assets.get_mapped(asset_name)
+            if not self.get_omit_asset.get():
+                # Check if the asset is not OMIT
+                if asset.is_cancelled():
+                    omit_assets.add(asset_name)
+        for asset_name in omit_assets:
+            asset_list.remove(asset_name)
+        return omit_assets
 
     def process(self, process_assets=True):
         import shutil
@@ -994,7 +995,6 @@ class MakeUbiDelivery(CopyAssetsAction):
         import tempfile
 
         from smks_studio.utils.file import file_modification_date
-
 
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
@@ -1011,11 +1011,16 @@ class MakeUbiDelivery(CopyAssetsAction):
         with self.open_report_table(self.REPORT_HEADER):
             # traval all assets/assets selected by the user
 
-
             # Pass through all assets that are selected
-            asset_to_deliver = self.to_package.get()
+            asset_to_deliver = list(self.to_package.get())
+
             asset_already_get = set()
             i = 0
+
+            omit_assets = set()
+            # Clean asset_to_deliver of the omit assets
+            omit_assets.update(self.remove_omit_asset_from_list(asset_to_deliver))
+
             while asset_to_deliver:  # Iterate until asset_to_deliver is empty
 
                 length_asset_list = len(asset_to_deliver)
@@ -1032,7 +1037,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                 logger.info(log_message % dict_log)
 
                 asset = self._assets.get_mapped(asset_name)
-                dependencies_assets = set()
+                dependencies_assets = []
                 to_copy_from_kabaret.update(self._add_asset_kabaret_files(
                                             asset,
                                             dependencies_assets=dependencies_assets,
@@ -1046,11 +1051,13 @@ class MakeUbiDelivery(CopyAssetsAction):
                                             get_textures_folder=self.output_files.textures_folder.get(),
                                             get_dependencies=self.get_dependencies.get()
                                         ))
-                asset_already_get.add(asset_name)
-                for dependency_asset in dependencies_assets:
-                    if dependency_asset not in asset_already_get:  # Make sure we didn't already make pass the asset
-                        asset_to_deliver.append(dependency_asset)
                 self._add_asset_kitsu_files(asset, dst_folder, src_path, logger)
+
+                asset_already_get.add(asset_name)
+                omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))
+                for dependency_asset in dependencies_assets:
+                    if dependency_asset not in asset_already_get:
+                        asset_to_deliver.append(dependency_asset)
                 i += 1
 
         self.csv_writer.writerow([])
@@ -1121,6 +1128,21 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         logger.info("assets Packaging\nPost Process")
 
+        # Log information asset(s) deliver and omitted
+        asset_number = len(asset_already_get)
+        asset_omit_number = len(omit_assets)
+        if asset_number > 1:
+            log_informations = "%d asset's have been delivered" % asset_number
+        else:
+            log_informations = "%d asset has been delivered" % asset_number
+        if not self.get_omit_asset.get() and asset_omit_number > 0:
+            log_informations += "| "
+            log_informations += ', '.join(omit_assets)
+            if asset_omit_number == 1:
+                log_informations += " was omit"
+            else:
+                log_informations += " were omit"
+        logger.info(log_informations)
 
         self.close_report()
 

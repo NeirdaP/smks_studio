@@ -61,6 +61,7 @@ class SmksActionField(ActionField):
 
     def __init__(self, parent, session, oid, ui_config=None):
         self.button = None
+        self.summary = None
         super(SmksActionField, self).__init__(parent, session, oid, ui_config)
 
     def build(self):
@@ -88,14 +89,17 @@ class SmksActionField(ActionField):
             self.session, self.oid, w, tree.show_action_dialog, 'Flow.menu'
         )
         w.layout().addWidget(actions_menu)
-
-        summary = ObjectSummary(self.session, w)
-        summary.load_summary(self.oid)
-        w.layout().addWidget(summary)
+        self.summary = ObjectSummary(self.session, w)
+        self.summary.load_summary(self.oid)
+        w.layout().addWidget(self.summary)
 
         w.layout().addStretch(100)
 
         self.setItemWidget(1, w)
+
+    def update_content(self):
+        self.summary.load_summary(self.oid)
+
 
 
 class SmksGroupField(GroupField):
