@@ -545,10 +545,10 @@ class LockAssetForExport(SmksAction):
     def get_buttons(self):
         # Create list
         self.message.set('Add or Remove Custom Property "Lock"')
-        BUTTON = [self.OK_BTN, self.DEL_BTN, self.CANCEL_BTN]
-        return BUTTON
+        button = [self.OK_BTN, self.DEL_BTN, self.CANCEL_BTN]
+        return button
 
-    def run(self, BUTTON):
+    def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
         from smks_studio.flow.common.dcc_scripts.blender import utils
         import logging
@@ -564,15 +564,15 @@ class LockAssetForExport(SmksAction):
                 asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
                 asset_obj_lists.add(asset_col)
 
-                if BUTTON == 'Cancel':
+                if button == 'Cancel':
                     return
 
                 for asset_obj in asset_obj_lists:
                     namespace = asset_obj.get('reference_id')
                     root_name = get_root_from_reference(namespace)
-                    if BUTTON == 'Set':
+                    if button == 'Set':
                         root_name['lock_asset'] = True
-                    elif BUTTON == 'Remove':
+                    elif button == 'Remove':
                         del root_name['lock_asset']
             logger.info("Update Custom property Ended")
 
