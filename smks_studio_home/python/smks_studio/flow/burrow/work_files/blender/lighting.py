@@ -536,10 +536,6 @@ class ConstraintsObjects(flow.Action):
 
 
 class LockAssetForExport(SmksAction):
-    """
-    Create button add custom properties Lock for lock asset when export for lighting task.
-    .. codeauthor:: Meddy BOUKHEDOUMA>
-    """
 
     OK_BTN, DEL_BTN, CANCEL_BTN = "Set", "Remove", "Cancel"
 
@@ -582,10 +578,6 @@ class LockAssetForExport(SmksAction):
 
 
 class FixCanopyDamaged(flow.Action):
-    """
-    Create button add modifier weight in the asset selection.
-    .. codeauthor:: Meddy BOUKHEDOUMA>
-    """
 
     ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All", "Selection", "Cancel"
 
@@ -594,7 +586,7 @@ class FixCanopyDamaged(flow.Action):
 
     def get_buttons(self):
         # Create list
-        # self.message.set('Add Weight Normal Modifier in "*MSH_BrkGlass*"')
+        text = self.message.set('Add Weight Normal Modifier in "*MSH_BrkGlass*"')
         button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return button
 
@@ -605,7 +597,6 @@ class FixCanopyDamaged(flow.Action):
 
         obj_context = bpy.context.object
 
-        '''CBB add a input text for select custom objects in the scene'''
 
         if button == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
@@ -626,10 +617,6 @@ class FixCanopyDamaged(flow.Action):
             return
 
 class AddDisplacement(flow.Action):
-    """
-    Create button import json and export json render settings.
-    .. codeauthor:: Meddy BOUKHEDOUMA>
-    """
     ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All-LB_Nebulous_Hall_Archi", "Selection-LB_Nebulous_Hall_Archi", "Cancel"
 
     def needs_dialog(self):
@@ -640,6 +627,7 @@ class AddDisplacement(flow.Action):
         # self.message.set('Add displacement Modifier in "*LB_Nebulous_Hall_Archi*"')
         BUTTON = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return BUTTON
+
 
     def add_displace_modifier(self, obj, strength):
         if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
@@ -679,26 +667,25 @@ class AddDisplacement(flow.Action):
         logger.info("End of process")
 
 class RenderSettingJsonExport(flow.Action):
-    """
-    Create button import json and export json render settings.
-    .. codeauthor:: Meddy BOUKHEDOUMA>
-    """
 
-    Export_Json_Render_Settings, Import_Json_Render_Settings, cancel_btn = "Copy", "Import", "Cancel"
+    EXPORT_JSON_RENDER_SETTINGS, IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Copy", "Import", "Cancel"
     i = []
+
+    path_destination = flow.Param(r"C:\my_render_settings.json")
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        button = [self.Export_Json_Render_Settings, self.Import_Json_Render_Settings, self.cancel_btn]
-        return button
-
+        BUTTON = [self.EXPORT_JSON_RENDER_SETTINGS, self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
+        return BUTTON
 
     def export_render_setting(self):
         import bpy
         import inspect
         import json
+
+        print('__EXPORT DATA JSON__')
 
         # get the current scene
         scn = bpy.context.scene
@@ -716,7 +703,8 @@ class RenderSettingJsonExport(flow.Action):
             else:
                 new_setting.update({i})
 
-        #TEST
+        print(new_setting)
+
         preferences = bpy.context.preferences
         cycles_preferences = preferences.addons["cycles"].preferences
         cuda_devices, opencl_devices = cycles_preferences.get_devices()
@@ -732,6 +720,8 @@ class RenderSettingJsonExport(flow.Action):
                 i = ("device", device.type)
                 new_setting.update({i})
 
+        print(new_setting)
+
         for scene in bpy.data.scenes:
             tile_size_x = ("tile_x", scene.render.tile_x)
             new_setting.update({tile_size_x})
@@ -741,7 +731,7 @@ class RenderSettingJsonExport(flow.Action):
             new_setting.update({engine})
             order_tile = ("order_tile", scene.cycles.tile_order)
             new_setting.update({order_tile})
-            device = ("GPU", scene.cycles.device)
+            device = ("device", scene.cycles.device)
             new_setting.update({device})
             compute_type = ("compute_device_type", cycles_preferences.compute_device_type)
             new_setting.update({compute_type})
@@ -764,35 +754,29 @@ class RenderSettingJsonExport(flow.Action):
             audio_codec = ("audio_codec", scene.render.ffmpeg.audio_codec)
             new_setting.update({audio_codec})
 
-
-        #end Test
-        print(new_setting)
-        with open('C:\RenderSetting.json', 'w', encoding='utf-8') as f:
+        # Writing Json File
+        with open(self.path_destination.get(), 'w', encoding='utf-8') as f:
             json.dump(new_setting, f, ensure_ascii=False, indent=4)
 
     def import_render_setting(self):
+        print('__IMPORT DATA JSON__')
         import json
         import bpy
-
-        with open(r'C:\RenderSetting.json') as f:
+        with open(self.path_destination.get()) as f:
             data = json.load(f)
-
         for section, value in data.items():
             #if not bpy.context.scene.is_property_readonly(section):
             print('section : ' + str(section) + ' value : ' + str(value))
             setattr(bpy.context.scene, section, value)
 
     def run(self, button):
-        import logging
-        logger = logging.getLogger("kabaret.smks_studio.blender")
-        if button == 'Copy render settings':
+        if button == self.EXPORT_JSON_RENDER_SETTINGS:
             self.export_render_setting()
-        elif button == 'Import render settings':
+        elif button == self.IMPORT_JSON_RENDER_SETTINGS:
             self.import_render_setting()
-        elif button == 'Cancel':
+        elif button == self.CANCEL:
             return
 
-'''Meddy code end'''
 
 class LightingContext(BlenderContext):
 
@@ -808,7 +792,6 @@ class LightingContext(BlenderContext):
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Utils"):
-
         constraints_objects = flow.Child(ConstraintsObjects)
         add_displace_to_Nebulous_Hall_Archi = flow.Child(AddDisplacement)
         lock_asset_for_export = flow.Child(LockAssetForExport)
@@ -1181,7 +1164,7 @@ class BlenderLightingWork(BlenderWork):
                 except Exception as e:
                     errors.append("%s -> %s" % (input, e))
 
-                ''' CODE MEDDY BEGIN '''
+
                 # Checking if this asset object are locked what ever the asset type #
                 namespace = input.namespace.get()
                 root_name = utils.get_root_from_reference(namespace)
@@ -1201,7 +1184,7 @@ class BlenderLightingWork(BlenderWork):
                         continue
                 except:
                     pass
-                ''' CODE MEDDY END '''
+
 
                 if kwargs.get("alembic"):
                     namespace = input.namespace.get()
