@@ -14,7 +14,6 @@ from smks_studio.flow.common.file.versioning import PublishFilesAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
-from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 
 from smks_studio.flow.common.file.cloning import CloneAction
 
@@ -33,6 +32,7 @@ class RemoveAssetAction(SmksAction):
     SHOW_IN_PARENT_INLINE = False  # to avoid it on the "Go back to Asset" buttons...
 
     _asset = flow.Parent()
+    _assets = flow.Parent(2)
 
     password = flow.Param().ui(editor='password')
 
@@ -53,9 +53,8 @@ class RemoveAssetAction(SmksAction):
 
         self.message.set('Removing Asset.')
         asset_name = self._asset.name()
-        bank = self._asset.bank
-        bank.assets.remove(asset_name)
-        return self.get_result(goto=bank.oid())
+        self._assets.remove(asset_name)
+        return
 
 
 class AssetSourcesFolder(Browser):
@@ -359,14 +358,6 @@ class GrabAction(CloneAction):
         return super(GrabAction, self).run(button)
 
 
-class FXSetup(SmksObject, FolderMixin):
-    ICON = 'fx'
-
-    facial = flow.Child(Facial)
-    hair = flow.Child(Hair)
-    cfx_setup = flow.Child(CFXSetup)
-
-
 class Asset(SmksObject, FolderMixin):
     """
     Asset Object
@@ -381,11 +372,14 @@ class Asset(SmksObject, FolderMixin):
     comment = flow.Param('')
 
     mod = flow.Child(Mod)
-    setup = flow.Child(Setup)
-    fx_setup = flow.Child(FXSetup)
-    shad_render = flow.Child(ShadRender)
-    shad_anim = flow.Child(ShadAnim).ui(label='Actor')
+    # TODO: add surfacing task
 
+    setup = flow.Child(Setup).ui(label='Rig')
+
+    # shad_render = flow.Child(ShadRender)
+    shad_anim = flow.Child(ShadAnim).ui(label='Anim')
+
+    # TODO: check if useful (from here to asset_config)
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
@@ -427,45 +421,11 @@ class Asset(SmksObject, FolderMixin):
         return [extra.path() for extra in result]
 
     def is_renderable(self):
-        return isinstance(self, Char) or isinstance(self, Set) or isinstance(self, Prop)
+        return isinstance(self, Char) or isinstance(self, Env) or isinstance(self, Prop)
 
     def unit_test(self):
-        # self.mod.unit_test()
+        self.mod.unit_test()
         print(self.name())
-
-
-class _CrossProjectAssetRef_(Asset.ref_type()):
-
-    def _assert_source_compatible(self, object):
-        pass
-
-    def _validate_source_object(self, source_object):
-        import inspect
-        if self.SOURCE_TYPE.__name__ in [_class.__name__ for _class in inspect.getmro(source_object.__class__)]:
-            return source_object
-        raise flow.values.RefSourceTypeError(
-            'This is not a %s' % (self.SOURCE_TYPE.__name__,))
-
-    def set(self, new_source_object):
-        source_object = self.get()
-        if source_object:
-            source_object._mng.remove_ref(self)
-        super(flow.values.Ref, self).set(None)
-        super(_CrossProjectAssetRef_, self).set(new_source_object)
-
-    def get(self):
-        if self.source_object is None:
-            source_oid = self.get_source_oid()
-            if source_oid is None:
-                return None
-            try:
-                self.source_object = self.root().session().get_actor('Flow').get_object(source_oid)
-            except (AttributeError, KeyError) as e:
-                logging.getLogger("kabaret.smks_studio").debug("Error when getting %s: %s" % (source_oid, e))
-        return self.source_object
-
-
-GrabAction.from_asset.related_type = _CrossProjectAssetRef_
 
 
 class AssetConfig(SmksObject):
@@ -561,8 +521,7 @@ class Prop(Asset):
     asset_config = flow.Child(BakableAssetConfig)
 
 
-# TODO: change set to env
-class Set(Asset):
+class Env(Asset):
     asset_config = flow.Child(SetAssetConfig)
 
 
