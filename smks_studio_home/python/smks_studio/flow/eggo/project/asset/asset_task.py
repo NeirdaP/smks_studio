@@ -67,18 +67,6 @@ class AssetTask(Task):
     
     asset = flow.Parent().ui(hidden=True)
 
-    def get_settings(self):
-        return self.asset.get_settings()
-    
-    def get_maya_settings(self):
-        return self.get_settings().maya
-
-    def get_maya_settings_dict(self):
-        return self.get_settings().get_maya_settings_dict()
-
-    def get_image_settings(self):
-        return self.get_settings().image
-
     def env_namespace(self):
         return self.name().title()
 

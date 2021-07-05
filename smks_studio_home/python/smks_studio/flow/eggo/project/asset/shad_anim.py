@@ -196,9 +196,10 @@ class SubmitBuildActorAction(RunJobAction):
     def __init__(self, parent, name):
         super(SubmitBuildActorAction, self).__init__(parent, name)
 
-        auto_validate = self._shad_anim.get_settings().global_settings.auto_validate_actor.get()
-        self.validate.set_default_value(auto_validate)
-        self.validate.set(auto_validate)
+        # TODO: see why creates an error
+        # auto_validate = self._shad_anim.get_settings().global_settings.auto_validate_actor.get()
+        # self.validate.set_default_value(auto_validate)
+        # self.validate.set(auto_validate)
     
     def action_brief(self):
         return "Build all files necessary for the animation, especially the forAnim maya scene"
