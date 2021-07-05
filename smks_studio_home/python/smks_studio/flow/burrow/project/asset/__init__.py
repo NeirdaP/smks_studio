@@ -796,10 +796,10 @@ class MakeUbiDelivery(CopyAssetsAction):
                                 to_copy.add(object_linked)
                                 if "Actorize" in object_linked:
                                     dependent_asset = Path(object_linked.split("\\Actorize")[0]).parts[-1]
-                                    dependencies_assets.add(dependent_asset)
+                                    dependencies_assets.append(dependent_asset)
                                 if "Lookdev" in object_linked:
                                     dependent_asset = Path(object_linked.split("\\Lookdev")[0]).parts[-1]
-                                    dependencies_assets.add(dependent_asset)
+                                    dependencies_assets.append(dependent_asset)
 
                         check_int += 1
             if types is not None:
@@ -845,15 +845,16 @@ class MakeUbiDelivery(CopyAssetsAction):
         is_background = isinstance(asset, SetTask)
         to_copy = set()
 
-        if not is_background:  # Check the asset is a Background
-            task_name = "Actorize"
-            try:
-                actorize_task = asset.get_task(task_name)
-            except flow.MappedNameError:
-                logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
-            else:
-                out = actorize_task.outputs.mapped_items()
-                output_type = []
+
+        task_name = "Actorize"
+        try:
+            actorize_task = asset.get_task(task_name)
+        except flow.MappedNameError:
+            logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
+        else:
+            out = actorize_task.outputs.mapped_items()
+            output_type = []
+            if not is_background:  # Check the asset is a Background
                 if get_maya_actor_anim:
                     output_type.append(MayaAnimActor)
                 if get_blender_actor_render_lo:
@@ -867,13 +868,13 @@ class MakeUbiDelivery(CopyAssetsAction):
                 if get_maya_actor_gpu:
                     output_type.append(MayaGPUActor)
 
-                actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets)
+            actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets)
 
-                actor_type_number = len(output_type)
-                if get_dependencies:
-                    actor_type_number += 1
-                if actor_number < actor_type_number:
-                    logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (asset.name(), actor_type_number - actor_number))
+            actor_type_number = len(output_type)
+            if get_dependencies:
+                actor_type_number += 1
+            if actor_number < actor_type_number:
+                logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (asset.name(), actor_type_number - actor_number))
 
         task_name = "Lookdev"
         try:
