@@ -9,7 +9,7 @@ from smks_kabaret.flow import SmksMap, SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 
-from .asset import Asset, Char, Prop, Set
+from .asset import Asset, Char, Prop, Env
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
@@ -71,9 +71,9 @@ class CreatePropAction(_CreateAssetAction):
     ASSET_TYPE = Prop
 
 # TODO: change set to env
-class CreateSetAction(_CreateAssetAction):
+class CreateEnvAction(_CreateAssetAction):
 
-    ASSET_TYPE = Set
+    ASSET_TYPE = Env
 
 
 class AssetTypeChoice(flow.values.ChoiceValue):
@@ -81,7 +81,7 @@ class AssetTypeChoice(flow.values.ChoiceValue):
     CHOICES = {
         CreateCharAction.ASSET_TYPE.__name__: CreateCharAction.ASSET_TYPE,
         CreatePropAction.ASSET_TYPE.__name__: CreatePropAction.ASSET_TYPE,
-        CreateSetAction.ASSET_TYPE.__name__: CreateSetAction.ASSET_TYPE,  # TODO: change set to env
+        CreateEnvAction.ASSET_TYPE.__name__: CreateEnvAction.ASSET_TYPE,
     }
 
     def choices(self):
@@ -327,8 +327,8 @@ class Assets(SmksMap, FolderMixin):
             style['icon'] = 'actor'
         if type(item) == Prop:
             style['icon'] = 'prop'
-        if type(item) == Set:
-            style['icon'] = 'set'  # TODO: change set to env
+        if type(item) == Env:
+            style['icon'] = 'set'
 
     def path_basename(self):
         return ''
