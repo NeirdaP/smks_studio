@@ -625,8 +625,8 @@ class AddDisplacement(flow.Action):
     def get_buttons(self):
         # Create list
         # self.message.set('Add displacement Modifier in "*LB_Nebulous_Hall_Archi*"')
-        BUTTON = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
-        return BUTTON
+        button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
+        return button
 
 
     def add_displace_modifier(self, obj, strength):
@@ -634,13 +634,13 @@ class AddDisplacement(flow.Action):
             modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
             obj.modifiers["FixDisplacement"].strength = strength
 
-    def run(self, BUTTON):
+    def run(self, button):
         import bpy
         import logging
         logger = logging.getLogger("kabaret.smks_studio.blender")
         logger.info("Begin the process")
 
-        if BUTTON == self.ALL_BTN:
+        if button == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
                 #self.add_displace_modifier(obj)
                 if 'LB_Nebulous_Hall_Archi' in obj.name:
@@ -651,7 +651,7 @@ class AddDisplacement(flow.Action):
                     elif 'MSH_YellowDecals.001' in obj.name:
                         self.add_displace_modifier(obj, 0.010)
 
-        elif BUTTON == self.SELECTION_BTN:
+        elif button == self.SELECTION_BTN:
             for obj in bpy.context.selected_objects:
                 #self.add_displace_modifier(obj)
                 if 'LB_Nebulous_Hall_Archi' in obj.name:
@@ -661,7 +661,7 @@ class AddDisplacement(flow.Action):
                 elif 'MSH_YellowDecals.001' in obj.name:
                     self.add_displace_modifier(obj, 0.010)
 
-        elif BUTTON == self.CANCEL_BTN:
+        elif button == self.CANCEL_BTN:
             return
 
         logger.info("End of process")
@@ -677,8 +677,8 @@ class RenderSettingJsonExport(flow.Action):
         return True
 
     def get_buttons(self):
-        BUTTON = [self.EXPORT_JSON_RENDER_SETTINGS, self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
-        return BUTTON
+        button = [self.EXPORT_JSON_RENDER_SETTINGS, self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
+        return button
 
     def export_render_setting(self):
         import bpy
