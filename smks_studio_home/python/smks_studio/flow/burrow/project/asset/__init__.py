@@ -1131,9 +1131,10 @@ class MakeUbiDelivery(CopyAssetsAction):
         # Log information asset(s) deliver and omitted
         asset_number = len(asset_already_get)
         asset_omit_number = len(omit_assets)
-        log_informations = "%d asset" % asset_number
-        log_informations += 's' if asset_number > 1 else ''
-        log_informations += " has been deliver "
+        if asset_number > 1:
+            log_informations = "%d asset's have been delivered" % asset_number
+        else:
+            log_informations = "%d asset has been delivered" % asset_number
         if not self.get_omit_asset.get() and asset_omit_number > 0:
             log_informations += "| "
             log_informations += ', '.join(omit_assets)
