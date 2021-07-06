@@ -726,7 +726,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     get_dependencies = flow.BoolParam(True)
     check_and_remove_covid = flow.BoolParam(False)
-    get_omit_asset = flow.BoolParam(False)
+    get_omit_or_none_asset = flow.BoolParam(False)
     get_alex_common_ressources = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
@@ -1006,13 +1006,31 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         for asset_name in asset_list:
             asset = self._assets.get_mapped(asset_name)
-            if not self.get_omit_asset.get():
+            if not self.get_omit_or_none_asset.get():
                 # Check if the asset is not OMIT
                 if asset.is_cancelled():
                     omit_assets.add(asset_name)
         for asset_name in omit_assets:
             asset_list.remove(asset_name)
         return omit_assets
+
+    def remove_not_in_kitsu_asset_from_list(self, asset_list):
+        """
+        Remove the OMIT asset and return a list of asset that had been deleted
+        :param asset_list: (str) list of asset name that the function will deleted the omit assets
+        :return: a list of omit asset if the get_omit_asset param is not True
+        """
+        not_in_kitsu_assets = set()
+
+        for asset_name in asset_list:
+            asset = self._assets.get_mapped(asset_name)
+            if not self.get_omit_or_none_asset.get():  # If the asset isn't in Kitsu the ID is 0
+                # Check if the asset is not None
+                if asset.status.get() is None or asset._prod_tracker_id.get() == 0:
+                    not_in_kitsu_assets.add(asset_name)
+        for asset_name in not_in_kitsu_assets:
+            asset_list.remove(asset_name)
+        return not_in_kitsu_assets
 
     def _update_assets_kitsu_status(self, asset_list):
         """
@@ -1054,10 +1072,11 @@ class MakeUbiDelivery(CopyAssetsAction):
             i = 0
 
             omit_assets = set()
+            not_in_kitsu_assets = set()
             self._update_assets_kitsu_status(asset_to_deliver)  # Update kitsu Status
-            #IF NONE
             # Clean asset_to_deliver of the omit assets
             omit_assets.update(self.remove_omit_asset_from_list(asset_to_deliver))
+            not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))
 
             while asset_to_deliver:  # Iterate until asset_to_deliver is empty
 
@@ -1096,6 +1115,8 @@ class MakeUbiDelivery(CopyAssetsAction):
 
                 self._update_assets_kitsu_status(dependencies_assets)  # Update Kabaret assets status from Kitsu
                 omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))  # Then remove OMIT assets
+                not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))  # Then remove None assets
+
                 for dependency_asset in dependencies_assets:
                     if dependency_asset not in asset_already_get:
                         asset_to_deliver.append(dependency_asset)
@@ -1185,17 +1206,29 @@ class MakeUbiDelivery(CopyAssetsAction):
         # Log information asset(s) deliver and omitted
         asset_number = len(asset_already_get)
         asset_omit_number = len(omit_assets)
+        asset_not_in_kitsu_number = len(not_in_kitsu_assets)
         log_informations = "%d asset" % asset_number
         log_informations += 's' if asset_number > 1 else ''
         log_informations += " has been deliver "
-        if not self.get_omit_asset.get() and asset_omit_number > 0:
-            log_informations += "| "
-            log_informations += ', '.join(omit_assets)
-            if asset_omit_number == 1:
-                log_informations += " was omit"
-            else:
-                log_informations += " were omit"
+        if not self.get_omit_or_none_asset.get():
+            if asset_omit_number > 0:
+                log_informations += "| "
+                log_informations += ', '.join(omit_assets)
+                if asset_omit_number == 1:
+                    log_informations += " was omit"
+                else:
+                    log_informations += " were omit"
+            if asset_not_in_kitsu_number > 0:
+                log_informations += "| "
+                log_informations += ', '.join(omit_assets)
+                if asset_not_in_kitsu_number == 1:
+                    log_informations += " wasn't in Kitsu"
+                else:
+                    log_informations += " were not in Kitsu"
+
         logger.info(log_informations)
+
+
 
         self.close_report()
 
