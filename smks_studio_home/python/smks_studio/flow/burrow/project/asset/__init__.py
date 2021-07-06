@@ -727,7 +727,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     get_dependencies = flow.BoolParam(True)
     check_and_remove_covid = flow.BoolParam(False)
     get_omit_asset = flow.BoolParam(False)
-    get_alex_common_ressources = flow.BoolParam(True)
+    get_alex_common_ressources = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
@@ -930,7 +930,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                 has_texture = self._add_valid_object(out, tuple(output_type), to_copy)
                 if not has_texture:
                     logger.warning("Asset %s : valid texture folder is missing" % asset.name())
-
+        if bool_retake:
+            asset.get_task("Ubi_Deliver")
         # Change status in APP
         # asset.
 
@@ -1054,6 +1055,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
             omit_assets = set()
             self._update_assets_kitsu_status(asset_to_deliver)  # Update kitsu Status
+            #IF NONE
             # Clean asset_to_deliver of the omit assets
             omit_assets.update(self.remove_omit_asset_from_list(asset_to_deliver))
 
@@ -1172,7 +1174,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                         pass
                     logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
                                 % ("80"))
-                    shutil.copytree(r"Q:\RRSpecial\AWAY\alexandre.bretheau\TEST_livraisonAssetUbi\RRSpecial\COMMON_RESOURCES",dst)
+                    shutil.copytree(r"Q:\UBI_Asset_deliver\2021_07_06_communRessources\RRSpecial\COMMON_RESOURCES",dst)
         else:
             logger.warning("Nothing to copy !")
 
