@@ -728,6 +728,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     check_and_remove_covid = flow.BoolParam(False)
     get_omit_or_none_asset = flow.BoolParam(False)
     get_alex_common_ressources = flow.BoolParam(False)
+    affect_kitsu = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
@@ -930,10 +931,26 @@ class MakeUbiDelivery(CopyAssetsAction):
                 has_texture = self._add_valid_object(out, tuple(output_type), to_copy)
                 if not has_texture:
                     logger.warning("Asset %s : valid texture folder is missing" % asset.name())
-        if bool_retake:
-            asset.get_task("Ubi_Deliver")
-        # Change status in APP
-        # asset.
+
+        if self.affect_kitsu.get():
+            task_name = "Ubi_Deliver"
+            try:
+                ubi_deliver_task = asset.get_task(task_name)
+            except flow.MappedNameError:
+                logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
+            else:
+                id = ubi_deliver_task._prod_tracker_id.get()
+                if id:
+                    prod_tracker = self.root().project().production_tracker_client()
+                    try:
+                        if bool_retake:
+                            prod_tracker.set_task_status(id, "RTK TECH")
+                            # TODO : Make name status bank instead of using the function to know the kitsu statuses name
+                        else:
+                            prod_tracker.set_task_status(id, "DELIVER")
+                    except Exception:
+                        logging.getLogger('kabaret.smks_studio.task')\
+                            .debug("Cannot update production tracker status for %s" % ubi_deliver_task.name())
 
         return to_copy
 
@@ -1220,7 +1237,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     log_informations += " were omit"
             if asset_not_in_kitsu_number > 0:
                 log_informations += "| "
-                log_informations += ', '.join(omit_assets)
+                log_informations += ', '.join(not_in_kitsu_assets)
                 if asset_not_in_kitsu_number == 1:
                     log_informations += " wasn't in Kitsu"
                 else:
