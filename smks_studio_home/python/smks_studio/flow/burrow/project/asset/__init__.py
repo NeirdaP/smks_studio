@@ -727,6 +727,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     get_dependencies = flow.BoolParam(True)
     check_and_remove_covid = flow.BoolParam(False)
     get_omit_asset = flow.BoolParam(False)
+    get_alex_common_ressources = flow.BoolParam(True)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
@@ -1101,9 +1102,6 @@ class MakeUbiDelivery(CopyAssetsAction):
         self.csv_writer.writerow([])
         result = {}
 
-        # Add COMMON RESSOURCES
-        to_copy_from_kabaret.add(r"Q:\RRSpecial\AWAY\alexandre.bretheau\TEST_livraisonAssetUbi\RRSpecial\COMMON_RESOURCES")
-
         if to_copy_from_kabaret:
             with self.open_report_table(["Delivered Files"]):
                 copy_progress_coef = 75.0 / len(to_copy_from_kabaret)
@@ -1164,8 +1162,18 @@ class MakeUbiDelivery(CopyAssetsAction):
                         print(e)
                     else:
                         self.add_report_row([dst])
+                if self.get_alex_common_ressources.get():
+                    # Add COMMON RESSOURCES
+                    dst = dst_folder + "\\RRSpecial\\COMMON_RESOURCES"
+                    try:
+                        os.makedirs(os.path.dirname(dst))
+                    except OSError:
+                        pass
+                    shutil.copytree(r"Q:\RRSpecial\AWAY\alexandre.bretheau\TEST_livraisonAssetUbi\RRSpecial\COMMON_RESOURCES",dst)
         else:
             logger.warning("Nothing to copy !")
+
+
 
         logger.info("assets Packaging\nPost Process")
 
