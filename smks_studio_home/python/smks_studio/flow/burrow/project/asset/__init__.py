@@ -1162,6 +1162,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                         print(e)
                     else:
                         self.add_report_row([dst])
+
                 if self.get_alex_common_ressources.get():
                     # Add COMMON RESSOURCES
                     dst = dst_folder + "\\RRSpecial\\COMMON_RESOURCES"
@@ -1169,6 +1170,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                         os.makedirs(os.path.dirname(dst))
                     except OSError:
                         pass
+                    logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
+                                % ("80"))
                     shutil.copytree(r"Q:\RRSpecial\AWAY\alexandre.bretheau\TEST_livraisonAssetUbi\RRSpecial\COMMON_RESOURCES",dst)
         else:
             logger.warning("Nothing to copy !")
