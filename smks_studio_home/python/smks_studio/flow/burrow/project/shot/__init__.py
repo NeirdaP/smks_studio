@@ -1011,8 +1011,10 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     _shots = flow.Parent()
 
-    only_movies = flow.BoolParam(False)
+
     get_fx_render = flow.BoolParam(False)
+    get_shot_exr_and_movies = flow.BoolParam(False)
+    only_movies = flow.BoolParam(False)
 
     REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
 
@@ -1137,24 +1139,26 @@ class MakeUbiDelivery(CopyAssetsAction):
                             % (shot_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
 
                 shot = self._shots.get_mapped(shot_name)
-                version = ""
-                try:
-                    compo = shot.get_task("Compositing")
-                except flow.MappedNameError:
-                    logger.warning("%s has no task 'Compositing'", shot_name)
-                else:
-                    # Put in to_copy files to copy and add to json_data the number of the validate version
-                    scene_range = shot.montage.get_scene_range()
-                    bool_found_outputs = self._init_files_to_copy(compo, to_copy, logger, shot_name, json_data, scene_range)
 
-                try:
-                    fx = shot.get_task("FX")
-                except flow.MappedNameError:
-                    pass
-                else:
-                    types = list()
-                    types.append(FXRenderProduct)
-                    self._add_valid_objects_from_task(to_copy, tuple(types), fx)
+                if self.get_shot_exr_and_movies.get():
+                    try:
+                        compo = shot.get_task("Compositing")
+                    except flow.MappedNameError:
+                        logger.warning("%s has no task 'Compositing'", shot_name)
+                    else:
+                        # Put in to_copy files to copy and add to json_data the number of the validate version
+                        scene_range = shot.montage.get_scene_range()
+                        bool_found_outputs = self._init_files_to_copy(compo, to_copy, logger, shot_name, json_data, scene_range)
+
+                if self.get_fx_render.get():
+                    try:
+                        fx = shot.get_task("FX")
+                    except flow.MappedNameError:
+                        pass
+                    else:
+                        types = list()
+                        types.append(FXRenderProduct)
+                        self._add_valid_objects_from_task(to_copy, tuple(types), fx)
 
 
         # Add datas in json file
