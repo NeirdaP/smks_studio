@@ -1011,7 +1011,6 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     _shots = flow.Parent()
 
-
     get_fx_render = flow.BoolParam(False)
     get_shot_exr_and_movies = flow.BoolParam(False)
     only_movies = flow.BoolParam(False)
@@ -1091,6 +1090,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     def process(self, process_assets=True):
         import shutil
+        from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
         import logging
         import os
         import json
@@ -1212,13 +1212,13 @@ class MakeUbiDelivery(CopyAssetsAction):
                                 shot_files_update = dst.split('\\')[-1]
                                 logger.info("%s has been updated." % shot_files_update.replace(".mp4",""))
                         else:
-                            shutil.copytree(src, dst, copy_function=self.update_file)
+                            copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
                             length_src = len(os.listdir(src))
                             length_dst = len(os.listdir(dst))
                             if length_dst != length_src:
                                 logger.warning("%s %d .exr frames are missing " % (dst.split('\\')[-1], length_src - length_dst))
                     except Exception as e:
-                        print(e)
+                        logger.error(str(e))
                     else:
                         self.add_report_row([dst])
         else:
