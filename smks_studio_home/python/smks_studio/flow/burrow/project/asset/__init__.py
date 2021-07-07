@@ -1,7 +1,6 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
-import distutils
 import os
 import logging
 import csv
@@ -951,8 +950,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                         else:
                             prod_tracker.set_task_status(id, "DELIVER")
                     except Exception:
-                        logging.getLogger('kabaret.smks_studio.task')\
-                            .debug("Cannot update production tracker status for %s" % ubi_deliver_task.name())
+                        logger.warning("Cannot update production tracker status for %s" % ubi_deliver_task.name())
 
         return to_copy
 
@@ -1025,10 +1023,9 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         for asset_name in asset_list:
             asset = self._assets.get_mapped(asset_name)
-            if not self.get_omit_or_none_asset.get():
-                # Check if the asset is not OMIT
-                if asset.is_cancelled():
-                    omit_assets.add(asset_name)
+            # Check if the asset is not OMIT
+            if asset.is_cancelled():
+                omit_assets.add(asset_name)
         for asset_name in omit_assets:
             asset_list.remove(asset_name)
         return omit_assets
@@ -1066,7 +1063,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         import os
         import tempfile
 
-        from smks_studio.utils.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date, UPDATE_IF_EXISTS
 
         logger = logging.getLogger("kabaret.smks_studio")
         #logger.addHandler()
@@ -1093,8 +1090,9 @@ class MakeUbiDelivery(CopyAssetsAction):
             omit_assets = set()
             not_in_kitsu_assets = set()
             self._update_assets_kitsu_status(asset_to_deliver)  # Update kitsu Status
-            # Clean asset_to_deliver of the omit assets
-            omit_assets.update(self.remove_omit_asset_from_list(asset_to_deliver))
+            if not self.get_omit_or_none_asset.get():
+                # Clean asset_to_deliver of the omit assets
+                omit_assets.update(self.remove_omit_asset_from_list(asset_to_deliver))
             not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))
 
             while asset_to_deliver:  # Iterate until asset_to_deliver is empty
@@ -1133,7 +1131,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                 asset_already_get.add(asset_name)
 
                 self._update_assets_kitsu_status(dependencies_assets)  # Update Kabaret assets status from Kitsu
-                omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))  # Then remove OMIT assets
+                if not self.get_omit_or_none_asset.get():
+                    omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))  # Then remove OMIT assets
                 not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))  # Then remove None assets
 
                 for dependency_asset in dependencies_assets:
@@ -1214,13 +1213,11 @@ class MakeUbiDelivery(CopyAssetsAction):
                         pass
                     logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
                                 % ("80"))
-                    file.copy_folder("Q:\\UBI_Asset_deliver\\2021_07_06_communRessources\\RRSpecial\\COMMON_RESOURCES",
-                                     dst, if_exists_behavior=2,
+                    file.__init__.copy_folder("Q:\\UBI_Asset_deliver\\2021_07_06_communRessources\\RRSpecial\\COMMON_RESOURCES",
+                                     dst, if_exists_behavior=UPDATE_IF_EXISTS,
                                      logger=logging.getLogger("kabaret.smks_studio.copy_common_resources"))
         else:
             logger.warning("Nothing to copy !")
-
-
 
         logger.info("assets Packaging\nPost Process")
 
@@ -1249,12 +1246,10 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         logger.info(log_informations)
 
-
-
         self.close_report()
 
         logging.getLogger("kabaret.smks_studio").info("assets Packaging\nprogress:100")
-        #logger.removeHandler()
+        #  logger.removeHandler()
 
 class Assets(Tasks):
     ICON = 'bank'

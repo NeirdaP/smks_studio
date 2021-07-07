@@ -159,7 +159,7 @@ class UpdateDeliveryInformation(flow.Action):
         """
         related_shots = set()
         filter = str(sequences_name).lower()
-        related_shots.update(name for name in map_list if (filter in name.lower() and 'sh' in name.lower()))  # don't take lower name to filter sequences
+        related_shots.update(name for name in map_list if (filter in name.lower() and 'sh' in name.lower()))
         return related_shots
 
     def summary(self):
