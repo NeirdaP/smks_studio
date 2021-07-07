@@ -96,15 +96,25 @@ def file_size(path):
         return stat.st_size
 
 
-def copy_file(source, destination_folder, destination_name='',
-              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False):
+def copy_file(source, destination_folder, destination_name=None,
+              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False, progress_bar=None):
+    """
+    :param source:
+    :param destination_folder:
+    :param destination_name:
+    :param if_exists_behavior:
+    :param logger:
+    :param ensure_dir_exists:
+    :param (str) progress_bar: percentage  of the progress bar
+    :return:
+    """
     import shutil
     import os
 
     if logger is None:
         logger = _void_logger
 
-    if not destination_name:
+    if destination_name is None:
         destination_name = os.path.basename(source)
 
     destination = os.path.join(destination_folder, destination_name)
@@ -125,7 +135,8 @@ def copy_file(source, destination_folder, destination_name='',
         do_it = True
 
     if do_it:
-        logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+        if progress_bar is not None:
+            logger.info("Copying %s \n-> %s \nprogress:%s" % (os.path.abspath(source), os.path.abspath(destination), progress_bar))
         if ensure_dir_exists:
             try:
                 os.makedirs(destination_folder)
@@ -137,32 +148,42 @@ def copy_file(source, destination_folder, destination_name='',
 
         shutil.copy2(source, destination)
     else:
-        logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+        logger.info("Skipping Copy of %s -> %s \nprogress:%s" % (os.path.abspath(source), os.path.abspath(destination), progress_bar))
     return destination
 
 
-def copy_folder(source, destination_folder, destination_name='', if_exists_behavior=REPLACE_IF_EXISTS,
+def copy_folder(source, destination_folder, destination_name=None, if_exists_behavior=REPLACE_IF_EXISTS,
                 logger=None):
+    """
+    :param (str) source: Folder to copy
+    :param (str) destination_folder: Where the copy will be done
+    :param (str) destination_name: If not None, will add a folder where the copy will be done
+    :param (boolean) if_exists_behavior: 1 = REPLACE_IF_EXISTS, 2 = UPDATE_IF_EXISTS, 3 = RENAME_EXISTS
+    :param (Logger) logger: Logger where the log will be display
+    :return:
+    """
     import shutil
     import os
+    import logging
 
     if logger is None:
-        logger = _void_logger
+        logger = logging.getLogger("kabaret.smks_studio.copy_folder")
 
-    if not destination_name:
+    if destination_name is not None:
         destination_name = os.path.basename(source)
-
-    destination_folder = os.path.join(destination_folder, destination_name)
+        destination_folder = os.path.join(destination_folder, destination_name)
+    i = 0
     for root, dirs, files in os.walk(source):
+        i += 1
         relative_dir = os.path.relpath(root, source)
         if relative_dir == '.':
             relative_dir = ''
             new_root = destination_folder
         else:
-            new_root = os.path.join(destination_folder, os.path.relpath(root, relative_dir))
+            new_root = os.path.join(destination_folder, relative_dir)
+        #  logger.info("\tRoot: %s, Relative Dir: %s
+        #  \nprogress:%s" % (os.path.abspath(root), relative_dir, i/len(files)*100))
 
-        logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files)))
-        logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), relative_dir))
         do_it = False
         if os.path.exists(new_root):
             if if_exists_behavior == REPLACE_IF_EXISTS:
@@ -180,8 +201,9 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
             os.makedirs(new_root)
             do_it = True
         if do_it:
-            for file in files:
-                copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, logger)
+            for j, file in enumerate(files):
+                copy_file(os.path.join(root, file), new_root, if_exists_behavior=if_exists_behavior, logger=logger
+                          , ensure_dir_exists=True, progress_bar=str((j+1)/len(files)*100))
             shutil.copystat(source, destination_folder)
     return destination_folder
 

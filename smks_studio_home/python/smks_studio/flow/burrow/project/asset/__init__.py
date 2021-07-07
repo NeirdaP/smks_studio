@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import distutils
 import os
 import logging
 import csv
@@ -11,6 +12,7 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+from smks_studio.utils import file
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -1212,7 +1214,9 @@ class MakeUbiDelivery(CopyAssetsAction):
                         pass
                     logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
                                 % ("80"))
-                    shutil.copytree(r"Q:\UBI_Asset_deliver\2021_07_06_communRessources\RRSpecial\COMMON_RESOURCES",dst)
+                    file.copy_folder("Q:\\UBI_Asset_deliver\\2021_07_06_communRessources\\RRSpecial\\COMMON_RESOURCES",
+                                     dst, if_exists_behavior=2,
+                                     logger=logging.getLogger("kabaret.smks_studio.copy_common_resources"))
         else:
             logger.warning("Nothing to copy !")
 
