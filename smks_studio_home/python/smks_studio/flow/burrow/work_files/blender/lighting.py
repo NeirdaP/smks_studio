@@ -613,6 +613,7 @@ class FixCanopyDamaged(flow.Action):
         elif button == self.CANCEL_BTN:
             return
 
+
 class AddDisplacement(flow.Action):
     ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All-LB_Nebulous_Hall_Archi", "Selection-LB_Nebulous_Hall_Archi", "Cancel"
 
@@ -622,7 +623,6 @@ class AddDisplacement(flow.Action):
     def get_buttons(self):
         button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return button
-
 
     def add_displace_modifier(self, obj, strength):
         if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
@@ -678,79 +678,53 @@ class RenderSettingJsonExport(flow.Action):
         import inspect
         import json
 
-        # get the current scene
-        scn = bpy.context.scene
-        settings = inspect.getmembers(scn, lambda i: not (inspect.isroutine(i)))
+        scn_out = bpy.context.scene
+        scn_render = bpy.context.scene.render
+        settings_output = inspect.getmembers(scn_out, lambda option_out: not (inspect.isroutine(option_out))) # get the current scene for OUTPUT settings
+        settings_render = inspect.getmembers(scn_render, lambda option_render: not (inspect.isroutine(option_render))) # get the current scene for RENDER settings
         primitive_types = {int, str, float, bool}
 
-        new_setting = dict()
-        for i in settings:
-            if not type(i[1]) in primitive_types:
+        new_setting_output = dict()
+        new_setting_render = dict()
+
+        for option_out in settings_output:
+            if not type(option_out[1]) in primitive_types:
                 continue
-            elif i[0].startswith('_'):
+            elif option_out[0].startswith('_'):
                 continue
-            elif scn.is_property_readonly(i[0]):
+            elif scn_out.is_property_readonly(option_out[0]):
                 continue
             else:
-                new_setting.update({i})
+                new_setting_output.update({option_out})
 
-        preferences = bpy.context.preferences
-        cycles_preferences = preferences.addons["cycles"].preferences
-        cuda_devices, opencl_devices = cycles_preferences.get_devices()
-        devices = cuda_devices
-
-        for device in devices:
-            if device.type == "CPU":
-                i = ("device", device.type)
-                new_setting.update({i})
+        for option_render in settings_render:
+            if not type(option_render[1]) in primitive_types:
+                continue
+            elif option_render[0].startswith('_'):
+                continue
+            elif scn_render.is_property_readonly(option_render[0]):
+                continue
             else:
-                i = ("device", device.type)
-                new_setting.update({i})
-
-        for scene in bpy.data.scenes:
-            tile_size_x = ("tile_x", scene.render.tile_x)
-            new_setting.update({tile_size_x})
-            tile_size_y = ("tile_y", scene.render.tile_y)
-            new_setting.update({tile_size_y})
-            engine = ("engine", scene.render.engine)
-            new_setting.update({engine})
-            order_tile = ("order_tile", scene.cycles.tile_order)
-            new_setting.update({order_tile})
-            device = ("device", scene.cycles.device)
-            new_setting.update({device})
-            compute_type = ("compute_device_type", cycles_preferences.compute_device_type)
-            new_setting.update({compute_type})
-            fps = ("fps", scene.render.fps)
-            new_setting.update({fps})
-            resolution_x = ("resolution_x", scene.render.resolution_x)
-            new_setting.update({resolution_x})
-            resolution_y = ("resolution_y", scene.render.resolution_y)
-            new_setting.update({resolution_y})
-            file_format = ("file_format", scene.render.image_settings.file_format)
-            new_setting.update({file_format})
-            color_mode = ("color_mode", scene.render.image_settings.color_mode)
-            new_setting.update({color_mode})
-            use_placeholder = ("use_placeholder", scene.render.use_placeholder)
-            new_setting.update({use_placeholder})
-            ffmpeg_format = ("ffmpeg_format", scene.render.ffmpeg.format)
-            new_setting.update({ffmpeg_format})
-            ffmpeg_codec = ("ffmpeg_codec", scene.render.ffmpeg.codec)
-            new_setting.update({ffmpeg_codec})
-            audio_codec = ("audio_codec", scene.render.ffmpeg.audio_codec)
-            new_setting.update({audio_codec})
+                new_setting_render.update({option_render})
 
         # Writing Json File
+        setting = dict()
+        setting["output"] = new_setting_output
+        setting["render"] = new_setting_render
         with open(self.path_destination.get(), 'w', encoding='utf-8') as f:
-            json.dump(new_setting, f, ensure_ascii=False, indent=4)
+            json.dump(setting, f, ensure_ascii=False, indent=4)
 
     def import_render_setting(self):
-        print('__IMPORT DATA JSON__')
         import json
         import bpy
         with open(self.path_destination.get()) as f:
             data = json.load(f)
-        for section, value in data.items():
+
+        for section, value in data['output'].items():
             setattr(bpy.context.scene, section, value)
+
+        for section, value in data['render'].items():
+            setattr(bpy.context.scene.render, section, value)
 
     def run(self, button):
         if button == self.EXPORT_JSON_RENDER_SETTINGS:
