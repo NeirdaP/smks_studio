@@ -9,6 +9,7 @@ import contextlib
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
+from smks_studio.flow.common.file import copy_folder
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
 
@@ -30,7 +31,6 @@ from .actors import ActorizationTask
 
 
 class IngestAction(ActionMirror):
-
     _asset = flow.Parent()
     source_folder = flow.Param("").ui(editor="path", mode="d+")
 
@@ -40,11 +40,11 @@ class IngestAction(ActionMirror):
             self.set_mirrored_action(self._asset.get_task("Ingest").ingest_folder)
         except:
             pass
-        
+
     def get_buttons(self):
         self.source_folder.set(self._mirrored.source_folder.get())
         return super(IngestAction, self).get_buttons()
-        
+
     def run(self, button):
         self._mirrored.source_folder.set(self.source_folder.get())
         return super(IngestAction, self).run(button)
@@ -113,7 +113,6 @@ class AssetAssignedUser(AssignedUser):
 
 
 class Asset(TasksGroupTask):
-
     ICON = "asset"
 
     TASK_TYPES = {
@@ -378,7 +377,6 @@ class AssetsSettings(Settings):
 
 
 class GoToSettings(flow.Action):
-
     _assets = flow.Parent()
 
     def run(self, button):
@@ -386,7 +384,6 @@ class GoToSettings(flow.Action):
 
 
 class SyncWithProdTracker(SmksAction):
-
     _assets = flow.Parent()
 
     running = flow.Param()
@@ -447,7 +444,8 @@ class SyncWithProdTracker(SmksAction):
                 for task in tasks:
                     task_name = task['type']['name']
                     if not asset_object.tasks.has_mapped_name(task_name):
-                        task_object = asset_object.tasks.add(task_name, Asset.TASK_TYPES.get(task_name, AssetProductTask))
+                        task_object = asset_object.tasks.add(task_name,
+                                                             Asset.TASK_TYPES.get(task_name, AssetProductTask))
                     else:
                         asset_object.tasks.change_type(task_name, Asset.TASK_TYPES.get(task_name, AssetProductTask))
                         task_object = asset_object.tasks.get_mapped(task_name)
@@ -486,7 +484,8 @@ class SyncWithProdTracker(SmksAction):
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker_assets = prod_tracker.get_assets()
 
-        self._sync_process = threading.Thread(target=self.synchronize, args=[prod_tracker_assets, self.only_missing.get()])
+        self._sync_process = threading.Thread(target=self.synchronize,
+                                              args=[prod_tracker_assets, self.only_missing.get()])
         self._sync_process.start()
 
     def _fill_ui(self, ui):
@@ -497,7 +496,6 @@ class SyncWithProdTracker(SmksAction):
 
 
 class AssetsChoices(SmksMultiChoice):
-
     _assets = flow.Parent(2)
 
     def unfiltered_choices(self):
@@ -505,10 +503,9 @@ class AssetsChoices(SmksMultiChoice):
 
 
 class IngestAssets(SmksAction):
-
     _assets = flow.Parent()
 
-    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\ORIGINAL_S4\assets")\
+    source_folder = flow.Param(r"\\192.168.1.203\ftpubisoftanima\ubisoft\From_Ubisoft\ORIGINAL_S4\assets") \
         .ui(editor="path", mode="d")
     assets = flow.Param([], AssetsChoices)
 
@@ -536,7 +533,7 @@ class IngestAssets(SmksAction):
 
         for i, asset_name in enumerate(self.assets.get()):
             logger.info("Asset Ingesting %s %d/%d \nprogress:%s"
-                                                          % (asset_name, i+1, max, 100*i/max))
+                        % (asset_name, i + 1, max, 100 * i / max))
             asset = self._assets.get_mapped(asset_name)
             try:
                 ingest = asset.get_task("Ingest")
@@ -555,8 +552,8 @@ class IngestAssets(SmksAction):
         import threading
         threading.Thread(target=self.process).start()
 
-class MakeAnimaDelivery(CopyAssetsAction):
 
+class MakeAnimaDelivery(CopyAssetsAction):
     _assets = flow.Parent()
 
     # with flow.group("Delivery options"):
@@ -697,6 +694,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
         # TODO:
         logging.getLogger("kabaret.smks_studio").info("Validate Delivery\nNo error detected")
 
+
 class OutputAssetUbiSettings(SmksObject):
     with flow.group("Actorize"):
         maya_actor_anim = flow.BoolParam(True)
@@ -708,10 +706,13 @@ class OutputAssetUbiSettings(SmksObject):
     with flow.group("Lookdev"):
         blender_look_dev = flow.BoolParam(True)
         render_previews_from_kitsu = flow.BoolParam(True)
+    """  Don't want to take the Surfacing task explicitly anymore
     with flow.group("Surfacing"):
         textures_folder = flow.BoolParam(True)
+    """
     with flow.group("Reference"):
         reference_previews_from_kitsu = flow.BoolParam(True)
+
 
 class MakeUbiDelivery(CopyAssetsAction):
     """
@@ -724,7 +725,9 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     get_dependencies = flow.BoolParam(True)
     check_and_remove_covid = flow.BoolParam(False)
-    get_omit_asset = flow.BoolParam(False)
+    get_omit_or_none_asset = flow.BoolParam(False)
+    get_alex_common_ressources = flow.BoolParam(False)
+    affect_kitsu = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
@@ -778,12 +781,13 @@ class MakeUbiDelivery(CopyAssetsAction):
                             except KeyError:
                                 logging.getLogger("kabaret.smks_studio").warning(
                                     "%s : does not have attribute 'textures', I beg you to update it if you "
-                                                                                 "want its linked assets" % Path(item_path).parts[-1])
+                                    "want its linked assets" % Path(item_path).parts[-1])
                                 list_textures = ()
 
                             for texture_path in list_textures:
                                 to_copy.add(texture_path)
-                                self.get_different_texture_levels(texture_path, to_copy)  # Get the other level of textures
+                                self.get_different_texture_levels(texture_path,
+                                                                  to_copy)  # Get the other level of textures
                             try:
                                 list_libraries = asset_description['libraries']
                             except KeyError:
@@ -796,10 +800,10 @@ class MakeUbiDelivery(CopyAssetsAction):
                                 to_copy.add(object_linked)
                                 if "Actorize" in object_linked:
                                     dependent_asset = Path(object_linked.split("\\Actorize")[0]).parts[-1]
-                                    dependencies_assets.add(dependent_asset)
+                                    dependencies_assets.append(dependent_asset)
                                 if "Lookdev" in object_linked:
                                     dependent_asset = Path(object_linked.split("\\Lookdev")[0]).parts[-1]
-                                    dependencies_assets.add(dependent_asset)
+                                    dependencies_assets.append(dependent_asset)
 
                         check_int += 1
             if types is not None:
@@ -824,24 +828,34 @@ class MakeUbiDelivery(CopyAssetsAction):
                                  get_maya_actor_gpu=False,
                                  get_blender_look_dev=False,
                                  get_textures_folder=False,
-                                 get_dependencies=False,
+                                 get_dependencies=False
                                  ):
         """
-        Return list of all the specific file of the Ubisoft asset delivery for a given asset from Kabaret
-        param:
-            - asset Kabaret object
-            - all bool param to get the given output
-            - get_dependencies : get the depencies of the asset
+        :param asset:
+        :param dependencies_assets:
+        :param get_maya_actor_anim:
+        :param get_blender_actor_render_lo:
+        :param get_blender_actor_render_hi:
+        :param get_blender_actor_render_md:
+        :param get_maya_actor_layout:
+        :param get_maya_actor_gpu:
+        :param get_blender_look_dev: Get
+        :param get_textures_folder:  Get the texture folder valid from the output of the Surfacing task
+        :param (bool) get_dependencies: If true, it will take all files inside the "BlenderAssetDescription" and get the related assets
+        :return:
         """
 
         import logging
         from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaActor, MayaAnimActor, BlenderActorRenderHI, \
+            BlenderActorRenderLO, BlenderActorRenderMD, MayaLayoutActor, MayaGPUActor, SceneDescriptionActor
         from smks_studio.flow.burrow.work_files.blender.lookdev import BlenderLookdevWork
         from smks_studio.flow.burrow.products.images.render import RenderProduct
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         logger = logging.getLogger("kabaret.smks_studio")
 
+        is_background = isinstance(asset, SetTask)
+        bool_retake = False
         to_copy = set()
 
         task_name = "Actorize"
@@ -852,66 +866,96 @@ class MakeUbiDelivery(CopyAssetsAction):
         else:
             out = actorize_task.outputs.mapped_items()
             output_type = []
-            if get_maya_actor_anim:
-                output_type.append(MayaAnimActor)
-            if get_blender_actor_render_lo:
-                output_type.append(BlenderActorRenderLO)
-            if get_blender_actor_render_hi:
-                output_type.append(BlenderActorRenderHI)
-            if get_blender_actor_render_md:
-                output_type.append(BlenderActorRenderMD)
-            if get_maya_actor_layout:
-                output_type.append(MayaLayoutActor)
-            if get_maya_actor_gpu:
-                output_type.append(MayaGPUActor)
+            if not is_background:  # Check the asset is a Background
+                if get_maya_actor_anim:
+                    output_type.append(MayaAnimActor)
+                if get_blender_actor_render_lo:
+                    output_type.append(BlenderActorRenderLO)
+                if get_blender_actor_render_hi:
+                    output_type.append(BlenderActorRenderHI)
+                if get_blender_actor_render_md:
+                    output_type.append(BlenderActorRenderMD)
+                if get_maya_actor_layout:
+                    output_type.append(MayaLayoutActor)
+                if get_maya_actor_gpu:
+                    output_type.append(MayaGPUActor)
+            else:
+                output_type.append(SceneDescriptionActor)
 
-            actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies, dependencies_assets)
+            actor_number = self._add_valid_object(out, tuple(output_type), to_copy, get_dependencies,
+                                                  dependencies_assets)
 
             actor_type_number = len(output_type)
             if get_dependencies:
                 actor_type_number += 1
             if actor_number < actor_type_number:
-                logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (asset.name(), actor_type_number - actor_number))
+                if not is_background:
+                    logger.warning("Asset %s : %d valid actor(s) or json asset description is missing" % (
+                    asset.name(), actor_type_number - actor_number))
+                else:
+                    logger.warning("Asset %s background : scene Description is missing" % asset.name())
+                bool_retake = True
 
-        task_name = "Lookdev"
-        try:
-            lookdev_task = asset.get_task(task_name)
-        except flow.MappedNameError:
-            logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
-        else:
-            # Get files from Works
-            works = lookdev_task.works.mapped_items()
-            output_type = []
-            if get_blender_look_dev:
+        if get_blender_look_dev:
+            task_name = "Lookdev"
+            try:
+                lookdev_task = asset.get_task(task_name)
+            except flow.MappedNameError:
+                logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
+            else:
+                # Get files from Works
+                works = lookdev_task.works.mapped_items()
+                output_type = []
+
                 output_type.append(BlenderLookdevWork)
-            has_work = self._add_valid_object(works, tuple(output_type), to_copy)
+                has_work = self._add_valid_object(works, tuple(output_type), to_copy)
+                if has_work < len(output_type):
+                    logger.warning("Asset %s : valid lookdev work is missing" % asset.name())
+                    bool_retake = True
+                # Get files from Output
+                # out = lookdev_task.outputs.mapped_items()
+                # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
+                # has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
+                # has_rendered = self._add_valid_object(out, None, to_copy, get_dependencies, dependencies_assets)  # We give None because we just want dependencies
 
-            if not has_work == len(output_type):
-                logger.warning("Asset %s : valid lookdev work is missing" % asset.name())
+        # TODO: Get Surfacing task OUT
+        if get_textures_folder:
+            task_name = "Surfacing"
+            try:
+                surfacing_task = asset.get_task(task_name)
+            except flow.MappedNameError:
+                logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
+            else:
+                out = surfacing_task.outputs.mapped_items()
+                output_type = []
 
-            # Get files from Output
-            #out = lookdev_task.outputs.mapped_items()
-            # Give get_dependencies to get the dependencies of the JSON BlenderAssetDescription
-            # has_rendered = self._add_valid_object(out, RenderProduct, to_copy, self.get_dependencies.get())
-            #has_rendered = self._add_valid_object(out, None, to_copy, get_dependencies, dependencies_assets)  # We give None because we just want dependencies
-
-        task_name = "Surfacing"
-        try:
-            surfacing_task = asset.get_task(task_name)
-        except flow.MappedNameError:
-            logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
-        else:
-            out = surfacing_task.outputs.mapped_items()
-            output_type = []
-            if get_textures_folder:
                 output_type.append(TexturesFolderProduct)
-            has_texture = self._add_valid_object(out, tuple(output_type), to_copy)
-            if not has_texture:
-                logger.warning("Asset %s : valid texture folder is missing" % asset.name())
+                has_texture = self._add_valid_object(out, tuple(output_type), to_copy)
+                if not has_texture:
+                    logger.warning("Asset %s : valid texture folder is missing" % asset.name())
+
+        if self.affect_kitsu.get():
+            task_name = "Ubi_Deliver"
+            try:
+                ubi_deliver_task = asset.get_task(task_name)
+            except flow.MappedNameError:
+                logger.warning("Asset %s has no task %s" % (asset.name(), task_name))
+            else:
+                id = ubi_deliver_task._prod_tracker_id.get()
+                if id:
+                    prod_tracker = self.root().project().production_tracker_client()
+                    try:
+                        if bool_retake:
+                            prod_tracker.set_task_status(id, "RTK TECH")
+                            # TODO : Make name status bank instead of using the function to know the kitsu statuses name
+                        else:
+                            prod_tracker.set_task_status(id, "DELIVER")
+                    except Exception:
+                        logger.warning("Cannot update production tracker status for %s" % ubi_deliver_task.name())
 
         return to_copy
 
-    def _add_asset_kitsu_files(self, asset, dst_folder, src_path, logger):
+    def _add_asset_kitsu_files(self, asset, dst_folder, src_path, logger, bool_problem=False):
         """
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         """
@@ -926,9 +970,11 @@ class MakeUbiDelivery(CopyAssetsAction):
                 task_id = reference_task._prod_tracker_id.get()
                 if task_id:
                     prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
-                    reference_folder = os.path.join(reference_task.path_dirname(), reference_task.path_basename())  # Get the reference folder from the Kabaret Task
-                    reference_folder += "\\OUTPUTS\\VERSIONS" # Put the the path as the other output
-                    dst_ref_kitsu = os.path.join(dst_folder,  os.path.relpath(reference_folder, src_path))  # Clean the path to get the final destination folder
+                    reference_folder = os.path.join(reference_task.path_dirname(),
+                                                    reference_task.path_basename())  # Get the reference folder from the Kabaret Task
+                    reference_folder += "\\OUTPUTS\\VERSIONS"  # Put the the path as the other output
+                    dst_ref_kitsu = os.path.join(dst_folder, os.path.relpath(reference_folder,
+                                                                             src_path))  # Clean the path to get the final destination folder
 
                     task_files = prod_tracker.get_previews_and_attachments(task_id)
                     if task_files:
@@ -938,8 +984,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                             preview_format = "Imported_V%(version)03d\\%(original_name)s_V%(version)03d_%(subversion)03d.%(extension)s"  # Format of the preview file
                             to_copy = prod_tracker.download_previews(task_files[0], dst_ref_kitsu, preview_format)
                         # Comment because we don't need attachments anymore
-                        #attachment_format = "%(name)s.%(extension)s"
-                        #to_copy.append(prod_tracker.download_attachments(task_files[1], dst_ref_kitsu, attachment_format))
+                        # attachment_format = "%(name)s.%(extension)s"
+                        # to_copy.append(prod_tracker.download_attachments(task_files[1], dst_ref_kitsu, attachment_format))
                     else:
                         logger.warning("%s has no Reference preview or attachment file Kitsu" % asset.name())
 
@@ -952,16 +998,19 @@ class MakeUbiDelivery(CopyAssetsAction):
                 task_id = lookdev_task._prod_tracker_id.get()
                 if task_id:
                     prod_tracker = self.root().project().production_tracker_client()  # Get the prod tracker kitsu
-                    lookdev_folder = os.path.join(lookdev_task.path_dirname(), lookdev_task.path_basename())  # Get the reference folder from the Kabaret Task
+                    lookdev_folder = os.path.join(lookdev_task.path_dirname(),
+                                                  lookdev_task.path_basename())  # Get the reference folder from the Kabaret Task
                     lookdev_folder += "\\OUTPUTS\\VERSIONS"  # Put the the path as the other output
-                    dst_preview_kitsu = os.path.join(dst_folder, os.path.relpath(lookdev_folder, src_path))  # Clean the path to get the final destination folder
+                    dst_preview_kitsu = os.path.join(dst_folder, os.path.relpath(lookdev_folder,
+                                                                                 src_path))  # Clean the path to get the final destination folder
 
                     task_files = prod_tracker.get_previews_and_attachments(task_id)
                     if task_files:
                         if not task_files[0]:
                             logger.warning("%s has no Lookdev preview file found in Kitsu" % asset.name())
                         else:
-                            preview_format = "Rendered_V%(version)03d\\{}_Lookdev_V%(version)03d_%(subversion)03d.%(extension)s".format(asset.name())  # Format of the lookdev file
+                            preview_format = "Rendered_V%(version)03d\\{}_Lookdev_V%(version)03d_%(subversion)03d.%(extension)s".format(
+                                asset.name())  # Format of the lookdev file
                             to_copy = prod_tracker.download_previews(task_files[0], dst_preview_kitsu, preview_format)
                         # Comment because we don't need attachments anymore
                         # attachment_format = "%(name)s.%(extension)s"
@@ -980,13 +1029,71 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         for asset_name in asset_list:
             asset = self._assets.get_mapped(asset_name)
-            if not self.get_omit_asset.get():
-                # Check if the asset is not OMIT
-                if asset.is_cancelled():
-                    omit_assets.add(asset_name)
+            # Check if the asset is not OMIT
+            if asset.is_cancelled():
+                omit_assets.add(asset_name)
         for asset_name in omit_assets:
             asset_list.remove(asset_name)
         return omit_assets
+
+    def remove_not_in_kitsu_asset_from_list(self, asset_list):
+        """
+        Remove the OMIT asset and return a list of asset that had been deleted
+        :param asset_list: (str) list of asset name that the function will deleted the omit assets
+        :return: a list of omit asset if the get_omit_asset param is not True
+        """
+        not_in_kitsu_assets = set()
+
+        for asset_name in asset_list:
+            asset = self._assets.get_mapped(asset_name)
+            if not self.get_omit_or_none_asset.get():  # If the asset isn't in Kitsu the ID is 0
+                # Check if the asset is not None
+                if asset.status.get() is None or asset._prod_tracker_id.get() == 0:
+                    not_in_kitsu_assets.add(asset_name)
+        for asset_name in not_in_kitsu_assets:
+            asset_list.remove(asset_name)
+        return not_in_kitsu_assets
+
+    def _update_assets_kitsu_status(self, asset_list):
+        """
+        :param asset_list: List of asset that will be update from Kitsu
+        :return:
+        """
+        for asset_name in asset_list:
+            asset = self._assets.get_mapped(asset_name)
+            asset.status.update_from_prod_tracker()
+
+    def log_info_deliver_and_omitted(self, logger, asset_already_get, omit_assets, not_in_kitsu_assets):
+        """
+        :param (Logger) logger: logger to use
+        :param (str) asset_already_get: list of asset name which are deliver
+        :param (str) omit_assets: list of asset name which are omit
+        :param (str) not_in_kitsu_assets: list of asset name which are not in Kitsu
+        :return:
+        """
+        # Log information asset(s) deliver and omitted
+        asset_number = len(asset_already_get)
+        asset_omit_number = len(omit_assets)
+        asset_not_in_kitsu_number = len(not_in_kitsu_assets)
+        log_informations = "%d asset" % asset_number
+        log_informations += 's' if asset_number > 1 else ''
+        log_informations += " has been deliver "
+        if not self.get_omit_or_none_asset.get():
+            if asset_omit_number > 0:
+                log_informations += "| "
+                log_informations += ', '.join(omit_assets)
+                if asset_omit_number == 1:
+                    log_informations += " was omit"
+                else:
+                    log_informations += " were omit"
+            if asset_not_in_kitsu_number > 0:
+                log_informations += "| "
+                log_informations += ', '.join(not_in_kitsu_assets)
+                if asset_not_in_kitsu_number == 1:
+                    log_informations += " wasn't in Kitsu"
+                else:
+                    log_informations += " were not in Kitsu"
+        logger.info(log_informations)
 
     def process(self, process_assets=True):
         import shutil
@@ -994,9 +1101,10 @@ class MakeUbiDelivery(CopyAssetsAction):
         import os
         import tempfile
 
-        from smks_studio.utils.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date, UPDATE_IF_EXISTS
 
         logger = logging.getLogger("kabaret.smks_studio")
+        # logger.addHandler()
         dst_folder = self.destination_folder.get()
         package_name = self.package_name.get()
         src_path = os.path.dirname(self.root().project().path())
@@ -1018,8 +1126,12 @@ class MakeUbiDelivery(CopyAssetsAction):
             i = 0
 
             omit_assets = set()
-            # Clean asset_to_deliver of the omit assets
-            omit_assets.update(self.remove_omit_asset_from_list(asset_to_deliver))
+            not_in_kitsu_assets = set()
+            self._update_assets_kitsu_status(asset_to_deliver)  # Update kitsu Status
+            if not self.get_omit_or_none_asset.get():
+                # Clean asset_to_deliver of the omit assets
+                omit_assets.update(self.remove_omit_asset_from_list(asset_to_deliver))
+            not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))
 
             while asset_to_deliver:  # Iterate until asset_to_deliver is empty
 
@@ -1029,32 +1141,39 @@ class MakeUbiDelivery(CopyAssetsAction):
                 log_message = "Asset copy %(asset_name)s %(i)d/%(asset_numbers)d \nprogress:%(progress_bar)s"
                 dict_log = dict(
                     asset_name=asset_name,
-                    i=i+1,
+                    i=i + 1,
                     asset_numbers=length_total_asset,
-                    progress_bar=(i+1/length_total_asset)
+                    progress_bar=(i + 1 / length_total_asset)
                 )
                 # Process the corresponding asset
                 logger.info(log_message % dict_log)
 
                 asset = self._assets.get_mapped(asset_name)
                 dependencies_assets = []
+                #
                 to_copy_from_kabaret.update(self._add_asset_kabaret_files(
-                                            asset,
-                                            dependencies_assets=dependencies_assets,
-                                            get_maya_actor_anim=self.output_files.maya_actor_anim.get(),
-                                            get_blender_actor_render_lo=self.output_files.blender_actor_render_lo.get(),
-                                            get_blender_actor_render_hi=self.output_files.blender_actor_render_hi.get(),
-                                            get_blender_actor_render_md=self.output_files.blender_actor_render_md.get(),
-                                            get_maya_actor_layout=self.output_files.maya_actor_layout.get(),
-                                            get_maya_actor_gpu=self.output_files.maya_actor_gpu.get(),
-                                            get_blender_look_dev=self.output_files.blender_look_dev.get(),
-                                            get_textures_folder=self.output_files.textures_folder.get(),
-                                            get_dependencies=self.get_dependencies.get()
-                                        ))
+                    asset,
+                    dependencies_assets=dependencies_assets,
+                    get_maya_actor_anim=self.output_files.maya_actor_anim.get(),
+                    get_blender_actor_render_lo=self.output_files.blender_actor_render_lo.get(),
+                    get_blender_actor_render_hi=self.output_files.blender_actor_render_hi.get(),
+                    get_blender_actor_render_md=self.output_files.blender_actor_render_md.get(),
+                    get_maya_actor_layout=self.output_files.maya_actor_layout.get(),
+                    get_maya_actor_gpu=self.output_files.maya_actor_gpu.get(),
+                    get_blender_look_dev=self.output_files.blender_look_dev.get(),
+                    get_textures_folder=False,
+                    get_dependencies=self.get_dependencies.get()
+                ))
                 self._add_asset_kitsu_files(asset, dst_folder, src_path, logger)
 
                 asset_already_get.add(asset_name)
-                omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))
+
+                self._update_assets_kitsu_status(dependencies_assets)  # Update Kabaret assets status from Kitsu
+                if not self.get_omit_or_none_asset.get():
+                    omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))  # Then remove OMIT assets
+                not_in_kitsu_assets.update(
+                    self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))  # Then remove None assets
+
                 for dependency_asset in dependencies_assets:
                     if dependency_asset not in asset_already_get:
                         asset_to_deliver.append(dependency_asset)
@@ -1062,7 +1181,6 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         self.csv_writer.writerow([])
         result = {}
-
 
         if to_copy_from_kabaret:
             with self.open_report_table(["Delivered Files"]):
@@ -1104,7 +1222,6 @@ class MakeUbiDelivery(CopyAssetsAction):
                             with open(src, 'w', encoding='latin-1') as fp:
                                 fp.writelines(lines)
 
-
                     logger.info("File Copy %s \n-> %s \nprogress:%s"
                                 % (src, dst, 25 + j * copy_progress_coef))
 
@@ -1117,35 +1234,37 @@ class MakeUbiDelivery(CopyAssetsAction):
                         if os.path.isfile(src):
                             if file_modification_date(dst) + 50 < file_modification_date(src):
                                 shutil.copyfile(src, dst)
+                                if os.stat(src).st_size < 200:
+                                    logger.warning("%s Files is curiously small " % src)
                         else:
                             shutil.copytree(src, dst)
                     except Exception as e:
                         print(e)
                     else:
                         self.add_report_row([dst])
+
+                if self.get_alex_common_ressources.get():
+                    # Add COMMON RESSOURCES
+                    dst = dst_folder + "\\RRSpecial\\COMMON_RESOURCES"
+                    try:
+                        os.makedirs(os.path.dirname(dst))
+                    except OSError:
+                        pass
+                    logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
+                                % ("80"))
+                    copy_folder("Q:\\UBI_Asset_deliver\\2021_07_06_communRessources\\RRSpecial\\COMMON_RESOURCES",
+                                dst, if_exists_behavior=UPDATE_IF_EXISTS, logger=logging.getLogger("kabaret.smks_studio.common_resources").info)
         else:
             logger.warning("Nothing to copy !")
 
         logger.info("assets Packaging\nPost Process")
 
-        # Log information asset(s) deliver and omitted
-        asset_number = len(asset_already_get)
-        asset_omit_number = len(omit_assets)
-        log_informations = "%d asset" % asset_number
-        log_informations += 's' if asset_number > 1 else ''
-        log_informations += " has been deliver "
-        if not self.get_omit_asset.get() and asset_omit_number > 0:
-            log_informations += "| "
-            log_informations += ', '.join(omit_assets)
-            if asset_omit_number == 1:
-                log_informations += " was omit"
-            else:
-                log_informations += " were omit"
-        logger.info(log_informations)
+        self.log_info_deliver_and_omitted(logger, asset_already_get, omit_assets, not_in_kitsu_assets)
 
         self.close_report()
 
         logging.getLogger("kabaret.smks_studio").info("assets Packaging\nprogress:100")
+        #  logger.removeHandler()
 
 
 class Assets(Tasks):
