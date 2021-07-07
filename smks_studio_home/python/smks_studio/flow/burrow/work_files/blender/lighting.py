@@ -536,10 +536,6 @@ class ConstraintsObjects(flow.Action):
 
 
 class LockAssetForExport(SmksAction):
-    """
-    Create button add custom properties Lock for lock asset when export for lighting task.
-    .. codeauthor:: Meddy BOUKHEDOUMA>
-    """
 
     OK_BTN, DEL_BTN, CANCEL_BTN = "Set", "Remove", "Cancel"
 
@@ -549,10 +545,10 @@ class LockAssetForExport(SmksAction):
     def get_buttons(self):
         # Create list
         self.message.set('Add or Remove Custom Property "Lock"')
-        BUTTON = [self.OK_BTN, self.DEL_BTN, self.CANCEL_BTN]
-        return BUTTON
+        button = [self.OK_BTN, self.DEL_BTN, self.CANCEL_BTN]
+        return button
 
-    def run(self, BUTTON):
+    def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
         from smks_studio.flow.common.dcc_scripts.blender import utils
         import logging
@@ -568,24 +564,20 @@ class LockAssetForExport(SmksAction):
                 asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
                 asset_obj_lists.add(asset_col)
 
-                if BUTTON == 'Cancel':
+                if button == 'Cancel':
                     return
 
                 for asset_obj in asset_obj_lists:
                     namespace = asset_obj.get('reference_id')
                     root_name = get_root_from_reference(namespace)
-                    if BUTTON == 'Set':
+                    if button == 'Set':
                         root_name['lock_asset'] = True
-                    elif BUTTON == 'Remove':
+                    elif button == 'Remove':
                         del root_name['lock_asset']
             logger.info("Update Custom property Ended")
 
 
 class FixCanopyDamaged(flow.Action):
-    """
-    Create button add modifier weight in the asset selection.
-    .. codeauthor:: Meddy BOUKHEDOUMA>
-    """
 
     ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All", "Selection", "Cancel"
 
@@ -594,7 +586,7 @@ class FixCanopyDamaged(flow.Action):
 
     def get_buttons(self):
         # Create list
-        # self.message.set('Add Weight Normal Modifier in "*MSH_BrkGlass*"')
+        self.message.set('Add Weight Normal Modifier in "*MSH_BrkGlass*"')
         button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return button
 
@@ -602,10 +594,6 @@ class FixCanopyDamaged(flow.Action):
         import bpy
         import logging
         logger = logging.getLogger("kabaret.smks_studio.blender")
-
-        obj_context = bpy.context.object
-
-        '''CBB add a input text for select custom objects in the scene'''
 
         if button == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
@@ -626,35 +614,20 @@ class FixCanopyDamaged(flow.Action):
             return
 
 class AddDisplacement(flow.Action):
-    """
-    Create button import json and export json render settings.
-    .. codeauthor:: Meddy BOUKHEDOUMA>
-    """
     ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All-LB_Nebulous_Hall_Archi", "Selection-LB_Nebulous_Hall_Archi", "Cancel"
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        # Create list
-        # self.message.set('Add displacement Modifier in "*LB_Nebulous_Hall_Archi*"')
         button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return button
 
-    def process(self, obj):
-        if 'LB_Nebulous_Hall_Archi' in obj.name:
-            if 'MSH_FloorBlueDecals.001' in obj.name:
-                if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                    modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                    obj.modifiers["FixDisplacement"].strength = 0.006
-            elif 'MSH_WhiteBlueDecals.001' in obj.name:
-                if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                    modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                    obj.modifiers["FixDisplacement"].strength = 0.008
-            elif 'MSH_YellowDecals.001' in obj.name:
-                if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
-                    modifier = obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
-                    obj.modifiers["FixDisplacement"].strength = 0.010
+
+    def add_displace_modifier(self, obj, strength):
+        if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
+            obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
+            obj.modifiers["FixDisplacement"].strength = strength
 
     def run(self, button):
         import bpy
@@ -664,34 +637,43 @@ class AddDisplacement(flow.Action):
 
         if button == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
-                self.process(obj)
+                if 'LB_Nebulous_Hall_Archi' in obj.name:
+                    if 'MSH_FloorBlueDecals.001' in obj.name:
+                        self.add_displace_modifier(obj, 0.006)
+                    elif 'MSH_WhiteBlueDecals.001' in obj.name:
+                        self.add_displace_modifier(obj, 0.008)
+                    elif 'MSH_YellowDecals.001' in obj.name:
+                        self.add_displace_modifier(obj, 0.010)
+
         elif button == self.SELECTION_BTN:
             for obj in bpy.context.selected_objects:
-                self.process(obj)
+                if 'LB_Nebulous_Hall_Archi' in obj.name:
+                    self.add_displace_modifier(obj, 0.006)
+                elif 'MSH_WhiteBlueDecals.001' in obj.name:
+                    self.add_displace_modifier(obj, 0.008)
+                elif 'MSH_YellowDecals.001' in obj.name:
+                    self.add_displace_modifier(obj, 0.010)
+
         elif button == self.CANCEL_BTN:
             return
 
         logger.info("End of process")
 
-
 class RenderSettingJsonExport(flow.Action):
-    """
-    Create button import json and export json render settings.
-    .. codeauthor:: Meddy BOUKHEDOUMA>
-    """
 
-    Export_Json_Render_Settings, Import_Json_Render_Settings, cancel_btn = "Copy", "Import", "Cancel"
+    EXPORT_JSON_RENDER_SETTINGS, IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Copy", "Import", "Cancel"
     i = []
+
+    path_destination = flow.Param(r"C:\my_render_settings.json")
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        button = [self.Export_Json_Render_Settings, self.Import_Json_Render_Settings, self.cancel_btn]
+        button = [self.EXPORT_JSON_RENDER_SETTINGS, self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
         return button
 
-
-    def set_render_setting(self):
+    def export_render_setting(self):
         import bpy
         import inspect
         import json
@@ -712,7 +694,6 @@ class RenderSettingJsonExport(flow.Action):
             else:
                 new_setting.update({i})
 
-        #TEST
         preferences = bpy.context.preferences
         cycles_preferences = preferences.addons["cycles"].preferences
         cuda_devices, opencl_devices = cycles_preferences.get_devices()
@@ -720,11 +701,9 @@ class RenderSettingJsonExport(flow.Action):
 
         for device in devices:
             if device.type == "CPU":
-                print("CPU")
                 i = ("device", device.type)
                 new_setting.update({i})
             else:
-                print("GPU")
                 i = ("device", device.type)
                 new_setting.update({i})
 
@@ -737,7 +716,7 @@ class RenderSettingJsonExport(flow.Action):
             new_setting.update({engine})
             order_tile = ("order_tile", scene.cycles.tile_order)
             new_setting.update({order_tile})
-            device = ("GPU", scene.cycles.device)
+            device = ("device", scene.cycles.device)
             new_setting.update({device})
             compute_type = ("compute_device_type", cycles_preferences.compute_device_type)
             new_setting.update({compute_type})
@@ -760,35 +739,27 @@ class RenderSettingJsonExport(flow.Action):
             audio_codec = ("audio_codec", scene.render.ffmpeg.audio_codec)
             new_setting.update({audio_codec})
 
-
-        #end Test
-        print(new_setting)
-        with open('C:\RenderSetting.json', 'w', encoding='utf-8') as f:
+        # Writing Json File
+        with open(self.path_destination.get(), 'w', encoding='utf-8') as f:
             json.dump(new_setting, f, ensure_ascii=False, indent=4)
 
-    def get_render_setting(self):
+    def import_render_setting(self):
+        print('__IMPORT DATA JSON__')
         import json
         import bpy
-
-        with open(r'C:\RenderSetting.json') as f:
+        with open(self.path_destination.get()) as f:
             data = json.load(f)
-
         for section, value in data.items():
-            #if not bpy.context.scene.is_property_readonly(section):
-            print('section : ' + str(section) + ' value : ' + str(value))
             setattr(bpy.context.scene, section, value)
 
     def run(self, button):
-        import logging
-        logger = logging.getLogger("kabaret.smks_studio.blender")
-        if button == 'Copy render settings':
-            self.set_render_setting()
-        elif button == 'Import render settings':
-            self.get_render_setting()
-        elif button == 'Cancel':
+        if button == self.EXPORT_JSON_RENDER_SETTINGS:
+            self.export_render_setting()
+        elif button == self.IMPORT_JSON_RENDER_SETTINGS:
+            self.import_render_setting()
+        elif button == self.CANCEL:
             return
 
-'''Meddy code end'''
 
 class LightingContext(BlenderContext):
 
@@ -804,7 +775,6 @@ class LightingContext(BlenderContext):
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Utils"):
-
         constraints_objects = flow.Child(ConstraintsObjects)
         add_displace_to_Nebulous_Hall_Archi = flow.Child(AddDisplacement)
         lock_asset_for_export = flow.Child(LockAssetForExport)
@@ -1177,7 +1147,7 @@ class BlenderLightingWork(BlenderWork):
                 except Exception as e:
                     errors.append("%s -> %s" % (input, e))
 
-                ''' CODE MEDDY BEGIN '''
+
                 # Checking if this asset object are locked what ever the asset type #
                 namespace = input.namespace.get()
                 root_name = utils.get_root_from_reference(namespace)
@@ -1197,7 +1167,7 @@ class BlenderLightingWork(BlenderWork):
                         continue
                 except:
                     pass
-                ''' CODE MEDDY END '''
+
 
                 if kwargs.get("alembic"):
                     namespace = input.namespace.get()

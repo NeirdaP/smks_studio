@@ -308,6 +308,45 @@ class CopyAssetsAction(SmksAction):
             to_copy.append(output.get_direct_read_path())
             to_copy.append(output.file_path())
 
+    def _add_valid_objects_from_map(self, valid_objects, types, search_map):
+        """
+        :param set() valid_objects: set() list where we add the objects
+        :param search_map: flowMap where that will search the valid objects
+        :param (tuple[type]) types: types of objects
+        :return: integer of the number of valid files with the given types that had been added
+        """
+        number_valid_objects = 0
+        for item in search_map:
+            if isinstance(item, types):
+                item_path = item.get_direct_read_path()
+                if 'VALID' in item_path:
+                    valid_objects.add(item_path)
+                    number_valid_objects += 1
+        return number_valid_objects
+
+    def _add_valid_objects_from_task(self, valid_objects, types, task,
+                                     search_in_outputs=True,
+                                     search_in_works=False,
+                                     search_in_inputs=False):
+        """
+        :param valid_objects: set() list where we add the objects
+        :param (tuple) types: types of objects
+        :param task: given task where the research is going to be done
+        :param (boolean) search_in_outputs: True by default, will search into outputs map if True
+        :param (boolean) search_in_works: False by default, will search into the works map if True
+        :param (boolean) search_in_inputs: False by default, will search into the inputs map if True
+        :return: integer of the number of valid files with the given types that had been added
+        """
+        number_valid_objects = 0
+        if search_in_outputs:
+            number_valid_objects += self._add_valid_objects_from_map(valid_objects, types, task.outputs.mapped_items())
+        if search_in_works:
+            number_valid_objects += self._add_valid_objects_from_map(valid_objects, types, task.works.mapped_items())
+        if search_in_inputs:
+            number_valid_objects += self._add_valid_objects_from_map(valid_objects, types, task.inputs.mapped_items())
+
+        return number_valid_objects
+
     def process(self):
         import csv
         import shutil
