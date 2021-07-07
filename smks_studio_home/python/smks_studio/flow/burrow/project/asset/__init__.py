@@ -728,6 +728,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     get_omit_or_none_asset = flow.BoolParam(False)
     get_alex_common_ressources = flow.BoolParam(False)
     affect_kitsu = flow.BoolParam(False)
+    get_kitsu_already_deliver_asset = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
@@ -1054,6 +1055,26 @@ class MakeUbiDelivery(CopyAssetsAction):
             asset_list.remove(asset_name)
         return not_in_kitsu_assets
 
+    def remove_kitsu_already_deliver_from_list(self, asset_list):
+
+        kitsu_asset_already_deliver = set()
+
+        for asset_name in asset_list:
+            asset = self._assets.get_mapped(asset_name)
+            try:
+                ubideliver_task = asset.get_task("Ubi_Deliver")
+            except flow.MappedNameError:
+                pass
+            else:
+                ubideliver_task.status.update_from_prod_tracker()
+                if ubideliver_task.status.get() == "DELIVER":
+                    kitsu_asset_already_deliver.add(asset_name)
+
+        for asset_name in kitsu_asset_already_deliver:
+            asset_list.remove(asset_name)
+
+        return kitsu_asset_already_deliver
+
     def _update_assets_kitsu_status(self, asset_list):
         """
         :param asset_list: List of asset that will be update from Kitsu
@@ -1063,18 +1084,25 @@ class MakeUbiDelivery(CopyAssetsAction):
             asset = self._assets.get_mapped(asset_name)
             asset.status.update_from_prod_tracker()
 
-    def log_info_deliver_and_omitted(self, logger, asset_already_get, omit_assets, not_in_kitsu_assets):
+    def log_info_deliver_and_omitted(self, logger,
+                                     asset_already_get,
+                                     omit_assets,
+                                     not_in_kitsu_assets,
+                                     kitsu_already_deliver):
         """
         :param (Logger) logger: logger to use
-        :param (str) asset_already_get: list of asset name which are deliver
-        :param (str) omit_assets: list of asset name which are omit
-        :param (str) not_in_kitsu_assets: list of asset name which are not in Kitsu
+        :param set asset_already_get: list of asset name which are deliver
+        :param set omit_assets: list of asset name which are omit
+        :param set not_in_kitsu_assets: list of asset name which are not in Kitsu
+        :param set kitsu_already_deliver: list of asset that have already been delivered
         :return:
         """
         # Log information asset(s) deliver and omitted
         asset_number = len(asset_already_get)
         asset_omit_number = len(omit_assets)
         asset_not_in_kitsu_number = len(not_in_kitsu_assets)
+        asset_already_deliver_number = len(kitsu_already_deliver)
+
         log_informations = "%d asset" % asset_number
         log_informations += 's' if asset_number > 1 else ''
         log_informations += " has been deliver "
@@ -1093,6 +1121,15 @@ class MakeUbiDelivery(CopyAssetsAction):
                     log_informations += " wasn't in Kitsu"
                 else:
                     log_informations += " were not in Kitsu"
+        if not self.get_kitsu_already_deliver_asset.get():
+            if asset_already_deliver_number > 0:
+                log_informations += "| "
+                log_informations += ', '.join(kitsu_already_deliver)
+                if asset_already_deliver_number == 1:
+                    log_informations += " is already delivered in Kitsu"
+                else:
+                    log_informations += " are already delivered in Kitsu"
+
         logger.info(log_informations)
 
     def process(self, process_assets=True):
@@ -1127,11 +1164,16 @@ class MakeUbiDelivery(CopyAssetsAction):
 
             omit_assets = set()
             not_in_kitsu_assets = set()
+            kitsu_already_deliver = set()
             self._update_assets_kitsu_status(asset_to_deliver)  # Update kitsu Status
             if not self.get_omit_or_none_asset.get():
-                # Clean asset_to_deliver of the omit assets
+                # Remove asset_to_deliver of the omit assets
                 omit_assets.update(self.remove_omit_asset_from_list(asset_to_deliver))
-            not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))
+                # Remove asset that are not connected with Kitsu
+                not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))
+            if not self.get_kitsu_already_deliver_asset.get():
+                # Remove asset that have already been delivered
+                kitsu_already_deliver.update(self.remove_kitsu_already_deliver_from_list(asset_to_deliver))
 
             while asset_to_deliver:  # Iterate until asset_to_deliver is empty
 
@@ -1169,10 +1211,15 @@ class MakeUbiDelivery(CopyAssetsAction):
                 asset_already_get.add(asset_name)
 
                 self._update_assets_kitsu_status(dependencies_assets)  # Update Kabaret assets status from Kitsu
+
                 if not self.get_omit_or_none_asset.get():
-                    omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))  # Then remove OMIT assets
-                not_in_kitsu_assets.update(
-                    self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))  # Then remove None assets
+                    # Remove asset_to_deliver of the omit assets
+                    omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))
+                    # Remove asset that are not connected with Kitsu
+                    not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(dependencies_assets))
+                if not self.get_kitsu_already_deliver_asset.get():
+                    # Remove asset that have already been delivered
+                    kitsu_already_deliver.update(self.remove_kitsu_already_deliver_from_list(dependencies_assets))
 
                 for dependency_asset in dependencies_assets:
                     if dependency_asset not in asset_already_get:
@@ -1259,7 +1306,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         logger.info("assets Packaging\nPost Process")
 
-        self.log_info_deliver_and_omitted(logger, asset_already_get, omit_assets, not_in_kitsu_assets)
+        self.log_info_deliver_and_omitted(logger, asset_already_get, omit_assets, not_in_kitsu_assets,kitsu_already_deliver)
 
         self.close_report()
 
