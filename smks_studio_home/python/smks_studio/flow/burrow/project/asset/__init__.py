@@ -1055,8 +1055,11 @@ class MakeUbiDelivery(CopyAssetsAction):
         return not_in_kitsu_assets
 
     def remove_kitsu_already_delivered_from_list(self, asset_list):
-
-        asset_already_delivered = set()
+        """
+        :param asset_list: List of assets to check
+        :return: Return list of asset that have been already delivered in Kitsu
+        """
+        asset_delivered = set()
 
         for asset_name in asset_list:
             asset = self._assets.get_mapped(asset_name)
@@ -1067,12 +1070,12 @@ class MakeUbiDelivery(CopyAssetsAction):
             else:
                 ubideliver_task.status.update_from_prod_tracker()
                 if ubideliver_task.status.get() == "DELIVER":
-                    asset_already_delivered.add(asset_name)
+                    asset_delivered.add(asset_name)
 
-        for asset_name in asset_already_delivered:
+        for asset_name in asset_delivered:
             asset_list.remove(asset_name)
 
-        return asset_already_delivered
+        return asset_delivered
 
     def _update_assets_kitsu_status(self, asset_list):
         """
@@ -1084,23 +1087,23 @@ class MakeUbiDelivery(CopyAssetsAction):
             asset.status.update_from_prod_tracker()
 
     def log_info_deliver_and_omitted(self, logger,
-                                     asset_already_get,
+                                     asset_delivered,
                                      omit_assets,
                                      not_in_kitsu_assets,
-                                     kitsu_already_deliver):
+                                     kitsu_delivered):
         """
         :param (Logger) logger: logger to use
-        :param set asset_already_get: list of asset name which are deliver
+        :param set asset_delivered: list of asset name which are deliver
         :param set omit_assets: list of asset name which are omit
         :param set not_in_kitsu_assets: list of asset name which are not in Kitsu
-        :param set kitsu_already_deliver: list of asset that have already been delivered
+        :param set kitsu_delivered: list of asset that have already been delivered
         :return:
         """
         # Log information asset(s) deliver and omitted
-        asset_number = len(asset_already_get)
+        asset_number = len(asset_delivered)
         asset_omit_number = len(omit_assets)
         asset_not_in_kitsu_number = len(not_in_kitsu_assets)
-        asset_already_deliver_number = len(kitsu_already_deliver)
+        asset_delivered_number = len(kitsu_delivered)
 
         log_informations = "%d asset" % asset_number
         log_informations += 's' if asset_number > 1 else ''
@@ -1122,10 +1125,10 @@ class MakeUbiDelivery(CopyAssetsAction):
                     log_informations += " were not in Kitsu"
 
         if not self.get_kitsu_already_delivered_asset.get():
-            if asset_already_deliver_number > 0:
+            if asset_delivered_number > 0:
                 log_informations += "| "
-                log_informations += ', '.join(kitsu_already_deliver)
-                if asset_already_deliver_number == 1:
+                log_informations += ', '.join(kitsu_delivered)
+                if asset_delivered_number == 1:
                     log_informations += " is already delivered in Kitsu"
                 else:
                     log_informations += " are already delivered in Kitsu"
@@ -1219,10 +1222,10 @@ class MakeUbiDelivery(CopyAssetsAction):
 
                 if self.make_json_dependencies.get():
                     json_dependencies = {asset_name: dependencies_assets}
-                    json_dst_folder = dst_folder + '/' + asset.path().replace(src_path, '')
+                    json_dst_folder = dst_folder.join(asset.path().replace(src_path, ''))
                     if not os.path.isdir(json_dst_folder):
                         os.makedirs(json_dst_folder)
-                    json_path = json_dst_folder + '/' + asset_name + '_dependencies.json'
+                    json_path = json_dst_folder.join(asset_name + '_dependencies.json')
                     with open(json_path, 'w') as jsonFile:
                         json.dump(json_dependencies, jsonFile, indent=2)
 
