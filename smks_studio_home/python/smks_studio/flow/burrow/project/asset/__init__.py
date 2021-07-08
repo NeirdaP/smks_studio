@@ -604,8 +604,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def process(self, process_assets=True):
         import shutil
-        import logging
-        import os
 
         from smks_studio.utils.file import file_modification_date
 
@@ -728,6 +726,8 @@ class MakeUbiDelivery(CopyAssetsAction):
     get_omit_or_none_asset = flow.BoolParam(False)
     get_alex_common_ressources = flow.BoolParam(False)
     affect_kitsu = flow.BoolParam(False)
+    get_kitsu_already_delivered_asset = flow.BoolParam(False)
+    make_json_dependencies = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
@@ -1054,6 +1054,29 @@ class MakeUbiDelivery(CopyAssetsAction):
             asset_list.remove(asset_name)
         return not_in_kitsu_assets
 
+    def remove_kitsu_already_delivered_from_list(self, asset_list):
+        """
+        :param asset_list: List of assets to check
+        :return: Return list of asset that have been already delivered in Kitsu
+        """
+        asset_delivered = set()
+
+        for asset_name in asset_list:
+            asset = self._assets.get_mapped(asset_name)
+            try:
+                ubideliver_task = asset.get_task("Ubi_Deliver")
+            except flow.MappedNameError:
+                pass
+            else:
+                ubideliver_task.status.update_from_prod_tracker()
+                if ubideliver_task.status.get() == "DELIVER":
+                    asset_delivered.add(asset_name)
+
+        for asset_name in asset_delivered:
+            asset_list.remove(asset_name)
+
+        return asset_delivered
+
     def _update_assets_kitsu_status(self, asset_list):
         """
         :param asset_list: List of asset that will be update from Kitsu
@@ -1063,18 +1086,25 @@ class MakeUbiDelivery(CopyAssetsAction):
             asset = self._assets.get_mapped(asset_name)
             asset.status.update_from_prod_tracker()
 
-    def log_info_deliver_and_omitted(self, logger, asset_already_get, omit_assets, not_in_kitsu_assets):
+    def log_info_deliver_and_omitted(self, logger,
+                                     asset_delivered,
+                                     omit_assets,
+                                     not_in_kitsu_assets,
+                                     kitsu_delivered):
         """
         :param (Logger) logger: logger to use
-        :param (str) asset_already_get: list of asset name which are deliver
-        :param (str) omit_assets: list of asset name which are omit
-        :param (str) not_in_kitsu_assets: list of asset name which are not in Kitsu
+        :param set asset_delivered: list of asset name which are deliver
+        :param set omit_assets: list of asset name which are omit
+        :param set not_in_kitsu_assets: list of asset name which are not in Kitsu
+        :param set kitsu_delivered: list of asset that have already been delivered
         :return:
         """
         # Log information asset(s) deliver and omitted
-        asset_number = len(asset_already_get)
+        asset_number = len(asset_delivered)
         asset_omit_number = len(omit_assets)
         asset_not_in_kitsu_number = len(not_in_kitsu_assets)
+        asset_delivered_number = len(kitsu_delivered)
+
         log_informations = "%d asset" % asset_number
         log_informations += 's' if asset_number > 1 else ''
         log_informations += " has been deliver "
@@ -1093,13 +1123,21 @@ class MakeUbiDelivery(CopyAssetsAction):
                     log_informations += " wasn't in Kitsu"
                 else:
                     log_informations += " were not in Kitsu"
+
+        if not self.get_kitsu_already_delivered_asset.get():
+            if asset_delivered_number > 0:
+                log_informations += "| "
+                log_informations += ', '.join(kitsu_delivered)
+                if asset_delivered_number == 1:
+                    log_informations += " is already delivered in Kitsu"
+                else:
+                    log_informations += " are already delivered in Kitsu"
+
         logger.info(log_informations)
 
     def process(self, process_assets=True):
         import shutil
-        import logging
-        import os
-        import tempfile
+        import json
 
         from smks_studio.utils.file import file_modification_date, UPDATE_IF_EXISTS
 
@@ -1117,9 +1155,9 @@ class MakeUbiDelivery(CopyAssetsAction):
         # Init CSV and HTML
         self.init_report(dst_folder, package_name)
         with self.open_report_table(self.REPORT_HEADER):
-            # traval all assets/assets selected by the user
+            #  Travel all assets/assets selected by the user
 
-            # Pass through all assets that are selected
+            #  Pass through all assets that are selected
             asset_to_deliver = list(self.to_package.get())
 
             asset_already_get = set()
@@ -1127,11 +1165,17 @@ class MakeUbiDelivery(CopyAssetsAction):
 
             omit_assets = set()
             not_in_kitsu_assets = set()
+            kitsu_already_deliver = set()
             self._update_assets_kitsu_status(asset_to_deliver)  # Update kitsu Status
             if not self.get_omit_or_none_asset.get():
-                # Clean asset_to_deliver of the omit assets
+                #  Remove asset_to_deliver of the omit assets
                 omit_assets.update(self.remove_omit_asset_from_list(asset_to_deliver))
-            not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))
+                #  Remove asset that are not connected with Kitsu
+                not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))
+
+            if not self.get_kitsu_already_delivered_asset.get():
+                #  Remove asset that have already been delivered
+                kitsu_already_deliver.update(self.remove_kitsu_already_delivered_from_list(asset_to_deliver))
 
             while asset_to_deliver:  # Iterate until asset_to_deliver is empty
 
@@ -1145,12 +1189,12 @@ class MakeUbiDelivery(CopyAssetsAction):
                     asset_numbers=length_total_asset,
                     progress_bar=(i + 1 / length_total_asset)
                 )
-                # Process the corresponding asset
+                #  Process the corresponding asset
                 logger.info(log_message % dict_log)
 
                 asset = self._assets.get_mapped(asset_name)
                 dependencies_assets = []
-                #
+
                 to_copy_from_kabaret.update(self._add_asset_kabaret_files(
                     asset,
                     dependencies_assets=dependencies_assets,
@@ -1169,10 +1213,25 @@ class MakeUbiDelivery(CopyAssetsAction):
                 asset_already_get.add(asset_name)
 
                 self._update_assets_kitsu_status(dependencies_assets)  # Update Kabaret assets status from Kitsu
+
                 if not self.get_omit_or_none_asset.get():
-                    omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))  # Then remove OMIT assets
-                not_in_kitsu_assets.update(
-                    self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))  # Then remove None assets
+                    #  Remove asset_to_deliver of the omit assets
+                    omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))
+                    #  Remove asset that are not connected with Kitsu
+                    not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(dependencies_assets))
+
+                if self.make_json_dependencies.get():
+                    json_dependencies = {asset_name: dependencies_assets}
+                    json_dst_folder = os.path.join(dst_folder, asset.path().replace(src_path, ''))
+                    if not os.path.isdir(json_dst_folder):
+                        os.makedirs(json_dst_folder)
+                    json_path = os.path.join(json_dst_folder, asset_name + '_dependencies.json')
+                    with open(json_path, 'w') as jsonFile:
+                        json.dump(json_dependencies, jsonFile, indent=2)
+
+                if not self.get_kitsu_already_delivered_asset.get():
+                    #  Remove asset that have already been delivered
+                    kitsu_already_deliver.update(self.remove_kitsu_already_delivered_from_list(dependencies_assets))
 
                 for dependency_asset in dependencies_assets:
                     if dependency_asset not in asset_already_get:
@@ -1185,7 +1244,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         if to_copy_from_kabaret:
             with self.open_report_table(["Delivered Files"]):
                 copy_progress_coef = 75.0 / len(to_copy_from_kabaret)
-                # copy all files
+                #  Copy all files
                 for j, src in enumerate(sorted(to_copy_from_kabaret)):
                     if not src:
                         continue
@@ -1259,7 +1318,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         logger.info("assets Packaging\nPost Process")
 
-        self.log_info_deliver_and_omitted(logger, asset_already_get, omit_assets, not_in_kitsu_assets)
+        self.log_info_deliver_and_omitted(logger, asset_already_get, omit_assets, not_in_kitsu_assets,kitsu_already_deliver)
 
         self.close_report()
 
