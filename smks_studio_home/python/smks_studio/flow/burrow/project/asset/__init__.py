@@ -604,8 +604,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def process(self, process_assets=True):
         import shutil
-        import logging
-        import os
 
         from smks_studio.utils.file import file_modification_date
 
@@ -728,7 +726,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     get_omit_or_none_asset = flow.BoolParam(False)
     get_alex_common_ressources = flow.BoolParam(False)
     affect_kitsu = flow.BoolParam(False)
-    get_kitsu_already_deliver_asset = flow.BoolParam(False)
+    get_kitsu_already_delivered_asset = flow.BoolParam(False)
     make_json_dependencies = flow.BoolParam(False)
     output_files = flow.Child(OutputAssetUbiSettings).ui(expanded=False)
 
@@ -1056,9 +1054,9 @@ class MakeUbiDelivery(CopyAssetsAction):
             asset_list.remove(asset_name)
         return not_in_kitsu_assets
 
-    def remove_kitsu_already_deliver_from_list(self, asset_list):
+    def remove_kitsu_already_delivered_from_list(self, asset_list):
 
-        kitsu_asset_already_deliver = set()
+        asset_already_delivered = set()
 
         for asset_name in asset_list:
             asset = self._assets.get_mapped(asset_name)
@@ -1069,12 +1067,12 @@ class MakeUbiDelivery(CopyAssetsAction):
             else:
                 ubideliver_task.status.update_from_prod_tracker()
                 if ubideliver_task.status.get() == "DELIVER":
-                    kitsu_asset_already_deliver.add(asset_name)
+                    asset_already_delivered.add(asset_name)
 
-        for asset_name in kitsu_asset_already_deliver:
+        for asset_name in asset_already_delivered:
             asset_list.remove(asset_name)
 
-        return kitsu_asset_already_deliver
+        return asset_already_delivered
 
     def _update_assets_kitsu_status(self, asset_list):
         """
@@ -1123,7 +1121,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                 else:
                     log_informations += " were not in Kitsu"
 
-        if not self.get_kitsu_already_deliver_asset.get():
+        if not self.get_kitsu_already_delivered_asset.get():
             if asset_already_deliver_number > 0:
                 log_informations += "| "
                 log_informations += ', '.join(kitsu_already_deliver)
@@ -1136,8 +1134,6 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     def process(self, process_assets=True):
         import shutil
-        import logging
-        import os
         import json
 
         from smks_studio.utils.file import file_modification_date, UPDATE_IF_EXISTS
@@ -1174,9 +1170,9 @@ class MakeUbiDelivery(CopyAssetsAction):
                 #  Remove asset that are not connected with Kitsu
                 not_in_kitsu_assets.update(self.remove_not_in_kitsu_asset_from_list(asset_to_deliver))
 
-            if not self.get_kitsu_already_deliver_asset.get():
+            if not self.get_kitsu_already_delivered_asset.get():
                 #  Remove asset that have already been delivered
-                kitsu_already_deliver.update(self.remove_kitsu_already_deliver_from_list(asset_to_deliver))
+                kitsu_already_deliver.update(self.remove_kitsu_already_delivered_from_list(asset_to_deliver))
 
             while asset_to_deliver:  # Iterate until asset_to_deliver is empty
 
@@ -1223,18 +1219,16 @@ class MakeUbiDelivery(CopyAssetsAction):
 
                 if self.make_json_dependencies.get():
                     json_dependencies = {asset_name: dependencies_assets}
-                    json_dst_folder = asset.path().replace(src_path, dst_folder + "\\")
+                    json_dst_folder = dst_folder + '/' + asset.path().replace(src_path, '')
                     if not os.path.isdir(json_dst_folder):
                         os.makedirs(json_dst_folder)
-                    json_path = json_dst_folder + '\\' + asset_name + '_dependencies.json'
-                    json_path = json_path.replace(self.root().project().path(), dst_folder)
-                    json_path = json_path.replace("/", "\\")
+                    json_path = json_dst_folder + '/' + asset_name + '_dependencies.json'
                     with open(json_path, 'w') as jsonFile:
                         json.dump(json_dependencies, jsonFile, indent=2)
 
-                if not self.get_kitsu_already_deliver_asset.get():
+                if not self.get_kitsu_already_delivered_asset.get():
                     #  Remove asset that have already been delivered
-                    kitsu_already_deliver.update(self.remove_kitsu_already_deliver_from_list(dependencies_assets))
+                    kitsu_already_deliver.update(self.remove_kitsu_already_delivered_from_list(dependencies_assets))
 
                 for dependency_asset in dependencies_assets:
                     if dependency_asset not in asset_already_get:
