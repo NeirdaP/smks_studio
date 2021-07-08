@@ -1222,10 +1222,10 @@ class MakeUbiDelivery(CopyAssetsAction):
 
                 if self.make_json_dependencies.get():
                     json_dependencies = {asset_name: dependencies_assets}
-                    json_dst_folder = dst_folder.join(asset.path().replace(src_path, ''))
+                    json_dst_folder = os.path.join(dst_folder, asset.path().replace(src_path, ''))
                     if not os.path.isdir(json_dst_folder):
                         os.makedirs(json_dst_folder)
-                    json_path = json_dst_folder.join(asset_name + '_dependencies.json')
+                    json_path = os.path.join(json_dst_folder, asset_name + '_dependencies.json')
                     with open(json_path, 'w') as jsonFile:
                         json.dump(json_dependencies, jsonFile, indent=2)
 
