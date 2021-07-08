@@ -9,7 +9,7 @@ from smks_kabaret.flow import SmksMap, SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 
-from .asset import Asset, Char, Prop, Env
+from .asset import Asset, Char, Prop, Env, AssetCategoryChoice
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
@@ -25,6 +25,7 @@ class _CreateAssetAction(SmksAction):
     asset_name = flow.Param('')
 
     ASSET_TYPE = None  # must be set in subclasses
+    ASSET_CATEGORY = None
 
     CANCEL, OK, OK_GOTO = 'Cancel', 'Create', 'Create and Open'
 
@@ -70,7 +71,7 @@ class CreatePropAction(_CreateAssetAction):
 
     ASSET_TYPE = Prop
 
-# TODO: change set to env
+
 class CreateEnvAction(_CreateAssetAction):
 
     ASSET_TYPE = Env
@@ -91,11 +92,24 @@ class AssetTypeChoice(flow.values.ChoiceValue):
         return self.CHOICES[self.get()]
 
 
+class CreateAssetCategoryChoice(AssetCategoryChoice):
+
+    create_asset_action = flow.Parent()
+
+    def asset_type(self):
+        return self.create_asset_action.type.get()
+
+
 class CreateOneAssetAction(_CreateAssetAction):
 
     ICON = 'actor'
 
-    type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice)
+    type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice).watched()
+    category = flow.Param('', CreateAssetCategoryChoice)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.type:
+            self.category.touch()
 
     def get_buttons(self):
         self.message.set("Enter the new asset name:")
@@ -116,6 +130,7 @@ class CreateOneAssetAction(_CreateAssetAction):
             return self.get_result(close=False)
 
         new_asset = self._assets.add(asset_name, self.type.get_asset_type())
+        new_asset.category.set(self.category.get())
         self._assets.touch()
 
         self.message.set('Asset %r Created.' % (asset_name,))
@@ -311,15 +326,14 @@ class Assets(SmksMap, FolderMixin):
     def mapped_type(cls):
         return Asset
 
-    # TODO: Add label (Eggo, Enemy, Boss, Level_*, Item)
     def columns(self):
-        return ['Name', 'Type']
+        return ['Name', 'Type', 'Category']
 
     # TODO: sort rows
-    # TODO: Add label (Eggo, Enemy, Boss, Level_*, Item)
     def _fill_row_cells(self, row, item):
         row['Name'] = item.name()
         row['Type'] = type(item).__name__.rsplit('.', 1)[-1]
+        row['Category'] = item.category.get()
 
     def _fill_row_style(self, style, item, row):
         super(Assets, self)._fill_row_style(style, item, row)
@@ -329,6 +343,30 @@ class Assets(SmksMap, FolderMixin):
             style['icon'] = 'prop'
         if type(item) == Env:
             style['icon'] = 'set'
+
+    '''
+    def _filter_item(self, item_name, filters, extra_filters):
+        for filter in filters:
+            if 'check:' in filter:
+                requested_check = filter.split('check:')[-1].lower()
+                item = self.get_mapped(item_name)
+                actor = item.get_task_of_type(ActorizationTask)
+                if actor:
+                    check = actor.last_status.get().lower()
+                    if requested_check in check:
+                        return item
+                    else:
+                        return None
+            if 'type:' in filter:
+                requested_type = filter.split('type:')[-1].lower()
+                item = self.get_mapped(item_name)
+                type = item.TYPENAME.lower()
+                if requested_type in type:
+                    return item
+                else:
+                    return None
+        return super(Assets, self)._filter_item(item_name, filters, extra_filters)
+    '''
 
     def path_basename(self):
         return ''
