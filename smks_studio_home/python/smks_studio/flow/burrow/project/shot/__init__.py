@@ -1094,7 +1094,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         import logging
         import os
         import json
-        from smks_studio.flow.burrow.project.shot.fx import FXRenderProduct
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
 
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
@@ -1157,7 +1157,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                         pass
                     else:
                         types = list()
-                        types.append(FXRenderProduct)
+                        types.append(RenderProduct)
                         self._add_valid_objects_from_task(to_copy, tuple(types), fx)
 
 
