@@ -8,6 +8,8 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
+from .asset_task import AssetTask
+
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.versioning import PublishFilesAction
@@ -358,6 +360,29 @@ class GrabAction(CloneAction):
         return super(GrabAction, self).run(button)
 
 
+class AssetCategoryChoice(flow.values.ChoiceValue):
+
+    _parent = flow.Parent()
+
+    CHOICES = []
+
+    def asset_type(self):
+        print(type(self._parent))
+        return type(self._parent).__name__.rsplit('.', 1)[-1]
+
+    def choices(self):
+        type = self.asset_type()
+        print('TYPE = ', type)
+        if type == 'Char':
+            choices = ['Eggo', 'Enemy', 'Boss']
+        elif type == 'Env':
+            choices = ['Level_1', 'Level_2', 'Level_3', 'Level_4', 'Level_5']
+        elif type == 'Prop':
+            choices = ['Item', 'Level_1', 'Level_2', 'Level_3', 'Level_4', 'Level_5']
+        else:
+            choices = []
+        return choices
+
 class Asset(SmksObject, FolderMixin):
     """
     Asset Object
@@ -370,14 +395,17 @@ class Asset(SmksObject, FolderMixin):
     thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
     usable = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')
+    category = flow.Param('', AssetCategoryChoice)
+
+    # tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
     mod = flow.Child(Mod)
     # TODO: add surfacing task
 
-    setup = flow.Child(Setup).ui(label='Rig')
+    #setup = flow.Child(Setup).ui(label='Rig')
 
     # shad_render = flow.Child(ShadRender)
-    shad_anim = flow.Child(ShadAnim).ui(label='Anim')
+    #shad_anim = flow.Child(ShadAnim).ui(label='Anim')
 
     # TODO: check if useful (from here to asset_config)
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)

@@ -36,7 +36,7 @@ class EggoProject(SmksProject):
     open = flow.Child(Launchers).ui(hidden=True)
 
     assets = flow.Child(Assets).ui(
-        show_filter=True, columns_width=(40, 40), auto_fit=False, sort_by="Name", expanded=True
+        show_filter=True, columns_width=(40, 20, 20), auto_fit=False, sort_by="Name", expanded=True
     )
 
     batches_map = flow.Child(BatchesMap)
