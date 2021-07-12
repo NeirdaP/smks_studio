@@ -1247,7 +1247,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     # Add COMMON RESSOURCES
                     dst = dst_folder + "\\RRSpecial\\COMMON_RESOURCES"
                     try:
-                        os.makedirs(os.path.dirname(dst))
+                        os.makedirs(dst)
                     except OSError:
                         pass
                     logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
