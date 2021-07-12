@@ -18,7 +18,7 @@ from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task import TaskStatusValue
 
-from smks_studio.flow.common.file import copy_folder, UPDATE_IF_EXISTS
+from smks_studio.flow.common.file import copy_folder, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS
 
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
@@ -1227,7 +1227,15 @@ class MakeUbiDelivery(CopyAssetsAction):
                             length_src = self._count_tree_files_number(src)
                             length_dst = self._count_tree_files_number(dst)
                             if length_dst != length_src:
-                                logger.warning("%s %d .exr frames are missing " % (dst.split('\\')[-1], length_src - length_dst))
+                                logger.warning("%s %d .exr frames are missing" % (dst.split('\\')[-1], length_src - length_dst))
+                                copy_folder(src, dst, if_exists_behavior=REPLACE_IF_EXISTS)
+                                length_src = self._count_tree_files_number(src)
+                                length_dst = self._count_tree_files_number(dst)
+                                if length_dst != length_src:
+                                    logger.warning("Retry %s %d copy .exr but still missing frames :(" % (
+                                    dst.split('\\')[-1], length_src - length_dst))
+                                else:
+                                    logger.info("%s .exr missing frames has been corrected" % (dst.split('\\')[-1]))
                     except Exception as e:
                         logger.error(str(e))
                     else:
