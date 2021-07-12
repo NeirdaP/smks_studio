@@ -109,9 +109,6 @@ def copy_file(source, destination_folder, destination_name=None,
 
     if do_it:
         logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
-        with open(destination, 'w'):
-            pass
-
         shutil.copy2(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
@@ -161,7 +158,6 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
                 if len(files) > 0:
                     logger("Copy %s \nprogress:%s" % (relative_dir, str(100*(j+1)/len(files))))
                 copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, None)
-            shutil.copystat(source, destination_folder)
     return destination_folder
 
 

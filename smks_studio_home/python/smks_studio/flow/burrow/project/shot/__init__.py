@@ -18,7 +18,7 @@ from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task import TaskStatusValue
 
-from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
+from smks_studio.flow.common.file import copy_folder, UPDATE_IF_EXISTS
 
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
@@ -1224,7 +1224,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                                 shot_files_update = dst.split('\\')[-1]
                                 logger.info("%s has been updated." % shot_files_update.replace(".mp4", ""))
                         else:
-                            copy_folder(src, dst, if_exists_behavior=REPLACE_IF_EXISTS)
+                            copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
                             length_src = self._count_tree_files_number(src)
                             length_dst = self._count_tree_files_number(dst)
                             if length_dst != length_src:
