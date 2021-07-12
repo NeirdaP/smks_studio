@@ -18,7 +18,7 @@ from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task import TaskStatusValue
 
-from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
+from smks_studio.flow.common.file import copy_folder, UPDATE_IF_EXISTS
 
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
