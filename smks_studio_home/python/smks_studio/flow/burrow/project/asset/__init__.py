@@ -1204,10 +1204,11 @@ class MakeUbiDelivery(CopyAssetsAction):
                         else:
                             if not os.path.exists(src):
                                 continue
-                            if src_path in src:
-                                dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
+
+                            if src_path.replace('\\', '/') in src.replace('\\', '/'):
+                                dst = os.path.join(dst_folder, os.path.relpath(src.replace('\\', '/'), src_path))
                             else:
-                                logger.warning("%s is not in Q:// !" % src)
+                                logger.warning("%s is not in %s" % (src.replace('\\', '/'), src_path.replace('\\', '/')))
                                 continue
 
                         result[src] = dst
