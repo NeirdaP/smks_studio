@@ -21,6 +21,7 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
     SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
+    SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supamonksletter1207/accueil"
     SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
 
     def __init__(self, session, view_id=None, hidden=False, area=None):
@@ -104,6 +105,10 @@ class SmksSessionToolBar(SessionToolBar):
         icon = resources.get_icon(('icons.gui', 'supa_network'))
         self.supa_network_btn.setIcon(icon)
         self.supa_network_btn.clicked.connect(self.open_supa_network)
+
+        icon = resources.get_icon(('icons.flow', 'supamonks_letter'))
+        self.supa_network_btn.setIcon(icon)
+        self.supa_help_btn.clicked.connect(self.open_supamonks_letter)
 
         icon = resources.get_icon(('icons.flow', 'help'))
         self.supa_help_btn.setIcon(icon)
@@ -223,6 +228,10 @@ class SmksSessionToolBar(SessionToolBar):
             self.session.cmds.Flow.run_action(current_oid + '/help__', None)
         except:
             os.startfile(self.SUPA_NETWORK_DOC)
+
+    @classmethod
+    def open_supamonks_letter(cls):
+        os.startfile(cls.SUPAMONKS_LETTER)
 
     @classmethod
     def open_discord(cls):
