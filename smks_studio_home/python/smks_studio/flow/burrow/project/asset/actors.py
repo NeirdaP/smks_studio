@@ -121,7 +121,7 @@ class BlenderActor(BlenderProduct):
             else:
                 image.filepath = new_path
 
-    def configure_actor(self):
+    def configure_actor(self, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.common.dcc_scripts.blender import lighting
@@ -137,8 +137,13 @@ class BlenderActor(BlenderProduct):
         project = self.root().project()
         lib_aov = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
 
-        for aov in ("normal_camera", "position_world", "holo_effect"):
-            lighting.assign_aov(aov, aov_library_file=lib_aov.path())
+        try:
+            for aov in ("normal_camera", "position_world", "holo_effect"):
+                lighting.assign_aov(aov, aov_library_file=lib_aov.path())
+        except Exception as e:
+            worker.warning("Aovs was not assigned. To apply common Aovs to all assets, save a blender scene file \n"
+                            "with setuped aovs to '{}' Aov names available : [holo_effect, position_world, \n"
+                            "normal_camera, occlusion. Error : {}".format(lib_aov, e))
 
         # HIDE COLLECTIONS
         for col in bpy.data.collections:
@@ -161,7 +166,7 @@ class BlenderActor(BlenderProduct):
             raise RuntimeError("Cannot make Actor: there is no main source !")
 
         self.switch_material_quality()
-        self.configure_actor()
+        self.configure_actor(worker)
 
         utils.save_scene(self.file.working_path())
         if job.do_publish.get():
@@ -210,11 +215,11 @@ class BlenderActorRenderLO(BlenderActor):
     def type_name(cls):
         return "Actor Render LO"
 
-    def configure_actor(self):
+    def configure_actor(self, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
-        super(BlenderActorRenderLO, self).configure_actor()
+        super(BlenderActorRenderLO, self).configure_actor(worker)
 
         for object in bpy.data.objects:
             if object.type == "MESH":
@@ -1060,7 +1065,7 @@ class ActorizationTask(AssetProductTask):
 
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
-    sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
+    #sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
     alembic_from_double_export = flow.BoolParam().ui(icon="actor")
 
     def __init__(self, parent, name):
