@@ -406,5 +406,5 @@ class ProductTask(Task):
         new_product = self.products.get_product_of_type(product_type, create=True)
         if not new_product.main_source.get():
             new_product.main_source.set(work)
-            new_product.generate(force=True, do_publish=True, do_validate=True)
+            new_product.generate(force=True, do_publish=True, do_validate=True).wait()
 
