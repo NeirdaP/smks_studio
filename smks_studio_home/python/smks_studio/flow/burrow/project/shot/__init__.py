@@ -1228,7 +1228,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                             length_dst = self._count_tree_files_number(dst)
                             if length_dst != length_src:
                                 logger.warning("%s %d .exr frames are missing" % (dst.split('\\')[-1], length_src - length_dst))
-                                copy_folder(src, dst, if_exists_behavior=REPLACE_IF_EXISTS)
+                                copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
                                 length_src = self._count_tree_files_number(src)
                                 length_dst = self._count_tree_files_number(dst)
                                 if length_dst != length_src:
