@@ -11,11 +11,15 @@ from smks_studio.flow.burrow.products.scene_description.blender import BlenderSc
 from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+from smks_studio.flow.burrow.project.asset.setup import ForSetupInput
+
+from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 from .asset_task import AssetProductTask
+from .setup import SetupTask
 
 
-class LookdevBlenderProduct(BlenderProduct):
+class BlenderLookdevProduct(BlenderProduct):
     FAMILY = 'LookdevProduct'
 
     def build(self, job, worker):
@@ -59,6 +63,8 @@ class LookdevTask(AssetProductTask):
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
+    _tasks = flow.Parent()
+    source = flow.Connection(Product)
 
     LOOKDEV_INPUT = "LookdevSet"
     TYPENAME = "Lookdev"
@@ -81,7 +87,7 @@ class LookdevTask(AssetProductTask):
                                                               self.LOOKDEV_INPUT)
             lookdev_set.namespace.set("Lookdev Set")
             if len(self.outputs.mapped_names()) < 2:
-                self.get_product_of_type(LookdevBlenderProduct, create=True)
+                self.get_product_of_type(BlenderLookdevProduct, create=True)
                 self.get_product_of_type(BlenderModellingFBX, create=True)
 
     @classmethod
@@ -106,40 +112,46 @@ class LookdevTask(AssetProductTask):
         if isinstance(self._asset, SetTask):
             return BlenderSceneDescription
         else:
-            return LookdevBlenderProduct
+            return BlenderLookdevProduct
 
     def available_product_types(self):
-        return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, LookdevBlenderProduct, BlenderSceneDescription]
+        return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, BlenderLookdevProduct, BlenderSceneDescription]
 
-    def on_validate(self, product):
+    def on_validate(self, validated):
         from . import SetTask
-        super(LookdevTask, self).on_validate(product)
+        super(LookdevTask, self).on_validate(validated)
         from .actors import (
             ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
             MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, SceneDescriptionActor
         )
 
         if isinstance(self._asset, SetTask):
-            if isinstance(product, BlenderLookdevWork):
-                new_product = self.outputs.get_product_of_type(BlenderSceneDescription, create=True)
-                if not new_product.main_source.get():
-                    new_product.main_source.set(product)
-                    new_product.generate(do_publish=True, do_validate=True)
-            if isinstance(product, BlenderSceneDescription):
+            if isinstance(validated, BlenderLookdevWork):
+                self.ensure_product_from_work(validated, BlenderSceneDescription)
+            if isinstance(validated, BlenderSceneDescription):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                new_product = actor_task.outputs.get_product_of_type(SceneDescriptionActor, create=True)
-                if not new_product.main_source.get():
-                    new_product.main_source.set(product)
-                    new_product.generate(do_publish=True, do_validate=True)
+                actor_task.ensure_product_from_work(validated, SceneDescriptionActor)
         else:
-            if isinstance(product, BlenderLookdevWork):
-                asset_description = self.products.get_product_of_type(BlenderAssetDescription, create=True)
-                if not asset_description.main_source.get():
-                    asset_description.main_source.set(product)
-                    asset_description.generate(force=True, do_publish=True, do_validate=True)
-            elif isinstance(product, BlenderModellingFBX):
+            if isinstance(validated, BlenderLookdevWork):
+                self.ensure_product_from_work(validated, BlenderAssetDescription)
+                self.ensure_product_from_work(validated, BlenderLookdevProduct)
+                self.ensure_product_from_work(validated, BlenderModellingFBX)
+                setup_task = self._asset.get_task_of_type(SetupTask, create=True)
+                fbx = self.get_product_of_type(BlenderModellingFBX)
+                self.source.set(fbx)
+                if not setup_task.inputs.get_mapped("ForSetup"):
+                    input = setup_task.inputs.add("ForSetup", ForSetupInput)
+                    input.source.set(self.source.get())
+                else:
+                    input = setup_task.inputs.get_mapped("ForSetup")
+                input.initialize(do_publish=True, do_validate=True)
+
+                setup_task.inputs.touch()
+
+            elif isinstance(validated, BlenderModellingFBX):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
-            elif isinstance(product, LookdevBlenderProduct):
+            elif isinstance(validated, BlenderLookdevProduct):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])
+
