@@ -7,75 +7,13 @@ import os
 import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
-from smks_kabaret.flow import SmksAction
-
-from .asset_task import AssetTask, MayaTaskScene
-from smks_studio.flow.common.action.maya_client_actions import (
-    MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
-    AddToStaticBKSNAction, RemoveFromStaticBKSNAction, AddVRAYSelectionSet
-)
+from .asset_task import AssetTask
 from smks_studio.flow.common.event_log import EventLog
 
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.utils.flow_utils import OnValidateOptions
 from smks_studio.flow.common.file.file import File, InjectFileAction
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
-# smks_studio.organ imports
-
-
-class InitializeModAction(flow.Action):
-
-    ICON = 'init-file'
-    
-    CANCEL, OK, RESET = 'Cancel', 'Create', 'Reset'
-
-    _mod_scene = flow.Parent()
-    _mod = flow.Parent(2)
-
-    def allow_context(self, context):
-        return True
-
-    def get_buttons(self):
-        if os.path.exists(self._mod_scene.path()):
-            self.message.set('Mod Scene exists! Reset?')
-            return [self.CANCEL, self.RESET]
-        else:
-            return [self.OK]
-
-    def needs_dialog(self):
-        if os.path.exists(self._mod_scene.path()):
-            return True
-        else:
-            return False
-        
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
-        env = self.root().project().get_environment("Maya")
-
-        scene = self._mod_scene
-        filename = scene.path()
-        file_content = env.empty_file_content(filename)
-        scene.add_to_versioning()
-
-        scene.lock()
-        with open(filename, 'w') as fd:
-            fd.write(file_content)
-        scene.do_publish('Initialisation', False)
-
-        self._mod_scene.touch()
-        self._mod.touch()
-        return self.get_result(goto=self._mod.oid())
-
-
-class MayaContextTools(MayaContext):
-
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
-    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
-    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
-    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
 
 
 class OnValidateParams(OnValidateOptions):
@@ -88,34 +26,7 @@ class OnValidateParams(OnValidateOptions):
         self.touch()
 
 
-class OpenSceneAction(ActionMirror):
-
-    ICON = "maya_mod"
-    SHOW_IN_PARENT_INLINE = True
-
-    _mod_parent = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(OpenSceneAction, self).__init__(parent, name)
-        self.set_mirrored_action(self._mod_parent.scene.maya_edit)
-
-
-class ModMayaTaskScene(MayaTaskScene):
-
-    ICON = 'maya_mod'
-    initialize = flow.Child(InitializeModAction)
-
-
-class InitializeShortcut(ActionMirror):
-    ICON = 'init-file'
-
-    _mod = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(InitializeShortcut, self).__init__(parent, name)
-        self.set_mirrored_action(self._mod.scene.initialize)
-
-
+# TODO: update unit test
 class ModUnitTest(MayaLocalJob):
 
     _mod = flow.Parent()
@@ -177,23 +88,10 @@ class ZTLFile(File):
     _asset = flow.Parent(2)
 
     def path_basename(self):
-        ext = self.path_extension()
-        ext = ext and ('.'+ext) or ''
         asset_name = self._asset.name()
         asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
         task_name = 'Modeling'
         return asset_type + '_' + asset_name + '_' + task_name + '.ZTL'
-
-    """def compute_child_value(self, child_value):
-        if child_value is self.filename:
-            path = self.path().replace('files', '')
-            asset_name = self._asset.name()
-            asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
-            self.filename.set(path + asset_type + '_' + asset_name + '_Mod.ZTL')
-        elif child_value is self.local_file:
-            self.local_file.set(self.local_path())
-        else:
-            super(File, self).compute_child_value(child_value)"""
 
 
 class Mod(AssetTask):
@@ -202,28 +100,17 @@ class Mod(AssetTask):
 
     ICON = 'mod'
 
-    # TODO: retake functions here
-    # initialize = flow.Child(InitializeShortcut).ui(hidden=True)
-    # open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
-
     files = flow.Child(ZTLFile)
     publish = flow.Child(PublishAll)
-
-    tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     with flow.group("Pipe Stuff"):
         on_validate_options = flow.Child(OnValidateParams)
         log = flow.Child(EventLog).ui(hidden=True)
-    _unit_test = flow.Child(ModUnitTest)
 
-    def get_context_node(self):
-        return self.tools
+    # TODO: refactor mod unit test
+    # _unit_test = flow.Child(ModUnitTest)
 
     def on_validate(self, rvs_file):
-        """
-        if rvs_file is not self.scene:
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-        """
         do_init_setup = self.on_validate_options.initialize_missing_setup.get()
         if not do_init_setup:
             self.log.add_entry('Validate', 'Configured to not init setup.')
@@ -236,21 +123,10 @@ class Mod(AssetTask):
             self.log.add_entry('Validate', 'Running Setup Initialization.')
             setup.scene.initialize.run(setup.scene.initialize.OK)
 
-    # TODO: is it useful ?
-    def summary(self):
-        return
-
     def unit_test(self):
         import logging
 
         logger = logging.getLogger('kabaret.organ.mod.test')
 
-        logger.debug("Initialization")
-        self.initialize.run(InitializeModAction.RESET)
-
         logger.debug("Building")
-        self._unit_test.submit().wait()
-
-    # TODO: is it useful ?
-    def get_work_file(self):
-        return
+        #self._unit_test.submit().wait()
