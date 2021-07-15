@@ -15,7 +15,7 @@ except ImportError:
     from PySide import QtCore
 
 _THE_PANEL = None
-
+ICON_FOLDER = "L:/ICONS/"
 
 def visible_assets_in_cameras(shot, maya, camera, frame):
     om = maya.OpenMaya
@@ -795,28 +795,39 @@ class ShotLineCtrls(QtWidgets.QToolBar):
         
         current_mode = self.shot_line.edit_mode()
         modes = QtWidgets.QActionGroup(self)
-        a = QtWidgets.QAction('[x]', modes)
-        a.setCheckable(True)
-        a.setChecked(current_mode==self.shot_line.LOCKED)
-        a.triggered.connect(self._on_edit_mode_locked)
-        self.addAction(a)
+        self.lock_action = QtWidgets.QAction('lock', modes)
+        self.lock_action.setCheckable(True)
+        self.lock_action.setChecked(current_mode==self.shot_line.LOCKED)
+        self.lock_action.triggered.connect(self._on_lock_button_pressed)
+        self.lock_action.setToolTip("lock/unlock handles\n"
+                     "(current : LOCKED)")
+        self.lock_action.setIcon(QtGui.QIcon("{}lock.png".format(ICON_FOLDER)))
+        self.addAction(self.lock_action)
         
         a = QtWidgets.QAction('<|', modes)
         a.setCheckable(True)
         a.setChecked(current_mode==self.shot_line.SINGLE)
         a.triggered.connect(self._on_edit_mode_single)
+        a.setToolTip("enable single handles")
+        a.setIcon(QtGui.QIcon("{}arrow_bracket.png".format(ICON_FOLDER)))
         self.addAction(a)
         
         a = QtWidgets.QAction('<|>', modes)
         a.setCheckable(True)
         a.setChecked(current_mode==self.shot_line.BOTH)
         a.triggered.connect(self._on_edit_mode_both)
+        a.setToolTip("enable merged handles \n"
+                     "(handles control both end and start of shots)")
+        a.setIcon(QtGui.QIcon("{}arrow_brackets_bar.png".format(ICON_FOLDER)))
         self.addAction(a)
         
         a = QtWidgets.QAction('<|>+', modes)
         a.setCheckable(True)
         a.setChecked(current_mode==self.shot_line.ALL)
         a.triggered.connect(self._on_edit_mode_all)
+        a.setToolTip("enable merged handles and beyond \n"
+                     "(handles control both end and start of shots, and shots beyond will adjust accordingly)")
+        a.setIcon(QtGui.QIcon("{}double_arrow_brackets_bar.png".format(ICON_FOLDER)))
         self.addAction(a)
 
         space = QtWidgets.QWidget()
@@ -825,24 +836,46 @@ class ShotLineCtrls(QtWidgets.QToolBar):
         
         self._auto_arrange_action = self.addAction('Auto Arrange Shots', self._on_auto_arrange_shots)
         self._auto_arrange_action.setEnabled(False)
-        
-        self.addAction('Reload All', self._on_refresh)
-    
+
+        a = QtWidgets.QAction('Reload All', modes)
+        a.setIcon(QtGui.QIcon("{}update.png".format(ICON_FOLDER)))
+        self.addAction(a)
+
+    def _on_lock_button_pressed(self):
+
+        if self.shot_line.edit_mode() is self.shot_line.LOCKED:
+            self._on_edit_mode_unlocked()
+            self.shot_line.set_edit_mode(self.shot_line.SINGLE)
+        else:
+            self._on_edit_mode_locked()
+
     def _on_edit_mode_locked(self):
+
         self.shot_line.set_edit_mode(self.shot_line.LOCKED)
         self._auto_arrange_action.setEnabled(False)
+        self.lock_action.setIcon(QtGui.QIcon("{}lock.png".format(ICON_FOLDER)))
+        self.lock_action.setToolTip("lock/unlock handles\n"
+                                    "(current : LOCKED)")
+
+    def _on_edit_mode_unlocked(self):
+
+        self._auto_arrange_action.setEnabled(True)
+        self.lock_action.setIcon(QtGui.QIcon("{}unlock.png".format(ICON_FOLDER)))
+        self.lock_action.setToolTip("lock/unlock handles\n"
+                                    "(current : UNLOCKED)")
 
     def _on_edit_mode_single(self):
+
         self.shot_line.set_edit_mode(self.shot_line.SINGLE)
-        self._auto_arrange_action.setEnabled(True)
+        self._on_edit_mode_unlocked()
 
     def _on_edit_mode_both(self):
         self.shot_line.set_edit_mode(self.shot_line.BOTH)
-        self._auto_arrange_action.setEnabled(True)
+        self._on_edit_mode_unlocked()
 
     def _on_edit_mode_all(self):
         self.shot_line.set_edit_mode(self.shot_line.ALL)
-        self._auto_arrange_action.setEnabled(True)
+        self._on_edit_mode_unlocked()
 
     def _on_refresh(self):
         self.layout_panel.update_casting_tree()
@@ -955,8 +988,16 @@ class CastingLists(QtWidgets.QWidget):
         self.setLayout(layout)
         self._uncasted_list = CastingList()
         self._casted_list = CastingList()
-        self._add_button = QtWidgets.QPushButton('>')
-        self._remove_button = QtWidgets.QPushButton('<')
+        self._add_button = QtWidgets.QPushButton()
+        self._add_button.setToolTip("Add to casting")
+        self._add_button.setIcon(QtGui.QIcon("{}arrow.png".format(ICON_FOLDER)))
+        self._remove_button = QtWidgets.QPushButton()
+        self._remove_button.setToolTip("Remove from casting")
+        t = QtGui.QTransform()
+        t.rotate(180)
+        _image = QtGui.QPixmap("{}arrow.png".format(ICON_FOLDER))
+        _transformed_image = _image.transformed(t)
+        self._remove_button.setIcon(_transformed_image)
 
         buttons = QtWidgets.QWidget()
         buttons_layout = QtWidgets.QVBoxLayout()
