@@ -7,6 +7,8 @@ import os
 import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
+from smks_kabaret.flow import SmksAction
+
 from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
@@ -15,6 +17,7 @@ from smks_studio.flow.common.action.maya_client_actions import (
 from smks_studio.flow.common.event_log import EventLog
 
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.common.file.file import File, InjectFileAction
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
 # smks_studio.organ imports
@@ -138,16 +141,72 @@ class ModUnitTest(MayaLocalJob):
         self._mod.tools.supa_save.run(self._mod.tools.supa_save.OK)
 
 
+class InjectZtlFilesAction(InjectFileAction):
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+
+    def run(self, button):
+        import shutil
+        if button == self.CANCEL:
+            return
+        src = self.source_file.get()
+        if not src.endswith(".ZTL"):
+            self.message.set("<font color='#AA5555'>%r is not a .ztl file</font>" % src)
+            return self.get_result(close=False)
+        if not os.path.isfile(src):
+            self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
+            return self.get_result(close=False)
+        if not self._file.is_versioned():
+            self._file.add_to_versioning()
+        shutil.copyfile(src, self._file.path())
+        if self.publish.get():
+            self._file.do_publish("Copy from %s" % os.path.basename(src), True)
+        self._file.touch()
+        self._file._mng.parent.touch()
+
+
+class ZTLFile(File):
+
+    inject_file = flow.Child(InjectZtlFilesAction).ui(label='Inject ZTL file')
+    _asset = flow.Parent(2)
+
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.'+ext) or ''
+        asset_name = self._asset.name()
+        asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
+        task_name = 'Modeling'
+        return asset_type + '_' + asset_name + '_' + task_name + '.ZTL'
+
+    """def compute_child_value(self, child_value):
+        if child_value is self.filename:
+            path = self.path().replace('files', '')
+            asset_name = self._asset.name()
+            asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
+            self.filename.set(path + asset_type + '_' + asset_name + '_Mod.ZTL')
+        elif child_value is self.local_file:
+            self.local_file.set(self.local_path())
+        else:
+            super(File, self).compute_child_value(child_value)"""
+
+
 class Mod(AssetTask):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/modeling"
 
     ICON = 'mod'
 
-    initialize = flow.Child(InitializeShortcut).ui(hidden=True)
-    open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
+    # TODO: retake functions here
+    # initialize = flow.Child(InitializeShortcut).ui(hidden=True)
+    # open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
-    scene = flow.Child(ModMayaTaskScene)
+    files = flow.Child(ZTLFile)
     publish = flow.Child(PublishAll)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
@@ -161,14 +220,15 @@ class Mod(AssetTask):
         return self.tools
 
     def on_validate(self, rvs_file):
+        """
         if rvs_file is not self.scene:
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-        
+        """
         do_init_setup = self.on_validate_options.initialize_missing_setup.get()
         if not do_init_setup:
             self.log.add_entry('Validate', 'Configured to not init setup.')
             return 
-        
+
         setup = self.asset.setup
         if os.path.exists(setup.scene.path()):
             self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
@@ -176,8 +236,9 @@ class Mod(AssetTask):
             self.log.add_entry('Validate', 'Running Setup Initialization.')
             setup.scene.initialize.run(setup.scene.initialize.OK)
 
+    # TODO: is it useful ?
     def summary(self):
-        return self.scene.summary()
+        return
 
     def unit_test(self):
         import logging
@@ -190,5 +251,6 @@ class Mod(AssetTask):
         logger.debug("Building")
         self._unit_test.submit().wait()
 
+    # TODO: is it useful ?
     def get_work_file(self):
-        return self.scene
+        return
