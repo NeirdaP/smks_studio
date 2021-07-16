@@ -29,7 +29,7 @@ class MayaAssetDescription(AssetDescriptionJson):
         bksn_content = utils.get_shapes(utils.ls(utils.list_set_content(bksn_name)))
         if not bksn_content:
             return dict()
-        meshes = utils.cmds.listRelatives(bksn_content, parent=True, fullPath=True)
+        meshes = utils.cmds.listRelatives(list(bksn_content), parent=True, fullPath=True)
         meshes_dict = dict()
         for mesh in meshes:
             mesh_parent, mesh_name = mesh.rsplit('|', 1)
