@@ -745,19 +745,13 @@ class BlenderLookdevWork(BlenderWork):
                 super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
-
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import adjust_camera_frame
 
         super(BlenderLookdevWork, self).configure_scene(worker, source_path)
         if self._asset.ASSET_TYPE != "Background":
-            try:
-                collection = bpy.data.collections[self.default_collection_name()+".001"]
-                adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
-            except Exception as e:
-                worker.warning("Error when adjusting camera to meshes, \n"
-                               "expects 'TRN:CTRL_camCircle' and 'TRN:CTRL_camTarget transform' transforms \n"
-                               "in the scene. Error : {}".format(e))
+            collection = bpy.data.collections[self.default_collection_name()+".001"]
+            adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
 
     def load(self):
         import bpy
