@@ -241,7 +241,7 @@ class InitAnimJob(MayaLocalJob):
         maya_assets_module.set_range(first, last, worker.message)
         worker.message('Saving scene because zwib.')
         maya_assets_module.save_scene()
-        print(asset_infos)
+
         for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos.values():
             step += 1
             worker.set_progress(step, nb_steps, 'Adding Asset %r' % (asset_name,))
