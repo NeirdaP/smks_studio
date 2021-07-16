@@ -639,7 +639,7 @@ class ShotLine(QtWidgets.QWidget):
                 self._panning = [self._time_offset or 1, self.frame_width]
             else:
                 hit, left, center, right = self.hit(self._press_pos)
-                if hit is not None and (left or right):
+                if hit is not None and (left or right or center):
                     self._edit_pos = event.pos()
                     self._edited = self._edit_hit(hit, left, center, right)
                     
@@ -711,6 +711,10 @@ class ShotLine(QtWidgets.QWidget):
                     shot.move_first(nb_frames)
                     self.update_shot_layout(shot)
                 if right:
+                    shot.move_last(nb_frames)
+                    self.update_shot_layout(shot)
+                if center:
+                    shot.move_first(nb_frames)
                     shot.move_last(nb_frames)
                     self.update_shot_layout(shot)
             
