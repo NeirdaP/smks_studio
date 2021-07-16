@@ -136,15 +136,10 @@ class LookdevTask(AssetProductTask):
                 self.ensure_product_from_work(validated, BlenderAssetDescription)
                 self.ensure_product_from_work(validated, BlenderLookdevProduct)
                 self.ensure_product_from_work(validated, BlenderModellingFBX)
-
-            elif isinstance(validated, BlenderModellingFBX):
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
-
                 setup_task = self._asset.get_task_of_type(SetupTask, create=True)
                 fbx = self.get_product_of_type(BlenderModellingFBX)
                 self.source.set(fbx)
-                if "ForSetup" not in setup_task.inputs.mapped_names("ForSetup"):
+                if not setup_task.inputs.get_mapped("ForSetup"):
                     input = setup_task.inputs.add("ForSetup", ForSetupInput)
                     input.source.set(self.source.get())
                 else:
@@ -152,6 +147,10 @@ class LookdevTask(AssetProductTask):
                 input.initialize(do_publish=True, do_validate=True)
 
                 setup_task.inputs.touch()
+
+            elif isinstance(validated, BlenderModellingFBX):
+                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+                actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
             elif isinstance(validated, BlenderLookdevProduct):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])
