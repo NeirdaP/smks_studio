@@ -123,7 +123,6 @@ class Asset(TasksGroupTask):
         "Surfacing": SurfacingTask,
         "Lookdev": LookdevTask,
         "Actorize": ActorizationTask,
-        "Assets_Deliver": AssetProductTask
     }
 
     PREDEFINED_TASKS = ["Actors"]
@@ -183,7 +182,7 @@ class Asset(TasksGroupTask):
             try:
                 task_id = prod_tracker.find_asset_id(self.name())
             except:
-                logging.warning("Cannot find this asset in prod tracker: %s" % self.name())
+                raise RuntimeError("Cannot find this asset in prod tracker: %s" % self.name())
             self._prod_tracker_id.set(task_id)
         try:
             prod_tracker.get_asset_tasks(task_id)
