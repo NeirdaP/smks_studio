@@ -313,43 +313,43 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
             handler.setLevel(logging.ERROR)
             handler.setFormatter(formatter)
             k_logger.addHandler(handler)
-        else:
-            class ExceptionRaiser(logging.StreamHandler):
 
-                def __init__(self):
-                    super(ExceptionRaiser, self).__init__(sys.stderr)
-                    self.setLevel(logging.WARN)
+        class ExceptionRaiser(logging.StreamHandler):
 
-                def emit(self, record):
-                    super(ExceptionRaiser, self).emit(record)
-                    raise RuntimeWarning(record)
+            def __init__(self):
+                super(ExceptionRaiser, self).__init__(sys.stderr)
+                self.setLevel(logging.WARN)
 
-            class DebugStreamLog(logging.StreamHandler):
+            def emit(self, record):
+                super(ExceptionRaiser, self).emit(record)
+                raise RuntimeWarning(record)
 
-                def __init__(self, file_path=None):
-                    if file_path is None:
-                        file_path = sys.stderr
-                    super(DebugStreamLog, self).__init__(file_path)
-                    self.setLevel(logging.DEBUG)
+        class DebugStreamLog(logging.StreamHandler):
 
-                def emit(self, record):
-                    super(DebugStreamLog, self).emit(record)
-                    try:
-                        print(record.traceback)
-                    except AttributeError:
-                        pass
+            def __init__(self, file_path=None):
+                if file_path is None:
+                    file_path = sys.stderr
+                super(DebugStreamLog, self).__init__(file_path)
+                self.setLevel(logging.DEBUG)
 
-            formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
-            smks_logger.setLevel(logging.DEBUG)
+            def emit(self, record):
+                super(DebugStreamLog, self).emit(record)
+                try:
+                    print(record.traceback)
+                except AttributeError:
+                    pass
 
-            default_log_handler = logging.StreamHandler(sys.stdout)
-            default_log_handler.setFormatter(formatter)
-            smks_logger.addHandler(default_log_handler)
+        formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
+        smks_logger.setLevel(logging.DEBUG)
 
-            handler = DebugStreamLog()
-            handler.setLevel(logging.WARN)
-            handler.setFormatter(formatter)
-            k_logger.addHandler(handler)
+        default_log_handler = logging.StreamHandler(sys.stdout)
+        default_log_handler.setFormatter(formatter)
+        smks_logger.addHandler(default_log_handler)
+
+        handler = DebugStreamLog()
+        handler.setLevel(logging.WARN)
+        handler.setFormatter(formatter)
+        k_logger.addHandler(handler)
 
         k_logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
 
