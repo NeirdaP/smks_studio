@@ -13,7 +13,7 @@ from smks_studio.flow.common.event_log import EventLog
 from smks_studio.utils.flow_utils import OnValidateOptions
 from smks_studio.flow.common.file.file import File, InjectFileAction
 from smks_studio.flow.common.file.versioning import PublishAll
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, OrganLocalJob
 
 
 class OnValidateParams(OnValidateOptions):
@@ -27,7 +27,14 @@ class OnValidateParams(OnValidateOptions):
 
 
 # TODO: update unit test
-class ModUnitTest(MayaLocalJob):
+'''class ModUnitTest(OrganLocalJob):
+
+    _mod = flow.Parent()
+
+    def run_job(self, worker):'''
+
+
+class OldModUnitTest(MayaLocalJob):
 
     _mod = flow.Parent()
 
@@ -67,7 +74,7 @@ class InjectZtlFilesAction(InjectFileAction):
         if button == self.CANCEL:
             return
         src = self.source_file.get()
-        if not src.endswith(".ZTL"):
+        if not src.upper().endswith(".ZTL"):
             self.message.set("<font color='#AA5555'>%r is not a .ztl file</font>" % src)
             return self.get_result(close=False)
         if not os.path.isfile(src):
@@ -91,7 +98,7 @@ class ZTLFile(File):
         asset_name = self._asset.name()
         asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
         task_name = 'Modeling'
-        return asset_type + '_' + asset_name + '_' + task_name + '.ZTL'
+        return asset_type + '_' + asset_name + '_' + task_name + '.ztl'
 
 
 class Mod(AssetTask):
@@ -116,12 +123,13 @@ class Mod(AssetTask):
             self.log.add_entry('Validate', 'Configured to not init setup.')
             return 
 
-        setup = self.asset.setup
+        # TODO: adapt for rig task
+        """setup = self.asset.setup
         if os.path.exists(setup.scene.path()):
             self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
         else:
             self.log.add_entry('Validate', 'Running Setup Initialization.')
-            setup.scene.initialize.run(setup.scene.initialize.OK)
+            setup.scene.initialize.run(setup.scene.initialize.OK)"""
 
     def unit_test(self):
         import logging
@@ -129,4 +137,5 @@ class Mod(AssetTask):
         logger = logging.getLogger('kabaret.organ.mod.test')
 
         logger.debug("Building")
+        # TODO: refactor mod unit test
         #self._unit_test.submit().wait()
