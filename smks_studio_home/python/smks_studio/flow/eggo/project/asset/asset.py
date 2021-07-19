@@ -8,8 +8,6 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
-from .asset_task import AssetTask
-
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.versioning import PublishFilesAction
@@ -19,6 +17,7 @@ from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
 
 from smks_studio.flow.common.file.cloning import CloneAction
 
+from ...task import Task
 from .mod import Mod
 from .facial import Facial
 from .setup import Setup
@@ -372,7 +371,6 @@ class AssetCategoryChoice(flow.values.ChoiceValue):
 
     def choices(self):
         type = self.asset_type()
-        print('TYPE = ', type)
         if type == 'Char':
             choices = ['Eggo', 'Enemy', 'Boss']
         elif type == 'Env':
@@ -382,6 +380,96 @@ class AssetCategoryChoice(flow.values.ChoiceValue):
         else:
             choices = []
         return choices
+
+
+class AssetTasks(SmksMap, FolderMixin):
+    _tasks_group = flow.Parent()
+
+    with flow.group("filter"):  # TODO: check if needed and if it is, take it there
+        '''toggle_show_done = flow.Child(ToggleShowDoneAction)
+        toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
+        toggle_show_omit = flow.Child(ToggleShowOmitAction)'''
+
+    def __init__(self, parent, name):
+        super(AssetTasks, self).__init__(parent, name)
+        self._show_done = False
+        self._show_assigned = False
+        self._show_omit = False
+        self.add_task('Modeling', Mod)
+
+    @classmethod
+    def mapped_type(cls):
+        return Task
+
+    def get_task_of_type(self, task_type, create=False, strict=False):
+        for name in self.mapped_names():
+            item = self.get_mapped(name)
+            if not strict and isinstance(item, task_type):
+                return item
+            elif type(item) is task_type:
+                return item
+        if create:
+            if self.has_mapped_name(task_type.TYPENAME):
+                self.change_type(task_type.TYPENAME, task_type)
+                return self.get_mapped(task_type.TYPENAME)
+            return self.add(task_type.TYPENAME, task_type)
+        return None
+
+    def path_basename(self):
+        return super(AssetTasks, self).path_basename().upper()
+
+    def _get_mapped_item_type(self, mapped_name):
+        """
+        Returns the type of the given mapped item.
+        NB: The GUI assumes that the returned type is a subclass
+        of mapped_type().
+
+        """
+        object_qualified_type_name = self._mapped_types.get_key(mapped_name)
+        try:
+            object_type = self._mng.qualified_type_name_to_type(
+                object_qualified_type_name
+            )
+        except ImportError:
+            try:
+                mapped_type = self._tasks_group.default_tasks_type()
+            except AttributeError:
+                mapped_type = self.mapped_type()
+            object_type = mapped_type
+        return object_type
+
+    def _filter_item(self, item_name, filters, extra_filters):
+        if item_name.lower() == 'asset_status':
+            return None
+        item = super(AssetTasks, self)._filter_item(item_name, filters, extra_filters)
+        if item:
+            if not self._show_done and item.status.get() == 'DONE':
+                return None
+        return item
+
+    def columns(self):
+        return ["Title"]
+
+    def path(self):
+        return self.path_dirname()
+
+    def _fill_row_cells(self, row, task):
+        row.update(dict(
+            Title=task.name()
+        ))
+
+    def _fill_row_style(self, style, task, row):
+        style['icon'] = task.get_icon_ref()
+
+    def add_task(self, task_name, task_type):
+        # TODO: add taskType if needed
+        if self.has_mapped_name(task_name):
+            # self.message.set("<font color='orange'>%r already exists</font>" % task_name)
+            return # self.get_result(close=False)
+        else:
+            task = self.add(task_name, task_type)
+        self.touch()
+
 
 class Asset(SmksObject, FolderMixin):
     """
@@ -397,7 +485,7 @@ class Asset(SmksObject, FolderMixin):
     comment = flow.Param('')
     category = flow.Param('', AssetCategoryChoice)
 
-    # tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
+    tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
     mod = flow.Child(Mod)
     # TODO: add surfacing task
