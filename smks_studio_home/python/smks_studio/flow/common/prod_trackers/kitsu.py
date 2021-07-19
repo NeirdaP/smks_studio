@@ -9,6 +9,8 @@ from six import string_types as basestring
 
 from kabaret import flow
 
+
+
 try:
     import gazu
 except ImportError:
@@ -25,30 +27,42 @@ def handle_route_error(function):
             raise InvalidIDError("%s (args: %r, kwargs: %r)" % (str(e), args, kwargs))
     return handled_function
 
+
+class ProjectKitsuTypeChoices(flow.values.ChoiceValue):
+
+    CHOICES = {
+        'Short': 'short',
+        'Feature Film': 'featurefilm',
+        'TV Show': 'tvshow'
+    }
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_type(self):
+        return self.CHOICES[self.get()]
+
+
 class CreateKitsuProject(flow.Action):
 
-    """
-    def allow_context(self, context):
-        # If project name already exist
-        return True
-    """
+    project_type = flow.Param("", ProjectKitsuTypeChoices)
 
-    """
-    def _fill_ui(self, ui):
-        # with touch
-        pass
-    """
-    #TODO: Add context to choose production type
+    def needs_dialog(self):
+        return True
+
     def is_kitsu_project_exist(self):
         kabaret_kitsu_name = self.root().project().production_tracker_client().project_name.get()
-
-        return False
+        kitsu_info = gazu.project.get_project_by_name(kabaret_kitsu_name)
+        if kitsu_info is None:
+            return False
+        return True
 
     def run(self, button):
         if not self.is_kitsu_project_exist():
             project_name = self.root().project().production_tracker_client().project_name.get()
-                print(gazu.project.get_project_status_by_name("QUICK"))
-            gazu.project.new_project(project_name, production_type="short")
+            gazu.project.new_project(project_name, production_type=self.project_type.get_type())
+        else:
+            logging.getLogger("kabaret.smks_studio").warning("This kitsu project already exist !")
         pass
 
 class KitsuClient(ProdTrackerClient):
