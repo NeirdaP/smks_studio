@@ -375,7 +375,7 @@ class Assets(SmksMap, FolderMixin):
         asset_type_names = (
             'char',
             'prop',
-            'set',  # TODO: change set to env
+            'env',
         )
         for type_name in asset_type_names:
             self._sync_assets_with_disk(type_name, logger, recursive)
