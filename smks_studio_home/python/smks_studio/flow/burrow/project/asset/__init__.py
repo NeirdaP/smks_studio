@@ -1217,7 +1217,6 @@ class MakeUbiDelivery(CopyAssetsAction):
                 asset_already_get.add(asset_name)
 
                 self._update_assets_kitsu_status(dependencies_assets, logger)  # Update Kabaret assets status from Kitsu
-
                 if not self.get_omit_or_none_asset.get():
                     #  Remove asset_to_deliver of the omit assets
                     omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))

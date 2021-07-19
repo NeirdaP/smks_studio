@@ -1169,7 +1169,8 @@ class MakeUbiDelivery(CopyAssetsAction):
                     except flow.MappedNameError:
                         pass
                     else:
-                        types = (RenderProduct, BlenderRenderProduct)                        self._add_valid_objects_from_task(to_copy, tuple(types), fx)
+                        types = (RenderProduct, BlenderRenderProduct)
+                        self._add_valid_objects_from_task(to_copy, tuple(types), fx)
 
 
         # Add datas in json file
