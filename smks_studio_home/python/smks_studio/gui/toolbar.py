@@ -21,7 +21,7 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
     SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
-    SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supamonksletter1207/accueil"
+    SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supanewsletter/accueil"
     SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
 
     def __init__(self, session, view_id=None, hidden=False, area=None):
@@ -31,6 +31,7 @@ class SmksSessionToolBar(SessionToolBar):
 
         self.launcher_dialog = None  # lazy init
         self.supa_network_btn = QtWidgets.QPushButton(self)
+        self.supamonks_letter_btn = QtWidgets.QPushButton(self)
         self.supa_discord_btn = QtWidgets.QPushButton(self)
         self.supa_help_btn = QtWidgets.QPushButton(self)
         self.launcher_btn = QtWidgets.QPushButton(self)
@@ -38,7 +39,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.connect_btn = QtWidgets.QPushButton(self)
 
         self.buttons = [self.message_btn, self.launcher_btn,
-                        self.supa_network_btn, self.supa_help_btn, self.supa_discord_btn,
+                        self.supa_network_btn, self.supamonks_letter_btn, self.supa_help_btn, self.supa_discord_btn,
                         self.connect_btn]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
@@ -107,8 +108,8 @@ class SmksSessionToolBar(SessionToolBar):
         self.supa_network_btn.clicked.connect(self.open_supa_network)
 
         icon = resources.get_icon(('icons.flow', 'supamonks_letter'))
-        self.supa_network_btn.setIcon(icon)
-        self.supa_help_btn.clicked.connect(self.open_supamonks_letter)
+        self.supamonks_letter_btn.setIcon(icon)
+        self.supamonks_letter_btn.clicked.connect(self.open_supamonks_letter)
 
         icon = resources.get_icon(('icons.flow', 'help'))
         self.supa_help_btn.setIcon(icon)
