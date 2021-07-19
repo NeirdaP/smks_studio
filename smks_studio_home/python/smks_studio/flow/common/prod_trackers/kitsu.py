@@ -25,6 +25,31 @@ def handle_route_error(function):
             raise InvalidIDError("%s (args: %r, kwargs: %r)" % (str(e), args, kwargs))
     return handled_function
 
+class CreateKitsuProject(flow.Action):
+
+    """
+    def allow_context(self, context):
+        # If project name already exist
+        return True
+    """
+
+    """
+    def _fill_ui(self, ui):
+        # with touch
+        pass
+    """
+    #TODO: Add context to choose production type
+    def is_kitsu_project_exist(self):
+        kabaret_kitsu_name = self.root().project().production_tracker_client().project_name.get()
+
+        return False
+
+    def run(self, button):
+        if not self.is_kitsu_project_exist():
+            project_name = self.root().project().production_tracker_client().project_name.get()
+                print(gazu.project.get_project_status_by_name("QUICK"))
+            gazu.project.new_project(project_name, production_type="short")
+        pass
 
 class KitsuClient(ProdTrackerClient):
     import tempfile
@@ -39,7 +64,11 @@ class KitsuClient(ProdTrackerClient):
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
     login = flow.Param("steeve@supamonks.com")
     _password = flow.Param("supamonk09,").ui(editor="password")
+
+
     project_name = flow.Param("")
+
+    create_kitsu_project = flow.Child(CreateKitsuProject)
 
     def __init__(self, parent, name):
         super(KitsuClient, self).__init__(parent, name)
