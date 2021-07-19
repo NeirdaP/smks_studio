@@ -344,29 +344,26 @@ class Assets(SmksMap, FolderMixin):
         if type(item) == Env:
             style['icon'] = 'set'
 
-    '''
     def _filter_item(self, item_name, filters, extra_filters):
         for filter in filters:
-            if 'check:' in filter:
-                requested_check = filter.split('check:')[-1].lower()
+            if 'category:' in filter:
+                requested_category = filter.split('category:')[-1].lower()
                 item = self.get_mapped(item_name)
-                actor = item.get_task_of_type(ActorizationTask)
-                if actor:
-                    check = actor.last_status.get().lower()
-                    if requested_check in check:
-                        return item
-                    else:
-                        return None
+                item_category = item.category.get().lower()
+                print('ITEM = ', item_name, ' / REQUESTED = ', requested_category, ' / CATEGORY = ', item_category)
+                if requested_category in item_category:
+                    return item
+                else:
+                    return None
             if 'type:' in filter:
                 requested_type = filter.split('type:')[-1].lower()
                 item = self.get_mapped(item_name)
-                type = item.TYPENAME.lower()
-                if requested_type in type:
+                item_type = type(item).__name__.rsplit('.', 1)[-1].lower()
+                if requested_type in item_type:
                     return item
                 else:
                     return None
         return super(Assets, self)._filter_item(item_name, filters, extra_filters)
-    '''
 
     def path_basename(self):
         return ''
