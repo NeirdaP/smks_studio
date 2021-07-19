@@ -242,7 +242,7 @@ class InitAnimJob(MayaLocalJob):
         worker.message('Saving scene because zwib.')
         maya_assets_module.save_scene()
 
-        for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
+        for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos.values():
             step += 1
             worker.set_progress(step, nb_steps, 'Adding Asset %r' % (asset_name,))
 
@@ -379,7 +379,7 @@ def apply_casting(message, status, asset_infos):
 
     errors = []
 
-    for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
+    for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos.values():
         step('Checking %r' % (asset_name,))
 
         try:
@@ -459,7 +459,7 @@ class ApplyCastingAction(SmksAction):
 
         errors = []
 
-        for bank, type, name, id, namespace, path in self.get_casting_asset_infos():
+        for bank, type, name, id, namespace, path in self.get_casting_asset_infos().values():
             self.step('Checking %r' % name)
 
             try:
