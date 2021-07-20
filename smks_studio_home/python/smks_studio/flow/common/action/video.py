@@ -305,6 +305,18 @@ class ConversionPresets(flow.Map):
     def mapped_type(cls):
         return ConversionParameters
 
+    def _fill_ui(self, ui):
+        """ Hide the conversion presets maps to certain type of users
+        :param ui:
+        :return:
+        """
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
+
 
 class ConvertVideo(object):
 
