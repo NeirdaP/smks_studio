@@ -389,11 +389,11 @@ class GoToSettings(flow.Action):
         return self.get_result(goto=self._assets.settings)
 
 
-class SyncWithProdTracker(SmksAction):
+class SyncFromProdTracker(SmksAction):
 
     _assets = flow.Parent()
 
-    running = flow.Param()
+    _running = flow.Param()
     only_missing = flow.BoolParam(True)
 
     DEFAULT_MESSAGE = "Synchronise with production tracker:"
@@ -412,27 +412,27 @@ class SyncWithProdTracker(SmksAction):
     }
 
     def __init__(self, parent, name):
-        super(SyncWithProdTracker, self).__init__(parent, name)
+        super(SyncFromProdTracker, self).__init__(parent, name)
         self._sync_process = None
 
     def get_buttons(self):
-        if self.running.get():
-            self.message.set("Synchronizing is currently running by %s" % self.running.get())
+        if self._running.get():
+            self.message.set("Synchronizing is currently running by %s" % self._running.get())
             return [self.CANCEL]
-        return super(SyncWithProdTracker, self).get_buttons()
+        return super(SyncFromProdTracker, self).get_buttons()
 
-    def synchronize(self, prod_tracker_assets, only_missing=True):
+    def synchronize_from_prod_tracker(self, prod_tracker_assets, only_missing=True):
         import time
         import getpass
 
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.asset')
-        self.running.set(getpass.getuser())
+        self._running.set(getpass.getuser())
 
         max = float(len(prod_tracker_assets))
         for i, asset in enumerate(prod_tracker_assets):
             name = asset['name']
-            logger.info("Synchronize %r\nprogress:%s" % (name, 100 * (i + 1) / max))
+            logger.info("Synchronizing from prod tracker %r... \nprogress:%s" % (name, 100 * (i + 1) / max))
             try:
                 if not self._assets.has_mapped_name(name):
                     asset_object = self._assets.add(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
@@ -478,7 +478,7 @@ class SyncWithProdTracker(SmksAction):
 
         logger.info("Synchronizing Ended !")
 
-        self.running.set("")
+        self._running.set("")
         self._assets.touch()
 
     def run(self, button):
@@ -490,11 +490,11 @@ class SyncWithProdTracker(SmksAction):
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker_assets = prod_tracker.get_assets()
 
-        self._sync_process = threading.Thread(target=self.synchronize, args=[prod_tracker_assets, self.only_missing.get()])
+        self._sync_process = threading.Thread(target=self.synchronize_from_prod_tracker, args=[prod_tracker_assets, self.only_missing.get()])
         self._sync_process.start()
 
     def _fill_ui(self, ui):
-        super(SyncWithProdTracker, self)._fill_ui(ui)
+        super(SyncFromProdTracker, self)._fill_ui(ui)
         prod_tracker = self.root().project().production_tracker_client(False)
         prod_tracker._fill_ui(ui)
         ui['icon'] = prod_tracker.ICON
@@ -1038,7 +1038,7 @@ class Assets(Tasks):
     edit_settings = flow.Child(GoToSettings)
     ingest = flow.Child(IngestAssets)
     add_task = copy_child(Tasks.add_task).ui(label="Add Asset")
-    sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
+    sync_with_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronise From Prod Tracker")
 
     with flow.group("Delivery"):
         make_delivery = flow.Child(MakeAnimaDelivery)
