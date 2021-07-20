@@ -72,12 +72,14 @@ class CreateKitsuProject(flow.Action):
         return True
 
     def run(self, button):
-        if not self.is_kitsu_project_exist():
-            gazu.project.new_project(self.project_name.get(), production_type=self.project_type.get_type())
-            self.root().project().production_tracker_client().project_name.set(self.project_name.get())
+        if button == self.OK:
+            if not self.is_kitsu_project_exist():
+                gazu.project.new_project(self.project_name.get(), production_type=self.project_type.get_type())
+                self.root().project().production_tracker_client().project_name.set(self.project_name.get())
+            else:
+                logging.getLogger("kabaret.smks_studio").warning("This kitsu project already exist !")
         else:
-            logging.getLogger("kabaret.smks_studio").warning("This kitsu project already exist !")
-        pass
+            pass
 
 class KitsuClient(ProdTrackerClient):
     import tempfile
