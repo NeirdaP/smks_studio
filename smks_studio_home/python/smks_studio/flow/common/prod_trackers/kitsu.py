@@ -44,11 +44,25 @@ class ProjectKitsuTypeChoices(flow.values.ChoiceValue):
 
 
 class CreateKitsuProject(flow.Action):
+    """
+    Action button that create Kitsu project with a choice value
+    """
+    CANCEL, OK = 'Cancel', 'Create'
 
+    project_name = flow.StringParam("")
     project_type = flow.Param("", ProjectKitsuTypeChoices)
+
+    def __init__(self, parent, name):
+        self.project_name.set(self.root().project().production_tracker_client().project_name.get())
 
     def needs_dialog(self):
         return True
+
+    def get_buttons(self):
+        self.message.set("<div style='text-align: center'>"
+                         "You are about to initialize a Kitsu project.\n Are you sure to do that ?"
+                         "</div>")
+        return [self.CANCEL, self.OK]
 
     def is_kitsu_project_exist(self):
         kabaret_kitsu_name = self.root().project().production_tracker_client().project_name.get()
@@ -59,8 +73,8 @@ class CreateKitsuProject(flow.Action):
 
     def run(self, button):
         if not self.is_kitsu_project_exist():
-            project_name = self.root().project().production_tracker_client().project_name.get()
-            gazu.project.new_project(project_name, production_type=self.project_type.get_type())
+            gazu.project.new_project(self.project_name.get(), production_type=self.project_type.get_type())
+            self.root().project().production_tracker_client().project_name.set(self.project_name.get())
         else:
             logging.getLogger("kabaret.smks_studio").warning("This kitsu project already exist !")
         pass
