@@ -27,36 +27,16 @@ class OnValidateParams(OnValidateOptions):
 
 
 # TODO: update unit test
-'''class ModUnitTest(OrganLocalJob):
-
-    _mod = flow.Parent()
-
-    def run_job(self, worker):'''
-
-
-class OldModUnitTest(MayaLocalJob):
+class ModUnitTest(OrganLocalJob):
 
     _mod = flow.Parent()
 
     def run_job(self, worker):
-        import logging
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
-        from smks_studio.flow.common.dcc_scripts.maya import unit_test
-
         worker.set_log_filename(self.get_log_filename())
-        logger = logging.getLogger('kabaret.organ.maya')
 
-        def print_message(text):
-            logger.debug(text)
-
-        scene_path = self._mod.scene.path()
-        maya_module.open_scene(scene_path, self._mod.get_maya_settings_dict(), print_message)
-        unit_test.make_mod_test_scene()
-
-        self._mod.tools.add_to_BKSN.run('')
-        self._mod.tools.supa_save.publish_message.set("UNIT TEST")
-        self._mod.tools.supa_save.validate.set(True)
-        self._mod.tools.supa_save.run(self._mod.tools.supa_save.OK)
+        file_version = self._mod.files
+        file_version.publish_message.set("UNIT TEST")
+        file_version.do_validate_last_version()
 
 
 class InjectZtlFilesAction(InjectFileAction):
@@ -114,8 +94,7 @@ class Mod(AssetTask):
         on_validate_options = flow.Child(OnValidateParams)
         log = flow.Child(EventLog).ui(hidden=True)
 
-    # TODO: refactor mod unit test
-    # _unit_test = flow.Child(ModUnitTest)
+    _unit_test = flow.Child(ModUnitTest)
 
     def on_validate(self, rvs_file):
         do_init_setup = self.on_validate_options.initialize_missing_setup.get()
@@ -123,13 +102,13 @@ class Mod(AssetTask):
             self.log.add_entry('Validate', 'Configured to not init setup.')
             return 
 
-        # TODO: adapt for rig task
-        """setup = self.asset.setup
+        # TODO: add init of shading task
+        setup = self.asset.setup
         if os.path.exists(setup.scene.path()):
             self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
         else:
             self.log.add_entry('Validate', 'Running Setup Initialization.')
-            setup.scene.initialize.run(setup.scene.initialize.OK)"""
+            setup.scene.initialize.run(setup.scene.initialize.OK)
 
     def unit_test(self):
         import logging
@@ -137,5 +116,4 @@ class Mod(AssetTask):
         logger = logging.getLogger('kabaret.organ.mod.test')
 
         logger.debug("Building")
-        # TODO: refactor mod unit test
-        #self._unit_test.submit().wait()
+        self._unit_test.submit().wait()
