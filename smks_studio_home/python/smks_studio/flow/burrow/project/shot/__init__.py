@@ -1691,6 +1691,7 @@ class MakeBABsAction(SmksAction):
 
 
 class Shots(Tasks):
+
     ICON = 'sequence'
     TYPENAME = "Bank Production"
     BURNIN_OPTIONS = [

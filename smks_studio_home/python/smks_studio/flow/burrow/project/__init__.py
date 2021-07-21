@@ -26,6 +26,8 @@ from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceProject
 from smks_studio.flow.common.file.json_file import JsonFile
 
+from smks_studio.flow.burrow.project.shot.film import Films
+
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 
 from .shot import Shots
@@ -431,8 +433,11 @@ class BurrowProject(SmksProject):
     common_resources = flow.Child(CommonResources)
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(25, 20, 10, 20),
                                    default_height=400, auto_fit=False, page_size=30)
-    shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20),
-                                 default_height=400, auto_fit=False, page_size=40)
+	# WIP For map shot changement
+     # shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20),
+     #                            default_height=400, auto_fit=False, page_size=40)
+
+    films = flow.Child(Films)
 
     with flow.group('Tech'):
         batches = flow.Child(Batches)
