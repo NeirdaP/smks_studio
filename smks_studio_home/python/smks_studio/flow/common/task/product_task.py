@@ -123,7 +123,7 @@ class References(flow.Map, FolderMixin):
     _task = flow.Parent()
 
     add_reference = flow.Child(AddReferenceAction)
-    sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
+    sync_from_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronize from Prod Tracker")
     _prod_tracker_refs = flow.Param({})
 
     def __init__(self, parent, name):

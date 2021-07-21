@@ -166,11 +166,13 @@ class TaskThumbnail(flow.ThumbnailInfo):
         return 0, 0, 0
 
 
+
 class OpenProdTracker(SmksAction):
 
     _task = flow.Parent()
     
     def allow_context(self, context):
+
         try:
             self.root().project().production_tracker_client().ICON
         except:
@@ -181,8 +183,8 @@ class OpenProdTracker(SmksAction):
         id = self._task._prod_tracker_id.get()
         if not id:
             return
-
         prod_tracker = self.root().project().production_tracker_client()
+
         os.startfile(prod_tracker.get_task_link(id))
 
     def _fill_ui(self, ui):
@@ -264,7 +266,7 @@ class Task(SmksObject, FolderMixin):
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenProdTracker)
-        sync_with_prod_tracker = flow.Child(UpdateFromProdTracker)
+        sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
 
     with flow.group("production"):
         planning = flow.Child(Planning)
