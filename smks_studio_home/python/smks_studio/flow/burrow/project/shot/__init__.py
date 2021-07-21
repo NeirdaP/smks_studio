@@ -17,6 +17,8 @@ from smks_studio.flow.common.action.video import ConversionPreset
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task import TaskStatusValue
+from smks_studio.flow.common.task import OpenProdTracker, SetTaskStatusAction
+from smks_studio.flow.common.task import SetCancelledAction, SetDoneAction, SetTodoAction, SetInProgressAction
 
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
@@ -152,6 +154,15 @@ class UpdateAllInputs(SmksAction):
         for task in self._shot.tasks.mapped_items():
             task.inputs.update_from_casting()
 
+class OpenShotProdTracker(OpenProdTracker):
+
+    def run(self, button):
+        id = self._task._prod_tracker_id.get()
+        if not id:
+            return
+        prod_tracker = self.root().project().production_tracker_client()
+
+        os.startfile(prod_tracker.get_shot_link(id))
 
 class UpdateShotFromProdTracker(UpdateFromProdTracker):
 
@@ -159,8 +170,85 @@ class UpdateShotFromProdTracker(UpdateFromProdTracker):
         self._task.update_casting_from_prod_tracker()
         super(UpdateShotFromProdTracker, self).run(button)
 
+class SetShotTodoAction(SetTodoAction):
+    """
+    Override of the run function to work with shot task // WIP
+    """
+    def run(self, button):
+        super(SetTaskStatusAction, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker.set_task_status(id, self.PROD_TRACKER_STATUS)
+            except Exception:
+                logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
+                                                                    self._task.name())
+        self._task.touch()
+        self._task.status.touch()
+
+class SetShotInProgressAction(SetInProgressAction):
+    """
+    Override of the run function to work with shot task /// WIP
+    """
+    def run(self, button):
+        super(SetTaskStatusAction, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker.set_task_status(id, self.PROD_TRACKER_STATUS)
+            except Exception:
+                logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
+                                                                    self._task.name())
+        self._task.touch()
+        self._task.status.touch()
+
+class SetShotDoneAction(SetDoneAction):
+    """
+    Override of the run function to work with shot task /// WIP
+    """
+    def run(self, button):
+
+        super(SetTaskStatusAction, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker.set_task_status(id, self.PROD_TRACKER_STATUS)
+            except Exception:
+                logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
+                                                                    self._task.name())
+        self._task.touch()
+        self._task.status.touch()
+
+class SetShotCancelledAction(SetCancelledAction):
+    """
+    Override of the run function to work with shot task /// WIP
+    """
+    def run(self, button):
+        super(SetTaskStatusAction, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker.set_task_status(id, self.PROD_TRACKER_STATUS)
+            except Exception:
+                logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
+                                                                    self._task.name())
+        self._task.touch()
+        self._task.status.touch()
 
 class ShotStatus(TaskStatusValue):
+
+    with flow.group("Set Status"):
+        """
+        Override of the group "Set Status" for Shot task /// WIP
+        """
+        to_do = flow.Child(SetShotTodoAction)
+        in_progress = flow.Child(SetShotInProgressAction)
+        done = flow.Child(SetShotDoneAction)
+        cancelled = flow.Child(SetShotCancelledAction)
 
     def update_from_prod_tracker(self):
         try:
@@ -210,8 +298,10 @@ class Shot(TasksGroupTask):
     extra_resources = flow.Child(ExtraResources)
     shots = flow.Child(SequenceShots).ui(expanded=True)
 
+
     with flow.group("Prod Tracker"):
-        sync_with_prod_tracker = flow.Child(UpdateShotFromProdTracker)
+        open_prod_tracker = flow.Child(OpenShotProdTracker)
+        sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker)
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
@@ -1612,7 +1702,7 @@ class Shots(Tasks):
 
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
-    sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
+    sync_from_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronize From Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
 
     with flow.group("Ingest"):
