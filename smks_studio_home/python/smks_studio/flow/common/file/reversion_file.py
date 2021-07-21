@@ -113,7 +113,7 @@ class ReversionSystem(VersioningSystem):
             '  (',
             '    export SMKS_STUDIO_HOME="%s"' % self.get_smks_studio_path(True),
             '    export PYTHONPATH=$SMKS_STUDIO_HOME',
-            '    python -m reversion3.rvsfs "%s" "%s"' % (self.get_repo_path(True), self.get_work_path(True)),
+            '    python2 -m reversion3.rvsfs "%s" "%s"' % (self.get_repo_path(True), self.get_work_path(True)),
             '  )',
             'fi',
             ''
