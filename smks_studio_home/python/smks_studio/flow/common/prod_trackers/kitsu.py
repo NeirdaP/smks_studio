@@ -81,7 +81,9 @@ class CreateKitsuProject(flow.Action):
         else:
             pass
 
+
 class KitsuClient(ProdTrackerClient):
+
     import tempfile
 
     PREVIEWS_FOLDER = 'KITSU_PREVIEWS'
@@ -575,8 +577,40 @@ class KitsuClient(ProdTrackerClient):
             return result
         return dict()
 
+    def get_shot_link(self, shot):
+        """ Get the kitsu URL link of a given shot (can be a Kitsu dict or the Kitsu ID)
+        :param shot:
+        :return: Kitsu url string of the given shot
+        """
+        if not isinstance(shot, dict):
+            try:
+                shot = gazu.shot.get_shot(shot)
+            except gazu.exception.RouteNotFoundException:
+                raise RuntimeError("Cannot find this task(%s) in Kitsu" % shot)
+        shot['project_id'] = self.project['id']
+        return gazu.shot.get_shot_url(shot)
+
+
+    @handle_route_error
+    def get_asset_link(self, asset):
+        """ Get the kitsu URL link of a given asset (can be a Kitsu dict or the Kitsu ID)
+        :param asset:
+        :return: Kitsu url string of the given asset
+        """
+        if not isinstance(asset, dict):
+            try:
+                asset = gazu.asset.get_asset(asset)
+            except gazu.exception.RouteNotFoundException:
+                raise RuntimeError("Cannot find this task(%s) in Kitsu" % asset)
+        asset['project_id'] = self.project['id']
+        return gazu.asset.get_asset_url(asset)
+
     @handle_route_error
     def get_task_link(self, task):
+        """ Get the kitsu URL link of a given task (can be a Kitsu dict or the Kitsu ID)
+        :param task: kitsu ID of the given task
+        :return: Kitsu url string of the given task
+        """
         if not isinstance(task, dict):
             try:
                 task = gazu.task.get_task(task)
