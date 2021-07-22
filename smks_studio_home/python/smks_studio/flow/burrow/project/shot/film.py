@@ -1,14 +1,21 @@
+"""
+TODO: This file is globally a copy past from organ so it can contain some error
+"""
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
+
+from smks_studio.flow.burrow.project.settings import Settings
+from smks_studio.flow.burrow.project.settings import LightingRenderSettings
+from smks_studio.flow.burrow.project.settings import CompoRenderSettings
+
 from smks_studio.flow.burrow.project.shot.sequence import Sequences
-from smks_studio.flow.common.settings import BaseSettings
 
 
 class GlobalSettings(SmksObject):
-    """
+    """ Copy past from organ
     * Shots Start Frame: First frame of all shots, if None (not set), shots starts at the frame defined in montage
     * Bake Start Frame: Start frame of bake, if None (not set), the bake use the shot actual range
     * Simulation Preroll: Frames count for the preroll, if set, the bake will take count the this number of frame before
@@ -42,7 +49,24 @@ class GlobalSettings(SmksObject):
         self.bake_start_frame.set(settings.bake_start_frame.get())
         self.simulation_preroll.set(settings.simulation_preroll.get())
 
+class FilmSettings(Settings):
 
+    global_settings = flow.Child(GlobalSettings).ui(label="Global")
+    lighting_render = flow.Child(LightingRenderSettings)
+    compo_render = flow.Child(CompoRenderSettings)
+
+    def set_settings(self, settings):
+        super(FilmSettings, self).set_settings(settings)
+        self.global_settings.set_settings(settings.global_settings)
+        self.lighting_render.set_settings(settings.lighting_render)
+        self.compo_render.set_settings(settings.compo_render)
+
+    def as_dict(self):
+        result_dict = super(FilmSettings, self).as_dict()
+        result_dict.update(self.global_settings.as_dict())
+        result_dict.update(self.lighting_render.as_dict())
+        result_dict.update(self.compo_render.as_dict())
+        return result_dict
 
 class Film(SmksObject, FolderMixin):
 
@@ -51,7 +75,7 @@ class Film(SmksObject, FolderMixin):
     project = flow.Parent(2)
 
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
-
+    settings = flow.Child(FilmSettings)
 
 
 class FilmTypeChoice(flow.values.ChoiceValue):
@@ -96,8 +120,7 @@ class CreateFilmAction(SmksAction):
     film_name = flow.Param('Frouti_Vegui_Saison_05')
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
 
-
-    # global_settings = flow.Child(GlobalSettings)
+    global_settings = flow.Child(GlobalSettings)
 
 
     def get_buttons(self):
