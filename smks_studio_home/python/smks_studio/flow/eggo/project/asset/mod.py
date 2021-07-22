@@ -187,7 +187,7 @@ class Mod(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
-    files = flow.Child(ZTLFile)
+    files = flow.Child(ZTLFile).ui(label='Ztl files')
     scene = flow.Child(ModMayaTaskScene)
     publish = flow.Child(PublishAll)
 
