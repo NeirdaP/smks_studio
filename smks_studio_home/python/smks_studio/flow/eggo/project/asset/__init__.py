@@ -329,7 +329,6 @@ class Assets(SmksMap, FolderMixin):
     def columns(self):
         return ['Name', 'Type', 'Category']
 
-    # TODO: sort rows
     def _fill_row_cells(self, row, item):
         row['Name'] = item.name()
         row['Type'] = type(item).__name__.rsplit('.', 1)[-1]

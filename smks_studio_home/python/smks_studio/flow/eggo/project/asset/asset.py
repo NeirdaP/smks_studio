@@ -2,7 +2,6 @@
 The Asset Module list all steps for asset creation
 """
 import os
-import logging
 
 import kabaret.flow as flow
 
@@ -19,10 +18,7 @@ from smks_studio.flow.common.file.cloning import CloneAction
 
 from ...task import Task
 from .mod import Mod
-from .facial import Facial
 from .setup import Setup
-from .cfx import CFXSetup
-from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
 
@@ -224,17 +220,19 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
 class PublishAllAction(PublishFilesAction):
     _asset = flow.Parent()
 
-    def files(self):
+    def files(self):  # TODO: modify what needs to be publish
+        asset = self._asset
         return [
-            self._asset.mod.scene,
-            self._asset.setup.scene,
-            self._asset.fx_setup.hair.scene,
-            self._asset.fx_setup.cfx_setup.scene,
-            self._asset.fx_setup.facial.scene,
-            self._asset.shad_anim.for_anim_scene,
-            self._asset.shad_anim.static_cache,
-            self._asset.shad_render.stage,
-            self._asset.shad_render.vsl,
+            asset.tasks.get_task_of_type(Mod).files,
+            asset.tasks.get_task_of_type(Mod).scene,
+            asset.tasks.get_task_of_type(Setup).scene,
+            # asset.fx_setup.hair.scene,
+            # asset.fx_setup.cfx_setup.scene,
+            # asset.fx_setup.facial.scene,
+            asset.shad_anim.for_anim_scene,
+            asset.shad_anim.static_cache,
+            asset.shad_render.stage,
+            asset.shad_render.vsl,
         ]
 
 
@@ -360,6 +358,9 @@ class GrabAction(CloneAction):
 
 
 class AssetCategoryChoice(flow.values.ChoiceValue):
+    """
+    For EGGO assets we need to select a category between : Eggo, Enemy, Boss, Item and Level_*
+    """
 
     _parent = flow.Parent()
 
@@ -383,7 +384,11 @@ class AssetCategoryChoice(flow.values.ChoiceValue):
 
 
 class AssetTasks(SmksMap, FolderMixin):
-    _tasks_group = flow.Parent()
+    """
+    Tasks map with inline display
+    """
+    _tasks_group = flow.Parent(2)
+    _asset = flow.Parent()
 
     with flow.group("filter"):  # TODO: check if needed and if it is, take it there
         '''toggle_show_done = flow.Child(ToggleShowDoneAction)
@@ -395,7 +400,10 @@ class AssetTasks(SmksMap, FolderMixin):
         self._show_done = False
         self._show_assigned = False
         self._show_omit = False
+
         self.add_task('Modeling', Mod)
+        if type(self._asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
+            self.add_task('Setup', Setup)
 
     @classmethod
     def mapped_type(cls):
@@ -462,12 +470,10 @@ class AssetTasks(SmksMap, FolderMixin):
         style['icon'] = task.get_icon_ref()
 
     def add_task(self, task_name, task_type):
-        # TODO: add taskType if needed
         if self.has_mapped_name(task_name):
-            # self.message.set("<font color='orange'>%r already exists</font>" % task_name)
-            return # self.get_result(close=False)
+            return
         else:
-            task = self.add(task_name, task_type)
+            self.add(task_name, task_type)
         self.touch()
 
 
@@ -487,15 +493,10 @@ class Asset(SmksObject, FolderMixin):
 
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
-    mod = flow.Child(Mod)
-    # TODO: add surfacing task
+    setup = flow.Child(Setup).ui(label='Setup')
+    shad_render = flow.Child(ShadRender)
+    shad_anim = flow.Child(ShadAnim).ui(label='Anim')
 
-    #setup = flow.Child(Setup).ui(label='Rig')
-
-    # shad_render = flow.Child(ShadRender)
-    #shad_anim = flow.Child(ShadAnim).ui(label='Anim')
-
-    # TODO: check if useful (from here to asset_config)
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
@@ -540,7 +541,7 @@ class Asset(SmksObject, FolderMixin):
         return isinstance(self, Char) or isinstance(self, Env) or isinstance(self, Prop)
 
     def unit_test(self):
-        self.mod.unit_test()
+        self.tasks.get_task_of_type(Mod).unit_test()
         print(self.name())
 
 
@@ -550,6 +551,7 @@ class AssetConfig(SmksObject):
     asset = flow.Parent()
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 
+    # TODO: remove hair things
     has_hair = flow.Param(False).ui(editor='bool')
     has_cfx = flow.Param(False).ui(editor='bool')
 
