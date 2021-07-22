@@ -478,12 +478,18 @@ class VersioningSettings(SmksObject):
     system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
 
 
+class ProjectSettings(SmksObject):
+
+    frame_rate = flow.Param(25)
+
+
 class Admin(SmksObject):
 
     ICON = 'settings'
 
     project = flow.Parent()
 
+    project_settings = flow.Child(ProjectSettings)
     home_settings = flow.Child(HomeSettings)
     initialize_project = flow.Child(InitializeProject)
     reversion = flow.Child(ReversionAdmin)
