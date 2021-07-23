@@ -11,6 +11,7 @@ from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 
@@ -121,7 +122,7 @@ class TexturesFolderProduct(FolderProduct):
         logger.info("Multi resolution textures created\nprogress:100")
 
 
-class SendToProdTracker(SmksAction):
+class SendToProdTracker(ProdTrackerAction):
 
     _product = flow.Parent()
     _task = flow.Parent(3)

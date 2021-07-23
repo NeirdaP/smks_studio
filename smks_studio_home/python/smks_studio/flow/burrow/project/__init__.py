@@ -430,14 +430,14 @@ class BurrowProject(SmksProject):
     open = flow.Child(Launchers).ui(hidden=True)
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
-    common_resources = flow.Child(CommonResources)
-    assets = flow.Child(Assets).ui(show_filter=True, columns_width=(25, 20, 10, 20),
+    assets = flow.Child(Assets).ui(expanded=False, show_filter=True, columns_width=(25, 20, 10, 20),
                                    default_height=400, auto_fit=False, page_size=30)
 	# WIP For map shot changement
-     # shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20),
-     #                            default_height=400, auto_fit=False, page_size=40)
+    # shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20),
+    #                            default_height=400, auto_fit=False, page_size=40)
 
-    films = flow.Child(Films)
+    films = flow.Child(Films).ui(expanded=True, show_filter=True)
+    common_resources = flow.Child(CommonResources)
 
     with flow.group('Tech'):
         batches = flow.Child(Batches)
