@@ -63,7 +63,7 @@ class EggoProject(SmksProject):
                 if child and child[3]]
 
     def get_settings(self):
-        return None
+        return self.admin.get_settings()
 
     def get_maya_project_path(self):
         return os.path.join(self.get_away_path(), 'MayaProjects')
