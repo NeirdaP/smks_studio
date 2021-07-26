@@ -16,6 +16,8 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.settings.project_settings import Settings
 
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
+
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
@@ -141,7 +143,7 @@ class Asset(TasksGroupTask):
 
     ASSET_TYPE = 'Asset'
     ASSET_SHORT_TYPE = ''
-    FOLDER = 'assets'
+    FOLDER = 'ASSETS'
     TYPENAME = ASSET_TYPE
 
     _assets = flow.Parent()
@@ -404,7 +406,7 @@ class GoToSettings(flow.Action):
         return self.get_result(goto=self._assets.settings)
 
 
-class SyncFromProdTracker(SmksAction):
+class SyncFromProdTracker(ProdTrackerAction):
     """
     Synchronize all the asset from the production tracker
     """
@@ -1111,12 +1113,12 @@ class Assets(Tasks):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
-            ui['expanded'] = True
-            return
-
-        asset_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
-        ui['expanded'] = any(dpt in current_user['departments'] for dpt in asset_departments)
+        #   Was useful to expend the map for specific UserType
+        #if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
+        #    ui['expanded'] = True
+        #    return
+        #asset_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
+        #ui['expanded'] = any(dpt in current_user['departments'] for dpt in asset_departments)
 
     def object_from_path(self, path):
         from kabaret import flow

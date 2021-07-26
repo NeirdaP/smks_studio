@@ -1,3 +1,5 @@
+import os
+
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
@@ -41,7 +43,7 @@ class RemoveThisSequenceAction(SmksAction):
 class Sequence(SmksObject, FolderMixin):
 
     ICON = 'sequence'
-
+    FOLDER = ''
     film = flow.Parent(2).ui(hidden=True)
 
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
@@ -53,6 +55,7 @@ class Sequence(SmksObject, FolderMixin):
 
     def get_settings(self):
         return self.film.get_settings()
+
 
 class CreateSequenceAction(SmksAction):
     ICON = 'add'
@@ -84,10 +87,10 @@ class CreateSequenceAction(SmksAction):
 
 
 class Sequences(SmksMap, FolderMixin):
+
     ICON = 'sequence'
-
     project = flow.Parent()
-
+    FOLDER = 'SHOTS'
     film = flow.Parent()
 
     create_sequence = flow.Child(CreateSequenceAction)
@@ -114,3 +117,5 @@ class Sequences(SmksMap, FolderMixin):
         film_departments = (UserDepartments.ANIM, UserDepartments.LIGHTING, UserDepartments.FX)
         ui['hidden'] = all(dpt not in current_user['departments'] for dpt in film_departments)
 
+    def path_basename(self):
+        return super(Sequences, self).path_basename().upper()

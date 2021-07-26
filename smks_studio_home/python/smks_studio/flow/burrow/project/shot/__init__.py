@@ -10,11 +10,12 @@ from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.values.user_value import UserValue
 from smks_kabaret.values.choices import SmksMultiChoice
 
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.action.video import ConversionPreset
 
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
+from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, AddTask, TaskTypes
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task import TaskStatusValue
 from smks_studio.flow.common.task import OpenProdTracker, SetTaskStatusAction
@@ -280,13 +281,13 @@ class Shot(TasksGroupTask):
 
     SHOT_TYPE = 'Shot'
     SHOT_SHORT_TYPE = ''
-    FOLDER = 'shots'
+    FOLDER = ''
     TYPENAME = 'Shot'
 
     _shots = flow.Parent()
     status = flow.Child(ShotStatus)
 
-    act = flow.Param("").ui(hidden=True)
+    film = flow.Param("").ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
 
@@ -296,12 +297,12 @@ class Shot(TasksGroupTask):
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     update_all_inputs = flow.Child(UpdateAllInputs)
     extra_resources = flow.Child(ExtraResources)
-    shots = flow.Child(SequenceShots).ui(expanded=True)
+    related_shots = flow.Child(SequenceShots).ui(expanded=True)
 
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenShotProdTracker)
-        sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker)
+        update_from_prod_tracker = flow.Child(UpdateShotFromProdTracker)
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
@@ -515,9 +516,11 @@ class Shot(TasksGroupTask):
         return not bool(self.shot.get())
 
     def title(self):
-        if self.is_sequence():
-            return "%s - %s" % (self.act.get(), self.sequence.get())
-        return "%s - %s" % (self.sequence.get(), self.shot.get())
+        #if self.is_sequence():
+        #    return "%s - %s" % (self.film.get(), self.sequence.get())
+        #return "%s - %s" % (self.sequence.get(), self.shot.get())
+        return self.name()
+
 
     def files_prefix(self):
         return '%s_%s' % (self.SHOT_SHORT_TYPE, self.name()) if self.SHOT_SHORT_TYPE else self.name()
@@ -631,9 +634,10 @@ class Shot(TasksGroupTask):
         prod_tracker = project.production_tracker_client()
         prod_id = self._prod_tracker_id.get()
 
-        if not prod_id:
-            raise RuntimeError("%s is not connected to Prod Tracker" % self.name())
 
+        if not prod_id:
+            logging.getLogger('smks.kabaret.initialize').warning("%s is not connected to Prod Tracker, we act like this shot isn't a master shot" % self.name())
+            return False
         shot = prod_tracker.get_shot(prod_id)
 
         master_shot = False
@@ -690,7 +694,11 @@ class GoToSettings(flow.Action):
         return self.get_result(goto=self._shots.settings.oid())
 
 
-class SyncWithProdTracker(SmksAction):
+class SyncShotWithProdTracker(ProdTrackerAction):
+    """
+    TODO: Make it create Film + Sequence
+    TODO: Change sync from prod tracker for Shots/Sequences/Films
+    """
 
     _shots = flow.Parent()
 
@@ -703,14 +711,14 @@ class SyncWithProdTracker(SmksAction):
     OK = "Synchronise"
 
     def __init__(self, parent, name):
-        super(SyncWithProdTracker, self).__init__(parent, name)
+        super(SyncShotWithProdTracker, self).__init__(parent, name)
         self._sync_process = None
 
     def get_buttons(self):
         if self.running.get():
             self.message.set("Synchronizing is currently running")
             return [self.CANCEL]
-        return super(SyncWithProdTracker, self).get_buttons()
+        return super(SyncShotWithProdTracker, self).get_buttons()
 
     def synchronize(self, prod_tracker_shots):
         import time
@@ -765,7 +773,7 @@ class SyncWithProdTracker(SmksAction):
                     seq_name = '%s_%s' % (act_name, seq_name)
                     shot_name = '_'.join(names[2:])
 
-                shot_object.act.set(act_name)
+                shot_object.film.set(act_name)
                 shot_object.sequence.set(seq_name)
                 shot_object.shot.set(shot_name)
 
@@ -820,7 +828,7 @@ class SyncWithProdTracker(SmksAction):
         self._sync_process.start()
 
     def _fill_ui(self, ui):
-        super(SyncWithProdTracker, self)._fill_ui(ui)
+        super(SyncShotWithProdTracker, self)._fill_ui(ui)
         prod_tracker = self.root().project().production_tracker_client(False)
         prod_tracker._fill_ui(ui)
         ui['icon'] = prod_tracker.ICON
@@ -1690,10 +1698,58 @@ class MakeBABsAction(SmksAction):
                                               burned=send_to_prod_tracker == WhichToSend.BURNED)
 
 
+class AddShot(AddTask):
+
+    _shots = flow.Parent()
+
+    CANCEL, OK, OK_GO_TO = "Cancel", "Add shot", "Add shot and Open it"
+
+    task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
+    task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
+
+
+    def get_buttons(self):
+        """ Override of AddTask function : set the message suitable for shot
+        :return: list of button name
+        """
+        self.message.set("<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
+        return [self.CANCEL, self.OK, self.OK_GO_TO]
+
+    def get_shots(self):
+        """
+        :return: Return the flow map object of shots
+        """
+        return self._shots
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        shots = self.get_shots()
+        shot_names = self.task_name.get()  # Get the user input(s)
+        if shot_names:
+            shot_names = shot_names.replace(';', ' ').replace('\n', ' ').split(' ')  # Can be adapt to another arrangement
+        else:
+            shot_names = [self.task_type.get()]  # Default shot name
+
+        for shot_name in shot_names:
+            if shots.has_mapped_name(shot_name):
+                self.message.set(self.message.get() + "<div style='text-align=center'> <font color='orange'>%s already exists</font><div/>" % shot_name)
+                return self.get_result(close=False)
+            else:
+                shot = shots.add(shot_name)
+            shots.touch()
+
+        if button is self.OK_GO_TO:
+            return self.get_result(close=True, goto=shot.oid())  # Will enter in the last shot
+        else:
+            return self.get_result(close=False)
+
 class Shots(Tasks):
 
     ICON = 'sequence'
     TYPENAME = "Bank Production"
+    FOLDER = 'SHOTS'
+
     BURNIN_OPTIONS = [
         "Range", "Frame",
         "Version", "Date",
@@ -1701,10 +1757,13 @@ class Shots(Tasks):
         "Camera", "Lens",
     ]
 
+
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
-    sync_from_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronize From Prod Tracker")
+    sync_from_prod_tracker = flow.Child(SyncShotWithProdTracker).ui(label="Synchronize From Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
+
+    add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
 
     with flow.group("Ingest"):
         ingest_ubisoft = flow.Child(IngestUbisoftAction)
@@ -1906,7 +1965,7 @@ class Shots(Tasks):
     def ingest_edit(self, seq_folder, edit_folder, prod_tracker):
         sequence = os.path.basename(seq_folder)
         file = ''
-        timeline_file=None
+        timeline_file = None
         for file in os.listdir(edit_folder):
             if file.endswith(".xml"):
                 timeline_file = os.path.join(edit_folder, file)
@@ -2356,20 +2415,20 @@ class Shots(Tasks):
             if '_seq' not in seq_name.lower():
                 return
         seq_name = seq_name.upper()
-        act, seq_name = seq_name.split('_')[:2]
-        name = '%s_%s' % (act, seq_name)
+        film, seq_name = seq_name.split('_')[:2]
+        name = '%s_%s' % (film, seq_name)
         try:
             seq = self.get_mapped(name)
         except flow.MappedNameError:
             seq = self.add(name)
 
-        seq.act.set(act)
+        seq.film.set(film)
         seq.sequence.set(seq_name)
 
         if update_prod_tracker:
             duration = tl.duration()
             timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
-            seq_id = prod_tracker.add_shot(act, seq_name,
+            seq_id = prod_tracker.add_shot(film, seq_name,
                                            tasks=["Shot Status", "Ingest S", "Reference S"],
                                            frame_in=0, frame_out=duration.value,
                                            duration="%02dmin %02ds %02df" % timecode[1:],
@@ -2396,7 +2455,7 @@ class Shots(Tasks):
                     except flow.MappedNameError:
                         shot = self.add(name)
 
-                    shot.act.set(act_name)
+                    shot.film.set(act_name)
                     shot.sequence.set(seq_name)
                     shot.shot.set(shot_name)
 

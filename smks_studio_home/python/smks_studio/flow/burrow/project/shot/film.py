@@ -1,11 +1,15 @@
 """
 TODO: This file is globally a copy past from organ so it can contain some error
 """
+import logging
+import os
+
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 
 from smks_studio.flow.burrow.project.settings import Settings
 from smks_studio.flow.burrow.project.settings import LightingRenderSettings
@@ -49,6 +53,114 @@ class GlobalSettings(SmksObject):
         self.bake_start_frame.set(settings.bake_start_frame.get())
         self.simulation_preroll.set(settings.simulation_preroll.get())
 
+
+class SyncFilmsFromProdTracker(ProdTrackerAction):
+    """
+    Action that will synchronize all films of the production tracker
+    so it will synchronize all the shots inside all the sequences inside all the films
+    """
+
+    _films = flow.Parent()
+
+
+    running = flow.BoolParam().ui(hidden=True)
+    """
+    only_missing = flow.BoolParam(True)
+    update_montage = flow.BoolParam(False)
+    update_castings = flow.BoolParam(False)
+    """
+
+    DEFAULT_MESSAGE = "Are you sure to synchronize films from production tracker:"
+    OK = "Synchronize"
+
+    def __init__(self, parent, name):
+        super(SyncFilmsFromProdTracker, self).__init__(parent, name)
+        self._sync_process = None
+
+    def get_buttons(self):
+        #if self.running.get():
+            #self.message.set("Synchronizing is currently running")
+           # return [self.CANCEL]
+        return super(SyncFilmsFromProdTracker, self).get_buttons()
+
+    def synchronize(self, prod_tracker_shots):
+        """ Take all the shots and synchronize all the project with a specific nomenclature
+        :param (dict) prod_tracker_shots: Kitsu dict of all the shots
+        :return:
+        """
+        import time
+        from smks_studio.utils.time import str_timecode, frames_to_timecode
+        prod_tracker = self.root().project().production_tracker_client()
+        logger = logging.getLogger('kabaret.smks_studio.shot')
+        prod_tracker.get_shots()
+
+
+
+        for i, shot in enumerate(prod_tracker_shots):
+
+            if not shot['name']:  # Avoid shot that didn't have name
+                continue
+
+            # Todo: Adjust it with the prod and the nomenclature
+            is_shot = False
+            shot_name = shot['name'].title()
+            film_and_sequence_name = shot['sequence']['name'].title().split('_')
+            film_name, sequence_name = film_and_sequence_name[0], film_and_sequence_name[1]
+
+            if 'Sh' in shot_name:
+                is_shot = True
+
+            film_already_exists = [film.name().title() for film in self._films.mapped_items()]
+            if not film_name in film_already_exists:
+                self._films.add(film_name)
+                sequences = self._films.get_mapped(film_name).sequences
+                sequences.add(sequence_name)
+
+                # Check if it's really a shot before
+                shots = sequences.get_mapped(sequence_name).shots
+                shots.add(shot_name)
+            else:
+                sequences = self._films.get_mapped(film_name).sequences
+                sequence_already_exists = [sequence.name().title() for sequence in sequences.mapped_items()]
+                if not sequence_name in sequence_already_exists:
+                    sequences.add(sequence_name)
+
+                    shots = sequences.get_mapped(sequence_name).shots
+                    shots.add(shot_name)
+                else:
+                    shots = sequences.get_mapped(sequence_name).shots
+                    shot_already_exists = [shot.name().title() for shot in shots.mapped_items()]
+                    if not shot_name in shot_already_exists:
+                        shots.add(shot_name)
+
+                        # TODO : WE HAD A PROBLEM HERE
+
+        self.running.set(False)
+        self._films.touch()
+
+    def run(self, button):
+        import threading
+
+        if button is self.CANCEL:
+            return
+
+        prod_tracker = self.root().project().production_tracker_client()
+        prod_tracker_shots = prod_tracker.get_shots()
+
+        # Todo: Change it in a Job
+        # self.running.set(True)
+
+        self._sync_process = threading.Thread(target=self.synchronize,
+                                              args=[prod_tracker_shots])
+        self._sync_process.start()
+
+    def _fill_ui(self, ui):
+        super(SyncFilmsFromProdTracker, self)._fill_ui(ui)
+        prod_tracker = self.root().project().production_tracker_client(False)
+        prod_tracker._fill_ui(ui)
+        ui['icon'] = prod_tracker.ICON
+
+
 class FilmSettings(Settings):
 
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
@@ -68,14 +180,18 @@ class FilmSettings(Settings):
         result_dict.update(self.compo_render.as_dict())
         return result_dict
 
+
 class Film(SmksObject, FolderMixin):
 
     ICON = 'sequence'
-
+    FOLDER = ''
     project = flow.Parent(2)
 
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     settings = flow.Child(FilmSettings)
+
+    def path_dirname(self):
+        return os.path.join(super(Film, self).path_dirname(), self.FOLDER)
 
 
 class FilmTypeChoice(flow.values.ChoiceValue):
@@ -164,6 +280,7 @@ class RemoveFilmAction(flow.Action):
         self._films.remove(button)
         self._films.touch()
 
+
 class ChangeFilmTypeAction(flow.Action):
     _films = flow.Parent()
 
@@ -186,15 +303,17 @@ class ChangeFilmTypeAction(flow.Action):
                 sequence.shots.change_type(None, None)
 
 
-
 class Films(SmksMap, FolderMixin):
-    ICON = 'sequence'
 
+    ICON = 'sequence'
+    FOLDER = 'FILMS'
     project = flow.Parent()
 
     create_film = flow.Child(CreateFilmAction)
     change_film_type = flow.Child(ChangeFilmTypeAction)
     remove_film = flow.Child(RemoveFilmAction)
+
+    sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
 
     @classmethod
     def mapped_type(cls):
@@ -218,3 +337,5 @@ class Films(SmksMap, FolderMixin):
         film_departments = (UserDepartments.ANIM, UserDepartments.LIGHTING, UserDepartments.FX)
         ui['hidden'] = all(dpt not in current_user['departments'] for dpt in film_departments)
 
+    def path_basename(self):
+        return super(Films, self).path_basename().upper()

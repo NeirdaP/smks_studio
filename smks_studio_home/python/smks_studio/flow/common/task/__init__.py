@@ -9,6 +9,8 @@ from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType, AssignedUser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
+
 
 from ..file.path import FolderMixin
 
@@ -166,13 +168,11 @@ class TaskThumbnail(flow.ThumbnailInfo):
         return 0, 0, 0
 
 
-
-class OpenProdTracker(SmksAction):
+class OpenProdTracker(ProdTrackerAction):
 
     _task = flow.Parent()
     
     def allow_context(self, context):
-
         try:
             self.root().project().production_tracker_client().ICON
         except:
@@ -195,7 +195,7 @@ class OpenProdTracker(SmksAction):
             pass
 
 
-class UpdateFromProdTracker(SmksAction):
+class UpdateFromProdTracker(ProdTrackerAction):
     _task = flow.Parent()
 
     def allow_context(self, context):

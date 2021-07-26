@@ -164,6 +164,9 @@ class KitsuClient(ProdTrackerClient):
             assets.append(asset)
         return assets
 
+    def get_sequences(self):
+        return gazu.shot.all_sequences_for_project(self.project)
+
     def get_shots(self):
         shots = []
         sequences = dict()
