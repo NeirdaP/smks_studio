@@ -296,13 +296,13 @@ class Shot(TasksGroupTask):
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     update_all_inputs = flow.Child(UpdateAllInputs)
-    extra_resources = flow.Child(ExtraResources)
     related_shots = flow.Child(SequenceShots).ui(expanded=True)
+    extra_resources = flow.Child(ExtraResources)
 
 
     with flow.group("Prod Tracker"):
-        open_prod_tracker = flow.Child(OpenShotProdTracker)
-        update_from_prod_tracker = flow.Child(UpdateShotFromProdTracker)
+        open_prod_tracker = flow.Child(OpenShotProdTracker).ui(tooltip="Open the shot in the current production tracker")
+        sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker).ui(tooltip="Update tasks status, montage, and casting of the shot from production tracker")
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
@@ -440,8 +440,13 @@ class Shot(TasksGroupTask):
         return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name()]
 
     def update_casting_from_prod_tracker(self):
+        """
+        Todo: Get the casting from the sequences
+        :return:
+        """
         from smks_studio.flow.common.prod_trackers import InvalidIDError
         from smks_studio.flow.common.task import STATUS_CANCELLED
+
         id = self._prod_tracker_id.get()
 
         if not id:
@@ -694,10 +699,11 @@ class GoToSettings(flow.Action):
         return self.get_result(goto=self._shots.settings.oid())
 
 
-class SyncShotWithProdTracker(ProdTrackerAction):
+class SyncShotsFromProdTracker(ProdTrackerAction):
     """
     TODO: Make it create Film + Sequence
     TODO: Change sync from prod tracker for Shots/Sequences/Films
+    Will update only the shots of the current sequences !! Currently it treat all SHOTS
     """
 
     _shots = flow.Parent()
@@ -707,18 +713,18 @@ class SyncShotWithProdTracker(ProdTrackerAction):
     update_montage = flow.BoolParam(False)
     update_castings = flow.BoolParam(False)
 
-    DEFAULT_MESSAGE = "Synchronise with production tracker:"
-    OK = "Synchronise"
+    DEFAULT_MESSAGE = "Synchronize from production tracker:"
+    OK = "Synchronize"
 
     def __init__(self, parent, name):
-        super(SyncShotWithProdTracker, self).__init__(parent, name)
+        super(SyncShotsFromProdTracker, self).__init__(parent, name)
         self._sync_process = None
 
     def get_buttons(self):
         if self.running.get():
             self.message.set("Synchronizing is currently running")
             return [self.CANCEL]
-        return super(SyncShotWithProdTracker, self).get_buttons()
+        return super(SyncShotsFromProdTracker, self).get_buttons()
 
     def synchronize(self, prod_tracker_shots):
         import time
@@ -728,7 +734,7 @@ class SyncShotWithProdTracker(ProdTrackerAction):
         update_castings = self.update_castings.get()
 
         max = float(len(prod_tracker_shots))
-        try:
+        try:  # TODO : CHANGE IT TO MAKE IT UPDATE SHOT CORRECTLY
             for i, shot in enumerate(prod_tracker_shots):
                 if not shot['name']:
                     continue
@@ -828,7 +834,7 @@ class SyncShotWithProdTracker(ProdTrackerAction):
         self._sync_process.start()
 
     def _fill_ui(self, ui):
-        super(SyncShotWithProdTracker, self)._fill_ui(ui)
+        super(SyncShotsFromProdTracker, self)._fill_ui(ui)
         prod_tracker = self.root().project().production_tracker_client(False)
         prod_tracker._fill_ui(ui)
         ui['icon'] = prod_tracker.ICON
@@ -1699,7 +1705,9 @@ class MakeBABsAction(SmksAction):
 
 
 class AddShot(AddTask):
-
+    """
+    Add a shot to the current sequence. You can add several shots by separated them with space caracter.
+    """
     _shots = flow.Parent()
 
     CANCEL, OK, OK_GO_TO = "Cancel", "Add shot", "Add shot and Open it"
@@ -1760,7 +1768,7 @@ class Shots(Tasks):
 
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
-    sync_from_prod_tracker = flow.Child(SyncShotWithProdTracker).ui(label="Synchronize From Prod Tracker")
+    sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots With Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
 
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
