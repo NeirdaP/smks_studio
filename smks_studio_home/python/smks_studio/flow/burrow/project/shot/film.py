@@ -255,7 +255,7 @@ class CreateFilmAction(SmksAction):
     """
     Action that will create a film that will contain some sequences
     """
-
+    ICON = 'add'
     DEFAULT_MESSAGE = "Create new film:"
     CANCEL, OK = 'Cancel', 'Create'
 
