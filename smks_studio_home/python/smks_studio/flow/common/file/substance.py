@@ -10,6 +10,7 @@ import kabaret.flow as flow
 # kabaret.flow.objects imports
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.file.common_resources_file import InitializeCommonResourceAction
 from smks_studio.flow.common.action.substance import SubstanceEdit
 from smks_studio.flow.common.file.file import File
 
@@ -21,3 +22,9 @@ class SubstanceProject(File):
 
     def path_extension(self):
         return 'spp'
+
+
+class SubstanceCommonProject(SubstanceProject):
+    ICON = 'substance'
+
+    init_lookdev = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
