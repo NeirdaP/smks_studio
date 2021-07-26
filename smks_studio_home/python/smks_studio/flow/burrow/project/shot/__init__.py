@@ -123,17 +123,26 @@ class ExtraResources(Browser):
         return os.path.join(self._shot.path(), self.name().title())
 
 
-class SequenceShots(SmksDynamicMap):
+class ShotsFromRelatedSequence(SmksDynamicMap):
 
     _shots = flow.Parent(2)
     _shot = flow.Parent()
 
     def _fill_ui(self, ui):
-        if not self._shot.is_sequence():
+        if self._shot.is_sequence():
             ui["hidden"] = True
 
     def mapped_names(self, page_num=0, page_size=None):
-        return self._shot.get_sequence_shots_name()
+        """
+        Display all the shot that are related except the shot himself
+        :param page_num:
+        :param page_size:
+        :return:
+        """
+        shot_names = []
+        if not self._shot.is_sequence():
+            shot_names = [shot.name() for shot in self._shots.mapped_items() if self._shot.name() not in shot.name()]
+        return shot_names
 
     def get_mapped(self, name):
         return self._shots.get_mapped(name)
@@ -291,13 +300,14 @@ class Shot(TasksGroupTask):
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
 
-    explore = flow.Child(ExploreEditAction)
+
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     update_all_inputs = flow.Child(UpdateAllInputs)
-    related_shots = flow.Child(SequenceShots).ui(expanded=True)
+    related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
     extra_resources = flow.Child(ExtraResources)
+    explore = flow.Child(ExploreEditAction)
 
 
     with flow.group("Prod Tracker"):
@@ -518,7 +528,7 @@ class Shot(TasksGroupTask):
         return os.path.join(super(Shot, self).path_dirname(), self.FOLDER)
 
     def is_sequence(self):
-        return not bool(self.shot.get())
+        return False
 
     def title(self):
         #if self.is_sequence():
@@ -1708,6 +1718,8 @@ class AddShot(AddTask):
     """
     Add a shot to the current sequence. You can add several shots by separated them with space caracter.
     """
+
+    ICON = 'add'
     _shots = flow.Parent()
 
     CANCEL, OK, OK_GO_TO = "Cancel", "Add shot", "Add shot and Open it"
