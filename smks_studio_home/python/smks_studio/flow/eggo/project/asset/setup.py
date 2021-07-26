@@ -39,6 +39,7 @@ class GotoUseCaseAction(cases.GotoUseCaseAction):
 
 class InitSetupWithModJob(MayaLocalJob):
     _setup = flow.Parent(2)
+    _project = flow.Parent(6)
 
     def get_environment_namespace(self):
         return "Maya", self._setup.scene.get_environment_namespace()
@@ -72,11 +73,12 @@ class InitSetupWithModJob(MayaLocalJob):
         setup_scene.do_publish('Initialized', True)
 
     def get_mod_scene(self):
-        return self._setup.asset.mod.scene.get_valid_filename()
+        from .mod import Mod
+        return self._setup.asset.tasks.get_task_of_type(Mod).scene.get_valid_filename()
 
     def get_maya_settings(self):
-        return self._setup.get_settings().get_maya_settings_dict()
-    
+        return self._project.get_settings()
+
 
 class InitWithBodyTemplateJob(MayaLocalJob):
     _setup = flow.Parent(2)
@@ -127,7 +129,7 @@ class InitWithBodyTemplateJobs(SingleRunningJobs):
 class SetupSourceChoice(flow.values.ChoiceValue):
 
     EMPTY, MOD, MOD_REF, BODY_TEMPLATE = 'Empty', 'Mod', 'Mod Reference', 'Body Template'
-    CHOICES = [EMPTY, MOD, MOD_REF, BODY_TEMPLATE]
+    CHOICES = [EMPTY, MOD, MOD_REF, BODY_TEMPLATE]  # TODO: est ce qu'on garde l'option 'MOD' ?
 
     @classmethod
     def default(cls):
@@ -142,6 +144,7 @@ class InitializeSetupAction(RunJobAction):
     _asset = flow.Parent(3)
 
     source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice)
+    validate = flow.BoolParam(False)
 
     CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
     RESET = OK_FORCE
@@ -198,15 +201,16 @@ class InitializeSetupAction(RunJobAction):
 
     def do_init_from_mod(self, force=False):
         import shutil
+        from .mod import Mod
 
         if not force and os.path.exists(self._scene.path()):
             return
 
-        mod_filename = self._asset.mod.scene.filename.get()
+        mod_filename = self._asset.get_task_of_type(Mod).scene.filename.get()
         setup_filename = self._scene.filename.get()
-        msg = 'Init from Mod scene %r' % (self._asset.mod.scene.oid(),)
+        msg = 'Init from Mod scene %r' % (self._asset.get_task_of_type(Mod).scene.oid(),)
         shutil.copyfile(mod_filename, setup_filename)
-        self._scene.do_publish(msg, True)
+        self._scene.do_publish(msg, self.validate.get())
 
 
 class TemplateSourceChoice(flow.values.ChoiceValue):
@@ -242,10 +246,10 @@ class MayaContextTools(MayaContext):
 class OnSetupValidateParams(OnValidateOptions):
     ICON = 'rvs_valid'
 
-    # update_shad_anim = flow.Param(True).ui(editor='bool')
-    force_build_actor = flow.Param(True).ui(editor='bool')
-    update_shad_render = flow.Param(True).ui(editor='bool')
-    init_hair = flow.Param(True).ui(editor='bool')
+    # TODO: en avons nous vraiment besoin ? -> non !
+    update_shad_anim = flow.Param(False).ui(editor='bool')
+    force_build_actor = flow.Param(False).ui(editor='bool')
+    update_shad_render = flow.Param(False).ui(editor='bool')
 
 
 class OpenSceneAction(ActionMirror):
@@ -427,6 +431,8 @@ class Setup(AssetTask):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/rigging"
     ICON = 'setup'
 
+    asset = flow.Parent(2)
+
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_setup = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
@@ -438,7 +444,7 @@ class Setup(AssetTask):
 
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
     init_with_body_template_jobs = flow.Child(InitWithBodyTemplateJobs).ui(hidden=True)
-    on_validate_options = flow.Child(OnSetupValidateParams)
+    # on_validate_options = flow.Child(OnSetupValidateParams)
 
     goto_use_case = flow.Child(GotoUseCaseAction)
 
@@ -455,25 +461,17 @@ class Setup(AssetTask):
         if rvs_file is not self.scene:
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
-        if self.on_validate_options.force_build_actor.get():
-            self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
-            self.asset.shad_anim.build_actor_group.submit.submit_from_setup()
-        else:
-            self.log.add_entry('Validate',
-                               'Shad Anim scene already exists, foce for-anim update not requested: nothing to do.')
+        # TODO: Use back when for anim scene will be done 
+        """self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
+        self.asset.shad_anim.build_actor_group.submit.submit_from_setup()"""
 
-        if self.on_validate_options.update_shad_render.get():
+        """if self.on_validate_options.update_shad_render.get():
             shad_render = self.asset.shad_render
             if not os.path.exists(shad_render.stage.path()):
                 self.log.add_entry('Validate', 'Shad Render Stage does not exists, submitting initialization.')
                 shad_render.initialize.do_init_from_setup()
             else:
-                self.log.add_entry('Validate', 'Shad Render Stage already exists, nothing to do')
-
-        if self.on_validate_options.init_hair.get():
-            hair_task = self.asset.fx_setup.hair
-            self.log.add_entry('Validate', 'Submitting Hair Scene and Stage creation.')
-            hair_task.scene.initialize.submit_from_setup_validation()
+                self.log.add_entry('Validate', 'Shad Render Stage already exists, nothing to do')"""
 
     def summary(self):
         summary = self.scene.summary()

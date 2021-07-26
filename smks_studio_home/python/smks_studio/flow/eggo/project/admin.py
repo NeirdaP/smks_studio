@@ -482,6 +482,9 @@ class ProjectSettings(SmksObject):
 
     frame_rate = flow.Param(25)
 
+    def get_settings(self):
+        return dict(frame_rate=self.frame_rate.get())
+
 
 class Admin(SmksObject):
 
@@ -504,3 +507,6 @@ class Admin(SmksObject):
         except AttributeError:
             return
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.PROD)
+
+    def get_settings(self):
+        return self.project_settings.get_settings()
