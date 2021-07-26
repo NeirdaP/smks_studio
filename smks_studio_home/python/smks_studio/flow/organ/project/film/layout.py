@@ -49,6 +49,7 @@ class EditShotsMayaClientAction(flow.Action):
 
         from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
         editor = create_panel(self._layout)
+        editor.setWindowTitle("Edit Shot")
         editor.show()
 
         return self.get_result(close=True)
