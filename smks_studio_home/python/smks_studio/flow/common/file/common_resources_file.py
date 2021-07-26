@@ -29,7 +29,7 @@ class InitializeCommonResourceAction(flow.Action):
         file_name = path.split('\\')[-1]
 
         shutil.copy2(
-            r"P:\BASE_RESOURCES\{0}".format(file_name),
+            r"L:\BASE_RESOURCES\{0}".format(file_name),
             r"{0}\{1}".format(os.path.dirname(path), file_name)
         )
 
