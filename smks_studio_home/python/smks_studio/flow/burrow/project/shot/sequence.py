@@ -3,10 +3,14 @@ import os
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 
-from smks_studio.flow.burrow.project.shot import Shots
+from smks_studio.flow.burrow.project.shot import Shots, ShotCasting, ShotTasks, ShotStatus, LayoutTask, CameraTask, \
+    AnimTask, ConfoAnimTask, LightingTask, CompTask
+from smks_studio.flow.burrow.project.shot import Montage
+from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -40,21 +44,50 @@ class RemoveThisSequenceAction(SmksAction):
             seqs.touch()
 
 
-class Sequence(SmksObject, FolderMixin):
+class Sequence(TasksGroupTask):
 
+    TYPENAME = "Sequence"
+    TASK_TYPES = {
+        "Layout": LayoutTask,
+        "Confo_Layout": LayoutTask,
+        "Camera": CameraTask,
+        "Animation": AnimTask,
+        "Confo_anim": ConfoAnimTask,
+        "Lighting": LightingTask,
+        "Compositing": CompTask
+    }
+    SHOT_TYPE = 'Shot'
+    SHOT_SHORT_TYPE = ''
     ICON = 'sequence'
     FOLDER = ''
-    film = flow.Parent(2).ui(hidden=True)
 
+    # Todo: Set the proper link
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/sequences"
+
+
+
+    film = flow.Parent(2).ui(hidden=True)
+    sequence = flow.Param("").ui(hidden=True)
+    shot = flow.Param("").ui(hidden=True)
+
+    casting = flow.Child(ShotCasting).ui(show_filter=True)
+    tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
 
     with flow.group("Seq Actions"):
         remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
 
     index = flow.Param(0).ui(hidden=True)
+    montage = flow.Child(Montage)
+    status = flow.Child(ShotStatus)
+
+    explore = flow.Child(ExploreEditAction)
 
     def get_settings(self):
         return self.film.get_settings()
+
+    def available_task_types(self):
+        return self.TASK_TYPES
 
 
 class CreateSequenceAction(SmksAction):
