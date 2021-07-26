@@ -8,6 +8,8 @@ import os
 
 import kabaret.flow as flow
 
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.supa_nexus.dpa.file.work_file import InitializeAction
 # kabaret.flow.objects imports
 
 # smks_studio.flow.organ imports
@@ -52,8 +54,40 @@ class BlenderReplacePathJob(BlenderJob):
         return self._replacements.set(replacements)
 
 
-class BlenderScene(File):
+class InitializeCommonResourceAction(flow.Action):
 
+    ICON = 'build'
+
+    _common_resource_scene = flow.Parent()
+    _common_resource = flow.Parent(2)
+
+    DEFAULT_MESSAGE = 'Initialize:'
+    CANCEL, OK = 'Cancel', 'Initialize'
+
+    def get_buttons(self):
+        scene = self._common_resource_scene
+        path = scene.path()
+        self.message.set("Initialize %r" % path)
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        import shutil
+        import os
+
+        if button is self.CANCEL:
+            return
+
+        scene = self._common_resource_scene
+        path = scene.path()
+        file_name = path.split('\\')[-1]
+
+        shutil.copy2(
+            r"P:\COMMON_RESOURCES\{0}".format(file_name),
+            r"{0}\{1}".format(os.path.dirname(path), file_name)
+        )
+
+
+class BlenderScene(File):
     ICON = 'blender'
 
     blender_edit = flow.Child(BlenderEdit).ui(label='Open in Blender')
@@ -93,6 +127,12 @@ class BlenderScene(File):
         self._replace_path_job.set_replacements(_replacements)
         self._replace_path_job.submit()
         self._replace_path_job.wait()
+
+
+class BlenderCommonResource(BlenderScene):
+    ICON = 'blender'
+
+    init_lookdev = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
 
 
 class BlenderBAB(BlenderScene):

@@ -20,10 +20,12 @@ from smks_studio.flow.common.jobs.batch import Batches
 
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 from smks_studio.flow.common.file.blender import BlenderScene
+from smks_studio.flow.common.file.blender import BlenderCommonResource
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.file import Folder, File
 from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceProject
+from smks_studio.flow.common.file.substance import SubstanceCommonProject
 from smks_studio.flow.common.file.json_file import JsonFile
 
 from smks_studio.flow.burrow.project.shot.film import Films
@@ -233,14 +235,15 @@ class LightingRessources(SmksMap, FolderMixin):
     aov_library = flow.Child(BlenderScene)
     render_settings = flow.Child(JsonFile)
 
+
 class CommonResources(SmksObject, FolderMixin):
 
     ICON = 'bank'
 
     with flow.group("Lookdev"):
-        lookdev_render_set = flow.Child(BlenderScene)
-        rescaled_lookdev_render_set = flow.Child(BlenderScene)
-        surfacing_base_file = flow.Child(SubstanceProject)
+        lookdev_render_set = flow.Child(BlenderCommonResource)
+        lookdev_render_set_character = flow.Child(BlenderCommonResource)
+        surfacing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):
         lighting = flow.Child(LightingRessources)
