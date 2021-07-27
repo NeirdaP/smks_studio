@@ -10,6 +10,8 @@ import os
 
 import kabaret.flow as flow
 
+from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
+
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
@@ -28,6 +30,17 @@ from .launchers import Launchers
 # icons
 
 
+class SupValue(CustomizableValue):
+
+    def _fill_ui(self, ui):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
+
+
 class EggoProject(SmksProject):
     """
     This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
@@ -40,6 +53,10 @@ class EggoProject(SmksProject):
     )
 
     batches_map = flow.Child(BatchesMap)
+
+    with flow.group('Hook'):
+        for_anim_script = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
+        for_anim_script_override = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
 
     with flow.group('Tech'):
         # muster = flow.Child(Muster)
@@ -100,3 +117,10 @@ class EggoProject(SmksProject):
         self.assets.create_asset.run('')
         asset = self.assets.get_mapped("AssetTest")
         asset.unit_test()
+
+    def get_for_anim_script(self):
+        import os
+        override = self.for_anim_script_override.get()
+        if override and os.path.isfile(override):
+            return self.for_anim_script_override.get()
+        return self.for_anim_script.get()
