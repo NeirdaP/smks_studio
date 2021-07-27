@@ -458,12 +458,14 @@ class Setup(AssetTask):
         return "Anim"
 
     def on_validate(self, rvs_file):
+        from .shad_anim import ShadAnim
+
         if rvs_file is not self.scene:
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
         # TODO: Use back when for anim scene will be done 
-        """self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
-        self.asset.shad_anim.build_actor_group.submit.submit_from_setup()"""
+        self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
+        self.asset.tasks.get_task_of_type(ShadAnim).build_actor_group.submit.submit_from_setup()
 
         """if self.on_validate_options.update_shad_render.get():
             shad_render = self.asset.shad_render
