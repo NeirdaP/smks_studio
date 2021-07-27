@@ -490,6 +490,8 @@ class Asset(SmksObject, FolderMixin):
 
     ICON = 'asset'
 
+    project = flow.Parent(2)
+
     thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
     usable = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')

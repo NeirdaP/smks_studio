@@ -110,6 +110,7 @@ class BuildActorJob(MayaLocalJob):
 
     validate = flow.Param(False).ui(editor='bool')
     _task_group = flow.Parent(2)
+    _project = flow.Parent(7)
 
     def get_environment_namespace(self):
         return "Maya", self._task_group.shad_anim.asset.setup.scene.get_environment_namespace()
@@ -128,11 +129,9 @@ class BuildActorJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
 
         worker.set_log_filename(self.get_log_filename())
-        self._task_group.shad_anim.build_actor(worker, maya_settings, setup_scene,
-                                                   bksn_set_name, for_anim_scene,
-                                                   rumba_node, bksn_static_set_name,
-                                                   static_cache, static_cache_write_path,
-                                                   after_reap_script, also_validate)
+        self._task_group.shad_anim.build_actor(worker, maya_settings, setup_scene, bksn_set_name, for_anim_scene,
+                                               rumba_node, bksn_static_set_name, static_cache, static_cache_write_path,
+                                               after_reap_script, also_validate)
         self._task_group.shad_anim.for_anim_scene.touch()
         self._task_group.shad_anim.touch()
 
@@ -146,7 +145,8 @@ class BuildActorJob(MayaLocalJob):
         return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
 
     def get_setup_scene(self):
-        return self._task_group.shad_anim.asset.setup.scene.get_valid_filename().replace('\\', '/')
+        from .setup import Setup
+        return self._task_group.shad_anim.asset.tasks.get_task_of_type(Setup).scene.get_valid_filename().replace('\\', '/')
 
     def get_static_cache_paths(self):
         return (
@@ -161,11 +161,11 @@ class BuildActorJob(MayaLocalJob):
         try:
             return self._task_group.shad_anim.asset.asset_config.bksn_static_set_name.get()
         except RuntimeError:
-            logging.getLogger('kabaret.smks_studio.organ').warn('No BKSN Static set in %r' % self.oid())
+            logging.getLogger('kabaret.smks_studio.organ').warning('No BKSN Static set in %r' % self.oid())
             return None
 
     def get_after_reap_script(self):
-        script = self._task_group.shad_anim.asset.bank.get_for_anim_script()
+        script = self._task_group.shad_anim.asset.project.get_for_anim_script()
         if script and os.path.isfile(script):
             try:
                 with open(script):
@@ -185,7 +185,7 @@ class BuildActorJob(MayaLocalJob):
         self._task_group.shad_anim.use_static_cache.set(bool(b))
 
     def get_maya_settings(self):
-        return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
+        return self._project.get_settings()
 
 
 class SubmitBuildActorAction(RunJobAction):
@@ -205,7 +205,7 @@ class SubmitBuildActorAction(RunJobAction):
         return "Build all files necessary for the animation, especially the forAnim maya scene"
 
     def _configure_job(self, job, button):
-        for_anim_script = self._shad_anim.asset.bank.get_for_anim_script()
+        for_anim_script = self._shad_anim.asset.project.get_for_anim_script()
         if for_anim_script:
             if not os.path.isfile(for_anim_script):
                 logging.getLogger('kabaret.smks_studio.for_anim')\
@@ -290,7 +290,7 @@ def supa_check_shad_anim(message, status, bksn_set_name):
 
     set_step('Importing modules')
     try:
-        import maya.cmds #@UnresolvedImport
+        import maya.cmds  # @UnresolvedImport
     except:
         set_failed('Cannot run outside Maya :/')
         return
@@ -464,10 +464,8 @@ class ShadAnim(AssetTask):
                 import traceback
                 worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
 
-    def build_actor(self, worker, maya_settings, setup_scene,
-                        bksn_set_name, for_anim_scene, rumba_node,
-                        bksn_static_set_name,  static_cache, static_cache_write_path,
-                        after_reap_script, also_validate):
+    def build_actor(self, worker, maya_settings, setup_scene, bksn_set_name, for_anim_scene, rumba_node,
+                    bksn_static_set_name,  static_cache, static_cache_write_path, after_reap_script, also_validate):
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
         NB_STEPS = 10
