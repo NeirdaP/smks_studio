@@ -65,7 +65,7 @@ class MayaTaskScene(MayaScene):
 
 class AssetTask(Task):
     
-    asset = flow.Parent().ui(hidden=True)
+    asset = flow.Parent(2).ui(hidden=True)
 
     def env_namespace(self):
         return self.name().title()
