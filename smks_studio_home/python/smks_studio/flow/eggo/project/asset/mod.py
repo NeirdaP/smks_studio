@@ -140,9 +140,10 @@ class InjectZtlFilesAction(InjectFileAction):
 
 
 class ZTLFile(File):
+    
+    _asset = flow.Parent(3)
 
     inject_file = flow.Child(InjectZtlFilesAction).ui(label='Inject ZTL file')
-    _asset = flow.Parent(3)
 
     def path_basename(self):
         asset_name = self._asset.name()
