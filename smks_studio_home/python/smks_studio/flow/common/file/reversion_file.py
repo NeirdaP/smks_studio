@@ -78,7 +78,7 @@ class ReversionSystem(VersioningSystem):
         if isinstance(file, reversion3.client.Client):
             return file
 
-        if file is not self.file:
+        if file is not self.file or not self._rvs_client.is_reversioned:
             self.file = file
             self._rvs_client.set_path(file.path())
         return self._rvs_client
