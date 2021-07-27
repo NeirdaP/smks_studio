@@ -402,8 +402,12 @@ class AssetTasks(SmksMap, FolderMixin):
         self._show_omit = False
 
         self.add_task('Modeling', Mod)
+        self.set_mapped_score('Modeling', 10)
         if type(self._asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
             self.add_task('Setup', Setup)
+            self.set_mapped_score('Setup', 50)
+            self.add_task('ForAnim', ShadAnim)
+            self.set_mapped_score('ForAnim', 100)
 
     @classmethod
     def mapped_type(cls):
@@ -495,7 +499,7 @@ class Asset(SmksObject, FolderMixin):
 
     setup = flow.Child(Setup).ui(label='Setup')
     shad_render = flow.Child(ShadRender)
-    shad_anim = flow.Child(ShadAnim).ui(label='Anim')
+    shad_anim = flow.Child(ShadAnim).ui(label='For Anim')
 
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
 
