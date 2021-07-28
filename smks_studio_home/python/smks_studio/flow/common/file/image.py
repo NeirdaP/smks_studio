@@ -423,7 +423,7 @@ class ConvertImageAction(SmksAction):
     EXE = r"I:\bin\OpenImageIO\bin\iconvert.exe"
     DEFAULT_OCIO_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
 
-    source = flow.Param('').ui(editor='path', mode='r', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+    source = flow.Param('').ui(editor='path', mode='r', filters=';'.join('*%s' % ext for ext in IMG_EXTS))
 
     ocio_config = flow.Param(DEFAULT_OCIO_CONFIG).ui(editor='path', mode='r')
     input_space = flow.Param("", InputSpaceChoice).ui(placeholder="NOT YET IMPLEMENTED")
@@ -473,7 +473,7 @@ class ConvertImageAction(SmksAction):
             extension = self.image_format.get() or os.path.splitext(source)[-1]
             if not destination_path.endswith(extension):
                 destination_path += extension
-            files = [source, destination_path]
+            files = [(source, destination_path)]
 
         logger.info("Export %s\nprogress:1" % source)
         for i, file in enumerate(files):
@@ -522,7 +522,11 @@ class ConvertImageAction(SmksAction):
         environ["OCIO"] = self.ocio_config.get().replace('\\', '/')
 
         for source in self.source.get().split(';'):
-            self.export(source, self.destination.get(), environ)
+            try:
+                self.export(source, self.destination.get(), environ)
+            except Exception as e:
+                logging.getLogger('kabaret.smks_studio.image').error("Cannot convert image %s\n%s" % (source, e))
+
 
     def run(self, button):
         import threading
