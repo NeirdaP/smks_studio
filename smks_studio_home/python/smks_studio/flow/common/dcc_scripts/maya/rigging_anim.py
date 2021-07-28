@@ -101,6 +101,16 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     utils.save_scene()
 
 
+def init_anim(maya_settings, for_anim_scene, anim_scene, messager=None):
+    messager = messager or utils.print_message
+
+    utils.open_new_scene(anim_scene, maya_settings, messager)
+    if not os.path.isfile(for_anim_scene):
+        utils.save_scene()
+    utils.add_reference(for_anim_scene, namespace='ForAnim', messager=messager)
+    utils.save_scene()
+
+
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
     messager = messager or utils.print_message
 
