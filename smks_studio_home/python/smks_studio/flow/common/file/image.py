@@ -412,15 +412,20 @@ class ImageFormat(flow.values.ChoiceValue):
 
 
 class ConvertImageAction(SmksAction):
+    """
+    Use OpenImageIO to convert image, you can change the pixel format (int, float, 8bits, 16bits...),
+    the compression and the image format
+    TODO: Handle Colorspace
+    """
 
     ICON = 'convert_image'
 
     EXE = r"I:\bin\OpenImageIO\bin\iconvert.exe"
-    DEFAULT_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
+    DEFAULT_OCIO_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
 
     source = flow.Param('').ui(editor='path', mode='r', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
 
-    ocio_config = flow.Param(DEFAULT_CONFIG).ui(editor='path', mode='r')
+    ocio_config = flow.Param(DEFAULT_OCIO_CONFIG).ui(editor='path', mode='r')
     input_space = flow.Param("", InputSpaceChoice).ui(placeholder="NOT YET IMPLEMENTED")
     output_space = flow.Param("", DeliverySpaceChoice).ui(placeholder="NOT YET IMPLEMENTED")
     pixel_format = flow.Param("", PixelFormatChoice).ui(placeholder="Let it empty to keep original format")
@@ -439,15 +444,23 @@ class ConvertImageAction(SmksAction):
         return super(ConvertImageAction, self).get_buttons()
 
     def export(self, source, destination_path, environ):
+        """
+        Convert images of source according to the action parameters
+        :param str source: image source or directory containing images to convert
+        :param str destination_path: image destination or directory where to export (then
+        :param dict environ: environment to use for the iconvert executable
+        :return:
+        """
         from smks_studio.utils.file import open_file_manager, file_modification_date
 
         logger = logging.getLogger("kabaret.smks_studio.file")
+        # list all files to convert and their destination
+        files = []  # list[tuple[source, destination]]
         if os.path.isdir(source):
             if not os.path.exists(destination_path):
                 os.makedirs(destination_path)
             elif os.path.isfile(destination_path):
                 destination_path = os.path.dirname(destination_path)
-            files = []
             for file in os.listdir(source):
                 source_file = os.path.join(source, file)
                 if os.path.isfile(source_file):
@@ -468,6 +481,7 @@ class ConvertImageAction(SmksAction):
 
             file, destination_file = file
             try:
+                # check if update is needed
                 do_it = True
                 if os.path.isfile(destination_file):
                     if file_modification_date(file) - file_modification_date(destination_file) > 50:
@@ -477,6 +491,7 @@ class ConvertImageAction(SmksAction):
                 if not do_it:
                     logger.info("Skip %s\nprogress:%d" % (file, 100.0 * i / len(files)))
                     continue
+
                 command = ["cmd", "/C", self.EXE, "-v"]
                 if self.pixel_format.get():
                     command += ['-d', self.pixel_format.get()]
@@ -487,8 +502,8 @@ class ConvertImageAction(SmksAction):
                     pass
 
                 command += [file, destination_file]
-                process = subprocess.Popen(command,
-                                           env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                process = subprocess.Popen(command, env=environ, shell=True,
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
                 out, err = process.communicate()
                 if err:
                     raise RuntimeError(err.decode('latin-1'))
@@ -498,6 +513,7 @@ class ConvertImageAction(SmksAction):
                 self.message.set("<font color='#F05656'>Running conversion failed ! %s</font>" % str(e))
             else:
                 self.message.set("Running conversion ended: \n%s" % out.decode("latin-1"))
+
         open_file_manager(destination_path)
         logger.info("Export %s Ended\nprogress:100" % source)
 
