@@ -48,10 +48,12 @@ class Launchers(SmksObject):
     houdini_core = flow.Child(OpenHoudiniCoreAction).ui(group='Others', hidden=OpenHoudiniCoreAction.get_default_executable('') is None)
     muster = flow.Child(OpenMusterAction).ui(group='Others')
     video_converter = flow.Child(OpenVideoConverter).ui(group='Others')
-    # color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
-    # make_tx = flow.Child(MakeTXAction).ui(group='Others')
-    # make_tx_ui = flow.Child(MakeTXUIAction).ui(group='Others')
-    open_library = flow.Child(OpenLibraryBrowserAction).ui(group='Others')
+    color_space_converter = flow.Child(ColorSpaceConvertAction).ui(group='Others')
+
+    make_tx = flow.Child(MakeTXAction).ui(group='Others')
+    make_tx_ui = flow.Child(MakeTXUIAction).ui(group='Others')
+    convert_image = flow.Child(ConvertImageAction).ui(group='Others')
+
     mayapy = flow.Child(OpenEmptyMayapyAction).ui(group='Others')
 
     nuke = flow.Child(OpenEmptyNukeAction).ui(group='Comp')
