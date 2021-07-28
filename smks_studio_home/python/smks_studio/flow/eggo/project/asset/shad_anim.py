@@ -132,11 +132,11 @@ class BuildActorJob(MayaLocalJob):
         self._task_group.shad_anim.build_actor(worker, maya_settings, setup_scene, bksn_set_name, for_anim_scene,
                                                rumba_node, bksn_static_set_name, static_cache, static_cache_write_path,
                                                after_reap_script, also_validate)
-        self._task_group.shad_anim.for_anim_scene.touch()
+        self._task_group.shad_anim.scene.touch()
         self._task_group.shad_anim.touch()
 
     def get_for_anim_scene(self):
-        return self._task_group.shad_anim.for_anim_scene.filename.get()
+        return self._task_group.shad_anim.scene.filename.get()
 
     def get_rumba_node(self):
         return self._task_group.shad_anim.rumba_node.filename.get()
@@ -179,7 +179,7 @@ class BuildActorJob(MayaLocalJob):
     def on_validated_for_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
-        self._task_group.shad_anim.for_anim_scene.trigger_on_validate()
+        self._task_group.shad_anim.scene.trigger_on_validate()
 
     def set_use_static_cache(self, b):
         self._task_group.shad_anim.use_static_cache.set(bool(b))
@@ -366,7 +366,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self.set_mirrored_action(self._shad_anim_parent.for_anim_scene.maya_edit)
+        self.set_mirrored_action(self._shad_anim_parent.scene.maya_edit)
 
 
 class SubmitShortcut(ActionMirror):
@@ -397,7 +397,7 @@ class ShadAnim(AssetTask):
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
     
-    for_anim_scene = flow.Child(ForAnimScene)
+    scene = flow.Child(ForAnimScene)
     rumba_node = flow.Child(ForAnimRumbaNode).ui(hidden=True)
     static_cache = flow.Child(ActorStaticCache)
     publish = flow.Child(PublishAll)
@@ -412,7 +412,7 @@ class ShadAnim(AssetTask):
     def env_namespace(self):
         return "Anim"
 
-    def make_for_anim(self, worker, bksn_set_name, for_anim_scene, after_reap_script):
+    def make_for_anim(self, worker, bksn_set_name, scene, after_reap_script):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
@@ -434,7 +434,7 @@ class ShadAnim(AssetTask):
             got_bake_stuff = False
 
         utils.unlock_all(worker.message)
-        utils.save_scene(for_anim_scene, worker.message)
+        utils.save_scene(scene, worker.message)
         return got_bake_stuff
 
     def make_static_bake(self, worker, bksn_set_name, bksn_static_set_name, static_cache_write_path):
@@ -464,7 +464,7 @@ class ShadAnim(AssetTask):
                 import traceback
                 worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
 
-    def build_actor(self, worker, maya_settings, setup_scene, bksn_set_name, for_anim_scene, rumba_node,
+    def build_actor(self, worker, maya_settings, setup_scene, bksn_set_name, scene, rumba_node,
                     bksn_static_set_name,  static_cache, static_cache_write_path, after_reap_script, also_validate):
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
@@ -472,19 +472,19 @@ class ShadAnim(AssetTask):
 
         worker.set_progress(1, NB_STEPS, 'Open Setup')
 
-        self.for_anim_scene.add_to_versioning()
+        self.scene.add_to_versioning()
 
         assets_module.open_scene(setup_scene, maya_settings, worker.message)
-        assets_module.save_scene(for_anim_scene, worker.message)
+        assets_module.save_scene(scene, worker.message)
 
         worker.set_progress(3, NB_STEPS, 'Update For Anim')
-        has_bake_stuff = self.make_for_anim(worker, bksn_set_name, for_anim_scene, after_reap_script)
+        has_bake_stuff = self.make_for_anim(worker, bksn_set_name, scene, after_reap_script)
         worker.set_progress(5, NB_STEPS, 'Update Static Bake')
         has_static_stuff = self.make_static_bake(worker, bksn_set_name, bksn_static_set_name, static_cache_write_path)
 
         if not has_bake_stuff and not has_static_stuff:
-            if self.for_anim_scene.is_versioned():
-                self.for_anim_scene.trash_work.run(self.for_anim_scene.trash_work.OK)
+            if self.scene.is_versioned():
+                self.scene.trash_work.run(self.scene.trash_work.OK)
             if self.static_cache.is_versioned():
                 self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
             raise RuntimeError("This asset is not valid ! Please check BKSN or other shit stuffs !")
@@ -494,7 +494,7 @@ class ShadAnim(AssetTask):
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
-        self.for_anim_scene.do_publish('Updated from Anim', also_validate)
+        self.scene.do_publish('Updated from Anim', also_validate)
         if has_static_stuff:
             self.static_cache.do_publish('(Re)Baked', also_validate)
             worker.action.set_use_static_cache(True)
@@ -506,18 +506,18 @@ class ShadAnim(AssetTask):
         return self.tools
             
     def on_validate(self, rvs_file):
-        if rvs_file == self.for_anim_scene:
+        if rvs_file == self.scene:
             self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
 
     def summary(self):
-        summary = self.for_anim_scene.summary()
+        summary = self.scene.summary()
         jobs_summary = self.build_actor_group.jobs.summary()
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
         return summary
 
     def get_work_file(self):
-        return self.for_anim_scene
+        return self.scene
 
     @classmethod
     def departments(cls):
