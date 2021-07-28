@@ -263,7 +263,6 @@ class OpenSceneAction(ActionMirror):
         self.set_mirrored_action(self._setup_parent.scene.maya_edit)
 
 
-
 class OnBodyTemplateValidateParams(OnValidateOptions):
     ICON = 'rvs_valid'
 
