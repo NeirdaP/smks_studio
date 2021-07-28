@@ -141,7 +141,7 @@ class InitializeSetupAction(RunJobAction):
 
     _scene = flow.Parent()
     _setup = flow.Parent(2)
-    _asset = flow.Parent(3)
+    _tasks = flow.Parent(4)
 
     source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice)
     validate = flow.BoolParam(False)
@@ -206,9 +206,9 @@ class InitializeSetupAction(RunJobAction):
         if not force and os.path.exists(self._scene.path()):
             return
 
-        mod_filename = self._asset.get_task_of_type(Mod).scene.filename.get()
+        mod_filename = self._tasks.get_task_of_type(Mod).scene.filename.get()
         setup_filename = self._scene.filename.get()
-        msg = 'Init from Mod scene %r' % (self._asset.get_task_of_type(Mod).scene.oid(),)
+        msg = 'Init from Mod scene %r' % (self._tasks.get_task_of_type(Mod).scene.oid(),)
         shutil.copyfile(mod_filename, setup_filename)
         self._scene.do_publish(msg, self.validate.get())
 
