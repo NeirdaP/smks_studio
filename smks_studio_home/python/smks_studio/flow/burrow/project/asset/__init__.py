@@ -886,7 +886,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                                                   dependencies_assets)
 
             actor_type_number = len(output_type)
-            if get_dependencies:
+            if get_dependencies and not is_background:
                 actor_type_number += 1
             if actor_number < actor_type_number:
                 if not is_background:
@@ -1085,6 +1085,10 @@ class MakeUbiDelivery(CopyAssetsAction):
         for asset_name in asset_list:
             asset = self._assets.get_mapped(asset_name)
             asset.status.update_from_prod_tracker()
+            try:
+                asset.sync_with_prod_tracker.run("")
+            except:
+                logger.warning("%s not found in kitsu" % asset_name)
 
     def log_info_deliver_and_omitted(self, logger,
                                      asset_delivered,
@@ -1212,8 +1216,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
                 asset_already_get.add(asset_name)
 
-                self._update_assets_kitsu_status(dependencies_assets)  # Update Kabaret assets status from Kitsu
-
+                self._update_assets_kitsu_status(dependencies_assets, logger)  # Update Kabaret assets status from Kitsu
                 if not self.get_omit_or_none_asset.get():
                     #  Remove asset_to_deliver of the omit assets
                     omit_assets.update(self.remove_omit_asset_from_list(dependencies_assets))
@@ -1241,80 +1244,88 @@ class MakeUbiDelivery(CopyAssetsAction):
         self.csv_writer.writerow([])
         result = {}
 
-        if to_copy_from_kabaret:
-            with self.open_report_table(["Delivered Files"]):
-                copy_progress_coef = 75.0 / len(to_copy_from_kabaret)
-                #  Copy all files
-                for j, src in enumerate(sorted(to_copy_from_kabaret)):
-                    if not src:
-                        continue
-                    if '|' in src:
-                        src, dst_basename = src.split('|')
-                        if not os.path.exists(src):
+        try:
+            if to_copy_from_kabaret:
+                with self.open_report_table(["Delivered Files"]):
+                    copy_progress_coef = 75.0 / len(to_copy_from_kabaret)
+                    # copy all files
+                    for j, src in enumerate(sorted(to_copy_from_kabaret)):
+                        if not src:
                             continue
-                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-                        dst = os.path.join(os.path.dirname(dst), dst_basename)
-                    else:
-                        if not os.path.exists(src):
-                            continue
-                        dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
-                    result[src] = dst
-
-                    if self.check_and_remove_covid.get():
-                        # Sanity check & remove and  of Maya Scene
-                        if src.endswith(".ma"):
-                            remove = False
-                            lines = []
-                            with open(src, encoding='latin-1', mode="r") as fp:
-                                logger.info("Sanity check of file %s \nprogress:%s"
-                                            % (src, 25 + j * copy_progress_coef))
-                                for line in fp.readlines():
-                                    if any(issue in line for issue in ("vaccine_gene", "breed_gene", "leukocyte")):
-                                        remove = True
-                                        logger.warning("%s Maya Files was infected." % src)
-                                    elif not line.startswith('\t'):
-                                        remove = False
-                                    if remove:
-                                        print(line)
-                                    else:
-                                        lines.append(line)
-                            with open(src, 'w', encoding='latin-1') as fp:
-                                fp.writelines(lines)
-
-                    logger.info("File Copy %s \n-> %s \nprogress:%s"
-                                % (src, dst, 25 + j * copy_progress_coef))
-
-                    try:
-                        os.makedirs(os.path.dirname(dst))
-                    except OSError:
-                        pass
-                    try:
-
-                        if os.path.isfile(src):
-                            if file_modification_date(dst) + 50 < file_modification_date(src):
-                                shutil.copyfile(src, dst)
-                                if os.stat(src).st_size < 200:
-                                    logger.warning("%s Files is curiously small " % src)
+                        if '|' in src:
+                            src, dst_basename = src.split('|')
+                            if not os.path.exists(src):
+                                continue
+                            dst = os.path.join(dst_folder, os.path.relpath(src, src_path))
+                            dst = os.path.join(os.path.dirname(dst), dst_basename)
                         else:
-                            shutil.copytree(src, dst)
-                    except Exception as e:
-                        print(e)
-                    else:
-                        self.add_report_row([dst])
+                            if not os.path.exists(src):
+                                continue
 
-                if self.get_alex_common_ressources.get():
-                    # Add COMMON RESSOURCES
-                    dst = dst_folder + "\\RRSpecial\\COMMON_RESOURCES"
-                    try:
-                        os.makedirs(os.path.dirname(dst))
-                    except OSError:
-                        pass
-                    logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
-                                % ("80"))
-                    copy_folder("Q:\\UBI_Asset_deliver\\2021_07_06_communRessources\\RRSpecial\\COMMON_RESOURCES",
-                                dst, if_exists_behavior=UPDATE_IF_EXISTS, logger=logging.getLogger("kabaret.smks_studio.common_resources").info)
-        else:
-            logger.warning("Nothing to copy !")
+                            if src_path.replace('\\', '/') in src.replace('\\', '/'):
+                                dst = os.path.join(dst_folder, os.path.relpath(src.replace('\\', '/'), src_path))
+                            else:
+                                logger.warning("%s is not in %s" % (src.replace('\\', '/'), src_path.replace('\\', '/')))
+                                continue
+
+                        result[src] = dst
+
+                        if self.check_and_remove_covid.get():
+                            # Sanity check & remove and  of Maya Scene
+                            if src.endswith(".ma"):
+                                remove = False
+                                lines = []
+                                with open(src, encoding='latin-1', mode="r") as fp:
+                                    logger.info("Sanity check of file %s \nprogress:%s"
+                                                % (src, 25 + j * copy_progress_coef))
+                                    for line in fp.readlines():
+                                        if any(issue in line for issue in ("vaccine_gene", "breed_gene", "leukocyte")):
+                                            remove = True
+                                            logger.warning("%s Maya Files was infected." % src)
+                                        elif not line.startswith('\t'):
+                                            remove = False
+                                        if remove:
+                                            print(line)
+                                        else:
+                                            lines.append(line)
+                                with open(src, 'w', encoding='latin-1') as fp:
+                                    fp.writelines(lines)
+
+                        logger.info("File Copy %s \n-> %s \nprogress:%s"
+                                    % (src, dst, 25 + j * copy_progress_coef))
+
+                        try:
+                            os.makedirs(os.path.dirname(dst))
+                        except OSError:
+                            pass
+                        try:
+                            if os.path.isfile(src):
+                                if file_modification_date(dst) + 50 < file_modification_date(src):
+                                    shutil.copyfile(src, dst)
+                                    if os.stat(src).st_size < 200:
+                                        logger.warning("%s Files is curiously small " % src)
+                            else:
+                                shutil.copytree(src, dst)
+                        except Exception as e:
+                            print(e)
+                        else:
+                            self.add_report_row([dst])
+
+                    if self.get_alex_common_ressources.get():
+                        # Add COMMON RESSOURCES
+                        dst = dst_folder + "\\RRSpecial\\COMMON_RESOURCES"
+                        try:
+                            os.makedirs(dst)
+                        except OSError:
+                            pass
+                        logger.info("Copy Common Resources will take a some times... Please be patient \nprogress:%s"
+                                    % ("80"))
+                        copy_folder("Q:\\UBI_Asset_deliver\\2021_07_06_communRessources\\RRSpecial\\COMMON_RESOURCES",
+                                    dst, if_exists_behavior=UPDATE_IF_EXISTS, logger=logging.getLogger("kabaret.smks_studio.common_resources").info)
+            else:
+                logger.warning("Nothing to copy !")
+        except Exception as e:
+            logger.warning(e)
 
         logger.info("assets Packaging\nPost Process")
 
