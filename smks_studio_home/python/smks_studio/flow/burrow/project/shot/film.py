@@ -69,8 +69,8 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
     running = flow.BoolParam().ui(hidden=True)
 
     only_missing = flow.BoolParam(True)
-    #  update_montage = flow.BoolParam(False)
-    #  update_castings = flow.BoolParam(False)
+    update_montage = flow.BoolParam(False)
+    update_castings = flow.BoolParam(False)
     update_tasks_status = flow.BoolParam(False)
 
 
@@ -92,8 +92,8 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
 
     def synchronize(self, prod_tracker_shots):
         """ Take all the shots of the production tracker and synchronize all the project with a specific sequences nomenclature
-        Todo: /Wip\ It will consider the parameter send by the user Only_missing, Update_Montage, Update_Castings, Tasks
-        :param (dict) prod_tracker_shots: Prod tracker dict of all the shots
+        Todo: /Wip\ It will consider the parameter send by the user Update_Montage, Update_Castings
+        :param (list of dict) prod_tracker_shots: Prod tracker list of dict of all the shots
         :return:
         """
         import time
@@ -156,12 +156,35 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
                 Todo: Update montage & castings
                 if self.update_montage.get():
                     pass
+                     if shot.get('data'):
+                    data = shot.get('data', dict())
+                    frames = data.get('frames')
+                    if frames:
+                        frames = int(frames)
+                        shot['nb_frames'] = frames
+                        timecode = frames_to_timecode(frames, self._shots.get_settings().image.frame_rate.get(),
+                                                      milliseconds=False)
+                        timecode = "%smin %ss %sf" % (timecode[1], timecode[2], timecode[3])
+                        prod_tracker.update_shot_metadata(shot, duration=timecode)
+                    if self.update_montage.get():
+                    data = shot["data"]
+                    if data:
+                        frame_in, frame_out = data.get("frame_in"), data.get("frame_out")
+                        if frame_in is not None:
+                            shot_object.montage.first.set(frame_in)
+                        if frame_out is not None:
+                            shot_object.montage.last.set(frame_out)
+                            
+                            
                 if self.update_castings.get():
                     pass
+                    if update_castings:
+                        shot_object.update_casting_from_prod_tracker()
+                        
                 """
                 if self.update_tasks_status.get():  # Update of tasks
                     shot.update_from_prod_tracker()
-
+            shots.touch()
 
         self.running.set(False)
         self._films.touch()

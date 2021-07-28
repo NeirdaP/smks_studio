@@ -711,18 +711,20 @@ class GoToSettings(flow.Action):
 
 class SyncShotsFromProdTracker(ProdTrackerAction):
     """
-    TODO: Make it create Film + Sequence
-    TODO: Change sync from prod tracker for Shots/Sequences/Films
-    Will update only the shots of the current sequences !! Currently it treat all SHOTS
+    Will update the shot of the current sequences.
+    Take the list list of dict shots from the prod tracker, filter it to get only the sequence shots.
+    Use the function of synchronize films from prod tracker.
     """
 
-    _shots = flow.Parent()
+    _shots = flow.Parent()  # Mapped items of shots
+    _sequence = flow.Parent(2)  # Sequence object
+    _films = flow.Parent(5)  # Mapped items of films
 
     running = flow.BoolParam().ui(hidden=True)
     only_missing = flow.BoolParam(True)
     update_montage = flow.BoolParam(False)
     update_castings = flow.BoolParam(False)
-
+    update_tasks_status = flow.BoolParam(False)
     DEFAULT_MESSAGE = "Synchronize from production tracker:"
     OK = "Synchronize"
 
@@ -731,102 +733,10 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
         self._sync_process = None
 
     def get_buttons(self):
-        if self.running.get():
-            self.message.set("Synchronizing is currently running")
-            return [self.CANCEL]
+        #if self.running.get():
+            #self.message.set("Synchronizing is currently running")
+            #return [self.CANCEL]
         return super(SyncShotsFromProdTracker, self).get_buttons()
-
-    def synchronize(self, prod_tracker_shots):
-        import time
-        from smks_studio.utils.time import str_timecode, frames_to_timecode
-        prod_tracker = self.root().project().production_tracker_client()
-        logger = logging.getLogger('kabaret.smks_studio.shot')
-        update_castings = self.update_castings.get()
-
-        max = float(len(prod_tracker_shots))
-        try:  # TODO : CHANGE IT TO MAKE IT UPDATE SHOT CORRECTLY
-            for i, shot in enumerate(prod_tracker_shots):
-                if not shot['name']:
-                    continue
-
-                if shot.get('data'):
-                    data = shot.get('data', dict())
-                    frames = data.get('frames')
-                    if frames:
-                        frames = int(frames)
-                        shot['nb_frames'] = frames
-                        timecode = frames_to_timecode(frames, self._shots.get_settings().image.frame_rate.get(),
-                                                      milliseconds=False)
-                        timecode = "%smin %ss %sf" % (timecode[1], timecode[2], timecode[3])
-                        prod_tracker.update_shot_metadata(shot, duration=timecode)
-                    # f_in = int(data.get('seq_in', 0))
-                    # f_out = int(data.get('seq_out', 0))
-                    # prod_tracker.update_shot_range(shot, f_in, f_out)
-
-                seq_name = shot['sequence']['name']
-                if seq_name.startswith("00"):
-                    seq_name = seq_name[3:]
-                name = "%s_%s" % (seq_name, shot['name'])
-                logger.info("Synchronize %r\nprogress:%s" % (name, 100*(i+1)/max))
-                if not self._shots.has_mapped_name(name):
-                    try:
-                        shot_object = self._shots.add(name, Shot)
-                    except Exception as e:
-                        logger.error("Cannot add %s as shot: %s" % (name, e))
-                        continue
-                else:
-                    if self.only_missing.get():
-                        continue
-                    shot_object = self._shots.get_mapped(name)
-
-                shot_object._prod_tracker_id.set(shot['id'])
-                tasks = prod_tracker.get_shot_tasks(shot)
-
-                names = name.split('_')
-                act_name, seq_name = names[0], names[1]
-                shot_name = ''
-                if len(names) >= 3:
-                    seq_name = '%s_%s' % (act_name, seq_name)
-                    shot_name = '_'.join(names[2:])
-
-                shot_object.film.set(act_name)
-                shot_object.sequence.set(seq_name)
-                shot_object.shot.set(shot_name)
-
-                if self.update_montage.get():
-                    data = shot["data"]
-                    if data:
-                        frame_in, frame_out = data.get("frame_in"), data.get("frame_out")
-                        if frame_in is not None:
-                            shot_object.montage.first.set(frame_in)
-                        if frame_out is not None:
-                            shot_object.montage.last.set(frame_out)
-
-                for task in tasks:
-                    task_name = task['type']['name']
-                    if not shot_object.tasks.has_mapped_name(task_name):
-                        task_object = shot_object.tasks.add(task_name,
-                                                             Shot.TASK_TYPES.get(task_name, ShotProductTask))
-                    else:
-                        shot_object.tasks.change_type(task_name, Shot.TASK_TYPES.get(task_name, ShotProductTask))
-                        task_object = shot_object.tasks.get_mapped(task_name)
-                    task_object._prod_tracker_id.set(task['id'])
-                    shot_object.tasks.set_mapped_score(task_name, task['type']['priority'])
-                    if update_castings:
-                        shot_object.update_casting_from_prod_tracker()
-                if i % 20 == 0:
-                    self._shots.touch()
-                    time.sleep(1)
-                time.sleep(0.05)
-        except Exception:
-            self.running.set(False)
-            raise
-        else:
-            logger.info("Synchronizing Ended !\nprogress:100")
-            logger.info("Synchronizing Ended !")
-
-        self.running.set(False)
-        self._shots.touch()
 
     def run(self, button):
         import threading
@@ -836,12 +746,30 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker_shots = prod_tracker.get_shots()
+        current_sequence_name = self._sequence.name().title()
+
+        prod_tracker_sequence_shots = []
+        # Filter that get only shot of the current sequence (Sequence name inside the prod tracker shot's sequence name)
+        # Todo: Maybe we need adapt the filter for futur changment
+        for prod_tracker_shot in prod_tracker_shots:
+            prod_tracker_sequence_name = prod_tracker_shot['sequence']['name'].title()
+            if current_sequence_name in prod_tracker_sequence_name:
+                prod_tracker_sequence_shots.append(prod_tracker_shot)
 
         self.running.set(True)
 
-        self._sync_process = threading.Thread(target=self.synchronize,
-                                              args=[prod_tracker_shots])
+        #  Synchronize function param with the global function :
+        self._films.sync_films_from_prod_tracker.update_tasks_status.set(self.update_tasks_status.get())
+        self._films.sync_films_from_prod_tracker.update_castings.set(self.update_castings.get())
+        self._films.sync_films_from_prod_tracker.update_montage.set(self.update_montage.get())
+        self._films.sync_films_from_prod_tracker.running.set(self.running.get())
+        #  Using the global function of synchronizing
+        self._sync_process = threading.Thread(target=self._films.sync_films_from_prod_tracker.synchronize,
+                                              args=[prod_tracker_sequence_shots])
         self._sync_process.start()
+
+        self.running.set(False)
+        self._shots.touch()
 
     def _fill_ui(self, ui):
         super(SyncShotsFromProdTracker, self)._fill_ui(ui)
@@ -1780,7 +1708,7 @@ class Shots(Tasks):
 
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
-    sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots With Prod Tracker")
+    sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
 
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
