@@ -78,7 +78,7 @@ class ReversionSystem(VersioningSystem):
         if isinstance(file, reversion3.client.Client):
             return file
 
-        if file is not self.file:
+        if file is not self.file or not self._rvs_client.is_reversioned:
             self.file = file
             self._rvs_client.set_path(file.path())
         return self._rvs_client
@@ -113,7 +113,7 @@ class ReversionSystem(VersioningSystem):
             '  (',
             '    export SMKS_STUDIO_HOME="%s"' % self.get_smks_studio_path(True),
             '    export PYTHONPATH=$SMKS_STUDIO_HOME',
-            '    python -m reversion3.rvsfs "%s" "%s"' % (self.get_repo_path(True), self.get_work_path(True)),
+            '    python2 -m reversion3.rvsfs "%s" "%s"' % (self.get_repo_path(True), self.get_work_path(True)),
             '  )',
             'fi',
             ''
