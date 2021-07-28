@@ -462,7 +462,6 @@ class Setup(AssetTask):
         if rvs_file is not self.scene:
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
-        # TODO: Use back when for anim scene will be done 
         self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
         self.asset.tasks.get_task_of_type(ShadAnim).build_actor_group.submit.submit_from_setup()
 
