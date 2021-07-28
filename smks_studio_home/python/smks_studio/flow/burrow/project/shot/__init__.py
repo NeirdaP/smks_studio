@@ -141,7 +141,7 @@ class ShotsFromRelatedSequence(SmksDynamicMap):
         """
         shot_names = []
         if not self._shot.is_sequence():
-            shot_names = [shot.name() for shot in self._shots.mapped_items() if self._shot.name() not in shot.name()]
+            shot_names = [shot.name() for shot in self._shots.mapped_items() if self._shot.oid() != shot.oid()]
         return shot_names
 
     def get_mapped(self, name):
