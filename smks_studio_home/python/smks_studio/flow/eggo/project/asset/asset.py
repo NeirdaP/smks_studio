@@ -21,6 +21,7 @@ from .mod import Mod
 from .setup import Setup
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
+from .anim import Anim
 
 
 class RemoveAssetAction(SmksAction):
@@ -408,6 +409,8 @@ class AssetTasks(SmksMap, FolderMixin):
             self.set_mapped_score('Setup', 50)
             self.add_task('ForAnim', ShadAnim)
             self.set_mapped_score('ForAnim', 100)
+            self.add_task('Anim', Anim)
+            self.set_mapped_score('Anim', 150)
 
     @classmethod
     def mapped_type(cls):
