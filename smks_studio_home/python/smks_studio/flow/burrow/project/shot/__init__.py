@@ -18,6 +18,8 @@ from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task import TaskStatusValue
 
+from smks_studio.flow.common.file import copy_folder, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS
+
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
 from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
@@ -32,6 +34,7 @@ from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, \
 from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
+from ...products.images.render import BlenderRenderProduct
 
 
 class Montage(SmksObject):
@@ -1088,13 +1091,23 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         return True
 
+    def _count_tree_files_number(self, folder):
+        """
+        :param (str) folder: folder where the search is going to be done
+        :return: number of files inside all the tree structure
+        """
+        files_count = 0
+        for root, dirs, files in os.walk(folder):
+            files_count += len(files)
+        return files_count
+
     def process(self, process_assets=True):
         import shutil
         from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
         import logging
         import os
         import json
-        from smks_studio.flow.burrow.products.images.render import RenderProduct
+        from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderRenderProduct
 
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
@@ -1156,8 +1169,7 @@ class MakeUbiDelivery(CopyAssetsAction):
                     except flow.MappedNameError:
                         pass
                     else:
-                        types = list()
-                        types.append(RenderProduct)
+                        types = (RenderProduct, BlenderRenderProduct)
                         self._add_valid_objects_from_task(to_copy, tuple(types), fx)
 
 
@@ -1210,13 +1222,21 @@ class MakeUbiDelivery(CopyAssetsAction):
                         if os.path.isfile(src):
                             if self.update_file(src, dst):
                                 shot_files_update = dst.split('\\')[-1]
-                                logger.info("%s has been updated." % shot_files_update.replace(".mp4",""))
+                                logger.info("%s has been updated." % shot_files_update.replace(".mp4", ""))
                         else:
                             copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
-                            length_src = len(os.listdir(src))
-                            length_dst = len(os.listdir(dst))
+                            length_src = self._count_tree_files_number(src)
+                            length_dst = self._count_tree_files_number(dst)
                             if length_dst != length_src:
-                                logger.warning("%s %d .exr frames are missing " % (dst.split('\\')[-1], length_src - length_dst))
+                                logger.warning("%s %d .exr frames are missing" % (dst.split('\\')[-1], length_src - length_dst))
+                                copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
+                                length_src = self._count_tree_files_number(src)
+                                length_dst = self._count_tree_files_number(dst)
+                                if length_dst != length_src:
+                                    logger.warning("Retry %s %d copy .exr but still missing frames :(" % (
+                                    dst.split('\\')[-1], length_src - length_dst))
+                                else:
+                                    logger.info("%s .exr missing frames has been corrected" % (dst.split('\\')[-1]))
                     except Exception as e:
                         logger.error(str(e))
                     else:
