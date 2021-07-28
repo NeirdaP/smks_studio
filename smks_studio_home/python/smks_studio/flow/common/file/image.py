@@ -4,6 +4,7 @@ import subprocess
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
+from smks_studio.utils.file import IMG_EXTS
 
 
 class InputSpaceChoice(flow.values.ChoiceValue):
@@ -16,6 +17,7 @@ class InputSpaceChoice(flow.values.ChoiceValue):
 
     def choices(self):
         return [
+            "",
             "ACES - ACES2065 - 1",
             "ACES - ACEScc",
             "ACES - ACEScct",
@@ -54,6 +56,7 @@ class DeliverySpaceChoice(flow.values.ChoiceValue):
     def choices(self):
 
         return [
+            "",
             "ACES - ACES2065 - 1",
             "ACES - ACEScc",
             "ACES - ACEScct",
@@ -386,3 +389,128 @@ class MakeTXUIAction(SmksAction):
             return
 
         threading.Thread(target=self.export_process, args=[dialog, destination_path]).start()
+
+
+class PixelFormatChoice(flow.values.ChoiceValue):
+
+    CHOICES = [
+        "", "uint8", "sint8", "uint10", "uint12", "uint16", "sint16", "half",
+        "float", "double"
+    ]
+
+
+class ImageCompressionChoice(flow.values.ChoiceValue):
+
+    CHOICES = [
+        "", "none", "zip", "jpeg"
+    ]
+
+
+class ImageFormat(flow.values.ChoiceValue):
+
+    CHOICES = [""] + IMG_EXTS
+
+
+class ConvertImageAction(SmksAction):
+
+    ICON = 'convert_image'
+
+    EXE = r"I:\bin\OpenImageIO\bin\iconvert.exe"
+    DEFAULT_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
+
+    source = flow.Param('').ui(editor='path', mode='r', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+
+    ocio_config = flow.Param(DEFAULT_CONFIG).ui(editor='path', mode='r')
+    input_space = flow.Param("", InputSpaceChoice).ui(placeholder="NOT YET IMPLEMENTED")
+    output_space = flow.Param("", DeliverySpaceChoice).ui(placeholder="NOT YET IMPLEMENTED")
+    pixel_format = flow.Param("", PixelFormatChoice).ui(placeholder="Let it empty to keep original format")
+    compression = flow.Param("", ImageCompressionChoice).ui(placeholder="Let it empty to keep original compression")
+    image_format = flow.Param("", ImageFormat).ui(placeholder="Let it empty to keep original format")
+
+    destination = flow.Param('').ui(editor='path', mode='w', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+
+    OK = 'Convert'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Utility for running iconvert:")
+        return super(ConvertImageAction, self).get_buttons()
+
+    def export(self, source, destination_path, environ):
+        from smks_studio.utils.file import open_file_manager, file_modification_date
+
+        logger = logging.getLogger("kabaret.smks_studio.file")
+        if os.path.isdir(source):
+            if not os.path.exists(destination_path):
+                os.makedirs(destination_path)
+            elif os.path.isfile(destination_path):
+                destination_path = os.path.dirname(destination_path)
+            files = []
+            for file in os.listdir(source):
+                source_file = os.path.join(source, file)
+                if os.path.isfile(source_file):
+                    dst_file = os.path.join(destination_path, file)
+                    extension = self.image_format.get() or os.path.splitext(file)[-1]
+                    if not dst_file.endswith(extension):
+                        dst_file += extension
+                    files.append((source_file, dst_file))
+        else:
+            extension = self.image_format.get() or os.path.splitext(source)[-1]
+            if not destination_path.endswith(extension):
+                destination_path += extension
+            files = [source, destination_path]
+
+        logger.info("Export %s\nprogress:1" % source)
+        for i, file in enumerate(files):
+            logger.info("Export %s\nprogress:%d" % (source, 100.0 * i / len(files)))
+
+            file, destination_file = file
+            try:
+                do_it = True
+                if os.path.isfile(destination_file):
+                    if file_modification_date(file) - file_modification_date(destination_file) > 50:
+                        do_it = True
+                    else:
+                        do_it = False
+                if not do_it:
+                    logger.info("Skip %s\nprogress:%d" % (file, 100.0 * i / len(files)))
+                    continue
+                command = ["cmd", "/C", self.EXE, "-v"]
+                if self.pixel_format.get():
+                    command += ['-d', self.pixel_format.get()]
+                if self.compression.get():
+                    command += ['--compression ', self.compression.get()]
+                if self.input_space.get() and self.output_space.get():
+                    # TODO: use first color conversion then iconvert
+                    pass
+
+                command += [file, destination_file]
+                process = subprocess.Popen(command,
+                                           env=environ, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                out, err = process.communicate()
+                if err:
+                    raise RuntimeError(err.decode('latin-1'))
+                if b"ERROR" in out:
+                    raise RuntimeError(out.decode('latin-1'))
+            except Exception as e:
+                self.message.set("<font color='#F05656'>Running conversion failed ! %s</font>" % str(e))
+            else:
+                self.message.set("Running conversion ended: \n%s" % out.decode("latin-1"))
+        open_file_manager(destination_path)
+        logger.info("Export %s Ended\nprogress:100" % source)
+
+    def export_process(self):
+        environ = os.environ.copy()
+        environ["OCIO"] = self.ocio_config.get().replace('\\', '/')
+
+        for source in self.source.get().split(';'):
+            self.export(source, self.destination.get(), environ)
+
+    def run(self, button):
+        import threading
+        if button == self.CANCEL:
+            return
+        threading.Thread(target=self.export_process).start()
+        return self.get_result(close=False)
