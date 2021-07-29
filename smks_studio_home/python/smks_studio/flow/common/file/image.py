@@ -57,11 +57,14 @@ class DeliverySpaceChoice(flow.values.ChoiceValue):
 
         return [
             "",
-            "ACES - ACES2065 - 1",
             "ACES - ACEScc",
             "ACES - ACEScct",
             "ACES - ACESproxy",
             "ACES - ACEScg",
+            "Utility - Linear - Rec.709",
+            "Utility - Linear - sRGB",
+            "Utility - sRGB - Texture",
+            "Utility - Raw",
             "Output - DCDM",
             "Output - P3-D60",
             "Output - P3D65",
@@ -106,7 +109,38 @@ class ColorSpaceConvertAction(SmksAction):
         return super(ColorSpaceConvertAction, self).get_buttons()
 
     @classmethod
+    def convert_color(cls, source_file, destination_file, input_space, output_space, environ):
+        """
+        Call ocioconvert to change the colorspace of given file
+        This method assumes that destination folder exists
+        :param source_file:
+        :param destination_file:
+        :param str input_space: OCIO config name
+        :param str output_space: OCIO config name
+        :param dict environ:
+        """
+        process = subprocess.Popen(["cmd", "/C", cls.EXE, source_file, input_space,
+                                    destination_file, output_space],
+                                  env=environ, shell=True, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE)
+        return_code = process.wait()
+        out, err = process.stdout.read().decode(), process.stderr.read().decode()
+        if return_code != 0 and err:
+            raise RuntimeError("Cannot convert colorspace of %s:\n%s" % (source_file, err))
+
+    @classmethod
     def export(cls, source, destination_path, input_space, output_space, environ):
+        """
+        Call ocioconvert to change the colorspace of given file. If a folder is given, then all images
+        of this folder are converted and saved into destination_path
+        If destination_path does not exist, it will create it
+        If destination files exist, it will update only if they are older than sources
+        :param str source:
+        :param str destination_path:
+        :param str input_space: OCIO config name
+        :param str output_space: OCIO config name
+        :param dict environ:
+        """
         from . import file_modification_date
 
         logger = logging.getLogger("kabaret.smks_studio.file")
@@ -144,10 +178,7 @@ class ColorSpaceConvertAction(SmksAction):
                 if not do_it:
                     logger.info("Skip %s\nprogress:%d" % (file, (100.0 * i) / len(files)))
                     continue
-                subprocess.check_call(["cmd", "/C", cls.EXE, file, input_space,
-                                        destination_file, output_space],
-                                        env=environ, shell=True, stdout=subprocess.PIPE,
-                                      stderr=subprocess.STDOUT)
+                cls.convert_color(file, destination_file, input_space, output_space, environ)
             except subprocess.CalledProcessError as e:
                 errors.append(str(e))
             else:
@@ -422,17 +453,20 @@ class ConvertImageAction(SmksAction):
 
     EXE = r"I:\bin\OpenImageIO\bin\iconvert.exe"
     DEFAULT_OCIO_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
+    FILE_FILTERS = ';'.join('*%s' % ext for ext in IMG_EXTS)
 
-    source = flow.Param('').ui(editor='path', mode='r', filters=';'.join('*%s' % ext for ext in IMG_EXTS))
+    source = flow.Param('').ui(editor='path', mode='r', filters=FILE_FILTERS)
 
     ocio_config = flow.Param(DEFAULT_OCIO_CONFIG).ui(editor='path', mode='r')
-    input_space = flow.Param("", InputSpaceChoice).ui(placeholder="NOT YET IMPLEMENTED")
-    output_space = flow.Param("", DeliverySpaceChoice).ui(placeholder="NOT YET IMPLEMENTED")
+    input_space = flow.Param("", InputSpaceChoice)
+    output_space = flow.Param("", DeliverySpaceChoice)
     pixel_format = flow.Param("", PixelFormatChoice).ui(placeholder="Let it empty to keep original format")
     compression = flow.Param("", ImageCompressionChoice).ui(placeholder="Let it empty to keep original compression")
     image_format = flow.Param("", ImageFormat).ui(placeholder="Let it empty to keep original format")
 
-    destination = flow.Param('').ui(editor='path', mode='w', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+    destination = flow.Param('').ui(editor='path', mode='w', filters=FILE_FILTERS)
+    force_overwrite = flow.BoolParam().ui(tooltip="If the destination files already exist, they will be "
+                                                  "updated only if they are older")
 
     OK = 'Convert'
 
@@ -443,12 +477,13 @@ class ConvertImageAction(SmksAction):
         self.message.set("Utility for running iconvert:")
         return super(ConvertImageAction, self).get_buttons()
 
-    def export(self, source, destination_path, environ):
+    def export(self, source, destination_path, environ, force_overwrite=False):
         """
         Convert images of source according to the action parameters
         :param str source: image source or directory containing images to convert
         :param str destination_path: image destination or directory where to export (then
         :param dict environ: environment to use for the iconvert executable
+        :param bool force_overwrite:
         :return:
         """
         from smks_studio.utils.file import open_file_manager, file_modification_date
@@ -467,11 +502,15 @@ class ConvertImageAction(SmksAction):
                     dst_file = os.path.join(destination_path, file)
                     extension = self.image_format.get() or os.path.splitext(file)[-1]
                     if not dst_file.endswith(extension):
+                        dst_file = dst_file.rsplit('.', 1)[0]
                         dst_file += extension
                     files.append((source_file, dst_file))
         else:
             extension = self.image_format.get() or os.path.splitext(source)[-1]
+            if os.path.isdir(destination_path):
+                destination_path = os.path.join(destination_path, os.path.basename(source))
             if not destination_path.endswith(extension):
+                destination_path = destination_path.rsplit('.', 1)[0]
                 destination_path += extension
             files = [(source, destination_path)]
 
@@ -483,11 +522,12 @@ class ConvertImageAction(SmksAction):
             try:
                 # check if update is needed
                 do_it = True
-                if os.path.isfile(destination_file):
-                    if file_modification_date(file) - file_modification_date(destination_file) > 50:
-                        do_it = True
-                    else:
-                        do_it = False
+                if not force_overwrite:
+                    if os.path.isfile(destination_file):
+                        if file_modification_date(file) - file_modification_date(destination_file) > 50:
+                            do_it = True
+                        else:
+                            do_it = False
                 if not do_it:
                     logger.info("Skip %s\nprogress:%d" % (file, 100.0 * i / len(files)))
                     continue
@@ -498,8 +538,9 @@ class ConvertImageAction(SmksAction):
                 if self.compression.get():
                     command += ['--compression ', self.compression.get()]
                 if self.input_space.get() and self.output_space.get():
-                    # TODO: use first color conversion then iconvert
-                    pass
+                    ColorSpaceConvertAction.convert_color(file, destination_file, self.input_space.get(),
+                                                          self.output_space.get(), environ)
+                    file = destination_file
 
                 command += [file, destination_file]
                 process = subprocess.Popen(command, env=environ, shell=True,
@@ -520,13 +561,13 @@ class ConvertImageAction(SmksAction):
     def export_process(self):
         environ = os.environ.copy()
         environ["OCIO"] = self.ocio_config.get().replace('\\', '/')
+        overwrite = self.force_overwrite.get()
 
         for source in self.source.get().split(';'):
             try:
-                self.export(source, self.destination.get(), environ)
+                self.export(source, self.destination.get(), environ, force_overwrite=overwrite)
             except Exception as e:
                 logging.getLogger('kabaret.smks_studio.image').error("Cannot convert image %s\n%s" % (source, e))
-
 
     def run(self, button):
         import threading
