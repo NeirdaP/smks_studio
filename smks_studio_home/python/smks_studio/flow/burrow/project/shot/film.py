@@ -97,6 +97,7 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
         :return:
         """
         import time
+        import threading
         from smks_studio.utils.time import str_timecode, frames_to_timecode
 
         prod_tracker = self.root().project().production_tracker_client()

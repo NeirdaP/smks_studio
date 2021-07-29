@@ -10,7 +10,9 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.burrow.project.shot import Shots, ShotCasting, ShotTasks, ShotStatus, LayoutTask, CameraTask, \
     AnimTask, ConfoAnimTask, LightingTask, CompTask
 from smks_studio.flow.burrow.project.shot import Montage
+from smks_studio.flow.common.task import OpenProdTracker, UpdateFromProdTracker
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
+from smks_studio.utils.flow_utils import ActionMirror
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -43,6 +45,39 @@ class RemoveThisSequenceAction(SmksAction):
             seqs.remove(self._sequence.name())
             seqs.touch()
 
+class SyncSequenceFromProdTracker(ActionMirror):
+    """
+    Mirror Action that will use synchronize function of sync shots from prod tracker
+    """
+    _sequence = flow.Parent()
+
+    only_missing = flow.BoolParam(True)
+    update_montage = flow.BoolParam(False)
+    update_castings = flow.BoolParam(False)
+    update_tasks_status = flow.BoolParam(False)
+    DEFAULT_MESSAGE = "Synchronize from production tracker:"
+    OK = "Synchronize"
+
+    def allow_context(self, context):
+        False
+
+    def __init__(self, parent, name):
+        super(SyncSequenceFromProdTracker, self).__init__(parent, name)
+        self.set_mirrored_action(self._sequence.shots.sync_from_prod_tracker)
+
+    def _fill_ui(self, ui):
+        super(SyncSequenceFromProdTracker, self)._fill_ui(ui)
+        prod_tracker = self.root().project().production_tracker_client(False)
+        prod_tracker._fill_ui(ui)
+        ui['icon'] = prod_tracker.ICON
+
+    def run(self, button):
+        self._mirrored._sequence = self._sequence
+        self._mirrored.only_missing.set(self.only_missing.get())
+        self._mirrored.update_montage.set(self.update_montage.get())
+        self._mirrored.update_castings.set(self.update_castings.get())
+        self._mirrored.update_tasks_status.set(self.update_tasks_status.get())
+        return super(SyncSequenceFromProdTracker, self).run(button)
 
 class Sequence(TasksGroupTask):
 
@@ -81,6 +116,11 @@ class Sequence(TasksGroupTask):
     montage = flow.Child(Montage)
     status = flow.Child(ShotStatus)
 
+    with flow.group("Prod Tracker"):
+        open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)
+        sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
+
+
     explore = flow.Child(ExploreEditAction)
 
     def get_settings(self):
@@ -88,6 +128,9 @@ class Sequence(TasksGroupTask):
 
     def available_task_types(self):
         return self.TASK_TYPES
+
+    def files_prefix(self):
+        return '%s_%s' % (self.film.name(), self.name())
 
 
 class CreateSequenceAction(SmksAction):

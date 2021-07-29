@@ -175,123 +175,11 @@ class OpenShotProdTracker(OpenProdTracker):
         os.startfile(prod_tracker.get_shot_link(id))
 
 class UpdateShotFromProdTracker(UpdateFromProdTracker):
+    _shot = flow.Parent()
 
-    update_casting = flow.BoolParam(True).ui(tooltip="Wip : Doesn't work yet")
-    update_montage = flow.BoolParam(True).ui(tooltip="Will update the montage info from the production tracker")
-
-    def update_casting_from_prod_tracker(self):
-        """
-        Todo: Get the casting from the sequences
-        :return:
-        """
-        from smks_studio.flow.common.prod_trackers import InvalidIDError
-        from smks_studio.flow.common.task import STATUS_CANCELLED
-
-        id = self._prod_tracker_id.get()
-
-        if not id:
-            return
-
-        try:
-            prod_tracker = self.root().project().production_tracker_client()
-        except Exception:
-            return
-
-        try:
-            casting = prod_tracker.get_shot_casting(id)
-        except InvalidIDError:
-            self._prod_tracker_id.set(0)
-            return
-        logger = logging.getLogger("kabaret.smks_studio.burrow")
-        added = []
-
-        if casting:
-            current_casting = dict()  # dict of (asset_name -> [countdown, max]
-            for item in self.casting.mapped_items():
-                asset_name = item.asset.get().name()
-                count = current_casting.get(asset_name, [0, 0])
-                if not item.parent.get():
-                    count[0] += 1
-                count[1] = max(count[1], item.cast_id.get())
-                current_casting[asset_name] = count
-
-            for asset_name, asset_id in casting:
-                try:
-                    asset = self.root().project().assets.get_mapped(asset_name)
-                except flow.MappedNameError:
-                    logger.warning("Cannot find asset %s" % asset_name)
-                    continue
-                asset.status.update_from_prod_tracker()
-                if asset.status.get() != STATUS_CANCELLED:
-                    if not asset_name in current_casting:
-                        current_casting[asset_name] = [0, 0]
-                    if not current_casting[asset_name][0]:
-                        current_casting[asset_name][1] += 1
-                        cast_id = current_casting[asset_name][1]
-
-                        self.casting.add_asset(asset, cast_id=cast_id, origin='Prod Tracker', notify=False)
-                        added.append(dict(asset=asset, cast_id=cast_id))
-                    else:
-                        current_casting[asset_name][0] -= 1
-                else:
-                    if asset_name in current_casting:
-                        self.casting.remove_asset(asset_name)
-                        current_casting[asset_name] = [0, 0]
-
-        for item in self.casting.mapped_items():
-            item.import_sub_casting(only_missing=True)
-
-        self.casting.notify_modification(added, 'add')
-        for shot in self.get_sequence_shots():
-            if not len(shot.casting):
-                shot.casting.add_casting(self.casting)
-
-    def update_montage_from_prod_tracker(self):
-        """
-        self._prod_tracker_id.get_shot()
-
-        for i, prod_tracker_shot in enumerate(prod_tracker_shots):
-            if self.update_montage.get():
-                pass
-                if shot.get('data'):
-            data = shot.get('data', dict())
-            frames = data.get('frames')
-            if frames:
-                frames = int(frames)
-                shot['nb_frames'] = frames
-                timecode = frames_to_timecode(frames, self._shots.get_settings().image.frame_rate.get(),
-                                              milliseconds=False)
-                timecode = "%smin %ss %sf" % (timecode[1], timecode[2], timecode[3])
-                prod_tracker.update_shot_metadata(shot, duration=timecode)
-            if self.update_montage.get():
-                data = shot["data"]
-            if data:
-                frame_in, frame_out = data.get("frame_in"), data.get("frame_out")
-                if frame_in is not None:
-                    shot_object.montage.first.set(frame_in)
-                if frame_out is not None:
-                    shot_object.montage.last.set(frame_out)
-        """
 
     def run(self, button):
-        from smks_studio.flow.common.prod_trackers import InvalidIDError
-
-        task_id = self._task._prod_tracker_id.get()
-        if not task_id:  # Try to find task
-            prod_tracker = self.root().project().production_tracker_client()
-            try:
-                # Todo: Check with the prod the proper nomenclature
-                #shot_name = self._task.
-                task_id = prod_tracker.find_shot_id(shot_name=self._task.name())
-            except InvalidIDError:
-                return
-            else:
-                self._prod_tracker_id.set(task_id)
-
-        self.update_montage_from_prod_tracker()
-        self.tasks.touch()
-
-
+        _shot.update_shot_from_prod_tracker()
 
 class SetShotTodoAction(SetTodoAction):
     """
@@ -404,6 +292,7 @@ class Shot(TasksGroupTask):
     TYPENAME = 'Shot'
 
     _shots = flow.Parent()
+    _film = flow.Parent(4)
     status = flow.Child(ShotStatus)
 
     film = flow.Param("").ui(hidden=True)
@@ -536,6 +425,130 @@ class Shot(TasksGroupTask):
                         if type == 'remove' and task.inputs.has_mapped_name(item):
                             task.inputs.remove(item)
                     task.inputs.add_input_from_casting_items(to_add)
+
+    def update_task_from_prod_tracker(self):
+        """
+        Update tasks of the current shot
+        :return:
+        """
+        pass
+
+    def update_casting_from_prod_tracker(self):
+        """
+        Todo: Get the casting from the sequences
+        :return:
+        """
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+        from smks_studio.flow.common.task import STATUS_CANCELLED
+
+        id = self._prod_tracker_id.get()
+
+        if not id:
+            return
+
+        try:
+            prod_tracker = self.root().project().production_tracker_client()
+        except Exception:
+            return
+
+        try:
+            casting = prod_tracker.get_shot_casting(id)
+        except InvalidIDError:
+            self._prod_tracker_id.set(0)
+            return
+        logger = logging.getLogger("kabaret.smks_studio.burrow")
+        added = []
+
+        if casting:
+            current_casting = dict()  # dict of (asset_name -> [countdown, max]
+            for item in self.casting.mapped_items():
+                asset_name = item.asset.get().name()
+                count = current_casting.get(asset_name, [0, 0])
+                if not item.parent.get():
+                    count[0] += 1
+                count[1] = max(count[1], item.cast_id.get())
+                current_casting[asset_name] = count
+
+            for asset_name, asset_id in casting:
+                try:
+                    asset = self.root().project().assets.get_mapped(asset_name)
+                except flow.MappedNameError:
+                    logger.warning("Cannot find asset %s" % asset_name)
+                    continue
+                asset.status.update_from_prod_tracker()
+                if asset.status.get() != STATUS_CANCELLED:
+                    if not asset_name in current_casting:
+                        current_casting[asset_name] = [0, 0]
+                    if not current_casting[asset_name][0]:
+                        current_casting[asset_name][1] += 1
+                        cast_id = current_casting[asset_name][1]
+
+                        self.casting.add_asset(asset, cast_id=cast_id, origin='Prod Tracker', notify=False)
+                        added.append(dict(asset=asset, cast_id=cast_id))
+                    else:
+                        current_casting[asset_name][0] -= 1
+                else:
+                    if asset_name in current_casting:
+                        self.casting.remove_asset(asset_name)
+                        current_casting[asset_name] = [0, 0]
+
+        for item in self.casting.mapped_items():
+            item.import_sub_casting(only_missing=True)
+
+        self.casting.notify_modification(added, 'add')
+        for shot in self.get_sequence_shots():
+            if not len(shot.casting):
+                shot.casting.add_casting(self.casting)
+
+    def update_montage_from_prod_tracker(self):
+        """
+        self._prod_tracker_id.get_shot()
+
+        for i, prod_tracker_shot in enumerate(prod_tracker_shots):
+            if self.update_montage.get():
+                pass
+                if shot.get('data'):
+            data = shot.get('data', dict())
+            frames = data.get('frames')
+            if frames:
+                frames = int(frames)
+                shot['nb_frames'] = frames
+                timecode = frames_to_timecode(frames, self._shots.get_settings().image.frame_rate.get(),
+                                              milliseconds=False)
+                timecode = "%smin %ss %sf" % (timecode[1], timecode[2], timecode[3])
+                prod_tracker.update_shot_metadata(shot, duration=timecode)
+            if self.update_montage.get():
+                data = shot["data"]
+            if data:
+                frame_in, frame_out = data.get("frame_in"), data.get("frame_out")
+                if frame_in is not None:
+                    shot_object.montage.first.set(frame_in)
+                if frame_out is not None:
+                    shot_object.montage.last.set(frame_out)
+        """
+        pass
+
+
+    def update_from_prod_tracker(self):
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+        id = self._prod_tracker_id.get()
+        if not id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                # Todo: Adjust the nomenclature easily with the Prod
+                film_name = self._film.name()
+                sequence_name = film_name + "_" + self.name().split('_')[0]
+                shot_name = self.name().split('_')[1]
+                id = prod_tracker.find_shot_id(sequence_name=sequence_name, shot_name=shot_name)
+            except InvalidIDError:
+                return
+            else:
+                self._prod_tracker_id.set(id)
+
+        super(Shot, self).update_from_prod_tracker()
+        self.status.set(self.get_task("Shot_Status").status.get())
+        self.reset_tasks_types()
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
