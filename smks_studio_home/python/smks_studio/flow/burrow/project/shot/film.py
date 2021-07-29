@@ -108,14 +108,11 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
             if not prod_tracker_shot['name']:  # Avoid shot that didn't have name
                 continue
 
-            # Todo: Adjust the nomenclature with the Prod
+            # Todo: Adjust the nomenclature easily with the Prod
             is_shot = False
-            shot_name = prod_tracker_shot['name'].title()
             film_and_sequence_name = prod_tracker_shot['sequence']['name'].title().split('_')
             film_name, sequence_name = film_and_sequence_name[0], film_and_sequence_name[1]
-
-            if 'Sh' in shot_name:
-                is_shot = True
+            shot_name = sequence_name + '_' + prod_tracker_shot['name'].title()
 
             #  Adding shot that doesn't exists
             film_already_exists = [film.name().title() for film in self._films.mapped_items()]
