@@ -31,7 +31,10 @@ PainterPlugin
 
 	function setExportPath(){
 			var destinationExport = Parameters.export_path;
+			var project = Parameters.project;
+			const words = destinationExport.split('/');
 			alg.log.info(destinationExport);
-			alg.mapexport.exportDocumentMaps("RR_SPECIAL", destinationExport, "png");
+
+			alg.mapexport.exportDocumentMaps(project, destinationExport, "png");
 	}
 }
