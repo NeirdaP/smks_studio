@@ -41,8 +41,7 @@ class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
             except Exception:
                 logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
                                                                     self._task.name())
-        self._task.touch()
-        self._task.status.touch()
+        self._task.head.touch()
 
 
 class SetTodoAction(SetTaskStatusAction):
