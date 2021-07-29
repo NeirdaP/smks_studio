@@ -57,7 +57,6 @@ class DeliverySpaceChoice(flow.values.ChoiceValue):
 
         return [
             "",
-            "ACES - ACES2065 - 1",
             "ACES - ACEScc",
             "ACES - ACEScct",
             "ACES - ACESproxy",
@@ -120,10 +119,14 @@ class ColorSpaceConvertAction(SmksAction):
         :param str output_space: OCIO config name
         :param dict environ:
         """
-        subprocess.check_call(["cmd", "/C", cls.EXE, source_file, input_space,
-                               destination_file, output_space],
-                              env=environ, shell=True, stdout=subprocess.PIPE,
-                              stderr=subprocess.STDOUT)
+        process = subprocess.Popen(["cmd", "/C", cls.EXE, source_file, input_space,
+                                    destination_file, output_space],
+                                  env=environ, shell=True, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE)
+        return_code = process.wait()
+        out, err = process.stdout.read().decode(), process.stderr.read().decode()
+        if return_code != 0 and err:
+            raise RuntimeError("Cannot convert colorspace of %s:\n%s" % (source_file, err))
 
     @classmethod
     def export(cls, source, destination_path, input_space, output_space, environ):
@@ -450,17 +453,18 @@ class ConvertImageAction(SmksAction):
 
     EXE = r"I:\bin\OpenImageIO\bin\iconvert.exe"
     DEFAULT_OCIO_CONFIG = ColorSpaceConvertAction.DEFAULT_CONFIG
+    FILE_FILTERS = ';'.join('*%s' % ext for ext in IMG_EXTS)
 
-    source = flow.Param('').ui(editor='path', mode='r', filters=';'.join('*%s' % ext for ext in IMG_EXTS))
+    source = flow.Param('').ui(editor='path', mode='r', filters=FILE_FILTERS)
 
     ocio_config = flow.Param(DEFAULT_OCIO_CONFIG).ui(editor='path', mode='r')
-    input_space = flow.Param("", InputSpaceChoice).ui(placeholder="NOT YET IMPLEMENTED")
-    output_space = flow.Param("", DeliverySpaceChoice).ui(placeholder="NOT YET IMPLEMENTED")
+    input_space = flow.Param("", InputSpaceChoice)
+    output_space = flow.Param("", DeliverySpaceChoice)
     pixel_format = flow.Param("", PixelFormatChoice).ui(placeholder="Let it empty to keep original format")
     compression = flow.Param("", ImageCompressionChoice).ui(placeholder="Let it empty to keep original compression")
     image_format = flow.Param("", ImageFormat).ui(placeholder="Let it empty to keep original format")
 
-    destination = flow.Param('').ui(editor='path', mode='w', filters='*.exr;*.png;*.jpg;*.jpeg;*.bmp')
+    destination = flow.Param('').ui(editor='path', mode='w', filters=FILE_FILTERS)
     force_overwrite = flow.BoolParam().ui(tooltip="If the destination files already exist, they will be "
                                                   "updated only if they are older")
 
@@ -503,6 +507,8 @@ class ConvertImageAction(SmksAction):
                     files.append((source_file, dst_file))
         else:
             extension = self.image_format.get() or os.path.splitext(source)[-1]
+            if os.path.isdir(destination_path):
+                destination_path = os.path.join(destination_path, os.path.basename(source))
             if not destination_path.endswith(extension):
                 destination_path = destination_path.rsplit('.', 1)[0]
                 destination_path += extension
