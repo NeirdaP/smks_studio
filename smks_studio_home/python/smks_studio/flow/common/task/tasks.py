@@ -40,7 +40,7 @@ class TaskTypes(flow.values.ChoiceValue):
 
 
 class AddTask(flow.Action):
-
+    ICON = 'add'
     _tasks = flow.Parent()
 
     CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add and Open It", "Add and Keep Going"

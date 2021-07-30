@@ -9,8 +9,6 @@ from six import string_types as basestring
 
 from kabaret import flow
 
-
-
 try:
     import gazu
 except ImportError:
@@ -83,7 +81,9 @@ class CreateKitsuProject(flow.Action):
 
 
 class KitsuClient(ProdTrackerClient):
-
+    """
+    Main Kitsu class that regroup all function using the gazu module
+    """
     import tempfile
 
     PREVIEWS_FOLDER = 'KITSU_PREVIEWS'
@@ -96,7 +96,6 @@ class KitsuClient(ProdTrackerClient):
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
     login = flow.Param("steeve@supamonks.com")
     _password = flow.Param("supamonk09,").ui(editor="password")
-
 
     project_name = flow.Param("")
 
@@ -131,6 +130,11 @@ class KitsuClient(ProdTrackerClient):
         return bool(self.project)
 
     def find_user(self, email='', full_name=''):
+        """ Get kitsu user info from email of full_name
+        :param (str) email: Email of the user. Like "mail@something.com"
+        :param full_name: Full name of the user. Like "Steeve Vincent"
+        :return: Dict of the user's info
+        """
         person = None
         if email:
             try:
@@ -179,6 +183,48 @@ class KitsuClient(ProdTrackerClient):
         return shots
 
     def get_shot(self, shot_id):
+        """ Get the shot info in kitsu
+        :param (str) shot_id: Production tracker id of the shot
+        :return: Dict of the shot's info
+            {
+            'parent_id':
+            'entity_type_id:
+            'id':
+            'frame_in':
+            'source_id':
+            'canceled':
+            'nb_frames':
+            'preview_file_id':
+            'sequence_id':
+            'frame_out':
+            'data':
+            'fps':
+            'type':
+            'episode_id':
+            'tasks':
+                list({
+                        'start_date':
+                        'assignees':
+                        'retake_count':
+                        'real_start_date':
+                        'due_date':
+                        'entity_id':
+                        'last_comment_date':
+                        'task_status_id':
+                        'estimation':
+                        'id':
+                        'task_type_id':
+                        'end_date':
+                        'duration':
+                        'priority':
+                    },
+            'project_name':
+            'sequence_name':
+            'episode_name':
+            'project_id':
+            'description':
+            'name':
+        """
         return gazu.shot.get_shot(shot_id)
 
     @handle_route_error
@@ -268,9 +314,6 @@ class KitsuClient(ProdTrackerClient):
                 for attachment in attachments:
                     all_attachments.append(attachment)
         return all_previews, all_attachments
-
-
-
 
     def download_preview(self, preview):
         import tempfile
@@ -592,7 +635,6 @@ class KitsuClient(ProdTrackerClient):
                 raise RuntimeError("Cannot find this task(%s) in Kitsu" % shot)
         shot['project_id'] = self.project['id']
         return gazu.shot.get_shot_url(shot)
-
 
     @handle_route_error
     def get_asset_link(self, asset):

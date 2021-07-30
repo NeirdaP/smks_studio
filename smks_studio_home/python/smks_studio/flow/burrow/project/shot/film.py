@@ -57,25 +57,32 @@ class GlobalSettings(SmksObject):
 class SyncFilmsFromProdTracker(ProdTrackerAction):
     """
     Action that will synchronize all films of the production tracker
-    so it will synchronize all the shots inside all the sequences inside all the films
+    so it will synchronize all the shots inside all the sequences inside all the films.
+    Allow for : Prod, Tech
+    Todo: /Wip\ The different parameters allow you to synchronize also tasks of shots, castings, tasks, montage
+    Todo: or Synchronize only missing shots
     """
 
     _films = flow.Parent()
 
 
     running = flow.BoolParam().ui(hidden=True)
-    """
+
     only_missing = flow.BoolParam(True)
     update_montage = flow.BoolParam(False)
     update_castings = flow.BoolParam(False)
-    """
+    update_tasks_status = flow.BoolParam(False)
 
-    DEFAULT_MESSAGE = "Are you sure to synchronize films from production tracker:"
+
+    DEFAULT_MESSAGE = "Are you sure to synchronize films from the production tracker ?"
     OK = "Synchronize"
 
     def __init__(self, parent, name):
         super(SyncFilmsFromProdTracker, self).__init__(parent, name)
         self._sync_process = None
+
+    def allow_context(self, context):
+        return True
 
     def get_buttons(self):
         #if self.running.get():
@@ -84,56 +91,98 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
         return super(SyncFilmsFromProdTracker, self).get_buttons()
 
     def synchronize(self, prod_tracker_shots):
-        """ Take all the shots and synchronize all the project with a specific nomenclature
-        :param (dict) prod_tracker_shots: Kitsu dict of all the shots
+        """ Take all the shots of the production tracker and synchronize all the project with a specific sequences nomenclature
+        Todo: /Wip\ It will consider the parameter send by the user Update_Montage, Update_Castings
+        :param (list of dict) prod_tracker_shots: Prod tracker list of dict of all the shots
         :return:
         """
         import time
+        import threading
         from smks_studio.utils.time import str_timecode, frames_to_timecode
+
         prod_tracker = self.root().project().production_tracker_client()
         logger = logging.getLogger('kabaret.smks_studio.shot')
-        prod_tracker.get_shots()
 
+        for i, prod_tracker_shot in enumerate(prod_tracker_shots):
 
-
-        for i, shot in enumerate(prod_tracker_shots):
-
-            if not shot['name']:  # Avoid shot that didn't have name
+            is_missing = False
+            if not prod_tracker_shot['name']:  # Avoid shot that didn't have name
                 continue
 
-            # Todo: Adjust it with the prod and the nomenclature
+            # Todo: Adjust the nomenclature easily with the Prod
             is_shot = False
-            shot_name = shot['name'].title()
-            film_and_sequence_name = shot['sequence']['name'].title().split('_')
+            film_and_sequence_name = prod_tracker_shot['sequence']['name'].title().split('_')
             film_name, sequence_name = film_and_sequence_name[0], film_and_sequence_name[1]
+            shot_name = sequence_name + '_' + prod_tracker_shot['name'].title()
 
-            if 'Sh' in shot_name:
-                is_shot = True
-
+            #  Adding shot that doesn't exists
             film_already_exists = [film.name().title() for film in self._films.mapped_items()]
             if not film_name in film_already_exists:
+                is_missing = True
                 self._films.add(film_name)
                 sequences = self._films.get_mapped(film_name).sequences
                 sequences.add(sequence_name)
 
-                # Check if it's really a shot before
                 shots = sequences.get_mapped(sequence_name).shots
-                shots.add(shot_name)
+                shot = shots.add(shot_name)
+                shot._prod_tracker_id.set(prod_tracker_shot['id'])
+
             else:
                 sequences = self._films.get_mapped(film_name).sequences
                 sequence_already_exists = [sequence.name().title() for sequence in sequences.mapped_items()]
                 if not sequence_name in sequence_already_exists:
+                    is_missing = True
                     sequences.add(sequence_name)
 
                     shots = sequences.get_mapped(sequence_name).shots
-                    shots.add(shot_name)
+                    shot = shots.add(shot_name)
+                    shot._prod_tracker_id.set(prod_tracker_shot['id'])
                 else:
                     shots = sequences.get_mapped(sequence_name).shots
                     shot_already_exists = [shot.name().title() for shot in shots.mapped_items()]
                     if not shot_name in shot_already_exists:
-                        shots.add(shot_name)
+                        is_missing = True
 
-                        # TODO : WE HAD A PROBLEM HERE
+                        shots = sequences.get_mapped(sequence_name).shots
+                        shot = shots.add(shot_name)
+                        shot._prod_tracker_id.set(prod_tracker_shot['id'])
+                    else:
+                        shot = shots.get_mapped(shot_name)
+
+            if is_missing or not self.only_missing.get():
+                """ 
+                Todo: Update montage & castings
+                if self.update_montage.get():
+                    pass
+                     if shot.get('data'):
+                    data = shot.get('data', dict())
+                    frames = data.get('frames')
+                    if frames:
+                        frames = int(frames)
+                        shot['nb_frames'] = frames
+                        timecode = frames_to_timecode(frames, self._shots.get_settings().image.frame_rate.get(),
+                                                      milliseconds=False)
+                        timecode = "%smin %ss %sf" % (timecode[1], timecode[2], timecode[3])
+                        prod_tracker.update_shot_metadata(shot, duration=timecode)
+                    if self.update_montage.get():
+                    data = shot["data"]
+                    if data:
+                        frame_in, frame_out = data.get("frame_in"), data.get("frame_out")
+                        if frame_in is not None:
+                            shot_object.montage.first.set(frame_in)
+                        if frame_out is not None:
+                            shot_object.montage.last.set(frame_out)
+                            
+                            
+                if self.update_castings.get():
+                    pass
+                    if update_castings:
+                        shot_object.update_casting_from_prod_tracker()
+                        
+                """
+                if self.update_tasks_status.get():  # Update of tasks
+                    shot.update_from_prod_tracker()
+            shots.touch()
 
         self.running.set(False)
         self._films.touch()
@@ -227,7 +276,7 @@ class CreateFilmAction(SmksAction):
     """
     Action that will create a film that will contain some sequences
     """
-
+    ICON = 'add'
     DEFAULT_MESSAGE = "Create new film:"
     CANCEL, OK = 'Cancel', 'Create'
 
