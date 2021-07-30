@@ -34,7 +34,6 @@ PainterPlugin
 			var project = Parameters.project;
 			const words = destinationExport.split('/');
 			alg.log.info(destinationExport);
-
 			alg.mapexport.exportDocumentMaps(project, destinationExport, "png");
 	}
 }
