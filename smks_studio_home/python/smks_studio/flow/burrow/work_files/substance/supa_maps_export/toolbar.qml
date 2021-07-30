@@ -7,7 +7,7 @@ import AlgWidgets.Style 2.0
 
 AlgButton
 {
-	tooltip: ""
+	tooltip: "Export maps using project presets (it uses project name as presets name)"
 	iconName: "SUPAMONKS-PICTO_whitesmall.png"
 	text: "Supa Export Maps"
 }
