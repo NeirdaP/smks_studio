@@ -42,6 +42,7 @@ class RemoveThisSequenceAction(SmksAction):
 
     SHOW_IN_PARENT_INLINE = False
 
+    ICON = ("icons.gui", "remove-symbol")
     _sequence = flow.Parent()
     _sequences = flow.Parent(2)
     
@@ -71,6 +72,17 @@ class RemoveThisSequenceAction(SmksAction):
             seqs = self._sequences # store it because the relation will no longer be valid after remove!
             seqs.remove(self._sequence.name())
             seqs.touch()
+
+    def _fill_ui(self, ui):
+        super(RemoveThisSequenceAction, self)._fill_ui(ui)
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
+        print(ui["hidden"])
 
 
 class SeqVrakStage(VrakStage):
