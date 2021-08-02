@@ -12,6 +12,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, indexed_relation
 from smks_studio.flow.common.file.file import File
 
+from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.user import UserDepartments
 
 # smks_studio.flow.organ imports
@@ -41,15 +42,12 @@ except ImportError:
 class RemoveThisSequenceAction(SmksAction):
 
     SHOW_IN_PARENT_INLINE = False
-
+    USER_RESTRICTION = UserType.LEAD_ARTIST
     ICON = ("icons.gui", "remove-symbol")
     _sequence = flow.Parent()
     _sequences = flow.Parent(2)
     
     confirm = flow.Param('')
-
-    def allow_context(self, context):
-        return True
 
     def needs_dialog(self):
         return True
@@ -72,18 +70,6 @@ class RemoveThisSequenceAction(SmksAction):
             seqs = self._sequences # store it because the relation will no longer be valid after remove!
             seqs.remove(self._sequence.name())
             seqs.touch()
-
-    def _fill_ui(self, ui):
-        super(RemoveThisSequenceAction, self)._fill_ui(ui)
-        from smks_studio.flow.common.user import UserType
-        try:
-            current_user = self.root().session().cmds.Flow.current_user()
-        except AttributeError:
-            return
-
-        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
-        print(ui["hidden"])
-
 
 class SeqVrakStage(VrakStage):
     pass
@@ -591,7 +577,7 @@ class Sequence(SmksObject, FolderMixin):
         set_range = flow.Child(SetRangeFromSheetAction)
         open_report = flow.Child(OpenSequenceReport)
         export_casting_info = flow.Child(ExportCastingInfoAction)
-        remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
+        remove_sequence = flow.Child(RemoveThisSequenceAction)
         open_bab = flow.Child(SequenceBABPDPlayer)
 
     report = flow.Child(SequenceReport).ui(hidden=True)
