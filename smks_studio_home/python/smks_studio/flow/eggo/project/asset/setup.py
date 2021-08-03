@@ -349,9 +349,6 @@ class BodyTemplateTask(AssetTask):
         return "Anim"
 
     def on_validate(self, rvs_file):
-        if rvs_file is not self.scene:
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-
         if self.on_validate_options.update_setup.get():
             self._setup.initialize.source.set(SetupSourceChoice.BODY_TEMPLATE)
             self._setup.initialize.run(self._setup.initialize.OK)
@@ -458,9 +455,6 @@ class Setup(AssetTask):
 
     def on_validate(self, rvs_file):
         from .shad_anim import ShadAnim
-
-        if rvs_file is not self.scene:
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
         self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
         self.asset.tasks.get_task_of_type(ShadAnim).build_actor_group.submit.submit_from_setup()

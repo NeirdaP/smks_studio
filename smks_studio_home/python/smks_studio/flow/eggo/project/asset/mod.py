@@ -205,8 +205,6 @@ class Mod(AssetTask):
 
     def on_validate(self, rvs_file):
         from .setup import Setup
-        if rvs_file is not self.scene:
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
 
         do_init_setup = self.on_validate_options.initialize_missing_setup.get()
         if not do_init_setup:
