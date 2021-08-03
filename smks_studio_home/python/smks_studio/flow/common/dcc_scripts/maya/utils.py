@@ -1120,27 +1120,27 @@ def reference_roots(ref):
         return []
 
 
-def import_file(scene_path, namespace='', preserve_references=True, parent=None, messager=None):
+def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
     from smks_studio.utils.file import compute_smart_path
     messager = messager or print_message
 
     file_type = "mayaAscii"
-    if scene_path.endswith('.abc'):
+    if file_path.endswith('.abc'):
         ensure_alembic_loaded()
         file_type = "Alembic"
-    elif scene_path.endswith('.fbx'):
+    elif file_path.endswith('.fbx'):
         cmds.loadPlugin('fbxmaya.mll')
         file_type = "FBX"
-    elif scene_path.endswith('.mb'):
+    elif file_path.endswith('.mb'):
         file_type = "mayaBinary"
 
-    messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
-    if not os.path.isfile(compute_smart_path(scene_path)):
-        raise RuntimeError("%s (%s) is not a valid file to import" % (scene_path, file_type))
+    messager('Importing File (%s:)%s as %s' % (namespace, file_path, file_type))
+    if not os.path.isfile(compute_smart_path(file_path)):
+        raise RuntimeError("%s (%s) is not a valid file to import" % (file_path, file_type))
 
     if namespace:
         new_nodes = cmds.file(
-            scene_path,
+            file_path,
             i=True,
             type=file_type,
             namespace=namespace,
@@ -1149,7 +1149,7 @@ def import_file(scene_path, namespace='', preserve_references=True, parent=None,
         )
     else:
         new_nodes = cmds.file(
-            scene_path,
+            file_path,
             i=True,
             type=file_type,
             returnNewNodes=True,
