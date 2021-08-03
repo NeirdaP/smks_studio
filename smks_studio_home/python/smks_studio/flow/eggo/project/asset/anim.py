@@ -6,13 +6,17 @@ Actor Module (Historically Shad Anim)
 import os
 
 import kabaret.flow as flow
-# kabaret.flow.objects imports
+from smks_kabaret.flow import SmksMap, SmksAction, SmksObject
 
+# kabaret.flow.objects imports
 from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.file.file import File
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
 
 class InitAnimWithForAnimJob(MayaLocalJob):
@@ -129,6 +133,156 @@ class InitializeShortcut(ActionMirror):
         self.set_mirrored_action(self._task.scene.initialize)
 
 
+class ClearOutputs(SmksAction):
+
+    _outputs = flow.Parent()
+
+    DEFAULT_MESSAGE = 'Are you sure you want to clear all outputs'
+    OK = 'Clear'
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._outputs.clear()
+        self._outputs.touch()
+
+
+class AnimFbx(File):
+
+    ICON = 'model'
+
+    _asset_task = flow.Parent()
+    _asset = flow.Parent(4)
+
+    _parent = flow.Parent(2)
+
+    def path(self):
+        path = os.path.join(self.path_dirname().replace(r'\Anim', ''), self.path_basename())
+        print('ALLEZ Y, ROULEZ ROULEZ', path)
+        return path
+
+    def path_extension(self):
+        return 'fbx'
+
+    def path_basename(self):
+        asset_name = self._asset.name()
+        asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
+        return asset_type + '_' + asset_name + '_output.' + self.path_extension()
+
+
+class SubmitMakeOutputsAction(RunJobAction):
+
+    _anim = flow.Parent(3)
+
+    # TODO: needs validate ?
+    # validate = flow.SessionParam(None).ui(editor='bool')
+
+    def _configure_job(self, job, button):
+        pass
+        # job.validate.set(self.validate.get())
+
+    def run(self, button):
+        self._get_jobs(button).unlock(5)
+        super(SubmitMakeOutputsAction, self).run(button)
+        self._anim.touch()
+
+
+class MakeOutputsJob(MayaLocalJob):
+
+    validate = flow.Param(False).ui(editor='bool')
+    _task_group = flow.Parent(2)
+
+    def get_environment_namespace(self):
+        return "Maya", self._task_group.anim.asset.setup.scene.get_environment_namespace()
+
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        anim_scene = self._task_group.anim.scene.filename.get()
+        fbx = self._task_group.anim.outputs.fbx.filename.get()
+        obj = None
+        maya_settings = self.get_maya_settings()
+
+        worker.set_log_filename(self.get_log_filename())
+        # TODO: Zhu-Li, do the thing !
+        print('Zhu-Li, do the thing !')
+        self._task_group.anim.outputs.make_outputs(worker, maya_settings, anim_scene, fbx, obj)
+        self._task_group.anim.outputs.touch()
+        self._task_group.anim.touch()
+
+    def get_maya_settings(self):
+        return self._task_group.anim.get_settings()
+
+
+class MakeOutputsJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return MakeOutputsJob
+
+
+class MakeOutputsGroup(SmksObject):
+
+    ICON = 'job'
+
+    anim = flow.Parent(2)
+
+    submit = flow.Child(SubmitMakeOutputsAction)
+    jobs = flow.Child(MakeOutputsJobs).ui(sort_by='Date', sort_order='desc', expanded=True)
+
+
+class GoToLastUpdateJobAction(GoToLastJobAction):
+
+    _anim_outputs = flow.Parent()
+
+    def jobs_list(self):
+        return [self._anim_outputs.make_outputs_group.jobs]
+
+
+class AnimOutputs(SmksObject, FolderMixin):
+
+    ICON = 'output'
+
+    _task = flow.Parent()
+    _asset = flow.Parent(3)
+
+    fbx = flow.Child(AnimFbx)
+    #obj = flow.Child(AnimObj)
+
+    # TODO: check if needs to add output from kabaret
+
+    clear_outputs = flow.Child(ClearOutputs)
+
+    with flow.group("Pipe Stuff"):
+        make_outputs_group = flow.Child(MakeOutputsGroup)
+        log = flow.Child(EventLog).ui(hidden=True)
+        last_job = flow.Child(GoToLastUpdateJobAction).ui(hidden=True)
+
+    def make_fbx(self, worker, fbx_file):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        try:
+            utils.export_file(fbx_file, worker.message)
+        except Exception as e:
+            import traceback
+            worker.message("Error when exporting fbx : \n%s" % traceback.format_exc())
+
+    def make_outputs(self, worker, maya_settings, anim_scene, fbx, obj):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+
+        NB_STEPS = 3
+
+        worker.set_progress(1, NB_STEPS, 'Open Anim')
+
+        assets_module.open_scene(anim_scene, maya_settings, worker.message)
+
+        worker.set_progress(2, NB_STEPS, 'Make fbx output')
+        self.make_fbx(worker, fbx)
+        self.fbx.add_to_versioning()
+        # worker.set_progress(3, NB_STEPS, 'Make obj output')
+        # self.make_obj(worker, obj)
+
+
 class AnimUnitTest(MayaLocalJob):
 
     _anim = flow.Parent()
@@ -164,6 +318,7 @@ class Anim(AssetTask):
     open_anim = flow.Child(OpenSceneAction).ui(default=True)
 
     scene = flow.Child(AnimMayaTaskScene)
+    outputs = flow.Child(AnimOutputs)
     publish = flow.Child(PublishAll)
 
     # TODO: choose maya tools
