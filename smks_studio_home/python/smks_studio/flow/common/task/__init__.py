@@ -263,8 +263,8 @@ class Task(SmksObject, FolderMixin):
     _comment = flow.Param("").ui(editor="textarea")
 
     with flow.group("Prod Tracker"):
-        open_prod_tracker = flow.Child(OpenProdTracker)
-        sync_with_prod_tracker = flow.Child(UpdateFromProdTracker)
+        open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)  # Hidden by default
+        sync_with_prod_tracker = flow.Child(UpdateFromProdTracker).ui(hidden=True)  # Hidden by default
 
     with flow.group("production"):
         planning = flow.Child(Planning)
