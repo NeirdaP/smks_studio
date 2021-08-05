@@ -71,18 +71,19 @@ class CompInputChoices(flow.values.MultiChoiceValue):
 class CompTemplateChoices(flow.values.ChoiceValue):
 
     def choices(self):
+
         choices = ["None"]
         for t in self.root().project().nuke_templates.mapped_names():
             choices.append(t)
 
         return choices
 
-    def get_templates_dict(self):
-        templates = {"None": None}
-        for name, item in zip(self.root().project().nuke_templates.mapped_names(),
-                              self.root().project().nuke_templates.mapped_items()):
-            templates[name] = item
-        return templates
+    def get_template(self):
+        name = self.get()
+        if name == "None":
+            return None
+
+        return self.root().project().nuke_templates.get_mapped(name)
 
 
 class OnValidateParams(OnValidateOptions):
@@ -504,7 +505,7 @@ class InitializeCompAction(RunJobAction):
     CANCEL, FORCE = 'Sorry Dee and Steeve...', 'Nobody care ! Override !'
 
     inputs = flow.Param([], CompInputChoices)
-    templates = flow.Param("", CompTemplateChoices)
+    templates = flow.Param("None", CompTemplateChoices)
     _scene = flow.Parent()
     _comp = flow.Parent(2)
 
@@ -554,10 +555,11 @@ class AddInputInCompAction(InitializeCompAction):
     inputs = flow.Param([], AddInputChoices)
 
     CANCEL, OK = 'Cancel', 'Add Inputs'
+    templates = flow.Param().ui(hidden=True)
 
     def get_buttons(self):
         result = super(AddInputInCompAction, self).get_buttons()
-        self.   templates.ui(hidden=True)
+
         self.message.set("Add new read nodes:")
         return result
 
@@ -653,7 +655,7 @@ class CompContextTools(NukeContextTools):
 
 class InitCompJob(NukeLocalJob):
     inputs = flow.Param([], CompInputChoices).ui(editable=False)
-    templates = flow.Param('', CompTemplateChoices)
+    templates = flow.Param("None", CompTemplateChoices)
     reset = flow.Param(False).ui(editor='bool', editable=False)
 
     _shot = flow.Parent(3)
@@ -722,7 +724,7 @@ class InitCompJob(NukeLocalJob):
         comp = self._comp.script
         comp_script = comp.path().replace('\\', '/')
 
-        templates_dict = self.templates.get_templates_dict()
+        template = self.templates.get_template()
         read_file_patterns = self.get_read_file_patterns()
         image_settings = self.get_image_settings()
         reset = self.reset.get()
@@ -810,11 +812,9 @@ class InitCompJob(NukeLocalJob):
                 nuke.nodes.Viewer(name="Viewer")
         worker.set_progress(1, NB_STEPS, 'Importing Template.')
 
-        if templates_dict:
-            template = templates_dict[self.templates.get()]
-            if template:
-                if template.path_exists():
-                    utils.import_file(template.path())
+        if template:
+            if template.path_exists():
+                utils.import_file(template.path())
 
         worker.set_progress(2, NB_STEPS, 'Save Compo %r' % comp_script)
         nuke.scriptSave(comp_script.replace('\\', '/'))
@@ -960,7 +960,7 @@ class InitNukeScriptShortcut(ActionMirror):
     _comp = flow.Parent()
 
     inputs = flow.Param([], ChoicesMirror)
-    templates = flow.Param([], TemplateChoicesMirror)
+    templates = flow.Param("None", TemplateChoicesMirror)
 
     def __init__(self, parent, name):
         super(InitNukeScriptShortcut, self).__init__(parent, name)

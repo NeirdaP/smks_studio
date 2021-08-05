@@ -59,18 +59,11 @@ class AddTemplateAction(SmksAction):
 class NukeTemplates(SmksMap, FolderMixin):
     ICON = 'nuke'
     add_template = flow.Child(AddTemplateAction)
-    """
-    _group = flow.Parent()
 
-    _add_set_and_content = flow.Child(AddSetAndContentToCasting)
-    _add_asset = flow.Child(AddAssetToCasting)
+    """
+    TODO: pouvoir glisser une compo nuke dans la liste de template
     _remove_asset = flow.Child(RemoveAssetFromCasting)
     _add_missing = flow.Child(AddMissingAssetToCasting)
-
-    clean_casting = flow.Child(CleanCastingAction)
-    remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
-    clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
-    force_usable = flow.Param(False).ui(editor='bool')
     """
 
     def path_dirname(self):
@@ -80,9 +73,6 @@ class NukeTemplates(SmksMap, FolderMixin):
         return ['Name', 'Type', 'Summary']
 
     def _fill_row_cells(self, row, item):
-        from smks_studio.utils.python.string import titlelized
-        print("SAUCISSE")
-        print(item)
         try:
             row['Name'] = os.path.relpath(item.file.path(), self.path())
         except:
@@ -141,7 +131,9 @@ class InitializeTemplateAction(RunJobAction):
     def needs_dialog(self):
         if os.path.exists(self._file.path()):
             self.message.set('Compo Scene Already exists...<br/>dummy...')
-        return True
+            return True
+        else:
+            return False
 
     def get_buttons(self):
 
