@@ -9,7 +9,8 @@ from smks_studio.flow.common.jobs.local_job import RunJobAction
 
 from .anim import BaseMayaContextTools, Anim, AnimMayaShotTaskScene, EventLog
 
-from smks_studio.flow.common.file.blast import PlayBlastGroup, BlastSubmitJobs
+from smks_studio.flow.common.file.blast import BlastSubmitJobs
+from ..prod.blast import OrganPlayBlastGroup
 
 
 class OnValidateParams(SmksObject):
@@ -69,7 +70,7 @@ class MayaContextTools(BaseMayaContextTools):
     edit_shots = flow.Child(EditShotsMayaClientAction)
 
 
-class LayoutPlayBlastGroup(PlayBlastGroup):
+class LayoutPlayBlastGroup(OrganPlayBlastGroup):
     _layout = flow.Parent()
 
     def get_shot(self):
