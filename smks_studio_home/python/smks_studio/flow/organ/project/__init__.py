@@ -13,7 +13,9 @@ import kabaret.flow as flow
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
+from smks_studio.flow.common.file.nuke import NukeTemplates
 from smks_studio.flow.common.jobs.batch import BatchesMap
+
 
 from .prod.refs import Refs
 from .prod.prod import Prods
@@ -37,9 +39,13 @@ class OrganProject(SmksProject):
 
     open = flow.Child(Launchers).ui(hidden=True)
 
-    vraks = flow.Child(ProjVraks)
-    preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False)
-    prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False)
+    with flow.group('Common Ressources'):
+
+        vraks = flow.Child(ProjVraks)
+        nuke_templates = flow.Child(NukeTemplates)
+
+    preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False, hidden=True)
+    prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False, hidden=True)
 
     banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False, expanded=True)
     films = flow.Child(Films).ui(sort_by="Name").ui(expanded=True)
