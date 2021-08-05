@@ -43,7 +43,7 @@ class RemoveThisSequenceAction(SmksAction):
 
     SHOW_IN_PARENT_INLINE = False
     USER_RESTRICTION = UserType.LEAD_ARTIST
-    ICON = ("icons.gui", "remove-symbol")
+
     _sequence = flow.Parent()
     _sequences = flow.Parent(2)
     
