@@ -1121,13 +1121,18 @@ def reference_roots(ref):
 
 
 def export_file(file_path, messager=None):
-    from smks_studio.utils.file import compute_smart_path
     messager = messager or print_message
 
-    file_type = "mayaAscii"
+    file_type = None
+
     if file_path.endswith('.fbx'):
         cmds.loadPlugin('fbxmaya.mll')
         file_type = "FBX export"
+
+    if file_path.endswith('.obj'):
+        file_type = "OBJexport"
+
+    #if file_path.endswith('.anim'):
 
     try:
         os.makedirs(os.path.dirname(file_path))
@@ -1136,12 +1141,15 @@ def export_file(file_path, messager=None):
 
     messager('Exporting File %s as %s' % (file_path, file_type))
 
-    cmds.file(
-        file_path,
-        exportAll=True,
-        force=True,
-        type=file_type
-    )
+    try:
+        cmds.file(
+            file_path,
+            exportAll=True,
+            force=True,
+            type=file_type
+        )
+    except Exception as e:
+        raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
 
 
 def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
