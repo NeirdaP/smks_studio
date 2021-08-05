@@ -668,18 +668,31 @@ class BaseCasting(SmksMap):
                 return True
         return False
     
-    def get_anim_casting_info(self, usable_only=True):
+    def get_anim_casting_info(self, usable_only=True, base_casting=None):
         '''
-        Returns a list of:
-            (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
+        Returns a dict of:
+            casted_id -> (bank_name, asset_type, asset_name, ref_index, ref_namespace, for_anim)
         per casted asset.
         '''
-        force_usable = self.force_usable.get()
-        ret = [ 
-            casting_item.get_anim_casting_info()
-            for casting_item in self.mapped_items()
-            if force_usable or (not usable_only or casting_item.get_usable()) 
-        ]
+
+        force_usable = self.force_usable.get() or not usable_only
+        ret = dict()
+        for name in self.mapped_names():
+            if base_casting is not None:
+                if name in base_casting:
+                    ret[name] = base_casting[name]
+                continue
+
+            item = self.get_mapped(name)
+            if not item.asset.get():
+                print("%s asset is broken" % item.name())
+                continue
+            if not item.enabled.get():
+                continue
+            if not force_usable and not item.get_usable():
+                continue
+            info = item.get_anim_casting_info()
+            ret[name] = info
         return ret
     
     def get_casted_vrak_stages(self, usable_only=True):

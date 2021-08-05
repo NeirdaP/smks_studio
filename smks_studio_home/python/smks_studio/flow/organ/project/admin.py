@@ -163,7 +163,7 @@ class ReversionAdmin(SmksObject):
             '  (',
             '    export SMKS_STUDIO_HOME='+self.get_smks_studio_path(True),
             '    export PYTHONPATH=$SMKS_STUDIO_HOME',
-            '    python -m reversion3.rvsfs '+self.get_repo_path(True)+' '+self.get_work_path(True)+' '+no_thread_flag,
+            '    python2 -m reversion3.rvsfs '+self.get_repo_path(True)+' '+self.get_work_path(True)+' '+no_thread_flag,
             '  )',
             'fi',
             ''

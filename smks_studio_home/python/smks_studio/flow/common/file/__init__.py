@@ -79,7 +79,7 @@ def file_modifier(path):
         return stat.st_mtime
 
 
-def copy_file(source, destination_folder, destination_name='',
+def copy_file(source, destination_folder, destination_name=None,
               if_exists_behavior=REPLACE_IF_EXISTS, logger=None):
     import shutil
     import os
@@ -87,7 +87,7 @@ def copy_file(source, destination_folder, destination_name='',
     if logger is None:
         logger = _void_logger
 
-    if not destination_name:
+    if destination_name is None:
         destination_name = os.path.basename(source)
 
     destination = os.path.join(destination_folder, destination_name)
@@ -109,16 +109,17 @@ def copy_file(source, destination_folder, destination_name='',
 
     if do_it:
         logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+        """ TODO: Anys have to check it
         with open(destination, 'w'):
             pass
-
+        """
         shutil.copy2(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
 
 
-def copy_folder(source, destination_folder, destination_name='', if_exists_behavior=REPLACE_IF_EXISTS,
+def copy_folder(source, destination_folder, destination_name=None, if_exists_behavior=REPLACE_IF_EXISTS,
                 logger=None):
     import shutil
     import os
@@ -126,11 +127,11 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
     if logger is None:
         logger = _void_logger
 
-    if not destination_name:
-        destination_name = os.path.basename(source)
+    if destination_name is not None:
+        destination_folder = os.path.join(destination_folder, destination_name)
 
-    destination_folder = os.path.join(destination_folder, destination_name)
     for root, dirs, files in os.walk(source):
+
         relative_dir = os.path.relpath(root, source)
         if relative_dir == '.':
             relative_dir = ''
@@ -138,8 +139,8 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
         else:
             new_root = os.path.join(destination_folder, relative_dir)
 
-        logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files)))
-        logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), relative_dir))
+        # logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files))
+        # logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), relative_dir))
         do_it = False
         if os.path.exists(new_root):
             if if_exists_behavior == REPLACE_IF_EXISTS:
@@ -157,9 +158,11 @@ def copy_folder(source, destination_folder, destination_name='', if_exists_behav
             os.makedirs(new_root)
             do_it = True
         if do_it:
-            for file in files:
-                copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, logger)
-            shutil.copystat(source, destination_folder)
+            for j, file in enumerate(files):
+                if len(files) > 0:
+                    logger("Copy %s \nprogress:%s" % (relative_dir, str(100*(j+1)/len(files))))
+                copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, None)
+            # TODO: Anys check it  :shutil.copystat(source, destination_folder)
     return destination_folder
 
 

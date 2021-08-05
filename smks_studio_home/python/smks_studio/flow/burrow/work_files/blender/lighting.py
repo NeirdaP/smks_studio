@@ -175,6 +175,7 @@ class UpdateAlembicAction(flow.Action):
     def needs_dialog(self):
         return False
 
+
 class ExcludeFromViewLayerAction(flow.Action):
 
     master = flow.BoolParam(True)
@@ -193,6 +194,7 @@ class ExcludeFromViewLayerAction(flow.Action):
                 layers.append(layer_name)
         from smks_studio.flow.common.dcc_scripts.blender import utils
         utils.exclude_from_view_layers(layers)
+
 
 class UpdateViewLayersAction(flow.Action):
     _work = flow.Parent(3)
@@ -219,7 +221,7 @@ class CorrectSmokeAction(flow.Action):
     object_aligned_Y = flow.FloatParam(0)
     object_aligned_Z = flow.FloatParam(30)
 
-    randomize = flow.FloatParam(5.690).ui(tooltip= "Set the random factor parameter") #Parameter see on Gontran's scene
+    randomize = flow.FloatParam(5.690).ui(tooltip="Set the random factor parameter")  # Parameter see on Gontran's scene
     scale_particle_size = flow.FloatParam(0.869)
     # multiply_number = flow.FloatParam(70).ui(tooltip="Set number to (start_frame*end_frame)*multiply_number")
     bake_animation = flow.BoolParam(False).ui(tooltip="Check the first and latest frame of any emission and bake the animation")
@@ -442,7 +444,6 @@ class ViewLayerManager(flow.Object):
         custom = flow.Child(SelectionToCustom)
 
 
-
 class SwitchActorAction(flow.Action):
     _group = flow.Parent()
     _work = flow.Parent(3)
@@ -534,7 +535,6 @@ class ConstraintsObjects(flow.Action):
             utils.copy_position(source, empty)
 
 
-
 class LockAssetForExport(SmksAction):
 
     OK_BTN, DEL_BTN, CANCEL_BTN = "Set", "Remove", "Cancel"
@@ -579,46 +579,161 @@ class LockAssetForExport(SmksAction):
 
 class FixCanopyDamaged(flow.Action):
 
-    all_btn, selection_btn, cancel_btn = "All", "Selection", "Cancel"
+    ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All", "Selection", "Cancel"
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
         # Create list
-        # self.message.set('Add Weight Normal Modifier in "*MSH_BrkGlass*"')
-        button = [self.all_btn, self.selection_btn, self.cancel_btn]
+        self.message.set('Add Weight Normal Modifier in "*MSH_BrkGlass*"')
+        button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
         return button
 
     def run(self, button):
         import bpy
         import logging
-
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
-        obj_context = bpy.context.object
-
-        '''CBB add a input text for select custom objects in the scene'''
-
-        if button == 'All':
+        if button == self.ALL_BTN:
             for obj in bpy.context.scene.objects:
                 if 'PR_Nebulous_Canopy_Shards:Shard' in obj.name:
                     if not any([m for m in obj.modifiers if m.type == 'WEIGHTED_NORMAL']):
                         print('WEIGHTED_NORMAL : ' + str(obj.name))
                         obj.modifiers.new(name='FixDamage', type='WEIGHTED_NORMAL')
-
             logger.info("End of process for all 'PR_Nebulous_Canopy_Shards:Shard' in the scene")
 
-        elif button == 'Selection':
+        elif button == self.SELECTION_BTN:
             for obj in bpy.context.selected_objects:
                 if not any([m for m in obj.modifiers if m.type == 'WEIGHTED_NORMAL']):
                     print('WEIGHTED_NORMAL : ' + str(obj.name))
                     obj.modifiers.new(name='FixDamage', type='WEIGHTED_NORMAL')
-
             logger.info("End of process")
 
-        elif button == 'Cancel':
+        elif button == self.CANCEL_BTN:
             return
+
+
+class AddDisplacement(flow.Action):
+    ALL_BTN, SELECTION_BTN, CANCEL_BTN = "All-LB_Nebulous_Hall_Archi", "Selection-LB_Nebulous_Hall_Archi", "Cancel"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        button = [self.ALL_BTN, self.SELECTION_BTN, self.CANCEL_BTN]
+        return button
+
+    def add_displace_modifier(self, obj, strength):
+        if not any([m for m in obj.modifiers if m.type == 'DISPLACE']):
+            obj.modifiers.new(name='FixDisplacement', type='DISPLACE')
+            obj.modifiers["FixDisplacement"].strength = strength
+
+    def run(self, button):
+        import bpy
+        import logging
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+        logger.info("Begin the process")
+
+        if button == self.ALL_BTN:
+            for obj in bpy.context.scene.objects:
+                if 'LB_Nebulous_Hall_Archi' in obj.name:
+                    if 'MSH_FloorBlueDecals.001' in obj.name:
+                        self.add_displace_modifier(obj, 0.006)
+                    elif 'MSH_WhiteBlueDecals.001' in obj.name:
+                        self.add_displace_modifier(obj, 0.008)
+                    elif 'MSH_YellowDecals.001' in obj.name:
+                        self.add_displace_modifier(obj, 0.010)
+
+        elif button == self.SELECTION_BTN:
+            for obj in bpy.context.selected_objects:
+                if 'LB_Nebulous_Hall_Archi' in obj.name:
+                    self.add_displace_modifier(obj, 0.006)
+                elif 'MSH_WhiteBlueDecals.001' in obj.name:
+                    self.add_displace_modifier(obj, 0.008)
+                elif 'MSH_YellowDecals.001' in obj.name:
+                    self.add_displace_modifier(obj, 0.010)
+
+        elif button == self.CANCEL_BTN:
+            return
+
+        logger.info("End of process")
+
+class RenderSettingJsonExport(flow.Action):
+
+    EXPORT_JSON_RENDER_SETTINGS, IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Copy", "Import", "Cancel"
+    i = []
+
+    path_destination = flow.Param(r"C:\my_render_settings.json")
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        button = [self.EXPORT_JSON_RENDER_SETTINGS, self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
+        return button
+
+    def export_render_setting(self):
+        import bpy
+        import inspect
+        import json
+
+        scn_out = bpy.context.scene
+        scn_render = bpy.context.scene.render
+        settings_output = inspect.getmembers(scn_out, lambda option_out: not (inspect.isroutine(option_out))) # get the current scene for OUTPUT settings
+        settings_render = inspect.getmembers(scn_render, lambda option_render: not (inspect.isroutine(option_render))) # get the current scene for RENDER settings
+        primitive_types = {int, str, float, bool}
+
+        new_setting_output = dict()
+        new_setting_render = dict()
+
+        for option_out in settings_output:
+            if not type(option_out[1]) in primitive_types:
+                continue
+            elif option_out[0].startswith('_'):
+                continue
+            elif scn_out.is_property_readonly(option_out[0]):
+                continue
+            else:
+                new_setting_output.update({option_out})
+
+        for option_render in settings_render:
+            if not type(option_render[1]) in primitive_types:
+                continue
+            elif option_render[0].startswith('_'):
+                continue
+            elif scn_render.is_property_readonly(option_render[0]):
+                continue
+            else:
+                new_setting_render.update({option_render})
+
+        # Writing Json File
+        setting = dict()
+        setting["output"] = new_setting_output
+        setting["render"] = new_setting_render
+        with open(self.path_destination.get(), 'w', encoding='utf-8') as f:
+            json.dump(setting, f, ensure_ascii=False, indent=4)
+
+    def import_render_setting(self):
+        import json
+        import bpy
+        with open(self.path_destination.get()) as f:
+            data = json.load(f)
+
+        for section, value in data['output'].items():
+            setattr(bpy.context.scene, section, value)
+
+        for section, value in data['render'].items():
+            setattr(bpy.context.scene.render, section, value)
+
+    def run(self, button):
+        if button == self.EXPORT_JSON_RENDER_SETTINGS:
+            self.export_render_setting()
+        elif button == self.IMPORT_JSON_RENDER_SETTINGS:
+            self.import_render_setting()
+        elif button == self.CANCEL:
+            return
+
 
 class LightingContext(BlenderContext):
 
@@ -634,10 +749,11 @@ class LightingContext(BlenderContext):
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Utils"):
-
         constraints_objects = flow.Child(ConstraintsObjects)
+        add_displace_to_Nebulous_Hall_Archi = flow.Child(AddDisplacement)
         lock_asset_for_export = flow.Child(LockAssetForExport)
         fix_canopy_damaged = flow.Child(FixCanopyDamaged)
+        render_settings_json_export = flow.Child(RenderSettingJsonExport)
 
     def __init__(self, parent, name):
         super(LightingContext, self).__init__(parent, name)
@@ -821,7 +937,6 @@ class MakeInstanceRealAction(SmksAction):
             """
 
 
-
 class ConfoAnimContext(LightingContext):
 
     with flow.group("Utils"):
@@ -834,6 +949,7 @@ class ConfoAnimContext(LightingContext):
 
     muster = flow.Child(ConfoAnimContextMusterGroup)
     local_blast = flow.Child(ConfoAnimLocalBlastAction)
+
 
 class AddBlenderCache(SmksAction):
     DEFAULT_MESSAGE = 'create blender cache'
@@ -1004,6 +1120,28 @@ class BlenderLightingWork(BlenderWork):
                     self._ingest_input(FakeBlenderWorker(), source_path, input, True)
                 except Exception as e:
                     errors.append("%s -> %s" % (input, e))
+
+
+                # Checking if this asset object are locked what ever the asset type #
+                namespace = input.namespace.get()
+                root_name = utils.get_root_from_reference(namespace)
+
+                # GET PRODUCT
+                if isinstance(input, AssetActorInput):
+                    product = input.actor.get_actor()
+                elif isinstance(input, ProductRefInput):
+                    product = input.product.get()
+                else:
+                    return
+
+                try:
+                    if root_name['lock_asset'] == 1 and isinstance(product, MayaActorAnimBaked) or \
+                            isinstance(product, MayaActorLayoutBaked):
+                        print('This element is locked and cannot be modified')
+                        continue
+                except:
+                    pass
+
 
                 if kwargs.get("alembic"):
                     namespace = input.namespace.get()

@@ -50,6 +50,9 @@ class RemoveThisSequenceAction(SmksAction):
     def allow_context(self, context):
         return True
 
+    def needs_dialog(self):
+        return True
+
     def get_buttons(self):
         self.confirm.set('')
         self.message.set('NO UNDO!, please confirm by entering "CONFIRM" in the confirm field.')

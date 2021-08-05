@@ -18,6 +18,8 @@ from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task import TaskStatusValue
 
+from smks_studio.flow.common.file import copy_folder, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS
+
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
 from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
@@ -32,6 +34,7 @@ from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, \
 from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
+from ...products.images.render import BlenderRenderProduct
 
 
 class Montage(SmksObject):
@@ -1011,12 +1014,18 @@ class MakeUbiDelivery(CopyAssetsAction):
 
     _shots = flow.Parent()
 
+    get_fx_render = flow.BoolParam(False)
+    get_shot_exr_and_movies = flow.BoolParam(False)
     only_movies = flow.BoolParam(False)
 
     REPORT_HEADER = ["Name", "Sequence", "Shot", "Scene Work", "Casting/Dependencies"]
 
     def __init__(self, parent, name):
         super(MakeUbiDelivery, self).__init__(parent, name)
+
+    # Override this function to have the proper informations
+    def is_asset_delivery(self):
+        return False
 
     def update_file(self, src, dst):
         import shutil
@@ -1082,12 +1091,23 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         return True
 
+    def _count_tree_files_number(self, folder):
+        """
+        :param (str) folder: folder where the search is going to be done
+        :return: number of files inside all the tree structure
+        """
+        files_count = 0
+        for root, dirs, files in os.walk(folder):
+            files_count += len(files)
+        return files_count
 
     def process(self, process_assets=True):
         import shutil
+        from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
         import logging
         import os
         import json
+        from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderRenderProduct
 
         logger = logging.getLogger("kabaret.smks_studio")
         dst_folder = self.destination_folder.get()
@@ -1132,15 +1152,26 @@ class MakeUbiDelivery(CopyAssetsAction):
                             % (shot_name, i * 10 + 1, max, 10 * i * copy_progress_coef))
 
                 shot = self._shots.get_mapped(shot_name)
-                version = ""
-                try:
-                    compo = shot.get_task("Compositing")
-                except flow.MappedNameError:
-                    pass
-                else:
-                    # Put in to_copy files to copy and add to json_data the number of the validate version
-                    scene_range = shot.montage.get_scene_range()
-                    bool_found_outputs = self._init_files_to_copy(compo, to_copy, logger, shot_name, json_data, scene_range)
+
+                if self.get_shot_exr_and_movies.get():
+                    try:
+                        compo = shot.get_task("Compositing")
+                    except flow.MappedNameError:
+                        logger.warning("%s has no task 'Compositing'", shot_name)
+                    else:
+                        # Put in to_copy files to copy and add to json_data the number of the validate version
+                        scene_range = shot.montage.get_scene_range()
+                        bool_found_outputs = self._init_files_to_copy(compo, to_copy, logger, shot_name, json_data, scene_range)
+
+                if self.get_fx_render.get():
+                    try:
+                        fx = shot.get_task("FX")
+                    except flow.MappedNameError:
+                        pass
+                    else:
+                        types = (RenderProduct, BlenderRenderProduct)
+                        self._add_valid_objects_from_task(to_copy, tuple(types), fx)
+
 
         # Add datas in json file
         with open(os.path.join(dst_folder, package_name) + '.json', 'w') as json_file:
@@ -1191,15 +1222,23 @@ class MakeUbiDelivery(CopyAssetsAction):
                         if os.path.isfile(src):
                             if self.update_file(src, dst):
                                 shot_files_update = dst.split('\\')[-1]
-                                logger.info("%s has been updated." % shot_files_update.replace(".mp4",""))
+                                logger.info("%s has been updated." % shot_files_update.replace(".mp4", ""))
                         else:
-                            shutil.copytree(src, dst, copy_function=self.update_file)
-                            length_src = len(os.listdir(src))
-                            length_dst = len(os.listdir(dst))
+                            copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
+                            length_src = self._count_tree_files_number(src)
+                            length_dst = self._count_tree_files_number(dst)
                             if length_dst != length_src:
-                                logger.warning("%s %d .exr frames are missing " % (dst.split('\\')[-1], length_src - length_dst))
+                                logger.warning("%s %d .exr frames are missing" % (dst.split('\\')[-1], length_src - length_dst))
+                                copy_folder(src, dst, if_exists_behavior=UPDATE_IF_EXISTS)
+                                length_src = self._count_tree_files_number(src)
+                                length_dst = self._count_tree_files_number(dst)
+                                if length_dst != length_src:
+                                    logger.warning("Retry %s %d copy .exr but still missing frames :(" % (
+                                    dst.split('\\')[-1], length_src - length_dst))
+                                else:
+                                    logger.info("%s .exr missing frames has been corrected" % (dst.split('\\')[-1]))
                     except Exception as e:
-                        print(e)
+                        logger.error(str(e))
                     else:
                         self.add_report_row([dst])
         else:
