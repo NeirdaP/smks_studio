@@ -43,7 +43,9 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
 
 class SendToProdTrackerAction(SmksAction):
     """
-    Author Anys WIP WIP WIP WIP
+    This action will send the blast or the layer inside the production tracker (available only for Kitsu now) to the
+    corresponding task that as been filled up in the Production Tracking Admin Settings of the Organ Project.
+    Have a good day :)
     """
     icon = 'prod'
     SPLITTED_SHOT, NORMAL_LAYOUT = LayoutChoiceOption.SPLITTED_SHOT, \
@@ -57,7 +59,8 @@ class SendToProdTrackerAction(SmksAction):
     _product = flow.Parent()
     _film = flow.Parent(5)
     _sequence = flow.Parent(3)
-    # Todo : DEAL WITH LAYOUT AND SHOT
+    _film_for_shot = flow.Parent(7)
+
     conversion_preset = flow.Param("", ConversionPreset).watched()
     force = flow.BoolParam()
     task_status = flow.SessionParam(None)
@@ -295,9 +298,9 @@ class SendToProdTrackerAction(SmksAction):
             task_name = prod_settings.layout_task_name.get()
         else:
 
-            film_name = self._film.name()
-            sequence_name = self._sequence.name()
-            shot_name = self._task.name()
+            film_name = self._film_for_shot.name()
+            sequence_name = self._film.name()
+            shot_name = self._sequence.name()
 
             if isinstance(self._task, Anim):
                 if self.anim_type.get() == self.SPLINE:
