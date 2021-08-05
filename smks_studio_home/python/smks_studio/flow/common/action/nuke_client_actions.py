@@ -24,7 +24,7 @@ def nuke_supa_save(publish_action, publish_message_value, also_validate):
        nuke.scriptSave()
     except Exception as err:
         nuke.critical(
-            'Something went wrong while saving:/n   %s/n/nPublish aborted. ' %err
+            'Something went wrong while saving:/n   %s/n/nPublish aborted. ' % err
         )
         return
 

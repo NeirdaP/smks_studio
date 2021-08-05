@@ -7,6 +7,7 @@ from kabaret.app.ui.gui.widgets.main_window import MainWindowManager, MainWindow
 from kabaret.app.ui.gui.styles import StylesManager
 
 from .editors.path_editor import PathEditor
+# from .editors.image_editor import ImageEditor
 
 from .subtitlebar import SmksTitleBar
 
@@ -73,6 +74,7 @@ class SmksWindowManager(MainWindowManager):
         self._messages = []
 
         editor_factory().register_editor_type(PathEditor)
+        # editor_factory().register_editor_type(ImageEditor)
 
     def create_docked_view_dock(self, view, hidden=False, area=None):
         dock = super(SmksWindowManager, self).create_docked_view_dock(view, hidden, area)
