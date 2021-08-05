@@ -18,6 +18,12 @@ from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.action.video import ConversionPresets
 
 
+from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
+from smks_studio.flow.organ.project.film.layout import Layout
+
+from smks_studio.flow.organ.project.prod.kitsu import KitsuClient
+
+
 def map_linux_path(path):
     path = path.replace('\\', '/')
     if path.startswith('X:'):
@@ -477,6 +483,25 @@ class VersioningSettings(SmksObject):
 
     system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
 
+class ProdTrackerClientChoice(flow.values.ChoiceValue):
+    AQUARIUM, KITSU = 'Aquarium', 'Kitsu'
+    CHOICES = [AQUARIUM, KITSU]
+    DEFAULT = KITSU
+
+class ProdTrackerSettings(SmksObject):
+
+    system = flow.Param(ProdTrackerClientChoice.DEFAULT, ProdTrackerClientChoice)
+    aquarium = flow.Child(AquariumClient)
+    kitsu = flow.Child(KitsuClient)
+
+    layout_task_name = flow.Param("")
+    anim_task_name = flow.Param("")
+    lighting_task_name = flow.Param("")
+    anim_blocking_task_name = flow.Param("")
+    anim_spline_task_name = flow.Param("")
+    anim_polish_task_name = flow.Param("")
+    compositing_task_name = flow.Param("")
+
 
 class Admin(SmksObject):
 
@@ -490,6 +515,8 @@ class Admin(SmksObject):
     organ = flow.Child(OrganActions)
     conversion_presets = flow.Child(ConversionPresets)
     versioning_system = flow.Child(VersioningSettings)
+    production_tracker = flow.Child(ProdTrackerSettings)
+
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
