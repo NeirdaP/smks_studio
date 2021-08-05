@@ -147,9 +147,7 @@ class ClearOutputs(SmksAction):
         self._outputs.touch()
 
 
-class AnimFbx(File):
-
-    ICON = 'model'
+class AnimOutput(File):
 
     _asset_task = flow.Parent()
     _asset = flow.Parent(4)
@@ -158,16 +156,33 @@ class AnimFbx(File):
 
     def path(self):
         path = os.path.join(self.path_dirname().replace(r'\Anim', ''), self.path_basename())
-        print('ALLEZ Y, ROULEZ ROULEZ', path)
         return path
-
-    def path_extension(self):
-        return 'fbx'
 
     def path_basename(self):
         asset_name = self._asset.name()
         asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
         return asset_type + '_' + asset_name + '_output.' + self.path_extension()
+
+
+class AnimFbx(AnimOutput):
+    ICON = 'fbx'
+
+    def path_extension(self):
+        return 'fbx'
+
+
+class AnimObj(AnimOutput):
+    ICON = 'model'
+
+    def path_extension(self):
+        return 'obj'
+
+
+class AnimAnim(AnimOutput):
+    ICON = 'anim'
+
+    def path_extension(self):
+        return 'anim'
 
 
 class SubmitMakeOutputsAction(RunJobAction):
@@ -196,17 +211,15 @@ class MakeOutputsJob(MayaLocalJob):
         return "Maya", self._task_group.anim.asset.setup.scene.get_environment_namespace()
 
     def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         anim_scene = self._task_group.anim.scene.filename.get()
         fbx = self._task_group.anim.outputs.fbx.filename.get()
-        obj = None
+        obj = self._task_group.anim.outputs.obj.filename.get()
+        anim = self._task_group.anim.outputs.anim.filename.get()
         maya_settings = self.get_maya_settings()
 
         worker.set_log_filename(self.get_log_filename())
-        # TODO: Zhu-Li, do the thing !
-        print('Zhu-Li, do the thing !')
-        self._task_group.anim.outputs.make_outputs(worker, maya_settings, anim_scene, fbx, obj)
+        self._task_group.anim.outputs.make_outputs(worker, maya_settings, anim_scene, fbx, obj, anim)
         self._task_group.anim.outputs.touch()
         self._task_group.anim.touch()
 
@@ -247,9 +260,8 @@ class AnimOutputs(SmksObject, FolderMixin):
     _asset = flow.Parent(3)
 
     fbx = flow.Child(AnimFbx)
-    #obj = flow.Child(AnimObj)
-
-    # TODO: check if needs to add output from kabaret
+    obj = flow.Child(AnimObj)
+    anim = flow.Child(AnimAnim)
 
     clear_outputs = flow.Child(ClearOutputs)
 
@@ -258,29 +270,43 @@ class AnimOutputs(SmksObject, FolderMixin):
         log = flow.Child(EventLog).ui(hidden=True)
         last_job = flow.Child(GoToLastUpdateJobAction).ui(hidden=True)
 
-    def make_fbx(self, worker, fbx_file):
+    def make_outputs(self, worker, maya_settings, anim_scene, fbx, obj, anim):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        try:
-            utils.export_file(fbx_file, worker.message)
-        except Exception as e:
-            import traceback
-            worker.message("Error when exporting fbx : \n%s" % traceback.format_exc())
-
-    def make_outputs(self, worker, maya_settings, anim_scene, fbx, obj):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
-
-        NB_STEPS = 3
+        NB_STEPS = 4
 
         worker.set_progress(1, NB_STEPS, 'Open Anim')
+        utils.open_scene(anim_scene, maya_settings, worker.message)
 
-        assets_module.open_scene(anim_scene, maya_settings, worker.message)
-
+        # .fbx export
         worker.set_progress(2, NB_STEPS, 'Make fbx output')
-        self.make_fbx(worker, fbx)
         self.fbx.add_to_versioning()
-        # worker.set_progress(3, NB_STEPS, 'Make obj output')
-        # self.make_obj(worker, obj)
+        try:
+            utils.export_file(fbx, worker.message)
+        except Exception:
+            import traceback
+            worker.message("Error when exporting fbx : \n%s" % traceback.format_exc())
+        # self.fbx.do_publish("First version")
+
+        # .obj export
+        worker.set_progress(3, NB_STEPS, 'Make obj output')
+        self.obj.add_to_versioning()
+        try:
+            utils.export_file(obj, worker.message)
+        except Exception:
+            import traceback
+            worker.message("Error when exporting obj : \n%s" % traceback.format_exc())
+        # self.obj.do_publish("First version")
+
+        # .anim export
+        worker.set_progress(4, NB_STEPS, 'Make anim output')
+        self.obj.add_to_versioning()
+        try:
+            utils.export_file(anim, worker.message)
+        except Exception:
+            import traceback
+            worker.message("Error when exporting anim : \n%s" % traceback.format_exc())
+        # self.anim.do_publish("First version")
 
 
 class AnimUnitTest(MayaLocalJob):
@@ -330,10 +356,8 @@ class Anim(AssetTask):
     _unit_test = flow.Child(AnimUnitTest)
 
     def on_validate(self, rvs_file):
-        if rvs_file is not self.scene:
-            raise Exception('Wait Whaaaaat ??? who\'s that file ?!?', rvs_file.filename.get())
-
         # TODO : export fbx and obj and add it to versioning
+        pass
 
     def unit_test(self):
         import logging
