@@ -601,7 +601,7 @@ class Bank(SmksObject, FolderMixin):
             os.makedirs(path)
         # if not self.anim_bank.is_versioned():
         #     self.anim_bank.add_to_versioning()
-        return self.anim_bank.path()
+        return self.anim_bank.get_direct_write_path(in_repo=True)
 
     def get_asset_count(self):
         return len(self.assets)
