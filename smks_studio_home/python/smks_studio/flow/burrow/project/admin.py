@@ -190,7 +190,7 @@ class ProdTrackerClientChoice(flow.values.ChoiceValue):
 
 class ProdTrackerSettings(SmksObject):
 
-    system = flow.Param(VersioningSystemChoice.DEFAULT, ProdTrackerClientChoice)
+    system = flow.Param(ProdTrackerClientChoice.DEFAULT, ProdTrackerClientChoice)
     aquarium = flow.Child(AquariumClient)
     kitsu = flow.Child(KitsuClient)
 

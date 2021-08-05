@@ -163,6 +163,9 @@ def install_kabaret_ui_client():
             self.last_reminder_time = time.time()
             self.kabaret_context = None
 
+            if getpass.getuser() in ('firegreen', 'max'):
+                logging.getLogger('kabaret.smks_studio').setLevel(logging.DEBUG)
+
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
             import time

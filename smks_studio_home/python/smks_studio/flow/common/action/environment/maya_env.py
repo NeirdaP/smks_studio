@@ -174,9 +174,11 @@ class VrayEnvironment(PluginEnvironment):
 
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
+            print(path)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
+            logging.getLogger('kabaret.smks_studio.maya').debug("get path %r" % path)
             return str(path)
 
         self.add_environment_path('MAYA_RENDER_DESC_PATH', get_vray_path('maya_root/bin/rendererDesc'))
@@ -249,10 +251,12 @@ class VrayNextEnvironment(VrayEnvironment):
 
         def get_vray_path(vray_filename):
             path = os.path.join(vray_dir, vray_filename)
+            print(path)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
-            return path
+            logging.getLogger('kabaret.smks_studio.maya').debug("get path %r" % path)
+            return str(path)
 
         self.add_environment_path('MAYA_RENDER_DESC_PATH', get_vray_path('maya_root/bin/rendererDesc'))
         os.environ['VRAY_FOR_MAYA%s_MAIN' % (maya_version,)] = get_vray_path('maya_vray')
@@ -817,7 +821,7 @@ class MayaEnvironment(Environment):
             logger.warning('SUPA_TOOLS_ROOT not defined in environ')
 
         for plugin in self.plugins.mapped_items():
-            logger.info("Install plugin: %s" % plugin.name())
+            logger.info("Install plugin: %s:%s" % (plugin.__class__.__name__, plugin.name()))
             plugin.install(maya_version)
 
     def empty_file_content(self, filename):
