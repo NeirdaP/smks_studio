@@ -226,7 +226,7 @@ class SendToProdTrackerAction(SmksAction):
 
         return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
-    def send_sequence_to_split_to_prod_tracker(self, project, task_name, film_name, sequence_name, force=False, preset=None):
+    def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, force=False, preset=None):
 
         from smks_studio.utils.file import file_modification_date
 
@@ -473,13 +473,8 @@ class SendToProdTrackerAction(SmksAction):
                 except Exception as e:
                     logging.getLogger("kabaret.smks_studio.image").error(str(e))
 
-        else:  # Todo: Implements splitted shots
-            project = self.root().project()
+        else:
             self.send_sequence_to_split_to_prod_tracker(project, task_name, film_name, sequence_name)
-
-            logging.getLogger("kabaret.smks_studio.image").warning("Splitted layout shot needs to be implements")
-
-
 
 class OrganPlayBlastGroup(PlayBlastGroup):
 
