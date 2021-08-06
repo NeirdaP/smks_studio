@@ -116,11 +116,17 @@ class SendToProdTrackerAction(SmksAction):
         id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)["id"]
         return id
 
-    def _get_task_prod_tracker_id(
-            self):  # Use this function at first but if it's null => search with the function by_name
+    def _get_task_prod_tracker_id(self):  # Use this function at first but if it's null => search with the function by_name
         return self._task._prod_tracker_id.get()  # TO CHECK IF IT'S A LAYER OR NOT BEFORE
 
     def send_to_prod_tracker(self, project, prod_tracker_id, force=False, preset=None):
+        """
+        :param project: project kabaret object
+        :param prod_tracker_id: id where to send the blast
+        :param force:
+        :param preset:
+        :return: The preview file path (tmp folder)
+        """
         from smks_studio.flow.common.file.blast import PlayBlastGroup
 
         import glob
@@ -210,15 +216,127 @@ class SendToProdTrackerAction(SmksAction):
                 self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                 movie_path = self._product.movie.path()
 
-        status_name = '' # Get the correct status name # Todo: Generalize it for all project, this metho
+        status_name = '' # Get the correct status name # Todo: Generalize it for all project, this methode is dirty
         prod_tracker._update_status() # To be sure that the _status var is not emppty
         for i, status in prod_tracker._status.items():
             if self.task_status.get().lower() in status['short_name'].lower():
                 status_name = status['name']
         if not status_name:
-            status_id = self.task_status.get()
+            status_name = self.task_status.get()
 
-        prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
+        return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
+
+    def send_sequence_to_split_to_prod_tracker(self, project, task_name, film_name, sequence_name, force=False, preset=None):
+
+        from smks_studio.utils.file import file_modification_date
+
+        import glob
+        import json
+        import shutil
+        import tempfile
+        import os
+        import logging
+        # Get all relative shots name and start/end frame and loop over it
+        #
+        print("Get all relative shots name and start/end frame and loop over it")
+
+
+
+        for shot in self._sequence.shots.mapped_items():
+            shot_name = shot.name()
+            last = shot.montage.last.get()
+            start = shot.montage.first.get()
+            duration = last - start
+            prod_tracker_id = self._get_prod_tracker_task_id_by_name(task_name, film_name, sequence_name, shot_name)
+
+            project = self.root().project()
+            prod_tracker = project.production_tracker_client()
+            preset = self.conversion_preset.get_preset()
+
+            movie_path = ''
+
+            fps = project.get_settings().image.frame_rate.get()
+
+
+            source_path = self._product.folder.get_direct_read_path()  # It is a PlayBlastGroup because it is a sequence
+
+            if not force:
+                try:
+                    movie = self._product.movie
+                except AttributeError:
+                    pass
+                else:
+                    movie_path = movie.get_direct_read_path()
+                    if os.path.isdir(source_path):
+                        last_conversion = file_modification_date(movie_path)
+                        files = os.listdir(source_path)
+                        for file in files:
+                            if file_modification_date(os.path.join(file)) + 50 > last_conversion:
+                                movie_path = ''
+                                break
+
+            if not movie_path or not os.path.isfile(movie_path):
+
+                source_path = self.get_product_images_info()[0]  # We don't get the start frame and end frame from here
+                directory = os.path.dirname(source_path)
+                meta_files = glob.glob1(directory, "*.meta")
+                meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+
+                data = {}
+                logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+                if os.path.exists(meta_file):
+                    with open(meta_file) as fp:
+                        data = json.load(fp)
+                    fps = data.get("frame_rate", fps)
+
+                if data:
+                    duration = min(data.get('frame_count'), duration)
+
+                format = 'mp4'
+                if preset:
+                    parameters = preset.get_parameters()
+                    if parameters.get('output_video_format'):
+                        format = parameters['output_video_format']
+                        del parameters['output_video_format']
+                    if parameters.get('frame_rate'):
+                        del parameters['frame_rate']
+                else:
+                    parameters = dict()
+                    if movie_path.endswith('.mov'):
+                        parameters["output_video_format"] = "mov"
+                        parameters["output_pixel_format"] = "yuv422p"
+                        parameters["output_video_codec"] = "prores"
+                        parameters["output_encode_mode"] = "veryslow"
+                    else:
+                        parameters["output_pixel_format"] = "yuv420p"
+                        parameters["output_video_codec"] = "libx264"
+
+                ext = source_path.split(".")[-1]
+                if ext == "exr":
+                    parameters["layer"] = ""
+                    parameters["gamma"] = 2.2
+
+                movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+                sounds = self.get_sounds()
+                ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
+                                              sounds=sounds, **parameters)
+                try:
+                    shutil.copyfile(movie_path, self._product.movie.path())
+                except AttributeError:
+                    pass
+                else:
+                    self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
+                    movie_path = self._product.movie.path()
+
+            status_name = ''  # Get the correct status name # Todo: Generalize it for all project, this methode because it is dirty
+            prod_tracker._update_status()  # To be sure that the _status var is not emppty
+            for i, status in prod_tracker._status.items():
+                if self.task_status.get().lower() in status['short_name'].lower():
+                    status_name = status['name']
+            if not status_name:
+                status_id = self.task_status.get()
+
+            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
     def get_product_images_info(self):
         """
@@ -356,6 +474,9 @@ class SendToProdTrackerAction(SmksAction):
                     logging.getLogger("kabaret.smks_studio.image").error(str(e))
 
         else:  # Todo: Implements splitted shots
+            project = self.root().project()
+            self.send_sequence_to_split_to_prod_tracker(project, task_name, film_name, sequence_name)
+
             logging.getLogger("kabaret.smks_studio.image").warning("Splitted layout shot needs to be implements")
 
 
