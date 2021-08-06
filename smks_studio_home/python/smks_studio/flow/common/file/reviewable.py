@@ -443,6 +443,10 @@ class ReviewableFolder(Folder):
             if default_layer in render_layers:
                 render_layer = default_layer
                 break
+        for layer in render_layers:
+            if '.rgba' in layer:
+                render_layer = layer
+                break  # Todo : CHECK IT
         if render_layer:
             product = products[render_layer]
         else:
