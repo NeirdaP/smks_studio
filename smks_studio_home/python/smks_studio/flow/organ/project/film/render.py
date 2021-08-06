@@ -272,6 +272,7 @@ class RenderFolders(flow.Map, FolderMixin):
             return self.get_mapped('Render_RGB').default_product(direct_path)
         if self.has_mapped_name('Out'):
             return self.get_mapped('Out').default_product(direct_path)
+
         return self.mapped_items()[0].default_product(direct_path)
 
     def products(self, direct_path=False, update=False):

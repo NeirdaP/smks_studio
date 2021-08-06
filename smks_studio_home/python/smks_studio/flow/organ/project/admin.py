@@ -19,7 +19,6 @@ from smks_studio.flow.common.action.video import ConversionPresets
 
 
 from smks_studio.flow.common.prod_trackers.aquarium import AquariumClient
-from smks_studio.flow.organ.project.film.layout import Layout
 
 from smks_studio.flow.organ.project.prod.kitsu import KitsuClient
 
@@ -487,6 +486,14 @@ class ProdTrackerClientChoice(flow.values.ChoiceValue):
     AQUARIUM, KITSU = 'Aquarium', 'Kitsu'
     CHOICES = [AQUARIUM, KITSU]
     DEFAULT = KITSU
+
+class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
+
+    RND, APP, DIR_REV, INFO, OMIT, HLD, RTK_TECH, SUP_REV, TO_VALID, TO_DO, WTS, WIP =\
+            'RND', 'APP', 'DIR REV', 'INFO', 'OMIT', 'HLD', 'RTK TECH', 'SUP REV', 'TO VALID', 'TO DO', 'WTS', 'WIP'
+    CHOICES = [RND, APP, DIR_REV, INFO, OMIT, HLD, RTK_TECH, SUP_REV, TO_VALID, TO_DO, WTS, WIP]
+    DEFAULT = SUP_REV
+
 
 class ProdTrackerSettings(SmksObject):
 

@@ -47,6 +47,9 @@ class SendToProdTrackerAction(SmksAction):
     corresponding task that as been filled up in the Production Tracking Admin Settings of the Organ Project.
     Have a good day :)
     """
+
+    from smks_studio.flow.organ.project.admin import ProdTrackerStatusChoiceOption
+
     icon = 'prod'
     SPLITTED_SHOT, NORMAL_LAYOUT = LayoutChoiceOption.SPLITTED_SHOT, \
                                    LayoutChoiceOption.NORMAL_LAYOUT
@@ -63,7 +66,7 @@ class SendToProdTrackerAction(SmksAction):
 
     conversion_preset = flow.Param("", ConversionPreset).watched()
     force = flow.BoolParam()
-    task_status = flow.SessionParam(None)
+    task_status = flow.Param(ProdTrackerStatusChoiceOption.DEFAULT, ProdTrackerStatusChoiceOption)
 
     DEFAULT_MESSAGE = "Are you're about to send it to the production tracker"
 
@@ -101,9 +104,8 @@ class SendToProdTrackerAction(SmksAction):
         prod_tracker._fill_ui(ui)
         ui['icon'] = prod_tracker.ICON
 
-    def _get_prod_tracker_task_id_by_name(self, task_name, film_name, sequence_name,
-                                          shot_name):  # Get the task kitsu ID grâce au nom de la task qu'on recup dans les paramètres du projet
-        """
+    def _get_prod_tracker_task_id_by_name(self, task_name, film_name, sequence_name, shot_name):
+        """ Get the task kitsu ID with the given task name, film name, sequence name, and shot name
         :param task_name: Name of the task to find
         :param film_name: Name of the film name (or episode)
         :param sequence_name: Name of the sequence
@@ -111,9 +113,7 @@ class SendToProdTrackerAction(SmksAction):
         :return: Return the production tracker id of the task
         """
         prod_tracker = self.root().project().production_tracker_client()
-
         id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)["id"]
-
         return id
 
     def _get_task_prod_tracker_id(
@@ -195,7 +195,7 @@ class SendToProdTrackerAction(SmksAction):
 
             ext = source_path.split(".")[-1]
             if ext == "exr":
-                parameters["layer"] = self._product.get_main_exr_layer()
+                parameters["layer"] = ""
                 parameters["gamma"] = 2.2
 
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
@@ -210,17 +210,31 @@ class SendToProdTrackerAction(SmksAction):
                 self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                 movie_path = self._product.movie.path()
 
-        prod_tracker.add_preview(prod_tracker_id, movie_path, task_status="RND")
+        status_name = '' # Get the correct status name # Todo: Generalize it for all project, this metho
+        prod_tracker._update_status() # To be sure that the _status var is not emppty
+        for i, status in prod_tracker._status.items():
+            if self.task_status.get().lower() in status['short_name'].lower():
+                status_name = status['name']
+        if not status_name:
+            status_id = self.task_status.get()
+
+        prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
     def get_product_images_info(self):
         """
         :return: tuple (sequence directory, start frame, duration)
         """
         from smks_studio.utils.file import get_sequence_pattern, get_frame_id
+        from smks_studio.flow.organ.project.film.render import RenderFolders
         import os
-        folder = self._product.folder
 
-        product = folder.default_product(force_update=True)
+        if not isinstance(self._product, RenderFolders):
+            folder = self._product.folder
+            product = folder.default_product()
+        else:
+            folder = self._product
+
+        product = folder.default_product()
         if not product:
             product = self._product.folder.products(True, True)
             if not product:
@@ -320,7 +334,7 @@ class SendToProdTrackerAction(SmksAction):
 
             id = self._task._prod_tracker_id.get()
             # Make sure that the current task is on Kitsu
-            if id == 0:
+            if id == 0 or isinstance(self._task, Anim):  # The task's id has to be change when it change the task type
                 if not task_name == '':
                     id = self._get_prod_tracker_task_id_by_name(task_name, film_name, sequence_name,
                                                                 shot_name)  # Local function that will search the id
