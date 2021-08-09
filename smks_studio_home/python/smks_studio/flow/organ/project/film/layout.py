@@ -244,8 +244,12 @@ class Layout(Anim):
 
             project = self.root().project()
             casting = shot.casting
+
+            # update current_casting_namespaces by substracting the difference between edit_shot casting
+            # and current_casting_namespaces
             current_casting_namespaces = casting.mapped_names()
             casted_infos = info.get('casting', [])
+
             for bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene in casted_infos.values():
                 if namespace not in current_casting_namespaces:
                     asset = None
@@ -260,11 +264,13 @@ class Layout(Anim):
                         casting.add_asset(asset, cast_id)
                     else:
                         errors.append('Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
-
+                else:
+                    current_casting_namespaces.remove(namespace)
             namespaces = [i[4] for i in casted_infos]
             for ns in current_casting_namespaces:
                 if ns not in namespaces:
                     casting.remove(ns)
+
 
             casting.touch()
 
