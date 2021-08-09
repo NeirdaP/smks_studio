@@ -1060,6 +1060,7 @@ class ShotLineCtrls(QtWidgets.QToolBar):
     def _on_edit_mode_unlocked(self):
 
         if self.shot_line.edit_mode() == self.shot_line.LOCKED:
+            self.shot_line.set_edit_mode(self.shot_line.SINGLE)
             self._auto_arrange_action.setEnabled(True)
             self.lock_action.setIcon(UNLOCK_ICON)
             self.lock_action.setToolTip("Lock/unlock handles\n"
