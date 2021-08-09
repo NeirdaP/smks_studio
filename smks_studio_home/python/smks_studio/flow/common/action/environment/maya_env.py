@@ -479,8 +479,9 @@ class YetiEnvironment(PluginEnvironment):
         # self.add_environment_path('MAYA_MODULE_PATH', get_yeti_path(''))
         self.add_environment_path('XBMLANGPATH', get_yeti_path('icons'))
 
-        self.add_environment_path('VRAY_PLUGINS_x64', get_yeti_path('bin'))
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_yeti_path('bin'))
+        # Obsolete after vray 4
+        # self.add_environment_path('VRAY_PLUGINS_x64', get_yeti_path('bin'))
+        # self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_yeti_path('bin'))
 
         self.add_environment_path('VRAY_PLUGINS', get_yeti_path('bin'))
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,), get_yeti_path('bin'))
