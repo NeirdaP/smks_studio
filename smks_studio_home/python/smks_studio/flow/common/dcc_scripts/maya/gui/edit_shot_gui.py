@@ -1748,14 +1748,14 @@ class LayoutPanel(QtWidgets.QWidget):
         self._on_shot_selection_changed(selected_shots, clear_casting_selection=False)
     
     def auto_arrange_shots(self):
-        shots = sorted([ (shot.shot_name, shot) for shot in self.shot_line.shots() ])
+        shots = sorted([(shot.shot_name, shot) for shot in self.shot_line.shots()])
         last_last = None
         for _, shot in shots:
             if last_last is None:
                 last_last = shot.last
                 continue
             new_first = last_last+1
-            new_last = new_first+shot.nb_frames
+            new_last = new_first+shot.nb_frames-1
             last_last = new_last
             shot.set_first(new_first)
             shot.set_last(new_last)
