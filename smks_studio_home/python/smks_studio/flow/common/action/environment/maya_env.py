@@ -442,7 +442,8 @@ class GolaemEnvironment(PluginEnvironment):
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_golaem_path('plug-ins'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_golaem_path('script'))
         # self.add_environment_path('MAYA_MODULE_PATH', get_golaem_path(''))
-        self.add_environment_path('VRAY_PLUGINS_x64', get_golaem_path('procedurals'))
+        # Obsolete after vray 4
+        # self.add_environment_path('VRAY_PLUGINS_x64', get_golaem_path('procedurals'))
         self.add_environment_path('VRAY_FOR_MAYA_SHADERS', get_golaem_path('shaders'))
 
         os.environ['golaem_LICENSE'] = '4101@SUPAFARM01'
