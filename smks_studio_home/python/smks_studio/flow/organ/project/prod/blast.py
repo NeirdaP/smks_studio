@@ -40,6 +40,36 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
         else:
             ui["hidden"] = True
 
+class RenderFolderOption(flow.values.ChoiceValue):
+    """
+    Get all the render folder that are available
+    """
+
+    _task = flow.Parent(3)
+    _comp_folders = flow.Parent(2)
+
+    def choices(self):
+        from smks_studio.flow.organ.project.film.render import RenderFolders
+
+        rows = []
+        # We can fill the ui only if the parent are RenderFolders
+        if isinstance(self._comp_folders, RenderFolders):
+            # Here we clean the name to get only the suffix of the folders
+            prefix = self._comp_folders.mapped_type().get_layer_folder_prefix_for_layers(self._comp_folders)
+            prefix_len = len(prefix)
+            for item in self._comp_folders.mapped_items():
+                row = item.path_basename()[prefix_len:]  # Firegreen style
+                rows.append(row)
+            if not self.get():
+                self.set_default_value(rows[0])
+        return rows
+
+    def _fill_ui(self, ui):
+        # Display the context only if it is a render layer task
+        if self._task.name() == "comp" or self._task.name() == "lighting":
+            ui["hidden"] = False
+        else:
+            ui["hidden"] = True
 
 class SendToProdTrackerAction(SmksAction):
     """
@@ -73,6 +103,7 @@ class SendToProdTrackerAction(SmksAction):
     # Hidden by default
     anim_type = flow.Param(AnimChoiceOption.DEFAULT, AnimChoiceOption)
     layout_option = flow.Param(LayoutChoiceOption.DEFAULT, LayoutChoiceOption)
+    render_folder = flow.Param("", RenderFolderOption)
 
     OK, CANCEL = "Upload it !", "Cancel"
 
@@ -144,7 +175,11 @@ class SendToProdTrackerAction(SmksAction):
         if isinstance(self._product, PlayBlastGroup):
             source_path = self._product.folder.get_direct_read_path()
         else:  # It is a RenderFolder
-            source_path = self._product.mapped_items()[0].get_first_frame_full_path()
+
+            folders = self._product.mapped_items()
+            for folder in folders:
+                if folder.name().endswith(self.render_folder.get()):
+                    source_path = folder.get_first_frame_full_path()
         movie_path = ''
 
         if not force:
@@ -163,9 +198,11 @@ class SendToProdTrackerAction(SmksAction):
                             break
 
         if not movie_path or not os.path.isfile(movie_path):
-
-            # Change it to splitted layout anim
-            source_path, start, duration = self.get_product_images_info()
+            montage = self._task.get_montage()
+            source_path = self.get_product_images_info(product_name=self.render_folder.get())[0]
+            start = montage.first.get()
+            end = montage.last.get()
+            duration = end - start + 1
             directory = os.path.dirname(source_path)
             meta_files = glob.glob1(directory, "*.meta")
             meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
@@ -224,7 +261,7 @@ class SendToProdTrackerAction(SmksAction):
         if not status_name:
             status_name = self.task_status.get()
 
-        return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
+        return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
 
     def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, force=False, preset=None):
 
@@ -237,16 +274,13 @@ class SendToProdTrackerAction(SmksAction):
         import os
         import logging
         # Get all relative shots name and start/end frame and loop over it
-        #
-        print("Get all relative shots name and start/end frame and loop over it")
-
-
 
         for shot in self._sequence.shots.mapped_items():
+
             shot_name = shot.name()
             last = shot.montage.last.get()
             start = shot.montage.first.get()
-            duration = last - start
+            duration = (last - start) + 1  # Take in count the first frame
             prod_tracker_id = self._get_prod_tracker_task_id_by_name(task_name, film_name, sequence_name, shot_name)
 
             project = self.root().project()
@@ -256,7 +290,6 @@ class SendToProdTrackerAction(SmksAction):
             movie_path = ''
 
             fps = project.get_settings().image.frame_rate.get()
-
 
             source_path = self._product.folder.get_direct_read_path()  # It is a PlayBlastGroup because it is a sequence
 
@@ -336,10 +369,11 @@ class SendToProdTrackerAction(SmksAction):
             if not status_name:
                 status_id = self.task_status.get()
 
-            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
+            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
 
-    def get_product_images_info(self):
+    def get_product_images_info(self, product_name=None):
         """
+        :param product_name: Optional argument to get a specific folder
         :return: tuple (sequence directory, start frame, duration)
         """
         from smks_studio.utils.file import get_sequence_pattern, get_frame_id
@@ -347,12 +381,17 @@ class SendToProdTrackerAction(SmksAction):
         import os
 
         if not isinstance(self._product, RenderFolders):
-            folder = self._product.folder
-            product = folder.default_product()
+            folder = self._product.folder #Change folder
         else:
             folder = self._product
+        if not product_name:
+            product = folder.default_product()
+        else:  # Get the correct folder if it's specified
+            folders = folder.mapped_items()
+            for folder in folders:
+                if folder.name().endswith(product_name):
+                    product = folder.default_product()
 
-        product = folder.default_product()
         if not product:
             product = self._product.folder.products(True, True)
             if not product:
@@ -426,7 +465,7 @@ class SendToProdTrackerAction(SmksAction):
         if isinstance(self._task, Layout):
             film_name = self._film.name()
             sequence_name = self._sequence.name()
-            shot_name = sequence_name
+            shot_name = "_SEQ"  # Todo: Here change with the feedback
             task_name = prod_settings.layout_task_name.get()
         else:
 
@@ -474,7 +513,7 @@ class SendToProdTrackerAction(SmksAction):
                     logging.getLogger("kabaret.smks_studio.image").error(str(e))
 
         else:
-            self.send_sequence_to_split_to_prod_tracker(project, task_name, film_name, sequence_name)
+            self.send_sequence_to_split_to_prod_tracker(task_name, film_name, sequence_name, shot_name)
 
 class OrganPlayBlastGroup(PlayBlastGroup):
 

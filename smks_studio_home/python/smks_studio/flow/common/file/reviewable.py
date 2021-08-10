@@ -446,7 +446,7 @@ class ReviewableFolder(Folder):
         for layer in render_layers:
             if '.rgba' in layer:
                 render_layer = layer
-                break  # Todo : CHECK IT
+                break
         if render_layer:
             product = products[render_layer]
         else:
