@@ -387,12 +387,13 @@ class KitsuClient(ProdTrackerClient):
         return list_path
 
     @handle_route_error
-    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None):
+    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None, sequence_image_folder=None):
         """
         :param task: task kitsu id
         :param preview_file: path of the file to upload to kitsu
         :param is_main_preview:
         :param task_status:
+        :param (str) sequence_image_folder: Optional string to send to add the folder info
         :return: return the preview_file
         """
 
@@ -405,7 +406,10 @@ class KitsuClient(ProdTrackerClient):
                 self._update_status()
             task_status = self._status_by_name.get(task_status)
             task_status = task_status['id'] if task_status else task['task_status_id']
-        comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s" % preview_file, self._current_user)
+        if not sequence_image_folder:
+            comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s" % preview_file, self._current_user)
+        else:
+            comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s from the image sequence : %s" % (preview_file, sequence_image_folder), self._current_user)
         preview_file = gazu.task.add_preview(task, comment, preview_file)
         if is_main_preview:
             gazu.task.set_main_preview(preview_file)
