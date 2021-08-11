@@ -225,13 +225,13 @@ class Shot(object):
         self.highlight = False
         self.rect = None
         
-        self._default_bg_color = QtGui.QColor('#2986ff')
-        self._need_save_bg_color = QtGui.QColor('#ff5e5e')
+        self._default_bg_color = QtGui.QColor(100, 100, 200)
+        self._need_save_bg_color = QtGui.QColor(160, 80, 60)
         self._saving_bg_color = QtGui.QColor('#FFFF88')
         self.bg_color = self._default_bg_color
         
-        self._default_bg_color_hi = QtGui.QColor('#6eadff')
-        self._need_save_bg_color_hi = QtGui.QColor('#ffc587')
+        self._default_bg_color_hi = QtGui.QColor(140, 150, 220)
+        self._need_save_bg_color_hi = QtGui.QColor(220, 140, 120)
         self._saving_bg_color_hi = QtGui.QColor('#FFFFDD')
         self.bg_color_hi = self._default_bg_color_hi
         
@@ -622,7 +622,8 @@ class ShotLine(QtWidgets.QWidget):
         if km & QtCore.Qt.ControlModifier:
             shot.set_selected(not shot.is_selected())
         elif km & QtCore.Qt.ShiftModifier:
-            shot.set_selected(True)
+            if shot:
+                shot.set_selected(True)
         else:
             for s in self._shots:
                 s.set_selected(False)
@@ -842,11 +843,11 @@ class ShotLine(QtWidgets.QWidget):
         zoom_threshold = 0.1
 
         if event.modifiers() == QtCore.Qt.AltModifier:
-            self.zoom_factor += event.delta() / 4000
+            self.zoom_factor += float(event.delta()) / 4000
             if self.zoom_factor <= zoom_threshold:
                 self.zoom_factor = zoom_threshold
         else:
-            self.zoom_factor += event.delta()/1000
+            self.zoom_factor += float(event.delta())/1000
             if self.zoom_factor <= zoom_threshold:
                 self.zoom_factor = zoom_threshold
 
@@ -932,6 +933,35 @@ class ShotLineCtrls(QtWidgets.QToolBar):
     
     def __init__(self, parent, shot_line, layout_panel):
         super(ShotLineCtrls, self).__init__(parent)
+
+        self.setStyleSheet(
+            "QWidget {"
+            "   background: rgb(160, 80, 60);"
+            "}"
+            
+            "QToolBar {"
+            "   background: rgb(160, 80, 60);"
+            "}"
+
+            "QAbstractButton:checked {"
+            "   background: rgb(130, 50, 30);"
+            "}"
+
+            "QToolTip {"
+            "   background-color: rgb(180, 100, 60);"
+            "   color: rgb(255, 255, 224);"
+            "}"
+
+            "QMessageBox{"
+            "    background-color: rgb(50, 50, 70);"
+            "    color: rgb(50, 50, 70)"  
+            "}"
+            "QMessageBox QLabel {"
+            "    background-color: rgb(50, 50, 70);"
+            "}"
+
+        )
+
         self.shot_line = shot_line
         self.layout_panel = layout_panel
 
@@ -948,7 +978,6 @@ class ShotLineCtrls(QtWidgets.QToolBar):
         self.lock_action.setIcon(resources.get_icon(("icons.flow", "lock")))
         self.addAction(self.lock_action)
         self.lock_b = self.widgetForAction(self.lock_action)
-        self.lock_b.setDown(True)
 
         self.addSeparator()
         # Handles modes
@@ -1013,16 +1042,6 @@ class ShotLineCtrls(QtWidgets.QToolBar):
         a.setIcon(UPDATE_ICON)
         self.addAction(a)
 
-        self.setStyleSheet(
-
-            "border-style: none;"
-            "QAction::pressed"
-            "{"
-            "background-color : red;"
-            "}"
-
-        )
-
     def _on_lock_button_pressed(self):
 
         if self.shot_line.edit_mode() is self.shot_line.LOCKED:
@@ -1031,23 +1050,24 @@ class ShotLineCtrls(QtWidgets.QToolBar):
             self.shot_line.set_mouse_mode(self.shot_line.mouse_mode())
             self._set_down_mouse(self.shot_line.mouse_mode())
             self._set_down_handle(self.shot_line.SINGLE)
+
         else:
             self._on_edit_mode_locked()
             self._set_up_all_mouses()
             self._set_up_all_handles()
-            self.lock_b.setDown(True)
+            self.lock_b.setChecked(True)
 
     def _on_mouse_mode_move(self):
         self._on_edit_mode_unlocked()
         self.shot_line.set_mouse_mode(self.shot_line.MOVE)
         self._set_down_mouse(self.shot_line.MOVE)
-        self._set_down_handle(self.shot_line.edit_mode)
+        self._set_down_handle(self.shot_line.edit_mode())
 
     def _on_mouse_mode_select(self):
         self._on_edit_mode_unlocked()
         self.shot_line.set_mouse_mode(self.shot_line.SELECT)
         self._set_down_mouse(self.shot_line.SELECT)
-        self._set_down_handle(self.shot_line.edit_mode)
+        self._set_down_handle(self.shot_line.edit_mode())
 
     def _on_edit_mode_locked(self):
 
@@ -1065,37 +1085,46 @@ class ShotLineCtrls(QtWidgets.QToolBar):
             self.lock_action.setIcon(UNLOCK_ICON)
             self.lock_action.setToolTip("Lock/unlock handles\n"
                                         "(current : UNLOCKED)")
-            self.move_b.setDown(True)
-            self.single_b.setDown(True)
-            self.lock_b.setDown(False)
+            self.move_b.setChecked(True)
+            self.single_b.setChecked(True)
+            self.lock_b.setChecked(False)
 
     def _set_down_handle(self, mode):
 
         if mode == self.shot_line.SINGLE:
             self._set_up_all_handles()
-            self.single_b.setDown(True)
+            self.single_b.setChecked(True)
         elif mode == self.shot_line.BOTH:
             self._set_up_all_handles()
-            self.both_b.setDown(True)
+            self.both_b.setChecked(True)
         elif mode == self.shot_line.ALL:
             self._set_up_all_handles()
-            self.all_b.setDown(True)
+            self.all_b.setChecked(True)
 
     def _set_down_mouse(self, mode):
+
         if mode == self.shot_line.SELECT:
+
             self._set_up_all_mouses()
-            self.select_b.setDown(True)
+            self.select_b.setChecked(True)
+            self.select_b.style().polish(self.select_b)
+
         elif mode == self.shot_line.MOVE:
+
             self._set_up_all_mouses()
-            self.move_b.setDown(True)
+            self.move_b.setChecked(True)
+            self.move_b.style().polish(self.move_b)
+
+            self.move_b.repaint()
+        self.repaint()
 
     def _set_up_all_handles(self):
         for b in (self.single_b, self.both_b, self.all_b):
-            b.setDown(False)
+            b.setChecked(False)
 
     def _set_up_all_mouses(self):
         for b in (self.select_b, self.move_b):
-            b.setDown(False)
+            b.setChecked(False)
 
     def _on_edit_mode_single(self):
         self._on_edit_mode_unlocked()
@@ -1129,20 +1158,21 @@ class ShotLineCtrls(QtWidgets.QToolBar):
         )
         if button != QtWidgets.QMessageBox.Ok:
             return
+
         self.layout_panel.auto_arrange_shots()
 
 
-class ShotSettings(QtWidgets.QWidget):
+class ShotSettings(QtWidgets.QDialog):
 
     def __init__(self, shot, parent=None):
         super(ShotSettings, self).__init__(parent)
 
         self.shot = shot
-        self.window = QtWidgets.QMainWindow()
-        self.window.setWindowTitle("Shot Settings")
-        self.window.setWindowIcon(COGWHEEL_ICON)
-        self.window.resize(150, 150)
-        self.window.setCentralWidget(self)
+
+        self.setWindowTitle("Shot Settings")
+        self.setWindowIcon(COGWHEEL_ICON)
+        self.resize(150, 150)
+
         self.main_layout = QtWidgets.QVBoxLayout()
 
         self.setLayout(self.main_layout)
@@ -1192,7 +1222,7 @@ class ShotSettings(QtWidgets.QWidget):
         self.btn_layout.addWidget(self.cancel_btn)
         self.btn_layout.addWidget(self.ok_btn)
 
-        self.window.show()
+        self.show()
 
     def _on_ok_pressed(self):
         first_frame = int(self.first_frame_qle.text())
@@ -1200,10 +1230,10 @@ class ShotSettings(QtWidgets.QWidget):
         self.shot.set_first(first_frame)
         self.shot.set_last(last_frame)
         self.shot.apply_edits()
-        self.window.close()
+        self.close()
 
     def _on_cancel_pressed(self):
-        self.window.close()
+        self.close()
 
     def keyPressEvent(self, event):
         super(ShotSettings, self).keyPressEvent(event)
@@ -1254,21 +1284,20 @@ class EditFrameNumber(QtWidgets.QLineEdit):
             self.shot.apply_edits()
 
 
-class Help(QtWidgets.QWidget):
+class Help(QtWidgets.QDialog):
     def __init__(self, parent=None):
         super(Help, self).__init__(parent)
-
         self.icon_size = 48
-        self.window = QtWidgets.QMainWindow()
-        self.window.setWindowTitle("Help")
-        self.window.setWindowIcon(HELP_ICON)
-        self.window.resize(150, 150)
-        self.window.setCentralWidget(self)
+        self.window = QtWidgets.QDialog()
+        self.setWindowTitle("Help")
+        self.setWindowIcon(HELP_ICON)
+        self.resize(150, 150)
+
         self.layout = QtWidgets.QGridLayout()
         self.setLayout(self.layout)
 
-
-        lock_str = "Lock or unlock actions on shots, when locked, a shot cant be moved or resized, but you can still change casting"
+        lock_str = "Lock or unlock actions on shots, when locked, a shot cant be moved or resized" \
+                   "but you can still change casting"
         single_str = "Shot handles are controlled separately"
         both_str = "Shot handles are controlled together when shots are next to each other"
         all_str = "Shot handles are controlled together and the following shots will move too"
@@ -1331,7 +1360,7 @@ class Help(QtWidgets.QWidget):
 
             rows += 1
 
-        self.window.show()
+        self.show()
 
     def _add_label(self, parent=None, pix=None, size=20, text="", pos=None):
 
@@ -1339,7 +1368,7 @@ class Help(QtWidgets.QWidget):
         if text:
             lbl.setText(text)
         if pix:
-            lbl.setPixmap(pix.scaled(size, size, QtGui.Qt.KeepAspectRatio))
+            lbl.setPixmap(pix.scaled(size, size, QtCore.Qt.KeepAspectRatio))
         if parent:
             if pos:
                 parent.addWidget(lbl, pos[0], pos[1])
@@ -1432,7 +1461,16 @@ class CastingLists(QtWidgets.QWidget):
 
     def __init__(self, layout_panel):
         super(CastingLists, self).__init__(layout_panel)
-
+        self.setStyleSheet("QWidget {"
+                           "    background: rgb(30, 30, 50);"
+                           "    color: rgb(255, 255, 224);"
+                           "}"
+                           
+                           "QToolTip {"
+                           "   background-color: rgb(255, 255, 255"
+                           "   color: rgb(255, 255, 224);"
+                           "}"
+                           )
         self._items = []
         self._layout_panel = layout_panel
 
@@ -1452,6 +1490,13 @@ class CastingLists(QtWidgets.QWidget):
         self._remove_button.setIcon(_transformed_image)
 
         buttons = QtWidgets.QWidget()
+        buttons.setStyleSheet("QAbstractButton {"
+                              "     background: rgb(50, 50, 80);"
+                              "}"
+                              "QAbstractButton::checked {"
+                              "     background: rgb(20, 20, 50);"
+                              )
+
         buttons_layout = QtWidgets.QVBoxLayout()
         buttons.setLayout(buttons_layout)
 
@@ -1575,6 +1620,22 @@ class LayoutPanel(QtWidgets.QWidget):
     def __init__(self, parent, layout):
         super(LayoutPanel, self).__init__(parent, QtCore.Qt.Window)
 
+        self.setStyleSheet("QWidget{"
+                           "   color: rgb(255, 255, 224);"
+                           "   background: rgb(50, 50, 70);"
+                           "}"
+                           
+                           "QLineEdit{"
+                           "   background: rgb(30, 30, 50);"
+                           "}"
+
+                           "QAbstractButton {"
+                           "   background: rgb(70, 70, 90);"
+                           "   border-bottom: none;"
+                           "}"
+                           )
+        self.setWindowIcon(MONTAGE_ICON)
+        self.setWindowTitle("Edit Shot")
         try:
             import maya
             import maya.cmds
@@ -1634,7 +1695,7 @@ class LayoutPanel(QtWidgets.QWidget):
 
     def _open_help(self):
         help = Help(parent=self)
-
+        help.setObjectName("help")
 
     def closeEvent(self, event):
         global _THE_PANEL 
@@ -1765,6 +1826,4 @@ class LayoutPanel(QtWidgets.QWidget):
 def create_panel(layout):
     from . import find_main_window
     mw = find_main_window()
-    mw.setWindowTitle("Edit Shot")
-    mw.setWindowIcon(MONTAGE_ICON)
     return LayoutPanel(mw, layout)
