@@ -409,7 +409,7 @@ class KitsuClient(ProdTrackerClient):
         if not sequence_image_folder:
             comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s" % preview_file, self._current_user)
         else:
-            comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s from the image sequence : %s" % (preview_file, sequence_image_folder), self._current_user)
+            comment = gazu.task.add_comment(task, task_status, "Post new preview from file: \n %s From the image sequence : \n %s" % (preview_file, sequence_image_folder), self._current_user)
         preview_file = gazu.task.add_preview(task, comment, preview_file)
         if is_main_preview:
             gazu.task.set_main_preview(preview_file)

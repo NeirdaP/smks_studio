@@ -95,7 +95,7 @@ class SendToProdTrackerAction(SmksAction):
     _film_for_shot = flow.Parent(7)
 
     conversion_preset = flow.Param("", ConversionPreset).watched()
-    force = flow.BoolParam()
+    force = flow.BoolParam().ui(hidden=True)
     task_status = flow.Param(ProdTrackerStatusChoiceOption.DEFAULT, ProdTrackerStatusChoiceOption)
 
     DEFAULT_MESSAGE = "Are you're about to send it to the production tracker"
