@@ -113,7 +113,8 @@ class BuildActorJob(MayaLocalJob):
     _project = flow.Parent(7)
 
     def get_environment_namespace(self):
-        return "Maya", self._task_group.shad_anim.asset.setup.scene.get_environment_namespace()
+        from .setup import Setup
+        return "Maya", self._task_group.shad_anim.asset.tasks.get_task_of_type(Setup).scene.get_environment_namespace()
 
     def run_job(self, worker):
         setup_scene = self.get_setup_scene()

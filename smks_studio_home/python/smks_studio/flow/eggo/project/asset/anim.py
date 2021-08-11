@@ -208,7 +208,8 @@ class MakeOutputsJob(MayaLocalJob):
     _task_group = flow.Parent(2)
 
     def get_environment_namespace(self):
-        return "Maya", self._task_group.anim.asset.setup.scene.get_environment_namespace()
+        from .setup import Setup
+        return "Maya", self._task_group.anim.asset.tasks.get_task_of_type(Setup).scene.get_environment_namespace()
 
     def run_job(self, worker):
 
