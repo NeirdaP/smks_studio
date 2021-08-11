@@ -3,6 +3,7 @@
 # """
 import logging
 import nuke
+logger = None
 
 
 def print_message(*args):
@@ -48,3 +49,8 @@ def backdrop_children(backdrop, type=None):
         if rect[0] < point[0] < rect[2] and rect[1] < point[1] < rect[3]:
             children.append(child)
     return children
+
+
+def save_file(scene_path):
+
+    nuke.scriptSave(scene_path)

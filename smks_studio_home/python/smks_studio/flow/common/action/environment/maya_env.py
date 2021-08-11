@@ -436,13 +436,14 @@ class GolaemEnvironment(PluginEnvironment):
                 return ''
             return path
 
-        maya_plugin_variable = 'VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,)
+        maya_plugin_variable = 'VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,)
         self.add_environment_path(maya_plugin_variable, get_golaem_path('procedurals'))
         self.add_environment_path('PATH', get_golaem_path('bin'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_golaem_path('plug-ins'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_golaem_path('script'))
         # self.add_environment_path('MAYA_MODULE_PATH', get_golaem_path(''))
-        self.add_environment_path('VRAY_PLUGINS_x64', get_golaem_path('procedurals'))
+        # Obsolete after vray 4
+        # self.add_environment_path('VRAY_PLUGINS_x64', get_golaem_path('procedurals'))
         self.add_environment_path('VRAY_FOR_MAYA_SHADERS', get_golaem_path('shaders'))
 
         os.environ['golaem_LICENSE'] = '4101@SUPAFARM01'
@@ -479,8 +480,9 @@ class YetiEnvironment(PluginEnvironment):
         # self.add_environment_path('MAYA_MODULE_PATH', get_yeti_path(''))
         self.add_environment_path('XBMLANGPATH', get_yeti_path('icons'))
 
-        self.add_environment_path('VRAY_PLUGINS_x64', get_yeti_path('bin'))
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_yeti_path('bin'))
+        # Obsolete after vray 4
+        # self.add_environment_path('VRAY_PLUGINS_x64', get_yeti_path('bin'))
+        # self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_yeti_path('bin'))
 
         self.add_environment_path('VRAY_PLUGINS', get_yeti_path('bin'))
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,), get_yeti_path('bin'))
