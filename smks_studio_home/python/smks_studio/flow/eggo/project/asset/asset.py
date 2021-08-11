@@ -502,13 +502,7 @@ class Asset(SmksObject, FolderMixin):
 
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
-    setup = flow.Child(Setup).ui(label='Setup')
-    shad_render = flow.Child(ShadRender)
-    shad_anim = flow.Child(ShadAnim).ui(label='For Anim')
-
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
-
-    sources = flow.Child(AssetSourcesFolder)
 
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
