@@ -572,57 +572,18 @@ class AssetConfig(SmksObject):
         elif child_value is self.sum_up:
             self.sum_up.set("<h3>Set names:</h3><ul>"
                             "<li>Hair:\t<b>%s</b></li>"
-                            "<li>Scalp:\t<b>%s</b></li>"
-                            "<li>BKSN:\t<b>%s</b></li>"
-                            "<li>Static BKSN:\t<b>%s</b></li></ul>" % (
-                            self.hair_set_name.get(), self.scalp_set_name.get(),
-                            self.get_bksn_set_name(), self.get_static_bksn_set_name()))
+                            "<li>Scalp:\t<b>%s</b></li>")
         else:
             return super(AssetConfig, self).compute_child_value(child_value)
-
-    def get_bksn_set_name(self):
-        return None
-
-    def get_static_bksn_set_name(self):
-        return None
-
-    def get_hair_set_name(self):
-        return self.hair_set_name.get()
 
     def get_render_camera_name(self):
         return None
 
 
 class BakableAssetConfig(AssetConfig):
-    bksn_set_name = flow.Computed().ui(label='BKSN Set Name').ui(hidden=False)
-    bksn_static_set_name = flow.Computed().ui(label='BKSN Static Set Name').ui(hidden=False)
 
     is_static = flow.BoolParam(False).ui(label='Static', tooltip='If checked the asset will be baked in one frame')
     use_shading_scene = flow.BoolParam(False).ui(tooltip='If checked the asset will import shading scene in lighting')
-
-    def compute_child_value(self, child_value):
-        if child_value == self.bksn_set_name:
-            self._update_bksn_set_name()
-        elif child_value == self.bksn_static_set_name:
-            self._update_bksn_static_set_name()
-        else:
-            return super(BakableAssetConfig, self).compute_child_value(child_value)
-
-    def _update_bksn_set_name(self):
-        self.bksn_set_name.set(
-            '%s_BKSN' % (self.asset.name(),)
-        )
-
-    def _update_bksn_static_set_name(self):
-        self.bksn_static_set_name.set(
-            '%s_BKSN_STATIC' % (self.asset.name(),)
-        )
-
-    def get_bksn_set_name(self):
-        return self.bksn_set_name.get()
-
-    def get_static_bksn_set_name(self):
-        return self.bksn_static_set_name.get()
 
 
 class CharAssetConfig(BakableAssetConfig):
