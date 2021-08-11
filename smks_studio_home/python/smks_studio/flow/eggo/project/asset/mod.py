@@ -8,10 +8,6 @@ import kabaret.flow as flow
 # smks_studio.flow.organ imports
 
 from .asset_task import AssetTask, MayaTaskScene
-from smks_studio.flow.common.action.maya_client_actions import (
-    MayaContext, AddToBKSNAction, RemoveFromBKSNAction,
-    AddToStaticBKSNAction, RemoveFromStaticBKSNAction, AddVRAYSelectionSet
-)
 from smks_studio.flow.common.event_log import EventLog
 
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
@@ -64,14 +60,6 @@ class InitializeModAction(flow.Action):
         self._mod_scene.touch()
         self._mod.touch()
         return self.get_result(goto=self._mod.oid())
-
-
-class MayaContextTools(MayaContext):
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
-    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
-    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
-    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
 
 
 class OnValidateParams(OnValidateOptions):
@@ -171,7 +159,6 @@ class ModUnitTest(MayaLocalJob):
         maya_module.open_scene(scene_path, self._mod.get_maya_settings_dict(), print_message)
         unit_test.make_mod_test_scene()
 
-        self._mod.tools.add_to_BKSN.run('')
         self._mod.tools.supa_save.publish_message.set("UNIT TEST")
         self._mod.tools.supa_save.validate.set(True)
         self._mod.tools.supa_save.run(self._mod.tools.supa_save.OK)
@@ -192,16 +179,12 @@ class Mod(AssetTask):
     scene = flow.Child(ModMayaTaskScene)
     publish = flow.Child(PublishAll)
 
-    tools = flow.Child(MayaContextTools).ui(hidden=True)
-
     with flow.group("Pipe Stuff"):
         on_validate_options = flow.Child(OnValidateParams)
         log = flow.Child(EventLog).ui(hidden=True)
 
     _unit_test = flow.Child(ModUnitTest)
 
-    def get_context_node(self):
-        return self.tools
 
     def on_validate(self, rvs_file):
         from .setup import Setup
@@ -217,7 +200,9 @@ class Mod(AssetTask):
             self.log.add_entry('Validate', 'Setup already exists, nothing to do.')
         else:
             self.log.add_entry('Validate', 'Running Setup Initialization.')
-            setup.scene.initialize.run(setup.scene.initialize.OK)
+            job = setup.init_with_mod_jobs.create_job()
+            job.submit()
+            setup.init_with_mod_jobs.touch()
 
         # TODO: add shader task init
 
