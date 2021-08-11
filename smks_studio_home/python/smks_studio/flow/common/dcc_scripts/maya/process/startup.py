@@ -64,6 +64,7 @@ def install_kabaret_ui_client():
     from smks_kabaret.flow.actors import SmksFlow  # ugly should have its own package
 
     from smks_studio.flow.common.dcc_scripts.maya.gui.kabaret_gui import MayaFlowContextView, MayaWindowManager
+    from smks_studio.flow.common.user import UserType
 
     global _SESSION
 
@@ -318,8 +319,6 @@ def install_kabaret_ui_client():
                 self.main_window_manager = MayaWindowManager(self)
                 self.main_window_manager.install()
 
-            self.start_log(False)
-
             view = show_kabaret_context()
             if self.kabaret_context:
                 print("CONTEXT LOADING %r" % self.kabaret_context.oid())
@@ -367,6 +366,15 @@ def install_kabaret_ui_client():
     logging.getLogger('kabaret.smks_studio.maya').debug('Installing Kabaret Embedded Session')
     _SESSION = SmksMayaSession(session_name="SmksMaya")
     _SESSION.cmds.Cluster.connect_from_env()
+
+    try:
+        current_user = _SESSION.cmds.Flow.current_user()
+    except AttributeError:
+        debug = False
+    else:
+        debug = UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
+
+    _SESSION.start_log(debug)
 
     maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
 
