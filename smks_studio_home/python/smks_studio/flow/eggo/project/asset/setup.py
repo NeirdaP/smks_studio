@@ -70,7 +70,7 @@ class InitSetupWithModJob(MayaLocalJob):
 
         step += 1
         worker.set_progress(step, nb_steps, 'Publishing Scene.')
-        setup_scene.do_publish('Initialized', True)
+        setup_scene.do_publish('Initialized', False)
 
     def get_mod_scene(self):
         from .mod import Mod
