@@ -174,6 +174,7 @@ class SmksFlowForm(FlowForm):
         )
 
     def _build_generator(self, oid, parent_item):
+        from collections import OrderedDict
         session = self.page.session
 
         context = 'Flow.details'
@@ -193,7 +194,7 @@ class SmksFlowForm(FlowForm):
                 if relation_type == 'Parent':
                     ParentField(parent_item, session, child_oid, ui_config)
 
-        grouped_relations = dict()
+        grouped_relations = OrderedDict()
 
         if create_groups:
             for relation in relations:
