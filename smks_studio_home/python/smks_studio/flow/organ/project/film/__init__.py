@@ -9,6 +9,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.file.file import File
 from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
@@ -191,6 +192,34 @@ class FilmSettings(Settings):
         return result_dict
 
 
+class RemoveFilmAction(SmksAction):
+    ICON = 'delete'
+    USER_RESTRICTION = UserType.PROD
+
+    _films = flow.Parent(2)
+    _film = flow.Parent()
+    confirm = flow.SessionParam(False).ui(editor='bool')
+    OK = 'Remove it !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Are you sure to remove %s' % self._film.name())
+        return super(RemoveFilmAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        if not self.confirm.get():
+            self.message.set('<font color=red>Enter "Confirm" !</font>')
+            return self.get_result(close=False)
+
+        films = self._films
+        films.remove(self._film.name())
+        films.touch()
+
+
 class Film(SmksObject, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films"
@@ -209,6 +238,7 @@ class Film(SmksObject, FolderMixin):
 
     with flow.group("Film Actions"):
         create_edit_cut = flow.Child(CreateEditCutAction).ui(label="Create Edit Cut From Film")
+        remove = flow.Child(RemoveFilmAction)
 
     def get_settings(self):
         return self.settings
@@ -341,25 +371,6 @@ class ChangeFilmTypeAction(flow.Action):
                 sequence.shots.change_type(None, None)
 
 
-class RemoveFilmAction(flow.Action):
-    
-    _films = flow.Parent()
-    confirm = flow.Param('')
-    
-    def get_buttons(self):
-        self.confirm.set('')
-        self.message.set('Enter "Confirm" and click the film to remove.')
-        return self._films.mapped_names()
-    
-    def run(self, button):
-        if self.confirm.get() != 'Confirm':
-            self.message.set('<font color=red>Enter "Confirm" !</font>')
-            return self.get_result(close=False)
-        
-        self._films.remove(button)
-        self._films.force_touch()
-
-
 class Films(SmksMap, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films"
@@ -370,7 +381,6 @@ class Films(SmksMap, FolderMixin):
 
     create_film = flow.Child(CreateFilmAction)
     change_film_type = flow.Child(ChangeFilmTypeAction)
-    _remove_film = flow.Child(RemoveFilmAction)
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 
