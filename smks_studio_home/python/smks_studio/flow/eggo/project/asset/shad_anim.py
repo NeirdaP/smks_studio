@@ -495,7 +495,7 @@ class ShadAnim(AssetTask):
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
-        self.scene.do_publish('Updated from Anim', also_validate)
+        self.scene.do_publish('Updated from Anim', True)
         if has_static_stuff:
             self.static_cache.do_publish('(Re)Baked', also_validate)
             worker.action.set_use_static_cache(True)
@@ -507,8 +507,12 @@ class ShadAnim(AssetTask):
         return self.tools
             
     def on_validate(self, rvs_file):
+        from .anim import Anim
         if rvs_file == self.scene:
             self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
+            job = self.asset.tasks.get_task_of_type(Anim).init_with_for_anim_jobs.create_job()
+            job.submit()
+            self.asset.tasks.get_task_of_type(Anim).init_with_for_anim_jobs.touch()
 
     def summary(self):
         summary = self.scene.summary()

@@ -55,7 +55,7 @@ class InitAnimWithForAnimJob(MayaLocalJob):
 
         step += 1
         worker.set_progress(step, nb_steps, 'Publishing scene.')
-        anim_scene.do_publish('Initialized', True)
+        anim_scene.do_publish('Initialized', False)
 
 
 class InitAnimWithForAnimJobs(SingleRunningJobs):
@@ -143,7 +143,9 @@ class ClearOutputs(SmksAction):
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._outputs.clear()
+        self._outputs.fbx.clear()
+        self._outputs.obj.clear()
+        self._outputs.anim.clear()
         self._outputs.touch()
 
 
@@ -189,6 +191,10 @@ class SubmitMakeOutputsAction(RunJobAction):
 
     _anim = flow.Parent(3)
 
+    do_fbx = flow.BoolParam(True)
+    do_obj = flow.BoolParam(True)
+    do_anim = flow.BoolParam(True)
+
     # TODO: needs validate ?
     # validate = flow.SessionParam(None).ui(editor='bool')
 
@@ -200,6 +206,11 @@ class SubmitMakeOutputsAction(RunJobAction):
         self._get_jobs(button).unlock(5)
         super(SubmitMakeOutputsAction, self).run(button)
         self._anim.touch()
+
+    def set_all_outputs(self):
+        self.do_fbx.set(True)
+        self.do_obj.set(True)
+        self.do_anim.set(True)
 
 
 class MakeOutputsJob(MayaLocalJob):
@@ -280,34 +291,37 @@ class AnimOutputs(SmksObject, FolderMixin):
         utils.open_scene(anim_scene, maya_settings, worker.message)
 
         # .fbx export
-        worker.set_progress(2, NB_STEPS, 'Make fbx output')
-        self.fbx.add_to_versioning()
-        try:
-            utils.export_file(fbx, worker.message)
-        except Exception:
-            import traceback
-            worker.message("Error when exporting fbx : \n%s" % traceback.format_exc())
-        # self.fbx.do_publish("First version")
+        if self.make_outputs_group.submit.do_fbx.get():
+            worker.set_progress(2, NB_STEPS, 'Make fbx output')
+            self.fbx.add_to_versioning()
+            try:
+                utils.export_file(fbx, worker.message)
+            except Exception:
+                import traceback
+                worker.message("Error when exporting fbx : \n%s" % traceback.format_exc())
+            self.fbx.do_publish("First version", True)
 
         # .obj export
-        worker.set_progress(3, NB_STEPS, 'Make obj output')
-        self.obj.add_to_versioning()
-        try:
-            utils.export_file(obj, worker.message)
-        except Exception:
-            import traceback
-            worker.message("Error when exporting obj : \n%s" % traceback.format_exc())
-        # self.obj.do_publish("First version")
+        if self.make_outputs_group.submit.do_obj.get():
+            worker.set_progress(3, NB_STEPS, 'Make obj output')
+            self.obj.add_to_versioning()
+            try:
+                utils.export_file(obj, worker.message)
+            except Exception:
+                import traceback
+                worker.message("Error when exporting obj : \n%s" % traceback.format_exc())
+            self.obj.do_publish("First version", True)
 
         # .anim export
-        worker.set_progress(4, NB_STEPS, 'Make anim output')
-        self.obj.add_to_versioning()
-        try:
-            utils.export_file(anim, worker.message)
-        except Exception:
-            import traceback
-            worker.message("Error when exporting anim : \n%s" % traceback.format_exc())
-        # self.anim.do_publish("First version")
+        if self.make_outputs_group.submit.do_anim.get():
+            worker.set_progress(4, NB_STEPS, 'Make anim output')
+            self.obj.add_to_versioning()
+            try:
+                utils.export_file(anim, worker.message)
+            except Exception:
+                import traceback
+                worker.message("Error when exporting anim : \n%s" % traceback.format_exc())
+            self.anim.do_publish("First version", True)
 
 
 class AnimUnitTest(MayaLocalJob):
@@ -357,8 +371,11 @@ class Anim(AssetTask):
     _unit_test = flow.Child(AnimUnitTest)
 
     def on_validate(self, rvs_file):
-        # TODO : export fbx and obj and add it to versioning
-        pass
+        if rvs_file is self.scene:
+            self.outputs.make_outputs_group.submit.set_all_outputs()
+            job = self.outputs.make_outputs_group.jobs.create_job()
+            job.submit()
+            self.outputs.make_outputs_group.jobs.touch()
 
     def unit_test(self):
         import logging
