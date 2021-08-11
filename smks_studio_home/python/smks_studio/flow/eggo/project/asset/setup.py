@@ -78,38 +78,6 @@ class InitSetupWithModJob(MayaLocalJob):
         return self._project.get_settings()
 
 
-class InitWithBodyTemplateJob(MayaLocalJob):
-    _setup = flow.Parent(2)
-    body_template_scene = flow.Param("").ui(editable=False)
-    publish_message = flow.Param('')
-
-    def get_environment_namespace(self):
-        return "Maya", self._setup.scene.get_environment_namespace()
-
-    def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
-
-        setup_scene = self._setup.scene
-        body_template_scene = self.body_template_scene.get()
-        publish_message = self.publish_message.get()
-        maya_settings = self.get_maya_settings()
-
-        worker.set_log_filename(self.get_log_filename())
-
-        worker.set_progress(0, 1, 'Add Body Template %r.' % body_template_scene)
-
-        rigging_anim.init_setup_with_body_template(
-            maya_settings, body_template_scene, setup_scene.working_path(), worker.message
-        )
-
-        worker.set_progress(1, 2, 'Publishing.')
-        setup_scene.do_publish(publish_message, False)
-        worker.set_progress(2, 2, 'Done.')
-
-    def get_maya_settings(self):
-        return self._setup.get_settings().get_maya_settings_dict()
-
-
 class InitSetupWithModJobs(SingleRunningJobs):
 
     @classmethod
@@ -117,17 +85,10 @@ class InitSetupWithModJobs(SingleRunningJobs):
         return InitSetupWithModJob
 
 
-class InitWithBodyTemplateJobs(SingleRunningJobs):
-
-    @classmethod
-    def mapped_type(cls):
-        return InitWithBodyTemplateJob
-
-
 class SetupSourceChoice(flow.values.ChoiceValue):
 
-    EMPTY, MOD, MOD_REF, BODY_TEMPLATE = 'Empty', 'Mod', 'Mod Reference', 'Body Template'
-    CHOICES = [EMPTY, MOD, MOD_REF, BODY_TEMPLATE]  # TODO: est ce qu'on garde l'option 'MOD' ?
+    EMPTY, MOD, MOD_REF = 'Empty', 'Mod', 'Mod Reference'
+    CHOICES = [EMPTY, MOD, MOD_REF]  # TODO: est ce qu'on garde l'option 'MOD' ?
 
     @classmethod
     def default(cls):
@@ -155,16 +116,13 @@ class InitializeSetupAction(RunJobAction):
         return [self.CANCEL, self.OK]
 
     def _get_jobs(self, button):
-        if self.source.get() == SetupSourceChoice.MOD_REF:
-            return self._setup.init_with_mod_jobs
-        return self._setup.init_with_body_template_jobs
+        return self._setup.init_with_mod_jobs
 
     def needs_dialog(self):
         return True
 
     def _configure_job(self, job, button):
-        if self.source.get() == SetupSourceChoice.BODY_TEMPLATE:
-            job.body_template_scene.set(self._setup.body_template.scene.path())
+        pass
 
     def run(self, button):
         if button == self.CANCEL:
@@ -256,28 +214,16 @@ class OpenSceneAction(ActionMirror):
         self.set_mirrored_action(self._setup_parent.scene.maya_edit)
 
 
-class OnBodyTemplateValidateParams(OnValidateOptions):
-    ICON = 'rvs_valid'
-
-    update_setup = flow.Param(True).ui(editor='bool')
-
-
 class ExportIntoSetupAction(RunJobAction):
 
     _setup = flow.Parent(3)
-    _body_template = flow.Parent(2)
 
     publish_message = flow.SessionParam()
     show_console = RunJobAction.show_console
 
     CANCEL, OK = 'Cancel', 'Export'
 
-    def _get_jobs(self, button):
-        return self._setup.init_with_body_template_jobs
-
     def get_buttons(self):
-        revision = self._body_template.scene.get_history().mapped_items(page_size=2)[0]
-        self.publish_message.set("Updated with body template \"%s\"" % revision.message.get().split('\n', 1)[0].strip())
         message = ["You are about to export the current scene into %r" % os.path.basename(self._setup.scene.path())]
 
         destination = self._setup.scene
@@ -301,68 +247,13 @@ class ExportIntoSetupAction(RunJobAction):
         
         tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
         maya.cmds.file(tmp_file, preserveReferences=True, exportAll=True, force=True, type='mayaAscii')
-        
-        job.body_template_scene.set(tmp_file)
+
         job.publish_message.set(self.publish_message.get())
         
     def run(self, button):
         if button == self.CANCEL:
             return 
         super(ExportIntoSetupAction, self).run(button)
-
-
-class BodyTemplateContextTools(MayaContextTools):
-
-    export_into_setup = flow.Child(ExportIntoSetupAction)
-
-
-class BodyTemplateTaskScene(MayaTaskScene):
-
-    ICON = 'maya_setup'
-    initialize = flow.Child(InitializeTemplateAction)
-
-
-class BodyTemplateTask(AssetTask):
-
-    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/rigging#h.p_WvVeyiyJrhjJ"
-    ICON = 'body_template'
-
-    asset = flow.Parent(2)
-    _setup = flow.Parent()
-
-    open_body_template = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
-    tools = flow.Child(BodyTemplateContextTools).ui(hidden=True)
-    init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
-    scene = flow.Child(BodyTemplateTaskScene)
-    on_validate_options = flow.Child(OnBodyTemplateValidateParams)
-
-    log = flow.Child(EventLog).ui(hidden=True)
-
-    def env_namespace(self):
-        return "Anim"
-
-    def on_validate(self, rvs_file):
-        if self.on_validate_options.update_setup.get():
-            self._setup.initialize.source.set(SetupSourceChoice.BODY_TEMPLATE)
-            self._setup.initialize.run(self._setup.initialize.OK)
-
-    def get_context_node(self):
-        return self.tools
-
-    def get_work_file(self):
-        return self.scene
-
-    @classmethod
-    def departments(cls):
-        from smks_studio.flow.common.user import UserDepartments
-        return [UserDepartments.SETUP]
-
-    def summary(self):
-        summary = self.scene.summary()
-        jobs_summary = self.init_with_mod_jobs.summary()
-        if jobs_summary:
-            summary += "<br/>\n\t" + jobs_summary
-        return summary
 
 
 class SetupMayaTaskScene(MayaTaskScene):
@@ -425,14 +316,12 @@ class Setup(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_setup = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
-    body_template = flow.Child(BodyTemplateTask)
     scene = flow.Child(SetupMayaTaskScene)
     publish = flow.Child(PublishAll)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
-    init_with_body_template_jobs = flow.Child(InitWithBodyTemplateJobs).ui(hidden=True)
     # on_validate_options = flow.Child(OnSetupValidateParams)
 
     goto_use_case = flow.Child(GotoUseCaseAction)
@@ -462,9 +351,6 @@ class Setup(AssetTask):
 
     def summary(self):
         summary = self.scene.summary()
-        jobs_summary = self.init_with_body_template_jobs.summary()
-        if jobs_summary:
-            summary += "<br/>\n\t" + jobs_summary
         jobs_summary = self.init_with_mod_jobs.summary()
         if jobs_summary:
             summary += "<br/>\n\t" + jobs_summary
