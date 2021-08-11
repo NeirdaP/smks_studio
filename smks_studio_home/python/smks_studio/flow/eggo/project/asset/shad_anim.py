@@ -40,7 +40,6 @@ class InitShadAnimJob(MayaLocalJob):
         setup_scene = self.get_setup_scene()
         shad_anim_scene = self._task_group.shad_anim.scene
         shad_scene_path = shad_anim_scene.path()
-        bksn_set_name = self.get_bksn_set_name()
 
         maya_settings = self.get_maya_settings()
         
@@ -54,15 +53,12 @@ class InitShadAnimJob(MayaLocalJob):
 
         shad_anim_scene.add_to_versioning()
         rigging_anim.init_shad_anim(
-            maya_settings, setup_scene, bksn_set_name, shad_scene_path, worker.message
+            maya_settings, setup_scene, shad_scene_path, worker.message
         )
         shad_anim_scene.do_publish("Initialize", True)
 
     def get_setup_scene(self):
         return self._task_group.shad_anim.asset.setup.scene.get_valid_filename()
-
-    def get_bksn_set_name(self):
-        return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
 
     def get_maya_settings(self):
         return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
@@ -120,9 +116,7 @@ class BuildActorJob(MayaLocalJob):
         setup_scene = self.get_setup_scene()
         for_anim_scene = self.get_for_anim_scene()
         rumba_node = self.get_rumba_node()
-        bksn_set_name = self.get_bksn_set_name()
         static_cache, static_cache_write_path = self.get_static_cache_paths()
-        bksn_static_set_name = self.get_bksn_static_set_name()
         after_reap_script = self.get_after_reap_script()
         also_validate = self.validate.get()
 
@@ -130,8 +124,8 @@ class BuildActorJob(MayaLocalJob):
         maya_settings = self.get_maya_settings()
 
         worker.set_log_filename(self.get_log_filename())
-        self._task_group.shad_anim.build_actor(worker, maya_settings, setup_scene, bksn_set_name, for_anim_scene,
-                                               rumba_node, bksn_static_set_name, static_cache, static_cache_write_path,
+        self._task_group.shad_anim.build_actor(worker, maya_settings, setup_scene, for_anim_scene,
+                                               rumba_node, static_cache, static_cache_write_path,
                                                after_reap_script, also_validate)
         self._task_group.shad_anim.scene.touch()
         self._task_group.shad_anim.touch()
@@ -142,9 +136,6 @@ class BuildActorJob(MayaLocalJob):
     def get_rumba_node(self):
         return self._task_group.shad_anim.rumba_node.filename.get()
 
-    def get_bksn_set_name(self):
-        return self._task_group.shad_anim.asset.asset_config.bksn_set_name.get()
-
     def get_setup_scene(self):
         from .setup import Setup
         return self._task_group.shad_anim.asset.tasks.get_task_of_type(Setup).scene.get_valid_filename().replace('\\', '/')
@@ -154,16 +145,6 @@ class BuildActorJob(MayaLocalJob):
             self._task_group.shad_anim.static_cache.filename.get(),
             self._task_group.shad_anim.static_cache.filename.get()
         )
-
-    def get_bksn_static_set_name(self):
-        """
-        :return: The name of the selection set which should contain static asset (which doesn't change in shot)
-        """
-        try:
-            return self._task_group.shad_anim.asset.asset_config.bksn_static_set_name.get()
-        except RuntimeError:
-            logging.getLogger('kabaret.smks_studio.organ').warning('No BKSN Static set in %r' % self.oid())
-            return None
 
     def get_after_reap_script(self):
         script = self._task_group.shad_anim.asset.project.get_for_anim_script()
@@ -280,7 +261,7 @@ class ForAnimRumbaNode(RumbaNode):
         return asset_name+'_'+task_name+ext
 
 
-def supa_check_shad_anim(message, status, bksn_set_name):
+def supa_check_shad_anim(message, status):
     import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
 
     log_lines = []
@@ -306,17 +287,6 @@ def supa_check_shad_anim(message, status, bksn_set_name):
 
     set_step('Checking Root Name')
     log('This is just not implemented yet...')
-
-    set_step('Checking BKSN set')
-    try:
-        maya_module.assert_selection_set_exists('Setup:'+bksn_set_name, log)
-    except Exception:
-        errors.append('Missing or Bad BKSN selection set.')
-
-    if errors:
-        set_failed('\n'+'\n'.join(errors))
-    else:
-        set_success()
             
             
 class CheckSceneClientAction(flow.Action):
@@ -335,11 +305,8 @@ class CheckSceneClientAction(flow.Action):
         
         if button == 'GO':
             self.status.set('WIP')
-            supa_check_shad_anim(self.message, self.status, self.get_bksn_set_name())
+            supa_check_shad_anim(self.message, self.status)
             return self.get_result(close=False)
-    
-    def get_bksn_set_name(self):
-        return self._shad_anim.asset.asset_config.bksn_set_name.get()
 
 
 class MayaContextTools(MayaContext):
@@ -413,7 +380,7 @@ class ShadAnim(AssetTask):
     def env_namespace(self):
         return "Anim"
 
-    def make_for_anim(self, worker, bksn_set_name, scene, after_reap_script):
+    def make_for_anim(self, worker, scene, after_reap_script):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
@@ -429,7 +396,7 @@ class ShadAnim(AssetTask):
             worker.message("/!\\ No HOOK /!\\ ")
 
         try:
-            utils.assert_selection_set_exists(bksn_set_name, worker.message)
+            utils.assert_selection_set_exists(worker.message)
         except Exception as e:
             worker.message(str(e))
             got_bake_stuff = False
@@ -438,12 +405,11 @@ class ShadAnim(AssetTask):
         utils.save_scene(scene, worker.message)
         return got_bake_stuff
 
-    def make_static_bake(self, worker, bksn_set_name, bksn_static_set_name, static_cache_write_path):
+    def make_static_bake(self, worker, static_cache_write_path):
         from smks_studio.flow.common.dcc_scripts.maya import bake
 
         try:
-            bake.bake_static_cache(bksn_static_set_name, bksn_set_name,
-                                   static_cache_write_path, worker.message)
+            bake.bake_static_cache(static_cache_write_path, worker.message)
         except Exception as e:
             worker.message(str(e))
             return False
@@ -465,8 +431,8 @@ class ShadAnim(AssetTask):
                 import traceback
                 worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
 
-    def build_actor(self, worker, maya_settings, setup_scene, bksn_set_name, scene, rumba_node,
-                    bksn_static_set_name,  static_cache, static_cache_write_path, after_reap_script, also_validate):
+    def build_actor(self, worker, maya_settings, setup_scene, scene, rumba_node,
+                    static_cache, static_cache_write_path, after_reap_script, also_validate):
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
         NB_STEPS = 10
@@ -479,16 +445,9 @@ class ShadAnim(AssetTask):
         assets_module.save_scene(scene, worker.message)
 
         worker.set_progress(3, NB_STEPS, 'Update For Anim')
-        has_bake_stuff = self.make_for_anim(worker, bksn_set_name, scene, after_reap_script)
+        has_bake_stuff = self.make_for_anim(worker, scene, after_reap_script)
         worker.set_progress(5, NB_STEPS, 'Update Static Bake')
-        has_static_stuff = self.make_static_bake(worker, bksn_set_name, bksn_static_set_name, static_cache_write_path)
-
-        if not has_bake_stuff and not has_static_stuff:
-            if self.scene.is_versioned():
-                self.scene.trash_work.run(self.scene.trash_work.OK)
-            if self.static_cache.is_versioned():
-                self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
-            raise RuntimeError("This asset is not valid ! Please check BKSN or other shit stuffs !")
+        has_static_stuff = self.make_static_bake(worker, static_cache_write_path)
 
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
         self.make_rumba_node(worker, rumba_node)

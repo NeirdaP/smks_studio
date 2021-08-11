@@ -14,8 +14,6 @@ from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, OpenLibraryBrowserAction,
-    AddToBKSNAction, RemoveFromBKSNAction,
-    AddToStaticBKSNAction, RemoveFromStaticBKSNAction, AddVRAYSelectionSet
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
@@ -235,12 +233,7 @@ class InitializeTemplateAction(InitializeSetupAction):
 class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
-    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
-    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
     open_library = flow.Child(OpenLibraryBrowserAction)
-    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
 
 
 class OnSetupValidateParams(OnValidateOptions):
