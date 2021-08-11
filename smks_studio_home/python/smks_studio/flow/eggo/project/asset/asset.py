@@ -20,7 +20,6 @@ from ...task import Task
 from .mod import Mod
 from .setup import Setup
 from .shad_anim import ShadAnim
-from .shad_render import ShadRender
 from .anim import Anim
 
 
