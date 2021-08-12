@@ -5,7 +5,6 @@ import os
 from smks_kabaret.flow import SmksObject, SmksAction
 
 import kabaret.flow as flow
-from smks_studio.flow.common.file.blast import PlayBlastGroup
 from ..casted_task import CastedTaskMayaScene
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
@@ -17,7 +16,7 @@ from smks_studio.flow.organ.project.film import anim
 
 # kabaret.flow.objects imports
 # smks_studio.flow.organ imports
-
+from ...prod.blast import OrganPlayBlastGroup
 
 FOR_CFX_NAMESPACE = 'ForCFX'
 
@@ -226,7 +225,7 @@ class CFXSceneTools(MayaContext):
     supa_save = flow.Child(CFXSupaSaveClientAction)
 
 
-class CFXPlayBlastGroup(PlayBlastGroup):
+class CFXPlayBlastGroup(OrganPlayBlastGroup):
     
     def get_scene(self):
         return self._task.cfx

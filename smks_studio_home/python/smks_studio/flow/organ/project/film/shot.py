@@ -558,7 +558,6 @@ class Shots(SmksMap, FolderMixin):
 
     create_shot = flow.Child(CreateShotAction)
     create_many_shots = flow.Child(CreateManyShots)
-
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 
     @classmethod
