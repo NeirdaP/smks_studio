@@ -647,6 +647,7 @@ class ConvertVideo(object):
             mixout = ''.join('[a%d]' % (input_id+id) for id in range(nb_sounds)) + \
                      "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds+1)
             for sound in sounds:
+
                 args += ['-i', sound["path"]]
                 if "offset" in sound:
                     offset = int(1000 * sound["offset"] / frame_rate)
