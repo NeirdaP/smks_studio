@@ -17,6 +17,7 @@ from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.muster import submit as muster_submit
+from smks_studio.flow.organ.project.prod.blast import SendToProdTrackerAction
 
 
 class ExploreRenderLayersAction(ExploreEditAction):
@@ -166,6 +167,7 @@ class RenderFolders(flow.Map, FolderMixin):
 
     explore = flow.Child(ExploreRenderLayersAction)
     open_render = flow.Child(OpenRenderLayer).ui(hidden=True)
+    send_to_prod_tracker = flow.Child(SendToProdTrackerAction)
 
     @classmethod
     def mapped_type(cls):
@@ -270,6 +272,7 @@ class RenderFolders(flow.Map, FolderMixin):
             return self.get_mapped('Render_RGB').default_product(direct_path)
         if self.has_mapped_name('Out'):
             return self.get_mapped('Out').default_product(direct_path)
+
         return self.mapped_items()[0].default_product(direct_path)
 
     def products(self, direct_path=False, update=False):
