@@ -24,8 +24,9 @@ from smks_studio.flow.common.action.maya_client_actions import (
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
-from smks_studio.flow.common.file.blast import PlayBlastGroup, BlastSubmitJobs
+from smks_studio.flow.common.file.blast import BlastSubmitJobs
 from .anim_bake import RumbaInputs
+from ..prod.blast import OrganPlayBlastGroup
 
 
 class InitRumbaSceneJob(OrganLocalJob):
@@ -918,7 +919,7 @@ class Anim(ShotTask):
 
     scene = flow.Child(AnimMayaShotTaskScene)
 
-    blast = flow.Child(PlayBlastGroup)
+    blast = flow.Child(OrganPlayBlastGroup)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
     publish = flow.Child(PublishAll)

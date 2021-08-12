@@ -6,11 +6,11 @@ from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.file.blast import PlayBlastGroup
 
 from .fx_task import FXTask
 from .hair_scene import HairScene, InitHairSceneGroup, HairSceneTools
 from .hair_export import HairCacheFolder, BakeHairGroup
+from ...prod.blast import OrganPlayBlastGroup
 
 
 class OnValidateParams(SmksObject):
@@ -71,7 +71,7 @@ class OpenSceneAction(ActionMirror):
         self.set_mirrored_action(self._hair.scene.maya_edit)
 
 
-class HairPlayBlastGroup(PlayBlastGroup):
+class HairPlayBlastGroup(OrganPlayBlastGroup):
 
     def get_scene(self):
         return self._task.scene
