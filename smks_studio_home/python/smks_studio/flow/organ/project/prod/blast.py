@@ -4,6 +4,7 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.file.blast import PlayBlastGroup
 
+from smks_studio.flow.organ.project.admin import ProdTrackerStatusChoiceOption
 
 class AnimChoiceOption(flow.values.ChoiceValue):
     """
@@ -27,7 +28,7 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
     """
     Layout option for sending blast or files to prod tracker
     """
-    SPLITTED_SHOT, NORMAL_LAYOUT = 'Divid and send to shots task', 'Send to sequence'
+    SPLITTED_SHOT, NORMAL_LAYOUT = 'Divide and send to shots task', 'Send to sequence'
     CHOICES = [SPLITTED_SHOT, NORMAL_LAYOUT]
     DEFAULT = NORMAL_LAYOUT
 
@@ -78,8 +79,6 @@ class SendToProdTrackerAction(SmksAction):
     Have a good day :)
     """
 
-    from smks_studio.flow.organ.project.admin import ProdTrackerStatusChoiceOption
-
     icon = 'prod'
     SPLITTED_SHOT, NORMAL_LAYOUT = LayoutChoiceOption.SPLITTED_SHOT, \
                                    LayoutChoiceOption.NORMAL_LAYOUT
@@ -98,7 +97,7 @@ class SendToProdTrackerAction(SmksAction):
     force = flow.BoolParam().ui(hidden=True)
     task_status = flow.Param(ProdTrackerStatusChoiceOption.DEFAULT, ProdTrackerStatusChoiceOption)
 
-    DEFAULT_MESSAGE = "Are you're about to send it to the production tracker"
+    DEFAULT_MESSAGE = "You're about to send it to the production tracker"
 
     # Hidden by default
     anim_type = flow.Param(AnimChoiceOption.DEFAULT, AnimChoiceOption)

@@ -545,19 +545,6 @@ class _CrossProjectShotRef_(Shot.ref_type()):
 
 GrabAction.from_shot.related_type = _CrossProjectShotRef_
 
-class SyncShotsToProdTracker(SmksAction):
-
-    PROD_TRACKER_COLUMNS = {
-        "Animation": Anim,
-        "Bake": AnimBake,
-        "FX": Fxs,
-        "Lighting": Lighting,
-        "Compositiing": Comp,
-        "Polishing": Polish
-    }
-    def run(self, button):
-
-        prod_tracker = self.root().project().production_tracker_client()
 
 class Shots(SmksMap, FolderMixin):
 
@@ -568,7 +555,6 @@ class Shots(SmksMap, FolderMixin):
 
     create_shot = flow.Child(CreateShotAction)
     create_many_shots = flow.Child(CreateManyShots)
-    # sync_to_prod_tracker = flow.Child(SyncShotsToProdTracker)
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 
     @classmethod
