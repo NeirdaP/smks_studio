@@ -117,7 +117,7 @@ class PluginEnvironment(flow.Object):
 
     @staticmethod
     def add_environment_path(key, value):
-        value = str(value)
+        value = str(value).replace('\\', '/')
         if os.environ.get(key):
             value = ';'.join((os.environ[key], value))
             if len(value) > 2800:
