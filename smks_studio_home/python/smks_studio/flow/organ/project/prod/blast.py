@@ -434,7 +434,7 @@ class SendToProdTrackerAction(SmksAction):
                 sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
         return sounds
 
-    def run(self, button):
+    def process(self):
         from smks_studio.flow.organ.project.film.layout import Layout
         from smks_studio.flow.organ.project.film.lighting import Lighting
         from smks_studio.flow.organ.project.film.comp import Comp
@@ -442,10 +442,6 @@ class SendToProdTrackerAction(SmksAction):
         from smks_studio.flow.common.file.blast import PlayBlastGroup
 
         import logging
-
-        if button == self.CANCEL:
-            return
-
         #  Check if the button is for a blast or a layer
         if isinstance(self._product, PlayBlastGroup):
             image_folder = self._product.folder.get_direct_read_path()
@@ -513,6 +509,16 @@ class SendToProdTrackerAction(SmksAction):
 
         else:
             self.send_sequence_to_split_to_prod_tracker(task_name, film_name, sequence_name, shot_name)
+
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+        import threading
+        threading.Thread(target=self.process).start()
+
+
 
 class OrganPlayBlastGroup(PlayBlastGroup):
 
