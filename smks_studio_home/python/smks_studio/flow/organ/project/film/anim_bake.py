@@ -120,11 +120,7 @@ class BakeJob(MayaLocalJob):
 
         for item in self._shot.get_casting():
             asset = item.asset.get()
-            attributes[item.namespace.get()] = {
-                'TYPENAME': asset.asset_type_name()+'S',
-                asset.asset_type_name() + 'S': "sel",
-                'ASSETNAME': asset.name(),
-            }
+            attributes[item.namespace.get()] = asset.get_vray_user_attributes_str()
 
         utils.store_smks_attributes(attributes, worker.message)
 

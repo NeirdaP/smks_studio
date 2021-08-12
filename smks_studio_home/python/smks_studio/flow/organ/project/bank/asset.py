@@ -492,6 +492,16 @@ class Asset(SmksObject, FolderMixin):
     def is_renderable(self):
         return isinstance(self, Char) or isinstance(self, Set) or isinstance(self, Prop)
 
+    def get_vray_user_attributes_str(self):
+        return ';'.join("%s=%s" % (key, value) for key, value in self.get_vray_user_attributes().items())
+
+    def get_vray_user_attributes(self):
+        return {
+            'TYPENAME': self.asset_type_name()+'S',
+            self.asset_type_name() + 'S': "sel",
+            'ASSETNAME': self.name(),
+        }
+
     def unit_test(self):
         # self.mod.unit_test()
         print(self.name())
