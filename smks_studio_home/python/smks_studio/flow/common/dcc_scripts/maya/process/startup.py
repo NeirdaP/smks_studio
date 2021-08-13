@@ -349,8 +349,9 @@ def install_kabaret_ui_client():
         debug = UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
 
     _SESSION.start_log(debug)
-    maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
     """
+    maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
+
 
 def install_kabaret_batch_client():
     from kabaret.app.session import KabaretSession
