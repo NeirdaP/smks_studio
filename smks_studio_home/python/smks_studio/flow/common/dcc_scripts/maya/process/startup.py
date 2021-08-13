@@ -367,6 +367,7 @@ def install_kabaret_ui_client():
     _SESSION = SmksMayaSession(session_name="SmksMaya")
     _SESSION.cmds.Cluster.connect_from_env()
 
+    """
     try:
         current_user = _SESSION.cmds.Flow.current_user()
     except AttributeError:
@@ -377,7 +378,7 @@ def install_kabaret_ui_client():
     _SESSION.start_log(debug)
 
     maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
-
+    """
 
 def install_kabaret_batch_client():
     from kabaret.app.session import KabaretSession
