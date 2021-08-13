@@ -469,7 +469,7 @@ class ShadAnim(AssetTask):
                         after_reap_script, also_validate):
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
-        NB_STEPS = 10
+        NB_STEPS = 11
 
         worker.set_progress(1, NB_STEPS, 'Open Setup')
 
@@ -493,6 +493,16 @@ class ShadAnim(AssetTask):
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
         self.make_rumba_node(worker, rumba_node)
 
+        worker.set_progress(8, NB_STEPS, 'Clean STATIC_BKSN and import Alembic as GPU cache ')
+        print("\n\n")
+        print("||||||||||||||||||||||||||||||||||||||||||||||| Prints of Anys Bouchafra ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||")
+
+        print(self.static_cache)
+
+        print("||||||||||||||||||||||||||||||||||||||||||||||| End of Anys Bouchafra's Prints |||||||||||||||||||||||||||||||||||||||||||||||||||||")
+        print("\n\n")
+
+
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
         self.for_anim_scene.do_publish('Updated from Anim', also_validate)
@@ -502,6 +512,9 @@ class ShadAnim(AssetTask):
         else:
             if self.static_cache.is_versioned():
                 self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
+
+
+
 
     def get_context_node(self):
         return self.tools
