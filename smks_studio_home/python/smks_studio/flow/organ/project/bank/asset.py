@@ -378,6 +378,11 @@ class FXSetup(SmksObject, FolderMixin):
     crowd_setup = flow.Child(CrowdSetup)
 
 
+class Actors(SmksObject, FolderMixin):
+    ICON = "actor"
+
+    shad_anim = flow.Child(ShadAnim)
+    shad_render = flow.Child(ShadRender)
 
 class Asset(SmksObject, FolderMixin):
     """
@@ -397,8 +402,7 @@ class Asset(SmksObject, FolderMixin):
     mod = flow.Child(Mod)
     setup = flow.Child(Setup)
     fx_setup = flow.Child(FXSetup)
-    shad_render = flow.Child(ShadRender)
-    shad_anim = flow.Child(ShadAnim).ui(label='Actor')
+    actors = flow.Child(Actors)
 
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
 
