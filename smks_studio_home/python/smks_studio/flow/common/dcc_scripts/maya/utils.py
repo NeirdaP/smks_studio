@@ -1258,6 +1258,18 @@ def _ensure_gpuCache_loaded(messager=None):
         messager('  -> Already loaded.')
 
 
+def ensure_golaem_loaded(messager=None):
+    messager = messager or print_message
+    messager('Ensuring Yeti plugins is loaded.')
+
+    if not cmds.pluginInfo('glmCrowd.mll', loaded=True, q=True):
+        messager('  -> Loading Golaem...')
+        cmds.loadPlugin('glmCrowd.mll')
+        cmds.pluginInfo("glmCrowd.mll", edit=True, autoload=True)
+    else:
+        messager('  -> Golaem already loaded.')
+
+
 def conform_objects_names(messager=None):
     if not messager:
         messager = print_message

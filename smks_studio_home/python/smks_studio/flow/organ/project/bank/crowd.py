@@ -25,7 +25,6 @@ class InitializeCrowdAction(RunJobAction):
         return [self.CANCEL, self.OK]
 
     def _get_jobs(self, button):
-        print(self._scene.init_jobs)
         return self._scene.init_jobs
 
     def needs_dialog(self):
@@ -33,17 +32,7 @@ class InitializeCrowdAction(RunJobAction):
 
     def _configure_job(self, job, button):
         pass
-    """
-    def run(self, button):
-        if button == self.CANCEL:
-            return
 
-        if os.path.exists(self._scene.path()) and button != self.OK_FORCE:
-            return
-
-        else:
-            super(InitializeCrowdAction, self).run(button)
-    """
 
 class InitCrowdSetupJob(MayaLocalJob):
     _crowd = flow.Parent(3)
@@ -53,7 +42,7 @@ class InitCrowdSetupJob(MayaLocalJob):
         return "Maya", self._scene.get_environment_namespace()
 
     def run_job(self, worker):
-        print("SAUCISSE")
+
         from smks_studio.flow.common.dcc_scripts.maya import utils
         self._crowd.scene.add_to_versioning()
         crowd_scene = self._crowd.scene.filename.get()
@@ -103,3 +92,7 @@ class CrowdSetup(AssetTask):
 
     def summary(self):
         return self.scene.summary()
+
+    def on_validate(self, rvs_file):
+        if rvs_file is not self.scene:
+            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
