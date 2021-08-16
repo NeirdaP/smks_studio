@@ -120,17 +120,11 @@ class LookdevTask(AssetProductTask):
         )
 
         if isinstance(self._asset, SetTask):
-            if isinstance(product, BlenderLookdevWork):
-                new_product = self.outputs.get_product_of_type(BlenderSceneDescription, create=True)
-                if not new_product.main_source.get():
-                    new_product.main_source.set(product)
-                    new_product.generate(do_publish=True, do_validate=True)
-            if isinstance(product, BlenderSceneDescription):
+            if isinstance(validated, BlenderLookdevWork):
+                self.ensure_product_from_work(validated, BlenderSceneDescription, wait=False)
+            if isinstance(validated, BlenderSceneDescription):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                new_product = actor_task.outputs.get_product_of_type(SceneDescriptionActor, create=True)
-                if not new_product.main_source.get():
-                    new_product.main_source.set(product)
-                    new_product.generate(do_publish=True, do_validate=True)
+                actor_task.ensure_product_from_work(validated, SceneDescriptionActor, wait=False)
         else:
             if isinstance(product, BlenderLookdevWork):
                 asset_description = self.products.get_product_of_type(BlenderAssetDescription, create=True)

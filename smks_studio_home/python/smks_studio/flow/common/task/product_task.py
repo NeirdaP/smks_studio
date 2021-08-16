@@ -404,3 +404,15 @@ class ProductTask(Task):
             status = None
         # self.add_comment("%s has been validated with message:\n\n%s" %
         #                  (os.path.basename(product.file_path()), message), status)
+
+    def ensure_product_from_work(self, work, product_type, wait=False):
+        if not work:
+            work = self.default_work()
+
+        new_product = self.products.get_product_of_type(product_type, create=True)
+        if new_product.main_source.get():
+            new_product.main_source.set(work)
+            job = new_product.generate(force=True, do_publish=True, do_validate=True)
+            if wait:
+                job.wait()
+
