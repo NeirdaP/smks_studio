@@ -23,6 +23,7 @@ from .mod import Mod
 from .facial import Facial
 from .setup import Setup
 from .cfx import CFXSetup
+from .crowd import CrowdSetup
 from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
@@ -374,6 +375,8 @@ class FXSetup(SmksObject, FolderMixin):
     facial = flow.Child(Facial)
     hair = flow.Child(Hair)
     cfx_setup = flow.Child(CFXSetup)
+    crowd_setup = flow.Child(CrowdSetup)
+
 
 
 class Asset(SmksObject, FolderMixin):
