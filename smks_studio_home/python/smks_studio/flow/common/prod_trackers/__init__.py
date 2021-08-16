@@ -26,9 +26,8 @@ class ProdTrackerAction(SmksAction):
     def _fill_ui(self, ui):
         super(ProdTrackerAction, self)._fill_ui(ui)
         prod_tracker = self.root().project().production_tracker_client(False)
-        prod_tracker._fill_ui(ui)
-        ui['icon'] = prod_tracker.ICON
-
+        # prod_tracker._fill_ui(ui)
+        # ui['icon'] = prod_tracker.ICON
 
 
 class ProdTrackerClient(flow.Object):

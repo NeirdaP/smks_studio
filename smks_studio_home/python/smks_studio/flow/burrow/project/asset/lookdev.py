@@ -127,10 +127,10 @@ class LookdevTask(AssetProductTask):
 
         if isinstance(self._asset, SetTask):
             if isinstance(validated, BlenderLookdevWork):
-                self.ensure_product_from_work(validated, BlenderSceneDescription)
+                self.ensure_product_from_work(validated, BlenderSceneDescription, wait=False)
             if isinstance(validated, BlenderSceneDescription):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.ensure_product_from_work(validated, SceneDescriptionActor)
+                actor_task.ensure_product_from_work(validated, SceneDescriptionActor, wait=False)
         else:
             if isinstance(validated, BlenderLookdevWork):
                 self.ensure_product_from_work(validated, BlenderAssetDescription)

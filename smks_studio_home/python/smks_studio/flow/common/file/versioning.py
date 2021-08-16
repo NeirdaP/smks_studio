@@ -1347,7 +1347,6 @@ class Versionable(SmksObject):
         return self.root().project().versioning_system().get_valid_path(self)
 
     def add_to_versioning(self):
-
         self.root().project().versioning_system().add_to_versioning(self)
 
     def get_versions(self):

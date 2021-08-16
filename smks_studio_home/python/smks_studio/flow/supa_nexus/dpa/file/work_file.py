@@ -269,7 +269,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     main_source = SmksConnection(flow.Object)
     basename = flow.Param("").ui(hidden=True).watched()
 
-    
     edit = flow.Child(EditFile)
     QA = flow.Child(WorkQARun)
     publish = flow.Child(PublishAll)
