@@ -423,33 +423,56 @@ class StickerFaceEnvironment(PluginEnvironment):
 
 
 class GolaemEnvironment(PluginEnvironment):
-    golaem_root = CustomizableParam('I:/bin/Golaem/Golaem')
+    golaem_version = CustomizableParam('7.3.11')
+    golaem_root = CustomizableParam('I:/bin/Golaem/')
+    license_server = CustomizableParam('4101@SUPAFARM01')
 
-    def _install_plugin(self, maya_version):
+    def get_golaem_dir(self, maya_version):
+        return os.path.join(self.golaem_root.get(), self.golaem_version.get(), "Maya%s" % maya_version)
 
-        golaem_dir = self.golaem_root.get()
+    def status(self, editor_version):
+        plugin_dir = self.get_golaem_dir(editor_version)
 
-        def get_golaem_path(vray_filename):
-            path = os.path.join(golaem_dir, vray_filename)
+        if not plugin_dir or not os.path.exists(plugin_dir):
+            return False, "Cannot find %r" % plugin_dir
+
+        def get_golaem_path(golaem_filename):
+            path = os.path.join(plugin_dir, golaem_filename)
             if not os.path.exists(path):
-                logging.getLogger('kabaret.organ.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
                 return ''
             return path
 
-        maya_plugin_variable = 'VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,)
-        self.add_environment_path(maya_plugin_variable, get_golaem_path('procedurals'))
+        if not get_golaem_path('scripts'):
+            return False, "Cannot find %r" % get_golaem_path('scripts')
+        return True, "Ready (Directory: %s)" % plugin_dir
+
+    def _install_plugin(self, maya_version):
+
+        golaem_dir = self.get_golaem_dir(maya_version)
+
+        def get_golaem_path(golaem_filename):
+            path = os.path.join(golaem_dir, golaem_filename)
+            if not os.path.exists(path):
+                logging.getLogger('kabaret.smks_studio.maya').debug("/!\\ The path %r does not exist /!\\ " % path)
+                return ''
+            logging.getLogger('kabaret.smks_studio.maya').debug("Get path %r" % path)
+            return path
+
+        vray_maya_variable = 'VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,)
+
+        self.add_environment_path('MAYA_MODULE_PATH', get_golaem_path(''))
         self.add_environment_path('PATH', get_golaem_path('bin'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_golaem_path('plug-ins'))
-        self.add_environment_path('MAYA_SCRIPT_PATH', get_golaem_path('script'))
-        # self.add_environment_path('MAYA_MODULE_PATH', get_golaem_path(''))
-        self.add_environment_path('VRAY_PLUGINS_x64', get_golaem_path('procedurals'))
+        self.add_environment_path('MAYA_SCRIPT_PATH', get_golaem_path('scripts'))
+        self.add_environment_path('VRAY_PLUGINS', get_golaem_path('procedurals'))
+        self.add_environment_path(vray_maya_variable, get_golaem_path('procedurals'))
         self.add_environment_path('VRAY_FOR_MAYA_SHADERS', get_golaem_path('shaders'))
+        self.add_environment_path('PYTHONPATH', get_golaem_path('bin'))
+        self.add_environment_path('PYTHONPATH', get_golaem_path('scripts'))
+        self.add_environment_path('XBMLANGPATH', get_golaem_path('icons'))
+        self.add_environment_path('XBMLANGPATH', get_golaem_path('icons'))
 
-        os.environ['golaem_LICENSE'] = '4101@SUPAFARM01'
-
-        import sys
-        sys.path.append(get_golaem_path('bin'))
-        sys.path.append(get_golaem_path('script'))
+        os.environ['golaem_LICENSE'] = self.license_server.get()
 
     def _load_plugin(self, maya_version):
         self.load_plugin('glmCrowd.mll')
@@ -479,8 +502,9 @@ class YetiEnvironment(PluginEnvironment):
         # self.add_environment_path('MAYA_MODULE_PATH', get_yeti_path(''))
         self.add_environment_path('XBMLANGPATH', get_yeti_path('icons'))
 
-        self.add_environment_path('VRAY_PLUGINS_x64', get_yeti_path('bin'))
-        self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_yeti_path('bin'))
+        # Obsolete after vray 4
+        # self.add_environment_path('VRAY_PLUGINS_x64', get_yeti_path('bin'))
+        # self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS_x64' % (maya_version,), get_yeti_path('bin'))
 
         self.add_environment_path('VRAY_PLUGINS', get_yeti_path('bin'))
         self.add_environment_path('VRAY_FOR_MAYA%s_PLUGINS' % (maya_version,), get_yeti_path('bin'))

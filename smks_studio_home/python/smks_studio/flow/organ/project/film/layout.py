@@ -9,7 +9,8 @@ from smks_studio.flow.common.jobs.local_job import RunJobAction
 
 from .anim import BaseMayaContextTools, Anim, AnimMayaShotTaskScene, EventLog
 
-from smks_studio.flow.common.file.blast import PlayBlastGroup, BlastSubmitJobs
+from smks_studio.flow.common.file.blast import BlastSubmitJobs
+from ..prod.blast import OrganPlayBlastGroup
 
 
 class OnValidateParams(SmksObject):
@@ -37,16 +38,6 @@ class LayoutScene(AnimMayaShotTaskScene):
         return film_name + '_' + seq_name + '-' + task_name + ext
 
 
-def edit_shots(layout, smks_studio_import_path):
-    from ...organ_procs.maya import layout_gui as maya_layout_gui
-    import sys
-
-    if smks_studio_import_path not in sys.path:
-        sys.path.append(smks_studio_import_path)
-
-    maya_layout_gui.show_panel(layout)
-
-
 class EditShotsMayaClientAction(flow.Action):
     _layout = flow.Parent(2)
 
@@ -56,8 +47,12 @@ class EditShotsMayaClientAction(flow.Action):
     def run(self, button):
         import smks_studio
         import os
-        smks_studio_import_path = os.path.dirname(os.path.dirname(smks_studio.__file__))
-        edit_shots(self._layout, smks_studio_import_path)
+
+        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
+        editor = create_panel(self._layout)
+        editor.setWindowTitle("Edit Shot")
+        editor.show()
+
         return self.get_result(close=True)
 
 
@@ -69,7 +64,7 @@ class MayaContextTools(BaseMayaContextTools):
     edit_shots = flow.Child(EditShotsMayaClientAction)
 
 
-class LayoutPlayBlastGroup(PlayBlastGroup):
+class LayoutPlayBlastGroup(OrganPlayBlastGroup):
     _layout = flow.Parent()
 
     def get_shot(self):
@@ -192,7 +187,7 @@ class Layout(Anim):
 
         Used by some clients with client.cmds.Projects.call()
         '''
-        return self.get_casting().get_anim_casting_info(usable_only=False)
+        return self.get_casting().get_anim_casting_info(usable_only=False, base_casting=base_casting)
 
     def get_shots_info(self, base_casting=None):
         '''
@@ -250,9 +245,13 @@ class Layout(Anim):
 
             project = self.root().project()
             casting = shot.casting
+
+            # update current_casting_namespaces by substracting the difference between edit_shot casting
+            # and current_casting_namespaces
             current_casting_namespaces = casting.mapped_names()
             casted_infos = info.get('casting', [])
-            for bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene in casted_infos:
+
+            for bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene in casted_infos.values():
                 if namespace not in current_casting_namespaces:
                     asset = None
                     try:
@@ -266,11 +265,13 @@ class Layout(Anim):
                         casting.add_asset(asset, cast_id)
                     else:
                         errors.append('Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
-
+                else:
+                    current_casting_namespaces.remove(namespace)
             namespaces = [i[4] for i in casted_infos]
             for ns in current_casting_namespaces:
                 if ns not in namespaces:
                     casting.remove(ns)
+
 
             casting.touch()
 

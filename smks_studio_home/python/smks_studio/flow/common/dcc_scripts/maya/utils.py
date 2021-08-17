@@ -1389,9 +1389,10 @@ def store_smks_attributes(attributes_per_namespace, messager):
         roots = list(list_root_in_namespaces(namespace, messager))
         messager(" - Namespace %s: %d roots" % (namespace, len(roots)))
         if roots:
-            attributes = attributes_per_namespace.get(namespace) or dict()
-            asset_name = attributes.get("ASSETNAME", namespace.rsplit('_id', 1)[0])
-            attributes[asset_name] = "sel"
+            attributes = attributes_per_namespace.get(namespace) or ""
+            selection_attribute = "%s=sel" % namespace.rsplit('_id', 1)[0]
+            if selection_attribute not in attributes:
+                attributes += ";" + selection_attribute
             set_smks_attribute(roots, namespace, messager)
             set_vray_selection_attributes(roots, attributes, messager)
 
@@ -1403,7 +1404,8 @@ def set_vray_selection_attributes(nodes, attributes, messager=None):
     messager('Setting Vray Selection Attributes')
     setted = 0
 
-    attributes = ';'.join("%s=%s" % (key, value) for key, value in attributes.items())
+    if isinstance(attributes, dict):
+        attributes = ';'.join("%s=%s" % (key, value) for key, value in attributes.items())
     for node in nodes:
         vray_attr = ''
 

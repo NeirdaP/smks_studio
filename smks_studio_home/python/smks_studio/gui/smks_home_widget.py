@@ -386,7 +386,7 @@ class SmksButtonHomePage(ButtonHomePage):
         self.refresh_content()
 
     def refresh_content(self):
-        self.parentWidget().layout().setContentsMargins(0,0,0,0)
+        self.parentWidget().layout().setContentsMargins(0, 0, 0, 0)
         if self.parentWidget().layout().count() > 1:
             self.parentWidget().layout().takeAt(self.parentWidget().layout().count()-1)
         if not self.project_buttons:

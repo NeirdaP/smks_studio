@@ -1,0 +1,638 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+import os
+import getpass
+import logging
+
+from six import string_types as basestring
+
+from kabaret import flow
+
+try:
+    import gazu
+except ImportError:
+    logging.getLogger("kabaret.smks_studio.prod_tracker").debug("Cannot import gazu !")
+
+from smks_studio.flow.common.prod_trackers import ProdTrackerClient
+from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+def handle_route_error(function):
+    def handled_function(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except gazu.exception.RouteNotFoundException as e:
+            raise InvalidIDError("%s (args: %r, kwargs: %r)" % (str(e), args, kwargs))
+    return handled_function
+
+class KitsuClient(ProdTrackerClient):
+    import tempfile
+
+    PREVIEWS_FOLDER = 'KITSU_PREVIEWS'
+    ATTACHMENT_FOLDER = 'KITSU_ATTACHMENT'
+    _default_preview_folder = os.path.join(tempfile.gettempdir(), PREVIEWS_FOLDER)
+    _default_attachment_folder = os.path.join(tempfile.gettempdir(), ATTACHMENT_FOLDER)
+
+    ICON = 'kitsu'
+
+    kitsu_url = flow.Param("https://supamonks.cg-wire.com")
+    login = flow.Param("steeve@supamonks.com")
+    _password = flow.Param("supamonk09,").ui(editor="password")
+    project_name = flow.Param("")
+
+    def __init__(self, parent, name):
+        super(KitsuClient, self).__init__(parent, name)
+        if not self.project_name.get():
+            self.project_name.set(self.root().project().name())
+        self.project = dict()
+        self._task_types = dict()
+        self._status = dict()
+        self._status_by_name = dict()
+        self._asset_type = dict()
+        self._persons = dict()
+        self._current_user = None
+        self.logger = logging.getLogger("kabaret.smks_studio.kitsu")
+
+    def connect(self):
+        gazu.client.set_host("%s/api" % self.kitsu_url.get())
+        gazu.log_in(self.login.get(), self._password.get())
+        self.project = gazu.project.get_project_by_name(self.project_name.get())
+        if not self.project:
+            raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
+        gazu.cache.enable()
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return
+        else:
+            self._current_user = self.find_user(email=current_user['email'], full_name=current_user['full_name'])
+
+    def is_connected(self):
+        return bool(self.project)
+
+    def find_user(self, email='', full_name=''):
+        person = None
+        if email:
+            try:
+                person = gazu.person.get_person_by_email(email)
+            except:
+                pass
+            else:
+                if person:
+                    return person
+        if full_name:
+            try:
+                person = gazu.person.get_person_by_full_name(full_name)
+            except:
+                pass
+        return person
+
+    def find_asset_id(self, name):
+        return gazu.asset.get_asset_by_name(self.project, name)["id"]
+
+    def find_shot_id(self, sequence_name, shot_name):
+        sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
+        return gazu.shot.get_shot_by_name(sequence, shot_name)["id"]
+
+    def get_assets(self):
+        assets = []
+        for asset in gazu.asset.all_assets_for_project(self.project):
+            type = asset["entity_type_id"]
+            if type not in self._asset_type:
+                self._asset_type[type] = gazu.asset.get_asset_type(type)["name"]
+            asset["type"] = self._asset_type[type]
+            assets.append(asset)
+        return assets
+
+    def get_shots(self):
+        shots = []
+        sequences = dict()
+        for shot in gazu.shot.all_shots_for_project(self.project):
+            sequence = shot['parent_id']
+            if sequence not in sequences:
+                sequences[sequence] = gazu.shot.get_sequence_from_shot(shot)
+            shot["sequence"] = sequences[sequence]
+            shots.append(shot)
+        return shots
+
+    def get_shot(self, shot_id):
+        return gazu.shot.get_shot(shot_id)
+
+    def get_episode_by_name(self, episode_name):
+        """
+        :param (str) episode_name:  name of the episode
+        :return: Return dict of the episode
+        """
+        episode = gazu.shot.get_episode_by_name(self.project, episode_name)
+        return episode
+
+    def get_episode_sequences(self, episode_dict):
+        """
+        :param episode_dict: Dict of the episode
+        :return: Dict of all the episode sequences
+        """
+        sequences = gazu.shot.all_sequences_for_episode(episode_dict)
+        return sequences
+
+    def get_sequence_shots(self, sequence_dict):
+        """ Get a list of dict of all shots from the given sequence dict
+        :param sequence_dict: Dict of the sequence
+        :return: Dict of all shots of the given sequence
+        """
+        shots = gazu.shot.all_shots_for_sequence(sequence_dict)
+        return shots
+
+    def get_sequence_by_name(self, episode_dict, sequence_name):
+        """ Get the dict of a sequence with the given episode dict
+        :param episode_dict: Episode dict
+        :param sequence_name: Sequence name
+        :return: Dict of the sequence
+        """
+        sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode_dict)
+        return sequence
+
+    def get_sequence_shot_by_name(self, sequence_dict, shot_name):
+        """ Get the dict of a shot with the given sequence Dict and the shot name
+        :param sequence_dict:
+        :param shot_name:
+        :return:
+        """
+        shot = gazu.shot.get_shot_by_name(sequence_dict, shot_name)
+        return shot
+
+    def get_task_shot_by_name(self, shot_dict, task_name):
+        """
+        :param shot_dict: Dict of the shot
+        :param task_name: Name of the task
+        :return: Return the dict of the task or False if it didn't found the task
+        """
+        tasks = gazu.task.all_task_types_for_shot(shot_dict)
+        task = {}
+        for task_type in tasks:
+            if task_type['name'] == task_name:
+                task = task_type
+        if task:
+            return gazu.task.all_tasks_for_entity_and_task_type(shot_dict, task)[0]
+        else:
+            return False
+
+    def get_task_by_episode_sequence_shot_name(self, task_name, episode_name, sequence_name, shot_name):
+        """
+        :param (str) episode_name: Episode name
+        :param (str) sequence_name: Sequence name
+        :param (str) shot_name: Shot name
+        :param (str) task_name: Task name
+        :return: Task dict
+        """
+        episode = self.get_episode_by_name(episode_name)
+        sequence = self.get_sequence_by_name(episode, sequence_name)
+        shot = self.get_sequence_shot_by_name(sequence, shot_name)
+        task = self.get_task_shot_by_name(shot, task_name)  # Will return false if it didn't found it
+        return task
+
+    @handle_route_error
+    def get_asset_tasks(self, asset):
+        tasks = []
+        try:
+            prod_tracker_tasks = gazu.task.all_tasks_for_asset(asset)
+        except ValueError:
+            raise InvalidIDError(asset)
+        for task in prod_tracker_tasks:
+            type = task["task_type_name"]
+            if type not in self._task_types:
+                self._task_types[type] = gazu.task.get_task_type_by_name(type)
+            task["type"] = self._task_types[type]
+            tasks.append(task)
+        return sorted(tasks, key=lambda x: int(x['type']['priority']))
+
+    @handle_route_error
+    def get_shot_tasks(self, shot):
+        tasks = []
+        for task in gazu.task.all_tasks_for_shot(shot):
+            type = task["task_type_name"]
+            if type not in self._task_types:
+                self._task_types[type] = gazu.task.get_task_type_by_name(type)
+            task["type"] = self._task_types[type]
+            tasks.append(task)
+        return sorted(tasks, key=lambda x: int(x['type']['priority']))
+
+    @handle_route_error
+    def clear_previews(self, task):
+        try:
+            comments = gazu.task.all_comments_for_task(task)
+        except gazu.exception.RouteNotFoundException:
+            return []
+        for comment in comments:
+            gazu.task.remove_comment(comment)
+
+    @handle_route_error
+    def get_previews(self, task, max_comments=3):
+        try:
+            comments = gazu.task.all_comments_for_task(task)
+        except gazu.exception.RouteNotFoundException:
+            return []
+
+        all_previews = dict()
+        i = 0
+        for comment in comments:
+            previews = comment['previews']
+            if previews:
+                i += 1
+                attachments = comment["attachment_files"]
+                if attachments and len(attachments) == len(previews):
+                    for preview, attachment in zip(previews, attachments):
+                        preview['file'] = attachment
+                        all_previews[attachment['name']] = preview
+                else:
+                    for preview in previews:
+                        all_previews[preview['original_name']] = preview
+                if i >= max_comments > -1:
+                    break
+        return all_previews.values()
+
+    def get_previews_and_attachments(self, task):
+        '''
+        Return a tuple of list that contains:
+            1: All the previews in a list of dict
+            2: All the attachments in a list of dict
+        Arg:
+            task (str) : Kitsu task ID
+        '''
+        try:
+            comments = gazu.task.all_comments_for_task(task)
+        except gazu.exception.RouteNotFoundException:
+            return []
+
+        all_previews = []
+        all_attachments = []
+
+        for comment in comments:
+            previews = comment['previews']
+            attachments = comment['attachment_files']
+
+            if previews:
+                for preview in previews:
+                    all_previews.append(preview)
+            if attachments:
+                for attachment in attachments:
+                    all_attachments.append(attachment)
+        return all_previews, all_attachments
+
+    def download_preview(self, preview):
+        import tempfile
+
+        previews_folder = os.path.join(tempfile.gettempdir(), self.PREVIEWS_FOLDER)
+        path = os.path.join(previews_folder, '%s.%s' % (preview['id'], preview['extension']))
+        if not os.path.isdir(previews_folder):
+            os.makedirs(previews_folder)
+        if not os.path.isfile(path):
+            try:
+                gazu.files.download_preview_file(preview['id'], path)
+            except gazu.exception.RouteNotFoundException:
+                return ''
+        return path
+
+    def download_previews(self, task_previews, destination_folder=_default_preview_folder, file_format="%(id)s.%(extension)s", get_duplicata=False):
+        '''
+        Download all the previews of a given task
+
+        Args:
+            task (dict) : Dict of the kitsu task
+            destination_folder (str): Destination where the preview are going to be upload
+            file_format (str) : String formatting /!\ the revision key is cast to an integer
+            get_duplicata (bool) : Will get all the duplicata with the same name
+        '''
+
+        logger = logging.getLogger("kabaret.smks_studio.kitsu")
+        previews_length = len(task_previews)
+        list_path = []
+        already_download = []
+        version = 0
+        revision = 1
+        subversion = 1
+        i = 0 # For the progress bar
+        # task_previews get exactly the order of Kitsu so it's important to just reversed to clean the versionning systeme
+        for preview in reversed(task_previews):
+            i += 1
+            logger.info("Download kitsu previews :\n  \nprogress:%d", (i/previews_length)*100)
+            if preview['original_name'] not in already_download:
+                # Correct the versionning system of Kitsu - increment from 1
+                if version == 0:
+                    revision = int(preview['revision'])
+                    version += 1
+                elif revision != int(preview['revision']):
+                    version += 1
+                    revision = int(preview['revision'])
+                    subversion = 1
+                else:
+                    subversion += 1
+
+                path = file_format % dict(
+                    original_name=preview['original_name'],
+                    revision=int(preview['revision']),
+                    extension=preview['extension'],
+                    id=preview['id'],
+                    subversion=subversion,
+                    version=version
+                )
+
+                path = os.path.join(destination_folder, path)
+                if not os.path.isfile(path):
+                    if not os.path.isdir(os.path.dirname(path)):
+                        os.makedirs(os.path.dirname(path))
+                    try:
+                        gazu.files.download_preview_file(preview['id'], path)
+                        list_path.append(path)
+                        already_download.append(preview['original_name'])
+                    except gazu.exception.RouteNotFoundException:
+                        return ''
+            elif get_duplicata:  # Put preview to the duplicata folder if the original name already
+                duplicata_folder = destination_folder + "\\PreviewDuplicata"
+                duplicata_path = os.path.join(duplicata_folder, '%s.%s' % (preview['id'], preview['extension']))
+                if not os.path.isdir(duplicata_folder):
+                    os.makedirs(duplicata_folder)
+                if not os.path.isfile(duplicata_path):
+                    try:
+                        gazu.files.download_preview_file(preview['id'], duplicata_path)
+                        list_path.append(duplicata_path)
+                    except gazu.exception.RouteNotFoundException:
+                        return ''
+        return list_path
+
+    def download_attachments(self, task_attachments, destination_folder=_default_attachment_folder, file_format="%(id)s.%(extension)s" ):
+        '''
+        Download all the attachments of a given task
+
+        Args:
+            task_attachments : table of all attachments which are all dict
+            destination_folder (str): Destination where the preview are going to be upload
+            file_format (str) : String formatting
+        '''
+        list_path = []
+        for attachment_file in task_attachments:
+            path = file_format % dict(
+                name=attachment_file['name'],
+                extension=attachment_file['extension'],
+                id=attachment_file['id']
+            )
+            path = os.path.join(destination_folder, path)
+            if not os.path.isdir(destination_folder):
+                os.makedirs(destination_folder)
+            if not os.path.isfile(path):
+                try:
+                    gazu.files.download_attachment_file(attachment_file['id'], path)
+                    list_path.append(path)
+                except gazu.exception.RouteNotFoundException:
+                    return ''
+        return list_path
+
+    @handle_route_error
+    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None, sequence_image_folder=None):
+        """
+        :param task: task kitsu id
+        :param preview_file: path of the file to upload to kitsu
+        :param is_main_preview:
+        :param task_status:
+        :param (str) sequence_image_folder: Optional string to send to add the folder info
+        :return: return the preview_file
+        """
+
+        if not isinstance(task, dict):
+            task = gazu.task.get_task(task)
+        if not task_status:
+            task_status = task['task_status_id']
+        else:
+            if not self._status_by_name:
+                self._update_status()
+            task_status = self._status_by_name.get(task_status)
+            task_status = task_status['id'] if task_status else task['task_status_id']
+        if not sequence_image_folder:
+            comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s" % preview_file, self._current_user)
+        else:
+            comment = gazu.task.add_comment(task, task_status, "Post new preview from file:"
+                                                               "</br> <b>%s</b>"
+                                                               "</br></br>From the image sequence:"
+                                                               "</br> <b>%s</b>" % (preview_file, sequence_image_folder), self._current_user)
+        preview_file = gazu.task.add_preview(task, comment, preview_file)
+        if is_main_preview:
+            gazu.task.set_main_preview(preview_file)
+        return preview_file
+
+    def add_previews(self, task, preview_files, is_main_preview=False, status=None, force=False):
+        import tempfile
+        from smks_studio.utils.file import is_video
+        from smks_studio.flow.common.action.video import ConvertVideo
+
+        previews = self.get_previews(task)
+        existing_files = [preview['file']['name'] for preview in previews if 'file' in preview]
+        filtered_files = []
+        handled = []
+
+        for preview_file in preview_files:
+            if is_video(preview_file):
+                basename = os.path.basename(preview_file)
+                dst_file = os.path.join(tempfile.gettempdir(), basename+'.mp4')
+                if force or os.path.basename(dst_file) not in existing_files:
+                    ConvertVideo.convert(preview_file, dst_file, 'mp4')
+                    filtered_files.append(dst_file)
+                    handled.append(preview_file)
+            elif os.path.basename(preview_file) not in existing_files:
+                filtered_files.append(preview_file)
+                handled.append(preview_file)
+
+        if not is_main_preview:
+            is_main_preview = len(existing_files) == 0
+
+        if not filtered_files:
+            return handled
+
+        if not isinstance(task, dict):
+            task = gazu.task.get_task(task)
+
+        if status:
+            task_status = self.get_status_by_name(status)
+        else:
+            task_status = task['task_status_id']
+        comment = "Post new previews from files:\n%s" % "\n * ".join([''] + filtered_files)
+        comment = gazu.task.add_comment(task, task_status, comment, self._current_user,
+                                        attachments=list(filtered_files))
+
+        for preview_file in filtered_files:
+            preview = gazu.task.add_preview(task, comment, preview_file)
+            if is_main_preview:
+                gazu.task.set_main_preview(preview)
+                is_main_preview = False
+        return handled
+
+    @handle_route_error
+    def post_task_comment(self, task, comment, status=None, attachments=[]):
+        if not isinstance(task, dict):
+            task = gazu.task.get_task(task)
+        task_status = self.get_status_by_name(status) if status else None
+        if not task_status:
+            task_status = task['task_status_id']
+        try:
+            gazu.task.add_comment(task, task_status, comment, self._current_user, attachments=attachments)
+        except Exception as e:
+            import traceback
+            self.logger.debug(traceback.format_exc())
+            if attachments:
+                gazu.task.add_comment(task, task_status, comment, self._current_user)
+            else:
+                self.logger.warning("Cannot post comment to Kitsu: %s" % e)
+
+    def update_asset_metada(self, asset, **metadata):
+        gazu.asset.update_asset_data(asset, metadata)
+
+    def add_shot(self, seq_name, shot_name, tasks=None, frame_in=None, frame_out=None, **metadata):
+        sequence = gazu.shot.get_sequence_by_name(self.project, seq_name)
+        if not sequence:
+            sequence = gazu.shot.new_sequence(self.project, seq_name)
+        nb_frames = None
+        if frame_in is not None and frame_out is not None:
+            nb_frames = frame_out - frame_in + 1
+        shot = gazu.shot.get_shot_by_name(sequence, shot_name)
+        if not shot:
+            shot = gazu.shot.new_shot(self.project, sequence, shot_name,
+                                      nb_frames=nb_frames, frame_in=frame_in,
+                                      frame_out=frame_out, data=metadata)
+        elif (frame_in or frame_out) or metadata:
+            self.update_shot_range(shot, frame_in, frame_out)
+
+        if tasks is None:
+            tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
+            for task_id in tasks_ids:
+                try:
+                    task_type = gazu.task.get_task_type(task_id)
+                except gazu.exception.RouteNotFoundException:
+                    continue
+                if task_type.get("for_shots"):
+                    gazu.task.new_task(shot, task_type)
+        else:
+            for task in tasks:
+                task_type = gazu.task.get_task_type_by_name(task)
+                if not task_type:
+                    self.logger.debug("Cannot find \"%s\" task type" % task)
+                else:
+                    gazu.task.new_task(shot, task_type)
+        return shot["id"]
+
+    def update_shot_range(self, shot, frame_in, frame_out):
+        if not shot.get('nb_frames'):
+            shot['nb_frames'] = (frame_out - frame_in + 1)
+        data = shot.get('data', dict())
+        data.update(dict(frame_in=frame_in, frame_out=frame_out))
+        shot['data'] = data
+        gazu.shot.update_shot(shot)
+
+    def update_shot_metadata(self, shot, **metadata):
+        gazu.shot.update_shot_data(shot, metadata)
+
+    def _update_status(self):
+        for status in gazu.task.all_task_statuses():
+            self._status[status['id']] = status
+            self._status_by_name[status['short_name']] = status
+            self._status_by_name[status['name']] = status
+
+    @handle_route_error
+    def set_task_status(self, task_id, status):
+        status = gazu.task.get_task_status_by_short_name(status)
+        gazu.task.add_comment(task_id, status, "%s change the status" % getpass.getuser())
+
+    def set_shot_task_status(self, sequence_name, shot_name, task_name, status):
+        shot_id = self.find_shot_id(sequence_name, shot_name)
+        tasks = self.get_shot_tasks(shot_id)
+        for task in tasks:
+            if task['task_type_name'] == task_name:
+                task_id = task['id']
+        self.set_task_status(task_id, status)
+
+    def get_status_by_name(self, name):
+        self._update_status()
+        name = name.lower()
+        for status in self._status.values():
+            if status["name"].lower() == name or status["short_name"].lower() == name:
+                return status
+        return None
+
+    @handle_route_error
+    def get_task_status(self, task):
+        if not isinstance(task, dict):
+            task = gazu.client.get("/data/tasks/%s" % task)
+        if task['task_status_id'] not in self._status:
+            self._update_status()
+        return self._status[task['task_status_id']]['short_name'].upper()
+
+    @handle_route_error
+    def get_task_assigned_user(self, task):
+        if isinstance(task, basestring):
+            try:
+                task = gazu.task.get_task(task)
+            except gazu.exception.RouteNotFoundException:
+                return None
+        assigned = task.get("assignees")
+        if assigned:
+            assigned = assigned[0]
+            if not isinstance(assigned, dict):
+                if assigned not in self._persons:
+                    self._persons[assigned] = gazu.person.get_person(assigned)
+                assigned = self._persons[assigned]
+            user = self.root().session().cmds.Flow.find_user(email=assigned['email'], full_name=assigned['full_name'])
+            return user
+        return None
+
+    @handle_route_error
+    def get_user_tasks(self, user):
+        tasks = gazu.task.all_tasks_for_person(user)
+        return tasks
+
+    @handle_route_error
+    def get_current_user_tasks(self):
+        if self._current_user:
+            tasks = gazu.task.all_tasks_for_person(self._current_user)
+            result = dict()
+            for task in tasks:
+                result[task['id']] = dict(status=task['task_status_short_name'].upper(),
+                                          name=task['task_type_name'],
+                                          parent_name=task['entity_name'],
+                                          is_from_shot=bool(task['sequence_name']))
+            return result
+        return dict()
+
+    @handle_route_error
+    def get_task_link(self, task):
+        if not isinstance(task, dict):
+            try:
+                task = gazu.task.get_task(task)
+            except gazu.exception.RouteNotFoundException:
+                raise RuntimeError("Cannot find this task(%s) in Kitsu" % task)
+        task['project_id'] = self.project['id']
+        return gazu.task.get_task_url(task)
+
+    @handle_route_error
+    def get_asset_casting(self, asset):
+        if not isinstance(asset, dict):
+            asset = gazu.asset.get_asset(asset)
+        casting = []
+        for casted in gazu.casting.get_asset_casting(asset):
+            for i in range(casted.get("nb_occurences", 1)):
+                casting.append((casted["asset_name"], casted["asset_id"]))
+        return casting
+
+    @handle_route_error
+    def get_shot_casting(self, shot):
+        if not isinstance(shot, dict):
+            shot = gazu.shot.get_shot(shot)
+        casting = []
+        for casted in gazu.casting.get_shot_casting(shot):
+            for i in range(casted.get("nb_occurences", 1)):
+                casting.append((casted["asset_name"], casted["asset_id"]))
+        return casting
+
+    def get_entity_from_id(self, id, type):
+        if type == "shot":
+            return gazu.shot.get_shot(id)["entity"]
+        elif type == "asset":
+            return gazu.asset.get_asset(id)["entity"]
+        elif type == "task":
+            return gazu.task.get_task(id)["entity"]

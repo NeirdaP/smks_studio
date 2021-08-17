@@ -119,12 +119,17 @@ class EditAction(SmksAction):
     def _get_executable(self, button):
         env = self.get_environment()
         if env:
-            return env.get_editor()
+            try:
+                return env.get_editor()
+            except Exception:
+                return None
         try:
             return self.get_default_executable(button)
         except NotImplementedError:
-            raise RuntimeError("Cannot find this application. No environment has been set for %r. "
-                               "Please refer to your lead." % self.EDITOR_NAME)
+            logging.getLogger('kabaret.organ.maya').warning("Cannot find this application."
+                                                          " No environment has been set for %r."
+                                                          "Please refer to your lead." % self.EDITOR_NAME)
+            return None
 
     def _get_command_args(self, button):
         '''
