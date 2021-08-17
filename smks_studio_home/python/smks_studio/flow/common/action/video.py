@@ -647,20 +647,29 @@ class ConvertVideo(object):
             mixout = ''.join('[a%d]' % (input_id+id) for id in range(nb_sounds)) + \
                      "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds+1)
             for sound in sounds:
-                args += ['-i', sound["path"]]
 
-                if sound.get("source_start"):
-                    source_start = frames_to_timecode(sound["source_start"], frame_rate)
-                    if sum(source_start) > 1:
-                        args += ["-ss", str_timecode(source_start)]
-                if sound.get("source_end"):
-                    source_end = frames_to_timecode(min(sound["source_end"]-sound["source_start"], duration), frame_rate)
-                    if sum(source_end) > 1:
-                        args += ["-t", str_timecode(source_end)]
+                args += ['-i', sound["path"]]
                 if "offset" in sound:
                     offset = int(1000 * sound["offset"] / frame_rate)
                 else:
                     offset = 0
+
+                source_start = 0
+                source_end = 0
+                if offset < 0:
+                    source_start = -sound["offset"]
+                    source_end = -sound["offset"]
+                    offset = 0
+
+                source_start = source_start + sound.get("source_start", 0)
+                start_timecode = frames_to_timecode(source_start, frame_rate)
+                if sum(start_timecode) > 1:
+                    args += ["-ss", str(source_start / frame_rate)]
+
+                source_end = source_end + sound.get("source_end", 0)
+                end_timecode = frames_to_timecode(min(source_end-source_start, duration), frame_rate)
+                if sum(end_timecode) > 1:
+                    args += ["-t", str_timecode(end_timecode)]
 
                 filter += "[%d]adelay=%d|%d[a%d];" % \
                           (input_id, offset, offset, input_id)
