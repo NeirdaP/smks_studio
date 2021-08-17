@@ -467,7 +467,11 @@ class ShadAnim(AssetTask):
                         bksn_set_name, for_anim_scene, rumba_node,
                         bksn_static_set_name,  static_cache, static_cache_write_path,
                         after_reap_script, also_validate):
+
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set, remove_objects_from_set
+        from maya import cmds
 
         NB_STEPS = 11
 
@@ -493,15 +497,18 @@ class ShadAnim(AssetTask):
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
         self.make_rumba_node(worker, rumba_node)
 
-        worker.set_progress(8, NB_STEPS, 'Clean STATIC_BKSN and import Alembic as GPU cache ')
-        print("\n\n")
-        print("||||||||||||||||||||||||||||||||||||||||||||||| Prints of Anys Bouchafra ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||")
+        worker.set_progress(8, NB_STEPS, 'Clean STATIC_BKSN and import Alembic Static Cache as GPU cache ')
 
-        print(self.static_cache)
+        asset_name = self.asset.name()
+        valid_static_cache_name = self.static_cache.get_valid_filename()
 
-        print("||||||||||||||||||||||||||||||||||||||||||||||| End of Anys Bouchafra's Prints |||||||||||||||||||||||||||||||||||||||||||||||||||||")
-        print("\n\n")
+        for set_name in cmds.ls('*_BKSN_STATIC', set=True):
+            for msh in cmds.sets(set_name, q=True):
+                cmds.delete(msh)
+            gpu_Cache = import_gpu_cache(valid_static_cache_name, asset_name + "_gpuCache")
+            add_objects_to_set(gpu_Cache, set_name)
 
+        assets_module.save_scene(for_anim_scene, worker.message)
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
