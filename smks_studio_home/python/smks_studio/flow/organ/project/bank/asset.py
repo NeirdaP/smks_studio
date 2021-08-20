@@ -23,9 +23,11 @@ from .mod import Mod
 from .facial import Facial
 from .setup import Setup
 from .cfx import CFXSetup
+from .crowd import CrowdSetup
 from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
+from .for_crowd import ForCrowd
 
 
 class RemoveAssetAction(SmksAction):
@@ -374,6 +376,7 @@ class FXSetup(SmksObject, FolderMixin):
     facial = flow.Child(Facial)
     hair = flow.Child(Hair)
     cfx_setup = flow.Child(CFXSetup)
+    crowd_setup = flow.Child(CrowdSetup)
 
 
 class Asset(SmksObject, FolderMixin):
@@ -394,10 +397,15 @@ class Asset(SmksObject, FolderMixin):
     mod = flow.Child(Mod)
     setup = flow.Child(Setup)
     fx_setup = flow.Child(FXSetup)
-    shad_render = flow.Child(ShadRender)
-    shad_anim = flow.Child(ShadAnim).ui(label='Actor')
+
+    with flow.group("Actors"):
+        shad_anim = flow.Child(ShadAnim)
+        shad_render = flow.Child(ShadRender)
+        for_crowd = flow.Child(ForCrowd)
+
 
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
+    asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
     sources = flow.Child(AssetSourcesFolder)
 
@@ -405,7 +413,7 @@ class Asset(SmksObject, FolderMixin):
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
-    asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
+
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
