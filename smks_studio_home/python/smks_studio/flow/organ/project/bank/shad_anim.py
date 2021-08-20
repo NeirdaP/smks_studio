@@ -16,6 +16,7 @@ from smks_kabaret.flow import SmksObject
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.file.file import Folder
 
 from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.file.alembic import AlembicArchive
@@ -112,7 +113,7 @@ class BuildActorJob(MayaLocalJob):
     _task_group = flow.Parent(2)
 
     def get_environment_namespace(self):
-        return "Maya", self._task_group.shad_anim.asset.setup.scene.get_environment_namespace()
+        return "Maya", "Lighting"
 
     def run_job(self, worker):
         setup_scene = self.get_setup_scene()
@@ -357,6 +358,16 @@ class ActorStaticCache(AlembicArchive):
         ui['hidden'] = not os.path.exists(self.path()) and not self.is_versioned() \
                        or not self._actor_parent.use_static_cache.get()
 
+class ActorStaticVrayScene(Folder):
+
+    _actor_parent = flow.Parent()
+
+    def path_basename(self):
+        return self._actor_parent.asset.name() + '-Static_Vray_Scene'
+
+    def _fill_ui(self, ui):
+        ui['hidden'] = not os.path.exists(self.path()) and not self.is_versioned() \
+                       or not self._actor_parent.use_static_cache.get()
 
 class OpenSceneAction(ActionMirror):
     ICON = "maya"
@@ -399,6 +410,7 @@ class ShadAnim(AssetTask):
     for_anim_scene = flow.Child(ForAnimScene)
     rumba_node = flow.Child(ForAnimRumbaNode).ui(hidden=True)
     static_cache = flow.Child(ActorStaticCache)
+    static_vray_scene = flow.Child(ActorStaticVrayScene)
     publish = flow.Child(PublishAll)
 
     with flow.group("Pipe Stuff"):
@@ -470,10 +482,13 @@ class ShadAnim(AssetTask):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
         from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
-        from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set, remove_objects_from_set
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
         from maya import cmds
+        from maya import mel
 
         NB_STEPS = 11
+
+        asset_name = self.asset.name()
 
         worker.set_progress(1, NB_STEPS, 'Open Setup')
 
@@ -497,15 +512,57 @@ class ShadAnim(AssetTask):
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
         self.make_rumba_node(worker, rumba_node)
 
-        worker.set_progress(8, NB_STEPS, 'Clean STATIC_BKSN and import Alembic Static Cache as GPU cache ')
+        worker.set_progress(8, NB_STEPS, 'Export Static Vrscene')
 
-        asset_name = self.asset.name()
-        valid_static_cache_name = self.static_cache.get_valid_filename()
+        self.static_vray_scene.add_to_versioning()
+        self.static_vray_scene.create_new_version(None, True)  # None is the version number, True is for publish
+        static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
+
+        # Load V-Ray
+        cmds.loadPlugin("vrayformaya.mll")
+        cmds.loadPlugin("xgenVRay.mll")
+
+        # Set the settings to get only the vrscenes
+        cmds.setAttr("defaultRenderGlobals.currentRenderer", "vray", type="string")
+        cmds.createNode('VRaySettingsNode', name='vraySettings')  # Need to be create by hands
+        cmds.setAttr("vraySettings.vrscene_on", 1)
+        cmds.setAttr("vraySettings.vrscene_render_on", 0)
+        cmds.setAttr("vraySettings.misc_separateFiles", 1)
+        cmds.setAttr("vraySettings.dontSaveImage", 1)
+        cmds.setAttr("vraySettings.vrscene_filename", static_vray_scene_path, type="string")
+
+        # Start cleaning all meshes that aren't in Static BKSN
+        cmds.undoInfo(openChunk=True)
+        deletable_list = []  # We take all transform related to meshes of the scene
+        for obj in cmds.ls(shapes=True, long=True):
+            if cmds.objectType(obj, isType="mesh"):
+                # Get the just the first parent
+                obj = cmds.listRelatives(obj, parent=True, fullPath=True)[0]
+            deletable_list.append(str(obj))
+
+        for set_name in cmds.ls('*_BKSN_STATIC', set=True):
+            for obj in cmds.listRelatives(set_name, allDescendents=True, fullPath=True):
+                if cmds.objectType(obj, isType="mesh"):  # We make sure to get all transform
+                    obj = cmds.listRelatives(obj, parent=True, fullPath=True)[0]
+                if obj in deletable_list:
+                    deletable_list.remove(str(obj))
+        cmds.delete(deletable_list)
+
+        cmds.vrend(batch=True, vrsceneOnly=static_vray_scene_path, camera='persp')
+
+        cmds.undoInfo(closeChunk=True)
+        cmds.undo()
+
+
+        worker.set_progress(9, NB_STEPS, 'Clean STATIC_BKSN and import Alembic Static Cache as GPU cache ')
 
         for set_name in cmds.ls('*_BKSN_STATIC', set=True):
             for msh in cmds.sets(set_name, q=True):
                 cmds.delete(msh)
-            gpu_Cache = import_gpu_cache(valid_static_cache_name, asset_name + "_gpuCache")
+            print(static_cache)
+            print(static_cache_write_path) # Todo: Check which one to use
+            gpu_Cache = import_gpu_cache(static_cache_write_path, asset_name + "_gpuCache")
+
             add_objects_to_set(gpu_Cache, set_name)
 
         assets_module.save_scene(for_anim_scene, worker.message)
@@ -519,9 +576,6 @@ class ShadAnim(AssetTask):
         else:
             if self.static_cache.is_versioned():
                 self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
-
-
-
 
     def get_context_node(self):
         return self.tools
