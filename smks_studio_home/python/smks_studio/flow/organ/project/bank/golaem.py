@@ -59,7 +59,6 @@ class InitGolaemFileJob(MayaLocalJob):
         utils.open_scene(for_crowd_scene, maya_settings, worker.message)
 
         worker.set_progress(2, NB_STEPS, 'Loading Goalem ')
-        utils.ensure_golaem_loaded()
 
         worker.set_progress(3, NB_STEPS, 'Exporting File')
         self._golaem_file.export_file()
@@ -117,6 +116,12 @@ class GolaemFile(File):
         """
         pass
 
+    def lock_file(self):
+
+        f = open(self.path().replace("\\", "/"), "a")
+        f.write("")
+
+
 
 class GolaemChar(GolaemFile):
 
@@ -125,12 +130,19 @@ class GolaemChar(GolaemFile):
 
     def export_file(self):
         import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        utils.ensure_golaem_loaded()
+
         gcha_path = self.path().replace("\\", "/")
 
         try:
             cmds.glmExportCharacter(cf=gcha_path, rjn=self.get_root_joint())
         except:
             raise Exception("root joint '{}' does not exists in the scene".format(self.get_root_joint()))
+
+        # lock file
+        self.lock_file()
 
     def file_name(self):
         return "golaem_character"
@@ -146,15 +158,19 @@ class GolaemMod(GolaemFile):
 
     def export_file(self):
         import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        utils.ensure_golaem_loaded()
+
         gcg_file_path = self.get_gcg_file_path()
         gcha_file_path = self.get_gcha_file_path()
 
         if not os.path.exists(gcha_file_path):
             raise Exception("Export GCHA first before exporting GCG file")
-        try:
-            cmds.glmExportCharacterGeometry(cf=gcha_file_path, gcg=gcg_file_path)
-        except:
-            raise Exception("Can't export GCG file, no model loaded in GCHA")
+
+        cmds.glmExportCharacterGeometry(cf=gcha_file_path, gcg=gcg_file_path)
+
+        self.lock_file()
 
     def file_name(self):
         return "golaem_model"

@@ -76,7 +76,7 @@ class BuildGolaemFilesJob(MayaLocalJob):
 
         maya_settings = self.get_maya_settings()
 
-        NB_STEPS = 2
+        NB_STEPS = 3
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, "Opening For Crowd Scene.")
@@ -86,7 +86,7 @@ class BuildGolaemFilesJob(MayaLocalJob):
         golaem_char.export_file()
         golaem_char.do_publish("Updated from For Crowd", True)
         golaem_char.touch()
-        stop
+
         worker.set_progress(3, NB_STEPS, "Exporting GCG file.")
         golaem_model.export_file()
         golaem_model.do_publish("Updated from For Crowd", True)
@@ -105,6 +105,7 @@ class BuildGolaemFilesJob(MayaLocalJob):
 
     def get_for_crowd_scene_path(self):
         return self._task.for_crowd_scene.get_valid_filename().replace("\\", "/")
+
 
 class BuildActorJobs(SingleRunningJobs):
 
@@ -244,8 +245,11 @@ class ForCrowd(AssetTask):
     def on_validate(self, rvs_file):
 
         if rvs_file is self.for_crowd_scene:
+
             build_golaem_files_jobs = self.build_golaem_files_jobs.create_job()
             build_golaem_files_jobs.submit()
+        
+        return super(ForCrowd, self).on_validate(rvs_file)
 
 
 
