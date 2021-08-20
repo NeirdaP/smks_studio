@@ -115,9 +115,8 @@ class OpenGolaemCharAction(flow.Action):
 
         gcha_file = self.get_gcha_file()
         gcha_file_path = gcha_file.path().replace("\\", "/")
-        print(os.stat(gcha_file_path).st_size == 0)
+
         if not os.path.exists(gcha_file_path) or os.stat(gcha_file_path).st_size == 0:
-            print("AAAAAAAAAAAAAAAAAAA")
             gcha_file.export_file()
             gcha_file.add_to_versioning()
 
