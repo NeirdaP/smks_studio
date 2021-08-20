@@ -112,10 +112,12 @@ class OpenGolaemCharAction(flow.Action):
 
     def run(self, button):
         import maya.cmds as cmds
+
         gcha_file = self.get_gcha_file()
         gcha_file_path = gcha_file.path().replace("\\", "/")
-
+        print(os.stat(gcha_file_path).st_size == 0)
         if not os.path.exists(gcha_file_path) or os.stat(gcha_file_path).st_size == 0:
+            print("AAAAAAAAAAAAAAAAAAA")
             gcha_file.export_file()
             gcha_file.add_to_versioning()
 
@@ -124,13 +126,15 @@ class OpenGolaemCharAction(flow.Action):
     def get_gcha_file(self):
         return self._context.asset.for_crowd.golaem_character
 
+class InitGolaemCharAction(flow.Action):
+    pass
 
 class CrowdMayaContext(MayaContext):
 
     asset = flow.Parent(3)
 
     open_glm_char = flow.Child(OpenGolaemCharAction)
-
+    init_glm_char = flow.Child(InitGolaemCharAction)
 
 class CrowdSetup(AssetTask):
 
@@ -157,6 +161,8 @@ class CrowdSetup(AssetTask):
         else:
             init_job = self.asset.for_crowd.for_crowd_scene.init_jobs.create_job()
             init_job.submit()
+
+        return super(CrowdSetup, self).on_validate(rvs_file)
 
     def get_context_node(self):
         return self.tools
