@@ -117,7 +117,7 @@ class PluginEnvironment(flow.Object):
 
     @staticmethod
     def add_environment_path(key, value):
-        value = str(value)
+        value = str(value).replace('\\', '/')
         if os.environ.get(key):
             value = ';'.join((os.environ[key], value))
             if len(value) > 2800:
@@ -338,7 +338,7 @@ class Environment(flow.Object):
         if install_path is None:
             if self.DEFAULT_INSTALL_PATH:
                 return self.DEFAULT_INSTALL_PATH
-            raise RuntimeError('Could not find installation path')
+            raise RuntimeError('Could not find installation path of %s' % self.oid())
         return install_path
 
     @classmethod
@@ -609,7 +609,7 @@ class AbstractEnvironment(object):
                 install_path = path
                 break
         if install_path is None:
-            raise RuntimeError('Could not find installation path')
+            raise RuntimeError('Could not find installation path of %s' % self.oid())
         return install_path
 
     @classmethod

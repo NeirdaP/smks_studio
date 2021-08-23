@@ -634,6 +634,7 @@ class Users(flow.Map):
     def mapped_type(cls):
         return User
 
+
     def reset_current_user(self):
         self.current_user = getpass.getuser()
         if not self.has_mapped_name(self.current_user):

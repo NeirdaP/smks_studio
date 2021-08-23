@@ -157,7 +157,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.load_settings_action.setText("Load Settings...")
         self.reset_settings_action.setText("Reset Settings")
 
-        if getpass.getuser() in ('firegreen', 'steev', ):
+        if getpass.getuser() in ('firegreen', 'steev', 'abouchafra'):
             self.menu.addAction(self.show_color_dialog_action)
             self.menu.addAction(self.change_profile_action)
             self.menu.addAction(self.change_style_action)

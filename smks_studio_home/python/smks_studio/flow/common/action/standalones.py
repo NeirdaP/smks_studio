@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import logging
 
 from kabaret import flow
 
@@ -20,7 +21,7 @@ from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.action.video import ConvertVideoAction
-from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction
+from smks_studio.flow.common.file.image import ColorSpaceConvertAction, MakeTXAction, MakeTXUIAction, ConvertImageAction
 
 
 class EmptyMayaContext(MayaContext):
@@ -248,8 +249,6 @@ class _NullableNoArgExecution(_NoArgExecution):
         return super(_NullableNoArgExecution, self).needs_dialog()
 
     def allow_context(self, context):
-        if self._get_executable('') is None:
-            return False
         return True
 
     def get_buttons(self):

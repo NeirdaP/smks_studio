@@ -214,11 +214,8 @@ class BlenderWork(Work):
                     return
             blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend':
-            try:
-                blender_utils.reference_external_scene(input_path, library_override=True)
-                blender_utils.load_external_scene_markers(input_path)
-            except Exception as e:
-                worker.warning("Error on input {}, check if file '{}' exists. Error : {}".format(input, input_path, e))
+            blender_utils.reference_external_scene(input_path, library_override=True)
+            blender_utils.load_external_scene_markers(input_path)
         elif ext == '.json' and not isinstance(input, ProductRefInput):
             try:
                 return assignment.make_shader_from_json(input_path, material_prefix=prefix)

@@ -451,6 +451,7 @@ class BurrowProject(SmksProject):
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)
+        self._prod_tracker_attempt = 0
         try:
             if not self.root().project():
                 self.root()._set_project(self)
@@ -481,10 +482,11 @@ class BurrowProject(SmksProject):
             client = self.admin.production_tracker.aquarium
         else:
             client = self.admin.production_tracker.kitsu
-        if auto_connect and not client.is_connected():
+        if self._prod_tracker_attempt < 2 and auto_connect and not client.is_connected():
             try:
                 client.connect()
             except Exception:
+                self._prod_tracker_attempt += 1
                 logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
         return client
     
