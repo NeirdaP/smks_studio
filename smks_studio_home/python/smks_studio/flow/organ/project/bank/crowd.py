@@ -125,13 +125,15 @@ class OpenGolaemCharAction(flow.Action):
     def get_gcha_file(self):
         return self._context.asset.for_crowd.golaem_character
 
+class InitGolaemCharAction(flow.Action):
+    pass
 
 class CrowdMayaContext(MayaContext):
 
     asset = flow.Parent(3)
 
     open_glm_char = flow.Child(OpenGolaemCharAction)
-
+    init_glm_char = flow.Child(InitGolaemCharAction)
 
 class CrowdSetup(AssetTask):
 
@@ -139,7 +141,7 @@ class CrowdSetup(AssetTask):
 
     asset = flow.Parent(2).ui(hidden=True)
     scene = flow.Child(CrowdMayaScene)
-    open_scene_shortcut = flow.Child(OpenSceneAction).ui(label="Open Scene")
+    open_scene_shortcut = flow.Child(OpenSceneAction)
     init_shortcut = flow.Child(InitializeCrowdActionShortcut)
     tools = flow.Child(CrowdMayaContext).ui(hidden=True)
 
