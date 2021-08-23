@@ -119,18 +119,20 @@ class InitGolaemCharAction(flow.Action):
             self.message.set("Golaem Character File (GCHA) already exists.\nConfirm initialization")
             return [self.CANCEL, self.OK]
 
+        else:
+            return
+
     def run(self, button):
         import maya.cmds as cmds
-        if button is self.CANCEL:
+        if button == self.CANCEL:
             return
-        if button is self.OK:
+        if button == self.OK:
             gcha_file = self.get_gcha_file()
             gcha_file_path = gcha_file.path().replace("\\", "/")
 
             gcha_file.export_file()
-            gcha_file.add_to_versioning()
 
-        cmds.glmCharacterMaker(f=gcha_file_path)
+            cmds.glmCharacterMaker(f=gcha_file_path)
 
     def get_gcha_file(self):
         return self._context.asset.for_crowd.golaem_character
