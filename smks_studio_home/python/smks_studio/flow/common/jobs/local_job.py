@@ -61,6 +61,8 @@ import datetime
 import kabaret.flow as flow
 
 # kabaret.flow.objects imports
+import qtpy.QtCore
+
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_kabaret.flow import SmksAction, SmksObject
 
@@ -339,16 +341,27 @@ class LocalJob(SmksObject):
         self.message.set('Error: %s' % (message,))
 
     def finish(self):
+
         '''
         This will be called by the worker if the job script ran w/o error.
         '''
+
         self.status.set(self.DONE_STATUS)
         self.progress.set(100)
         warnings = self.warnings.get()
+
         if warnings:
             self.message.set("Job Finished with %d warning(s):\n\t-%s"
                              % (len(warnings), "\n\t-".join(warnings)))
         else:
+            from qtpy.QtMultimedia import QMediaPlayer
+            from qtpy.QtMultimedia import QMediaContent
+            from qtpy.QtCore import QCoreApplication
+            print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+            print(QCoreApplication.instance())
+            media = QMediaPlayer(parent=QCoreApplication.instance())
+            media.setMedia(QMediaContent("E:/system/profiles/rbandet/Downloads/musique-intro-kaamelott.mp3"))
+            media.play()
             self.message.set('Job Finished without error.')
 
     def cancel(self):
