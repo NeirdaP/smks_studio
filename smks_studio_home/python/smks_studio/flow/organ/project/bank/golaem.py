@@ -122,7 +122,6 @@ class GolaemFile(File):
         f.write("")
 
 
-
 class GolaemChar(GolaemFile):
 
     def path_extension(self):
@@ -135,7 +134,7 @@ class GolaemChar(GolaemFile):
         utils.ensure_golaem_loaded()
 
         gcha_path = self.path().replace("\\", "/")
-
+        self.add_to_versioning()
         try:
             cmds.glmExportCharacter(cf=gcha_path, rjn=self.get_root_joint())
         except Exception as e:

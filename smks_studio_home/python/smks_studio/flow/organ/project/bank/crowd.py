@@ -103,6 +103,39 @@ class CrowdMayaScene(MayaTaskScene):
     init_jobs = flow.Child(InitCrowdSetupJobs).ui(hidden=True)
 
 
+class InitGolaemCharAction(flow.Action):
+
+    _context = flow.Parent()
+    CANCEL, OK = "Cancel", "Initialize"
+
+    def needs_dialog(self):
+
+        gcha_file_path = self.get_gcha_file().path().replace("\\", "/")
+
+        return os.path.exists(gcha_file_path)
+
+    def get_buttons(self):
+        if os.path.exists(self.get_gcha_file().path().replace("\\", "/")):
+            self.message.set("Golaem Character File (GCHA) already exists.\nConfirm initialization")
+            return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        import maya.cmds as cmds
+        if button is self.CANCEL:
+            return
+        if button is self.OK:
+            gcha_file = self.get_gcha_file()
+            gcha_file_path = gcha_file.path().replace("\\", "/")
+
+            gcha_file.export_file()
+            gcha_file.add_to_versioning()
+
+        cmds.glmCharacterMaker(f=gcha_file_path)
+
+    def get_gcha_file(self):
+        return self._context.asset.for_crowd.golaem_character
+
+
 class OpenGolaemCharAction(flow.Action):
 
     _context = flow.Parent()
@@ -130,6 +163,7 @@ class CrowdMayaContext(MayaContext):
 
     asset = flow.Parent(3)
 
+    init_glm_char = flow.Child(InitGolaemCharAction)
     open_glm_char = flow.Child(OpenGolaemCharAction)
 
 
