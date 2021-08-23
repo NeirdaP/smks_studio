@@ -125,15 +125,12 @@ class OpenGolaemCharAction(flow.Action):
     def get_gcha_file(self):
         return self._context.asset.for_crowd.golaem_character
 
-class InitGolaemCharAction(flow.Action):
-    pass
 
 class CrowdMayaContext(MayaContext):
 
     asset = flow.Parent(3)
 
     open_glm_char = flow.Child(OpenGolaemCharAction)
-    init_glm_char = flow.Child(InitGolaemCharAction)
 
 class CrowdSetup(AssetTask):
 

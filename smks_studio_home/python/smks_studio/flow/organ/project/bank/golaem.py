@@ -122,7 +122,6 @@ class GolaemFile(File):
         f.write("")
 
 
-
 class GolaemChar(GolaemFile):
 
     def path_extension(self):
