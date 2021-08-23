@@ -132,13 +132,14 @@ class CrowdMayaContext(MayaContext):
 
     open_glm_char = flow.Child(OpenGolaemCharAction)
 
+
 class CrowdSetup(AssetTask):
 
     ICON = "golaem"
 
     asset = flow.Parent(2).ui(hidden=True)
     scene = flow.Child(CrowdMayaScene)
-    open_scene_shortcut = flow.Child(OpenSceneAction)
+    open_scene_shortcut = flow.Child(OpenSceneAction).ui(label="Open Scene")
     init_shortcut = flow.Child(InitializeCrowdActionShortcut)
     tools = flow.Child(CrowdMayaContext).ui(hidden=True)
 

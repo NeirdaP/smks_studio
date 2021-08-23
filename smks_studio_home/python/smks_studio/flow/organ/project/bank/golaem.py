@@ -137,8 +137,9 @@ class GolaemChar(GolaemFile):
 
         try:
             cmds.glmExportCharacter(cf=gcha_path, rjn=self.get_root_joint())
-        except:
-            raise Exception("root joint '{}' does not exists in the scene".format(self.get_root_joint()))
+        except Exception as e:
+            raise Exception("Error occured, if error is 'Maya command error', make sure there is a root joint named "
+                            "'{}' in your scene. \nError: {}".format(self.get_root_joint(), e))
 
         # lock file
         self.lock_file()
