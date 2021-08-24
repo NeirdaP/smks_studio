@@ -40,6 +40,7 @@ class SwitchGPUCache(UtilWithTargets):
                                 folder = "/".join(alembic_path.split("/")[:-1])
                                 asset_name = folder.split("/")[-2]
                                 file_path = folder + "/" + asset_name + "-Static_Vray_Scene/" + asset_name + ".vrscene"
+                                print(asset_name + " GeoMeshFile switch with "+ file_path )
                                 self.add_vrscene(file_path, context, asset_name + "vrscene::")
                                 vray.utils.delete(node_plugin)
 
