@@ -163,10 +163,6 @@ class InitLightingJob(MayaLocalJob):
                                'namespace': namespace})
                 replacements.append(('AnimSet', namespace))
                 replacements.append(('AnimBake', namespace))
-            if casting_item.use_static_cache.get():
-                path = casting_item.asset.get().shad_anim.static_cache.get_direct_read_path()
-                inputs.append({'path': path, 'position': (0, 0, 0),
-                               'namespace': '%s_Static' % casting_item.namespace.get()})
         return inputs, replacements
 
     def get_cooked_namespace(self):
