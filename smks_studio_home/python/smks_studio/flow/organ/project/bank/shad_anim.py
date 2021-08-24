@@ -483,8 +483,8 @@ class ShadAnim(AssetTask):
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
         from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
         from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
+        from smks_studio.flow.common.dcc_scripts.maya.utils import set_vray_selection_attributes
         from maya import cmds
-        from maya import mel
 
         NB_STEPS = 11
 
@@ -531,7 +531,9 @@ class ShadAnim(AssetTask):
         cmds.setAttr("vraySettings.dontSaveImage", 1)
         cmds.setAttr("vraySettings.vrscene_filename", static_vray_scene_path, type="string")
 
-        # Start cleaning all meshes that aren't in Static BKSN
+        set_vray_selection_attributes(cmds.ls("|*"), self.asset.get_vray_user_attributes_str(), worker.message)
+
+        # Start cleaning all meshes that were in Static BKSN
         cmds.undoInfo(openChunk=True)
         deletable_list = []  # We take all transform related to meshes of the scene
         for obj in cmds.ls(shapes=True, long=True):
@@ -559,8 +561,6 @@ class ShadAnim(AssetTask):
         for set_name in cmds.ls('*_BKSN_STATIC', set=True):
             for msh in cmds.sets(set_name, q=True):
                 cmds.delete(msh)
-            print(static_cache)
-            print(static_cache_write_path) # Todo: Check which one to use
             gpu_Cache = import_gpu_cache(static_cache_write_path, asset_name + "_gpuCache")
 
             add_objects_to_set(gpu_Cache, set_name)
