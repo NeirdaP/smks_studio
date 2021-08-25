@@ -515,48 +515,49 @@ class ShadAnim(AssetTask):
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
         self.make_rumba_node(worker, rumba_node)
 
-        worker.set_progress(8, NB_STEPS, 'Export Static Vrscene')
-
-        self.static_vray_scene.add_to_versioning()
-        self.static_vray_scene.create_new_version(version=None, also_validate=True)
-        static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
-
-        # Start cleaning all meshes that were in Static BKSN
-        cmds.undoInfo(openChunk=True)
-
-        # Load V-Ray
-        ensure_vray_loaded(worker.message)
-
-        # Set the settings to get only the vrscenes
-        cmds.setAttr("defaultRenderGlobals.currentRenderer", "vray", type="string")
-        cmds.createNode('VRaySettingsNode', name='vraySettings')  # Need to be create by hands
-        cmds.setAttr("vraySettings.vrscene_on", 1)
-        cmds.setAttr("vraySettings.vrscene_render_on", 0)
-        cmds.setAttr("vraySettings.misc_separateFiles", 1)
-        cmds.setAttr("vraySettings.dontSaveImage", 1)
-        cmds.setAttr("vraySettings.vrscene_filename", static_vray_scene_path, type="string")
-
-        set_vray_selection_attributes(cmds.ls("|*"), self.asset.get_vray_user_attributes_str(), worker.message)
-
-
-
-        static_shapes = get_shapes(list_set_content(bksn_static_set_name))
-        normal_shapes = get_shapes(list_set_content(bksn_set_name))
-
-        deletable_list = set()  # Object that can be delete
-        for obj in cmds.ls(shapes=True):
-            deletable_list.add(str(obj))
-
-        cmds.delete(deletable_list - (static_shapes - normal_shapes))
-
-        cmds.vrend(batch=True, vrsceneOnly=static_vray_scene_path, camera='persp')
-
-        cmds.undoInfo(closeChunk=True)
-        cmds.undo()
-
-        
-
         if self.use_static_cache.get():
+            worker.set_progress(8, NB_STEPS, 'Export Static Vrscene')
+
+            self.static_vray_scene.add_to_versioning()
+            self.static_vray_scene.create_new_version(version=None, also_validate=True)
+            static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
+
+            # Start cleaning all meshes that were in Static BKSN
+            cmds.undoInfo(openChunk=True)
+
+            # Load V-Ray
+            ensure_vray_loaded(worker.message)
+
+            # Set the settings to get only the vrscenes
+            cmds.setAttr("defaultRenderGlobals.currentRenderer", "vray", type="string")
+            cmds.createNode('VRaySettingsNode', name='vraySettings')  # Need to be create by hands
+            cmds.setAttr("vraySettings.vrscene_on", 1)
+            cmds.setAttr("vraySettings.vrscene_render_on", 0)
+            cmds.setAttr("vraySettings.misc_separateFiles", 1)
+            cmds.setAttr("vraySettings.dontSaveImage", 1)
+            cmds.setAttr("vraySettings.vrscene_filename", static_vray_scene_path, type="string")
+
+            set_vray_selection_attributes(cmds.ls("|*"), self.asset.get_vray_user_attributes_str(), worker.message)
+
+
+
+            static_shapes = get_shapes(list_set_content(bksn_static_set_name))
+            normal_shapes = get_shapes(list_set_content(bksn_set_name))
+
+            deletable_list = set()  # Object that can be delete
+            for obj in cmds.ls(shapes=True):
+                deletable_list.add(str(obj))
+
+            cmds.delete(deletable_list - (static_shapes - normal_shapes))
+
+            cmds.vrend(batch=True, vrsceneOnly=static_vray_scene_path, camera='persp')
+
+            cmds.undoInfo(closeChunk=True)
+            cmds.undo()
+
+
+
+
             worker.set_progress(9, NB_STEPS, 'Clean STATIC_BKSN and import Alembic Static Cache as GPU cache ')
 
             static_shapes = get_shapes(list_set_content(bksn_static_set_name), worker.message)
