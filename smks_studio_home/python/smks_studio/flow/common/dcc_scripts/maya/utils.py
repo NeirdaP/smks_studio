@@ -115,6 +115,10 @@ def ls(filter='', **kwargs):
     return cmds.ls(filter, **kwargs)
 
 
+def select(filter, **kwargs):
+    return cmds.select(filter, **kwargs)
+
+
 def ensure_file_exists(path, force, default_file_content=None, messager=None):
     if os.path.exists(path) and not force:
         return False
@@ -358,7 +362,7 @@ def save_copy(file_path, messager=None):
     cmds.file(rename=original_path)
 
 
-def export_scene(file_path, objects=None, messager=None):
+def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     messager = messager or print_message
 
     try:
@@ -381,10 +385,12 @@ def export_scene(file_path, objects=None, messager=None):
         try:
             if file_path.endswith('.ma'):
                 messager('Export ascii scene %r' % file_path)
-                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii")
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii",
+                          preserveReferences=keep_reference)
             else:
                 messager('Export binary scene %r' % file_path)
-                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary")
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary",
+                          preserveReferences=keep_reference)
         except Exception as e:
             messager("Error when exporting %r" % e)
             for node in cmds.ls(type="unknown"):
@@ -395,7 +401,8 @@ def export_scene(file_path, objects=None, messager=None):
             break
         attempt = attempt + 1
     if attempt >= 3:
-        cmds.file(file_path, force=True, exportSelected=True)
+        cmds.file(file_path, force=True, exportSelected=True,
+                  preserveReferences=keep_reference)
 
 
 def reap_reference(namespace, rmv_namespace=True):
@@ -722,14 +729,13 @@ def remove_objects_from_set(objects, set_name, messager=None):
     remove_selection_from_set(set_name, messager)
 
 
-def assert_selection_set_exists(selection_set_name, messager):
+def assert_selection_set_exists(selection_set_name, messager=None):
+    messager = messager or print_message
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
     try:
         cmds.select(selection_set_name)
-        selection = cmds.sets(selection_set_name, q=True)
-        if not selection:
-            raise Exception('There is no element in %r' % selection_set_name)
+        cmds.sets(selection_set_name, q=True)
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
@@ -1880,6 +1886,7 @@ def repath_all_with_smart_paths():
             continue
         if os.path.exists(path):
             change_reference(reference, path)
+
 
 def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]
