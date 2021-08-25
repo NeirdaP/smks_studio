@@ -148,7 +148,7 @@ class GolaemChar(GolaemFile):
         return "golaem_character"
 
     def get_root_joint(self):
-        return "{}_root_jnt".format(self.asset.name())
+        return "crowd_root_jnt"
 
 
 class GolaemMod(GolaemFile):
