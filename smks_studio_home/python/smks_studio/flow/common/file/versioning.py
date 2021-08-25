@@ -1382,7 +1382,8 @@ class Versionable(SmksObject):
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
-        vs_system.publish(self, publish_message, also_validate)
+        else:
+            vs_system.publish(self, publish_message, also_validate)
 
         if also_validate:
             return self.trigger_on_validate()
