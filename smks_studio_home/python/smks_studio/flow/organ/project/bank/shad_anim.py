@@ -521,6 +521,9 @@ class ShadAnim(AssetTask):
         self.static_vray_scene.create_new_version(version=None, also_validate=True)
         static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
 
+        # Start cleaning all meshes that were in Static BKSN
+        cmds.undoInfo(openChunk=True)
+
         # Load V-Ray
         ensure_vray_loaded(worker.message)
 
@@ -535,8 +538,7 @@ class ShadAnim(AssetTask):
 
         set_vray_selection_attributes(cmds.ls("|*"), self.asset.get_vray_user_attributes_str(), worker.message)
 
-        # Start cleaning all meshes that were in Static BKSN
-        cmds.undoInfo(openChunk=True)
+
 
         static_shapes = get_shapes(list_set_content(bksn_static_set_name))
         normal_shapes = get_shapes(list_set_content(bksn_set_name))
@@ -552,6 +554,7 @@ class ShadAnim(AssetTask):
         cmds.undoInfo(closeChunk=True)
         cmds.undo()
 
+        
 
         if self.use_static_cache.get():
             worker.set_progress(9, NB_STEPS, 'Clean STATIC_BKSN and import Alembic Static Cache as GPU cache ')
