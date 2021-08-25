@@ -128,7 +128,6 @@ class GolaemChar(GolaemFile):
         return "gcha"
 
     def export_file(self):
-        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
         utils.ensure_golaem_loaded()
@@ -136,7 +135,7 @@ class GolaemChar(GolaemFile):
         gcha_path = self.path().replace("\\", "/")
         self.add_to_versioning()
         try:
-            cmds.glmExportCharacter(cf=gcha_path, rjn=self.get_root_joint())
+            utils.cmds.glmExportCharacter(cf=gcha_path, rjn=self.get_root_joint())
         except Exception as e:
             raise Exception("Error occurred, if error is 'Maya command error', make sure root joint '{}' "
                             "exists in the scene \n Error: \n {}" .format(self.get_root_joint(), e))
@@ -157,7 +156,6 @@ class GolaemMod(GolaemFile):
         return "gcg"
 
     def export_file(self):
-        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
         utils.ensure_golaem_loaded()
@@ -168,7 +166,7 @@ class GolaemMod(GolaemFile):
         if not os.path.exists(gcha_file_path):
             raise Exception("Export GCHA first before exporting GCG file")
 
-        cmds.glmExportCharacterGeometry(cf=gcha_file_path, gcg=gcg_file_path)
+        utils.cmds.glmExportCharacterGeometry(cf=gcha_file_path, gcg=gcg_file_path)
 
         self.lock_file()
 
