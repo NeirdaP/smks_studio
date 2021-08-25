@@ -463,15 +463,16 @@ def show_kabaret_context(*args):
 def restart_and_show_kabaret(*args):
     import sys
     from smks_studio.utils.python import rreload
-    from smks_studio.flow import common
 
     global _SESSION
 
     if _SESSION:
+        del _SESSION
         _SESSION = None
-        # rreload(common)
-        # for module in sys.modules:
-        #     if 'flow' in module:
-        #         rreload(sys.modules[module])
+        for module in sorted(sys.modules, key=lambda x: len(x)):
+            if len(module.split('.')) > 3:
+                break
+            if 'smks_studio.flow.' in module and 'common' not in module:
+                rreload(sys.modules[module])
 
     return install_kabaret_ui_client()
