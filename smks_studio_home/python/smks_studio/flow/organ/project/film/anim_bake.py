@@ -244,6 +244,8 @@ class CookJob(MayaLocalJob):
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import substitution
+        from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
+        from maya import cmds
 
         inputs, replacements_namespaces = self.get_inputs_and_replacements()
         cooked_scene = self._cook_group.bake_task.scene
@@ -265,11 +267,18 @@ class CookJob(MayaLocalJob):
             utils.save_scene()
 
         worker.set_progress(2, NB_STEPS, 'Loading alembic archives.')
+
         utils.ensure_alembic_loaded(worker.message)
         for input in inputs:
             path = input["path"]
             namespace = input.get('namespace')
-            if input.get('as_reference', False):
+
+            if namespace and namespace.endswith("_STATIC"):
+                gpu_Cache = import_gpu_cache(path, namespace + "_gpuCache")
+                cmds.sets(name=namespace)
+                utils.add_objects_to_set(gpu_Cache, namespace)
+
+            elif input.get('as_reference', False):
                 new_nodes = utils.add_reference(path, namespace=namespace, messager=worker.message)
             else:
                 new_nodes = utils.import_file(path, namespace=namespace, messager=worker.message)

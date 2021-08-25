@@ -2,11 +2,12 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
 from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllChoices
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.browsing.browser import FolderBrowser
 from smks_studio.flow.common.file.path import FolderMixin
@@ -720,6 +721,34 @@ class OpenLastRenderWith(OpenLastRender):
             raise RuntimeError("Cannot find any render to open :/")
 
 
+class RemoveEditAction(SmksAction):
+    ICON = 'delete'
+    USER_RESTRICTION = UserType.PROD
+
+    _films = flow.Parent(2)
+    _film = flow.Parent()
+    confirm = flow.SessionParam(False).ui(editor='bool')
+    OK = 'Remove it !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set('Are you sure to remove %s' % self._film.name())
+        return super(RemoveEditAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        if not self.confirm.get():
+            self.message.set('<font color=red>Enter "Confirm" !</font>')
+            return self.get_result(close=False)
+
+        films = self._films
+        films.remove(self._film.name())
+        films.touch()
+
+
 class Edit(SmksObject, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/edith"
@@ -730,6 +759,9 @@ class Edit(SmksObject, FolderMixin):
     edith = flow.Parent(2)
     cuts = flow.Child(Cuts)
     settings = flow.Child(Settings)
+
+    with flow.group("Edit Actions"):
+        remove = flow.Child(RemoveEditAction)
 
 #    def _get_path_folder_object(self):
 #        return self.edith
