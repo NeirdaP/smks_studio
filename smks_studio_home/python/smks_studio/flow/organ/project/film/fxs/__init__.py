@@ -17,6 +17,7 @@ from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
 from ..shot_task import ShotTask
 from .cloth_fx import ClothFXMap
 from .hair_fx import HairFXMap
+from .crowd_fx import CrowdFXMap
 
 
 class FxFileChoice(flow.values.ChoiceValue):
@@ -462,12 +463,20 @@ class HairFXGroup(SmksObject, FolderMixin):
     hair_fx_map = flow.Child(HairFXMap).ui(label=' ', expanded=True)
 
 
+class CrowdFXGroup(SmksObject, FolderMixin):
+    ICON = 'golaem'
+
+    _shot = flow.Parent(2)
+    hair_fx_map = flow.Child(CrowdFXMap).ui(label=' ', expanded=True)
+
+
 class Fxs(ShotTask, FolderMixin):
     ICON = 'fxs'
 
     extra_fx = flow.Child(ExtraFxs)
     cloth_fx = flow.Child(ClothFXGroup)
     hair_fx = flow.Child(HairFXGroup)
+    crowd_fx = flow.Child(CrowdFXGroup)
 
     @classmethod
     def departments(cls):
