@@ -168,6 +168,10 @@ class CrowdMayaContext(MayaContext):
     init_glm_char = flow.Child(InitGolaemCharAction)
     open_glm_char = flow.Child(OpenGolaemCharAction)
 
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.ensure_golaem_loaded()
+
 
 class CrowdSetup(AssetTask):
 
