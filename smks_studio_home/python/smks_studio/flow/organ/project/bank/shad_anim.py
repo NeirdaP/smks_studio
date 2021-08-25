@@ -484,6 +484,7 @@ class ShadAnim(AssetTask):
         from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
         from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
         from smks_studio.flow.common.dcc_scripts.maya.utils import set_vray_selection_attributes
+        from smks_studio.flow.common.dcc_scripts.maya.lighting import ensure_vray_loaded
         from maya import cmds
 
         NB_STEPS = 11
@@ -515,12 +516,13 @@ class ShadAnim(AssetTask):
         worker.set_progress(8, NB_STEPS, 'Export Static Vrscene')
 
         self.static_vray_scene.add_to_versioning()
-        self.static_vray_scene.create_new_version(None, True)  # None is the version number, True is for publish
+        Version = None
+        Publish = True
+        self.static_vray_scene.create_new_version(Version, True)  # None is the version number, True is for publish
         static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
 
         # Load V-Ray
-        cmds.loadPlugin("vrayformaya.mll")
-        cmds.loadPlugin("xgenVRay.mll")
+        ensure_vray_loaded(worker.message)
 
         # Set the settings to get only the vrscenes
         cmds.setAttr("defaultRenderGlobals.currentRenderer", "vray", type="string")
@@ -541,6 +543,7 @@ class ShadAnim(AssetTask):
                 # Get the just the first parent
                 obj = cmds.listRelatives(obj, parent=True, fullPath=True)[0]
             deletable_list.append(str(obj))
+
 
         for set_name in cmds.ls('*_BKSN_STATIC', set=True):
             for obj in cmds.listRelatives(set_name, allDescendents=True, fullPath=True):
