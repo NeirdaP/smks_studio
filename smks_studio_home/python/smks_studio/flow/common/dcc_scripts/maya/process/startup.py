@@ -77,6 +77,9 @@ def install_kabaret_ui_client():
             self.window_parent = window_manager
             self.progress_finder = re.compile(r"progress:(\d*\.?\d+)")
 
+        def set_window_manager(self, manager):
+            self.window_parent = manager
+
         def message_box(self, msg, info_level, namespace):
             import datetime
             match = self.progress_finder.search(msg)
@@ -87,7 +90,8 @@ def install_kabaret_ui_client():
                 progress = None
 
             msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-            self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
+            if self.window_parent:
+                self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
 
         def emit(self, record):
             import threading
@@ -163,6 +167,7 @@ def install_kabaret_ui_client():
             self.last_save = time.time()
             self.last_reminder_time = time.time()
             self.kabaret_context = None
+            self._message_box_handler = None
 
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
@@ -265,50 +270,16 @@ def install_kabaret_ui_client():
 
         def start_log(self, debug):
             import logging
-            import sys
 
-            smks_logger = logging.getLogger('kabaret.smks_studio.maya')
+            smks_logger = logging.getLogger('kabaret.smks_studio')
 
-            if not debug:  # not debug
-                handler = MayaMessageBoxLogger(self.main_window_manager)
-                handler.setLevel(logging.INFO)
-                smks_logger.addHandler(handler)
-            else:
-                class ExceptionRaiser(logging.StreamHandler):
+            self._message_box_handler = MayaMessageBoxLogger(self.main_window_manager)
+            self._message_box_handler.setLevel(logging.INFO)
+            smks_logger.addHandler(self._message_box_handler)
 
-                    def __init__(self):
-                        super(ExceptionRaiser, self).__init__(sys.stderr)
-                        self.setLevel(logging.WARN)
-
-                    def emit(self, record):
-                        super(ExceptionRaiser, self).emit(record)
-                        raise RuntimeWarning(record)
-
-                class DebugStreamLog(logging.StreamHandler):
-
-                    def __init__(self, file_path=None):
-                        if file_path is None:
-                            file_path = sys.stderr
-                        super(DebugStreamLog, self).__init__(file_path)
-                        self.setLevel(logging.DEBUG)
-
-                    def emit(self, record):
-                        super(DebugStreamLog, self).emit(record)
-                        try:
-                            print(record.traceback)
-                        except AttributeError:
-                            pass
-
-                formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
+            if debug:
                 smks_logger.setLevel(logging.DEBUG)
 
-                # default_log_handler = logging.StreamHandler(sys.stdout)
-                # default_log_handler.setFormatter(formatter)
-                # smks_logger.addHandler(default_log_handler)
-                #
-                # handler = DebugStreamLog()
-                # handler.setLevel(logging.WARN)
-                # handler.setFormatter(formatter)
             smks_logger.debug("Start smks logging !")
 
         def start(self):
@@ -318,6 +289,8 @@ def install_kabaret_ui_client():
             if not self.main_window_manager:
                 self.main_window_manager = MayaWindowManager(self)
                 self.main_window_manager.install()
+                if self._message_box_handler:
+                    self._message_box_handler.set_window_manager(self.main_window_manager)
 
             view = show_kabaret_context()
             if self.kabaret_context:
@@ -375,7 +348,6 @@ def install_kabaret_ui_client():
         debug = UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
 
     _SESSION.start_log(debug)
-
     maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
 
 

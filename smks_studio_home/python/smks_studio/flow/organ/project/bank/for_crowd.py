@@ -12,8 +12,8 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.utils.flow_utils import ActionMirror
 
 from .crowd import CrowdMayaContext
-from .golaem import GolaemChar
-from .golaem import GolaemMod
+from smks_studio.flow.common.file.golaem import GolaemChar
+from smks_studio.flow.common.file.golaem import GolaemMod
 
 
 class BuildActorJob(MayaLocalJob):

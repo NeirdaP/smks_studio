@@ -103,6 +103,41 @@ class CrowdMayaScene(MayaTaskScene):
     init_jobs = flow.Child(InitCrowdSetupJobs).ui(hidden=True)
 
 
+class InitGolaemCharAction(flow.Action):
+
+    _context = flow.Parent()
+    CANCEL, OK = "Cancel", "Initialize"
+
+    def needs_dialog(self):
+
+        gcha_file_path = self.get_gcha_file().path().replace("\\", "/")
+
+        return os.path.exists(gcha_file_path)
+
+    def get_buttons(self):
+        if os.path.exists(self.get_gcha_file().path().replace("\\", "/")):
+            self.message.set("Golaem Character File (GCHA) already exists.\nConfirm initialization")
+            return [self.CANCEL, self.OK]
+
+        else:
+            return
+
+    def run(self, button):
+        import maya.cmds as cmds
+        if button == self.CANCEL:
+            return
+        if button == self.OK:
+            gcha_file = self.get_gcha_file()
+            gcha_file_path = gcha_file.path().replace("\\", "/")
+
+            gcha_file.export_file()
+
+            cmds.glmCharacterMaker(f=gcha_file_path)
+
+    def get_gcha_file(self):
+        return self._context.asset.for_crowd.golaem_character
+
+
 class OpenGolaemCharAction(flow.Action):
 
     _context = flow.Parent()
@@ -125,9 +160,6 @@ class OpenGolaemCharAction(flow.Action):
     def get_gcha_file(self):
         return self._context.asset.for_crowd.golaem_character
 
-
-class InitGolaemCharAction(flow.Action):
-    pass
 
 
 class FetchShaderAttributesJob(MayaLocalJob):
@@ -256,9 +288,13 @@ class CrowdMayaContext(MayaContext):
 
     asset = flow.Parent(3)
 
-    open_glm_char = flow.Child(OpenGolaemCharAction)
     init_glm_char = flow.Child(InitGolaemCharAction)
+    open_glm_char = flow.Child(OpenGolaemCharAction)
     get_shader_attributes = flow.Child(GetShaderAttributes)
+
+    def on_maya_load(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.ensure_golaem_loaded()
 
 
 class CrowdSetup(AssetTask):
@@ -267,7 +303,7 @@ class CrowdSetup(AssetTask):
 
     asset = flow.Parent(2).ui(hidden=True)
     scene = flow.Child(CrowdMayaScene)
-    open_scene_shortcut = flow.Child(OpenSceneAction)
+    open_scene_shortcut = flow.Child(OpenSceneAction).ui(label="Open Scene")
     init_shortcut = flow.Child(InitializeCrowdActionShortcut)
     tools = flow.Child(CrowdMayaContext).ui(hidden=True)
 
