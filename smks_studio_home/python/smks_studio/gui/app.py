@@ -217,8 +217,13 @@ class MessageHandlerActor(Actor):
         pass
 
     def _on_message(self, packet):
+
         import json
         import getpass
+
+        from qtpy.QtMultimedia import QMediaPlayer
+        from qtpy.QtMultimedia import QMediaContent
+        from qtpy.QtCore import QCoreApplication
 
         data = json.loads(packet['data'])
         if 'user' not in data:
@@ -236,12 +241,21 @@ class MessageHandlerActor(Actor):
             logger = logging.getLogger(namespace)
         else:
             logger = logging.getLogger('kabaret.smks_studio.messenger')
-
+        print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        print(data)
+        print(data.get("type"))
+        print(data.get("info"))
+        print(data.get("type", "info"))
         log = logger.info
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
+        elif data.get('type', 'info').startswith('warn')::
+
+            media = QMediaPlayer(parent=QCoreApplication.instance())
+            media.setMedia(QMediaContent("E:/system/profiles/rbandet/Downloads/musique-intro-kaamelott.mp3"))
+            #media.play()
 
         for dst in user.split(';'):
             if current_user and ':' in dst:

@@ -354,14 +354,6 @@ class LocalJob(SmksObject):
             self.message.set("Job Finished with %d warning(s):\n\t-%s"
                              % (len(warnings), "\n\t-".join(warnings)))
         else:
-            from qtpy.QtMultimedia import QMediaPlayer
-            from qtpy.QtMultimedia import QMediaContent
-            from qtpy.QtCore import QCoreApplication
-            print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
-            print(QCoreApplication.instance())
-            media = QMediaPlayer(parent=QCoreApplication.instance())
-            media.setMedia(QMediaContent("E:/system/profiles/rbandet/Downloads/musique-intro-kaamelott.mp3"))
-            media.play()
             self.message.set('Job Finished without error.')
 
     def cancel(self):
