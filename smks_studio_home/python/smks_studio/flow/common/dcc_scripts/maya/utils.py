@@ -729,14 +729,13 @@ def remove_objects_from_set(objects, set_name, messager=None):
     remove_selection_from_set(set_name, messager)
 
 
-def assert_selection_set_exists(selection_set_name, messager):
+def assert_selection_set_exists(selection_set_name, messager=None):
+    messager = messager or print_message
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
     try:
         cmds.select(selection_set_name)
-        selection = cmds.sets(selection_set_name, q=True)
-        if not selection:
-            raise Exception('There is no element in %r' % selection_set_name)
+        cmds.sets(selection_set_name, q=True)
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 

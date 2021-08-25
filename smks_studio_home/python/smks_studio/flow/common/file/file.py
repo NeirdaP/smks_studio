@@ -1824,7 +1824,7 @@ class Folder(Versionable, FolderMixin):
             if also_validate:
                 vs_system.add_version_to_version(self, valid_version, head_version)
         else:
-            vs_system.publish(self, message or "New Version", False)
+            vs_system.publish(self, message or "New Version", also_validate)
 
         head_rev = vs_system.get_version_revision(self, head_version)
         work_rev = vs_system.get_version_revision(self, "WORK")
