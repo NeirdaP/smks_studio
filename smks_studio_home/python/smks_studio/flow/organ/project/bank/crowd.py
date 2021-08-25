@@ -125,8 +125,132 @@ class OpenGolaemCharAction(flow.Action):
     def get_gcha_file(self):
         return self._context.asset.for_crowd.golaem_character
 
+
 class InitGolaemCharAction(flow.Action):
     pass
+
+
+class FetchShaderAttributesJob(MayaLocalJob):
+    _asset = flow.Parent(5)
+    result = flow.Param()
+    last_fetch = flow.Param(0)
+
+    def get_environment_namespace(self):
+        return "Maya", "Lighting"
+
+    def run_job(self, worker):
+        import time
+        import logging
+        from smks_studio.utils.file import file_modification_date
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
+        from smks_core.utils.maya.surfacing.shading import get_shaders_from_shading_node
+
+        worker.set_log_filename(self.get_log_filename(True))
+        logger = logging.getLogger('kabaret.smks_studio.maya')
+
+        def print_message(text):
+            logger.debug(text)
+
+        work_case = self._asset.shad_render.goto_work_case.get_existing_case()
+        if not work_case:
+            raise RuntimeError("Cannot find lookdev of %s" % self._asset.name())
+        lighting_path = work_case.lighting.scene.path()
+        if not lighting_path or not os.path.exists(lighting_path):
+            raise RuntimeError("Cannot find lookdev scene of %s" % self._asset.name())
+
+        if file_modification_date(lighting_path) < self.last_fetch.get():
+            worker.message("Skip because lighting has not been modified")
+            return
+
+        maya_module.open_scene(lighting_path, dict(), print_message)
+        print(maya_module.ls("VRay*"))
+        attributes = maya_module.ls(type="VRayUserScalar")
+        result = dict()
+        print(attributes)
+        for attribute in attributes:
+            result[attribute] = get_shaders_from_shading_node(attribute)
+        self.result.set(result)
+        self.last_fetch.set(time.time())
+
+    def pop_result(self):
+        result = self.result.get()
+        return result
+
+
+class GetShaderAttributes(flow.Action):
+    _context = flow.Parent()
+    _asset = flow.Parent(4)
+    _job = flow.Child(FetchShaderAttributesJob)
+    MODIFIED = True
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        import logging
+        import xml.etree.ElementTree as ET
+        import maya.cmds as cmds
+
+        from smks_core.utils.maya.surfacing.shading import get_shading_group_from_shader
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
+
+        logger = logging.getLogger('kabaret.smks_studio.maya')
+
+        self._job.submit()
+        self._job.wait()
+        fetch_result = self._job.pop_result()
+        maya_module.ensure_golaem_loaded()
+
+        gcha_file = self.get_gcha_file().path()
+        if gcha_file in (cmds.glmCharacterMaker(openedFiles=True) or []):
+            cmds.glmCharacterMaker(script=True, file=gcha_file, outputFile=gcha_file)
+
+        tree = ET.parse(gcha_file)
+        root = list(tree.getroot())[0]
+
+        shading_groups = root.find("shadingGroups")
+        shader_attributes = root.find("shaderAttributes")
+        for element in list(shader_attributes):
+            shader_attributes.remove(element)
+        pointer_id = 2000
+        attribute_index = len(shader_attributes)
+
+        for attribute, shaders in fetch_result.items():
+            print(attribute, shaders)
+            element = ET.SubElement(shader_attributes, "element",
+                          dict(pointer_id=str(pointer_id), index=str(attribute_index)))
+            ET.SubElement(element, "attributeName", dict(value=attribute))
+            ET.SubElement(element, "attributeType", dict(value="0"))
+            ET.SubElement(element, "minValue", dict(value="0"))
+            ET.SubElement(element, "maxValue", dict(value="1"))
+            ET.SubElement(element, "attributeValueType", dict(value="0"))
+            ET.SubElement(element, "ppAttr", dict(value=attribute))
+
+            for shader in shaders:
+                maya_shading_group = get_shading_group_from_shader(shader)
+                if maya_shading_group:
+                    for shading_group in shading_groups:
+                        print(shading_group.find('name').attrib['value'], maya_shading_group)
+                        if shading_group.find('name').attrib['value'] == maya_shading_group:
+                            shading_group_attributes = shading_group.find('shaderAttributes')
+                            print(shading_group_attributes)
+                            if shading_group_attributes is not None:
+                                index = len(shading_group_attributes)
+                                e = ET.SubElement(shading_group_attributes, "element",
+                                              dict(index=str(index), value=str(attribute_index)))
+                                print(e)
+                            print("found")
+                            break
+
+            pointer_id += 1
+            attribute_index += 1
+        tree.write(gcha_file)
+        if gcha_file in (cmds.glmCharacterMaker(openedFiles=True) or []):
+            cmds.glmCharacterMaker(f=gcha_file)
+
+    def get_gcha_file(self):
+        return self._context.asset.for_crowd.golaem_character
+
 
 class CrowdMayaContext(MayaContext):
 
@@ -134,6 +258,8 @@ class CrowdMayaContext(MayaContext):
 
     open_glm_char = flow.Child(OpenGolaemCharAction)
     init_glm_char = flow.Child(InitGolaemCharAction)
+    get_shader_attributes = flow.Child(GetShaderAttributes)
+
 
 class CrowdSetup(AssetTask):
 
