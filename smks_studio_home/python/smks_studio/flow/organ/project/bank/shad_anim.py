@@ -516,9 +516,7 @@ class ShadAnim(AssetTask):
         worker.set_progress(8, NB_STEPS, 'Export Static Vrscene')
 
         self.static_vray_scene.add_to_versioning()
-        Version = None
-        Publish = True
-        self.static_vray_scene.create_new_version(Version, True)  # None is the version number, True is for publish
+        self.static_vray_scene.create_new_version(version=None, also_validate=True) 
         static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
 
         # Load V-Ray
