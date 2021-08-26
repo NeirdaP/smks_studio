@@ -475,12 +475,7 @@ class ShadAnim(AssetTask):
                 import traceback
                 worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
 
-    def build_actor(self, worker, maya_settings, setup_scene,
-                        bksn_set_name, for_anim_scene, rumba_node,
-                        bksn_static_set_name,  static_cache, static_cache_write_path,
-                        after_reap_script, also_validate):
-
-        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+    def export_vrscene(self, bksn_static_set_name, bksn_set_name, static_cache_write_path, asset_name, worker):
         from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
         from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
         from smks_studio.flow.common.dcc_scripts.maya.utils import set_vray_selection_attributes
@@ -488,6 +483,56 @@ class ShadAnim(AssetTask):
         from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
         from smks_studio.flow.common.dcc_scripts.maya.utils import get_shapes
         from maya import cmds
+
+        self.static_vray_scene.add_to_versioning()
+        self.static_vray_scene.create_new_version(version=None, also_validate=True)
+        static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
+
+        # Start cleaning all meshes that were in Static BKSN
+        cmds.undoInfo(openChunk=True)
+
+        # Load V-Ray
+        ensure_vray_loaded(worker.message)
+
+        # Set the settings to get only the vrscenes
+        cmds.setAttr("defaultRenderGlobals.currentRenderer", "vray", type="string")
+        cmds.createNode('VRaySettingsNode', name='vraySettings')  # Need to be create by hands
+        cmds.setAttr("vraySettings.vrscene_on", 1)
+        cmds.setAttr("vraySettings.vrscene_render_on", 0)
+        cmds.setAttr("vraySettings.misc_separateFiles", 1)
+        cmds.setAttr("vraySettings.dontSaveImage", 1)
+        cmds.setAttr("vraySettings.vrscene_filename", static_vray_scene_path, type="string")
+
+        set_vray_selection_attributes(cmds.ls("|*"), self.asset.get_vray_user_attributes_str(), worker.message)
+
+        static_shapes = get_shapes(list_set_content(bksn_static_set_name))
+        normal_shapes = get_shapes(list_set_content(bksn_set_name))
+
+        deletable_list = set()  # Object that can be delete
+        for obj in cmds.ls(shapes=True):
+            deletable_list.add(str(obj))
+
+        cmds.delete(deletable_list - (static_shapes - normal_shapes))
+
+        cmds.vrend(batch=True, vrsceneOnly=static_vray_scene_path, camera='persp')
+
+        cmds.undoInfo(closeChunk=True)
+        cmds.undo()
+
+
+
+    def build_actor(self, worker, maya_settings, setup_scene,
+                        bksn_set_name, for_anim_scene, rumba_node,
+                        bksn_static_set_name,  static_cache, static_cache_write_path,
+                        after_reap_script, also_validate):
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+
+        from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
+        from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_shapes
+        import cmds
 
         NB_STEPS = 11
 
@@ -517,49 +562,9 @@ class ShadAnim(AssetTask):
 
         if self.use_static_cache.get():
             worker.set_progress(8, NB_STEPS, 'Export Static Vrscene')
-
-            self.static_vray_scene.add_to_versioning()
-            self.static_vray_scene.create_new_version(version=None, also_validate=True)
-            static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
-
-            # Start cleaning all meshes that were in Static BKSN
-            cmds.undoInfo(openChunk=True)
-
-            # Load V-Ray
-            ensure_vray_loaded(worker.message)
-
-            # Set the settings to get only the vrscenes
-            cmds.setAttr("defaultRenderGlobals.currentRenderer", "vray", type="string")
-            cmds.createNode('VRaySettingsNode', name='vraySettings')  # Need to be create by hands
-            cmds.setAttr("vraySettings.vrscene_on", 1)
-            cmds.setAttr("vraySettings.vrscene_render_on", 0)
-            cmds.setAttr("vraySettings.misc_separateFiles", 1)
-            cmds.setAttr("vraySettings.dontSaveImage", 1)
-            cmds.setAttr("vraySettings.vrscene_filename", static_vray_scene_path, type="string")
-
-            set_vray_selection_attributes(cmds.ls("|*"), self.asset.get_vray_user_attributes_str(), worker.message)
-
-
-
-            static_shapes = get_shapes(list_set_content(bksn_static_set_name))
-            normal_shapes = get_shapes(list_set_content(bksn_set_name))
-
-            deletable_list = set()  # Object that can be delete
-            for obj in cmds.ls(shapes=True):
-                deletable_list.add(str(obj))
-
-            cmds.delete(deletable_list - (static_shapes - normal_shapes))
-
-            cmds.vrend(batch=True, vrsceneOnly=static_vray_scene_path, camera='persp')
-
-            cmds.undoInfo(closeChunk=True)
-            cmds.undo()
-
-
-
+            self.export_vrscene(bksn_static_set_name, bksn_set_name, static_cache_write_path, asset_name, worker)
 
             worker.set_progress(9, NB_STEPS, 'Clean STATIC_BKSN and import Alembic Static Cache as GPU cache ')
-
             static_shapes = get_shapes(list_set_content(bksn_static_set_name), worker.message)
             normal_shapes = get_shapes(list_set_content(bksn_set_name), worker.message)
 
@@ -572,15 +577,15 @@ class ShadAnim(AssetTask):
             add_objects_to_set(gpu_Cache, bksn_static_set_name)
             assets_module.save_scene(for_anim_scene, worker.message)
 
-            # This must be called to trigger next jobs in the pipeline:
-            worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
-            self.for_anim_scene.do_publish('Updated from Anim', also_validate)
-            if has_static_stuff:
-                self.static_cache.do_publish('(Re)Baked', also_validate)
-                worker.action.set_use_static_cache(True)
-            else:
-                if self.static_cache.is_versioned():
-                    self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
+        # This must be called to trigger next jobs in the pipeline:
+        worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
+        self.for_anim_scene.do_publish('Updated from Anim', also_validate)
+        if has_static_stuff:
+            self.static_cache.do_publish('(Re)Baked', also_validate)
+            worker.action.set_use_static_cache(True)
+        else:
+            if self.static_cache.is_versioned():
+                self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
 
     def get_context_node(self):
         return self.tools
