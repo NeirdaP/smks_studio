@@ -198,6 +198,7 @@ class Client(object):
         The client is_reversioned attribute must be False before calling
         this.
         '''
+        import time
         if not self.is_reversioned:
             if not os.path.exists(self.item_path):
                 try:
@@ -207,10 +208,12 @@ class Client(object):
                 try:
                     os.mknod(self.item_path)
                 except AttributeError:
-                    os.open(self.item_path, os.O_CREAT | os.O_WRONLY)
+                    fd = os.open(self.item_path, os.O_CREAT | os.O_WRONLY)
+                    os.close(fd)
             os.makedirs(self.rvs_base)
             self.is_reversioned = True
-    
+            time.sleep(5)
+
     def _get_revision_data(self, revision, data_name):
         data_file = os.path.join(self.revs_path, revision, data_name) + '.rvs'
         with open(data_file, 'r') as fh:
