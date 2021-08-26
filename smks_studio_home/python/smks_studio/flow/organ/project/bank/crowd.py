@@ -75,7 +75,8 @@ class InitCrowdSetupJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Initializing Crowd Setup Scene.')
-        utils.open_scene(for_anim_scene, maya_settings)
+        utils.open_new_scene(crowd_scene, maya_settings)
+        utils.add_reference(for_anim_scene)
 
         worker.set_progress(2, NB_STEPS, 'Save & Publish.')
         utils.save_scene(crowd_scene, worker.message)

@@ -7,6 +7,8 @@ import datetime
 import logging
 import contextlib
 
+from math import floor
+
 try:
     import maya.cmds as cmds
     import maya.mel as mel
@@ -195,9 +197,18 @@ def apply_maya_settings(settings, messager):
     start = settings.get('start', -1)
     if start >= 0:
         cmds.playbackOptions(min=start)
+    else:
+        minimum = floor(cmds.playbackOptions(min=True, q=True))
+        cmds.playbackOptions(min=minimum, ast=minimum)
+
     end = settings.get('end', -1)
     if end >= 0:
         cmds.playbackOptions(max=end)
+    else:
+        maximum = floor(cmds.playbackOptions(max=True, q=True))
+        cmds.playbackOptions(max=maximum, aet=maximum)
+
+    cmds.currentTime(cmds.playbackOptions(min=True, q=True), e=True)
 
     proj_path = settings.get('maya_project_path')
     if proj_path is None:
@@ -2161,3 +2172,27 @@ def switch_eval_mode(mode):
     cmds.evaluationManager(mode=l_mode)
     start_frame = cmds.playbackOptions(q=1, min=1)
     cmds.currentTime(start_frame)
+
+
+def get_available_attr_from_multi(attr):
+
+    """
+    returns the next available attribute in an attribute list (attr[0], attr[1])
+    :param attr: full path of the list attribute to get available attribute
+    :return: full path of the next available attribute
+    """
+    attr_list = cmds.listAttr(attr, multi=True)
+    node = attr.split(".")[0]
+    multi_attr = attr.split(".")[1]
+    if attr_list:
+        for at in attr_list:
+            if not cmds.listConnections(attr):
+                return "{}.{}".format(node, at)
+
+    if attr_list:
+        index = len(attr_list)
+    else:
+        index = 0
+
+    return "{}.{}[{}]".format(node, multi_attr, index)
+

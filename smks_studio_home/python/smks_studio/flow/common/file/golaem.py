@@ -119,7 +119,7 @@ class GolaemFile(File):
     def lock_file(self):
 
         f = open(self.path().replace("\\", "/"), "a")
-        f.write("")
+        f.write(" ")
 
 
 class GolaemChar(GolaemFile):
@@ -149,6 +149,10 @@ class GolaemChar(GolaemFile):
     def get_root_joint(self):
         return "crowd_root_jnt"
 
+    def add_geo(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.cmds.glmCharacterFileTool()
+
 
 class GolaemMod(GolaemFile):
 
@@ -167,7 +171,6 @@ class GolaemMod(GolaemFile):
             raise Exception("Export GCHA first before exporting GCG file")
 
         utils.cmds.glmExportCharacterGeometry(cf=gcha_file_path, gcg=gcg_file_path)
-
         self.lock_file()
 
     def file_name(self):

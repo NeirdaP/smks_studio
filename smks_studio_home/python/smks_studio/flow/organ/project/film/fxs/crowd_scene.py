@@ -59,12 +59,11 @@ class InitCrowdFXSceneJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Initializing Crowd FX Scene.')
-        utils.open_scene(crowd_fx_scene_path, maya_settings)
+        utils.open_new_scene(crowd_fx_scene_path, maya_settings)
 
         worker.set_progress(2, NB_STEPS, 'Importing Golaem Character Files.')
-        print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+
         for char, scene, name in zip(glm_chars, shader_scenes, names):
-            print(char, scene, name)
             golaem.create_glm_entity(gcha=char, shader_file=scene, name=name)
 
         worker.set_progress(3, NB_STEPS, 'Save & Publish.')
@@ -89,10 +88,7 @@ class InitCrowdFXSceneJob(MayaLocalJob):
             gcha_path = i.asset.get().for_crowd.golaem_character.get_valid_filename().replace("\\", "/")
             shader_scene = i.asset.get().mod.scene.get_valid_filename().replace("\\", "/")
             asset_name = i.asset.get().name()
-            print("OOOOOOOOOOOOOOOOOOOOOOO")
-            print(gcha_path)
-            print(shader_scene)
-            print(asset_name)
+
             if os.path.exists(gcha_path):
                 glm_chars.append(gcha_path)
                 shader_scenes.append(shader_scene)
