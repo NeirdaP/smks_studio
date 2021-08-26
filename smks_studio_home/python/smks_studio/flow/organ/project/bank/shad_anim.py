@@ -575,12 +575,12 @@ class ShadAnim(AssetTask):
             # This must be called to trigger next jobs in the pipeline:
             worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
             self.for_anim_scene.do_publish('Updated from Anim', also_validate)
-            if has_static_stuff:
-                self.static_cache.do_publish('(Re)Baked', also_validate)
-                worker.action.set_use_static_cache(True)
-            else:
-                if self.static_cache.is_versioned():
-                    self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
+        if has_static_stuff:
+            self.static_cache.do_publish('(Re)Baked', also_validate)
+            worker.action.set_use_static_cache(True)
+        else:
+            if self.static_cache.is_versioned():
+                self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
 
     def get_context_node(self):
         return self.tools
