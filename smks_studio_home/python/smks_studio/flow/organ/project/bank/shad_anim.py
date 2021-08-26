@@ -532,7 +532,7 @@ class ShadAnim(AssetTask):
         from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
         from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
         from smks_studio.flow.common.dcc_scripts.maya.utils import get_shapes
-        from maya import cmds
+        import cmds
 
         NB_STEPS = 11
 
