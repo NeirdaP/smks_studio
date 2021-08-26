@@ -272,9 +272,14 @@ class CookJob(MayaLocalJob):
         for input in inputs:
             path = input["path"]
             namespace = input.get('namespace')
+            bank = input.get('bank')
+            type = input.get('type')
+            asset_name = input.get('asset_name')
+            ref_index = input.get('ref_index')
+            long_name = "|".join(['_ASSETS_', bank, type, asset_name, "id"+ref_index])
 
             if namespace and namespace.endswith("_STATIC"):
-                gpu_Cache = import_gpu_cache(path, namespace + "_gpuCache")
+                gpu_Cache = import_gpu_cache(path, long_name + "_gpuCache")
                 cmds.sets(name=namespace)
                 utils.add_objects_to_set(gpu_Cache, namespace)
 
@@ -320,7 +325,13 @@ class CookJob(MayaLocalJob):
             if asset.shad_anim.use_static_cache.get():
                 inputs.append(
                     {'path': asset.shad_anim.static_cache.get_direct_read_path(),
-                     'position': (0, 0, 0), 'namespace': item.namespace.get() + '_STATIC'})
+                     'position': (0, 0, 0),
+					 'namespace': item.namespace.get() + '_STATIC',
+                     'bank': asset.bank.name(),
+                     'type': asset.asset_type_name(),
+                     'asset_name': asset.name(),
+                     'ref_index': item.cast_id.get()
+                     })
 
         try:
             cloth_fxs = self._cook_group.bake_task.shot.fx.cloth_fx.cloth_fx_map
