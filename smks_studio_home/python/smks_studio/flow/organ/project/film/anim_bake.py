@@ -321,16 +321,13 @@ class CookJob(MayaLocalJob):
         for item in self._shot.get_casting():
             asset = item.asset.get()
             if asset.shad_anim.use_static_cache.get():
-                print("ANYS DEBUG")
-                ref_index = item.cast_id.get()
-                print(ref_index)
                 inputs.append(
                     {'path': asset.shad_anim.static_cache.get_direct_read_path(),
                      'position': (0, 0, 0), 'namespace': item.namespace.get() + '_STATIC',
                      'bank': asset.bank.name(),
                      'type': asset.asset_type_name(),
                      'asset_name': asset.name(),
-                     'ref_index': ref_index
+                     'ref_index': item.cast_id.get()
                      })
 
         try:
