@@ -519,6 +519,7 @@ def list_root_in_namespaces(namespace, messager=None):
                 break
     return roots
 
+
 def copy_attrs(src, dst, messager=None, to_skip=None):
     if not messager:
         messager = print_message
@@ -1106,72 +1107,57 @@ def reference_roots(ref):
         return []
 
 
-def export_file(file_path, messager=None):
+def export_fbx_file(file_path, messager=None):
     import tempfile
     import shutil
+
     messager = messager or print_message
 
-    file_type = None
+    cmds.loadPlugin('fbxmaya.mll')
+    file_type = "FBX export"
 
     try:
         os.makedirs(os.path.dirname(file_path))
     except OSError:
         pass
 
-    if file_path.endswith('.fbx'):
-        cmds.loadPlugin('fbxmaya.mll')
-        file_type = "FBX export"
+    messager('Exporting File %s as %s' % (file_path, file_type))
 
-        messager('Exporting File %s as %s' % (file_path, file_type))
+    tmpfile = tempfile.NamedTemporaryFile(suffix='.fbx', delete=False).name
 
-        tmpfile = tempfile.NamedTemporaryFile(suffix='.fbx', delete=False).name
+    try:
+        cmds.file(
+            tmpfile,
+            exportAll=True,
+            force=True,
+            type=file_type
+        )
+    except Exception as e:
+        raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
 
-        try:
-            cmds.file(
-                tmpfile,
-                exportAll=True,
-                force=True,
-                type=file_type
-            )
-        except Exception as e:
-            raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+    shutil.move(tmpfile, file_path)
 
-        shutil.move(tmpfile, file_path)
 
-    if file_path.endswith('.obj'):
-        cmds.loadPlugin('objExport.mll')
-        file_type = "OBJexport"
+def export_obj_file(file_path, messager=None):
+    cmds.loadPlugin('objExport.mll')
+    file_type = "OBJexport"
 
-        messager('Exporting File %s as %s' % (file_path, file_type))
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
 
-        try:
-            cmds.file(
-                file_path,
-                exportAll=True,
-                force=True,
-                type=file_type
-            )
-        except Exception as e:
-            raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+    messager('Exporting File %s as %s' % (file_path, file_type))
 
-    if file_path.endswith('.anim'):
-        cmds.loadPlugin('animImportExport.mll')
-        file_type = "animExport"
-
-        messager('Exporting File %s as %s' % (file_path, file_type))
-
-        # -options "precision=8;intValue=17;nodeNames=1;verboseUnits=0;whichRange=1;range=0:10;options=keys;hierarchy=none;controlPoints=0;shapes=1;helpPictures=0;useChannelBox=0;copyKeyCmd=-animation objects -option keys -hierarchy none -controlPoints 0 -shape 1 "
-
-        try:
-            cmds.select(cmds.ls('*:*', '*'))
-            cmds.file(
-                file_path,
-                exportSelected=True,
-                force=True,
-                type=file_type
-            )
-        except Exception as e:
-            raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+    try:
+        cmds.file(
+            file_path,
+            exportAll=True,
+            force=True,
+            type=file_type
+        )
+    except Exception as e:
+        raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
 
 
 def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
