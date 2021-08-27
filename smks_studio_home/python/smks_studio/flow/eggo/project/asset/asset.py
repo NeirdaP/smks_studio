@@ -226,13 +226,12 @@ class PublishAllAction(PublishFilesAction):
             asset.tasks.get_task_of_type(Mod).files,
             asset.tasks.get_task_of_type(Mod).scene,
             asset.tasks.get_task_of_type(Setup).scene,
-            # asset.fx_setup.hair.scene,
-            # asset.fx_setup.cfx_setup.scene,
-            # asset.fx_setup.facial.scene,
-            asset.shad_anim.for_anim_scene,
-            asset.shad_anim.static_cache,
-            asset.shad_render.stage,
-            asset.shad_render.vsl,
+            asset.tasks.get_task_of_type(ShadAnim).scene,
+            asset.tasks.get_task_of_type(Anim).scene,
+            # asset.shad_anim.for_anim_scene,
+            # asset.shad_anim.static_cache,
+            # asset.shad_render.stage,
+            # asset.shad_render.vsl,
         ]
 
 
