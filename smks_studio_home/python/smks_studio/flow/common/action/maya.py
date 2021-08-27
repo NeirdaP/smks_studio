@@ -19,6 +19,30 @@ class MayaEdit(EditAction):
 
     _scene = flow.Parent()
 
+    def _get_context_node(self, button):
+        try:
+            return self._scene.get_context_node()
+        except:
+            # old policy was to store the maya context in the scene parent
+            # let's try that...
+            pass
+
+        scene_parent = self._scene._mng.parent
+        try:
+            context_node = scene_parent.get_context_node()
+        except:
+            import traceback
+
+            logging.getLogger('kabaret.smks_studio.maya').debug(
+                'No _maya_context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.maya').debug('\n'.join((
+                '<<<<<-------',
+                traceback.format_exc(),
+                '>>>>>-------'
+            )))
+            context_node = scene_parent
+        return context_node
+
     def _get_edited_object(self):
         return self._scene
 
