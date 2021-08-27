@@ -4,6 +4,7 @@
 import os
 import logging
 
+
 try:
     import maya.cmds as cmds
     import maya.mel as mel
@@ -272,8 +273,9 @@ def import_alembic_cache(cache_path, cache_namespace, root_path, messager):
     return root_path
 
 
-def import_gpu_cache(file_path, namespace, messager=None):
+def import_gpu_cache(file_path, namespace, parent=None, messager=None):
     from .utils import _ensure_gpuCache_loaded, print_message
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
     if not messager:
         messager = print_message
@@ -281,11 +283,18 @@ def import_gpu_cache(file_path, namespace, messager=None):
     _ensure_gpuCache_loaded()
     messager('Loading GPU Cache (%s:)%s' % (namespace, file_path))
 
-    transform = cmds.group(empty=True, n=namespace)
-    node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=transform)
-    cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
-    messager(transform)
-    return transform
+    if parent:
+        maya_utils.make_transforms(parent)
+        node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=parent)
+        cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
+        messager(parent)
+        return parent
+    else:
+        transform = cmds.group(empty=True, n=namespace)
+        node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=transform)
+        cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
+        messager(transform)
+        return transform
 
 
 def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, messager):
