@@ -194,15 +194,6 @@ class MayaContextTools(MayaContext):
     open_library = flow.Child(OpenLibraryBrowserAction)
 
 
-class OnSetupValidateParams(OnValidateOptions):
-    ICON = 'rvs_valid'
-
-    # TODO: en avons nous vraiment besoin ? -> non !
-    update_shad_anim = flow.Param(False).ui(editor='bool')
-    force_build_actor = flow.Param(False).ui(editor='bool')
-    update_shad_render = flow.Param(False).ui(editor='bool')
-
-
 class OpenSceneAction(ActionMirror):
     ICON = "maya_setup"
     SHOW_IN_PARENT_INLINE = True
