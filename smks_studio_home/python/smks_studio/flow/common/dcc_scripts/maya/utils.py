@@ -1199,6 +1199,7 @@ def add_selection_to_set(name, messager=None):
         cmds.sets(name=name)
 
 
+
 def remove_selection_from_set(name, messager=None):
     messager = messager or print_message
     messager('Ensuring the %s set exists.' % name)
