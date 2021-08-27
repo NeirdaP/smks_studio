@@ -7,6 +7,7 @@ import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksMap, SmksAction
 
+from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.path import FolderMixin
 
 from .asset import Asset, Char, Prop, Env, AssetCategoryChoice
@@ -309,14 +310,22 @@ class RemoveAssetsAction(SmksAction):
             self._assets.touch()
 
 
+class AnimBankFolder(Folder):
+
+    def path_basename(self):
+        return super(AnimBankFolder, self).path_basename().upper()
+
+
 class Assets(SmksMap, FolderMixin):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
 
     ICON = 'asset'
 
     create_asset = flow.Child(CreateOneAssetAction)
-    create_multi = flow.Child(CreateMultiAction)
-    create_from = flow.Child(CreateFromAction)
+    # create_multi = flow.Child(CreateMultiAction)    # TODO: set up the categories
+    # create_from = flow.Child(CreateFromAction)      # TODO: set up the categories
+
+    anim_bank = flow.Child(AnimBankFolder).ui(hidden=True)
 
     remove_assets = flow.Child(RemoveAssetsAction).ui(group='Admin')
 
@@ -408,3 +417,10 @@ class Assets(SmksMap, FolderMixin):
                 asset._sync_with_disk(logger, recursive)
 
         logger('Done syncing', self.oid())
+
+    def get_anim_bank_folder_path(self, create=False):
+        import os
+        path = self.anim_bank.path()
+        if create and not os.path.isdir(path):
+            os.makedirs(path)
+        return self.anim_bank.get_direct_write_path(in_repo=True)

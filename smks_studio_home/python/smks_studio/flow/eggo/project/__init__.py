@@ -124,3 +124,6 @@ class EggoProject(SmksProject):
         if override and os.path.isfile(override):
             return self.for_anim_script_override.get()
         return self.for_anim_script.get()
+
+    def get_default_bank(self):
+        return self.assets
