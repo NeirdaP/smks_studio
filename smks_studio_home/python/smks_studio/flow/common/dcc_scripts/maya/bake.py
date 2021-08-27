@@ -279,22 +279,22 @@ def import_gpu_cache(file_path, namespace, parent=None, messager=None):
 
     if not messager:
         messager = print_message
-    if parent:
-        maya_utils.make_transforms(parent)
+
     _ensure_gpuCache_loaded()
     messager('Loading GPU Cache (%s:)%s' % (namespace, file_path))
 
-    if not parent:
+    if parent:
+        maya_utils.make_transforms(parent)
+        node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=parent)
+        cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
+        messager(parent)
+        return parent
+    else:
         transform = cmds.group(empty=True, n=namespace)
         node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=transform)
         cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
         messager(transform)
         return transform
-    else:
-        node = cmds.createNode("gpuCache", n="%s_cache_node" % namespace, p=parent)
-        cmds.setAttr("%s.cacheFileName" % node, file_path, type="string")
-        messager(parent)
-        return parent
 
 
 def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, messager):
