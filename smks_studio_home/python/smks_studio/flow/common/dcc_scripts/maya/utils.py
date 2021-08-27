@@ -2172,27 +2172,3 @@ def switch_eval_mode(mode):
     cmds.evaluationManager(mode=l_mode)
     start_frame = cmds.playbackOptions(q=1, min=1)
     cmds.currentTime(start_frame)
-
-
-def get_available_attr_from_multi(attr):
-
-    """
-    returns the next available attribute in an attribute list (attr[0], attr[1])
-    :param attr: full path of the list attribute to get available attribute
-    :return: full path of the next available attribute
-    """
-    attr_list = cmds.listAttr(attr, multi=True)
-    node = attr.split(".")[0]
-    multi_attr = attr.split(".")[1]
-    if attr_list:
-        for at in attr_list:
-            if not cmds.listConnections(attr):
-                return "{}.{}".format(node, at)
-
-    if attr_list:
-        index = len(attr_list)
-    else:
-        index = 0
-
-    return "{}.{}[{}]".format(node, multi_attr, index)
-

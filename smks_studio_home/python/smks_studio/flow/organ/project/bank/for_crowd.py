@@ -82,13 +82,14 @@ class BuildGolaemFilesJob(MayaLocalJob):
         worker.set_progress(1, NB_STEPS, "Opening For Crowd Scene.")
         utils.open_scene(for_crowd_scene_path, maya_settings)
 
-        worker.set_progress(2, NB_STEPS, "Exporting GCHA file.")
+        worker.set_progress(2, NB_STEPS, "Publishing GCHA file.")
         golaem_char.lock_file()
         golaem_char.do_publish("Published from For Crowd", True)
         golaem_char.touch()
 
         worker.set_progress(3, NB_STEPS, "Exporting GCG file.")
         golaem_model.export_file()
+        golaem_model.do_publish("Published from For Crowd", True)
         golaem_model.touch()
 
         self._task.touch()
