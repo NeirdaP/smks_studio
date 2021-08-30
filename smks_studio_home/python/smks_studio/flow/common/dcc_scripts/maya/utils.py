@@ -446,7 +446,8 @@ def reap_references(rmv_namespace=True, messager=None):
                     if namespace:
                         namespace = namespace[1:]
                         if rmv_namespace:
-                            cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                            if namespace:
+                                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
                 else:
                     remove_reference(node)
 
