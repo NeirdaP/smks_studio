@@ -117,9 +117,10 @@ class GolaemFile(File):
         pass
 
     def lock_file(self):
-
-        f = open(self.path().replace("\\", "/"), "a")
-        f.write(" ")
+        content = open(self.path(), "r")
+        str_content = content.read()
+        file = open(self.path(), "w+")
+        file.write(str_content)
 
 
 class GolaemChar(GolaemFile):
@@ -149,9 +150,13 @@ class GolaemChar(GolaemFile):
     def get_root_joint(self):
         return "crowd_root_jnt"
 
-    def add_geo(self):
+    def link_geo(self, geo_path):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.cmds.glmCharacterFileTool()
+        utils.cmds.glmCharacterMaker(script=True,
+                                     f=self.path(),
+                                     editProperties=["CharacterNode", "Character",
+                                                     "geometry={}, 3, 5, 0, 0, 1000".format(geo_path)],
+                                     of=self.path())
 
 
 class GolaemMod(GolaemFile):
@@ -164,6 +169,7 @@ class GolaemMod(GolaemFile):
 
         utils.ensure_golaem_loaded()
 
+        gcha_file = self.get_gcha_file()
         gcg_file_path = self.get_gcg_file_path()
         gcha_file_path = self.get_gcha_file_path()
 
@@ -171,6 +177,20 @@ class GolaemMod(GolaemFile):
             raise Exception("Export GCHA first before exporting GCG file")
 
         utils.cmds.glmExportCharacterGeometry(cf=gcha_file_path, gcg=gcg_file_path)
+        gcha_properties = utils.cmds.glmCharacterMaker(script=True,
+                                                       f=gcha_file_path,
+                                                       queryProperties="Character")
+        geo_linked = False
+        if gcha_properties:
+            for p in gcha_properties[0].split(";"):
+                if "geometry" in p:
+                    if p.split(":")[-1]:
+                        geo_linked = True
+
+        if not geo_linked:
+            gcha_file.link_geo(gcg_file_path)
+            gcha_file.do_publish("Updated GCHA with geo properties", True)
+
         self.lock_file()
 
     def file_name(self):
@@ -181,5 +201,8 @@ class GolaemMod(GolaemFile):
 
     def get_gcha_file_path(self):
         return self.task.golaem_character.get_valid_filename().replace("\\", "/")
+
+    def get_gcha_file(self):
+        return self.task.golaem_character
 
 
