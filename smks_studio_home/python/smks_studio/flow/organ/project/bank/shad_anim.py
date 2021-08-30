@@ -520,8 +520,6 @@ class ShadAnim(AssetTask):
         cmds.undoInfo(closeChunk=True)
         cmds.undo()
 
-        for vray_node in cmds.ls("vraySettings"):  # Be sure that the VraySettingsNode is correctly suppress
-            cmds.delete(vray_node)
 
 
     def build_actor(self, worker, maya_settings, setup_scene,
