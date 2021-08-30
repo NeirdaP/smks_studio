@@ -16,6 +16,7 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
+from smks_studio.flow.common.browsing.browser import FolderBrowser
 
 from smks_studio.flow.common.file.cloning import CloneAction
 
@@ -368,9 +369,160 @@ class GrabAction(CloneAction):
         return super(GrabAction, self).run(button)
 
 
+class FxFile(File):
+    NAME = 'Undefined'
+
+    _fxs = flow.Parent(1)
+    _shot = flow.Parent(4)
+
+    open = flow.Child(ExtensionBasedEditAction)
+
+    def path_dirname(self):
+        # Add an extra folder as requested by Niels:
+        d = super(FxFile, self).path_dirname()
+        return os.path.join(d, self.name())
+
+    def path_basename(self):
+        # use shot id as prefix:
+        shot = self._shot.name()
+
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+
+        return '%s-%s%s' % (shot, self.name(), ext)
+
+
+class FxFileChoice(flow.values.ChoiceValue):
+    CHOICES = dict()
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_file_type(self):
+        return self.CHOICES.get(self.get())
+
+    @classmethod
+    def register(cls, class_object):
+        cls.CHOICES[class_object.NAME] = class_object
+        return class_object
+
+
+@FxFileChoice.register
+class AEComp(FxFile):
+    ICON = 'afterfx'
+    NAME = 'After Effect'
+
+    # open = flow.Child(AfterFXEdit)
+
+    def path_extension(self):
+        return 'aep'
+
+
+class AddFxAction(flow.Action):
+    _fxs = flow.Parent()
+    type = flow.Param(AEComp.NAME, FxFileChoice)
+    scene_name = flow.Param('')
+
+    CANCEL, OK = 'Cancel', 'Create'
+
+    def allow_context(self, context):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Create new FX file:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        scene_name = self.scene_name.get().strip()
+        if not scene_name:
+            self.message.set('Please enter a scene name.')
+            return self.get_result(close=False)
+
+        scene_name = str(scene_name)
+        self._fxs.add(scene_name, self.type.get_file_type())
+        self._fxs.touch()
+
+
+class RemoveFx(flow.Action):
+    SHOW_IN_PARENT_INLINE = False
+
+    _fxs = flow.Parent()
+
+    confirm = flow.Param(False).ui(editor='bool')
+
+    def get_buttons(self):
+        self.confirm.set(False)
+        self.message.set('Warning: NO UNDO!')
+        return self._fxs.mapped_names()
+
+    def run(self, button):
+        if not self.confirm.get():
+            self.message.set('Please check the confirm box.')
+            return self.get_result(close=False)
+
+        self._fxs.remove(button)
+        self.message.set('Fx removed: ' + button)
+        self.confirm.set(False)
+        self._fxs.touch()
+        self.get_result(close=False, refresh=True)
+
+
+class FxScenes(flow.Map, FolderMixin):
+    add_new_fx = flow.Child(AddFxAction)
+    remove_fx = flow.Child(RemoveFx)
+
+    @classmethod
+    def mapped_type(cls):
+        return FxFile
+
+    def columns(self):
+        return ['Name', 'Info']
+
+    def _fill_row_style(self, style, item, row):
+        style['icon'] = ('icons.flow', item.ICON)
+
+    def _get_row_data(self, name, child):
+        exists = os.path.exists(child.path())
+        if exists:
+            is_reversionned = child.is_versioned()
+            if is_reversionned:
+                locker, is_me = child.get_lock_infos()
+                if locker:
+                    if is_me:
+                        lock_info = 'Locked by You'
+                    else:
+                        lock_info = 'Locked by ' + locker
+                else:
+                    lock_info = 'Available'
+            else:
+                lock_info = 'file is not reversionned :/'
+        else:
+            lock_info = 'file does not exists :/'
+
+        infos = '%s' % (lock_info,)
+
+        return dict(
+            Name=name,
+            Info=infos,
+        )
+
+    def _fill_row_cells(self, row, item):
+        row.update(self._get_row_data(item.name(), item))
+
+    def on_validate(self, file):
+        pass
+
+
+class ExtraFxs(SmksObject, FolderMixin):
+    in_files = flow.Child(FolderBrowser)
+    scenes = flow.Child(FxScenes)
+    out_files = flow.Child(FolderBrowser)
+
+
 class FXSetup(SmksObject, FolderMixin):
     ICON = 'fx'
 
+    extra_fx = flow.Child(ExtraFxs)
     facial = flow.Child(Facial)
     hair = flow.Child(Hair)
     cfx_setup = flow.Child(CFXSetup)
