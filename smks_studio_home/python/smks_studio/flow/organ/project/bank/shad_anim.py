@@ -113,7 +113,7 @@ class BuildActorJob(MayaLocalJob):
     _task_group = flow.Parent(2)
 
     def get_environment_namespace(self):
-        return "Maya", "Lighting"
+        return "Maya", self._task_group.shad_anim.asset.setup.scene.get_environment_namespace()
 
     def run_job(self, worker):
         setup_scene = self.get_setup_scene()
@@ -430,6 +430,7 @@ class ShadAnim(AssetTask):
         got_bake_stuff = True
 
         assets_module.reap_references(worker.message)
+
         if after_reap_script:
             worker.message("Executing Hook %s" % after_reap_script)
             _globals = globals()
@@ -520,7 +521,6 @@ class ShadAnim(AssetTask):
         cmds.undo()
 
 
-
     def build_actor(self, worker, maya_settings, setup_scene,
                         bksn_set_name, for_anim_scene, rumba_node,
                         bksn_static_set_name,  static_cache, static_cache_write_path,
@@ -557,9 +557,10 @@ class ShadAnim(AssetTask):
                 self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
             raise RuntimeError("This asset is not valid ! Please check BKSN or other shit stuffs !")
 
+        """
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
         self.make_rumba_node(worker, rumba_node)
-
+        """
         if self.use_static_cache.get():
             worker.set_progress(8, NB_STEPS, 'Export Static Vrscene')
             self.export_vrscene(bksn_static_set_name, bksn_set_name, static_cache_write_path, asset_name, worker)
