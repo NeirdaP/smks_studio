@@ -367,6 +367,8 @@ class OpenToonzAction(_NullableNoArgExecution):
 class OpenHoudiniAction(_NullableNoArgExecution):
     ICON = 'houdini'
     EXES = (
+        r"C:\software\SideEffectsSoftware\houdini\17.5.460\bin\houdini.exe",  # Anthony's path
+        r"C:\software\SideEffectsSoftware\houdini\18.0.499\bin\houdini.exe",  # Anys's path
         r"C:\Program Files\Side Effects Software\Houdini 17.5.173\bin\houdini.exe",
         r'D:\Side Effects Software\Houdini 17.0.352\bin\houdinifx.exe',
     )
