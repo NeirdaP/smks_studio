@@ -493,7 +493,7 @@ class ShadAnim(AssetTask):
         cmds.undoInfo(openChunk=True)
 
         # Load V-Ray
-        ensure_vray_loaded(worker.message)
+        ensure_vray_loaded(worker.message, force=True)
 
         # Set the settings to get only the vrscenes
         cmds.setAttr("defaultRenderGlobals.currentRenderer", "vray", type="string")
@@ -557,7 +557,8 @@ class ShadAnim(AssetTask):
             if self.static_cache.is_versioned():
                 self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
             raise RuntimeError("This asset is not valid ! Please check BKSN or other shit stuffs !")
-
+        if not has_static_stuff:
+            self.use_static_cache.set(False)
 
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
         self.make_rumba_node(worker, rumba_node)
