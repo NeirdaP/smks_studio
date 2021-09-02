@@ -16,6 +16,7 @@ from smks_kabaret.flow import SmksObject
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.file.file import Folder
 
 from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.file.alembic import AlembicArchive
@@ -43,7 +44,7 @@ class InitShadAnimJob(MayaLocalJob):
         bksn_set_name = self.get_bksn_set_name()
 
         maya_settings = self.get_maya_settings()
-
+        
         # turn the function to execute to python code
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
@@ -72,9 +73,9 @@ class InitShadAnimJob(MayaLocalJob):
         # called. We do it ourselves:
         self._task_group.shad_anim.scene.trigger_on_validate()
 
-
+        
 class SubmitInitializeAction(RunJobAction):
-
+    
     def __init__(self, *args, **kwargs):
         super(SubmitInitializeAction, self).__init__(*args, **kwargs)
 
@@ -101,7 +102,7 @@ class InitializeGroup(SmksObject):
     ICON = 'job'
 
     shad_anim = flow.Parent()
-
+    
     submit = flow.Child(SubmitInitializeAction)
     jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
@@ -112,7 +113,7 @@ class BuildActorJob(MayaLocalJob):
     _task_group = flow.Parent(2)
 
     def get_environment_namespace(self):
-        return "Maya", self._task_group.shad_anim.asset.setup.scene.get_environment_namespace()
+        return "Maya", ('Lighting', self._task_group.shad_anim.asset.setup.scene.get_environment_namespace())
 
     def run_job(self, worker):
         setup_scene = self.get_setup_scene()
@@ -175,7 +176,7 @@ class BuildActorJob(MayaLocalJob):
         else:
             logging.getLogger('kabaret.smks_studio.organ').info("No hook executed")
         return ''
-
+    
     def on_validated_for_anim(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
@@ -199,7 +200,7 @@ class SubmitBuildActorAction(RunJobAction):
         auto_validate = self._shad_anim.get_settings().global_settings.auto_validate_actor.get()
         self.validate.set_default_value(auto_validate)
         self.validate.set(auto_validate)
-
+    
     def action_brief(self):
         return "Build all files necessary for the animation, especially the forAnim maya scene"
 
@@ -256,7 +257,7 @@ class ForAnimScene(MayaTaskScene):
         ext = ext and ('.'+ext) or ''
         task_name = 'for_anim'
         asset_name = self._asset_task.asset.name()
-        return asset_name+'_'+task_name+ext
+        return asset_name+'_'+task_name+ext 
 
 
 class ForAnimRumbaNode(RumbaNode):
@@ -315,27 +316,27 @@ def supa_check_shad_anim(message, status, bksn_set_name):
         set_failed('\n'+'\n'.join(errors))
     else:
         set_success()
-
-
+            
+            
 class CheckSceneClientAction(flow.Action):
 
     _shad_anim = flow.Parent(2)
 
     status = flow.Param('_').ui(editable=False)
-
+    
     def get_buttons(self):
         self.message.set('Click the GO button to start the check.')
         return ['GO', 'Close']
-
+    
     def run(self, button):
         if button == 'Close':
             return self.get_result(close=True)
-
+        
         if button == 'GO':
             self.status.set('WIP')
             supa_check_shad_anim(self.message, self.status, self.get_bksn_set_name())
             return self.get_result(close=False)
-
+    
     def get_bksn_set_name(self):
         return self._shad_anim.asset.asset_config.bksn_set_name.get()
 
@@ -357,6 +358,16 @@ class ActorStaticCache(AlembicArchive):
         ui['hidden'] = not os.path.exists(self.path()) and not self.is_versioned() \
                        or not self._actor_parent.use_static_cache.get()
 
+class ActorStaticVrayScene(Folder):
+
+    _actor_parent = flow.Parent()
+
+    def path_basename(self):
+        return self._actor_parent.asset.name() + '-Static_Vray_Scene'
+
+    def _fill_ui(self, ui):
+        ui['hidden'] = not os.path.exists(self.path()) and not self.is_versioned() \
+                       or not self._actor_parent.use_static_cache.get()
 
 class OpenSceneAction(ActionMirror):
     ICON = "maya"
@@ -395,10 +406,11 @@ class ShadAnim(AssetTask):
     open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
-
+    
     for_anim_scene = flow.Child(ForAnimScene)
     rumba_node = flow.Child(ForAnimRumbaNode).ui(hidden=True)
     static_cache = flow.Child(ActorStaticCache)
+    static_vray_scene = flow.Child(ActorStaticVrayScene)
     publish = flow.Child(PublishAll)
 
     with flow.group("Pipe Stuff"):
@@ -418,6 +430,7 @@ class ShadAnim(AssetTask):
         got_bake_stuff = True
 
         assets_module.reap_references(worker.message)
+
         if after_reap_script:
             worker.message("Executing Hook %s" % after_reap_script)
             _globals = globals()
@@ -463,13 +476,68 @@ class ShadAnim(AssetTask):
                 import traceback
                 worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
 
+    def export_vrscene(self, bksn_static_set_name, bksn_set_name, static_cache_write_path, asset_name, worker):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
+        from smks_studio.flow.common.dcc_scripts.maya.utils import set_vray_selection_attributes
+        from smks_studio.flow.common.dcc_scripts.maya.lighting import ensure_vray_loaded
+        from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_shapes
+        from maya import cmds
+
+        self.static_vray_scene.add_to_versioning()
+        self.static_vray_scene.create_new_version(version=None, also_validate=True)
+        static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
+
+        # Start cleaning all meshes that were in Static BKSN
+        cmds.undoInfo(openChunk=True)
+
+        # Load V-Ray
+        ensure_vray_loaded(worker.message, force=True)
+
+        # Set the settings to get only the vrscenes
+        cmds.setAttr("defaultRenderGlobals.currentRenderer", "vray", type="string")
+        cmds.createNode('VRaySettingsNode', name='vraySettings')  # Need to be create by hands
+        cmds.setAttr("vraySettings.vrscene_on", 1)
+        cmds.setAttr("vraySettings.vrscene_render_on", 0)
+        cmds.setAttr("vraySettings.misc_separateFiles", 1)
+        cmds.setAttr("vraySettings.dontSaveImage", 1)
+        cmds.setAttr("vraySettings.vrscene_filename", static_vray_scene_path, type="string")
+
+        set_vray_selection_attributes(cmds.ls("|*"), self.asset.get_vray_user_attributes_str(), worker.message)
+
+        static_shapes = get_shapes(list_set_content(bksn_static_set_name))
+        normal_shapes = get_shapes(list_set_content(bksn_set_name))
+
+        deletable_list = set()  # Object that can be delete
+        for obj in cmds.ls(shapes=True):
+            deletable_list.add(str(obj))
+
+        cmds.delete(deletable_list - (static_shapes - normal_shapes))
+
+        cmds.vrend(batch=True, vrsceneOnly=static_vray_scene_path, camera='persp')
+
+        cmds.undoInfo(closeChunk=True)
+        cmds.undo()
+
+
+
     def build_actor(self, worker, maya_settings, setup_scene,
                         bksn_set_name, for_anim_scene, rumba_node,
                         bksn_static_set_name,  static_cache, static_cache_write_path,
                         after_reap_script, also_validate):
+
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
+        from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
+        from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
+        from smks_studio.flow.common.dcc_scripts.maya.utils import list_set_content
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_shapes
+        from maya import cmds
+
         NB_STEPS = 11
+
+        asset_name = self.asset.name()
 
         worker.set_progress(1, NB_STEPS, 'Open Setup')
 
@@ -489,19 +557,28 @@ class ShadAnim(AssetTask):
             if self.static_cache.is_versioned():
                 self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
             raise RuntimeError("This asset is not valid ! Please check BKSN or other shit stuffs !")
+        if not has_static_stuff:
+            self.use_static_cache.set(False)
 
         worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
         self.make_rumba_node(worker, rumba_node)
 
-        worker.set_progress(8, NB_STEPS, 'Clean STATIC_BKSN and import Alembic as GPU cache ')
-        print("\n\n")
-        print("||||||||||||||||||||||||||||||||||||||||||||||| Prints of Anys Bouchafra ||||||||||||||||||||||||||||||||||||||||||||||||||||||||||")
+        if self.use_static_cache.get():
+            worker.set_progress(8, NB_STEPS, 'Export Static Vrscene')
+            self.export_vrscene(bksn_static_set_name, bksn_set_name, static_cache_write_path, asset_name, worker)
 
-        print(self.static_cache)
+            worker.set_progress(9, NB_STEPS, 'Clean STATIC_BKSN and import Alembic Static Cache as GPU cache ')
+            static_shapes = get_shapes(list_set_content(bksn_static_set_name), worker.message)
+            normal_shapes = get_shapes(list_set_content(bksn_set_name), worker.message)
 
-        print("||||||||||||||||||||||||||||||||||||||||||||||| End of Anys Bouchafra's Prints |||||||||||||||||||||||||||||||||||||||||||||||||||||")
-        print("\n\n")
+            static_shapes = list(static_shapes - normal_shapes)
+            for shape in static_shapes:
+                obj = cmds.listRelatives(shape, parent=True, fullPath=True)[0]
+                cmds.delete(obj)
 
+            gpu_Cache = import_gpu_cache(static_cache_write_path, asset_name + "_gpuCache")
+            add_objects_to_set(gpu_Cache, bksn_static_set_name)
+            assets_module.save_scene(for_anim_scene, worker.message)
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
@@ -513,12 +590,9 @@ class ShadAnim(AssetTask):
             if self.static_cache.is_versioned():
                 self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
 
-
-
-
     def get_context_node(self):
         return self.tools
-
+            
     def on_validate(self, rvs_file):
         if rvs_file == self.for_anim_scene:
             self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
