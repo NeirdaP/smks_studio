@@ -489,6 +489,7 @@ class ShadAnim(AssetTask):
         self.static_vray_scene.create_new_version(version=None, also_validate=True)
         static_vray_scene_path = self.static_vray_scene.get_valid_dirname() + "/" + asset_name + ".vrscene"
 
+        cmds.undoInfo(state=True)  # Undo queue can be disable
         # Start cleaning all meshes that were in Static BKSN
         cmds.undoInfo(openChunk=True)
 
@@ -517,10 +518,10 @@ class ShadAnim(AssetTask):
 
         cmds.vrend(batch=True, vrsceneOnly=static_vray_scene_path, camera='persp')
 
+
         cmds.undoInfo(closeChunk=True)
+
         cmds.undo()
-
-
 
     def build_actor(self, worker, maya_settings, setup_scene,
                         bksn_set_name, for_anim_scene, rumba_node,
