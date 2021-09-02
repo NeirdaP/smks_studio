@@ -100,3 +100,12 @@ def get_entity_type_grp():
     grp = cmds.group(n=ENTITY_TYPES_GRP, em=True, w=True)
 
     return grp
+
+
+def get_crowd_field_nodes():
+    crowd_field_nodes = []
+    for obj in cmds.ls(dag=True):
+        if cmds.objectType(obj, i="CrowdField"):
+            crowd_field_nodes.append(obj)
+
+    return crowd_field_nodes

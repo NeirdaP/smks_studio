@@ -467,7 +467,7 @@ class CrowdFXGroup(SmksObject, FolderMixin):
     ICON = 'golaem'
 
     _shot = flow.Parent(2)
-    hair_fx_map = flow.Child(CrowdFXMap).ui(label=' ', expanded=True)
+    crowd_fx_map = flow.Child(CrowdFXMap).ui(label=' ', expanded=True)
 
 
 class Fxs(ShotTask, FolderMixin):

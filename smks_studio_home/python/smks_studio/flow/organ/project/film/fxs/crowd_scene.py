@@ -7,7 +7,7 @@ from kabaret import flow
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
 from smks_studio.flow.common.jobs.local_job import RunJobAction
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs
-from smks_studio.utils.flow_utils import ActionMirror
+
 from .fx_task import MayaFXScene
 
 
