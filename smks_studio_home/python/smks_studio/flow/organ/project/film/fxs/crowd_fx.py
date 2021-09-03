@@ -67,13 +67,39 @@ class ExportCrowdCacheAction(RunJobAction):
         pass
 
     def run(self, button):
-        super(ExportCrowdCacheAction, self).run(button)
-        self._task.cache_jobs.wait_current_job()
+        if button == self.CANCEL:
+            return
+
+        jobs = self._get_jobs(button)
+        if isinstance(jobs, SingleRunningJobs):
+            if jobs.locked() and not jobs.ALLOW_MULTIPLE_RUNNING:
+                if self.force.get():
+                    self._get_jobs(button).unlock(1)
+                else:
+                    if not self._confirmed:
+                        self._confirmed = True
+                        self.message.set("<font color='orange'><b>WARNING:</b> a job is already running</font>"
+                                         "<br/> if you know what you are doing, confirm submission:")
+                        return self.get_result(close=False)
+                    else:
+                        self._get_jobs(button).unlock(6)
+        job = self._get_jobs(button).create_job(show_console=self.show_console.get())
+        self._configure_job(job, button)
+        job.submit()
+        self._get_jobs(button).touch()
+        print("OOOOOOOOOOOOOOOOOOOOOOOOOOOOO")
+        print("UUUUUUUUUUUUUUUUUUUUUUUUUU")
+        print(self._task.cache_jobs.running_job)
 
         try:
+            print("AAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+            print(self._cache_folder.get_temp_cache_folder())
+            print(self.get_cache_folder())
+
             shutil.copytree(self._cache_folder.get_temp_cache_folder(), self.get_cache_folder(), dirs_exist_ok=True)
-        except:
-            print("Errors occured while copying files")
+            shutil.rmtree(self.get_temp_cache_folder())
+        except Exception as e:
+            print("Errors occured while copying files: \n{}".format(e))
 
     def get_temp_cache_folder(self):
         return self._cache_folder.get_temp_cache_folder()
@@ -100,7 +126,7 @@ class ExportCrowdCacheJob(MayaLocalJob):
         crowd_cache_folder.create_new_version("", True, message="Crowd Cache Export")
         worker.set_log_filename(self.get_log_filename())
 
-        NB_STEPS = 3
+        NB_STEPS = 4
 
         worker.set_progress(1, NB_STEPS, 'Open crowd FX scene')
         utils.open_scene(crowd_fx_scene, maya_settings, worker.message)
@@ -141,10 +167,9 @@ class GolaemCacheFolder(Folder):
         crowd_field_nodes = golaem.get_crowd_field_nodes()
 
         if crowd_field_nodes:
+            temp_cache_folder = self.get_temp_cache_folder()
             for crowd_field_node in crowd_field_nodes:
                 utils.ensure_golaem_loaded()
-                temp_cache_folder = self.get_temp_cache_folder()
-                cache_folder = self.path().replace("\\", "/")
                 utils.cmds.glmBatchCrowdSimulationExporter(startFrame=start_frame,
                                                            endFrame=end_frame,
                                                            crowdFieldNode=crowd_field_nodes[0],

@@ -403,7 +403,6 @@ class Asset(SmksObject, FolderMixin):
         shad_render = flow.Child(ShadRender)
         for_crowd = flow.Child(ForCrowd)
 
-
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
     asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
@@ -412,8 +411,6 @@ class Asset(SmksObject, FolderMixin):
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
-
-
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
