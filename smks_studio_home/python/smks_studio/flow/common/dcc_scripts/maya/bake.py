@@ -225,10 +225,11 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
                   fileName=os.path.basename(alembic_path))
 
 
-def import_alembic_cache(cache_path, cache_namespace, root_path, messager):
+def import_alembic_cache(cache_path, cache_namespace, root_path, messager=None):
     cache_path = cache_path.replace('//', '/')
-    messager('Importing Alembic Cache: %s' % (cache_path,))
-    messager('Using namespace %r' % (cache_namespace,))
+    if messager:
+        messager('Importing Alembic Cache: %s' % (cache_path,))
+        messager('Using namespace %r' % (cache_namespace,))
 
     from .utils import ensure_alembic_loaded
     from . import namespace
@@ -269,7 +270,8 @@ def import_alembic_cache(cache_path, cache_namespace, root_path, messager):
     cmds.editDisplayLayerMembers(
         display_layer_name, root_path, noRecurse=False
     )
-    messager("Archive loaded.")
+    if messager:
+        messager("Archive loaded.")
     return root_path
 
 
