@@ -601,12 +601,58 @@ class ExportHairToAssetAction(HairToolAction):
         asset.asset_config.has_hair.set(True)
         return self.get_result(close=True)
 
-        
+
+class SwitchGpuCacheChoiceValue(flow.values.ChoiceValue):
+
+    DEFAULT, SHAD_RENDER = "Alembic", "Shad Render"
+
+    CHOICES = {DEFAULT: "alembic",
+               SHAD_RENDER: "shad_render"}
+
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+
+class SwitchGpuCacheAction(SmksAction):
+
+    ICON = 'alembic'
+
+    _lighting = flow.Parent(2)
+
+    OK = 'Switch me please...'
+    DEFAULT_MESSAGE = 'This action will hide the current gpu_cache selection \n' \
+                      'and add alembic or shad render . '
+    switch_type = flow.Param([], SwitchGpuCacheChoiceValue).ui()
+
+    def run(self, button):
+        if button == 'Cancel':
+            print("Au revoir !")
+            return self.get_result(close=True)
+
+
+        for gpu_cache in cmds.ls(selection=True, long=True):
+            if "gpuCache" in gpu_cache:  # Check if
+                print(gpu_cache)
+                gpu_cache_name = gpu_cache.split(":")[-1]
+                asset_name = gpu_cache_name.split("_")[0]
+                # Todo: Anys' todo
+                cmds.hide(gpu_cache)
+
+                print(path)
+                import_alembic_cache(cache_path, cache_namespace, root_path)
+
+        cmds.hide(gpu_cache)
+        cmds.showHidden(gpu_cache)
+
+
+
 class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
     _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
+    switch_gpu_cache = flow.Child(SwitchGpuCacheAction)
 
     with flow.group("Vrak"):
         open_vrak = flow.Child(OpenVrak)
@@ -1205,7 +1251,6 @@ class GoToLastInitJobAction(GoToLastJobAction):
     def jobs_list(self):
         return [self._parent.init_jobs]
 
-
 class Lighting(ShotTask):
 
     ICON = 'lighting'
@@ -1291,6 +1336,9 @@ class Lighting(ShotTask):
 
     def products(self, update=False):
         return self.layers.products(update=update)
+
+    def get_casting(self):
+        return self.shot.casting
 
     def hook_init_lighting(self):
         print("No Hook")
