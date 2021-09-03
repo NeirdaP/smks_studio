@@ -21,6 +21,7 @@ from .mod import Mod
 from .setup import Setup
 from .shad_anim import ShadAnim
 from .anim import Anim
+from .outputs import Outputs
 
 
 class RemoveAssetAction(SmksAction):
@@ -402,9 +403,11 @@ class AssetTasks(SmksMap, FolderMixin):
 
         self.add_task('Modeling', Mod)
         self.set_mapped_score('Modeling', 10)
+        self.add_task('Setup', Setup)
+        self.set_mapped_score('Setup', 50)
+        self.add_task('Outputs', Outputs)
+        self.set_mapped_score('Outputs', 200)
         if type(self._asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
-            self.add_task('Setup', Setup)
-            self.set_mapped_score('Setup', 50)
             self.add_task('ForAnim', ShadAnim)
             self.set_mapped_score('ForAnim', 100)
             self.add_task('Anim', Anim)
