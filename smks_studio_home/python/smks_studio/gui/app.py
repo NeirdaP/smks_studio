@@ -247,15 +247,20 @@ class MessageHandlerActor(Actor):
         print(data.get("info"))
         print(data.get("type", "info"))
         log = logger.info
+        current_user = self.session().cmds.Flow.current_user()
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
-        elif data.get('type', 'info').startswith('warn')::
-
-            media = QMediaPlayer(parent=QCoreApplication.instance())
-            media.setMedia(QMediaContent("E:/system/profiles/rbandet/Downloads/musique-intro-kaamelott.mp3"))
-            #media.play()
+        elif 'Job Finished without error' in data.get('content'):
+            print(data.get('user'))
+            print(self.session().cmds.Flow.current_user().get('name'))
+            if data.get('user') == current_user.get('name'):
+                print("OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO")
+                media = QMediaPlayer(parent=QCoreApplication.instance())
+                media.setMedia(QMediaContent("E:/system/profiles/rbandet/Downloads/musique-intro-kaamelott.mp3"))
+                media.setVolume(10)
+                media.play()
 
         for dst in user.split(';'):
             if current_user and ':' in dst:
