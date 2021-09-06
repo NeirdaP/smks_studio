@@ -569,6 +569,7 @@ class ShadAnim(AssetTask):
                         bksn_static_set_name, static_cache_write_path,
                         after_reap_script, also_validate, all_render_cache_path):
 
+        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
         from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
@@ -590,10 +591,11 @@ class ShadAnim(AssetTask):
 
         worker.set_progress(3, NB_STEPS, 'Update For Anim')
         has_bake_stuff = self.make_for_anim(worker, bksn_set_name, for_anim_scene, after_reap_script)
-        worker.set_progress(5, NB_STEPS, 'Update Static Bake')
+
+        worker.set_progress(4, NB_STEPS, 'Update Static Bake')
         has_static_stuff = self.make_static_bake(worker, bksn_set_name, bksn_static_set_name, static_cache_write_path)
 
-        worker.set_progress(6, NB_STEPS, 'Update All Render Bake')
+        worker.set_progress(5, NB_STEPS, 'Update All Render Bake')
         self.all_render_cache.add_to_versioning()
         self.make_all_render_bake(worker, bksn_set_name, bksn_static_set_name, all_render_cache_path)
         self.all_render_cache.do_publish('Publishing All Render Bake', also_validate)
@@ -626,6 +628,11 @@ class ShadAnim(AssetTask):
             gpu_Cache = import_gpu_cache(static_cache_write_path, asset_name + "_gpuCache")
             add_objects_to_set(gpu_Cache, bksn_static_set_name)
             assets_module.save_scene(for_anim_scene, worker.message)
+
+        # If there are some keys in a controller, it can be animated later in the animation scene
+        worker.set_progress(10, NB_STEPS, 'Clean forgotten anim key')
+        remove_all_anim_curves()
+        assets_module.save_scene(for_anim_scene, worker.message)
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
