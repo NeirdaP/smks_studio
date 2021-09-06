@@ -109,3 +109,21 @@ def get_crowd_field_nodes():
             crowd_field_nodes.append(obj)
 
     return crowd_field_nodes
+
+
+def export_gcg(gcha_path, gcg_path, link_to_gcha=True):
+
+    cmds.glmExportCharacterGeometry(cf=gcha_path, gcg=gcg_path)
+
+    if link_to_gcha:
+        link_gcg_to_gcha(gcha_path, gcg_path)
+
+
+def link_gcg_to_gcha(gcha_path, gcg_path):
+
+    cmds.glmCharacterMaker(script=True,
+                           f=gcha_path,
+                           editProperties=["CharacterNode", "Character",
+                                           "geometry={}, 3, 5, 0, 0, 1000".format(gcg_path)],
+                           of=gcha_path)
+

@@ -105,7 +105,7 @@ class CrowdMayaScene(MayaTaskScene):
 
 
 class InitGolaemCharAction(flow.Action):
-
+    ICON = "update"
     _context = flow.Parent()
     CANCEL, OK = "Cancel", "Initialize"
 
@@ -140,7 +140,7 @@ class InitGolaemCharAction(flow.Action):
 
 
 class OpenGolaemCharAction(flow.Action):
-
+    ICON = "open"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -160,7 +160,6 @@ class OpenGolaemCharAction(flow.Action):
 
     def get_gcha_file(self):
         return self._context.asset.for_crowd.golaem_character
-
 
 
 class FetchShaderAttributesJob(MayaLocalJob):
@@ -211,6 +210,7 @@ class FetchShaderAttributesJob(MayaLocalJob):
 
 
 class GetShaderAttributes(flow.Action):
+    ICON = "shader_vray"
     _context = flow.Parent()
     _asset = flow.Parent(4)
     _job = flow.Child(FetchShaderAttributesJob)
@@ -285,12 +285,51 @@ class GetShaderAttributes(flow.Action):
         return self._context.asset.for_crowd.golaem_character
 
 
+class SaveGlmCharAction(flow.Action):
+    ICON = "save"
+    _context = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        current_file = utils.cmds.glmCharacterMaker(crf=True, outputFile=self.get_gcha_filepath())
+        utils.cmds.glmCharacterMaker(fta=current_file, outputFile=self.get_gcha_filepath(), script=True)
+        utils.cmds.glmCharacterMaker(f=self.get_gcha_filepath())
+
+    def get_gcha_filepath(self):
+        return self._context.asset.for_crowd.golaem_character.path().replace("\\", "/")
+
+
+class ExportGlmModAction(flow.Action):
+    ICON = "export"
+    _context = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
+
+        golaem.export_gcg(self.get_gcha_path(), self.get_gcg_path())
+
+    def get_gcha_path(self):
+        return self._context.asset.for_crowd.golaem_character.path().replace("\\", "/")
+
+    def get_gcg_path(self):
+        return self._context.asset.for_crowd.golaem_model.path().replace("\\", "/")
+
+
 class CrowdMayaContext(MayaContext):
 
     asset = flow.Parent(3)
 
     init_glm_char = flow.Child(InitGolaemCharAction)
     open_glm_char = flow.Child(OpenGolaemCharAction)
+    save_glm_char = flow.Child(SaveGlmCharAction)
+    export_glm_mod = flow.Child(ExportGlmModAction)
     get_shader_attributes = flow.Child(GetShaderAttributes)
 
     def on_maya_load(self):

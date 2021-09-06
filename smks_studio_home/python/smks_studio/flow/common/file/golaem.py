@@ -85,7 +85,7 @@ class InitGolaemFileJobs(SingleRunningJobs):
 
 
 class GolaemFile(File):
-    ICON = "golaem"
+    ICON = "golaem_black"
     task = flow.Parent()
     asset = flow.Parent(2)
     initialize = flow.Child(InitGolaemFileAction)
@@ -125,6 +125,8 @@ class GolaemFile(File):
 
 class GolaemChar(GolaemFile):
 
+    _for_crowd = flow.Parent()
+
     def path_extension(self):
         return "gcha"
 
@@ -150,13 +152,13 @@ class GolaemChar(GolaemFile):
     def get_root_joint(self):
         return "crowd_root_jnt"
 
-    def link_geo(self, geo_path):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.cmds.glmCharacterMaker(script=True,
-                                     f=self.path(),
-                                     editProperties=["CharacterNode", "Character",
-                                                     "geometry={}, 3, 5, 0, 0, 1000".format(geo_path)],
-                                     of=self.path())
+    def link_geo(self):
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
+        gcg_path = self.get_gcg_path()
+        golaem.link_gcg_to_gcha(self.path(), gcg_path)
+
+    def get_gcg_path(self):
+        return self._for_crowd.golaem_character.get_valid_filename().replace("\\", "/")
 
 
 class GolaemMod(GolaemFile):
@@ -166,20 +168,20 @@ class GolaemMod(GolaemFile):
 
     def export_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
         utils.ensure_golaem_loaded()
 
         gcha_file = self.get_gcha_file()
-        gcg_file_path = self.get_gcg_file_path()
-        gcha_file_path = self.get_gcha_file_path()
+        gcg_path = self.get_gcg_file_path()
+        gcha_path = self.get_gcha_file_path()
 
         if not os.path.exists(gcha_file_path):
             raise Exception("Export GCHA first before exporting GCG file")
 
-        utils.cmds.glmExportCharacterGeometry(cf=gcha_file_path, gcg=gcg_file_path)
         gcha_properties = utils.cmds.glmCharacterMaker(script=True,
-                                                       f=gcha_file_path,
+                                                       f=gcha_path,
                                                        queryProperties="Character")
+
         geo_linked = False
         if gcha_properties:
             for p in gcha_properties[0].split(";"):
@@ -188,7 +190,7 @@ class GolaemMod(GolaemFile):
                         geo_linked = True
 
         if not geo_linked:
-            gcha_file.link_geo(gcg_file_path)
+            golaem.export_gcg(gcha_path, gcg_path)
             gcha_file.do_publish("Updated GCHA with geo properties", True)
 
         self.lock_file()

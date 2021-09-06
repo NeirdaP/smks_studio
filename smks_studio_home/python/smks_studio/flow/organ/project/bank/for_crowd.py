@@ -167,6 +167,7 @@ class InitForCrowdActionShortcut(ActionMirror):
 
 
 class ForCrowdScene(MayaTaskScene):
+
     asset = flow.Parent(2).ui(hidden=True)
     initialize = flow.Child(InitForCrowdAction)
     init_jobs = flow.Child(BuildActorJobs).ui(hidden=True)
@@ -177,7 +178,7 @@ class ForCrowdMayaContext(CrowdMayaContext):
 
 
 class ForCrowd(AssetTask):
-    ICON = 'golaem'
+    ICON = "golaem_black"
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
 
     for_crowd_scene = flow.Child(ForCrowdScene)
