@@ -30,6 +30,8 @@ from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
 
+from smks_studio.flow.common.file.sound import StatusSound
+
 from smks_studio.resources import gui as _  # Import resources, Do not remove
 from smks_studio.resources import flow as _
 from smks_studio.resources import status as _
@@ -221,8 +223,6 @@ class MessageHandlerActor(Actor):
         import json
         import getpass
 
-        from qtpy.QtMultimedia import QMediaPlayer
-        from qtpy.QtMultimedia import QMediaContent
         from qtpy.QtCore import QCoreApplication
 
         data = json.loads(packet['data'])
@@ -257,9 +257,10 @@ class MessageHandlerActor(Actor):
             print(self.session().cmds.Flow.current_user().get('name'))
             if data.get('user') == current_user.get('name'):
                 print("OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO")
-                media = QMediaPlayer(parent=QCoreApplication.instance())
-                media.setMedia(QMediaContent("E:/system/profiles/rbandet/Downloads/musique-intro-kaamelott.mp3"))
-                media.setVolume(10)
+                media = StatusSound(parent=QCoreApplication.instance())
+                media.set_valid()
+                print(media)
+                media.setVolume(25)
                 media.play()
 
         for dst in user.split(';'):
