@@ -121,19 +121,19 @@ class BuildActorJob(MayaLocalJob):
         rumba_node = self.get_rumba_node()
         bksn_set_name = self.get_bksn_set_name()
         static_cache, static_cache_write_path = self.get_static_cache_paths()
+        all_render_cache_path = self.get_all_render_cache_path()
         bksn_static_set_name = self.get_bksn_static_set_name()
         after_reap_script = self.get_after_reap_script()
         also_validate = self.validate.get()
 
-        project = self.root().project()
         maya_settings = self.get_maya_settings()
 
         worker.set_log_filename(self.get_log_filename())
         self._task_group.shad_anim.build_actor(worker, maya_settings, setup_scene,
                                                    bksn_set_name, for_anim_scene,
                                                    rumba_node, bksn_static_set_name,
-                                                   static_cache, static_cache_write_path,
-                                                   after_reap_script, also_validate)
+                                                    static_cache_write_path,
+                                                   after_reap_script, also_validate, all_render_cache_path)
         self._task_group.shad_anim.for_anim_scene.touch()
         self._task_group.shad_anim.touch()
 
@@ -148,6 +148,9 @@ class BuildActorJob(MayaLocalJob):
 
     def get_setup_scene(self):
         return self._task_group.shad_anim.asset.setup.scene.get_valid_filename().replace('\\', '/')
+
+    def get_all_render_cache_path(self):
+        return self._task_group.shad_anim.all_render_cache.filename.get()
 
     def get_static_cache_paths(self):
         return (
@@ -348,7 +351,9 @@ class MayaContextTools(MayaContext):
 
 
 class ActorStaticCache(AlembicArchive):
-
+    """
+    Alembic of the BKSN Static par of the asset
+    """
     _actor_parent = flow.Parent()
 
     def path_basename(self):
@@ -357,6 +362,20 @@ class ActorStaticCache(AlembicArchive):
     def _fill_ui(self, ui):
         ui['hidden'] = not os.path.exists(self.path()) and not self.is_versioned() \
                        or not self._actor_parent.use_static_cache.get()
+
+class ActorAllRenderCache(AlembicArchive):
+    """
+    Alembic of all the asset
+    """
+    _actor_parent = flow.Parent()
+
+    def path_basename(self):
+        return self._actor_parent.asset.name() + '-All_Render_Cache.abc'
+
+    def _fill_ui(self, ui):
+        ui['hidden'] = not os.path.exists(self.path()) and not self.is_versioned() \
+                       or not self._actor_parent.use_static_cache.get()
+
 
 class ActorStaticVrayScene(Folder):
 
@@ -411,6 +430,8 @@ class ShadAnim(AssetTask):
     rumba_node = flow.Child(ForAnimRumbaNode).ui(hidden=True)
     static_cache = flow.Child(ActorStaticCache)
     static_vray_scene = flow.Child(ActorStaticVrayScene)
+    all_render_cache = flow.Child(ActorAllRenderCache)
+
     publish = flow.Child(PublishAll)
 
     with flow.group("Pipe Stuff"):
@@ -460,6 +481,25 @@ class ShadAnim(AssetTask):
             return False
         return True
 
+    def make_all_render_bake(self, worker, bksn_set_name, bksn_static_set_name, all_render_cache_path):
+        """ Try to bake all stuff that are in BKSN and BKSN STATIC to an Alembic file
+        :param worker:
+        :param bksn_set_name:
+        :param bksn_static_set_name:
+        :param all_render_cache_path: path of the alembic
+        :return:
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+
+        try:
+            bake.bake_all_bksn(bksn_static_set_name, bksn_set_name,
+                               all_render_cache_path, worker.message)
+        except Exception as e:
+            worker.message(str(e))
+            return False
+        return True
+
+
     def make_rumba_node(self, worker, rumba_node_file):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -476,7 +516,7 @@ class ShadAnim(AssetTask):
                 import traceback
                 worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
 
-    def export_vrscene(self, bksn_static_set_name, bksn_set_name, static_cache_write_path, asset_name, worker):
+    def export_vrscene(self, bksn_static_set_name, bksn_set_name, asset_name, worker):
         from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
         from smks_studio.flow.common.dcc_scripts.maya.utils import add_objects_to_set
         from smks_studio.flow.common.dcc_scripts.maya.utils import set_vray_selection_attributes
@@ -518,15 +558,16 @@ class ShadAnim(AssetTask):
 
         cmds.vrend(batch=True, vrsceneOnly=static_vray_scene_path, camera='persp')
 
-
         cmds.undoInfo(closeChunk=True)
 
         cmds.undo()
 
+
+
     def build_actor(self, worker, maya_settings, setup_scene,
                         bksn_set_name, for_anim_scene, rumba_node,
-                        bksn_static_set_name,  static_cache, static_cache_write_path,
-                        after_reap_script, also_validate):
+                        bksn_static_set_name, static_cache_write_path,
+                        after_reap_script, also_validate, all_render_cache_path):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
 
@@ -552,6 +593,11 @@ class ShadAnim(AssetTask):
         worker.set_progress(5, NB_STEPS, 'Update Static Bake')
         has_static_stuff = self.make_static_bake(worker, bksn_set_name, bksn_static_set_name, static_cache_write_path)
 
+        worker.set_progress(6, NB_STEPS, 'Update All Render Bake')
+        self.all_render_cache.add_to_versioning()
+        self.make_all_render_bake(worker, bksn_set_name, bksn_static_set_name, all_render_cache_path)
+        self.all_render_cache.do_publish('Publishing All Render Bake', also_validate)
+
         if not has_bake_stuff and not has_static_stuff:
             if self.for_anim_scene.is_versioned():
                 self.for_anim_scene.trash_work.run(self.for_anim_scene.trash_work.OK)
@@ -566,7 +612,7 @@ class ShadAnim(AssetTask):
 
         if self.use_static_cache.get():
             worker.set_progress(8, NB_STEPS, 'Export Static Vrscene')
-            self.export_vrscene(bksn_static_set_name, bksn_set_name, static_cache_write_path, asset_name, worker)
+            self.export_vrscene(bksn_static_set_name, bksn_set_name, asset_name, worker)
 
             worker.set_progress(9, NB_STEPS, 'Clean STATIC_BKSN and import Alembic Static Cache as GPU cache ')
             static_shapes = get_shapes(list_set_content(bksn_static_set_name), worker.message)
