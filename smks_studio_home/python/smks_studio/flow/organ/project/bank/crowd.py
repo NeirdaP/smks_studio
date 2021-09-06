@@ -326,10 +326,10 @@ class CrowdMayaContext(MayaContext):
 
     asset = flow.Parent(3)
 
-    init_glm_char = flow.Child(InitGolaemCharAction)
-    open_glm_char = flow.Child(OpenGolaemCharAction)
-    save_glm_char = flow.Child(SaveGlmCharAction)
-    export_glm_mod = flow.Child(ExportGlmModAction)
+    init_gcha = flow.Child(InitGolaemCharAction)
+    open_gcha = flow.Child(OpenGolaemCharAction)
+    save_gcha = flow.Child(SaveGlmCharAction)
+    export_gcg = flow.Child(ExportGlmModAction)
     get_shader_attributes = flow.Child(GetShaderAttributes)
 
     def on_maya_load(self):

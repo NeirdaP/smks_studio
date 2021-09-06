@@ -175,7 +175,7 @@ class GolaemMod(GolaemFile):
         gcg_path = self.get_gcg_file_path()
         gcha_path = self.get_gcha_file_path()
 
-        if not os.path.exists(gcha_file_path):
+        if not os.path.exists(gcha_path):
             raise Exception("Export GCHA first before exporting GCG file")
 
         gcha_properties = utils.cmds.glmCharacterMaker(script=True,
