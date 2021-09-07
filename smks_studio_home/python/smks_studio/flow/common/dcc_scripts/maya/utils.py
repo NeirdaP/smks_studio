@@ -1277,9 +1277,19 @@ def ensure_golaem_loaded(messager=None):
     if not cmds.pluginInfo('glmCrowd.mll', loaded=True, q=True):
         messager('  -> Loading Golaem...')
         cmds.loadPlugin('glmCrowd.mll')
-        cmds.pluginInfo("glmCrowd.mll", edit=True, autoload=True)
     else:
         messager('  -> Golaem already loaded.')
+
+
+def ensure_golaem_unloaded(messager=None):
+    messager = messager or print_message
+    messager('Ensuring Yeti plugins is loaded.')
+
+    if not cmds.pluginInfo('glmCrowd.mll', loaded=False, q=True):
+        messager('  -> Unloading Golaem...')
+        cmds.unloadPlugin('glmCrowd.mll')
+    else:
+        messager('  -> Golaem already unloaded.')
 
 
 def conform_objects_names(messager=None):

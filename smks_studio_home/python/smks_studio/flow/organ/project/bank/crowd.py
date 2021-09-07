@@ -105,7 +105,7 @@ class CrowdMayaScene(MayaTaskScene):
 
 
 class InitGolaemCharAction(flow.Action):
-    ICON = "update"
+    ICON = "init_character_file"
     _context = flow.Parent()
     CANCEL, OK = "Cancel", "Initialize"
 
@@ -140,7 +140,7 @@ class InitGolaemCharAction(flow.Action):
 
 
 class OpenGolaemCharAction(flow.Action):
-    ICON = "open"
+    ICON = "character_maker"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -304,7 +304,7 @@ class SaveGlmCharAction(flow.Action):
 
 
 class ExportGlmModAction(flow.Action):
-    ICON = "export"
+    ICON = "export_gcg"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -322,19 +322,40 @@ class ExportGlmModAction(flow.Action):
         return self._context.asset.for_crowd.golaem_model.path().replace("\\", "/")
 
 
+class LoadGolaemAction(flow.Action):
+
+    ICON = "golaem"
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.ensure_golaem_loaded()
+
+
+class UnloadGolaemAction(flow.Action):
+
+    ICON = "golaem_black"
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.ensure_golaem_unloaded()
+
+
 class CrowdMayaContext(MayaContext):
 
     asset = flow.Parent(3)
-
+    load_golaem = flow.Child(LoadGolaemAction)
+    unload_golaem = flow.Child(UnloadGolaemAction)
     init_gcha = flow.Child(InitGolaemCharAction)
     open_gcha = flow.Child(OpenGolaemCharAction)
     save_gcha = flow.Child(SaveGlmCharAction)
     export_gcg = flow.Child(ExportGlmModAction)
     get_shader_attributes = flow.Child(GetShaderAttributes)
-
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.ensure_golaem_loaded()
 
 
 class CrowdSetup(AssetTask):
