@@ -1296,11 +1296,11 @@ def release_golaem_license(messager=None):
     messager = messager or print_message
     messager('Ensuring Golaem license is not used.')
 
-    if not cmds.glmCheckLicense(ple=True):
+    if cmds.glmCheckLicense(full=True):
         messager('  -> Releasing Golaem License...')
         cmds.glmCheckLicense(release=True)
     else:
-        messager('  -> Golaem already in PLE')
+        messager('  -> Golaem already in PLE or no golaem license found')
 
 
 def conform_objects_names(messager=None):
