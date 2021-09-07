@@ -1272,7 +1272,7 @@ def _ensure_gpuCache_loaded(messager=None):
 
 def ensure_golaem_loaded(messager=None):
     messager = messager or print_message
-    messager('Ensuring Yeti plugins is loaded.')
+    messager('Ensuring Golaem plugins is loaded.')
 
     if not cmds.pluginInfo('glmCrowd.mll', loaded=True, q=True):
         messager('  -> Loading Golaem...')
@@ -1283,13 +1283,24 @@ def ensure_golaem_loaded(messager=None):
 
 def ensure_golaem_unloaded(messager=None):
     messager = messager or print_message
-    messager('Ensuring Yeti plugins is loaded.')
+    messager('Ensuring Golaem plugins is unloaded.')
 
     if not cmds.pluginInfo('glmCrowd.mll', loaded=False, q=True):
         messager('  -> Unloading Golaem...')
         cmds.unloadPlugin('glmCrowd.mll')
     else:
         messager('  -> Golaem already unloaded.')
+
+
+def release_golaem_license(messager=None):
+    messager = messager or print_message
+    messager('Ensuring Golaem license is not used.')
+
+    if not cmds.glmCheckLicense(ple=True):
+        messager('  -> Releasing Golaem License...')
+        cmds.glmCheckLicense(release=True)
+    else:
+        messager('  -> Golaem already in PLE')
 
 
 def conform_objects_names(messager=None):

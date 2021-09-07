@@ -334,7 +334,7 @@ class LoadGolaemAction(flow.Action):
         utils.ensure_golaem_loaded()
 
 
-class UnloadGolaemAction(flow.Action):
+class ReleaseGolaemLicenseAction(flow.Action):
 
     ICON = "golaem_black"
 
@@ -343,14 +343,14 @@ class UnloadGolaemAction(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.ensure_golaem_unloaded()
+        utils.release_golaem_license()
 
 
 class CrowdMayaContext(MayaContext):
 
     asset = flow.Parent(3)
     load_golaem = flow.Child(LoadGolaemAction)
-    unload_golaem = flow.Child(UnloadGolaemAction)
+    release_golaem_license = flow.Child(ReleaseGolaemLicenseAction)
     init_gcha = flow.Child(InitGolaemCharAction)
     open_gcha = flow.Child(OpenGolaemCharAction)
     save_gcha = flow.Child(SaveGlmCharAction)
