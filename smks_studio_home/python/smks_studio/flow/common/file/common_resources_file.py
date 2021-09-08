@@ -27,9 +27,16 @@ class InitializeCommonResourceAction(flow.Action):
         scene = self._common_resource_scene
         path = scene.path()
         file_name = path.split('\\')[-1]
+        try:
+            shutil.copy2(
+                r"L:\BASE_RESOURCES\{0}".format(file_name),
+                r"{0}\{1}".format(os.path.dirname(path), file_name)
+            )
+        except FileNotFoundError:
+            os.makedirs(os.path.dirname(path))
+            shutil.copy2(
+                r"L:\BASE_RESOURCES\{0}".format(file_name),
+                r"{0}\{1}".format(os.path.dirname(path), file_name)
+            )
 
-        shutil.copy2(
-            r"L:\BASE_RESOURCES\{0}".format(file_name),
-            r"{0}\{1}".format(os.path.dirname(path), file_name)
-        )
 
