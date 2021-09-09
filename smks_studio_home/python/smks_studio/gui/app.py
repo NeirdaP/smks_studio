@@ -241,27 +241,35 @@ class MessageHandlerActor(Actor):
             logger = logging.getLogger(namespace)
         else:
             logger = logging.getLogger('kabaret.smks_studio.messenger')
-        print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
-        print(data)
-        print(data.get("type"))
-        print(data.get("info"))
-        print(data.get("type", "info"))
+
         log = logger.info
         current_user = self.session().cmds.Flow.current_user()
+        tool_bar = self.session().tool_bar
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
+            if data.get('user') == current_user.get('name'):
+                if not tool_bar.get_is_sound_muted():
+                    media = StatusSound(parent=QCoreApplication.instance())
+                    media.set_error()
+                    media.setVolume(tool_bar.get_volume())
+                    media.play()
+
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
-        elif 'Job Finished without error' in data.get('content'):
-            print(data.get('user'))
-            print(self.session().cmds.Flow.current_user().get('name'))
             if data.get('user') == current_user.get('name'):
-                print("OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO")
-                media = StatusSound(parent=QCoreApplication.instance())
-                media.set_valid()
-                print(media)
-                media.setVolume(25)
-                media.play()
+                if not tool_bar.get_is_sound_muted():
+                    media = StatusSound(parent=QCoreApplication.instance())
+                    media.set_warning()
+                    media.setVolume(tool_bar.get_volume())
+                    media.play()
+
+        elif 'Job Finished without error' in data.get('content'):
+            if data.get('user') == current_user.get('name'):
+                if not tool_bar.get_is_sound_muted():
+                    media = StatusSound(parent=QCoreApplication.instance())
+                    media.set_valid()
+                    media.setVolume(tool_bar.get_volume())
+                    media.play()
 
         for dst in user.split(';'):
             if current_user and ':' in dst:
@@ -294,6 +302,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self._orig_stdout = sys.stdout
         self._orig_stderr = sys.stderr
         self._current_view = None
+        self.tool_bar = None
+
         try:
             os.makedirs(self.LOG_PATH)
         except OSError:
@@ -516,7 +526,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self.add_view(type_name)
 
         type_name = self.register_view_type(SmksSessionToolBar)
-        self.add_view(type_name)
+        self.tool_bar = self.add_view(type_name)
 
         type_name = self.register_view_type(SmksNewsFeed)
         self.add_view(type_name)
