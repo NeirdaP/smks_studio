@@ -66,47 +66,6 @@ class ExportCrowdCacheAction(RunJobAction):
     def _configure_job(self, job, button):
         pass
 
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
-        jobs = self._get_jobs(button)
-        if isinstance(jobs, SingleRunningJobs):
-            if jobs.locked() and not jobs.ALLOW_MULTIPLE_RUNNING:
-                if self.force.get():
-                    self._get_jobs(button).unlock(1)
-                else:
-                    if not self._confirmed:
-                        self._confirmed = True
-                        self.message.set("<font color='orange'><b>WARNING:</b> a job is already running</font>"
-                                         "<br/> if you know what you are doing, confirm submission:")
-                        return self.get_result(close=False)
-                    else:
-                        self._get_jobs(button).unlock(6)
-        job = self._get_jobs(button).create_job(show_console=self.show_console.get())
-        self._configure_job(job, button)
-        job.submit()
-        self._get_jobs(button).touch()
-        print("OOOOOOOOOOOOOOOOOOOOOOOOOOOOO")
-        print("UUUUUUUUUUUUUUUUUUUUUUUUUU")
-        print(self._task.cache_jobs.running_job)
-
-        try:
-            print("AAAAAAAAAAAAAAAAAAAAAAAAAAAA")
-            print(self._cache_folder.get_temp_cache_folder())
-            print(self.get_cache_folder())
-
-            shutil.copytree(self._cache_folder.get_temp_cache_folder(), self.get_cache_folder(), dirs_exist_ok=True)
-            shutil.rmtree(self.get_temp_cache_folder())
-        except Exception as e:
-            print("Errors occured while copying files: \n{}".format(e))
-
-    def get_temp_cache_folder(self):
-        return self._cache_folder.get_temp_cache_folder()
-
-    def get_cache_folder(self):
-        return self._cache_folder.path().replace("\\", "/")
-
 
 class ExportCrowdCacheJob(MayaLocalJob):
 
@@ -177,6 +136,14 @@ class GolaemCacheFolder(Folder):
                                                                                                  crowd_field_node),
                                                            scExpOutDir=temp_cache_folder,
                                                            exportFromCache=False)
+
+            for file in os.listdir(temp_cache_folder):
+                file_path = os.path.join(temp_cache_folder, file)
+                utils.print_message("Copying file {} to {}".format(file_path, os.path.join(self.path(), file)))
+                if os.path.isfile(file_path):
+                    shutil.copyfile(file_path, os.path.join(self.path(), file))
+
+            shutil.rmtree(temp_cache_folder)
 
         else:
             raise Exception("Can't export simulation cache, no crowd field found in the scene")

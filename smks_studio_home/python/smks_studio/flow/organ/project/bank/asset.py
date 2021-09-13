@@ -23,11 +23,12 @@ from .mod import Mod
 from .facial import Facial
 from .setup import Setup
 from .cfx import CFXSetup
-from .crowd import CrowdSetup
+from .crowd_setup import CrowdSetup
 from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
 from .for_crowd import ForCrowd
+from .crowd_anim import CrowdAnim
 
 
 class RemoveAssetAction(SmksAction):
@@ -397,6 +398,7 @@ class Asset(SmksObject, FolderMixin):
     mod = flow.Child(Mod)
     setup = flow.Child(Setup)
     fx_setup = flow.Child(FXSetup)
+    crowd_anim = flow.Child(CrowdAnim)
 
     with flow.group("Actors"):
         shad_anim = flow.Child(ShadAnim)

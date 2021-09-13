@@ -127,3 +127,14 @@ def link_gcg_to_gcha(gcha_path, gcg_path):
                                            "geometry={}, 3, 5, 0, 0, 1000".format(gcg_path)],
                            of=gcha_path)
 
+
+def remove_character_maker_locators():
+    loc_nodes = cmds.ls(typ="CharacterMakerLocator")
+    if loc_nodes:
+        for loc in loc_nodes:
+            cmds.delete(cmds.listRelatives(loc, p=True))
+
+
+def export_gmo(gmo_path, gcha_path, root_jnt):
+
+    cmds.glmExportMotion(outputFile=gmo_path, fromRoot=root_jnt, characterFile=gcha_path)

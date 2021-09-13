@@ -1,5 +1,5 @@
 """
-Crowd (Golaem) Module
+Crowd Setup (Golaem) Module
 """
 
 import os
@@ -40,9 +40,9 @@ class InitializeCrowdAction(RunJobAction):
 
     def get_buttons(self):
         if os.path.exists(self._scene.path()):
-            self.message.set('Crowd scene exists.\nConfirm initialization ?')
+            self.message.set('Crowd Setup scene exists.\nConfirm initialization ?')
             return [self.CANCEL, self.OK_FORCE]
-        self.message.set('Initialize Crowd')
+        self.message.set('Initialize Crowd Setup')
         return [self.CANCEL, self.OK]
 
     def _get_jobs(self, button):
@@ -99,7 +99,7 @@ class InitCrowdSetupJobs(SingleRunningJobs):
         return InitCrowdSetupJob
 
 
-class CrowdMayaScene(MayaTaskScene):
+class CrowdSetupMayaScene(MayaTaskScene):
     initialize = flow.Child(InitializeCrowdAction)
     init_jobs = flow.Child(InitCrowdSetupJobs).ui(hidden=True)
 
@@ -297,7 +297,6 @@ class SaveGlmCharAction(flow.Action):
 
         current_file = utils.cmds.glmCharacterMaker(crf=True, outputFile=self.get_gcha_filepath())
         utils.cmds.glmCharacterMaker(fta=current_file, outputFile=self.get_gcha_filepath(), script=True)
-        utils.cmds.glmCharacterMaker(f=self.get_gcha_filepath())
 
     def get_gcha_filepath(self):
         return self._context.asset.for_crowd.golaem_character.path().replace("\\", "/")
@@ -312,6 +311,7 @@ class ExportGlmModAction(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import golaem
+        from smks_studio.flow.common.dcc_scripts.maya import utils
 
         golaem.export_gcg(self.get_gcha_path(), self.get_gcg_path())
 
@@ -346,7 +346,7 @@ class ReleaseGolaemLicenseAction(flow.Action):
         utils.release_golaem_license()
 
 
-class CrowdMayaContext(MayaContext):
+class CrowdSetupMayaContext(MayaContext):
 
     asset = flow.Parent(3)
     load_golaem = flow.Child(LoadGolaemAction)
@@ -363,10 +363,10 @@ class CrowdSetup(AssetTask):
     ICON = "golaem"
 
     asset = flow.Parent(2).ui(hidden=True)
-    scene = flow.Child(CrowdMayaScene)
+    scene = flow.Child(CrowdSetupMayaScene)
     open_scene_shortcut = flow.Child(OpenSceneAction).ui(label="Open Scene")
     init_shortcut = flow.Child(InitializeCrowdActionShortcut)
-    tools = flow.Child(CrowdMayaContext).ui(hidden=True)
+    tools = flow.Child(CrowdSetupMayaContext).ui(hidden=True)
 
     @classmethod
     def departments(cls):

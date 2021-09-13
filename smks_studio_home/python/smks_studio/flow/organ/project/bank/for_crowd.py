@@ -11,7 +11,7 @@ from smks_studio.flow.organ.project.bank.asset_task import MayaTaskScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.utils.flow_utils import ActionMirror
 
-from .crowd import CrowdMayaContext
+from .crowd_setup import CrowdSetupMayaContext
 from smks_studio.flow.common.file.golaem import GolaemChar
 from smks_studio.flow.common.file.golaem import GolaemMod
 
@@ -173,7 +173,7 @@ class ForCrowdScene(MayaTaskScene):
     init_jobs = flow.Child(BuildActorJobs).ui(hidden=True)
 
 
-class ForCrowdMayaContext(CrowdMayaContext):
+class ForCrowdMayaContext(CrowdSetupMayaContext):
     asset = flow.Parent(2)
 
 
@@ -219,6 +219,7 @@ class ForCrowd(AssetTask):
                     also_validate
                     ):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
 
         NB_STEPS = 3
 
@@ -227,6 +228,7 @@ class ForCrowd(AssetTask):
         self.for_crowd_scene.add_to_versioning()
 
         utils.open_scene(crowd_scene, maya_settings, worker.message)
+        golaem.remove_character_maker_locators()
         utils.save_scene(for_crowd_scene, worker.message)
 
         worker.set_progress(2, NB_STEPS, 'Update For Crowd')

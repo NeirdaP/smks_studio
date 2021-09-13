@@ -208,3 +208,56 @@ class GolaemMod(GolaemFile):
         return self.task.golaem_character
 
 
+class GolaemMotion(GolaemFile):
+    ICON = "anim"
+    _task = flow.Parent()
+    start_frame = flow.IntParam(1)
+    end_frame = flow.IntParam(100)
+
+    def path_extension(self):
+        return "gmo"
+
+    def export_file(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
+        utils.ensure_golaem_loaded()
+
+        root_jnt = self.get_root_joint()
+        gmo_path = self.get_gmo_path()
+        gcha_path = self.get_gcha_path()
+
+        if not os.path.exists(gcha_path):
+            raise Exception("No GCHA found, cant export GMO file")
+
+        golaem.export_gmo(gmo_path, gcha_path, root_jnt)
+        self.lock_file()
+
+    def file_name(self):
+        return "golaem_motion"
+
+    def file_type(self):
+        return "Golaem Motion"
+
+    def get_gmo_path(self):
+        return self.path().replace("\\", "/")
+
+    def get_gcha_path(self):
+        return self._task.asset.for_crowd.golaem_character.get_valid_filename().replace("\\", "/")
+
+    def get_root_joint(self):
+        return self._task.asset.for_crowd.golaem_character.get_root_joint()
+
+    def set_start_frame(self, start_frame):
+        self.start_frame.set(start_frame)
+
+    def set_end_frame(self, end_frame):
+        self.end_frame.set(end_frame)
+
+    def get_start_frame(self):
+        return self.start_frame.get()
+
+    def get_end_frame(self):
+        return self.end_frame.get()
+
+
+
