@@ -31,7 +31,7 @@ class BlenderModellingFBX(BlenderProduct):
         job.set_progress(0, 100, "Open Scene")
 
         if main_source:
-            bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
+            bpy.ops.wm.open_mainfile(filepath=main_source.file_path())
         job.set_progress(25, 100, "Export")
 
         utils.kill_instances()

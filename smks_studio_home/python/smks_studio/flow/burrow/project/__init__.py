@@ -27,6 +27,7 @@ from smks_studio.flow.common.action.video import ConversionPresets
 from smks_studio.flow.common.file.substance import SubstanceProject
 from smks_studio.flow.common.file.substance import SubstanceCommonProject
 from smks_studio.flow.common.file.json_file import JsonFile
+from smks_studio.flow.common.file.json_file import JsonCommonResource
 
 from smks_studio.flow.burrow.project.shot.film import Films
 
@@ -242,6 +243,8 @@ class CommonResources(SmksObject, FolderMixin):
 
     with flow.group("Lookdev"):
         lookdev_render_set = flow.Child(BlenderCommonResource)
+        aov_library = flow.Child(BlenderCommonResource)
+        render_settings = flow.Child(JsonCommonResource)
         lookdev_render_set_character = flow.Child(BlenderCommonResource)
         surfacing_base_file = flow.Child(SubstanceCommonProject)
 
