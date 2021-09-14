@@ -39,4 +39,6 @@ class InitializeCommonResourceAction(flow.Action):
                 r"{0}\{1}".format(os.path.dirname(path), file_name)
             )
 
-
+        self._common_resource_scene.add_to_versioning()
+        self._common_resource_scene.do_publish('init version')
+        self._common_resource_scene.do_validate_last_version()
