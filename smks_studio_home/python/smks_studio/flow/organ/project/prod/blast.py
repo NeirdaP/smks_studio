@@ -199,8 +199,7 @@ class SendToProdTrackerAction(SmksAction):
         if not movie_path or not os.path.isfile(movie_path):
             montage = self._task.get_montage()
             source_path = self.get_product_images_info(product_name=self.render_folder.get())[0]
-            start = montage.first.get()
-            end = montage.last.get()
+            start, end = montage.get_scene_range()
             duration = end - start + 1
             directory = os.path.dirname(source_path)
             meta_files = glob.glob1(directory, "*.meta")
