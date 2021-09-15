@@ -7,5 +7,5 @@
 
 '''
 
-from .config import batch
+from smks_studio.flow.common.dcc_scripts.nuke.config import batch
 batch.generic_init()
