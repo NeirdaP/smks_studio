@@ -60,9 +60,6 @@ import datetime
 
 import kabaret.flow as flow
 
-# kabaret.flow.objects imports
-import qtpy.QtCore
-
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_kabaret.flow import SmksAction, SmksObject
 
@@ -701,7 +698,7 @@ class NukeLocalJob(LocalJob):
         import smks_studio.flow.common.jobs.worker.nuke_worker as worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
-        command_args = [env.get_editor(), '--safe', '-t',
+        command_args = [env.get_editor(), '--safe', '-V', '2', '-t',
                         os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
 
         return self._create_process(command_args)

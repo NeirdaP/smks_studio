@@ -349,11 +349,11 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
             environment.setValue(key, value)
 
         import smks_studio
-        import smks_studio.flow.organ.organ_procs.nuke
+        import smks_studio.flow.common.dcc_scripts.nuke
         NUKE_PATH = []
         if existingEnvironment.hasValue('NUKE_PATH'):
                NUKE_PATH = existingEnvironment.getValue('NUKE_PATH').split(';')
-        nuke_start = os.path.dirname(smks_studio.flow.organ.organ_procs.nuke.__file__)
+        nuke_start = os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__)
         smks_path = os.path.dirname(os.path.dirname(smks_studio.__file__))
         NUKE_PATH.append(os.path.abspath(nuke_start))
         environment.setValue('NUKE_PATH', ';'.join(NUKE_PATH))
