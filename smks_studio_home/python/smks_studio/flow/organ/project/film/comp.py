@@ -521,7 +521,10 @@ class InitializeCompAction(RunJobAction):
         return self._comp.init_jobs
 
     def get_buttons(self):
-        return [self.CANCEL, self.FORCE]
+        if os.path.exists(self._comp.script.path()):
+            return [self.CANCEL, self.FORCE]
+        else:
+            return super(InitializeCompAction, self).get_buttons()
 
     def _configure_job(self, job, button):
         job.inputs.set(self.inputs.get())
@@ -530,9 +533,9 @@ class InitializeCompAction(RunJobAction):
         self._get_jobs(button)._added_layers.set(self.inputs.get())
 
     def run(self, button):
-        if button == self.FORCE or not os.path.exists(self._comp.script.path()):
-            self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
-            super(InitializeCompAction, self).run(button)
+        if button is self.CANCEL:
+            return
+        super(InitializeCompAction, self).run(button)
 
 
 class AddInputChoices(CompInputChoices):
