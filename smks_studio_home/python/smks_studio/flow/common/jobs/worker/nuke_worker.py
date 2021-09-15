@@ -11,8 +11,7 @@ if __name__ == '__main__':
 
     for nuke_path in os.environ.get("NUKE_PATH", "").split(';'):
         init_file = os.path.join(nuke_path, 'init.py')
-        if os.path.isfile(init_file):
-            print("EXEC: ", init_file)
+        if os.path.isfile(init_file) and 'smks_studio' in init_file:
             context = locals()
             context['__file__'] = os.path.abspath(init_file)
             try:

@@ -629,7 +629,7 @@ class UpdateRangeAction(NukeToolActionScript):
 
 
 def show_read_manager():
-    from smks_studio.flow.organ.organ_procs.nuke import read_manager
+    from smks_studio.flow.common.dcc_scripts.nuke import read_manager
     read_manager.show_panel()
 
 
@@ -718,7 +718,7 @@ class InitCompJob(NukeLocalJob):
         import nuke  # @UnresolvedImport
         import os
 
-        from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
+        from smks_studio.flow.common.dcc_scripts.nuke.smks_nodes import configure_write_node
         from smks_studio.flow.common.dcc_scripts.nuke import utils
 
         comp = self._comp.script
@@ -812,9 +812,11 @@ class InitCompJob(NukeLocalJob):
                 nuke.nodes.Viewer(name="Viewer")
         worker.set_progress(1, NB_STEPS, 'Importing Template.')
 
+        print("YOLO")
         if template:
             if template.path_exists():
                 utils.import_file(template.path())
+        print("CACA")
 
         worker.set_progress(2, NB_STEPS, 'Save Compo %r' % comp_script)
         nuke.scriptSave(comp_script.replace('\\', '/'))

@@ -201,7 +201,7 @@ class SmksNukeSession(KabaretSession):
 
     def installFlowContextView(self):
 
-        widget = "__import__('smks_studio.flow.organ.organ_procs.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
+        widget = "__import__('smks_studio.flow.common.dcc_scripts.nuke.config.ui', {}, {}, ['ui']).FlowContextPanel"
         name = 'Kabaret Context Tools'
         id = 'com.supamonks.kabaret.nuke.FlowContextPanel'
         flow_context_panel_type = my_registerWidgetAsPanel(widget, name, id)
