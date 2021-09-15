@@ -381,7 +381,7 @@ class CrowdSetup(AssetTask):
         if rvs_file is not self.scene:
             raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
         else:
-            init_job = self.asset.for_crowd.for_crowd_scene.init_jobs.create_job()
+            init_job = self.asset.for_crowd.for_crowd_scene.init_jobs.create_job(force=True)
             init_job.submit()
 
         return super(CrowdSetup, self).on_validate(rvs_file)
