@@ -69,8 +69,8 @@ class NukePlayer(NukeEdit):
     _player_context = flow.Child(NukePlayerContext)
 
     def on_nuke_load(self):
-        from smks_studio.flow.organ.organ_procs.nuke.settings import set_ocio_config
-        from smks_studio.flow.organ.organ_procs.nuke import utils
+        from smks_studio.flow.common.dcc_scripts.nuke.settings import set_ocio_config
+        from smks_studio.flow.common.dcc_scripts.nuke import utils
         try:
             image_settings = self._parent.get_settings().image.as_dict()
         except AttributeError:
