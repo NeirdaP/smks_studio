@@ -298,6 +298,7 @@ def first_root_creation_callback(to_call):
     to_call()
     nuke.removeOnCreate(first_root_creation_callback)
 
+
 def install_kabaret():
     from smks_studio.utils.python.install_env import install_maya_python_environment
 
