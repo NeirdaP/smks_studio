@@ -28,13 +28,14 @@ def rreload(module, loaded=None):
     parent_module = module.__name__ + '.'
     for k, sub_module in sys.modules.items():
         if sub_module and sub_module.__name__ not in loaded and k.startswith(parent_module):
-            to_reload[sub_module.__name__] = dir(sub_module)
-            loaded.add(sub_module.__name__)
+            to_reload[sub_module.__name__] = []
 
-    for sub_module in to_reload:
+    for sub_module in sorted(to_reload, key=lambda x: x.count('.'), reverse=True):
+        for attr in dir(sys.modules[sub_module]):
+            del attr
         del sys.modules[sub_module]
-    for sub_module, attributes in to_reload.items():
-        import_module(sub_module)
+    # for sub_module, attributes in to_reload.items():
+    #     import_module(sub_module)
 
     module_name = module.__name__
     del sys.modules[module_name]
