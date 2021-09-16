@@ -491,7 +491,6 @@ class PushLocalFxFolderAction(SmksAction):
             if not os.path.exists(local_fx_folder):
                 logging.getLogger('kabaret.organ.file').warning("Sorry, but you have nothing local to push !")
             else:
-
                 copy_folder(local_fx_folder, fx_folder, if_exists_behavior=REPLACE_IF_EXISTS)
                 logging.getLogger('kabaret.organ.file').info("Copy of your local folder has been correctly done!")
 
@@ -518,6 +517,7 @@ class ExtraFxs(SmksObject, FolderMixin):
     create_local_fx_folder = flow.Child(CreateLocalFxFolderAction)
     push_local_fx_to_kabaret = flow.Child(PushLocalFxFolderAction)
     pull_fx_to_local = flow.Child(PullFxFolderAction)
+
     in_files = flow.Child(FolderBrowser)
     scenes_folder = flow.Child(FxScenes)
     out_files = flow.Child(FolderBrowser)
