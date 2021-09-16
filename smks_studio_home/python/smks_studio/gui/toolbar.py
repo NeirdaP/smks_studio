@@ -28,7 +28,6 @@ class SmksSessionToolBar(SessionToolBar):
         super(SmksSessionToolBar, self).__init__(session, view_id, hidden, area)
         self.user = None
         self.user_pix = None
-        self.is_sound_muted = False
 
         self.launcher_dialog = None  # lazy init
         self.supa_network_btn = QtWidgets.QPushButton(self)
@@ -92,14 +91,11 @@ class SmksSessionToolBar(SessionToolBar):
         self.volume_slider.setMaximumWidth(200)
         self.volume_slider.setMinimum(0)
         self.volume_slider.setMaximum(100)
-        self.volume_slider.setValue(25)
         self.setMinimumHeight(30)
-
-    def get_volume(self):
-        return self.volume_slider.value()
-
-    def get_is_sound_muted(self):
-        return self.is_sound_muted
+        message_handler_actor = self.session.get_actor("MessageHandlerActor")
+        if message_handler_actor:
+            self.volume_slider.setValue(message_handler_actor.get_volume())
+            self.volume_slider.valueChanged.connect(self.set_volume)
 
     def resizeEvent(self, event):
         size = event.size().height() * 0.8
@@ -312,14 +308,23 @@ class SmksSessionToolBar(SessionToolBar):
         self.session.cmds.Flow.current_user()
 
     def mute_btn_pressed(self):
-        if self.is_sound_muted:
-            icon = resources.get_icon(('icons.flow', 'volume'))
-            self.mute_btn.setIcon(icon)
-            self.is_sound_muted = False
-        else:
-            icon = resources.get_icon(('icons.flow', 'mute'))
-            self.mute_btn.setIcon(icon)
-            self.is_sound_muted = True
+        message_handler_actor = self.session.get_actor("MessageHandlerActor")
+
+        if message_handler_actor:
+            if message_handler_actor.get_is_sound_muted():
+                icon = resources.get_icon(('icons.flow', 'volume'))
+                self.mute_btn.setIcon(icon)
+                message_handler_actor.unmute_sound()
+
+            else:
+                icon = resources.get_icon(('icons.flow', 'mute'))
+                self.mute_btn.setIcon(icon)
+                message_handler_actor.mute_sound()
+
+    def set_volume(self):
+        message_handler_actor = self.session.get_actor("MessageHandlerActor")
+        if message_handler_actor:
+            message_handler_actor.set_volume(self.volume_slider.value())
 
     def open_message_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit

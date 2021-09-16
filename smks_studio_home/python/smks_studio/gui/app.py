@@ -214,6 +214,8 @@ class MessageHandlerActor(Actor):
         super(MessageHandlerActor, self).__init__(session)
         self.touch_unsubscribe = None
         self.logger = logging.getLogger('kabaret.smks_studio.messenger')
+        self.is_sound_muted = False
+        self.sound_volume = 25
 
     def _create_cmds(self):
         pass
@@ -244,31 +246,31 @@ class MessageHandlerActor(Actor):
 
         log = logger.info
         current_user = self.session().cmds.Flow.current_user()
-        tool_bar = self.session().tool_bar
+
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
             if data.get('user') == current_user.get('name'):
-                if not tool_bar.get_is_sound_muted():
+                if not self.get_is_sound_muted():
                     media = StatusSound(parent=QCoreApplication.instance())
                     media.set_error()
-                    media.setVolume(tool_bar.get_volume())
+                    media.setVolume(self.get_volume())
                     media.play()
 
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
             if data.get('user') == current_user.get('name'):
-                if not tool_bar.get_is_sound_muted():
+                if not self.get_is_sound_muted():
                     media = StatusSound(parent=QCoreApplication.instance())
                     media.set_warning()
-                    media.setVolume(tool_bar.get_volume())
+                    media.setVolume(self.get_volume())
                     media.play()
 
         elif 'Job Finished without error' in data.get('content'):
             if data.get('user') == current_user.get('name'):
-                if not tool_bar.get_is_sound_muted():
+                if not self.get_is_sound_muted():
                     media = StatusSound(parent=QCoreApplication.instance())
                     media.set_valid()
-                    media.setVolume(tool_bar.get_volume())
+                    media.setVolume(self.get_volume())
                     media.play()
 
         for dst in user.split(';'):
@@ -278,6 +280,23 @@ class MessageHandlerActor(Actor):
                     log(data['content'])
             elif dst == '*' or getpass.getuser() == dst:
                 log(data['content'])
+
+    def mute_sound(self):
+        print("sound muted")
+        self.is_sound_muted = True
+
+    def unmute_sound(self):
+        print("sound unmuted")
+        self.is_sound_muted = False
+
+    def get_is_sound_muted(self):
+        return self.is_sound_muted
+
+    def get_volume(self):
+        return self.sound_volume
+
+    def set_volume(self, volume):
+        self.sound_volume = volume
 
     def on_session_connected(self):
         self.log('Subcribing to flow_touched messages.')
