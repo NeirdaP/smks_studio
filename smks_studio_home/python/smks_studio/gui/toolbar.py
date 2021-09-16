@@ -11,6 +11,7 @@ from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
 
 from qtpy import QtWidgets, QtGui, QtCore
+from smks_studio.flow.common.file.sound import SoundSlider
 
 from .style import SmksStyle, StyleDialog
 import json
@@ -27,6 +28,7 @@ class SmksSessionToolBar(SessionToolBar):
         super(SmksSessionToolBar, self).__init__(session, view_id, hidden, area)
         self.user = None
         self.user_pix = None
+        self.is_sound_muted = False
 
         self.launcher_dialog = None  # lazy init
         self.supa_network_btn = QtWidgets.QPushButton(self)
@@ -35,6 +37,9 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn = QtWidgets.QPushButton(self)
         self.message_btn = QtWidgets.QPushButton(self)
         self.connect_btn = QtWidgets.QPushButton(self)
+
+        self.mute_btn = QtWidgets.QPushButton(self)
+        self.volume_slider = SoundSlider(self)
 
         self.buttons = [self.message_btn, self.launcher_btn,
                         self.supa_network_btn, self.supa_help_btn, self.supa_discord_btn,
@@ -76,7 +81,25 @@ class SmksSessionToolBar(SessionToolBar):
         for button in self.buttons:
             button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
             self.insertWidget(sep_action, button)
+
+        # volume slider
+
+        self.insertWidget(actions[4], self.mute_btn)
+        self.insertWidget(actions[4], self.volume_slider)
+        self.setStyleSheet("QSlider::handle:horizontal {"
+                           "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #e02b2b, stop:1 #8f8f8f);"
+                           "}")
+        self.volume_slider.setMaximumWidth(200)
+        self.volume_slider.setMinimum(0)
+        self.volume_slider.setMaximum(100)
+        self.volume_slider.setValue(25)
         self.setMinimumHeight(30)
+
+    def get_volume(self):
+        return self.volume_slider.value()
+
+    def get_is_sound_muted(self):
+        return self.is_sound_muted
 
     def resizeEvent(self, event):
         size = event.size().height() * 0.8
@@ -120,6 +143,10 @@ class SmksSessionToolBar(SessionToolBar):
         icon = resources.get_icon(('icons.gui', 'user'))
         self.connect_btn.setIcon(icon)
         self.connect_btn.clicked.connect(self.change_user_dialog)
+
+        icon = resources.get_icon(('icons.flow', 'volume'))
+        self.mute_btn.setIcon(icon)
+        self.mute_btn.clicked.connect(self.mute_btn_pressed)
 
         try:
             current_user = self.session.cmds.Flow.current_user()
@@ -283,6 +310,16 @@ class SmksSessionToolBar(SessionToolBar):
         )
         os.environ["USERNAME"] = username_line_edit.text()
         self.session.cmds.Flow.current_user()
+
+    def mute_btn_pressed(self):
+        if self.is_sound_muted:
+            icon = resources.get_icon(('icons.flow', 'volume'))
+            self.mute_btn.setIcon(icon)
+            self.is_sound_muted = False
+        else:
+            icon = resources.get_icon(('icons.flow', 'mute'))
+            self.mute_btn.setIcon(icon)
+            self.is_sound_muted = True
 
     def open_message_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit

@@ -338,3 +338,44 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
 
     messager('Static Bake done in %s' % (static_cache,))
 
+def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
+    """ Bake all stuff that are in BKSN and BKSN STATIC
+    :param bksn_static_set_name:
+    :param bksn_set_name:
+    :param static_cache:
+    :param messager:
+    :return:
+    """
+    from .utils import ensure_alembic_loaded, get_shapes, list_set_content
+
+    ensure_alembic_loaded(messager)
+
+    start, end, step = 1, 1, 1
+
+    static_shapes = get_shapes(list_set_content(bksn_static_set_name), messager)
+    bake_shapes = get_shapes(list_set_content(bksn_set_name), messager)
+
+    shapes = list(static_shapes | bake_shapes)  # Set union between static and normal bksn shapes
+
+    if shapes:
+        messager('Using %i shapes' % len(shapes))
+    else:
+        raise RuntimeError('No shape candidat for static bake. Cancel...')
+
+    messager('Generating Static Cache %r (@ Frame 1)' % (cache_path,))
+    jobArgs = [
+        '-file %s' % cache_path,
+        '-frameRange %i %i -step %f' % (start, end, step),
+        '-selection',
+        '-writeVisibility',
+        '-autoSubd',
+        '-uv',
+        '-attr vrayUserAttributes',
+        '-attrPrefix smks_',
+    ]
+
+    cmds.select(shapes, replace=True)
+
+    cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=cache_path)
+
+    messager('Static Bake done in %s' % (cache_path,))

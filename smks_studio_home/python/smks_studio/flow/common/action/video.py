@@ -631,8 +631,9 @@ class ConvertVideo(object):
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
         input_id = 1
-
         if sound_file:
+            args += ['-ss', str(start)]
+
             args += ['-i', sound_file]
             if double_audio:
                 args += ["-map", "%s:a:0" % input_id, "-map", "%s:a:0" % input_id]
@@ -647,8 +648,6 @@ class ConvertVideo(object):
             mixout = ''.join('[a%d]' % (input_id+id) for id in range(nb_sounds)) + \
                      "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds+1)
             for sound in sounds:
-
-                args += ['-i', sound["path"]]
                 if "offset" in sound:
                     offset = int(1000 * sound["offset"] / frame_rate)
                 else:
@@ -664,8 +663,9 @@ class ConvertVideo(object):
                 source_start = source_start + sound.get("source_start", 0)
                 start_timecode = frames_to_timecode(source_start, frame_rate)
                 if sum(start_timecode) > 1:
-                    args += ["-ss", str(source_start / frame_rate)]
+                    args += ["-ss", str(source_start / frame_rate)] # Start frame needs to be set before -i
 
+                args += ['-i', sound["path"]] 
                 source_end = source_end + sound.get("source_end", 0)
                 end_timecode = frames_to_timecode(min(source_end-source_start, duration), frame_rate)
                 if sum(end_timecode) > 1:
