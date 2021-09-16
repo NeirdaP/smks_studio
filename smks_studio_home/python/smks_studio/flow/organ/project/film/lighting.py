@@ -619,6 +619,7 @@ class SwitchGpuCacheAction(SmksAction):
     ICON = 'alembic'
 
     _lighting = flow.Parent(2)
+    _shot = flow.Parent(3)
 
     OK = 'Switch me please...'
     DEFAULT_MESSAGE = 'This action will hide the current gpu_cache selection \n' \
@@ -630,20 +631,32 @@ class SwitchGpuCacheAction(SmksAction):
             print("Au revoir !")
             return self.get_result(close=True)
 
+        from smks_studio.flow.common.dcc_scripts.maya.bake import import_alembic_cache
+        from maya import cmds
 
-        for gpu_cache in cmds.ls(selection=True, long=True):
-            if "gpuCache" in gpu_cache:  # Check if
-                print(gpu_cache)
-                gpu_cache_name = gpu_cache.split(":")[-1]
-                asset_name = gpu_cache_name.split("_")[0]
-                # Todo: Anys' todo
-                cmds.hide(gpu_cache)
+        if cmds.ls(selection=True, long=True):
+            for gpu_cache in cmds.ls(selection=True, long=True):
+                if "gpuCache" in gpu_cache:
+                    print(gpu_cache)
+                    gpu_cache_name = gpu_cache.split(":")[-1]
+                    asset_name = gpu_cache_name.split("_")[0]
+                    # cmds.hide(gpu_cache)
 
-                print(path)
-                import_alembic_cache(cache_path, cache_namespace, root_path)
+                    for item in self._shot.get_casting():
+                        bank, type, cast_asset_name, id, name_space, path = item.get_anim_casting_info()
+                        if asset_name == cast_asset_name:
+                            print("We find the asset %s in the casting" % cast_asset_name)
+                    cache_path = ""
+                    cache_namespace = ""
+                    root_path = ""
+                    import_alembic_cache(cache_path, cache_namespace, root_path)
+                else:
+                    print("%s  isn't a gpu cache" % gpu_cache)
 
-        cmds.hide(gpu_cache)
-        cmds.showHidden(gpu_cache)
+            cmds.hide(gpu_cache)
+            cmds.showHidden(gpu_cache)
+        else:
+            print("Nothing selected")
 
 
 
