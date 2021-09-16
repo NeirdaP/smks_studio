@@ -448,11 +448,15 @@ class ExportToShadRender(flow.Action):
             else:
                 maya_utils.add_selection_to_set(set_name, print_message)
         else:
-            set_content = maya_utils.list_set_content(set_name)
-            self._meshes = shapes_utils.get_children_shapes(set_content)
+            self._meshes = maya_utils.ls(sl=True)
+            if not self._meshes:
+                self._meshes = maya_utils.list_set_content(set_name)
+            self._meshes = [str(item) for item in shapes_utils.get_children_shapes(self._meshes)]
 
         if self.export_meshes.get():
-            self._to_export = shading_utils.get_shaders_from_objects([])
+            self._to_export = shading_utils.get_shaders_from_objects(self._meshes)
+            print(self._to_export)
+
         maya_utils.select(self._to_export + self._meshes)
         export = self._to_export
         if len(export) > 20:
