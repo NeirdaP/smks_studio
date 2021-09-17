@@ -619,6 +619,10 @@ class SwitchGpuCacheChoiceValue(flow.values.ChoiceValue):
 
 
 class SwitchGpuCacheAction(SmksAction):
+    """
+    This function will import Alembic or Shad Render Scene of an asset's GPU Cache that are selected
+    and hide the current GPU cache.
+    """
 
     ICON = 'alembic'
 
@@ -636,31 +640,54 @@ class SwitchGpuCacheAction(SmksAction):
             return self.get_result(close=True)
 
         from smks_studio.flow.common.dcc_scripts.maya.bake import import_alembic_cache
+        from third_party.smks_core.utils.maya.references import import_reference
         from maya import cmds
 
-        if cmds.ls(selection=True, long=True):
+        if not cmds.ls(selection=True, long=True):
+            self.message.set("Nothing selected")
+        else:
             for gpu_cache in cmds.ls(selection=True, long=True):
-                if "gpuCache" in gpu_cache:
-                    print(gpu_cache)
+                if not "gpu_cache" in gpu_cache:
+                    self.message.set("%s  isn't a gpu cache" % gpu_cache)
+                else:
+                    # print(gpu_cache)
                     gpu_cache_name = gpu_cache.split(":")[-1]
                     asset_name = gpu_cache_name.split("_")[0]
-                    # cmds.hide(gpu_cache)
+                    asset_root = '|'.join(gpu_cache.split('|')[:-1])
+                    casting = self._shot.get_casting()
 
-                    for item in self._shot.get_casting():
-                        bank, type, cast_asset_name, id, name_space, path = item.get_anim_casting_info()
-                        if asset_name == cast_asset_name:
-                            print("We find the asset %s in the casting" % cast_asset_name)
-                    cache_path = ""
-                    cache_namespace = ""
-                    root_path = ""
-                    import_alembic_cache(cache_path, cache_namespace, root_path)
-                else:
-                    print("%s  isn't a gpu cache" % gpu_cache)
+                    # Param of the loop
+                    bool_asset_found = False
+                    i = 0
+                    bank = ""  # Init
+                    cast_asset_name = ""
+                    while (not bool_asset_found) and i < len(casting):  # Loop for finding the asset
+                        bank, asset_type, cast_asset_name, id, name_space, path = casting[i].get_anim_casting_info()
+                        print(cast_asset_name)
+                        if cast_asset_name == asset_name:
+                            bool_asset_found = True
+                            self.message.set("Asset %s found in the casting" % asset_name)
+                        i += 1
+                    if not bool_asset_found:
+                        self.message.set("Asset %s not found in the casting" % asset_name)
+                    else:
+                        asset = self.root().project().banks.get_mapped(bank).assets.get_mapped(cast_asset_name)
 
-            cmds.hide(gpu_cache)
-            cmds.showHidden(gpu_cache)
-        else:
-            print("Nothing selected")
+                        if self.switch_type == "Alembic":  # Import the Alembic
+                            cache_path = asset.shad_anim.static_cache.get_direct_read_path()
+                            if not os.path.exists(cache_path):
+                                self.message.set("No alembic cache found for %s" % cast_asset_name)
+                            else:
+                                import_alembic_cache(cache_path, None, "")
+                                cmds.hide(gpu_cache)
+
+                        elif self.switch_type == "Shad Render":  # Import Shad Render
+                            shad_render_path = asset.shad_render.shading_scene.get_direct_read_path()
+                            if not os.path.exists(shad_render_path):
+                                self.message.set("No shad render scene found for %s" % cast_asset_name)
+                            else:
+                                import_reference(shad_render_path, indent=0)
+                                cmds.hide(gpu_cache)
 
 
 
