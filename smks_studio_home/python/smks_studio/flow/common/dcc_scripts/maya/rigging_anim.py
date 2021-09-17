@@ -100,9 +100,10 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
 
     utils.save_scene()
 
+
 def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, do_actorize=False ,messager=None):
     from smks_studio.flow.common.dcc_scripts.maya import utils
-    from smks_core.rigging.actor import actorize
+    from third_party.smks_core.rigging.actor import actorize
 
     messager = messager or utils.print_message
 

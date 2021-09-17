@@ -290,10 +290,10 @@ class OpenPhotoshopAction(_NullableNoArgExecution):
 
     ICON = 'photoshop'
     EXES = (
-        r'C:\software\Adobe\Adobe Photoshop CC 2019\Photoshop.exe',
-        r'C:\Program Files\Adobe\Adobe Photoshop CC 2019\Photoshop.exe',
-        r'D:\Adobe\Adobe Photoshop CS6 (64 Bit)\Photoshop.exe',
-        r'D:\Adobe\Adobe Photoshop CS5 (64 Bit)\Photoshop.exe',
+        r'C:\software\Adobe\Adobe Photoshop 2021\Photoshop.exe',
+        r'C:\Program Files\Adobe\Adobe Photoshop 2021\Photoshop.exe',
+        r'C:\software\Adobe\Adobe Photoshop 2020\Photoshop.exe',
+        r'C:\Program Files\Adobe\Adobe Photoshop 2020\Photoshop.exe',
     )
 
 

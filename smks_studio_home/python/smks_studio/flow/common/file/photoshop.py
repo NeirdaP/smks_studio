@@ -5,12 +5,9 @@
 # lib imports
 
 import os
-
 import kabaret.flow as flow
-
 from smks_studio.flow.common.action.photoshop import PhotoshopEdit
 from smks_studio.flow.common.file.file import File
-
 
 class PhotoshopDocument(File):
     ICON = 'photoshop'
@@ -46,42 +43,6 @@ class PhotoshopDocument(File):
             if return_code > 1:
                 raise RuntimeError("\tJS ERROR\n%s\n\n\tJS Return Code\n%d" % (''.join(error_chars), return_code))
 
-    def configure_photoshop_startup(self, js_script_path, *args):
-        from threading import Timer
-        import tempfile
-        import json
-
-        from smks_studio.flow.organ.organ_procs import photoshop
-
-        smks_startup_file = os.path.abspath(str(os.path.join(os.path.dirname(photoshop.__file__), 'ps_startup.jsx')))
-
-        output_path = tempfile.NamedTemporaryFile(prefix="Out_PS_", delete=False).name.replace('\\', '/')
-        error_path = tempfile.NamedTemporaryFile(prefix="Err_PS_", delete=False).name.replace('\\', '/')
-
-        js_script_path = js_script_path.replace('\\', '/')
-
-        data_paths = [os.environ.get("CommonProgramFiles(x86)"), os.environ.get("CommonProgramFiles"),
-                      os.environ.get("ProgramData"), os.environ.get("APPDATA")]
-
-        startup_path = ''
-        for data_path in data_paths:
-            if not data_path:
-                continue
-            startup_path = os.path.join(data_path, "Adobe", "Startup Scripts CC", "Adobe Photoshop")
-            if os.path.isdir(startup_path):
-                break
-
-        startup_path = os.path.join(startup_path, "smks_startup.jsx")
-
-        with open(startup_path, 'w') as dst, open(smks_startup_file) as src:
-            for i in range(3):  # header
-                dst.writelines([src.readline()])
-            dst.write(src.read() % dict(document_path=self.path().replace('\\', '/'),
-                                        stdout=output_path, stderr=error_path, script_file=js_script_path,
-                                        args=json.dumps(args).replace('\\\\', '/')))
-
-        Timer(360.0, lambda: os.remove(startup_path)).start()
-        return output_path, error_path
 
     def do_init(self, settings, inputs, keep_open=False):
         """
@@ -89,44 +50,144 @@ class PhotoshopDocument(File):
         :param inputs: list of tuple (name, path, start, end)
         :return:
         """
-        import subprocess
-        import sys
-        from smks_studio.flow.organ.organ_procs import photoshop
+        import photoshop.api as ps
+        import comtypes
 
-        exe = self.edit._get_executable('')
+        # Start up Photoshop application
+        app = ps.Application()
+        start_ruler_units = app.preferences.rulerUnits
+        app.preferences.rulerUnits = ps.Units.Pixels
+        # We don't want any Photoshop dialogs displayed during automated execution
+        app.displayDialogs = ps.DialogModes.DisplayNoDialogs
+
+        exe = self.edit._get_executable('Adobe Photoshop 2020')
         if not exe:
             raise RuntimeError("Cannot find Photoshop !")
+        else:
 
-        self.add_to_versioning()
+            height = settings['height']
+            width = settings['width']
 
-        js_script_path = str(os.path.join(os.path.dirname(photoshop.__file__), 'initialize.jsx'))
-        out, err = self.configure_photoshop_startup(js_script_path, self.main_comp_name(),
-                                         settings, inputs, keep_open)
-        subprocess.check_call([exe])
-        sys.stdout.write(open(out).read())
-        sys.stderr.write(open(err).read())
+            document = app.documents.add(width, height, 72.0)
+
+            # Create color object of color.
+            fillColor = ps.SolidColor()
+            fillColor.rgb.red = settings['background_color'][0]
+            fillColor.rgb.green = settings['background_color'][1]
+            fillColor.rgb.blue = settings['background_color'][2]
+
+            # Add a new layer called Background.
+            layer = document.artLayers.add()
+            layer.name = "Main"
+
+            # Select the entire layer.
+            document.selection.selectAll()
+
+            # Fill the selection with color.
+            document.selection.fill(fillColor)
+
+            # Deselect.
+            document.selection.deselect()
+
+            if len(inputs) != 0:
+
+                app = ps.Application()
+
+                for i in range(len(inputs)):
+                    exr_path = inputs[i][1]
+                    exr_name = inputs[i][0]
+
+                    app.load(exr_path)
+                    app.ActiveDocument.Selection.SelectAll()
+                    app.ActiveDocument.Selection.Copy()
+                    app.ActiveDocument.Close()
+                    app.ActiveDocument.Paste()
+                    app.ActiveDocument.activeLayer.name = exr_name
+
+            # Make sure to set the ruler units prior to creating the document.
+            app.preferences.rulerUnits = start_ruler_units
+
+            #Save document in PSD file
+            psd_file = self.path_dirname() + '\\' + self.main_comp_name()
+            doc = app.activeDocument
+            options = ps.PhotoshopSaveOptions()
+            layers = doc.artLayers
+            doc.saveAs(psd_file, options, True)
+
+            doc.close()
+
+            self.add_to_versioning()
+
+        #QUIT PHOTOSHOP
+        # Object reference
+        psApp = comtypes.client.CreateObject('Photoshop.Application')
+        # Quit command
+        psApp.Quit()
+
 
     def add_inputs(self, inputs, keep_open=False):
         """
         :param inputs: list of tuple (name, path, start, end)
         :return:
         """
-        import subprocess
-        import sys
-        from smks_studio.flow.organ.organ_procs import photoshop
+        import photoshop.api as ps
+        import comtypes
 
+        # Start up Photoshop application
+        app = ps.Application()
+        start_ruler_units = app.preferences.rulerUnits
+        app.preferences.rulerUnits = ps.Units.Pixels
         exe = self.edit._get_executable('')
+        # We don't want any Photoshop dialogs displayed during automated execution
+        app.displayDialogs = ps.DialogModes.DisplayNoDialogs
+
         if not exe:
             raise RuntimeError("Cannot find Photoshop !")
+        else:
+            if len(inputs) != 0:
 
-        js_script_path = str(os.path.join(os.path.dirname(photoshop.__file__), 'import_files.jsx'))
-        out, err = self.configure_photoshop_startup(js_script_path, inputs, keep_open)
-        subprocess.check_call([exe])
-        sys.stdout.write(open(out).read())
-        sys.stderr.write(open(err).read())
+                psd_file = self.path_dirname() + '\\' + self.main_comp_name()
+                app = ps.Application()
+                path_doc = str(psd_file) + ".psd"
+                app.open(path_doc)
+
+                #list current layers in the document
+                list_layer = []
+                for layer_current_doc in app.activeDocument.layers:
+                    list_layer.append(layer_current_doc.name)
+
+                for i in range(len(inputs)):
+                    exr_path = inputs[i][1]
+                    exr_name = inputs[i][0]
+                    #print(path_doc)
+                    #print(exr_path)
+                    #print(exr_name)
+
+                    if exr_name not in list_layer:
+                        app.load(exr_path)
+                        app.ActiveDocument.Selection.SelectAll()
+                        app.ActiveDocument.Selection.Copy()
+                        app.ActiveDocument.Close()
+                        app.ActiveDocument.Paste()
+                        app.ActiveDocument.activeLayer.name = exr_name
+                    else:
+                        print(exr_name, ' est deja present ds le document photoshop')
+
+        # Save document in PSD file
+        psd_file = self.path_dirname() + '\\' + self.main_comp_name()
+        doc = app.activeDocument
+        options = ps.PhotoshopSaveOptions()
+        doc.saveAs(psd_file, options, True)
+        doc.close()
+        self.add_to_versioning()
+
+        #QUIT PHOTOSHOP
+        # Object reference
+        psApp = comtypes.client.CreateObject('Photoshop.Application')
+        # Quit command
+        psApp.Quit()
 
     def create_render(self, output_folder):
         from smks_studio.flow.organ.organ_procs import photoshop
-
         js_script_path = str(os.path.join(os.path.dirname(photoshop.__file__), 'create_render.jsx'))
         self.configure_photoshop_startup(js_script_path, self.main_comp_name(), output_folder.replace('\\', '/'))
