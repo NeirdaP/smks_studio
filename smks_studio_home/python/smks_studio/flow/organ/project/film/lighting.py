@@ -678,6 +678,7 @@ class SwitchGpuCacheAction(SmksAction):
                             cache_path = asset.shad_anim.static_cache.get_direct_read_path()
                             if not os.path.exists(cache_path):
                                 print("No alembic cache found for %s" % cast_asset_name)
+                                cmds.showHidden(gpu_cache)
                             else:
                                 import_alembic_cache(cache_path, None, "")
 
@@ -686,6 +687,7 @@ class SwitchGpuCacheAction(SmksAction):
                             shad_render_path = asset.shad_render.shading_scene.get_direct_read_path()
                             if not os.path.exists(shad_render_path):
                                 print("No shad render scene found for %s" % cast_asset_name)
+                                cmds.showHidden(gpu_cache)
                             else:
                                 utils.add_reference(shad_render_path, namespace=name_space)
 
