@@ -31,6 +31,10 @@ from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
 from smks_kabaret.app.ui.sound import StatusSound
 
+from smks_studio.resources import gui as _  # Import resources, Do not remove
+from smks_studio.resources import flow as _
+from smks_studio.resources import status as _
+
 try:
     from kabaret.script_view import ScriptView
 except ImportError:
