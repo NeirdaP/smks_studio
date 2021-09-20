@@ -621,9 +621,11 @@ class ShadAnim(AssetTask):
             normal_shapes = get_shapes(list_set_content(bksn_set_name), worker.message)
 
             static_shapes = list(static_shapes - normal_shapes)
+
             for shape in static_shapes:
-                obj = cmds.listRelatives(shape, parent=True, fullPath=True)[0]
-                cmds.delete(obj)
+                if cmds.objExists(shape):
+                    obj = cmds.listRelatives(shape, parent=True, fullPath=True)[0]
+                    cmds.delete(obj)
 
             gpu_Cache = import_gpu_cache(static_cache_write_path, asset_name + "_gpuCache")
             add_objects_to_set(gpu_Cache, bksn_static_set_name)
