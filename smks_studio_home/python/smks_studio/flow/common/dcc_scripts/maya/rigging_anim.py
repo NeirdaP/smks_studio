@@ -241,9 +241,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
 def make_controller(name, node, dimensions=None):
     import logging
-    from smks_core.rigging import create
-    from smks_core.utils.maya.bounding_boxes import get_node_dimensions
-    from smks_core.utils.maya.lib import ALL_AXES
+    from third_party.smks_core.rigging import create
+    from third_party.smks_core.utils.maya.bounding_boxes import get_node_dimensions
+    from third_party.smks_core.utils.maya.lib import ALL_AXES
 
     logging.getLogger("smks_core").setLevel(logging.DEBUG)
 
