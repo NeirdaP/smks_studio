@@ -58,6 +58,10 @@ def textures_path():
 
 
 def bake_vray_selection(messager=None):
+    """
+    Check all selection set corresponding to VRAY_SELECTION_SET_PREFIX and set vray
+    attributes to select their contents easily in vray/vrak
+    """
     if messager is None:
         messager = utils.print_message()
 
