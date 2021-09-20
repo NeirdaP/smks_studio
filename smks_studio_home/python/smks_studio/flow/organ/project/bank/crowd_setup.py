@@ -190,17 +190,18 @@ class FetchShaderAttributesJob(MayaLocalJob):
         if not lighting_path or not os.path.exists(lighting_path):
             raise RuntimeError("Cannot find lookdev scene of %s" % self._asset.name())
 
-        if file_modification_date(lighting_path) < self.last_fetch.get():
-            worker.message("Skip because lighting has not been modified")
-            return
+        # if file_modification_date(lighting_path) < self.last_fetch.get():
+        #     worker.message("Skip because lighting has not been modified")
+        #     return
 
         maya_module.open_scene(lighting_path, dict(), print_message)
         print(maya_module.ls("VRay*"))
-        attributes = maya_module.ls(type="VRayUserScalar")
+        scalars = maya_module.ls(type="VRayUserScalar")
         result = dict()
-        print(attributes)
-        for attribute in attributes:
-            result[attribute] = get_shaders_from_shading_node(attribute)
+        print(scalars)
+        for scalar in scalars:
+            attribute = maya_module.cmds.getAttr("%s.userAttribute" % scalar)
+            result[attribute] = get_shaders_from_shading_node(scalar)
         self.result.set(result)
         self.last_fetch.set(time.time())
 
@@ -248,6 +249,8 @@ class GetShaderAttributes(flow.Action):
         pointer_id = 2000
         attribute_index = len(shader_attributes)
 
+        results = []
+
         for attribute, shaders in fetch_result.items():
             print(attribute, shaders)
             element = ET.SubElement(shader_attributes, "element",
@@ -272,12 +275,17 @@ class GetShaderAttributes(flow.Action):
                                 e = ET.SubElement(shading_group_attributes, "element",
                                               dict(index=str(index), value=str(attribute_index)))
                                 print(e)
-                            print("found")
-                            break
+                                results.append("found %s %s %s" % (maya_shading_group, index, attribute))
+                                break
 
             pointer_id += 1
             attribute_index += 1
+        if not results:
+            logger.error("Cannot find any shader attributes !")
+            return
         tree.write(gcha_file)
+        logger.info('\n'.join(results))
+        logger.info("%s Saved !" % gcha_file)
         if gcha_file in (cmds.glmCharacterMaker(openedFiles=True) or []):
             cmds.glmCharacterMaker(f=gcha_file)
 
