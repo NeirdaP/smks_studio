@@ -84,8 +84,8 @@ def install_kabaret_ui_client():
             import datetime
             match = self.progress_finder.search(msg)
             if match:
-                msg = msg.replace(match.group(), '')
-                progress = float(match.group(1))
+                return
+
             else:
                 progress = None
 
