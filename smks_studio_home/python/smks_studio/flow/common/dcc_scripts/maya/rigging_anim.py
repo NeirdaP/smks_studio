@@ -119,7 +119,7 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, is_r
             if len(maya_meshes):
                 actorize(maya_meshes, asset=asset)
         elif is_ref == 'Mod':
-            maya_mesh = utils.ls()
+            maya_mesh = utils.ls(transforms=True)
             actorize(maya_mesh, asset=asset)
         else:
             pass
