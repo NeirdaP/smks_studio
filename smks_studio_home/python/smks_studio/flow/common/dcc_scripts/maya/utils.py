@@ -1430,7 +1430,7 @@ def set_vray_selection_attributes(nodes, attributes, messager=None):
             except AttributeError:
                 cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
         else:
-            vray_attr = cmds.getAttr(node+'.vrayUserAttributes') + ';'
+            vray_attr = (cmds.getAttr(node+'.vrayUserAttributes') or "") + ';'
         messager("Set vray attribute on %s" % node)
         value = vray_attr + attributes
         messager("\t" + value)
