@@ -512,6 +512,7 @@ class FxScenes(flow.Map, FolderMixin):
     def on_validate(self, file):
         pass
 
+
 class CreateLocalFxFolderAction(SmksAction):
     _extra_fx = flow.Parent()
 
@@ -522,35 +523,59 @@ class CreateLocalFxFolderAction(SmksAction):
     def run(self, button):
         if button == self.OK:
             fx_folder = self._extra_fx.path()
-            local_fx_folder = fx_folder.replace("P:", "E:")
+            local_fx_folder = fx_folder.replace("P:", "E:")  # Make it work for all disk later
 
             if not os.path.exists(local_fx_folder):
                 # Initialize local folders
                 os.makedirs(local_fx_folder)
 
+                # Create local folder
                 local_in_files = local_fx_folder + '\in_files'
                 local_out_files = local_fx_folder + '\out_files'
-                local_scene = local_fx_folder + '\scenes_folder'
+                local_scenes = local_fx_folder + '\scenes_folder'
 
                 os.makedirs(local_in_files)
                 os.makedirs(local_out_files)
-                os.makedirs(local_scene)
+                os.makedirs(local_scenes)
 
                 logging.getLogger('kabaret.organ.file').info("You correctly create local folder \n"
                                                              + local_in_files + "\n"
                                                              + local_out_files + "\n"
-                                                             + local_scene)
+                                                             + local_scenes)
             else:
-                logging.getLogger('kabaret.organ.file').warning("Local folders already exists for this extra fx")
+                logging.getLogger('kabaret.organ.file').info("Local folders in E: already exists for this extra fx")
+
+            if not os.path.exists(fx_folder):
+                # Create server folder
+                server_in_files = fx_folder + '\in_files'
+                server_out_files = fx_folder + '\out_files'
+                server_scenes = fx_folder + '\scenes_folder'
+
+                os.makedirs(server_in_files)
+                os.makedirs(server_out_files)
+                os.makedirs(server_scenes)
+
+                logging.getLogger('kabaret.organ.file').info("You correctly create server folder \n"
+                                                             + server_in_files + "\n"
+                                                             + server_out_files + "\n"
+                                                             + server_scenes)
+            else:
+                logging.getLogger('kabaret.organ.file').info("Server folders in P: already exists for this extra fx")
+
+
 
 
 class PushLocalFxFolderAction(SmksAction):
     _extra_fx = flow.Parent()
-    erase_old_folders = flow.BoolParam(False)
 
     OK = "Push my folder please !"
     DEFAULT_MESSAGE = "You are about to replace actual folder in P: for your local folder \n" \
                       "from the disk E: ,this action is irreversible."
+
+    push_local_in_files = flow.BoolParam(True)
+    push_local_out_files = flow.BoolParam(True)
+    push_local_scene = flow.BoolParam(True)
+
     def run(self, button):
         from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
         if button == self.OK:
@@ -560,8 +585,18 @@ class PushLocalFxFolderAction(SmksAction):
             if not os.path.exists(local_fx_folder):
                 logging.getLogger('kabaret.organ.file').warning("Sorry, but you have nothing local to push !")
             else:
-                copy_folder(local_fx_folder, fx_folder, if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_in_files.get():
+                    copy_folder(local_fx_folder + "\in_files", fx_folder + "\in_files",
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_out_files.get():
+                    copy_folder(local_fx_folder + '\out_files', fx_folder + '\out_files',
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_scene.get():
+                    copy_folder(local_fx_folder + '\scenes_folder', fx_folder + '\scenes_folder',
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+
                 logging.getLogger('kabaret.organ.file').info("Copy of your local folder has been correctly done!")
+
 
 class PullFxFolderAction(SmksAction):
     _extra_fx = flow.Parent()
@@ -569,6 +604,11 @@ class PullFxFolderAction(SmksAction):
     OK = "Pull the folder please !"
     DEFAULT_MESSAGE = "You are about to erase your actual files in E: for the kabaret files \n" \
                       "from the disk P: ,this action is irreversible."
+
+    push_local_in_files = flow.BoolParam(True)
+    push_local_out_files = flow.BoolParam(True)
+    push_local_scene = flow.BoolParam(True)
+
     def run(self, button):
         from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
         if button == self.OK:
@@ -578,7 +618,16 @@ class PullFxFolderAction(SmksAction):
             if not os.path.exists(local_fx_folder):
                 logging.getLogger('kabaret.organ.file').warning("Sorry, but you have nothing local to push !")
             else:
-                copy_folder(fx_folder, local_fx_folder, if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_in_files.get():
+                    copy_folder(fx_folder + "\in_files", local_fx_folder + "\in_files",
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_out_files.get():
+                    copy_folder(fx_folder + '\out_files', local_fx_folder + '\out_files',
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_scene.get():
+                    copy_folder(fx_folder + '\scenes_folder', local_fx_folder + '\scenes_folder',
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+
                 logging.getLogger('kabaret.organ.file').info("Copy of your local folder has been correctly done!")
 
 
