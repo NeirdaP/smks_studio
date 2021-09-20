@@ -12,10 +12,13 @@ import kabaret.flow as flow
 
 from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
 
+from smks_kabaret.flow import SmksObject
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
 from smks_studio.flow.common.jobs.batch import BatchesMap
+from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.common.file.substance import SubstanceProject
 
 # from .prod.refs import Refs
 # from .prod.prod import Prods
@@ -41,6 +44,15 @@ class SupValue(CustomizableValue):
         ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.LEAD_ARTIST)
 
 
+class CommonResources(SmksObject, FolderMixin):
+    ICON = 'bank'
+
+    surfacing_base_file = flow.Child(SubstanceProject)
+
+    def path_basename(self):
+        return super(CommonResources, self).path_basename().upper()
+
+
 class EggoProject(SmksProject):
     """
     This Project describe three main step of the production: Creation of Assets/Actor, Creation of Shots and Editing
@@ -52,6 +64,7 @@ class EggoProject(SmksProject):
         show_filter=True, columns_width=(40, 20, 20), auto_fit=False, sort_by="Name", expanded=True
     )
 
+    common_resources = flow.Child(CommonResources)
     batches_map = flow.Child(BatchesMap)
 
     with flow.group('Hook'):
