@@ -10,6 +10,8 @@ from smks_kabaret.flow import SmksMap, SmksAction
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.path import FolderMixin
 
+from smks_kabaret.values.choices import SmksMultiChoice
+
 from .asset import Asset, Char, Prop, Env, AssetCategoryChoice
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
@@ -316,6 +318,51 @@ class AnimBankFolder(Folder):
         return super(AnimBankFolder, self).path_basename().upper()
 
 
+class AssetsChoice(SmksMultiChoice):
+
+    _assets = flow.Parent(2)
+
+    def unfiltered_choices(self):
+        return self._assets.mapped_names()
+
+
+class SendMultiToUnity(SmksAction):
+    ICON = 'unity'
+
+    _assets = flow.Parent()
+    project = flow.Parent(2)
+
+    to_send = flow.Param([], AssetsChoice)
+
+    DEFAULT_MESSAGE = "Send Valid files to Unity"
+
+    OK = 'Send'
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        import logging
+        from .outputs import Outputs
+        from smks_studio.flow.eggo.project.asset.unity import send_to_unity
+
+        if button is self.CANCEL:
+            return
+
+        logger = logging.getLogger("kabaret.smks_studio")
+        nb_asset_to_send = len(self.to_send.get())
+        progress_coef = 1.0 / nb_asset_to_send
+
+        json_path = self.project.admin.project_settings.unity_json.get()
+
+        for i, asset_name in enumerate(self.to_send.get()):
+            logger.info("Send asset %s %d/%d \nprogress:%s"
+                        % (asset_name, i + 1, nb_asset_to_send, i * progress_coef))
+
+            asset = self._assets.get_mapped(asset_name)
+            send_to_unity(asset, json_path)
+
+
 class Assets(SmksMap, FolderMixin):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
 
@@ -324,6 +371,8 @@ class Assets(SmksMap, FolderMixin):
     create_asset = flow.Child(CreateOneAssetAction)
     # create_multi = flow.Child(CreateMultiAction)    # TODO: set up the categories
     # create_from = flow.Child(CreateFromAction)      # TODO: set up the categories
+
+    send_to_unity = flow.Child(SendMultiToUnity)
 
     anim_bank = flow.Child(AnimBankFolder).ui(hidden=True)
 

@@ -493,13 +493,13 @@ class SendToUnityAction(SmksAction):
 
     _asset = flow.Parent()
 
-    CANCEL, OK = 'Cancel', 'GO !'
+    CANCEL, OK = 'Cancel', 'Send'
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        self.message.set("Do you want to send %s asset to Unity ?" % self._asset.name())
+        self.message.set("Do you want to send %s to Unity ?" % self._asset.name())
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -510,7 +510,6 @@ class SendToUnityAction(SmksAction):
             return
 
         json_path = self._asset.project.admin.project_settings.unity_json.get()
-        fbx_src = self._asset.tasks.get_task_of_type(Outputs)  # .fbx.filename()
         send_to_unity(self._asset, json_path)
 
 
