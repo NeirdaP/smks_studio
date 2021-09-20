@@ -5,7 +5,6 @@ from kabaret import flow
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 from smks_studio.utils.flow_utils import ActionMirror
 
-from smks_studio.flow.common.file.blast import PlayBlastGroup
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, SupaSaveClientAction
 
 from smks_studio.flow.common.file.path import FolderMixin
@@ -16,6 +15,7 @@ from .cfx_export import CFXExportCache, ExportCFXGroup, CFX_EXPORT_SET
 
 from smks_studio.flow.organ.project.film.anim import ShowPlayBlastManager
 from .fx_task import FXTask
+from ...prod.blast import OrganPlayBlastGroup
 
 
 class OnValidateCfxSceneParams(SmksObject):
@@ -239,7 +239,7 @@ class CFXSceneTools(MayaContext):
     supa_save = flow.Child(CFXSupaSaveClientAction)
 
 
-class CFXPlayBlastGroup(PlayBlastGroup):
+class CFXPlayBlastGroup(OrganPlayBlastGroup):
 
     def get_scene(self):
         return self._task.cfx

@@ -1,7 +1,7 @@
 '''
 
-import smks_studio.flow.organ.organ_procs.nuke.read_manager
-reload(smks_studio.flow.organ.organ_procs.nuke.read_manager)
+import smks_studio.flow.common.dcc_scripts.nuke.read_manager
+reload(smks_studio.flow.common.dcc_scripts.nuke.read_manager)
 
 
 ''' 

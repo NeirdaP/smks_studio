@@ -209,6 +209,8 @@ class LauncherDialog(QtWidgets.QDialog):
         try:
             self.flow_view().flow_page.show_action_dialog(oid)
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             button = self.buttons[oid]
             QtWidgets.QMessageBox.critical(self, "Launch Tool Error",
                                            "Cannot run %s:\n%r" % (button.text(), e))

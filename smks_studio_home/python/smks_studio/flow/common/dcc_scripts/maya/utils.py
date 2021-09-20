@@ -7,6 +7,8 @@ import datetime
 import logging
 import contextlib
 
+from math import floor
+
 try:
     import maya.cmds as cmds
     import maya.mel as mel
@@ -113,6 +115,12 @@ def ls(filter='', **kwargs):
     if not filter and kwargs:
         return cmds.ls(**kwargs)
     return cmds.ls(filter, **kwargs)
+
+
+def select(filter='', **kwargs):
+    if not filter and kwargs:
+        return cmds.select(**kwargs)
+    return cmds.select(filter, **kwargs)
 
 
 def ensure_file_exists(path, force, default_file_content=None, messager=None):
@@ -358,7 +366,7 @@ def save_copy(file_path, messager=None):
     cmds.file(rename=original_path)
 
 
-def export_scene(file_path, objects=None, messager=None):
+def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     messager = messager or print_message
 
     try:
@@ -373,18 +381,22 @@ def export_scene(file_path, objects=None, messager=None):
     if not objects:
         objects = cmds.ls(transforms=True)
 
+    objects = cmds.ls(objects)
     objects += get_relatives(objects)
 
     attempt = 0
     while attempt < 3:
-        cmds.select(cmds.ls(objects))
+
+        cmds.select(objects, r=True, ne=True)
         try:
             if file_path.endswith('.ma'):
                 messager('Export ascii scene %r' % file_path)
-                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii")
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii",
+                          preserveReferences=keep_reference)
             else:
                 messager('Export binary scene %r' % file_path)
-                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary")
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary",
+                          preserveReferences=keep_reference)
         except Exception as e:
             messager("Error when exporting %r" % e)
             for node in cmds.ls(type="unknown"):
@@ -395,7 +407,8 @@ def export_scene(file_path, objects=None, messager=None):
             break
         attempt = attempt + 1
     if attempt >= 3:
-        cmds.file(file_path, force=True, exportSelected=True)
+        cmds.file(file_path, force=True, exportSelected=True,
+                  preserveReferences=keep_reference)
 
 
 def reap_reference(namespace, rmv_namespace=True):
@@ -435,7 +448,8 @@ def reap_references(rmv_namespace=True, messager=None):
                     if namespace:
                         namespace = namespace[1:]
                         if rmv_namespace:
-                            cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                            if namespace:
+                                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
                 else:
                     remove_reference(node)
 
@@ -722,14 +736,14 @@ def remove_objects_from_set(objects, set_name, messager=None):
     remove_selection_from_set(set_name, messager)
 
 
-def assert_selection_set_exists(selection_set_name, messager):
+def assert_selection_set_exists(selection_set_name, messager=None):
+    messager = messager or print_message
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
     try:
-        cmds.select(selection_set_name)
-        selection = cmds.sets(selection_set_name, q=True)
-        if not selection:
-            raise Exception('There is no element in %r' % selection_set_name)
+        content = cmds.sets(selection_set_name, q=True)
+        if not content:
+            raise RuntimeError("%r is empty" % selection_set_name)
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
@@ -1390,9 +1404,10 @@ def store_smks_attributes(attributes_per_namespace, messager):
         roots = list(list_root_in_namespaces(namespace, messager))
         messager(" - Namespace %s: %d roots" % (namespace, len(roots)))
         if roots:
-            attributes = attributes_per_namespace.get(namespace) or dict()
-            asset_name = attributes.get("ASSETNAME", namespace.rsplit('_id', 1)[0])
-            attributes[asset_name] = "sel"
+            attributes = attributes_per_namespace.get(namespace) or ""
+            selection_attribute = "%s=sel" % namespace.rsplit('_id', 1)[0]
+            if selection_attribute not in attributes:
+                attributes += ";" + selection_attribute
             set_smks_attribute(roots, namespace, messager)
             set_vray_selection_attributes(roots, attributes, messager)
 
@@ -1404,7 +1419,8 @@ def set_vray_selection_attributes(nodes, attributes, messager=None):
     messager('Setting Vray Selection Attributes')
     setted = 0
 
-    attributes = ';'.join("%s=%s" % (key, value) for key, value in attributes.items())
+    if isinstance(attributes, dict):
+        attributes = ';'.join("%s=%s" % (key, value) for key, value in attributes.items())
     for node in nodes:
         vray_attr = ''
 
@@ -1878,6 +1894,7 @@ def repath_all_with_smart_paths():
             continue
         if os.path.exists(path):
             change_reference(reference, path)
+
 
 def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]

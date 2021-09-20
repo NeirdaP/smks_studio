@@ -207,9 +207,6 @@ class KitsuClient(ProdTrackerClient):
                     all_attachments.append(attachment)
         return all_previews, all_attachments
 
-
-
-
     def download_preview(self, preview):
         import tempfile
 

@@ -60,7 +60,6 @@ import datetime
 
 import kabaret.flow as flow
 
-# kabaret.flow.objects imports
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_kabaret.flow import SmksAction, SmksObject
 
@@ -339,12 +338,15 @@ class LocalJob(SmksObject):
         self.message.set('Error: %s' % (message,))
 
     def finish(self):
+
         '''
         This will be called by the worker if the job script ran w/o error.
         '''
+
         self.status.set(self.DONE_STATUS)
         self.progress.set(100)
         warnings = self.warnings.get()
+
         if warnings:
             self.message.set("Job Finished with %d warning(s):\n\t-%s"
                              % (len(warnings), "\n\t-".join(warnings)))
@@ -696,7 +698,7 @@ class NukeLocalJob(LocalJob):
         import smks_studio.flow.common.jobs.worker.nuke_worker as worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
-        command_args = [env.get_editor(), '--safe', '-t',
+        command_args = [env.get_editor(), '--safe', '-V', '2', '-t',
                         os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
 
         return self._create_process(command_args)

@@ -12,7 +12,9 @@ from smks_studio.flow.common.file.versioning import PublishFilesAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.user import UserType
 from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
+
 
 from smks_studio.flow.common.file.cloning import CloneAction
 
@@ -96,13 +98,14 @@ class ImageSourceFolder(Browser):
 class RemoveThisShotAction(SmksAction):
 
     SHOW_IN_PARENT_INLINE = False
+    USER_RESTRICTION = UserType.LEAD_ARTIST
 
     _shot = flow.Parent()
     _shots = flow.Parent(2)
     
     confirm = flow.Param('')
 
-    def allow_context(self, context):
+    def needs_dialog(self):
         return True
 
     def get_buttons(self):
@@ -555,7 +558,6 @@ class Shots(SmksMap, FolderMixin):
 
     create_shot = flow.Child(CreateShotAction)
     create_many_shots = flow.Child(CreateManyShots)
-
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 
     @classmethod

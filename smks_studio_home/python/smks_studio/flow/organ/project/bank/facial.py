@@ -51,9 +51,9 @@ class InitializeFacialAction(flow.Action):
     def run(self, button):
         import time
         if button in (self.INIT_EMTPY_TXT, self.RESET_EMPTY_TXT):
-            self.do_empty(button==self.RESET_EMPTY_TXT)
+            self.do_empty(force=True)
         elif button in (self.INIT_FROM_MOD_TXT, self.RESET_FROM_MOD_TXT):
-            self.do_init_from_mod(button==self.RESET_FROM_MOD_TXT)
+            self.do_init_from_mod(force=True)
         else:
             self.message.set('Where the hell does that button comes from?!? %r' % (button,))
         time.sleep(1)
@@ -62,6 +62,7 @@ class InitializeFacialAction(flow.Action):
     
     def do_empty(self, force=False):
         scene = self._facial
+        print('scene : ', scene)
         scene.add_to_versioning()
 
         if not force and os.path.exists(scene.path()):
@@ -70,6 +71,7 @@ class InitializeFacialAction(flow.Action):
         env = self.root().project().get_environment("Maya")
         filename = scene.filename.get()
         file_content = env.empty_file_content(filename)
+        print("file_content   :   ", file_content)
 
         with open(filename, 'w') as fd:
             fd.write(file_content)

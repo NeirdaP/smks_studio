@@ -24,8 +24,9 @@ from smks_studio.flow.common.action.maya_client_actions import (
 from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
 
-from smks_studio.flow.common.file.blast import PlayBlastGroup, BlastSubmitJobs
+from smks_studio.flow.common.file.blast import BlastSubmitJobs
 from .anim_bake import RumbaInputs
+from ..prod.blast import OrganPlayBlastGroup
 
 
 class InitRumbaSceneJob(OrganLocalJob):
@@ -242,7 +243,7 @@ class InitAnimJob(MayaLocalJob):
         worker.message('Saving scene because zwib.')
         maya_assets_module.save_scene()
 
-        for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
+        for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos.values():
             step += 1
             worker.set_progress(step, nb_steps, 'Adding Asset %r' % (asset_name,))
 
@@ -379,7 +380,7 @@ def apply_casting(message, status, asset_infos):
 
     errors = []
 
-    for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos:
+    for bank, asset_type, asset_name, ref_index, ref_namespace, for_anim_scene in asset_infos.values():
         step('Checking %r' % (asset_name,))
 
         try:
@@ -459,7 +460,7 @@ class ApplyCastingAction(SmksAction):
 
         errors = []
 
-        for bank, type, name, id, namespace, path in self.get_casting_asset_infos():
+        for bank, type, name, id, namespace, path in self.get_casting_asset_infos().values():
             self.step('Checking %r' % name)
 
             try:
@@ -918,7 +919,7 @@ class Anim(ShotTask):
 
     scene = flow.Child(AnimMayaShotTaskScene)
 
-    blast = flow.Child(PlayBlastGroup)
+    blast = flow.Child(OrganPlayBlastGroup)
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
     publish = flow.Child(PublishAll)

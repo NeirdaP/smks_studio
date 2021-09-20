@@ -172,7 +172,7 @@ class VersioningSystemChoice(flow.values.ChoiceValue):
 
     CHOICES = [REVERSION, VERSA]
 
-    DEFAULT = REVERSION
+    DEFAULT = VERSA
 
 
 class VersioningSettings(SmksObject):
