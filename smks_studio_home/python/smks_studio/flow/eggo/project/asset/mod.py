@@ -140,6 +140,47 @@ class ZTLFile(File):
         return asset_type + '_' + asset_name + '_' + task_name + '.ztl'
 
 
+class InjectFbxFilesAction(InjectFileAction):
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+
+    def run(self, button):
+        import shutil
+        if button == self.CANCEL:
+            return
+        src = self.source_file.get()
+        if not src.upper().endswith(".FBX"):
+            self.message.set("<font color='#AA5555'>%r is not a .ztl file</font>" % src)
+            return self.get_result(close=False)
+        if not os.path.isfile(src):
+            self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
+            return self.get_result(close=False)
+        if not self._file.is_versioned():
+            self._file.add_to_versioning()
+        shutil.copyfile(src, self._file.path())
+        if self.publish.get():
+            self._file.do_publish("Copy from %s" % os.path.basename(src), True)
+        self._file.touch()
+        self._file._mng.parent.touch()
+
+
+class FBXFile(File):
+    _asset = flow.Parent(3)
+
+    inject_file = flow.Child(InjectFbxFilesAction).ui(label='Inject Fbx file')
+
+    def path_basename(self):
+        asset_name = self._asset.name()
+        asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
+        task_name = 'Modeling'
+        return asset_type + '_' + asset_name + '_' + task_name + '.fbx'
+
+
 class ModUnitTest(MayaLocalJob):
 
     _mod = flow.Parent()
@@ -175,7 +216,8 @@ class Mod(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
-    files = flow.Child(ZTLFile).ui(label='Ztl files')
+    ztl_files = flow.Child(ZTLFile).ui(label='Ztl files')
+    fbx_files = flow.Child(FBXFile)
     scene = flow.Child(ModMayaTaskScene)
     publish = flow.Child(PublishAll)
 
