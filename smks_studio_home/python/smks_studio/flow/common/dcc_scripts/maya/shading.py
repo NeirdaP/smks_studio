@@ -6,6 +6,8 @@ import os
 from . import utils
 from .utils import cmds
 
+VRAY_SELECTION_SET_PREFIX = "vray_sel_"
+
 
 def init_shad_render(maya_settings, setup_scene, shad_render_scene, messager=None):
     messager = messager or utils.print_message
@@ -53,3 +55,15 @@ def textures_path():
         file_attr = node + '.fileTextureName'
         textures.append((file_attr, cmds.getAttr(file_attr)))
     return textures
+
+
+def bake_vray_selection(messager=None):
+    if messager is None:
+        messager = utils.print_message()
+
+    for maya_set in utils.ls(sets=True):
+        set_name = maya_set.rsplit(':', 1)[-1]
+        if set_name.startswith(VRAY_SELECTION_SET_PREFIX):
+            value = set_name.replace(VRAY_SELECTION_SET_PREFIX, '')
+            utils.set_vray_selection_attributes(utils.list_set_content(maya_set), dict({value: "sel"}),
+                                                messager)
