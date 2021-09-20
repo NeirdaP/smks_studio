@@ -1,10 +1,12 @@
 # lib imports
 
 import os
+import logging
+import shutil
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.file import File
@@ -442,9 +444,132 @@ class FxScenes(flow.Map, FolderMixin):
         pass
 
 
+class CreateLocalFxFolderAction(SmksAction):
+    _extra_fx = flow.Parent()
+
+    OK = "Create folder please !"
+    DEFAULT_MESSAGE = "You are about to create folder's in your local computer \n" \
+                      "in the disk E: ."
+
+    def run(self, button):
+        if button == self.OK:
+            fx_folder = self._extra_fx.path()
+            local_fx_folder = fx_folder.replace("P:", "E:")  # Make it work for all disk later
+
+            if os.path.exists(local_fx_folder):
+                logging.getLogger('kabaret.organ.file').info("Local folders in E: already exists for this extra fx")
+            else:
+                # Initialize local folders
+                os.makedirs(local_fx_folder)
+
+                # Create local folder
+                local_in_files = os.path.join(local_fx_folder, 'in_files')
+                local_out_files = os.path.join(local_fx_folder, 'out_files')
+                local_scenes = os.path.join(local_fx_folder, 'scenes_folder')
+
+                os.makedirs(local_in_files)
+                os.makedirs(local_out_files)
+                os.makedirs(local_scenes)
+
+                logging.getLogger('kabaret.organ.file').info("You correctly create local folder \n"
+                                                             + local_in_files + "\n"
+                                                             + local_out_files + "\n"
+                                                             + local_scenes)
+            if os.path.exists(fx_folder):
+                logging.getLogger('kabaret.organ.file').info("Server folders in P: already exists for this extra fx")
+            else:
+                # Create server folder
+                server_in_files = os.path.join(fx_folder, 'in_files')
+                server_out_files = os.path.join(fx_folder, 'out_files')
+                server_scenes = os.path.join(fx_folder, 'scenes_folder')
+
+                os.makedirs(server_in_files)
+                os.makedirs(server_out_files)
+                os.makedirs(server_scenes)
+
+                logging.getLogger('kabaret.organ.file').info("You correctly create server folder \n"
+                                                             + server_in_files + "\n"
+                                                             + server_out_files + "\n"
+                                                             + server_scenes)
+
+
+class PushLocalFxFolderAction(SmksAction):
+    _extra_fx = flow.Parent()
+
+    OK = "Push my folder please !"
+    DEFAULT_MESSAGE = "You are about to replace actual folder in P: for your local folder \n" \
+                      "from the disk E: ,this action is irreversible."
+
+    push_local_in_files = flow.BoolParam(True)
+    push_local_out_files = flow.BoolParam(True)
+    push_local_scene = flow.BoolParam(True)
+
+    def run(self, button):
+        from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
+        if button == self.OK:
+            fx_folder = self._extra_fx.path()
+            local_fx_folder = fx_folder.replace("P:", "E:")
+
+            if not os.path.exists(local_fx_folder):
+                logging.getLogger('kabaret.organ.file').warning("Sorry, but you have nothing local to push !")
+            else:
+                if self.push_local_in_files.get():
+                    copy_folder(os.path.join(local_fx_folder, "in_files"), os.path.join(fx_folder, "in_files"),
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_out_files.get():
+                    copy_folder(os.path.join(local_fx_folder, 'out_files'), os.path.join(fx_folder, 'out_files'),
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_scene.get():
+                    copy_folder(os.path.join(local_fx_folder, 'scenes_folder'), os.path.join(fx_folder, 'scenes_folder'),
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+
+                logging.getLogger('kabaret.organ.file').info("Copy of your local folder has been correctly done!")
+
+
+class PullFxFolderAction(SmksAction):
+    _extra_fx = flow.Parent()
+
+    OK = "Pull the folder please !"
+    DEFAULT_MESSAGE = "You are about to erase your actual files in E: for the kabaret files \n" \
+                      "from the disk P: ,this action is irreversible."
+
+    pull_local_in_files = flow.BoolParam(True)
+    pull_local_out_files = flow.BoolParam(True)
+    pull_local_scene = flow.BoolParam(True)
+
+    def run(self, button):
+        from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
+
+        if button == self.CANCEL:
+            return
+
+        fx_folder = self._extra_fx.path()
+        local_fx_folder = fx_folder.replace("P:", "E:")
+
+        if not os.path.exists(fx_folder):
+            logging.getLogger('kabaret.organ.file').warning("Sorry, but you have nothing in remote to push !")
+        else:
+            if self.pull_local_in_files.get():
+                copy_folder(os.path.join(fx_folder, "in_files"), os.path.join(local_fx_folder, "in_files"),
+                            if_exists_behavior=REPLACE_IF_EXISTS)
+            if self.pull_local_out_files.get():
+                copy_folder(os.path.join(fx_folder, 'out_files'), os.path.join(local_fx_folder, 'out_files'),
+                            if_exists_behavior=REPLACE_IF_EXISTS)
+            if self.pull_local_scene.get():
+                copy_folder(os.path.join(fx_folder, 'scenes_folder'), os.path.join(local_fx_folder, 'scenes_folder'),
+                            if_exists_behavior=REPLACE_IF_EXISTS)
+
+            logging.getLogger('kabaret.organ.file').info("Copy of remote folder has been correctly done!")
+
+
 class ExtraFxs(SmksObject, FolderMixin):
+
+    create_local_fx_folder = flow.Child(CreateLocalFxFolderAction)
+    push_local_fx_to_kabaret = flow.Child(PushLocalFxFolderAction)
+    pull_fx_to_local = flow.Child(PullFxFolderAction)
+
     in_files = flow.Child(FolderBrowser)
-    scenes = flow.Child(FxScenes)
+    scenes_folder = flow.Child(FxScenes)
     out_files = flow.Child(FolderBrowser)
 
 
