@@ -407,7 +407,7 @@ class AssetTasks(SmksMap, FolderMixin):
         self.add_task('Setup', Setup)
         self.set_mapped_score('Setup', 50)
         self.add_task('Surfacing', Surfacing)
-        self.set_mapped_score('Surfacing', 200)
+        self.set_mapped_score('Surfacing', 180)
         self.add_task('Outputs', Outputs)
         self.set_mapped_score('Outputs', 200)
         if type(self._asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
@@ -488,6 +488,33 @@ class AssetTasks(SmksMap, FolderMixin):
         self.touch()
 
 
+class SendToUnityAction(SmksAction):
+    ICON = 'unity'
+
+    _asset = flow.Parent()
+
+    CANCEL, OK = 'Cancel', 'GO !'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Do you want to send %s asset to Unity ?" % self._asset.name())
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        from .outputs import Outputs
+        from smks_studio.flow.eggo.project.asset.unity import send_to_unity
+
+        if button is self.CANCEL:
+            return
+
+        json_path = self._asset.project.admin.project_settings.unity_json.get()
+        fbx_src = self._asset.tasks.get_task_of_type(Outputs)  # .fbx.filename()
+        send_to_unity(self._asset, json_path)
+
+
+
 class Asset(SmksObject, FolderMixin):
     """
     Asset Object
@@ -505,6 +532,7 @@ class Asset(SmksObject, FolderMixin):
     category = flow.Param('', AssetCategoryChoice)
 
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
+    send_to_unity = flow.Child(SendToUnityAction)
 
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
 
