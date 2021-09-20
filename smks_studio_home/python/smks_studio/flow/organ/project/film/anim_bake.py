@@ -277,8 +277,9 @@ class CookJob(MayaLocalJob):
             asset_name = input.get('asset_name')
             ref_index = input.get('ref_index')
 
+            print(namespace)
             if namespace and namespace.endswith("_STATIC"):
-                group_name = "|".join(['_ASSETS_', bank, type.title(), asset_name, "id" + str(ref_index)])
+                group_name = "|".join(['_ASSETS_', bank, type.title(), asset_name, asset_name + "_id" + str(ref_index) + '_gpu_cache'])
                 import_gpu_cache(path, asset_name + "_gpuCache", parent=group_name)
 
             elif input.get('as_reference', False):

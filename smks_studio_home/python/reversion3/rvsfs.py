@@ -875,7 +875,7 @@ class RvsFs(Operations):
         except FuseOSError:
             raise
         except OSError as e:
-            self._logger.exception('Error calling %s(%r)', op, (path,)+args)
+            # self._logger.exception('Error calling %s(%r)', op, (path,)+args)
             raise
         
     def _activate_repo(self): 
@@ -936,25 +936,24 @@ class RvsFs(Operations):
     
     def get_user_login(self):        
         if self._nothreads:
-            with self._logger.section_logger('GET LOGIN') as logger:
-                uid = fuse_get_context()[0]
-                logger.debug('uid: %s', uid)
-                try:
-                    login = self._LOGIN_CACHE[str(uid)+'NOCACHE']
-                except KeyError:
-                    logger.debug('Not in cache.')
-                    login = pwd.getpwuid(uid).pw_name
-                    self._LOGIN_CACHE[uid] = login
-                else:
-                    logger.debug('In cache.')
-                logger.debug('-> %s', login)
-                return login
-        else:
-            with self._logger.section_logger('GET LOGIN (no cache)') as logger:
-                uid = fuse_get_context()[0]
+            uid = fuse_get_context()[0]
+            message = 'uid: %s' % uid
+            try:
+                login = self._LOGIN_CACHE[uid]
+            except KeyError:
+                message += ' (Not in cache)'
                 login = pwd.getpwuid(uid).pw_name
-                logger.debug('-> %s', login)
-                return login
+                self._LOGIN_CACHE[uid] = login
+            else:
+                message += ' (In cache)'
+            message += ' -> %s' % login
+            # logger.debug(message)
+            return login
+        else:
+            uid = fuse_get_context()[0]
+            login = pwd.getpwuid(uid).pw_name
+            # logger.debug('-> %s', login)
+            return login
             
     def get_cmd(self, path, file_info):
         with self._CMD_LOCK:
@@ -1049,13 +1048,14 @@ class RvsFs(Operations):
                 pathname = os.path.relpath(pathname, self.root)
         return pathname
 
+    def _fallback_mknod(self, path, mode, dev):
+        self._logger.debug("MKNOD %s %s %s", path, mode, oct(mode))
+        os.mknod(path, mode, dev)
+        os.chmod(path, mode | 0o070)
+        self._logger.debug("MKNOD RESULT %s %s", path, oct(os.stat(path).st_mode))
+
     def mknod(self, path, mode, dev):
-        if 0:
-            # reversion2 was doing this :/
-            # I can find ou why :p
-            if '=' in path:
-                raise FuseOSError(errno.EACCES)
-        return os.mknod(path, mode, dev) #@UndefinedVariable under windows
+        return self._fallback_mknod(path, mode, dev) #@UndefinedVariable under windows
 
     def rmdir(self, path):
         rvs_path = RvsPath(path)
@@ -1070,8 +1070,11 @@ class RvsFs(Operations):
         return os.rmdir(path)
 
     def _fallback_mkdir(self, path, mode):
-        return os.mkdir(path, mode)
-    
+        self._logger.debug("MKDIR %s %s %s", path, mode, oct(mode))
+        os.mkdir(path)
+        os.chmod(path, mode | 0o070)
+        self._logger.debug("MKDIR RESULT %s %s", path, oct(os.stat(path).st_mode))
+
     def mkdir(self, path, mode):
         if '=' in path:
             self._logger.debug('Cannot create folder under a version or with "=" in name: %s', path)
@@ -1234,6 +1237,7 @@ class RvsFs(Operations):
 
     def create(self, path, mode, file_info):
         file_info.fh = os.open(path, os.O_WRONLY | os.O_CREAT, mode)
+        os.chmod(path, mode | 0o070)
         return 0
 
     def read(self, path, length, offset, file_info):
@@ -1355,10 +1359,10 @@ class RvsFs(Operations):
         return os.fsync(file_info.fh)
 
 
-def setup_logging(repo, nothreads):
+def setup_logging(repo, nothreads, debug=False):
     default_level = logging.DEBUG
     file_level = default_level
-    console_level = logging.INFO
+    console_level = logging.DEBUG if debug else logging.INFO# logging.DEBUG
     
     # Set up a specific logger with our desired output level
     logger = logging.getLogger('RVSFS')
@@ -1407,15 +1411,19 @@ def setup_logging(repo, nothreads):
             
     return SectionLogger(logger)
 
-def main(repo, mountpoint, nothreads=False):
-    logger = setup_logging(repo, nothreads)
+
+def main(repo, mountpoint, nothreads=False, debug=False):
+    logger = setup_logging(repo, nothreads, debug=debug)
+    logger.debug("DEBUG LOG START")
+    logger.info("INFO LOG START")
     logger.info('Mounting RvsFs:')
     logger.info('source: %s', __file__)
     logger.info('mountpoint: %s', mountpoint)
     logger.info('root: %s', repo)
     logger.info('nothreads: %s', nothreads)
     FUSE(RvsFs(repo, logger, nothreads=nothreads), mountpoint, raw_fi=True, nothreads=nothreads, foreground=True, allow_other=True)
- 
+
+
 if __name__ == '__main__':
     if '-h' in sys.argv:
         print('Usage:')
@@ -1427,4 +1435,9 @@ if __name__ == '__main__':
             nothreads = False
         else:
             nothreads = nothreads not in ('0', 'false', 'False')
-        main(sys.argv[1], sys.argv[2], nothreads)
+        try:
+            debug = any(arg=='-d' or arg=='--debug' for arg in sys.argv)
+        except:
+            debug = False
+
+        main(sys.argv[1], sys.argv[2], nothreads, debug=debug)
