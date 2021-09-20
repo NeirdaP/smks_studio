@@ -6,6 +6,7 @@ OrganProject
 """
 
 # lib imports
+import logging
 import os
 
 import kabaret.flow as flow
@@ -13,7 +14,9 @@ import kabaret.flow as flow
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
+from smks_studio.flow.common.file.nuke import NukeTemplates
 from smks_studio.flow.common.jobs.batch import BatchesMap
+
 
 from .prod.refs import Refs
 from .prod.prod import Prods
@@ -37,11 +40,15 @@ class OrganProject(SmksProject):
 
     open = flow.Child(Launchers).ui(hidden=True)
 
-    vraks = flow.Child(ProjVraks)
-    preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False)
-    prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False)
+    with flow.group('Common Ressources'):
 
-    banks = flow.Child(Banks).ui(columns_width=(30,70), auto_fit=False, expanded=True)
+        vraks = flow.Child(ProjVraks)
+        nuke_templates = flow.Child(NukeTemplates)
+
+    preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False, hidden=True)
+    prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False, hidden=True)
+
+    banks = flow.Child(Banks).ui(columns_width=(30, 70), auto_fit=False, expanded=True)
     films = flow.Child(Films).ui(sort_by="Name").ui(expanded=True)
 
     edith = flow.Child(Edith)
@@ -56,6 +63,7 @@ class OrganProject(SmksProject):
 
     def __init__(self, parent, name):
         super(OrganProject, self).__init__(parent, name)
+        self._prod_tracker_attempt = 0
 
     def versioning_system(self):
         system_choice = self.admin.versioning_system.system
@@ -73,6 +81,21 @@ class OrganProject(SmksProject):
 
     def get_user_away_path(self):
         return os.path.join(self.get_away_path(), 'Users', os.environ['USERNAME'])
+
+    def production_tracker_client(self, auto_connect=True):
+        production_tracker = self.admin.production_tracker.system
+        if production_tracker.get() == production_tracker.AQUARIUM:
+            client = self.admin.production_tracker.aquarium
+        else:
+            client = self.admin.production_tracker.kitsu
+        if self._prod_tracker_attempt < 2 and auto_connect and not client.is_connected():
+            try:
+                client.connect()
+            except Exception:
+                self._prod_tracker_attempt += 1
+                logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
+        return client
+
 
     def get_settings(self):
         default_bank = self.banks.get_default_bank()
