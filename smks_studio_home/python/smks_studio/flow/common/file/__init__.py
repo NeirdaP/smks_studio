@@ -113,7 +113,7 @@ def copy_file(source, destination_folder, destination_name=None,
         with open(destination, 'w'):
             pass
         """
-        shutil.copy2(source, destination)
+        shutil.copyfile(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
