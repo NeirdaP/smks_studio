@@ -11,7 +11,7 @@ from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
 
 from qtpy import QtWidgets, QtGui, QtCore
-from smks_studio.flow.common.file.sound import SoundSlider
+from smks_kabaret.app.ui.sound import SoundSlider
 
 from .style import SmksStyle, StyleDialog
 import json
@@ -259,7 +259,6 @@ class SmksSessionToolBar(SessionToolBar):
 
     def change_user_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QMessageBox
-        from smks_studio.flow.common.user import UserType
 
         try:
             import win32security
