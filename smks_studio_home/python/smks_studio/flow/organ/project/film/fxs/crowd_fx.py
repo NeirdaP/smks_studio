@@ -95,6 +95,7 @@ class ExportCrowdCacheJob(MayaLocalJob):
 
         worker.set_progress(3, NB_STEPS, 'Triggering Validation Pipeline.')
         crowd_cache_folder.do_validate_last_version()
+        self._task.crowd_cache.validate_gscb()
         crowd_cache_folder.touch()
         self._task.touch()
 
@@ -131,9 +132,8 @@ class GolaemCacheFolder(Folder):
                 utils.ensure_golaem_loaded()
                 utils.cmds.glmBatchCrowdSimulationExporter(startFrame=start_frame,
                                                            endFrame=end_frame,
-                                                           crowdFieldNode=crowd_field_nodes[0],
-                                                           scExpName="{}_{}_golaem_cache".format(self.crowd_task.name(),
-                                                                                                 crowd_field_node),
+                                                           crowdFieldNode=crowd_field_node,
+                                                           scExpName="{}_golaem_cache".format(self.crowd_task.name()),
                                                            scExpOutDir=temp_cache_folder,
                                                            exportFromCache=False)
 
@@ -144,12 +144,23 @@ class GolaemCacheFolder(Folder):
                     shutil.copyfile(file_path, os.path.join(self.path(), file))
 
             shutil.rmtree(temp_cache_folder)
+            golaem.edit_gscb(self.get_gscb_file_path(), self.path().replace("\\", "/"), start_frame, end_frame)
 
         else:
             raise Exception("Can't export simulation cache, no crowd field found in the scene")
 
     def get_temp_cache_folder(self):
         return "{}/{}".format(tempfile.gettempdir(), self.name()).replace("\\", "/")
+
+    def get_gscb_file_path(self):
+        return "{}/{}_golaem_cache.gscb".format(self.path().replace("\\", "/"), self.crowd_task.name())
+
+    def get_valid_gscb_file_path(self):
+        return "{}/{}_golaem_cache.gscb".format(self.get_valid_filename().replace("\\", "/"), self.crowd_task.name())
+
+    def validate_gscb(self):
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
+        golaem.edit_gscb(self.get_valid_gscb_file_path(), self.get_valid_filename().replace("\\", "/"))
 
 
 class CrowdFX(FXTask):

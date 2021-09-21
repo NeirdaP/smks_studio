@@ -914,6 +914,7 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
         type=file_type,
         namespace=namespace,
         returnNewNodes=True,
+        mergeNamespacesOnClash=True,
     )
     if not loaded:
         messager('\t Unload Reference %s' % namespace)

@@ -1,7 +1,9 @@
 """
 Golaem utils module
 """
+
 import maya.cmds as cmds
+import json
 from . import utils
 from smks_core.utils.maya import attributes
 
@@ -14,7 +16,16 @@ ENTITY_TYPES_GRP = "golaem_entity_types"
 
 def create_glm_entity(gcha, shader_file=None, name=None):
     """
-    creates golaem entity with given gcha, needs a golaem crowd manager in the scene otherwise crashes
+    Function to create golaem entities with given gcha,
+    WARNING : needs a golaem crowd manager in the scene otherwise crashes
+              (created by this function automatticaly if doesnt exist)
+
+    :param str gcha: path of gcha
+    :param str shader_file: path of the scene containing shaders of the character
+    :param str name: name of the created entity node
+    :return: None
+    """
+    """
     """
 
     # load golaem
@@ -57,6 +68,11 @@ def create_glm_entity(gcha, shader_file=None, name=None):
 
 def get_crowd_containers_grp():
 
+    """
+    Get crowd container in the current scene, if none is found, creates it
+    :return str: crowd containers group
+    """
+
     if not cmds.objExists(CROWD_CONTAINERS_GRP):
         grp = cmds.group(n=CROWD_CONTAINERS_GRP, em=True, w=True)
         return grp
@@ -65,6 +81,12 @@ def get_crowd_containers_grp():
 
 
 def create_entity_type_container(name=""):
+
+    """
+    Function to create a golaem entity type container
+    :param str name: name of the created entity type container
+    :return str: entity type container node
+    """
     transform_name = "{}_entity_type_container".format(name)
     node_name = "{}_shape".format(transform_name)
 
@@ -76,6 +98,10 @@ def create_entity_type_container(name=""):
 
 
 def create_crowd_manager():
+    """
+    Function to create crowd manager
+    :return str: crowd manager node
+    """
     crowd_manager = cmds.createNode("CrowdManagerNode", n=CROWD_MANAGER)
     cmds.rename(cmds.listRelatives(crowd_manager, p=True)[0], CROWD_MANAGER_TRANSFORM)
 
@@ -83,6 +109,11 @@ def create_crowd_manager():
 
 
 def get_crowd_manager():
+    """
+    Get crowd manager node in the scene
+    If doesnt exist, creates it
+    :return str: crowd manager node
+    """
     if not cmds.objExists(CROWD_MANAGER):
         crowd_manager = create_crowd_manager()
         return crowd_manager
@@ -91,7 +122,11 @@ def get_crowd_manager():
 
 
 def get_entity_type_grp():
-
+    """
+    Function to get the entity type group
+    If doesnt exists, creates it
+    :return str: entity type group node
+    """
     if cmds.objExists(ENTITY_TYPES_GRP):
         grp = cmds.ls(ENTITY_TYPES_GRP)[0]
 
@@ -103,6 +138,10 @@ def get_entity_type_grp():
 
 
 def get_crowd_field_nodes():
+    """
+    Function get all crowd field nodes in the scene
+    :return list(str): crowd field nodes
+    """
     crowd_field_nodes = []
     for obj in cmds.ls(dag=True):
         if cmds.objectType(obj, i="CrowdField"):
@@ -112,7 +151,13 @@ def get_crowd_field_nodes():
 
 
 def export_gcg(gcha_path, gcg_path, link_to_gcha=True):
-
+    """
+    Function to export golaem model file (gcg)
+    :param str gcha_path: location of golaem character file (gcha) of the character
+    :param str gcg_path: export destination of golaem model (gcg)
+    :param bool link_to_gcha: give True to link gcg in gcha
+    :return: None
+    """
     cmds.glmExportCharacterGeometry(cf=gcha_path, gcg=gcg_path)
 
     if link_to_gcha:
@@ -120,7 +165,12 @@ def export_gcg(gcha_path, gcg_path, link_to_gcha=True):
 
 
 def link_gcg_to_gcha(gcha_path, gcg_path):
-
+    """
+    Function to link golaem model (gcg) to golaem character file (gcha)
+    :param str gcha_path: gcha file to edit gcg path
+    :param str gcg_path: path of the gcg file to link to gcha file
+    :return: None
+    """
     cmds.glmCharacterMaker(script=True,
                            f=gcha_path,
                            editProperties=["CharacterNode", "Character",
@@ -129,6 +179,10 @@ def link_gcg_to_gcha(gcha_path, gcg_path):
 
 
 def remove_character_maker_locators():
+    """
+    Removes all character locators
+    :return: None
+    """
     loc_nodes = cmds.ls(typ="CharacterMakerLocator")
     if loc_nodes:
         for loc in loc_nodes:
@@ -137,4 +191,39 @@ def remove_character_maker_locators():
 
 def export_gmo(gmo_path, gcha_path, root_jnt):
 
+    """
+    Function to export motion (gmo) from golaem rig
+    :param str gmo_path: destination of gmo file to export
+    :param str gcha_path: location of the character file (gcha) of the golaem rig
+    :param str root_jnt: root joint name of the golaem rig
+    :return: None
+    """
     cmds.glmExportMotion(outputFile=gmo_path, fromRoot=root_jnt, characterFile=gcha_path)
+
+
+def edit_gscb(file_path, cache_dir="", start_frame="", end_frame=""):
+    """
+    Function to edit golaem simulation cache library file (gscb)
+
+    :param str file_path: file path of the gscb
+    :param str cache_dir: directory where the cache files (gscf) are stored
+    :param str/int start_frame: start frame of simulation
+    :param str/int end_frame: end frame of simulation
+    :return: None
+    """
+    with open(file_path, 'r+') as f:
+
+        data = json.load(f)
+        items = data["items"][0]
+
+        if cache_dir:
+            items["cacheDir"] = cache_dir
+        if start_frame:
+            items["startFrame"] = str(start_frame)
+            print("II")
+        if end_frame:
+            items["endFrame"] = str(end_frame)
+
+        f.seek(0)  # reset file position to the beginning.
+        json.dump(data, f, indent=4)
+        f.close()
