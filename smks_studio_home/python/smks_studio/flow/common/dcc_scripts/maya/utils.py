@@ -7,6 +7,8 @@ import datetime
 import logging
 import contextlib
 
+from math import floor
+
 try:
     import maya.cmds as cmds
     import maya.mel as mel
@@ -115,7 +117,9 @@ def ls(filter='', **kwargs):
     return cmds.ls(filter, **kwargs)
 
 
-def select(filter, **kwargs):
+def select(filter='', **kwargs):
+    if not filter and kwargs:
+        return cmds.select(**kwargs)
     return cmds.select(filter, **kwargs)
 
 
@@ -377,11 +381,13 @@ def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     if not objects:
         objects = cmds.ls(transforms=True)
 
+    objects = cmds.ls(objects)
     objects += get_relatives(objects)
 
     attempt = 0
     while attempt < 3:
-        cmds.select(cmds.ls(objects))
+
+        cmds.select(objects, r=True, ne=True)
         try:
             if file_path.endswith('.ma'):
                 messager('Export ascii scene %r' % file_path)
@@ -442,7 +448,8 @@ def reap_references(rmv_namespace=True, messager=None):
                     if namespace:
                         namespace = namespace[1:]
                         if rmv_namespace:
-                            cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+                            if namespace:
+                                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
                 else:
                     remove_reference(node)
 
@@ -734,8 +741,9 @@ def assert_selection_set_exists(selection_set_name, messager=None):
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
     try:
-        cmds.select(selection_set_name)
-        cmds.sets(selection_set_name, q=True)
+        content = cmds.sets(selection_set_name, q=True)
+        if not content:
+            raise RuntimeError("%r is empty" % selection_set_name)
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
@@ -1199,7 +1207,6 @@ def add_selection_to_set(name, messager=None):
         cmds.sets(name=name)
 
 
-
 def remove_selection_from_set(name, messager=None):
     messager = messager or print_message
     messager('Ensuring the %s set exists.' % name)
@@ -1423,7 +1430,7 @@ def set_vray_selection_attributes(nodes, attributes, messager=None):
             except AttributeError:
                 cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
         else:
-            vray_attr = cmds.getAttr(node+'.vrayUserAttributes') + ';'
+            vray_attr = (cmds.getAttr(node+'.vrayUserAttributes') or "") + ';'
         messager("Set vray attribute on %s" % node)
         value = vray_attr + attributes
         messager("\t" + value)

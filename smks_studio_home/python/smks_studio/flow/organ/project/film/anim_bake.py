@@ -76,6 +76,7 @@ class BakeJob(MayaLocalJob):
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
+        from smks_studio.flow.common.dcc_scripts.maya import shading
 
         worker.set_log_filename(self.get_log_filename())
         NB_STEPS = 100
@@ -124,12 +125,7 @@ class BakeJob(MayaLocalJob):
 
         utils.store_smks_attributes(attributes, worker.message)
 
-        for maya_set in utils.ls(sets=True):
-            set_name = maya_set.rsplit(':', 1)[-1]
-            if set_name.startswith('vray_sel_'):
-                value = set_name.replace('vray_sel_', '')
-                utils.set_vray_selection_attributes(utils.list_set_content(maya_set), dict({value: "sel"}),
-                                                    worker.message)
+        shading.bake_vray_selection(worker.message)
 
         bksn_shapes = set()
         for pattern in ["*:*_BKSN", "ADDITIONAL_BKSN"]:
@@ -277,8 +273,9 @@ class CookJob(MayaLocalJob):
             asset_name = input.get('asset_name')
             ref_index = input.get('ref_index')
 
+            print(namespace)
             if namespace and namespace.endswith("_STATIC"):
-                group_name = "|".join(['_ASSETS_', bank, type.title(), asset_name, "id" + str(ref_index)])
+                group_name = "|".join(['_ASSETS_', bank, type.title(), asset_name, asset_name + "_id" + str(ref_index) + '_gpu_cache'])
                 import_gpu_cache(path, asset_name + "_gpuCache", parent=group_name)
 
             elif input.get('as_reference', False):

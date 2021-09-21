@@ -446,11 +446,11 @@ class ShadAnim(AssetTask):
 
     def make_for_anim(self, worker, bksn_set_name, for_anim_scene, after_reap_script):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+        from smks_studio.flow.common.dcc_scripts.maya import shading
 
         got_bake_stuff = True
 
-        assets_module.reap_references(worker.message)
+        utils.reap_references(worker.message)
 
         if after_reap_script:
             worker.message("Executing Hook %s" % after_reap_script)
@@ -465,6 +465,8 @@ class ShadAnim(AssetTask):
         except Exception as e:
             worker.message(str(e))
             got_bake_stuff = False
+
+        shading.bake_vray_selection(worker.message)
 
         utils.unlock_all(worker.message)
         utils.save_scene(for_anim_scene, worker.message)
@@ -621,9 +623,11 @@ class ShadAnim(AssetTask):
             normal_shapes = get_shapes(list_set_content(bksn_set_name), worker.message)
 
             static_shapes = list(static_shapes - normal_shapes)
+
             for shape in static_shapes:
-                obj = cmds.listRelatives(shape, parent=True, fullPath=True)[0]
-                cmds.delete(obj)
+                if cmds.objExists(shape):
+                    obj = cmds.listRelatives(shape, parent=True, fullPath=True)[0]
+                    cmds.delete(obj)
 
             gpu_Cache = import_gpu_cache(static_cache_write_path, asset_name + "_gpuCache")
             add_objects_to_set(gpu_Cache, bksn_static_set_name)
