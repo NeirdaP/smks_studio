@@ -45,7 +45,7 @@ class InitGolaemFileJob(MayaLocalJob):
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        for_crowd_scene = self.get_for_crowd_scene()
+        scene = self.get_scene()
         also_validate = self.validate.get()
         maya_settings = self.get_maya_settings()
 
@@ -55,8 +55,8 @@ class InitGolaemFileJob(MayaLocalJob):
         self._golaem_file.add_to_versioning()
         self._golaem_file.lock()
 
-        worker.set_progress(1, NB_STEPS, 'Open For Crowd')
-        utils.open_scene(for_crowd_scene, maya_settings, worker.message)
+        worker.set_progress(1, NB_STEPS, 'Open Scene')
+        utils.open_scene(scene, maya_settings, worker.message)
 
         worker.set_progress(2, NB_STEPS, 'Loading Goalem ')
 
@@ -65,13 +65,13 @@ class InitGolaemFileJob(MayaLocalJob):
 
         worker.set_progress(4, NB_STEPS, 'Triggering Validation Pipeline.')
 
-        self._golaem_file.do_publish('Updated from For Crowd', also_validate)
+        self._golaem_file.do_publish('Updated', also_validate)
 
         self._golaem_file.touch()
         self._task.touch()
 
-    def get_for_crowd_scene(self):
-        return self._task.asset.for_crowd.for_crowd_scene.get_valid_filename().replace('\\', '/')
+    def get_scene(self):
+        return self._golaem_file.get_scene().replace('\\', '/')
 
     def get_maya_settings(self):
         return self._task.get_settings().get_maya_settings_dict()
@@ -84,10 +84,15 @@ class InitGolaemFileJobs(SingleRunningJobs):
         return InitGolaemFileJob
 
 
+class InitGolaemMotionAction(InitGolaemFileAction):
+
+    ICON = "anim"
+
+
 class GolaemFile(File):
     ICON = "golaem_black"
-    task = flow.Parent()
-    asset = flow.Parent(2)
+    task = flow.Parent().ui(hidden=True)
+    asset = flow.Parent(2).ui(hidden=True)
     initialize = flow.Child(InitGolaemFileAction)
     init_jobs = flow.Child(InitGolaemFileJobs).ui(hidden=True)
 
@@ -121,6 +126,13 @@ class GolaemFile(File):
         str_content = content.read()
         file = open(self.path(), "w+")
         file.write(str_content)
+
+    def get_scene(self):
+        """
+        Override this function with the path of the scene needed to export the files
+        :return:
+        """
+        return self.asset.for_crowd.for_crowd_scene.get_valid_filename()
 
 
 class GolaemChar(GolaemFile):
@@ -209,10 +221,9 @@ class GolaemMod(GolaemFile):
 
 
 class GolaemMotion(GolaemFile):
-    ICON = "anim"
+    asset = flow.Parent(3)
+    initialize = flow.Child(InitGolaemMotionAction).ui(label="Export Motion")
     _task = flow.Parent()
-    start_frame = flow.IntParam(1)
-    end_frame = flow.IntParam(100)
 
     def path_extension(self):
         return "gmo"
@@ -232,6 +243,9 @@ class GolaemMotion(GolaemFile):
         golaem.export_gmo(gmo_path, gcha_path, root_jnt)
         self.lock_file()
 
+    def path_basename(self):
+        return "{}_{}_{}.{}".format(self.asset.name(), self._task.name(), self.file_name(), self.path_extension())
+
     def file_name(self):
         return "golaem_motion"
 
@@ -247,17 +261,8 @@ class GolaemMotion(GolaemFile):
     def get_root_joint(self):
         return self._task.asset.for_crowd.golaem_character.get_root_joint()
 
-    def set_start_frame(self, start_frame):
-        self.start_frame.set(start_frame)
-
-    def set_end_frame(self, end_frame):
-        self.end_frame.set(end_frame)
-
-    def get_start_frame(self):
-        return self.start_frame.get()
-
-    def get_end_frame(self):
-        return self.end_frame.get()
+    def get_scene(self):
+        return self._task.scene.get_valid_filename()
 
 
 

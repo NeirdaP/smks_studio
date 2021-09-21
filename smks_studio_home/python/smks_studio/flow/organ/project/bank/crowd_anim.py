@@ -72,7 +72,8 @@ class InitCrowdAnimJob(MayaLocalJob):
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        self._task.scene.add_to_versioning()
+        self._scene.add_to_versioning()
+
         crowd_anim_scene = self._scene.filename.get()
         for_crowd_scene = self.get_for_crowd_scene()
 
@@ -83,7 +84,7 @@ class InitCrowdAnimJob(MayaLocalJob):
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Initializing Crowd Anim Scene.')
         utils.open_new_scene(crowd_anim_scene, maya_settings)
-        utils.add_reference(for_crowd_scene)
+        utils.add_reference(for_crowd_scene, namespace=":")
 
         worker.set_progress(2, NB_STEPS, 'Save & Publish.')
         utils.save_scene(crowd_anim_scene, worker.message)
@@ -110,85 +111,56 @@ class CrowdAnimMayaScene(MayaTaskScene):
     initialize = flow.Child(InitializeCrowdAnimAction)
     init_jobs = flow.Child(InitCrowdAnimJobs).ui(hidden=True)
 
-
-class AddMotionAction(SmksAction):
-    ICON = 'add'
-    _map = flow.Parent()
-    motion_name = flow.SessionParam("")
-    start_frame = flow.IntParam(1)
-    end_frame = flow.IntParam(100)
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.motion_name.set("%s%03d" % (self._map.mapped_type().__name__, len(self._map) + 1))
-        return super(AddMotionAction, self).get_buttons()
-
-    def run(self, button):
-        if button is self.CANCEL:
-            return
-        self._map.add(self.motion_name.get())
-        self._map.get_mapped(self.motion_name.get()).set_start_frame(self.start_frame.get())
-        self._map.get_mapped(self.motion_name.get()).set_end_frame(self.end_frame.get())
-        self._map.touch()
+    def file_type(self):
+        return "Crowd Anim"
 
 
-class GolaemMotionGroup(SmksMap, FolderMixin):
-    ICON = "golaem_black"
-
-    add_motion = flow.Child(AddMotionAction)
-
-    @classmethod
-    def mapped_type(cls):
-        return GolaemMotion
-
-    def columns(self):
-        return ["Name", "Type", "Start Frame", "End Frame", "Summary"]
-
-    def _fill_row_cells(self, row, item):
-        row["Name"] = item.name()
-        row["Type"] = item.file_type()
-        row["Start Frame"] = item.get_start_frame()
-        row["End Frame"] = item.get_end_frame()
-        row["Summary"] = item.summary()
-
-
-class GolaemMotionDynamicGroup(SmksDynamicMap):
-    ICON = "golaem_black"
-    _context = flow.Parent(2)
-
-    def mapped_names(self, page_num=0, page_size=None):
-        return self._context.task.golaem_motions.mapped_names(page_num=page_num, page_size=page_size)
-
-    def get_mapped(self, name):
-        return self._context.task.golaem_motions.get_mapped(name)
-
-
-class OpenMotionManagerAction(flow.Action):
+class ExportMotionAction(flow.Action):
     ICON = "anim"
-    _context = flow.Parent()
-    motions = flow.Child(GolaemMotionDynamicGroup).ui(expanded=True)
 
-    def get_buttons(self):
-        return None
+    _context = flow.Parent()
+    CANCEL, OK = "Cancel", "Export"
 
     def needs_dialog(self):
-        return True
 
-    def allow_context(self, context):
-        return True
+        gcha_file_path = self.get_motion_file().path().replace("\\", "/")
+
+        return os.path.exists(gcha_file_path)
+
+    def get_buttons(self):
+        if os.path.exists(self.get_motion_file().path().replace("\\", "/")):
+            self.message.set("Golaem Motion File (GMO) already exists.\nConfirm initialization")
+            return [self.CANCEL, self.OK]
+
+        else:
+            return
 
     def run(self, button):
-        pass
+        if button == self.CANCEL:
+            return
+        if button == self.OK:
+            motion_file = self.get_motion_file()
+            motion_file.export_file()
+            motion_file.do_publish("Updated", True)
 
-    def get_gcha_file(self):
-        return self._context.asset.for_crowd.golaem_character
+    def get_motion_file(self):
+        return self._context.task.golaem_motion
+
+
+class ExportMotionActionShortcut(ActionMirror):
+    ICON = "anim"
+
+    _crowd_anim = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(ExportMotionActionShortcut, self).__init__(parent, name)
+        self.set_mirrored_action(self._crowd_anim.golaem_motion.initialize)
 
 
 class CrowdAnimMayaContext(MayaContext):
     task = flow.Parent().ui(hidden=True)
-    motion_manager = flow.Child(OpenMotionManagerAction)
+
+    export_motion = flow.Child(ExportMotionAction)
 
 
 class InitializeCrowdAnimShortcut(ActionMirror):
@@ -210,16 +182,61 @@ class OpenSceneActionShortcut(ActionMirror):
         self.set_mirrored_action(self._crowd.scene.maya_edit)
 
 
-class CrowdAnim(AssetTask):
+class AddAnimAction(SmksAction):
+    ICON = 'add'
+    _map = flow.Parent()
+    animation_name = flow.SessionParam("")
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.animation_name.set("%s%03d" % (self._map.mapped_type().__name__, len(self._map) + 1))
+        return super(AddAnimAction, self).get_buttons()
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        self._map.add(self.animation_name.get())
+        self._map.touch()
+
+
+class CrowdAnim(SmksMap, FolderMixin):
 
     ICON = "anim"
 
-    asset = flow.Parent(1).ui(hidden=True)
+    asset = flow.Parent().ui(hidden=True)
+    bank = flow.Parent(3).ui(hidden=True)
+    add_animation = flow.Child(AddAnimAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return CrowdAnimTask
+
+    def columns(self):
+        return ["Name", "Type", "Summary"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Type"] = item.file_type()
+        row["Summary"] = item.summary()
+
+    def get_settings(self):
+        return self.bank.settings
+
+
+class CrowdAnimTask(AssetTask):
+
+    ICON = "anim"
+
+    asset = flow.Parent(2).ui(hidden=True)
     scene = flow.Child(CrowdAnimMayaScene)
-    open_scene_shortcut = flow.Child(OpenSceneActionShortcut).ui(label="Open Scene")
-    init_shortcut = flow.Child(InitializeCrowdAnimShortcut)
+    open_scene_shortcut = flow.Child(OpenSceneActionShortcut).ui(label="Open Scene", hidden=True)
+    golaem_motion = flow.Child(GolaemMotion)
+    init_shortcut = flow.Child(InitializeCrowdAnimShortcut).ui(hidden=True)
+    export_motion = flow.Child(ExportMotionActionShortcut).ui(hidden=True, label="Export Motion", icon="anim")
     tools = flow.Child(CrowdAnimMayaContext).ui(hidden=True)
-    golaem_motions = flow.Child(GolaemMotionGroup)
+
 
     @classmethod
     def departments(cls):
@@ -242,6 +259,8 @@ class CrowdAnim(AssetTask):
     def get_context_node(self):
         return self.tools
 
+    def file_type(self):
+        return "Crowd Anim"
 
 
 
