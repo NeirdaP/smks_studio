@@ -226,9 +226,10 @@ class InitCompJob(OrganLocalJob):
 
     def run_job(self, worker):
         if self.reset.get():
-            self._document.do_init(self.get_settings(), self.inputs.get_inputs(), self.keep_open.get())
+            self._document.do_init(self.get_settings(), self.inputs.get_inputs())
+
         else:
-            self._document.add_inputs(self.inputs.get_inputs(), self.keep_open.get())
+            self._document.add_inputs(self.inputs.get_inputs())
 
     def get_settings(self):
         image_settings = self._task.get_settings().image
