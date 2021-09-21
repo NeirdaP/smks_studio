@@ -64,6 +64,7 @@ class PhotoshopDocument(File):
             raise RuntimeError("Cannot find Photoshop !")
         else:
 
+            doc_name = self.main_comp_name()
             height = settings['height']
             width = settings['width']
 
@@ -77,7 +78,7 @@ class PhotoshopDocument(File):
 
             # Add a new layer called Background.
             layer = document.artLayers.add()
-            layer.name = "Main"
+            layer.name = doc_name
 
             # Select the entire layer.
             document.selection.selectAll()
