@@ -231,6 +231,7 @@ class GolaemMotion(GolaemFile):
     def export_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
+        self.add_to_versioning()
         utils.ensure_golaem_loaded()
 
         root_jnt = self.get_root_joint()
