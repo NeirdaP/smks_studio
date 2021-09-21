@@ -1160,7 +1160,7 @@ def import_file(scene_path, namespace='', preserve_references=True, parent=None,
 
 
 def handle_baked_assignations(messager):
-    from third_party.smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
+    from smks_core.utils.maya.surfacing.shading import assign_from_baked_assignations
     assign_from_baked_assignations(None)
 
 
@@ -1836,8 +1836,8 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
-    from third_party.smks_core.utils.maya.surfacing import shading
-    import third_party.smks_core.utils.maya.shaders as shaders
+    from smks_core.utils.maya.surfacing import shading
+    import smks_core.utils.maya.shaders as shaders
 
     if not messager:
         messager = print_message
