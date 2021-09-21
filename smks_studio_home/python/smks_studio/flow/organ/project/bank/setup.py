@@ -65,13 +65,12 @@ class InitSetupWithModJob(MayaLocalJob):
         setup_scene.add_to_versioning()
 
         option_act = self.get_option_actor()
-        is_ref = self.get_type_actor()
+        type_ref = self.get_type_actor()
 
-        if option_act:
-            rigging_anim.init_setup_scene_with_mod(
-                maya_settings, setup_scene.path(),
-                mod_scene, asset, is_ref, option_act,  worker.message
-            )
+        rigging_anim.init_setup_scene_with_mod(
+            maya_settings, setup_scene.path(),
+            mod_scene, asset, type_ref, option_act,  worker.message
+        )
 
         step += 1
         worker.set_progress(step, nb_steps, 'Publishing Scene.')
