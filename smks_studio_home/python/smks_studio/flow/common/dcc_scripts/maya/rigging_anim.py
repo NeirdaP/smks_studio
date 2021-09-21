@@ -101,9 +101,9 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     utils.save_scene()
 
 
-def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, is_ref='Mod', do_actorize=False, messager=None):
+def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, type_ref='Mod', do_actorize=False, messager=None):
     from smks_studio.flow.common.dcc_scripts.maya import utils
-    from third_party.smks_core.rigging.actor import actorize
+    from smks_core.rigging.actor import actorize
 
     messager = messager or utils.print_message
 
@@ -113,12 +113,12 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, is_r
     utils.open_new_scene(setup_scene, maya_settings, messager)
 
     if do_actorize:
-        if is_ref == 'Mod Reference':
+        if type_ref == 'Mod Reference':
             utils.ensure_reference(mod_scene, namespace='mod', messager=messager)
             maya_meshes = utils.reference_roots(ref='mod')
             if len(maya_meshes):
                 actorize(maya_meshes, asset=asset)
-        elif is_ref == 'Mod':
+        elif type_ref == 'Mod':
             maya_mesh = utils.ls(transforms=True)
             actorize(maya_mesh, asset=asset)
         else:
@@ -241,9 +241,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
 
 def make_controller(name, node, dimensions=None):
     import logging
-    from third_party.smks_core.rigging import create
-    from third_party.smks_core.utils.maya.bounding_boxes import get_node_dimensions
-    from third_party.smks_core.utils.maya.lib import ALL_AXES
+    from smks_core.rigging import create
+    from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+    from smks_core.utils.maya.lib import ALL_AXES
 
     logging.getLogger("smks_core").setLevel(logging.DEBUG)
 
