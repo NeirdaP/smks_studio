@@ -139,9 +139,9 @@ class WorkerSession(KabaretSession):
                 profile_file = os.path.join("./.profiling",
                                             "%s_worker_%s_%s_.log" % (self._session_name, getpass.getuser(), int(time.time())))
                 with profiling(profile_file):
-                    exec (script, namespace, namespace)
+                    exec(script, namespace, namespace)
             else:
-                exec (script, namespace, namespace)
+                exec(script, namespace, namespace)
         except Exception as err:
             import traceback
             import time

@@ -101,15 +101,28 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     utils.save_scene()
 
 
-def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
-    messager = messager or utils.print_message
+def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, type_ref='Mod', do_actorize=False, messager=None):
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+    from smks_core.rigging.actor import actorize
 
-    if not os.path.exists(setup_scene):
-        utils.init_maya_scene(setup_scene, messager)
+    messager = messager or utils.print_message
 
     utils.open_new_scene(setup_scene, maya_settings, messager)
 
-    utils.ensure_reference(mod_scene, namespace='mod', messager=messager)
+    if type_ref == 'Mod Reference':
+        utils.ensure_reference(mod_scene, namespace='mod', messager=messager)
+        maya_meshes = utils.reference_roots(ref='mod')
+        if do_actorize:
+            if len(maya_meshes):
+                actorize(maya_meshes, asset=asset)
+    elif type_ref == 'Mod':
+        utils.import_file(mod_scene)
+        maya_mesh = utils.ls(transforms=True)
+        if do_actorize:
+            actorize(maya_mesh, asset=asset)
+    else:
+        pass
+
     utils.save_scene()
 
 
