@@ -107,22 +107,21 @@ def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, type
 
     messager = messager or utils.print_message
 
-    if not os.path.exists(setup_scene):
-        utils.init_maya_scene(setup_scene, messager)
-
     utils.open_new_scene(setup_scene, maya_settings, messager)
 
-    if do_actorize:
-        if type_ref == 'Mod Reference':
-            utils.ensure_reference(mod_scene, namespace='mod', messager=messager)
-            maya_meshes = utils.reference_roots(ref='mod')
+    if type_ref == 'Mod Reference':
+        utils.ensure_reference(mod_scene, namespace='mod', messager=messager)
+        maya_meshes = utils.reference_roots(ref='mod')
+        if do_actorize:
             if len(maya_meshes):
                 actorize(maya_meshes, asset=asset)
-        elif type_ref == 'Mod':
-            maya_mesh = utils.ls(transforms=True)
+    elif type_ref == 'Mod':
+        utils.import_file(mod_scene)
+        maya_mesh = utils.ls(transforms=True)
+        if do_actorize:
             actorize(maya_mesh, asset=asset)
-        else:
-            pass
+    else:
+        pass
 
     utils.save_scene()
 
