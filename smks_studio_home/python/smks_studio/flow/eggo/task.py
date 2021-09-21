@@ -17,6 +17,7 @@ import kabaret.flow as flow
 from smks_kabaret.flow import SmksAction
 
 # smks_studio.flow.eggo imports
+from smks_studio.flow.common.task import Planning
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.task import Task as _Task
@@ -114,6 +115,10 @@ class Task(_Task):
 
     with flow.group("Tech"):
         trash = flow.Child(TrashFolder).ui(hidden=True)
+
+    with flow.group("production"):
+        planning = flow.Child(Planning).ui(hidden=True)
+        _prod_tracker_id = flow.Param(0).ui(hidden=True)
 
     @classmethod
     def departments(cls):
