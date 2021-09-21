@@ -145,6 +145,16 @@ class GenericShot(SmksObject, FolderMixin):
     with flow.group("Tech"):
         remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
 
+    def get_task_file_prefix(self):
+        seq = self.sequence
+        film = seq.film
+
+        shot_name = self.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name + '_' + seq_name + '_' + shot_name + '-'
+
     def get_settings(self):
         return self.sequence.film.settings
 
