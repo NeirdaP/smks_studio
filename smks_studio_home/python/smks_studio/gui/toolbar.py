@@ -22,6 +22,7 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
     SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
+    SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supanewsletter/accueil"
     SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
 
     def __init__(self, session, view_id=None, hidden=False, area=None):
@@ -31,6 +32,7 @@ class SmksSessionToolBar(SessionToolBar):
 
         self.launcher_dialog = None  # lazy init
         self.supa_network_btn = QtWidgets.QPushButton(self)
+        self.supa_newsletter_btn = QtWidgets.QPushButton(self)
         self.supa_discord_btn = QtWidgets.QPushButton(self)
         self.supa_help_btn = QtWidgets.QPushButton(self)
         self.launcher_btn = QtWidgets.QPushButton(self)
@@ -41,7 +43,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.volume_slider = SoundSlider(self)
 
         self.buttons = [self.message_btn, self.launcher_btn,
-                        self.supa_network_btn, self.supa_help_btn, self.supa_discord_btn,
+                        self.supa_network_btn,self.supa_newsletter_btn, self.supa_help_btn, self.supa_discord_btn,
                         self.connect_btn]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
@@ -123,6 +125,10 @@ class SmksSessionToolBar(SessionToolBar):
         icon = resources.get_icon(('icons.gui', 'supa_network'))
         self.supa_network_btn.setIcon(icon)
         self.supa_network_btn.clicked.connect(self.open_supa_network)
+
+        icon = resources.get_icon(('icons.gui', 'supa_newletter'))
+        self.supa_newsletter_btn.setIcon(icon)
+        self.supa_newsletter_btn.clicked.connect(self.open_supa_newsletter)
 
         icon = resources.get_icon(('icons.flow', 'help'))
         self.supa_help_btn.setIcon(icon)
@@ -239,6 +245,10 @@ class SmksSessionToolBar(SessionToolBar):
     @classmethod
     def open_supa_network(cls):
         os.startfile(cls.SUPA_NETWORK)
+
+    @classmethod
+    def open_supa_newsletter(cls):
+        os.startfile(cls.SUPAMONKS_LETTER)
 
     def open_help(self):
         current_oid = self.flow_view().flow_page.current_oid()
