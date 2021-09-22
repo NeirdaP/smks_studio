@@ -31,9 +31,10 @@ PainterPlugin
 
 	function setExportPath(){
 			var destinationExport = Parameters.export_path;
-			var project = Parameters.project;
+			var project = "SupaPreset";
 			const words = destinationExport.split('/');
 			alg.log.info(destinationExport);
 			alg.mapexport.exportDocumentMaps(project, destinationExport, "png");
+
 	}
 }
