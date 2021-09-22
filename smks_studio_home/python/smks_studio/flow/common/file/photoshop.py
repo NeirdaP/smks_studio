@@ -58,7 +58,6 @@ class PhotoshopDocument(File):
                 height = settings['height']
                 width = settings['width']
                 docRef = ps.app.Documents.add(width, height, 72.0)
-                docRef.artLayers.add()
 
                 #Create fill object.
                 fillColor = ps.SolidColor()
@@ -109,6 +108,7 @@ class PhotoshopDocument(File):
         :return:
         """
         from photoshop import Session
+        from os import path
 
         with Session() as ps:
             # Start up Photoshop application
@@ -118,35 +118,40 @@ class PhotoshopDocument(File):
             if len(inputs) != 0:
                 psd_file = self.path_dirname() + '\\' + self.main_comp_name()
                 path_doc = str(psd_file) + ".psd"
-                ps.app.open(path_doc)
 
-                #list current layers in the document
-                list_layer = []
-                for layer_current_doc in ps.app.activeDocument.layers:
-                    list_layer.append(layer_current_doc.name)
+                if path.exists(path_doc):
 
-                for i in range(len(inputs)):
-                    exr_path = inputs[i][1]
-                    exr_name = inputs[i][0]
+                    ps.app.open(path_doc)
 
-                    if exr_name not in list_layer:
-                        ps.app.load(exr_path)
-                        ps.app.ActiveDocument.Selection.SelectAll()
-                        ps.app.ActiveDocument.Selection.Copy()
-                        ps.app.ActiveDocument.Close()
-                        ps.app.ActiveDocument.Paste()
-                        ps.app.ActiveDocument.activeLayer.name = exr_name
-                    else:
-                        print(exr_name, ' est deja present ds le document photoshop')
+                    #list current layers in the document
+                    list_layer = []
+                    for layer_current_doc in ps.app.activeDocument.layers:
+                        list_layer.append(layer_current_doc.name)
 
-            # Save document in PSD file
-            psd_file = self.path_dirname() + '\\' + self.main_comp_name()
-            doc = ps.app.activeDocument
-            options = ps.PhotoshopSaveOptions()
-            doc.saveAs(psd_file, options, True)
-            self.add_to_versioning()
-            if keep_open==False:
-                doc.close()
+                    for i in range(len(inputs)):
+                        exr_path = inputs[i][1]
+                        exr_name = inputs[i][0]
+
+                        if exr_name not in list_layer:
+                            ps.app.load(exr_path)
+                            ps.app.ActiveDocument.Selection.SelectAll()
+                            ps.app.ActiveDocument.Selection.Copy()
+                            ps.app.ActiveDocument.Close()
+                            ps.app.ActiveDocument.Paste()
+                            ps.app.ActiveDocument.activeLayer.name = exr_name
+                        else:
+                            print(exr_name, ' est deja present ds le document photoshop')
+
+                    # Save document in PSD file
+                    psd_file = self.path_dirname() + '\\' + self.main_comp_name()
+                    doc = ps.app.activeDocument
+                    options = ps.PhotoshopSaveOptions()
+                    doc.saveAs(psd_file, options, True)
+                    self.add_to_versioning()
+                    if keep_open==False:
+                        doc.close()
+                else:
+                    print('path not exist')
 
 
     #?? AFTER EFFECT ?? ASK TO STEEVE BEFORE DELETE
