@@ -212,7 +212,7 @@ class Client(object):
                     os.close(fd)
             os.makedirs(self.rvs_base)
             self.is_reversioned = True
-            time.sleep(5)
+            time.sleep(1)
 
     def _get_revision_data(self, revision, data_name):
         data_file = os.path.join(self.revs_path, revision, data_name) + '.rvs'
