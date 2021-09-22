@@ -37,14 +37,52 @@ class InitCrowdFXSceneActionShortcut(ActionMirror):
         self.set_mirrored_action(self._task.scene.initialize)
 
 
+class ExportCrowdCacheAction(flow.Action):
+    ICON = "init_character_file"
+    _context = flow.Parent()
+    CANCEL, OK = "Cancel", "Export"
+
+    def needs_dialog(self):
+
+        gscb_file_path = self.get_gscb_file_path()
+
+        return os.path.exists(gscb_file_path)
+
+    def get_buttons(self):
+        if os.path.exists(self.get_gscb_file_path()):
+            self.message.set("Golaem Cache Files already exist.\nConfirm Export")
+            return [self.CANCEL, self.OK]
+
+        else:
+            return
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+        if button == self.OK:
+            crowd_cache = self.get_crowd_cache()
+            crowd_cache.create_new_version("", True, message="Crowd Cache Export")
+            crowd_cache.export_files()
+
+    def get_crowd_cache(self):
+        return self._context.task.crowd_cache
+
+    def get_gscb_file_path(self):
+        return self._context.task.crowd_cache.get_gscb_file_path()
+
+
 class CrowdFXContext(MayaContext):
+
+    task = flow.Parent()
+    export_cache = flow.Child(ExportCrowdCacheAction)
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.ensure_golaem_loaded()
 
 
-class ExportCrowdCacheAction(RunJobAction):
+class ExportCrowdCacheJobAction(RunJobAction):
     ICON = 'add'
     _cache_folder = flow.Parent()
     _task = flow.Parent(2)
@@ -117,7 +155,7 @@ class ExportCrowdCacheJobs(SingleRunningJobs):
 
 class GolaemCacheFolder(Folder):
     crowd_task = flow.Parent()
-    export_crowd_cache = flow.Child(ExportCrowdCacheAction)
+    export_crowd_cache = flow.Child(ExportCrowdCacheJobAction)
 
     def export_files(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils

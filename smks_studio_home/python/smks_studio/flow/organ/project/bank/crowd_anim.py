@@ -123,17 +123,16 @@ class ExportMotionAction(flow.Action):
 
     def needs_dialog(self):
 
-        gcha_file_path = self.get_motion_file().path().replace("\\", "/")
-
-        return os.path.exists(gcha_file_path)
+        return True
 
     def get_buttons(self):
         if os.path.exists(self.get_motion_file().path().replace("\\", "/")):
-            self.message.set("Golaem Motion File (GMO) already exists.\nConfirm initialization")
+            self.message.set("Golaem Motion File (GMO) already exists.\nExport anyway?")
             return [self.CANCEL, self.OK]
 
         else:
-            return
+            self.message.set("Export Motion File")
+            return [self.CANCEL, self.OK]
 
     def run(self, button):
         if button == self.CANCEL:

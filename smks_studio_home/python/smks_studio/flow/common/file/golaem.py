@@ -122,10 +122,10 @@ class GolaemFile(File):
         pass
 
     def lock_file(self):
-        content = open(self.path(), "r")
-        str_content = content.read()
-        file = open(self.path(), "w+")
-        file.write(str_content)
+        with open(self.path(), "r") as f:
+            str_content = f.read()
+        with open(self.path(), "w") as f:
+            f.write(str_content)
 
     def get_scene(self):
         """
@@ -182,6 +182,7 @@ class GolaemMod(GolaemFile):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
         utils.ensure_golaem_loaded()
+        self.add_to_versioning()
 
         gcha_file = self.get_gcha_file()
         gcg_path = self.get_gcg_file_path()
@@ -231,6 +232,7 @@ class GolaemMotion(GolaemFile):
     def export_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
+        self.add_to_versioning()
         utils.ensure_golaem_loaded()
 
         root_jnt = self.get_root_joint()
