@@ -124,10 +124,7 @@ class MakeTx(Util):
 
         folder = os.path.dirname(image_path)
         regex = os.path.basename(image_path).replace('<UDIM>', "(\d{4})")  # Replace UDIM by a number with 4 digits
-        print(regex)
         files = [os.path.join(folder, f) for f in os.listdir(folder) if re.match('%s' % regex, f)]
-        print(files)
-        print(os.listdir(folder))
         for file in files:
             print('Looking for %r to prepare' % file)
             if os.path.isfile(file):
