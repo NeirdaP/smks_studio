@@ -54,12 +54,14 @@ class InitCrowdFXSceneJob(MayaLocalJob):
         crowd_fx_scene_path = self.get_for_crowd_fx_scene_path()
 
         glm_chars, shader_scenes, names = self.get_glm_infos()
+        duration = self._task.get_settings().fxs.crowd_simu_duration.get()
 
         NB_STEPS = 3
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Initializing Crowd FX Scene.')
-        utils.open_new_scene(crowd_fx_scene_path, maya_settings)
+        utils.open_new_scene(crowd_fx_scene_path, maya_settings, messager=worker.message)
+        utils.set_range(1, 1+duration, messager=worker.message)
 
         worker.set_progress(2, NB_STEPS, 'Importing Golaem Character Files.')
 

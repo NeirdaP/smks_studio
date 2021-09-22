@@ -58,6 +58,23 @@ class CompoRenderSettings(SmksObject):
         self.extension.set(compo_render_settings.extension.get())
 
 
+class MayaUnits(flow.values.ChoiceValue):
+
+    CHOICES = {
+        'centimeter': 1,
+        'decimeter': 2,
+        'meter': 3
+    }
+
+    DEFAULT = 'meter'
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_maya_value(self):
+        return self.CHOICES[self.get()]
+
+
 class MayaSettings(SmksObject):
     ICON = 'settings'
 

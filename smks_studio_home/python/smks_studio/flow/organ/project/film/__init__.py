@@ -19,7 +19,7 @@ from smks_studio.flow.common.action.video import QuickTime
 from smks_studio.flow.common.action.images import BABImageType
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 
-from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings
+from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings, MayaUnits
 
 from ..bank import FilmBank
 
@@ -174,11 +174,18 @@ class GlobalSettings(SmksObject):
         self.simulation_preroll.set(settings.simulation_preroll.get())
 
 
+class FXsSettings(SmksObject):
+
+    crowd_simu_duration = flow.Param(500)
+    crowd_units = flow.Param(MayaUnits.DEFAULT, MayaUnits)
+
+
 class FilmSettings(Settings):
 
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
+    fxs = flow.Child(FXsSettings)
 
     def set_settings(self, settings):
         super(FilmSettings, self).set_settings(settings)
