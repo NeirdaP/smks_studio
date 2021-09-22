@@ -157,10 +157,34 @@ class ExportMotionActionShortcut(ActionMirror):
         self.set_mirrored_action(self._crowd_anim.golaem_motion.initialize)
 
 
+class OpenMotionAction(SmksAction):
+
+    _crowd_anim = flow.Parent(2)
+
+    def run(self, button):
+        import maya.cmds as cmds
+        cmds.glmCharacterMaker(f=self._crowd_anim.golaem_motion.path().replace('\\', '/'))
+
+
+class SaveMotionAction(SmksAction):
+
+    _crowd_anim = flow.Parent(2)
+
+    def run(self, button):
+        import maya.cmds as cmds
+
+        cmds.glmExportMotion(
+            outputFile=self._crowd_anim.golaem_motion.path().replace('\\', '/'),
+            fromCharacterMaker=True
+        )
+
+
 class CrowdAnimMayaContext(MayaContext):
     task = flow.Parent().ui(hidden=True)
 
     export_motion = flow.Child(ExportMotionAction)
+    open_motion = flow.Child(OpenMotionAction)
+    save_motion = flow.Child(SaveMotionAction)
 
 
 class InitializeCrowdAnimShortcut(ActionMirror):
