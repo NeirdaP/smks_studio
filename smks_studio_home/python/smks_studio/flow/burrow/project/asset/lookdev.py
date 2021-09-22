@@ -117,7 +117,13 @@ class LookdevTask(AssetProductTask):
     def available_product_types(self):
         return [BlenderFBXforSubstance, BlenderModellingFBX, RenderProduct, BlenderLookdevProduct, BlenderSceneDescription]
 
+    def _create_lookdev_outputs(self, from_work):
+        self.ensure_product_from_work(from_work, BlenderAssetDescription, wait=True)
+        self.ensure_product_from_work(from_work, BlenderLookdevProduct, wait=True)
+        self.ensure_product_from_work(from_work, BlenderModellingFBX, wait=True)
+
     def on_validate(self, validated):
+        import threading
         from . import SetTask
         super(LookdevTask, self).on_validate(validated)
         from .actors import (
@@ -133,10 +139,8 @@ class LookdevTask(AssetProductTask):
                 actor_task.ensure_product_from_work(validated, SceneDescriptionActor, wait=False)
         else:
             if isinstance(validated, BlenderLookdevWork):
-                self.ensure_product_from_work(validated, BlenderAssetDescription)
-                self.ensure_product_from_work(validated, BlenderLookdevProduct)
-                self.ensure_product_from_work(validated, BlenderModellingFBX)
-
+                thread = threading.Thread(target=self._create_lookdev_outputs, args=[validated])
+                thread.start()
             elif isinstance(validated, BlenderModellingFBX):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
