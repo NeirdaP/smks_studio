@@ -63,7 +63,11 @@ def create_glm_entity(gcha, shader_file=None, name=None):
     cmds.connectAttr("{}.message".format(container_node), "{}.inBeContainer".format(glm_entity_node))
 
     if shader_file:
-        utils.import_file(shader_file)
+        new_nodes = utils.import_file(shader_file)
+        print(new_nodes)
+        cmds.hide(cmds.ls(new_nodes, transforms=True))
+
+    return glm_entity_node
 
 
 def get_crowd_containers_grp():

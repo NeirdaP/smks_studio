@@ -18,6 +18,7 @@ from ..shot_task import ShotTask
 from .cloth_fx import ClothFXMap
 from .hair_fx import HairFXMap
 from .crowd_fx import CrowdFXMap
+from .crowd_scene import CrowdLayoutFX
 
 
 class FxFileChoice(flow.values.ChoiceValue):
@@ -468,6 +469,20 @@ class CrowdFXGroup(SmksObject, FolderMixin):
 
     _shot = flow.Parent(2)
     crowd_fx_map = flow.Child(CrowdFXMap).ui(label=' ', expanded=True)
+    crowd_fx_layout = flow.Child(CrowdLayoutFX)
+
+    def __init__(self, parent, name):
+        super(CrowdFXGroup, self).__init__(parent, name)
+        self.scene = self.crowd_fx_layout
+
+    def get_shot(self):
+        return self._shot
+
+    def env_namespace(self):
+        return "Crowd"
+
+    def get_settings(self):
+        return self._shot.get_settings()
 
 
 class Fxs(ShotTask, FolderMixin):

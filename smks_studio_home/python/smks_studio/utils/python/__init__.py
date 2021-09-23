@@ -74,6 +74,7 @@ def get_call_script(callable, imports=[], litteral_args=None, litteral_kwargs=No
 
     return def_script, call_script
 
+
 def get_function_script(callable, imports=[]):
     '''
     Same as get_call_script, but without the call to the function.

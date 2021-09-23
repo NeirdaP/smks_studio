@@ -267,4 +267,15 @@ class GolaemMotion(GolaemFile):
         return self._task.scene.get_valid_filename()
 
 
+class GolaemLayout(GolaemFile):
+    # initialize = flow.Child(InitGolaemMotionAction).ui(label="Export Motion")
+    _task = flow.Parent()
 
+    def path_extension(self):
+        return "gscl"
+
+    def export_file(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
+        self.add_to_versioning()
+        utils.ensure_golaem_loaded()
