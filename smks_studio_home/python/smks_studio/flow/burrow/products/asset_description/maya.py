@@ -75,6 +75,9 @@ class MayaAssetDescription(AssetDescriptionJson):
                 connections = utils.cmds.listConnections(connections, d=False, s=True)
         return list(textures)
 
+    def get_asset_libraries(self):
+        return []
+
     def get_extra_description(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
