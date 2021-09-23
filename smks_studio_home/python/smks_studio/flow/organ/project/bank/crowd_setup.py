@@ -302,12 +302,18 @@ class SaveGlmCharAction(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-
+        gcha = self.get_gcha_file()
         current_file = utils.cmds.glmCharacterMaker(crf=True, outputFile=self.get_gcha_filepath())
         utils.cmds.glmCharacterMaker(fta=current_file, outputFile=self.get_gcha_filepath(), script=True)
 
+        gcha.lock_file()
+        gcha.do_publish("Updated", True)
+
     def get_gcha_filepath(self):
         return self._context.asset.for_crowd.golaem_character.path().replace("\\", "/")
+
+    def get_gcha_file(self):
+        return self._context.asset.for_crowd.golaem_character
 
 
 class ExportGlmModAction(flow.Action):
@@ -319,9 +325,10 @@ class ExportGlmModAction(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import golaem
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
+        gcg = self.get_gcg_file()
         golaem.export_gcg(self.get_gcha_path(), self.get_gcg_path())
+        gcg.lock_file()
+        gcg.do_publish("Updated", True)
 
     def get_gcha_path(self):
         return self._context.asset.for_crowd.golaem_character.path().replace("\\", "/")
@@ -329,7 +336,8 @@ class ExportGlmModAction(flow.Action):
     def get_gcg_path(self):
         return self._context.asset.for_crowd.golaem_model.path().replace("\\", "/")
 
-
+    def get_gcg_file(self):
+        return self._context.asset.for_crowd.golaem_model
 class LoadGolaemAction(flow.Action):
 
     ICON = "golaem"
