@@ -126,18 +126,9 @@ class MakeTx(Util):
         regex = os.path.basename(image_path).replace('<UDIM>', "(\d{4})")  # Replace UDIM by a number with 4 digits
         files = [os.path.join(folder, f) for f in os.listdir(folder) if re.match('%s' % regex, f)]
         for file in files:
-            print('Looking for %r to prepare' % file)
             if os.path.isfile(file):
-                cook_context.log('UDIM map %r found', file)
+                cook_context.debug('UDIM map %r found', file)
                 self.prepare_map(file, cook_context, input_space, output_space)
-        """ Old way to get all the UDIM files
-        for i in range(1001, 1040):  # Be careful because it can make
-            udim_path = path.replace('<UDIM>', str(i))
-            print('Looking for %r' % udim_path)
-            if os.path.isfile(udim_path):
-                cook_context.log('UDIM map %r found', udim_path)
-                self.prepare_map(udim_path, cook_context, input_space, output_space)
-        """
         return mipmap_path
 
     def post_cook(self, cook_context):
