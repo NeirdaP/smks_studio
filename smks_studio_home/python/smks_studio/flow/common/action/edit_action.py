@@ -49,8 +49,9 @@ class EditAction(SmksAction):
 
     @classmethod
     def run_for(cls, path):
-        import subprocess
-        return subprocess.Popen([cls.get_default_executable(''), path])
+        from photoshop import Session
+        with Session() as ps:
+            ps.app.load(path)
 
     def _get_edited_object(self):
         raise NotImplementedError('%s: %s' % (self.__class__.__mro__, self.oid()))
