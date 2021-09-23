@@ -22,6 +22,8 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
     SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
+    SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supanewsletter/accueil"
+    SUPA_TICKET_SUPPORT = "https://www.notion.so/supamonks/Tickets-page-d85b23a15c9947feacf4206ab2eca4d5"
     SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
 
     def __init__(self, session, view_id=None, hidden=False, area=None):
@@ -31,8 +33,10 @@ class SmksSessionToolBar(SessionToolBar):
 
         self.launcher_dialog = None  # lazy init
         self.supa_network_btn = QtWidgets.QPushButton(self)
+        self.supa_newsletter_btn = QtWidgets.QPushButton(self)
         self.supa_discord_btn = QtWidgets.QPushButton(self)
         self.supa_help_btn = QtWidgets.QPushButton(self)
+        self.supa_ticket_support_btn = QtWidgets.QPushButton(self)
         self.launcher_btn = QtWidgets.QPushButton(self)
         self.message_btn = QtWidgets.QPushButton(self)
         self.connect_btn = QtWidgets.QPushButton(self)
@@ -41,7 +45,8 @@ class SmksSessionToolBar(SessionToolBar):
         self.volume_slider = SoundSlider(self)
 
         self.buttons = [self.message_btn, self.launcher_btn,
-                        self.supa_network_btn, self.supa_help_btn, self.supa_discord_btn,
+                        self.supa_network_btn, self.supa_newsletter_btn, self.supa_help_btn, self.supa_ticket_support_btn,
+                        self.supa_discord_btn,
                         self.connect_btn]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
@@ -124,9 +129,19 @@ class SmksSessionToolBar(SessionToolBar):
         self.supa_network_btn.setIcon(icon)
         self.supa_network_btn.clicked.connect(self.open_supa_network)
 
+        icon = resources.get_icon(('icons.gui', 'supamonks_letter'))
+        self.supa_newsletter_btn.setIcon(icon)
+        self.supa_newsletter_btn.setToolTip("Link to the Supamonks letter")
+        self.supa_newsletter_btn.clicked.connect(self.open_supa_newsletter)
+
         icon = resources.get_icon(('icons.flow', 'help'))
         self.supa_help_btn.setIcon(icon)
         self.supa_help_btn.clicked.connect(self.open_help)
+
+        icon = resources.get_icon(('icons.gui', 'supa_ticket_support'))
+        self.supa_ticket_support_btn.setIcon(icon)
+        self.supa_ticket_support_btn.setToolTip("Link to the ticket's page ")
+        self.supa_ticket_support_btn.clicked.connect(self.open_supa_ticket_support)
 
         icon = resources.get_icon(('icons.gui', 'discord'))
         self.supa_discord_btn.setIcon(icon)
@@ -239,6 +254,14 @@ class SmksSessionToolBar(SessionToolBar):
     @classmethod
     def open_supa_network(cls):
         os.startfile(cls.SUPA_NETWORK)
+
+    @classmethod
+    def open_supa_newsletter(cls):
+        os.startfile(cls.SUPAMONKS_LETTER)
+
+    @classmethod
+    def open_supa_ticket_support(cls):
+        os.startfile(cls.SUPA_TICKET_SUPPORT)
 
     def open_help(self):
         current_oid = self.flow_view().flow_page.current_oid()

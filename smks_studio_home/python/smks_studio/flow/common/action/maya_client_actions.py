@@ -996,10 +996,11 @@ class AddVRAYSelectionSet(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
+        from smks_studio.flow.common.dcc_scripts.maya.shading import VRAY_SELECTION_SET_PREFIX
 
         if button is self.CANCEL:
             return
-        add_selection_to_set("vray_sel_%s" % self.selection_tag.get())
+        add_selection_to_set("%s%s" % (VRAY_SELECTION_SET_PREFIX, self.selection_tag.get()))
 
 
 # class OpenLibraryBrowserAction(flow.Action):
