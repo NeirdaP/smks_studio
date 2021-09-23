@@ -11,6 +11,7 @@ from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.golaem import GolaemMotion
 from smks_studio.flow.common.file.path import FolderMixin
+from smks_studio.flow.organ.project.bank.crowd_setup import OpenGolaemCharAction, SaveGlmCharAction
 from smks_kabaret.flow import SmksDynamicMap
 
 
@@ -180,10 +181,14 @@ class SaveMotionAction(SmksAction):
 
 class CrowdAnimMayaContext(MayaContext):
     task = flow.Parent().ui(hidden=True)
+    asset = flow.Parent(3).ui(hidden=True)
 
     export_motion = flow.Child(ExportMotionAction)
     open_motion = flow.Child(OpenMotionAction)
     save_motion = flow.Child(SaveMotionAction)
+    open_gcha = flow.Child(OpenGolaemCharAction)
+    save_gcha = flow.Child(SaveGlmCharAction)
+
 
 
 class InitializeCrowdAnimShortcut(ActionMirror):
