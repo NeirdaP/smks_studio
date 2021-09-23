@@ -231,25 +231,18 @@ class HookScriptsMap(SmksMap, FolderMixin):
         return hooks
 
 
-class LightingRessources(SmksMap, FolderMixin):
-    ICON = "folder"
-    aov_library = flow.Child(BlenderScene)
-    render_settings = flow.Child(JsonFile)
-
-
 class CommonResources(SmksObject, FolderMixin):
 
     ICON = 'bank'
 
     with flow.group("Lookdev"):
         lookdev_render_set = flow.Child(BlenderCommonResource)
-        aov_library = flow.Child(BlenderCommonResource)
-        render_settings = flow.Child(JsonCommonResource)
         lookdev_render_set_character = flow.Child(BlenderCommonResource)
         surfacing_base_file = flow.Child(SubstanceCommonProject)
 
     with flow.group("Lighting"):
-        lighting = flow.Child(LightingRessources)
+        aov_library = flow.Child(BlenderCommonResource)
+        render_settings = flow.Child(JsonCommonResource)
 
     with flow.group("Actors"):
         maya_missing_actor = flow.Child(MayaMissingActor)

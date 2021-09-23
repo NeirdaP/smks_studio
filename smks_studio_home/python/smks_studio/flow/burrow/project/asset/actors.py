@@ -135,7 +135,7 @@ class BlenderActor(BlenderProduct):
 
         # ADD CUSTOMS AOV
         project = self.root().project()
-        lib_aov = self._task.inputs.add_input_from_file(project.common_resources.lighting.aov_library)
+        lib_aov = self._task.inputs.add_input_from_file(project.common_resources.aov_library)
 
         for aov in ("normal_camera", "position_world", "holo_effect"):
             lighting.assign_aov(aov, aov_library_file=lib_aov.path())
