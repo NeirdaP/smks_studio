@@ -48,6 +48,7 @@ class KitsuClient(ProdTrackerClient):
         self._task_types = dict()
         self._status = dict()
         self._status_by_name = dict()
+        self._status_by_short_name = dict()
         self._asset_type = dict()
         self._persons = dict()
         self._current_user = None
@@ -529,9 +530,17 @@ class KitsuClient(ProdTrackerClient):
         gazu.shot.update_shot_data(shot, metadata)
 
     def _update_status(self):
-        for status in gazu.task.all_task_statuses():
+        self._status = dict()
+        self._status_by_name = dict()
+        self._status_by_short_name = dict()
+
+        # Only the function get_project return the project status but just the ID
+        project_status = gazu.project.get_project(self.project['id'])['task_statuses']
+
+        for status_id in project_status:
+            status = gazu.task.get_task_status(status_id)
             self._status[status['id']] = status
-            self._status_by_name[status['short_name']] = status
+            self._status_by_short_name[status['short_name']] = status
             self._status_by_name[status['name']] = status
 
     @handle_route_error
