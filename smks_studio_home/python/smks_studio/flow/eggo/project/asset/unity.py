@@ -12,6 +12,7 @@ def send_to_unity(asset, json_path):
     import json
 
     from .outputs import Outputs
+    from .surfacing import Surfacing
 
     logger = logging.getLogger("kabaret.smks_studio")
     asset_name = asset.name()
@@ -45,9 +46,23 @@ def send_to_unity(asset, json_path):
         "fbx version": fbx_version
     })
 
-    shutil.copyfile(fbx_src, fbx_dst)
+    try:
+        shutil.copyfile(fbx_src, fbx_dst)
+    except:
+        print("fbx of asset %s can't be copied" % asset_name)
 
-    # TODO: add anims and textures
+    # Copy textures outputs
+    text_folder_src = os.path.join(asset.tasks.get_task_of_type(Surfacing).path(), 'maps\\textures_painter')
+    text_folder_dst = os.path.join(dst, 'textures')
+
+    print("textures src : ", text_folder_src)
+    print("textures dst : ", text_folder_dst)
+    try:
+        shutil.copytree(text_folder_src, text_folder_dst)
+    except:
+        print("textures of asset %s can't be copied" % asset_name)
+
+    # TODO: add anims
 
     # Save datas in json file
     with open(json_path, 'w') as json_file:
