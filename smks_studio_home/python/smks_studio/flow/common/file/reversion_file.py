@@ -260,7 +260,7 @@ class ReversionSystem(VersioningSystem):
             return result
         for ver in vers:
             rev = self.get_version_revision(file, ver)
-            if rev == revision:
+            if rev == revision.name:
                 result.append(ver)
         return result
 

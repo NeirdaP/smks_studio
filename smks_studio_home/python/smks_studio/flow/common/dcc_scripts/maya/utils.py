@@ -533,6 +533,7 @@ def list_root_in_namespaces(namespace, messager=None):
                 break
     return roots
 
+
 def copy_attrs(src, dst, messager=None, to_skip=None):
     if not messager:
         messager = print_message
@@ -1120,27 +1121,80 @@ def reference_roots(ref):
         return []
 
 
-def import_file(scene_path, namespace='', preserve_references=True, parent=None, messager=None):
+def export_fbx_file(file_path, messager=None):
+    import tempfile
+    import shutil
+
+    messager = messager or print_message
+
+    cmds.loadPlugin('fbxmaya.mll')
+    file_type = "FBX export"
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    messager('Exporting File %s as %s' % (file_path, file_type))
+
+    tmpfile = tempfile.NamedTemporaryFile(suffix='.fbx', delete=False).name
+
+    try:
+        cmds.file(
+            tmpfile,
+            exportAll=True,
+            force=True,
+            type=file_type
+        )
+    except Exception as e:
+        raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+
+    shutil.move(tmpfile, file_path)
+
+
+def export_obj_file(file_path, messager=None):
+    cmds.loadPlugin('objExport.mll')
+    file_type = "OBJexport"
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    messager('Exporting File %s as %s' % (file_path, file_type))
+
+    try:
+        cmds.file(
+            file_path,
+            exportAll=True,
+            force=True,
+            type=file_type
+        )
+    except Exception as e:
+        raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+
+
+def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
     from smks_studio.utils.file import compute_smart_path
     messager = messager or print_message
 
     file_type = "mayaAscii"
-    if scene_path.endswith('.abc'):
+    if file_path.endswith('.abc'):
         ensure_alembic_loaded()
         file_type = "Alembic"
-    elif scene_path.endswith('.fbx'):
+    elif file_path.endswith('.fbx'):
         cmds.loadPlugin('fbxmaya.mll')
         file_type = "FBX"
-    elif scene_path.endswith('.mb'):
+    elif file_path.endswith('.mb'):
         file_type = "mayaBinary"
 
-    messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
-    if not os.path.isfile(compute_smart_path(scene_path)):
-        raise RuntimeError("%s (%s) is not a valid file to import" % (scene_path, file_type))
+    messager('Importing File (%s:)%s as %s' % (namespace, file_path, file_type))
+    if not os.path.isfile(compute_smart_path(file_path)):
+        raise RuntimeError("%s (%s) is not a valid file to import" % (file_path, file_type))
 
     if namespace:
         new_nodes = cmds.file(
-            scene_path,
+            file_path,
             i=True,
             type=file_type,
             namespace=namespace,
@@ -1149,7 +1203,7 @@ def import_file(scene_path, namespace='', preserve_references=True, parent=None,
         )
     else:
         new_nodes = cmds.file(
-            scene_path,
+            file_path,
             i=True,
             type=file_type,
             returnNewNodes=True,
