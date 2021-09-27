@@ -12,52 +12,81 @@ from smks_studio.flow.common.event_log import EventLog
 
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob
 from smks_studio.flow.common.file.file import File, InjectFileAction
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 # smks_studio.organ imports
 
 
-class InitializeModAction(flow.Action):
+class InitModJob(MayaLocalJob):
+    _mod = flow.Parent(2)
+    _project = flow.Parent(6)
+
+    def get_environment_namespace(self):
+        return "Maya", self._mod.scene.get_environment_namespace()
+
+    def get_maya_settings(self):
+        return self._project.get_settings()
+
+    def run_job(self, worker):
+        mod_scene = self._mod.scene
+        maya_settings = self.get_maya_settings()
+
+        worker.set_log_filename(self.get_log_filename())
+        worker.message('INIT MOD : ')
+
+        nb_steps = 2
+        step = 0
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Initializing scene.')
+
+        mod_scene.add_to_versioning()
+        self._mod.init_scene_with_fbx(maya_settings, self._mod.scene.path(), worker)
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Publishing scene.')
+        mod_scene.do_publish('Initialized', False)
+
+
+class InitModJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitModJob
+
+
+class InitializeModAction(RunJobAction):
     ICON = 'init-file'
 
-    CANCEL, OK, RESET = 'Cancel', 'Create', 'Reset'
-
-    _mod_scene = flow.Parent()
+    _scene = flow.Parent()
     _mod = flow.Parent(2)
+    _tasks = flow.Parent(3)
 
-    def allow_context(self, context):
-        return True
+    CANCEL, OK, FORCE_RESET = 'Cancel', 'Initialize', 'Force reset'
 
     def get_buttons(self):
-        if os.path.exists(self._mod_scene.path()):
-            self.message.set('Mod Scene exists! Reset?')
-            return [self.CANCEL, self.RESET]
-        else:
-            return [self.OK]
+        if os.path.exists(self._scene.path()):
+            self.message.set('Mod scene already exists. \nConfirm initialization ?')
+            return [self.CANCEL, self.FORCE_RESET]
+        self.message.set('Initialize Mod')
+        return [self.CANCEL, self.OK]
+
+    def _get_jobs(self, button):
+        return self._mod.init_mod_jobs
 
     def needs_dialog(self):
-        if os.path.exists(self._mod_scene.path()):
-            return True
-        else:
-            return False
+        return True
+
+    def _configure_job(self, job, button):
+        pass
 
     def run(self, button):
         if button == self.CANCEL:
             return
+        if os.path.exists(self._scene.path()) and button != self.FORCE_RESET:
+            return
 
-        env = self.root().project().get_environment("Maya")
-
-        scene = self._mod_scene
-        filename = scene.path()
-        file_content = env.empty_file_content(filename)
-        scene.add_to_versioning()
-
-        scene.lock()
-        with open(filename, 'w') as fd:
-            fd.write(file_content)
-        scene.do_publish('Initialisation', False)
-
-        self._mod_scene.touch()
+        super(InitializeModAction, self).run(button)
         self._mod.touch()
         return self.get_result(goto=self._mod.oid())
 
@@ -221,12 +250,13 @@ class Mod(AssetTask):
     scene = flow.Child(ModMayaTaskScene)
     publish = flow.Child(PublishAll)
 
+    init_mod_jobs = flow.Child(InitModJobs).ui(hidden=True)
+
     with flow.group("Pipe Stuff"):
         on_validate_options = flow.Child(OnValidateParams)
         log = flow.Child(EventLog).ui(hidden=True)
 
     _unit_test = flow.Child(ModUnitTest)
-
 
     def on_validate(self, rvs_file):
         from .setup import Setup
@@ -264,3 +294,18 @@ class Mod(AssetTask):
 
     def get_work_file(self):
         return self.scene
+
+    def init_scene_with_fbx(self, maya_settings, scene_path, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya.utils import import_file
+
+        utils.open_new_scene(scene_path, maya_settings, worker.message)
+        utils.save_scene()
+
+        fbx_path = self.fbx_files.path()
+
+        try:
+            import_file(fbx_path)
+            utils.save_scene()
+        except Exception as e:
+            raise RuntimeError("can't import FBX file because %s" % e)
