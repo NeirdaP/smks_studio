@@ -147,7 +147,12 @@ class CreateMultiAction(_CreateAssetAction):
 
     ICON = 'actors'
 
-    type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice)
+    type = flow.Param(next(iter(AssetTypeChoice.CHOICES.keys())), AssetTypeChoice).watched()
+    category = flow.Param('', CreateAssetCategoryChoice)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.type:
+            self.category.touch()
 
     def get_buttons(self):
         self.message.set("Enter asset names separated by space")
@@ -165,7 +170,8 @@ class CreateMultiAction(_CreateAssetAction):
                     self.message.set('The Asset %r already exists in %s.' % (asset_name, self._assets.name()))
                     continue
 
-                self._assets.add(asset_name, self.type.get_asset_type())
+                new_asset = self._assets.add(asset_name, self.type.get_asset_type())
+                new_asset.category.set(self.category.get())
                 self._assets.touch()
 
                 self.message.set('Asset %r Created.' % (asset_name,))
@@ -369,7 +375,7 @@ class Assets(SmksMap, FolderMixin):
     ICON = 'asset'
 
     create_asset = flow.Child(CreateOneAssetAction)
-    # create_multi = flow.Child(CreateMultiAction)    # TODO: set up the categories
+    create_multi = flow.Child(CreateMultiAction)    # TODO: set up the categories
     # create_from = flow.Child(CreateFromAction)      # TODO: set up the categories
 
     send_to_unity = flow.Child(SendMultiToUnity)
