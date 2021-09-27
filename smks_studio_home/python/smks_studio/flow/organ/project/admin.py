@@ -489,11 +489,14 @@ class ProdTrackerClientChoice(flow.values.ChoiceValue):
 
 class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
 
-    RND, APP, DIR_REV, INFO, OMIT, HLD, RTK_TECH, SUP_REV, TO_VALID, TO_DO, WTS, WIP =\
-            'RND', 'APP', 'DIR REV', 'INFO', 'OMIT', 'HLD', 'RTK TECH', 'SUP REV', 'TO VALID', 'TO DO', 'WTS', 'WIP'
-    CHOICES = [RND, APP, DIR_REV, INFO, OMIT, HLD, RTK_TECH, SUP_REV, TO_VALID, TO_DO, WTS, WIP]
-    DEFAULT = SUP_REV
+    CHOICES = set()
 
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        prod_tracker = self.root().project().production_tracker_client()
+        prod_tracker._update_status()
+        for i, status in prod_tracker._status_by_name.items():
+            self.CHOICES.add(status['short_name'])
 
 class ProdTrackerSettings(SmksObject):
 
