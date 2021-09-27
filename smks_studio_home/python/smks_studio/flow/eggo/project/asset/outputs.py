@@ -140,11 +140,19 @@ class MakeOutputsJob(MayaLocalJob):
 
     def run_job(self, worker):
         from .anim import Anim
-        anim_scene = self.output_task.asset.tasks.get_task_of_type(Anim).scene.filename.get()
-        setup_scene = self.output_task.asset.tasks.get_task_of_type(Anim).scene.filename.get()
+        from .setup import Setup
+        setup_scene = self.output_task.asset.tasks.get_task_of_type(Setup).scene.filename.get()
         fbx = self.output_task.fbx.filename.get()
         obj = self.output_task.obj.filename.get()
-        anim_bank = self.output_task.anim
+
+        if type(self.output_task.asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
+            anim_scene = self.output_task.asset.tasks.get_task_of_type(Anim).scene.filename.get()
+            anim_bank = self.output_task.anim
+        else:
+            self.output_task.make_outputs_group.submit.do_anim.set(False)
+            anim_scene = None
+            anim_bank = None
+
         maya_settings = self.get_maya_settings()
 
         worker.set_log_filename(self.get_log_filename())
@@ -152,8 +160,8 @@ class MakeOutputsJob(MayaLocalJob):
         self.output_task.touch()
         
     def get_maya_settings(self):
-        from .anim import Anim
-        return self.output_task.asset.tasks.get_task_of_type(Anim).get_settings()
+        from .setup import Setup
+        return self.output_task.asset.tasks.get_task_of_type(Setup).get_settings()
 
 
 
@@ -176,28 +184,6 @@ class GoToLastUpdateJobAction(GoToLastJobAction):
 
     def jobs_list(self):
         return [self.outputs.make_outputs_group.jobs]
-
-
-
-"""class SendToUnityAction(SmksAction):
-
-    SHOW_IN_PARENT_INLINE = True
-
-    _outputs = flow.Parent()
-
-    CANCEL, OK = 'Cancel', 'Go for it man !'
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.message.set("Do you want to send %s asset to Unity ?" % self._outputs._asset.name())
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        if button != self.CANCEL:
-            print("La j'envoie dans unity")"""
-
 
 
 class Outputs(AssetTask):
