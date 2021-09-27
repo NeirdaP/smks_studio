@@ -9,3 +9,4 @@ pywin32; python_version >= '3.6'
 gazu
 opentimelineio==0.11.0
 requests; python_version >= '3.6'
+photoshop-python-api 0.17.0
