@@ -17,22 +17,8 @@ from smks_studio.flow.common.action.maya_client_actions import (
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
-from ...objectslib import cases
-
 from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
-
-
-class GotoUseCaseAction(cases.GotoUseCaseAction):
-    CASE_CATEGORY = 'GYM'
-
-    _setup = flow.Parent()
-
-    def _get_asset(self):
-        return self._setup.asset
-
-    def _get_log(self):
-        return self._setup.log
 
 
 class InitSetupWithModJob(MayaLocalJob):
@@ -314,8 +300,6 @@ class Setup(AssetTask):
 
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
     # on_validate_options = flow.Child(OnSetupValidateParams)
-
-    goto_use_case = flow.Child(GotoUseCaseAction)
 
     log = flow.Child(EventLog).ui(hidden=True)
     _unit_test = flow.Child(SetupUnitTest)
