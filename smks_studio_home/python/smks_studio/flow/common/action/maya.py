@@ -33,7 +33,8 @@ class MayaEdit(EditAction):
         except:
             import traceback
 
-            logging.getLogger('kabaret.smks_studio.maya').debug('No _maya_context node found, using the scene parent...')
+            logging.getLogger('kabaret.smks_studio.maya').debug(
+                'No _maya_context node found, using the scene parent...')
             logging.getLogger('kabaret.smks_studio.maya').debug('\n'.join((
                 '<<<<<-------',
                 traceback.format_exc(),
