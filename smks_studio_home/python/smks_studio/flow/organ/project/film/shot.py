@@ -18,7 +18,7 @@ from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 
 from smks_studio.flow.common.file.cloning import CloneAction
 
-from .casting import Casting
+from smks_studio.flow.organ.project.casting import Casting
 from .anim import Anim, RumbaAnim
 from .anim_bake import AnimBake, RumbaBake
 from .lighting import Lighting

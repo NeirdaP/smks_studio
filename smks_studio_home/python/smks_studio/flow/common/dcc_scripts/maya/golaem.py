@@ -224,7 +224,6 @@ def edit_gscb(file_path, cache_dir="", start_frame="", end_frame=""):
             items["cacheDir"] = cache_dir
         if start_frame:
             items["startFrame"] = str(start_frame)
-            print("II")
         if end_frame:
             items["endFrame"] = str(end_frame)
 

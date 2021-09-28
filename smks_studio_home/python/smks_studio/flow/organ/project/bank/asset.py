@@ -16,7 +16,6 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
-
 from smks_studio.flow.common.file.cloning import CloneAction
 
 from .mod import Mod
@@ -29,6 +28,7 @@ from .shad_anim import ShadAnim
 from .shad_render import ShadRender
 from .for_crowd import ForCrowd
 from .crowd_anim import CrowdAnim
+from .crowd_asset_fx_map import CrowdAssetFXMap
 
 
 class RemoveAssetAction(SmksAction):
@@ -399,6 +399,7 @@ class Asset(SmksObject, FolderMixin):
     setup = flow.Child(Setup)
     fx_setup = flow.Child(FXSetup)
     crowd_anim = flow.Child(CrowdAnim)
+    crowd_fx = flow.Child(CrowdAssetFXMap)
 
     with flow.group("Actors"):
         shad_anim = flow.Child(ShadAnim)

@@ -17,7 +17,7 @@ from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
 from ..shot_task import ShotTask
 from .cloth_fx import ClothFXMap
 from .hair_fx import HairFXMap
-from .crowd_fx import CrowdFXMap
+from .crowd_shot_fx import CrowdShotFXMap
 from .crowd_scene import CrowdLayoutFX
 
 
@@ -468,7 +468,7 @@ class CrowdFXGroup(SmksObject, FolderMixin):
     ICON = 'golaem'
 
     _shot = flow.Parent(2)
-    crowd_fx_map = flow.Child(CrowdFXMap).ui(label=' ', expanded=True)
+    crowd_fx_map = flow.Child(CrowdShotFXMap).ui(label=' ', expanded=True)
     crowd_fx_layout = flow.Child(CrowdLayoutFX)
 
     def __init__(self, parent, name):

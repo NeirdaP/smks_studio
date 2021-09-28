@@ -1,60 +1,35 @@
-"""
-Crowd FX module (Golaem)
-"""
 import os
-import tempfile
 import shutil
+import tempfile
 
 from kabaret import flow
-from smks_kabaret.flow import SmksMap, SmksAction
-from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.utils.flow_utils import ActionMirror
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+
 from smks_studio.flow.common.file.file import Folder
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import RunJobAction, MayaLocalJob, SingleRunningJobs
 
 
-from .fx_task import FXTask
-from .crowd_scene import CrowdFXScene
+class CrowdFields(flow.values.MultiChoiceValue):
+    ICON = "population_tool"
 
-
-class OpenCrowdFXSceneActionShortcut(ActionMirror):
-    ICON = "maya"
-
-    _task = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(OpenCrowdFXSceneActionShortcut, self).__init__(parent, name)
-        self.set_mirrored_action(self._task.scene.maya_edit)
-
-
-class InitCrowdFXSceneActionShortcut(ActionMirror):
-    ICON = "maya"
-    _task = flow.Parent()
-
-    def __init__(self, parent, name):
-        super(InitCrowdFXSceneActionShortcut, self).__init__(parent, name)
-        self.set_mirrored_action(self._task.scene.initialize)
+    def choices(self):
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
+        crowd_fields = golaem.get_crowd_field_nodes()
+        return crowd_fields
 
 
 class ExportCrowdCacheAction(flow.Action):
     ICON = "init_character_file"
     _context = flow.Parent()
     CANCEL, OK = "Cancel", "Export"
+    #crowd_fields = flow.Param([], CrowdFields)
 
     def needs_dialog(self):
-
-        gscb_file_path = self.get_gscb_file_path()
-
-        return os.path.exists(gscb_file_path)
+        return True
 
     def get_buttons(self):
-        if os.path.exists(self.get_gscb_file_path()):
-            self.message.set("Golaem Cache Files already exist.\nConfirm Export")
-            return [self.CANCEL, self.OK]
 
-        else:
-            return
+        self.message.set("Choose crowd fields to export")
+        return [self.CANCEL, self.OK]
 
     def run(self, button):
 
@@ -67,19 +42,6 @@ class ExportCrowdCacheAction(flow.Action):
 
     def get_crowd_cache(self):
         return self._context.task.crowd_cache
-
-    def get_gscb_file_path(self):
-        return self._context.task.crowd_cache.get_gscb_file_path()
-
-
-class CrowdFXContext(MayaContext):
-
-    task = flow.Parent()
-    export_cache = flow.Child(ExportCrowdCacheAction)
-
-    def on_maya_load(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.ensure_golaem_loaded()
 
 
 class ExportCrowdCacheJobAction(RunJobAction):
@@ -162,15 +124,28 @@ class GolaemCacheFolder(Folder):
         from smks_studio.flow.common.dcc_scripts.maya import golaem
         start_frame = int(utils.cmds.playbackOptions(q=True, min=True))
         end_frame = int(utils.cmds.playbackOptions(q=True, max=True))
-        crowd_field_nodes = golaem.get_crowd_field_nodes()
+        crowd_fields = golaem.get_crowd_field_nodes()
 
-        if crowd_field_nodes:
+        self.export_simulation(crowd_fields,
+                               start_frame=start_frame,
+                               end_frame=end_frame)
+
+    def export_simulation(self, crowd_fields, start_frame=None, end_frame=None):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
+
+        if not start_frame:
+            start_frame = int(utils.cmds.playbackOptions(q=True, min=True))
+        if not end_frame:
+            end_frame = int(utils.cmds.playbackOptions(q=True, max=True))
+
+        if crowd_fields:
             temp_cache_folder = self.get_temp_cache_folder()
-            for crowd_field_node in crowd_field_nodes:
+            for crowd_field in crowd_fields:
                 utils.ensure_golaem_loaded()
                 utils.cmds.glmBatchCrowdSimulationExporter(startFrame=start_frame,
                                                            endFrame=end_frame,
-                                                           crowdFieldNode=crowd_field_node,
+                                                           crowdFieldNode=crowd_field,
                                                            scExpName="{}_golaem_cache".format(self.crowd_task.name()),
                                                            scExpOutDir=temp_cache_folder,
                                                            exportFromCache=False)
@@ -199,51 +174,3 @@ class GolaemCacheFolder(Folder):
     def validate_gscb(self):
         from smks_studio.flow.common.dcc_scripts.maya import golaem
         golaem.edit_gscb(self.get_valid_gscb_file_path(), self.get_valid_filename().replace("\\", "/"))
-
-
-class CrowdFX(FXTask):
-
-    scene = flow.Child(CrowdFXScene)
-    init_scene = flow.Child(InitCrowdFXSceneActionShortcut).ui(hidden=True)
-    open_scene = flow.Child(OpenCrowdFXSceneActionShortcut).ui(hidden=True)
-    crowd_cache = flow.Child(GolaemCacheFolder)
-    cache_jobs = flow.Child(ExportCrowdCacheJobs).ui(hidden=True)
-    maya_tools = flow.Child(CrowdFXContext).ui(hidden=True)
-
-    def get_context_node(self):
-        return self.maya_tools
-
-    def on_validate(self, rvs_file):
-        super(CrowdFX, self).on_validate(rvs_file)
-
-    def summary(self):
-        return self.scene.summary()
-
-
-class AddCrowdFXAction(SmksAction):
-    ICON = 'add'
-    _map = flow.Parent()
-    crowd_name = flow.SessionParam("")
-
-    def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-        self.crowd_name.set("%s%03d" % (self._map.mapped_type().__name__, len(self._map) + 1))
-        return super(AddCrowdFXAction, self).get_buttons()
-
-    def run(self, button):
-        if button is self.CANCEL:
-            return
-        self._map.add(self.crowd_name.get())
-        self._map.touch()
-
-
-class CrowdFXMap(SmksMap, FolderMixin):
-    ICON = 'golaem'
-
-    add_crowd = flow.Child(AddCrowdFXAction)
-
-    @classmethod
-    def mapped_type(cls):
-        return CrowdFX

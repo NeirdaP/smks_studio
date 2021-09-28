@@ -25,7 +25,8 @@ from ..bank import FilmBank
 
 from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
-from .fxs.crowd_fx import CrowdFX, AddCrowdFXAction
+from smks_studio.flow.organ.project.bank.crowd_asset_fx import CrowdAssetFX
+from ..bank.crowd_asset_fx_map import AddCrowdFXAction
 
 
 class CreateEditCutAction(flow.Action):
@@ -229,7 +230,7 @@ class RemoveFilmAction(SmksAction):
         films.touch()
 
 
-class FilmCrowdFX(CrowdFX):
+class FilmCrowdFX(CrowdAssetFX):
     _sequence = flow.Parent(2)
 
     def get_shot(self):
