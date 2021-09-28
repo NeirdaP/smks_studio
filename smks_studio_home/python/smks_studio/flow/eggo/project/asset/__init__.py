@@ -132,7 +132,17 @@ class CreateOneAssetAction(_CreateAssetAction):
                              % (asset_name, self._assets.name()))
             return self.get_result(close=False)
 
-        new_asset = self._assets.add(asset_name, self.type.get_asset_type())
+        if self.type.get() is 'Char':
+            if self.category.get() == "Eggo":
+                type_name = 'CH01_'
+            elif self.category.get() == "Enemy":
+                type_name = 'CH02_'
+            else:
+                type_name = 'CH03_'
+        else:
+            type_name = ''
+
+        new_asset = self._assets.add(type_name + asset_name, self.type.get_asset_type())
         new_asset.category.set(self.category.get())
         self._assets.touch()
 
