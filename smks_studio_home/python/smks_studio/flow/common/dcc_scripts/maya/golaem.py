@@ -5,7 +5,7 @@ Golaem utils module
 import maya.cmds as cmds
 import json
 from . import utils
-from smks_core.utils.maya import attributes
+from smks_core.utils.maya import connections
 
 CROWD_MANAGER_TRANSFORM = "crowd_manager"
 CROWD_MANAGER = "{}_shape".format(CROWD_MANAGER_TRANSFORM)
@@ -43,7 +43,7 @@ def create_glm_entity(gcha, shader_file=None, name=None):
     cmds.parent(glm_entity_transform, entity_grp)
 
     # connect entity to crowd manager
-    available_attr = attributes.get_available_attr_from_multi("{}.inEntityTypes".format(crowd_manager))
+    available_attr = connections.get_available_attr_from_multi("{}.inEntityTypes".format(crowd_manager))
     cmds.connectAttr("{}.message".format(glm_entity_node), available_attr)
 
     # connect color of node in viewport
