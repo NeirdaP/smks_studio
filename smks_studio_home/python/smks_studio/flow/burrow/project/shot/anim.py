@@ -704,7 +704,7 @@ class MayaAnimWork(MayaWork):
 
             topass = {}
             parents = cmds.listRelatives('ASSETS|CM', children=True, fullPath=True)
-            for ns in ns_set:
+            for ns in ns_set:  # remove bad namespaces involved by Ubi camera
                 try:
                     nodes = cmds.namespaceInfo(ns, listNamespace=True, dagPath=True, recurse=True)
                     parent = [i for i in nodes if i in parents]
@@ -727,8 +727,9 @@ class MayaAnimWork(MayaWork):
                             topass[ns.replace(':CM_', '')] = ns
 
             for shot in shot_list:
-                if '_Sh' not in shot.name():
-                    continue
+                # Code relevant only for RRSpecial
+                # if '_Sh' not in shot.name():
+                #     continue
                 self.load_shot_sounds(shot, sequence_in)
                 if shot.name() in topass:
                     print('PASS REFCAMERA ALREADY EXISTS:', shot.name())

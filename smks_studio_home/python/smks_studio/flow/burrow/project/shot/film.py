@@ -242,6 +242,9 @@ class Film(SmksObject, FolderMixin):
     def path_dirname(self):
         return os.path.join(super(Film, self).path_dirname(), self.FOLDER)
 
+    def get_settings(self):
+        return self.settings
+
 
 class FilmTypeChoice(flow.values.ChoiceValue):
 

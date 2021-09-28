@@ -556,7 +556,8 @@ class Shot(TasksGroupTask):
     def get_cameras(self):
         # TODO: set camera name from CameraTask
         camera_task = self.get_task_of_type(CameraTask)
-        return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name()]
+        return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name(),
+                "*%s*:camera*" % self.name()]
 
     def reset_tasks_types(self):
         for name in self.tasks.mapped_names():

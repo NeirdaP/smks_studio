@@ -120,7 +120,6 @@ class Sequence(TasksGroupTask):
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)
         sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
 
-
     explore = flow.Child(ExploreEditAction)
 
     def get_settings(self):
@@ -131,6 +130,12 @@ class Sequence(TasksGroupTask):
 
     def files_prefix(self):
         return '%s_%s' % (self.film.name(), self.name())
+
+    def get_sequence_shots(self, get_sorted=True):
+        shots = self.shots.mapped_items()
+        if get_sorted:
+            shots = sorted(shots, key=lambda shot: shot.montage.first.get())
+        return shots
 
 
 class CreateSequenceAction(SmksAction):
