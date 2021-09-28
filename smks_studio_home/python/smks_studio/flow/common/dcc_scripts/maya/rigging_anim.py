@@ -257,3 +257,54 @@ def make_controller(name, node, dimensions=None):
         cmds.parent(node, controller)
     except Exception as e:
         print("Cannot parent %s to %s: %s" % (node, controller, e))
+
+
+def import_studiolib():
+    import supa.third_party as lib
+    import sys
+    import os
+
+    studiolib_face_path = os.path.join(
+        os.path.dirname(lib.__file__), "studiolibrary")
+    studiolib_python_path = os.path.join(studiolib_face_path, "src")
+    if studiolib_python_path not in sys.path:
+        sys.path.append(studiolib_python_path)
+
+
+def export_anim_file(animPathToExport, file_path, objects=None, messager=None):
+
+    import_studiolib()
+
+    from studiolibrarymaya import animitem
+    import maya.cmds as cmds
+    import tempfile
+    import shutil
+
+    if objects is None:
+        objects = cmds.ls(selection=True) or []
+
+    animitem.load(animPathToExport, objects=objects, option='replace all', connect=False, currentTime=False)
+
+    cmds.loadPlugin('fbxmaya.mll')
+    file_type = "FBX export"
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    messager('Exporting File %s as %s' % (file_path, file_type))
+
+    tmpfile = tempfile.NamedTemporaryFile(suffix='.fbx', delete=False).name
+
+    try:
+        cmds.file(
+            tmpfile,
+            exportAll=True,
+            force=True,
+            type=file_type
+        )
+    except Exception as e:
+        raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+
+    shutil.move(tmpfile, file_path)
