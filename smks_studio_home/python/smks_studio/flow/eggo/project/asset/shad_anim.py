@@ -1,0 +1,489 @@
+"""
+Actor Module (Historically Shad Anim)
+"""
+
+# lib imports
+
+import os
+import logging
+
+import kabaret.flow as flow
+
+from smks_kabaret.flow import SmksObject
+
+# kabaret.flow.objects imports
+
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+
+# smks_studio.flow.organ imports
+
+from .asset_task import AssetTask, MayaTaskScene
+from smks_studio.flow.common.file.alembic import AlembicArchive
+from smks_studio.flow.common.file.rumba import RumbaNode
+from smks_studio.flow.common.event_log import EventLog
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
+                                                    SingleRunningJobs, RunJobAction
+
+
+class InitShadAnimJob(MayaLocalJob):
+
+    _shad_anim = flow.Parent(3)
+    _task_group = flow.Parent(2)
+
+    def get_environment_namespace(self):
+        return "Maya", self._shad_anim.scene.get_environment_namespace()
+
+    def run_job(self, worker):
+        # do what you want to get the value of parameters:
+        setup_scene = self.get_setup_scene()
+        shad_anim_scene = self._task_group.shad_anim.scene
+        shad_scene_path = shad_anim_scene.path()
+
+        maya_settings = self.get_maya_settings()
+        
+        # turn the function to execute to python code
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+
+        NB_STEPS = 3
+
+        worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(1, NB_STEPS, 'Initializing Shad Anim.')
+
+        shad_anim_scene.add_to_versioning()
+        rigging_anim.init_shad_anim(
+            maya_settings, setup_scene, shad_scene_path, worker.message
+        )
+        shad_anim_scene.do_publish("Initialize", True)
+
+    def get_setup_scene(self):
+        return self._task_group.shad_anim.asset.setup.scene.get_valid_filename()
+
+    def get_maya_settings(self):
+        return self._task_group.shad_anim.get_settings().get_maya_settings_dict()
+
+    def on_validated_shad_anim(self):
+        # When a file is published/validated outside the flow, the on_validate is not
+        # called. We do it ourselves:
+        self._task_group.shad_anim.scene.trigger_on_validate()
+
+        
+class SubmitInitializeAction(RunJobAction):
+    
+    def __init__(self, *args, **kwargs):
+        super(SubmitInitializeAction, self).__init__(*args, **kwargs)
+
+    def _configure_job(self, job, button):
+        pass
+
+    def do_init_from_setup(self):
+        self._parent.shad_anim.log.add_entry('Initialize', 'Setup was updated and requested an Initialization.')
+        self.run('any button')
+
+
+class InitializeJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitShadAnimJob
+
+    def _update_stats(self, message):
+        message.set('No Statistic for shad anim init :/')
+
+
+class InitializeGroup(SmksObject):
+
+    ICON = 'job'
+
+    shad_anim = flow.Parent()
+    
+    submit = flow.Child(SubmitInitializeAction)
+    jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
+
+
+class BuildActorJob(MayaLocalJob):
+
+    validate = flow.Param(False).ui(editor='bool')
+    _task_group = flow.Parent(2)
+    _project = flow.Parent(7)
+
+    def get_environment_namespace(self):
+        from .setup import Setup
+        return "Maya", self._task_group.shad_anim.asset.tasks.get_task_of_type(Setup).scene.get_environment_namespace()
+
+    def run_job(self, worker):
+        setup_scene = self.get_setup_scene()
+        for_anim_scene = self.get_for_anim_scene()
+        rumba_node = self.get_rumba_node()
+        static_cache, static_cache_write_path = self.get_static_cache_paths()
+        after_reap_script = self.get_after_reap_script()
+        also_validate = self.validate.get()
+
+        project = self.root().project()
+        maya_settings = self.get_maya_settings()
+
+        worker.set_log_filename(self.get_log_filename())
+        self._task_group.shad_anim.build_actor(worker, maya_settings, setup_scene, for_anim_scene,
+                                               rumba_node, static_cache, static_cache_write_path,
+                                               after_reap_script, also_validate)
+        self._task_group.shad_anim.scene.touch()
+        self._task_group.shad_anim.touch()
+
+    def get_for_anim_scene(self):
+        return self._task_group.shad_anim.scene.filename.get()
+
+    def get_rumba_node(self):
+        return self._task_group.shad_anim.rumba_node.filename.get()
+
+    def get_setup_scene(self):
+        from .setup import Setup
+        return self._task_group.shad_anim.asset.tasks.get_task_of_type(Setup).scene.get_valid_filename().replace('\\', '/')
+
+    def get_static_cache_paths(self):
+        return (
+            self._task_group.shad_anim.static_cache.filename.get(),
+            self._task_group.shad_anim.static_cache.filename.get()
+        )
+
+    def get_after_reap_script(self):
+        script = self._task_group.shad_anim.asset.project.get_for_anim_script()
+        if script and os.path.isfile(script):
+            try:
+                with open(script):
+                    return script
+            except Exception as e:
+                logging.getLogger('kabaret.smks_studio.organ').warning("Error: %r\nCan't read %r" % (str(e), script))
+        else:
+            logging.getLogger('kabaret.smks_studio.organ').info("No hook executed")
+        return ''
+    
+    def on_validated_for_anim(self):
+        # When a file is published/validated outside the flow, the on_validate is not
+        # called. We do it ourselves:
+        self._task_group.shad_anim.scene.trigger_on_validate()
+
+    def set_use_static_cache(self, b):
+        self._task_group.shad_anim.use_static_cache.set(bool(b))
+
+    def get_maya_settings(self):
+        return self._project.get_settings()
+
+
+class SubmitBuildActorAction(RunJobAction):
+
+    _shad_anim = flow.Parent(2)
+    validate = flow.SessionParam(None).ui(editor='bool')
+
+    def __init__(self, parent, name):
+        super(SubmitBuildActorAction, self).__init__(parent, name)
+
+        # TODO: see why creates an error
+        # auto_validate = self._shad_anim.get_settings().global_settings.auto_validate_actor.get()
+        # self.validate.set_default_value(auto_validate)
+        # self.validate.set(auto_validate)
+    
+    def action_brief(self):
+        return "Build all files necessary for the animation, especially the forAnim maya scene"
+
+    def _configure_job(self, job, button):
+        for_anim_script = self._shad_anim.asset.project.get_for_anim_script()
+        if for_anim_script:
+            if not os.path.isfile(for_anim_script):
+                logging.getLogger('kabaret.smks_studio.for_anim')\
+                    .warning("%r is not a valid Hook.\n"
+                             "Please refer to your lead." % for_anim_script)
+        job.validate.set(self.validate.get())
+
+    def run(self, button):
+        self._get_jobs(button).unlock(5)
+        super(SubmitBuildActorAction, self).run(button)
+        self._shad_anim.touch()
+
+    def submit_from_shad_anim(self):
+        self.run('any button')
+
+    def submit_from_setup(self):
+        self.run('any button')
+
+
+class BuildActorJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return BuildActorJob
+
+
+class BuildActorGroup(SmksObject):
+
+    ICON = 'job'
+
+    shad_anim = flow.Parent()
+
+    submit = flow.Child(SubmitBuildActorAction)
+    jobs = flow.Child(BuildActorJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
+
+
+class OnValidateParams(OnValidateOptions):
+
+    ICON = 'rvs_valid'
+
+    build_actor = flow.Param(True).ui(editable=False)
+
+
+class ForAnimScene(MayaTaskScene):
+
+    def path_basename(self):
+        """ Overridden to use 'for_anim' instead of task name 'shad_anim'. """
+        ext = self.path_extension()
+        ext = ext and ('.'+ext) or ''
+        task_name = 'for_anim'
+        asset_name = self._asset_task.asset.name()
+        return asset_name+'_'+task_name+ext 
+
+
+class ForAnimRumbaNode(RumbaNode):
+
+    ICON = 'rumba'
+
+    _asset_task = flow.Parent()
+    _to_bake = flow.Param([])
+
+    def path_extension(self):
+        return 'rumbanode'
+
+    def path_basename(self):
+        """ Overridden to use 'for_anim' instead of task name 'shad_anim'. """
+        ext = self.path_extension()
+        ext = ext and ('.'+ext) or ''
+        task_name = 'for_anim'
+        asset_name = self._asset_task.asset.name()
+        return asset_name+'_'+task_name+ext
+
+
+def supa_check_shad_anim(message, status):
+    import smks_studio.flow.common.dcc_scripts.maya.utils as maya_module
+
+    log_lines = []
+    log = lambda txt, l=log_lines: (l.append(txt) or 1) and message.set('\n'.join(l))
+    set_step = lambda txt: (log('### '+txt) or 1) and status.set('WIP: '+txt)
+    set_failed = lambda why: (log('#> Oops, Failed:\n'+str(why)) or 1) and status.set('RTK: '+str(why))
+    set_success = lambda: (log('#> Success!') or 1) and status.set('DONE with success')
+
+    set_step('Importing modules')
+    try:
+        import maya.cmds  # @UnresolvedImport
+    except:
+        set_failed('Cannot run outside Maya :/')
+        return
+
+    try:
+        import smks_studio.flow.common.dcc_scripts.maya
+    except:
+        set_failed('Cannot import smks_studio.flow.common.dcc_scripts.maya module')
+        return
+
+    errors = []
+
+    set_step('Checking Root Name')
+    log('This is just not implemented yet...')
+            
+            
+class CheckSceneClientAction(flow.Action):
+
+    _shad_anim = flow.Parent(2)
+
+    status = flow.Param('_').ui(editable=False)
+    
+    def get_buttons(self):
+        self.message.set('Click the GO button to start the check.')
+        return ['GO', 'Close']
+    
+    def run(self, button):
+        if button == 'Close':
+            return self.get_result(close=True)
+        
+        if button == 'GO':
+            self.status.set('WIP')
+            supa_check_shad_anim(self.message, self.status)
+            return self.get_result(close=False)
+
+
+class MayaContextTools(MayaContext):
+
+    ICON = 'maya_tools'
+    check_scene = flow.Child(CheckSceneClientAction)
+
+
+class ActorStaticCache(AlembicArchive):
+
+    _actor_parent = flow.Parent()
+
+    def path_basename(self):
+        return self._actor_parent.asset.name() + '-Static_Cache.abc'
+
+    def _fill_ui(self, ui):
+        ui['hidden'] = not os.path.exists(self.path()) and not self.is_versioned() \
+                       or not self._actor_parent.use_static_cache.get()
+
+
+class OpenSceneAction(ActionMirror):
+    ICON = "maya"
+
+    _shad_anim_parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._shad_anim_parent.scene.maya_edit)
+
+
+class SubmitShortcut(ActionMirror):
+    ICON = 'init-file'
+
+    _task = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(SubmitShortcut, self).__init__(parent, name)
+        self.set_mirrored_action(self._task.build_actor_group.submit)
+
+
+class GoToLastUpdateJobAction(GoToLastJobAction):
+
+    _shad_anim = flow.Parent()
+
+    def jobs_list(self):
+        return [self._shad_anim.build_actor_group.jobs]
+
+
+class ShadAnim(AssetTask):
+
+    ICON = 'actor'
+    HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
+
+    build_actor_action = flow.Child(SubmitShortcut).ui(hidden=True, label="Build Actor")
+    open_for_anim = flow.Child(OpenSceneAction).ui(default=True)
+
+    tools = flow.Child(MayaContextTools).ui(hidden=True)
+    
+    scene = flow.Child(ForAnimScene)
+    rumba_node = flow.Child(ForAnimRumbaNode).ui(hidden=True)
+    static_cache = flow.Child(ActorStaticCache)
+    publish = flow.Child(PublishAll)
+
+    with flow.group("Pipe Stuff"):
+        on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
+        use_static_cache = flow.Param(False).ui(editable=False, hidden=True, editor='bool')
+        build_actor_group = flow.Child(BuildActorGroup)
+        log = flow.Child(EventLog).ui(hidden=True)
+        last_job = flow.Child(GoToLastUpdateJobAction).ui(hidden=True)
+
+    def env_namespace(self):
+        return "Anim"
+
+    def make_for_anim(self, worker, scene, after_reap_script):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+
+        got_bake_stuff = True
+
+        assets_module.reap_references(worker.message)
+        if after_reap_script:
+            worker.message("Executing Hook %s" % after_reap_script)
+            _globals = globals()
+            _globals["__path__"] = dir(after_reap_script)
+            exec(open(after_reap_script).read(), {"flow_shad_anim": self}, _globals)
+        else:
+            worker.message("/!\\ No HOOK /!\\ ")
+
+        try:
+            utils.assert_selection_set_exists(worker.message)
+        except Exception as e:
+            worker.message(str(e))
+            got_bake_stuff = False
+
+        utils.unlock_all(worker.message)
+        utils.save_scene(scene, worker.message)
+        return got_bake_stuff
+
+    def make_static_bake(self, worker, static_cache_write_path):
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+
+        try:
+            bake.bake_static_cache(static_cache_write_path, worker.message)
+        except Exception as e:
+            worker.message(str(e))
+            return False
+        return True
+
+    def make_rumba_node(self, worker, rumba_node_file):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        try:
+            import mtorba.exporter
+        except ImportError as e:
+            worker.message("Cannot Update Rumba node, Skipped ! " + str(e))
+        else:
+            worker.message("Update Rumba node")
+            utils.ensure_file_exists(rumba_node_file, False, '', worker.message)
+            try:
+                mtorba.exporter.export(rumba_node_file)
+            except Exception as e:
+                import traceback
+                worker.message("Error when creating Rumba node: \n%s" % traceback.format_exc())
+
+    def build_actor(self, worker, maya_settings, setup_scene, scene, rumba_node,
+                    static_cache, static_cache_write_path, after_reap_script, also_validate):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as assets_module
+
+        NB_STEPS = 10
+
+        worker.set_progress(1, NB_STEPS, 'Open Setup')
+
+        self.scene.add_to_versioning()
+
+        assets_module.open_scene(setup_scene, maya_settings, worker.message)
+        assets_module.save_scene(scene, worker.message)
+
+        worker.set_progress(3, NB_STEPS, 'Update For Anim')
+        has_bake_stuff = self.make_for_anim(worker, scene, after_reap_script)
+        worker.set_progress(5, NB_STEPS, 'Update Static Bake')
+        has_static_stuff = self.make_static_bake(worker, static_cache_write_path)
+
+        worker.set_progress(7, NB_STEPS, 'Make Rumba Node')
+        self.make_rumba_node(worker, rumba_node)
+
+        # This must be called to trigger next jobs in the pipeline:
+        worker.set_progress(NB_STEPS-1, NB_STEPS, 'Triggering Validation Pipeline.')
+        self.scene.do_publish('Updated from Anim', True)
+        if has_static_stuff:
+            self.static_cache.do_publish('(Re)Baked', also_validate)
+            worker.action.set_use_static_cache(True)
+        else:
+            if self.static_cache.is_versioned():
+                self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
+
+    def get_context_node(self):
+        return self.tools
+            
+    def on_validate(self, rvs_file):
+        from .anim import Anim
+        if rvs_file == self.scene:
+            self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
+            job = self.asset.tasks.get_task_of_type(Anim).init_with_for_anim_jobs.create_job()
+            job.submit()
+            self.asset.tasks.get_task_of_type(Anim).init_with_for_anim_jobs.touch()
+
+    def summary(self):
+        summary = self.scene.summary()
+        jobs_summary = self.build_actor_group.jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary
+
+    def get_work_file(self):
+        return self.scene
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.SETUP]
