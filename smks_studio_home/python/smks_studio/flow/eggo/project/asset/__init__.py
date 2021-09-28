@@ -132,7 +132,7 @@ class CreateOneAssetAction(_CreateAssetAction):
                              % (asset_name, self._assets.name()))
             return self.get_result(close=False)
 
-        if self.type.get() is 'Char':
+        if self.type.get() == 'Char':
             if self.category.get() == "Eggo":
                 type_name = 'CH01_'
             elif self.category.get() == "Enemy":
