@@ -474,11 +474,11 @@ class MayaLayoutActor(MayaActor):
 
     def pre_configure_scene(self, job, worker):
         import maya.cmds as cmds
+        from smks_core.rigging.naming import DEFAULT_NAMING_CONVENTION
         from smks_core.rigging.actor import actorize
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name, get_shapes_to_export
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import unlockChildrenOf, unlock_assets_from_list
-        from smks_core.rigging.naming import RABBIDS_NAMING_CONVENTION
 
         super(MayaLayoutActor, self).pre_configure_scene(job, worker)
 
@@ -494,6 +494,9 @@ class MayaLayoutActor(MayaActor):
             raise RuntimeError("Many 'WORLD' detected !")
 
         world_ctrl = []
+
+        core_controllers = DEFAULT_NAMING_CONVENTION.special_core_names
+
         for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
             world_ctrl += cmds.ls(ctrl, l=True)
 
@@ -542,10 +545,10 @@ class MayaLayoutActor(MayaActor):
         else:
             if parents:
                 ctrls = actorize(list(parents), add_anim_grp=False, add_root_grp=True, add_vray_attr=False,
-                                 add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
+                                 add_bksn=False, add_fly=True)
             else:
                 ctrls = actorize(meshes, add_anim_grp=False, add_root_grp=True, add_vray_attr=False, add_bksn=False,
-                                 add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
+                                 add_fly=True)
             to_keep.update(get_shapes_to_export(ctrls, worker.message))
         to_keep.update(cmds.ls("*c_rigAdd", l=True))
 
@@ -586,7 +589,6 @@ class MayaGPUActor(MayaActor):
 
     def build(self, job, worker):
         import maya.cmds as cmds
-        from smks_core.rigging.naming import RABBIDS_NAMING_CONVENTION
 
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_core.rigging.actor import actorize
@@ -644,7 +646,7 @@ class MayaGPUActor(MayaActor):
             cmds.parent(node, parent)
         else:
             actorize([node], size=max(dimension[0], dimension[2]), add_anim_grp=False, add_root_grp=True,
-                     add_vray_attr=False, add_bksn=False, add_fly=True, naming_convention=RABBIDS_NAMING_CONVENTION)
+                     add_vray_attr=False, add_bksn=False, add_fly=True)
             cmds.delete(alembic_nodes)
         utils.lock_transforms(node)
 
@@ -999,8 +1001,16 @@ class ActorSanityCheckJob(OrganLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
         warnings = self._actor.check_actors()
+        self.write_formatted_log(self._jobs.report.path())
 
-        asset.update_from_prod_tracker()
+        try:
+            asset.update_from_prod_tracker()
+        except RuntimeError:
+            import traceback
+            logging.getLogger("kabaret.smks_studio.actors").error(traceback.format_exc())
+            worker.warning("Cannot update prod tracker ! (See logs for more information)")
+            return
+
         deliver_task = asset.get_task("Assets_Deliver")
 
         if warnings:
@@ -1013,7 +1023,6 @@ class ActorSanityCheckJob(OrganLocalJob):
             if deliver_task and (delta > 60 or 'errors' in self._actor.last_status.get()):
                 deliver_task.add_comment("Sanity Check has been passed !", status="Approval")
             self._actor.last_status.set("<h3><font color='%s'>VALID</font></h3>" % VALID_COLOR)
-        self.write_formatted_log(self._jobs.report.path())
 
 
 class SubmitSanityCheck(RunJobAction):
