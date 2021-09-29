@@ -274,6 +274,12 @@ class GolaemLayout(GolaemFile):
     def path_extension(self):
         return "gscl"
 
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.'+ext) or ''
+
+        return "%s_layout%s" % (self.name(), ext)
+
     def export_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem

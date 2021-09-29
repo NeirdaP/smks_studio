@@ -5,11 +5,12 @@ import logging
 import os
 from kabaret import flow
 
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.golaem_cache import GolaemCacheFolder, ExportCrowdCacheJobs, ExportCrowdCacheAction
@@ -279,6 +280,8 @@ class CrowdLayoutFXScene(CrowdShotFXScene):
 
 class OpenCacheLibrary(SmksAction):
 
+    ICON = 'golaem'
+
     _layout_group = flow.Parent(2)
 
     def run(self, button):
@@ -287,6 +290,7 @@ class OpenCacheLibrary(SmksAction):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
         utils.ensure_golaem_loaded()
+        logger = logging.getLogger("kabaret.smks_studio.maya")
 
         try:
             from glm.simCacheLib import simCacheLibWindowMayaWrapper
@@ -294,15 +298,14 @@ class OpenCacheLibrary(SmksAction):
             from glm.simCacheLib import simCacheLib
             from glm import qtUtils as qtutils
         except ImportError:
-            logging.getLogger("kabaret.smks_studio.maya").error("Cannot import Golaem utils ! Please check if "
-                                                                "Golaem is correctly loaded")
+            logger.error("Cannot import Golaem utils ! Please check if Golaem is correctly loaded")
 
         print(simCacheLib.__file__)
 
         window = simCacheLibWindow.SimCacheLibWindow(simCacheLibWindowMayaWrapper.SimCacheLibWindowMayaWrapper())
         window.show()
 
-        lib_file = tempfile.NamedTemporaryFile(suffix=".gscb", delete=False).name.replace('\\', '/')
+        lib_file = os.path.join(tempfile.gettempdir(), utils.current_scene_name() + '.gscb')
 
         cache_lib = simCacheLib.SimCacheLib()
         errors = []
@@ -317,10 +320,45 @@ class OpenCacheLibrary(SmksAction):
                     errors.append((cache_file, error))
         cache_lib.writeLibFile(lib_file)
         window.openInNewTab(lib_file)
+        if errors:
+            logger.error("\n<br/>".join("Cannot load cache %s: %s" % (os.path.basename(file), e) for file, e in errors))
+
+
+class RepathLayoutFiles(SmksAction):
+
+    ICON = 'golaem'
+
+    _layout_group = flow.Parent(2)
+
+    def run(self, button):
+        import maya.cmds as cmds
+        for proxy in cmds.ls(type="SimulationCacheProxy"):
+            parent = cmds.listRelatives(proxy, p=True)[0]
+            try:
+                layout = self._layout_group.layouts.add(parent)
+            except ValueError:
+                layout = self._layout_group.layouts.get_mapped(parent)
+            cache_path = cmds.getAttr("%s.inputCacheDir" % proxy)
+
+            # should be done in the simulation cache exportation
+            cmds.setAttr("%s.inputCacheDir" % proxy, cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
+                         type="string")
+
+            layout_path = layout.path()
+            try:
+                os.makedirs(os.path.dirname(layout_path))
+            except OSError:
+                pass
+            if not os.path.isfile(layout_path):
+                with open(layout_path, 'w') as fp:
+                    fp.write("{\"layoutFileVersion\": 1}")
+            layout.add_to_versioning()
+            cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
 
 
 class CrowdLayoutTool(MayaContext):
     open_cache_library = flow.Child(OpenCacheLibrary)
+    repath_layout_files = flow.Child(RepathLayoutFiles)
 
 
 class OpenLayoutSceneShortcut(ActionMirror):
@@ -329,6 +367,32 @@ class OpenLayoutSceneShortcut(ActionMirror):
     def __init__(self, parent, name):
         super(OpenLayoutSceneShortcut, self).__init__(parent, name)
         self.set_mirrored_action(self._layout.scene.maya_edit)
+
+
+class GolaemLayouts(SmksMap, FolderMixin):
+
+    def columns(self):
+        return ["Name", "Summary"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.path_basename()
+        row["Summary"] = item.summary()
+
+    @classmethod
+    def mapped_type(cls):
+        return GolaemLayout
+
+
+class PublishAllLayouts(PublishAll):
+
+    _layout = flow.Parent()
+
+    def update_targets(self):
+        if self._files_to_publish:
+            return
+        super(PublishAllLayouts, self).update_targets()
+        for layout in self._layout.layouts.mapped_items():
+            self._files_to_publish.append(layout)
 
 
 class CrowdLayoutFX(SmksObject, FolderMixin):
@@ -342,7 +406,8 @@ class CrowdLayoutFX(SmksObject, FolderMixin):
     _layout_tool = flow.Child(CrowdLayoutTool)
 
     scene = flow.Child(CrowdLayoutFXScene)
-    layout = flow.Child(GolaemLayout)
+    layouts = flow.Child(GolaemLayouts).ui(expanded=True)
+    publish = flow.Child(PublishAllLayouts)
 
     initialize = flow.Child(InitCrowdShotFXSceneAction)
     init_jobs = flow.Child(InitCrowdLayoutFXSceneJobs).ui(hidden=True)

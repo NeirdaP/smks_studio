@@ -294,6 +294,10 @@ def rename_current_scene(scene_path, messager):
     cmds.file(rename=scene_path)
 
 
+def current_scene_name():
+    return os.path.basename(cmds.file(q=True, sn=True))
+
+
 def save_scene(scene_filename='', messager=None):
     messager = messager or print_message
 
