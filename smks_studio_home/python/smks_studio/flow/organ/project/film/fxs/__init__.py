@@ -13,12 +13,12 @@ from smks_studio.flow.common.browsing.browser import FolderBrowser
 from smks_studio.utils.python import get_call_script
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 from ..shot_task import ShotTask
 from .cloth_fx import ClothFXMap
 from .hair_fx import HairFXMap
-from .crowd_shot_fx import CrowdShotFXMap
-from .crowd_scene import CrowdLayoutFX
+from .crowd_shot_fx import CrowdShotFXMap, CrowdLayoutFX
 
 
 class FxFileChoice(flow.values.ChoiceValue):
@@ -477,6 +477,12 @@ class CrowdFXGroup(SmksObject, FolderMixin):
 
     def get_shot(self):
         return self._shot
+
+    def get_crowd_caches(self):
+        caches = []
+        for fx in self.crowd_fx_map.mapped_items():
+            caches.append(fx.crowd_cache)
+        return caches
 
     def env_namespace(self):
         return "Crowd"
