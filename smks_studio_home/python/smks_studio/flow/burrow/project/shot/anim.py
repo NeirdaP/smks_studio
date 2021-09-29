@@ -959,6 +959,7 @@ class AnimTask(BaseAnimTask):
             elif self.get_product_of_type(MayaAnimProduct, strict=True):
                 self.export_anim_data.generate_camera_alembic(product)
 
+        # TODO: this if is a piece of shit
         elif not isinstance(product, MayaBlastProduct) \
                 or not isinstance(product, (MayaAnimProduct, ActorsAttributesJsonProduct)) \
                 or not type(product) not in self.available_product_types():
