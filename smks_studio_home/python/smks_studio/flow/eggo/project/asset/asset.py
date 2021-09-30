@@ -2,10 +2,11 @@
 The Asset Module list all steps for asset creation
 """
 import os
+from collections import OrderedDict
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.file.file import File
@@ -19,7 +20,7 @@ from smks_studio.flow.common.file.cloning import CloneAction
 from ...task import Task
 from .mod import Mod
 from .setup import Setup
-from .shad_anim import ShadAnim
+from .for_anim import ForAnim
 from .anim import Anim
 from .surfacing import Surfacing
 from .outputs import Outputs
@@ -384,7 +385,7 @@ class AssetCategoryChoice(flow.values.ChoiceValue):
         return choices
 
 
-class AssetTasks(SmksMap, FolderMixin):
+class AssetTasks(SmksDynamicMap, FolderMixin):
     """
     Tasks map with inline display
     """
@@ -402,23 +403,14 @@ class AssetTasks(SmksMap, FolderMixin):
         self._show_assigned = False
         self._show_omit = False
 
-        self.add_task('Modeling', Mod)
-        self.set_mapped_score('Modeling', 10)
-        self.add_task('Setup', Setup)
-        self.set_mapped_score('Setup', 50)
-        self.add_task('Surfacing', Surfacing)
-        self.set_mapped_score('Surfacing', 180)
-        self.add_task('Outputs', Outputs)
-        self.set_mapped_score('Outputs', 200)
-        if type(self._asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
-            self.add_task('ForAnim', ShadAnim)
-            self.set_mapped_score('ForAnim', 100)
-            self.add_task('Anim', Anim)
-            self.set_mapped_score('Anim', 150)
+        self.tasks_type = self._asset.get_tasks_types()
 
     @classmethod
     def mapped_type(cls):
         return Task
+
+    def mapped_names(self, page_num=0, page_size=None):
+        return self.tasks_type.keys()
 
     def get_task_of_type(self, task_type, create=False, strict=False):
         for name in self.mapped_names():
@@ -444,18 +436,7 @@ class AssetTasks(SmksMap, FolderMixin):
         of mapped_type().
 
         """
-        object_qualified_type_name = self._mapped_types.get_key(mapped_name)
-        try:
-            object_type = self._mng.qualified_type_name_to_type(
-                object_qualified_type_name
-            )
-        except ImportError:
-            try:
-                mapped_type = self._tasks_group.default_tasks_type()
-            except AttributeError:
-                mapped_type = self.mapped_type()
-            object_type = mapped_type
-        return object_type
+        return self.tasks_type[mapped_name]
 
     def _filter_item(self, item_name, filters, extra_filters):
         if item_name.lower() == 'asset_status':
@@ -503,7 +484,6 @@ class SendToUnityAction(SmksAction):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
-        from .outputs import Outputs
         from smks_studio.flow.eggo.project.asset.unity import send_to_unity
 
         if button is self.CANCEL:
@@ -511,7 +491,6 @@ class SendToUnityAction(SmksAction):
 
         json_path = self._asset.project.admin.project_settings.unity_json.get()
         send_to_unity(self._asset, json_path)
-
 
 
 class Asset(SmksObject, FolderMixin):
@@ -542,10 +521,6 @@ class Asset(SmksObject, FolderMixin):
     asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
     def compute_child_value(self, child_value):
-        if child_value == self.thumbnail:
-            self.thumbnail.set(self._get_thumbnail_path())
-            return
-
         return super(Asset, self).compute_child_value(child_value)
 
     def _get_thumbnail_path(self):
@@ -559,7 +534,7 @@ class Asset(SmksObject, FolderMixin):
         return os.path.join(dirname, self.asset_type_name() + 'S')
 
     def get_for_anim_path(self):
-        return self.shad_anim.for_anim_scene.get_valid_filename()
+        return self.tasks.get_task_of_type(ForAnim).scene.get_valid_filename()
 
     def _sync_with_disk(self, logger, recursive=False):
         self.usable.set(True)
@@ -577,6 +552,16 @@ class Asset(SmksObject, FolderMixin):
     def unit_test(self):
         self.tasks.get_task_of_type(Mod).unit_test()
         print(self.name())
+
+    def get_tasks_types(self):
+        tasks = OrderedDict([
+            ("Modeling", Mod),
+            ("Setup", Setup),
+            ("Surfacing", Surfacing),
+            ("Outputs", Outputs)
+        ])
+
+        return tasks
 
 
 class AssetConfig(SmksObject):
@@ -628,6 +613,18 @@ class SetAssetConfig(BakableAssetConfig):
 
 class Char(Asset):
     asset_config = flow.Child(CharAssetConfig)
+
+    def get_tasks_types(self):
+        tasks = OrderedDict([
+            ("Modeling", Mod),
+            ("Setup", Setup),
+            ("ForAnim", ForAnim),
+            ("Anim", Anim),
+            ("Surfacing", Surfacing),
+            ("Outputs", Outputs)
+        ])
+
+        return tasks
 
 
 class Prop(Asset):
