@@ -227,7 +227,6 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
         crowd_fx_scene_path = scene.path().replace('\\', '/')
 
         settings = self._task.get_settings().fxs
-        duration = settings.crowd_simu_duration.get()
         units = settings.crowd_units.get_maya_value()
 
         NB_STEPS = 3
@@ -238,6 +237,7 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
         utils.ensure_golaem_loaded()
 
         # ...
+        utils.cmds.setAttr("crowd_manager_shape.crowdUnit", units)
 
         worker.set_progress(3, NB_STEPS, 'Save & Publish.')
         utils.save_scene(crowd_fx_scene_path, worker.message)
@@ -248,23 +248,6 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
 
     def get_maya_settings(self):
         return self._task.get_settings().get_maya_settings_dict()
-
-    def get_glm_infos(self):
-        glm_chars = []
-        shader_scenes = []
-        asset_names = []
-
-        for i in self._task.casting.mapped_items():
-            gcha_path = i.asset.get().for_crowd.golaem_character.get_valid_filename().replace("\\", "/")
-            shader_scene = i.asset.get().mod.scene.get_valid_filename().replace("\\", "/")
-            asset_name = i.asset.get().name()
-
-            if os.path.exists(gcha_path):
-                glm_chars.append(gcha_path)
-                shader_scenes.append(shader_scene)
-                asset_names.append(asset_name)
-
-        return glm_chars, shader_scenes, asset_names
 
 
 class InitCrowdLayoutFXSceneJobs(SingleRunningJobs):

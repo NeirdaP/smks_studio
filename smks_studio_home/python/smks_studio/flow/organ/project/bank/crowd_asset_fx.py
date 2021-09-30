@@ -58,17 +58,22 @@ class InitCrowdAssetFXSceneJob(MayaLocalJob):
 
         glm_chars, shader_scenes, names = self.get_glm_infos()
         mod_path = self._task.asset.mod.scene.get_valid_filename()
+        settings = self._task.get_settings().fxs
+        duration = settings.crowd_simu_duration.get()
+        units = settings.crowd_units.get_maya_value()
 
         NB_STEPS = 4
 
         worker.set_log_filename(self.get_log_filename())
         worker.set_progress(1, NB_STEPS, 'Initializing Crowd FX Scene.')
         utils.open_new_scene(crowd_fx_scene_path, maya_settings)
+        utils.set_range(1, 1+duration, messager=worker.message)
 
         worker.set_progress(2, NB_STEPS, 'Importing Golaem Character Files.')
 
         for char, scene, name in zip(glm_chars, shader_scenes, names):
             golaem.create_glm_entity(gcha=char, shader_file=scene, name=name)
+        utils.cmds.setAttr("crowd_manager_shape.crowdUnit", units)
 
         worker.set_progress(3, NB_STEPS, 'Importing Background.')
         utils.add_reference(mod_path)
