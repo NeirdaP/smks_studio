@@ -25,8 +25,6 @@ def create_glm_entity(gcha, shader_file=None, name=None):
     :param str name: name of the created entity node
     :return: None
     """
-    """
-    """
 
     # load golaem
     utils.ensure_golaem_loaded()
@@ -143,15 +141,18 @@ def get_entity_type_grp():
 
 def get_crowd_field_nodes():
     """
-    Function get all crowd field nodes in the scene
+    Function that get all crowd field nodes in the scene
     :return list(str): crowd field nodes
     """
-    crowd_field_nodes = []
-    for obj in cmds.ls(dag=True):
-        if cmds.objectType(obj, i="CrowdField"):
-            crowd_field_nodes.append(obj)
+    return cmds.ls(typ="CrowdField")
 
-    return crowd_field_nodes
+
+def get_terrain_nodes():
+    """
+    Function that gets all terrain nodes in the scene
+    :return: list(str) crowd field nodes
+    """
+    return cmds.ls(typ="TerrainLocator")
 
 
 def export_gcg(gcha_path, gcg_path, link_to_gcha=True):
@@ -230,3 +231,36 @@ def edit_gscb(file_path, cache_dir="", start_frame="", end_frame=""):
         f.seek(0)  # reset file position to the beginning.
         json.dump(data, f, indent=4)
         f.close()
+
+
+def export_all_terrains(export_dir, file_prefix=""):
+    """
+    Function to export all terrains with all crowd fields found in the scene
+    :param str export_dir: export directory of the gtg files
+    :param str file_prefix: prefix of the gtg files created
+    :return: None
+    """
+
+    terrains = get_terrain_nodes()
+    crowd_fields = get_crowd_field_nodes()
+    for terrain in terrains:
+        for crowd_field in crowd_fields:
+            export_terrain(terrain, crowd_field, export_dir, file_prefix)
+
+
+def export_terrain(terrain, crowd_field, export_dir, file_prefix=""):
+    """
+
+    :param str terrain: name od the terrain node
+    :param str crowd_field: name of the crowd field attached to this terrain
+    :param str export_dir: path to export the gtg file
+    :param str file_prefix: prefix of the gtg file created
+    :return: None
+    """
+    meshes = cmds.listConnections("{}.inMayaGeometry".format(terrain))
+    terrain_name = cmds.listRelatives(terrain, p=True)[0]
+    cmds.glmExportTerrain(meshes=meshes,
+                          cf=crowd_field,
+                          fn="{}_{}".format(file_prefix, terrain_name),
+                          fd=export_dir)
+

@@ -126,11 +126,19 @@ class GolaemCacheFolder(Folder):
         end_frame = int(utils.cmds.playbackOptions(q=True, max=True))
         crowd_fields = golaem.get_crowd_field_nodes()
 
-        self.export_simulation(crowd_fields,
-                               start_frame=start_frame,
-                               end_frame=end_frame)
+        self.export_simulations(crowd_fields,
+                                start_frame=start_frame,
+                                end_frame=end_frame)
 
-    def export_simulation(self, crowd_fields, start_frame=None, end_frame=None):
+    def export_simulations(self, crowd_fields, start_frame=None, end_frame=None):
+        """
+        Export simulations (and terrains if they exists)
+
+        :param str crowd_fields: crowd field names to export
+        :param int start_frame: simulation start frame
+        :param int end_frame: simulation start frame
+        :return: None
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
 
@@ -141,22 +149,29 @@ class GolaemCacheFolder(Folder):
 
         if crowd_fields:
             temp_cache_folder = self.get_temp_cache_folder()
-
             utils.ensure_golaem_loaded()
+
+            # export simulation in local
             utils.cmds.glmBatchCrowdSimulationExporter(startFrame=start_frame,
                                                        endFrame=end_frame,
                                                        crowdFieldNode=crowd_fields,
                                                        scExpName="{}_golaem_cache".format(self.crowd_task.name()),
                                                        scExpOutDir=temp_cache_folder,
                                                        exportFromCache=False)
+            # export terrains in local
+            golaem.export_all_terrains(export_dir=temp_cache_folder, file_prefix=self.crowd_task.name())
 
+            # copy files from local directory to server
             for file in os.listdir(temp_cache_folder):
                 file_path = os.path.join(temp_cache_folder, file)
                 utils.print_message("Copying file {} to {}".format(file_path, os.path.join(self.path(), file)))
                 if os.path.isfile(file_path):
                     shutil.copyfile(file_path, os.path.join(self.path(), file))
 
+            # remove local files
             shutil.rmtree(temp_cache_folder)
+
+            # edit golaem cache lib with new location of caches
             golaem.edit_gscb(self.get_gscb_file_path(), self.path().replace("\\", "/"), start_frame, end_frame)
 
         else:
