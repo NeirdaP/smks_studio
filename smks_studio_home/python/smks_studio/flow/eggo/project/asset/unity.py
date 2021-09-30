@@ -48,7 +48,7 @@ def send_to_unity(asset, json_path):
 
     try:
         shutil.copyfile(fbx_src, fbx_dst)
-    except:
+    except Exception:
         print("fbx of asset %s can't be copied" % asset_name)
 
     # Copy textures outputs
@@ -59,7 +59,7 @@ def send_to_unity(asset, json_path):
     print("textures dst : ", text_folder_dst)
     try:
         shutil.copytree(text_folder_src, text_folder_dst)
-    except:
+    except Exception:
         print("textures of asset %s can't be copied" % asset_name)
 
     # TODO: add anims

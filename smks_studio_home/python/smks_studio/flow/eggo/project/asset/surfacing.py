@@ -5,11 +5,10 @@ import os
 # lib imports
 
 import kabaret.flow as flow
-# smks_studio.flow.organ imports
+
+from smks_studio.flow.common.browsing.browser import Browser
 
 from .asset_task import AssetTask
-from smks_studio.flow.common.browsing.browser import Browser
-# smks_studio.organ imports
 
 
 class SurfacingMapsFolder(Browser):
