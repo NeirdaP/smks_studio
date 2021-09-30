@@ -141,14 +141,14 @@ class GolaemCacheFolder(Folder):
 
         if crowd_fields:
             temp_cache_folder = self.get_temp_cache_folder()
-            for crowd_field in crowd_fields:
-                utils.ensure_golaem_loaded()
-                utils.cmds.glmBatchCrowdSimulationExporter(startFrame=start_frame,
-                                                           endFrame=end_frame,
-                                                           crowdFieldNode=crowd_field,
-                                                           scExpName="{}_golaem_cache".format(self.crowd_task.name()),
-                                                           scExpOutDir=temp_cache_folder,
-                                                           exportFromCache=False)
+
+            utils.ensure_golaem_loaded()
+            utils.cmds.glmBatchCrowdSimulationExporter(startFrame=start_frame,
+                                                       endFrame=end_frame,
+                                                       crowdFieldNode=crowd_fields,
+                                                       scExpName="{}_golaem_cache".format(self.crowd_task.name()),
+                                                       scExpOutDir=temp_cache_folder,
+                                                       exportFromCache=False)
 
             for file in os.listdir(temp_cache_folder):
                 file_path = os.path.join(temp_cache_folder, file)

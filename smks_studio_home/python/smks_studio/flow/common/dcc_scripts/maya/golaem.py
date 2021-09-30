@@ -223,9 +223,9 @@ def edit_gscb(file_path, cache_dir="", start_frame="", end_frame=""):
         if cache_dir:
             items["cacheDir"] = cache_dir
         if start_frame:
-            items["startFrame"] = str(start_frame)
+            items["startFrame"] = start_frame
         if end_frame:
-            items["endFrame"] = str(end_frame)
+            items["endFrame"] = end_frame
 
         f.seek(0)  # reset file position to the beginning.
         json.dump(data, f, indent=4)
