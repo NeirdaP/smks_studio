@@ -31,11 +31,11 @@ class RemoveAssetAction(SmksAction):
     _asset = flow.Parent()
     _assets = flow.Parent(2)
 
-    password = flow.Param().ui(editor='password')
+    asset_name = flow.Param()
 
     def get_buttons(self):
         self.message.set('')
-        self.password.set('')
+        self.asset_name.set('')
         return ['Remove this Asset']
 
     def needs_dialog(self):
@@ -44,7 +44,7 @@ class RemoveAssetAction(SmksAction):
     def run(self, button):
         if button != 'Remove this Asset':
             return
-        if self.password.get() != 'FUCKIT':
+        if self.asset_name.get() != self._asset.name():
             self.message.set('Sorry, wrong password.')
             return
 
