@@ -634,7 +634,7 @@ class ShadAnim(AssetTask):
             assets_module.save_scene(for_anim_scene, worker.message)
 
         if not self.asset.is_animated():
-            # If there are some keys in a controller, it can be animated later in the animation scene
+            # If there are some keys in a controller, it can't be animated later in the animation scene
             worker.set_progress(10, NB_STEPS, 'Clean forgotten anim key')
             remove_all_anim_curves()
             assets_module.save_scene(for_anim_scene, worker.message)
