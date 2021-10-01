@@ -664,6 +664,7 @@ class Asset(SmksObject, FolderMixin):
 
     thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
     usable = flow.Param(False).ui(editor='bool')
+    animated_asset = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')
 
     mod = flow.Child(Mod)
@@ -772,6 +773,9 @@ class Asset(SmksObject, FolderMixin):
     def unit_test(self):
         # self.mod.unit_test()
         print(self.name())
+
+    def is_animated(self):
+        return self.animated_asset.get()
 
 
 class _CrossProjectAssetRef_(Asset.ref_type()):
