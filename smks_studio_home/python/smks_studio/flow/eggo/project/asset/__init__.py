@@ -322,14 +322,14 @@ class SendMultiToUnity(SmksAction):
         nb_asset_to_send = len(self.to_send.get())
         progress_coef = 1.0 / nb_asset_to_send
 
-        json_path = self.project.admin.project_settings.unity_json.get()
+        unity_project_path = self.project.admin.project_settings.unity_project.get()
 
         for i, asset_name in enumerate(self.to_send.get()):
             logger.info("Send asset %s %d/%d \nprogress:%s"
                         % (asset_name, i + 1, nb_asset_to_send, i * progress_coef))
 
             asset = self._assets.get_mapped(asset_name)
-            send_to_unity(asset, json_path)
+            send_to_unity(asset, unity_project_path)
 
 
 class Assets(SmksMap, FolderMixin):
