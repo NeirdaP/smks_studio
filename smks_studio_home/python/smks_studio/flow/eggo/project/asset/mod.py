@@ -5,16 +5,15 @@ import os
 # lib imports
 
 import kabaret.flow as flow
-# smks_studio.flow.organ imports
 
-from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.event_log import EventLog
-
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.file.file import File, InjectFileAction
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-# smks_studio.organ imports
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+# smks_studio imports
+
+from .asset_task import AssetTask, MayaTaskScene
 
 
 class InitModJob(MayaLocalJob):
@@ -276,8 +275,6 @@ class Mod(AssetTask):
             job.submit()
             setup.init_with_mod_jobs.touch()
 
-        # TODO: add shader task init
-
     def summary(self):
         return self.scene.summary()
 
@@ -287,7 +284,7 @@ class Mod(AssetTask):
         logger = logging.getLogger('kabaret.organ.mod.test')
 
         logger.debug("Initialization")
-        self.initialize.run(InitializeModAction.RESET)
+        self.initialize.run(InitializeModAction.FORCE_RESET)
 
         logger.debug("Building")
         self._unit_test.submit().wait()

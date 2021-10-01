@@ -1,11 +1,9 @@
 # lib imports
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
-
-from ...task import Task
 from smks_studio.flow.common.file.maya import MayaScene
 from smks_studio.flow.common.file.versioning import VersionHistoryEntry
+from smks_studio.flow.eggo.task import Task
 
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, UseCurrentSceneAsWorkAction
