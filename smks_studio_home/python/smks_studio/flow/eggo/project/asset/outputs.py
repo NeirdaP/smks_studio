@@ -6,15 +6,15 @@ Outputs Module
 import os
 
 import kabaret.flow as flow
-from smks_kabaret.flow import SmksMap, SmksObject
 
-# kabaret.flow.objects imports
-from .asset_task import AssetTask
+from smks_kabaret.flow import SmksMap, SmksObject
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.jobs.local_job import RunJobAction, MayaLocalJob, SingleRunningJobs
 from smks_studio.flow.common.jobs.local_job import GoToLastJobAction
+
+from .asset_task import AssetTask
 
 
 class Output(File):
@@ -164,7 +164,6 @@ class MakeOutputsJob(MayaLocalJob):
         return self.output_task.asset.tasks.get_task_of_type(Setup).get_settings()
 
 
-
 class MakeOutputsJobs(SingleRunningJobs):
 
     @classmethod
@@ -195,8 +194,6 @@ class Outputs(AssetTask):
     obj = flow.Child(ObjOutput)
     anim = flow.Child(AnimOutputMap).ui(columns_width=(40, 20), auto_fit=False, sort_by="Name", expanded=True)
 
-    # TODO: add 'ClearOutputs' action
-
     with flow.group("Pipe Stuff"):
         make_outputs_group = flow.Child(MakeOutputsGroup)
         log = flow.Child(EventLog).ui(hidden=True)
@@ -207,7 +204,7 @@ class Outputs(AssetTask):
         from smks_studio.flow.common.dcc_scripts.maya.rigging_anim import export_anim_file
         import shutil
 
-        NB_STEPS = 5  # TODO: put the right number
+        NB_STEPS = 6
 
         worker.set_progress(1, NB_STEPS, 'Open Setup')
         utils.open_scene(setup_scene, maya_settings, worker.message)
@@ -227,7 +224,7 @@ class Outputs(AssetTask):
 
         # .obj export
         if self.make_outputs_group.submit.do_obj.get():
-            worker.set_progress(2, NB_STEPS, 'Make obj output')
+            worker.set_progress(3, NB_STEPS, 'Make obj output')
 
             self.obj.add_to_versioning()
 
@@ -238,12 +235,12 @@ class Outputs(AssetTask):
                 worker.message("Error when exporting obj : \n%s" % traceback.format_exc())
             self.obj.do_publish("First version", True)
 
-        worker.set_progress(3, NB_STEPS, 'Open Anim')
+        worker.set_progress(4, NB_STEPS, 'Open Anim')
         utils.open_scene(anim_scene, maya_settings, worker.message)
 
         # .anim export
         if self.make_outputs_group.submit.do_anim.get():
-            worker.set_progress(4, NB_STEPS, 'Make anim output')
+            worker.set_progress(5, NB_STEPS, 'Make anim output')
 
             anim_outputs = anim_bank.mapped_names()
             folder_path = os.path.join(
@@ -274,7 +271,7 @@ class Outputs(AssetTask):
                     except Exception:
                         import traceback
                         raise RuntimeError("Error when exporting anim : \n%s" % traceback.format_exc())
-                    anim_fbx.do_publish("First version", True)
+                    anim_fbx.do_publish("Export from anim scene", True)
                     anim_ext = "animation.ma"
 
                     ma_file = anim.studio_lib_ma

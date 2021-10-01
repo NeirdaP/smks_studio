@@ -2,29 +2,23 @@
 Actor Module (Historically Shad Anim)
 """
 
-# lib imports
-
 import os
 import logging
+# lib imports
 
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject
 
-# kabaret.flow.objects imports
-
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
-
-# smks_studio.flow.organ imports
-
-from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.file.alembic import AlembicArchive
 from smks_studio.flow.common.file.rumba import RumbaNode
 from smks_studio.flow.common.event_log import EventLog
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
-from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob,\
-                                                    SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import GoToLastJobAction, MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+
+from .asset_task import AssetTask, MayaTaskScene
 
 
 class InitShadAnimJob(MayaLocalJob):
@@ -355,7 +349,7 @@ class GoToLastUpdateJobAction(GoToLastJobAction):
         return [self._shad_anim.build_actor_group.jobs]
 
 
-class ShadAnim(AssetTask):
+class ForAnim(AssetTask):
 
     ICON = 'actor'
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"

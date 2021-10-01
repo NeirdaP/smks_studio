@@ -1,4 +1,4 @@
-def send_to_unity(asset, json_path):
+def send_to_unity(asset, unity_project_path):
     """
     Copy the asset's outputs in the unity project in an 'ImportedAssets' folder
     Right the version imported from each outputs (WARNING: this part of the function is made with reversion)
@@ -14,6 +14,7 @@ def send_to_unity(asset, json_path):
     from .outputs import Outputs
     from .surfacing import Surfacing
 
+    json_path = os.path.join(unity_project_path, r'Assets\Kabaret_stuffs\kabaret_assets.json')
     logger = logging.getLogger("kabaret.smks_studio")
     asset_name = asset.name()
 
@@ -26,7 +27,7 @@ def send_to_unity(asset, json_path):
         json_file.close()
 
     try:
-        dst = os.path.join(os.environ.get('EGGO'), json_data['path'], asset_name)
+        dst = os.path.join(unity_project_path, json_data['path'], asset_name)
     except Exception as e:
         raise RuntimeError('No dst path found in json because %s' % e)
 
@@ -48,7 +49,7 @@ def send_to_unity(asset, json_path):
 
     try:
         shutil.copyfile(fbx_src, fbx_dst)
-    except:
+    except Exception:
         print("fbx of asset %s can't be copied" % asset_name)
 
     # Copy textures outputs
@@ -59,7 +60,7 @@ def send_to_unity(asset, json_path):
     print("textures dst : ", text_folder_dst)
     try:
         shutil.copytree(text_folder_src, text_folder_dst)
-    except:
+    except Exception:
         print("textures of asset %s can't be copied" % asset_name)
 
     # TODO: add anims

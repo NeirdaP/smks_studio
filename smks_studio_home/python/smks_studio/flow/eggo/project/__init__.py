@@ -11,8 +11,8 @@ import os
 import kabaret.flow as flow
 
 from smks_kabaret.values.user_value import CustomizableParam, CustomizableValue
-
 from smks_kabaret.flow import SmksObject
+
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.file.reversion_file import ReversionSystem
 from smks_studio.flow.common.file.versa_file import VersaSystem
@@ -20,17 +20,10 @@ from smks_studio.flow.common.jobs.batch import BatchesMap
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.substance import SubstanceProject
 
-# from .prod.refs import Refs
-# from .prod.prod import Prods
 from .asset import Assets
-
 from .settings import Settings
 from .admin import Admin
-
 from .launchers import Launchers
-# smks_studio.flow.eggo imports
-
-# icons
 
 
 class SupValue(CustomizableValue):
@@ -72,7 +65,6 @@ class EggoProject(SmksProject):
         for_anim_script_override = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
 
     with flow.group('Tech'):
-        # muster = flow.Child(Muster)
         admin = flow.Child(Admin)
 
         _reversion_system = flow.Child(ReversionSystem)

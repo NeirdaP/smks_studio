@@ -6,14 +6,13 @@ Anim Module
 import os
 
 import kabaret.flow as flow
-from smks_kabaret.flow import SmksAction
 
-# kabaret.flow.objects imports
-from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+
+from .asset_task import AssetTask, MayaTaskScene
 
 
 class InitAnimWithForAnimJob(MayaLocalJob):
@@ -24,8 +23,8 @@ class InitAnimWithForAnimJob(MayaLocalJob):
         return "Maya", self._anim.scene.get_environment_namespace()
 
     def get_for_anim_scene(self):
-        from .shad_anim import ShadAnim
-        return self._anim.asset.tasks.get_task_of_type(ShadAnim).scene.get_valid_filename()
+        from .for_anim import ForAnim
+        return self._anim.asset.tasks.get_task_of_type(ForAnim).scene.get_valid_filename()
 
     def get_maya_settings(self):
         return self._project.get_settings()
@@ -48,7 +47,7 @@ class InitAnimWithForAnimJob(MayaLocalJob):
         worker.set_progress(step, nb_steps, 'Initializing scene.')
 
         anim_scene.add_to_versioning()
-        rigging_anim.init_anim(maya_settings, for_anim_scene, anim_scene.path(), worker.message)
+        rigging_anim.init_asset_anim(maya_settings, for_anim_scene, anim_scene.path(), worker.message)
 
         step += 1
         worker.set_progress(step, nb_steps, 'Publishing scene.')
@@ -130,22 +129,6 @@ class InitializeShortcut(ActionMirror):
         self.set_mirrored_action(self._task.scene.initialize)
 
 
-class ClearOutputs(SmksAction):
-
-    _outputs = flow.Parent()
-
-    DEFAULT_MESSAGE = 'Are you sure you want to clear all outputs'
-    OK = 'Clear'
-
-    def run(self, button):
-        if button is self.CANCEL:
-            return
-        self._outputs.fbx.clear()
-        self._outputs.obj.clear()
-        self._outputs.anim.clear()
-        self._outputs.touch()
-
-
 class AnimUnitTest(MayaLocalJob):
 
     _anim = flow.Parent()
@@ -153,7 +136,6 @@ class AnimUnitTest(MayaLocalJob):
     def run_job(self, worker):
         import logging
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
-        # from smks_studio.flow.common.dcc_scripts.maya import unit_test
 
         worker.set_log_filename(self.get_log_filename())
         logger = logging.getLogger('kabaret.eggo.maya')
@@ -192,11 +174,13 @@ class Anim(AssetTask):
     _unit_test = flow.Child(AnimUnitTest)
 
     def on_validate(self, rvs_file):
+        from.outputs import Outputs
+
         if rvs_file is self.scene:
-            self.outputs.make_outputs_group.submit.set_all_outputs()
-            job = self.outputs.make_outputs_group.jobs.create_job()
+            self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.submit.set_all_outputs()
+            job = self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.jobs.create_job()
             job.submit()
-            self.outputs.make_outputs_group.jobs.touch()
+            self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.jobs.touch()
 
     def unit_test(self):
         import logging

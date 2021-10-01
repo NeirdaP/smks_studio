@@ -3,22 +3,19 @@ Setup Module
 """
 
 import os
-
 # lib imports
 
 import kabaret.flow as flow
 
-# smks_studio.flow.organ imports
-
-from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, OpenLibraryBrowserAction,
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.utils.flow_utils import ActionMirror
+
+from .asset_task import AssetTask, MayaTaskScene
 
 
 class InitSetupWithModJob(MayaLocalJob):
@@ -74,7 +71,7 @@ class InitSetupWithModJobs(SingleRunningJobs):
 class SetupSourceChoice(flow.values.ChoiceValue):
 
     EMPTY, MOD, MOD_REF = 'Empty', 'Mod', 'Mod Reference'
-    CHOICES = [EMPTY, MOD, MOD_REF]  # TODO: est ce qu'on garde l'option 'MOD' ?
+    CHOICES = [EMPTY, MOD, MOD_REF]
 
     @classmethod
     def default(cls):
@@ -299,7 +296,6 @@ class Setup(AssetTask):
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
-    # on_validate_options = flow.Child(OnSetupValidateParams)
 
     log = flow.Child(EventLog).ui(hidden=True)
     _unit_test = flow.Child(SetupUnitTest)
@@ -311,18 +307,11 @@ class Setup(AssetTask):
         return "Anim"
 
     def on_validate(self, rvs_file):
-        from .shad_anim import ShadAnim
+        from .for_anim import ForAnim
 
         self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
-        self.asset.tasks.get_task_of_type(ShadAnim).build_actor_group.submit.submit_from_setup()
-
-        """if self.on_validate_options.update_shad_render.get():
-            shad_render = self.asset.shad_render
-            if not os.path.exists(shad_render.stage.path()):
-                self.log.add_entry('Validate', 'Shad Render Stage does not exists, submitting initialization.')
-                shad_render.initialize.do_init_from_setup()
-            else:
-                self.log.add_entry('Validate', 'Shad Render Stage already exists, nothing to do')"""
+        if type(self.asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
+            self.asset.tasks.get_task_of_type(ForAnim).build_actor_group.submit.submit_from_setup()
 
     def summary(self):
         summary = self.scene.summary()
