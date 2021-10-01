@@ -328,8 +328,8 @@ class SendToUnityAction(SmksAction):
         if button is self.CANCEL:
             return
 
-        json_path = self._asset.project.admin.project_settings.unity_json.get()
-        send_to_unity(self._asset, json_path)
+        unity_project_path = self._asset.project.admin.project_settings.unity_project.get()
+        send_to_unity(self._asset, unity_project_path)
 
 
 class Asset(SmksObject, FolderMixin):

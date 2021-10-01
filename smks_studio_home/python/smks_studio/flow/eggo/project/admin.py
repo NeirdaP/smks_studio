@@ -479,7 +479,7 @@ class VersioningSettings(SmksObject):
 class ProjectSettings(SmksObject):
 
     frame_rate = flow.Param(25)
-    unity_json = flow.Param('', UserValue)
+    unity_project = flow.Param('', UserValue).ui(editor="path", mode='d')
 
     def get_settings(self):
         return dict(frame_rate=self.frame_rate.get())

@@ -142,6 +142,9 @@ class CreateOneAssetAction(_CreateAssetAction):
         else:
             type_name = ''
 
+        if not self.category.get():
+            self.category = self.category.choices()[0]
+
         new_asset = self._assets.add(type_name + asset_name, self.type.get_asset_type())
         new_asset.category.set(self.category.get())
         self._assets.touch()
