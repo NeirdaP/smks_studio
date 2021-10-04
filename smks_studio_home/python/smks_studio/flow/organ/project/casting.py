@@ -242,7 +242,7 @@ class CastingItem(SmksObject):
                                                tooltip='If checked the asset will import shading scene in lighting')
 
     def compute_child_value(self, child_value):
-        from ..bank.asset import BakableAssetConfig
+        from .bank.asset import BakableAssetConfig
         asset = self.asset.get()
         if child_value is self.is_static:
             if asset and isinstance(asset.asset_config, BakableAssetConfig):
