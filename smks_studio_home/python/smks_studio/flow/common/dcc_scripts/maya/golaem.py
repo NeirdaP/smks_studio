@@ -10,6 +10,7 @@ from smks_core.utils.maya import connections
 CROWD_MANAGER_TRANSFORM = "crowd_manager"
 CROWD_MANAGER = "{}_shape".format(CROWD_MANAGER_TRANSFORM)
 CROWD_CONTAINERS_GRP = "golaem_behaviors"
+CROWD_ARCHIVER = "crowd_archiver"
 
 ENTITY_TYPES_GRP = "golaem_entity_types"
 
@@ -264,3 +265,26 @@ def export_terrain(terrain, crowd_field, export_dir, file_prefix=""):
                           fn="{}_{}".format(file_prefix, terrain_name),
                           fd=export_dir)
 
+
+def create_crowd_archiver():
+    """
+    Function to create crowd archiver if it does not exists
+    :return str: crowd archiver name
+    """
+
+    return cmds.createNode("CrowdArchiverNode", n=CROWD_ARCHIVER)
+
+
+def get_crowd_archiver():
+    """
+    Function to get crowd archiver, creates it if does not exists
+    :return str: crowd archiver name
+    """
+    archiver = cmds.ls(typ="CrowdArchiverNode")
+    if not archiver:
+        archiver = create_crowd_archiver()
+
+    else:
+        archiver = archiver[0]
+
+    return archiver

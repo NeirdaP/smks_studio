@@ -39,6 +39,7 @@ class InitCrowdAssetFXSceneAction(RunJobAction):
     def _configure_job(self, job, button):
         pass
 
+
 class InitCrowdAssetFXSceneJob(MayaLocalJob):
 
     _task = flow.Parent(3)
@@ -176,5 +177,6 @@ class CrowdAssetFX(Task):
 
     def summary(self):
         return self.scene.summary()
+
 
 
