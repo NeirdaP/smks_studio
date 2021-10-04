@@ -22,6 +22,30 @@ except ImportError:
     InGridConfig, ShowInGridDialogAction = flow.Object, flow.Action
 
 
+ASSETS_PREFIX = {
+    "Char": {
+        "Eggo": "CH01_",
+        "Enemy": "CH02_",
+        "Boss": "CH03_"
+    },
+    "Prop": {
+        "Item": "PR00_",
+        "Level_1": "PR01_",
+        "Level_2": "PR02_",
+        "Level_3": "PR03_",
+        "Level_4": "PR04_",
+        "Level_5": "PR05_"
+    },
+    "Env": {
+        "Level_1": "EN01_",
+        "Level_2": "EN02_",
+        "Level_3": "EN03_",
+        "Level_4": "EN04_",
+        "Level_5": "EN05_"
+    }
+}
+
+
 class _CreateAssetAction(SmksAction):
 
     _assets = flow.Parent()
@@ -132,15 +156,7 @@ class CreateOneAssetAction(_CreateAssetAction):
                              % (asset_name, self._assets.name()))
             return self.get_result(close=False)
 
-        if self.type.get() == 'Char':
-            if self.category.get() == "Eggo":
-                type_name = 'CH01_'
-            elif self.category.get() == "Enemy":
-                type_name = 'CH02_'
-            else:
-                type_name = 'CH03_'
-        else:
-            type_name = ''
+        type_name = "" + ASSETS_PREFIX[self.type.get()][self.category.get()]
 
         if not self.category.get():
             self.category = self.category.choices()[0]
@@ -173,6 +189,9 @@ class CreateMultiAction(_CreateAssetAction):
 
     def run(self, button):
         if button == 'Create':
+
+            type_name = "" + ASSETS_PREFIX[self.type.get()][self.category.get()]
+
             for name in self.asset_name.get().replace('\n', ' ').split(' '):
                 asset_name = str(name.strip())  # be sure to avoid unicodes!!
                 if not asset_name:
@@ -183,7 +202,7 @@ class CreateMultiAction(_CreateAssetAction):
                     self.message.set('The Asset %r already exists in %s.' % (asset_name, self._assets.name()))
                     continue
 
-                new_asset = self._assets.add(asset_name, self.type.get_asset_type())
+                new_asset = self._assets.add(type_name + asset_name, self.type.get_asset_type())
                 new_asset.category.set(self.category.get())
                 self._assets.touch()
 
