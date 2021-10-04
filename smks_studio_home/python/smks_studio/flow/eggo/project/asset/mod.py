@@ -197,7 +197,7 @@ class InjectFbxFilesAction(InjectFileAction):
         self._file._mng.parent.touch()
 
 
-class FBXFile(File):
+class FBXFromZbrushFile(File):
     _asset = flow.Parent(3)
 
     inject_file = flow.Child(InjectFbxFilesAction).ui(label='Inject Fbx file')
@@ -206,7 +206,19 @@ class FBXFile(File):
         asset_name = self._asset.name()
         asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
         task_name = 'Modeling'
-        return asset_type + '_' + asset_name + '_' + task_name + '.fbx'
+        return asset_name + '_' + task_name + '_zbrush.fbx'
+
+
+class FBXFromMayaFile(File):
+    _asset = flow.Parent(3)
+
+    inject_file = flow.Child(InjectFbxFilesAction).ui(label='Inject Fbx file')
+
+    def path_basename(self):
+        asset_name = self._asset.name()
+        asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
+        task_name = 'Modeling'
+        return asset_type + '_' + asset_name + '_' + task_name + '_maya.fbx'
 
 
 class ModUnitTest(MayaLocalJob):
@@ -245,8 +257,9 @@ class Mod(AssetTask):
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     ztl_files = flow.Child(ZTLFile).ui(label='Ztl files')
-    fbx_files = flow.Child(FBXFile)
+    fbx_from_zbrush = flow.Child(FBXFromZbrushFile)
     scene = flow.Child(ModMayaTaskScene)
+    fbx_from_maya = flow.Child(FBXFromMayaFile)
     publish = flow.Child(PublishAll)
 
     init_mod_jobs = flow.Child(InitModJobs).ui(hidden=True)
