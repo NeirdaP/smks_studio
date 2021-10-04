@@ -312,10 +312,10 @@ class Mod(AssetTask):
         utils.open_new_scene(scene_path, maya_settings, worker.message)
         utils.save_scene()
 
-        fbx_path = self.fbx_files.path()
+        fbx_path = self.fbx_from_zbrush.path()
 
         try:
             import_file(fbx_path)
             utils.save_scene()
-        except Exception as e:
-            raise RuntimeError("can't import FBX file because %s" % e)
+        except Exception:
+            worker.message("Can't import FBX file")
