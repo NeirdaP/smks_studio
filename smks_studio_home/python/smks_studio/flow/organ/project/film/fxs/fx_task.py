@@ -1,6 +1,7 @@
+import logging
 from kabaret import flow
 from smks_studio.flow.organ.task import Task
-from smks_studio.flow.organ.project.film.casting import FXCasting
+from smks_studio.flow.organ.project.casting import FXCasting
 
 from ..shot_task import MayaShotTaskScene
 
@@ -14,7 +15,10 @@ class FXTask(Task):
     def __init__(self, parent, name):
         super(FXTask, self).__init__(parent, name)
         if len(self.casting.mapped_names()) == 0:
-            self.casting.add_casting(self.shot.casting)
+            try:
+                self.casting.add_casting(self.get_shot().casting)
+            except AttributeError as e:
+                logging.getLogger("kabaret.smks_studio.fx").debug("%r has no casting (%s)" % (self.get_shot(), e))
 
     def get_casting(self):
         return self.casting
@@ -94,18 +98,5 @@ class MayaFXScene(MayaShotTaskScene):
 
     _fx = flow.Parent()
 
-    def path_basename(self):
-        ext = self.path_extension()
-        ext = ext and ('.' + ext) or ''
-
-        task_name = self._fx.name()
-
-        shot = self._fx.get_shot()
-        seq = shot.sequence
-        film = seq.film
-
-        shot_name = shot.name()
-        seq_name = seq.name()
-        film_name = film.name()
-
-        return film_name + '_' + seq_name + '_' + shot_name + '-' + task_name + ext
+    def get_shot(self):
+        return self._fx.get_shot()

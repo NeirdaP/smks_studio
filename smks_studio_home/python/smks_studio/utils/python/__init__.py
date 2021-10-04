@@ -12,8 +12,6 @@ def rreload(module, loaded=None):
     from importlib import import_module
     from types import ModuleType
 
-    print("/!\\ Reload of %r /!\\" % module)
-
     if loaded is None:
         loaded = set()
 
@@ -22,6 +20,7 @@ def rreload(module, loaded=None):
             module = sys.modules[module]
         else:
             return
+    print("/!\\ Reload of %r /!\\" % module)
 
     to_reload = dict()
     """Recursively reload modules."""
@@ -75,6 +74,7 @@ def get_call_script(callable, imports=[], litteral_args=None, litteral_kwargs=No
     call_script = callable.__name__+'(\n\t'+arguments_scripts+'\n)'
 
     return def_script, call_script
+
 
 def get_function_script(callable, imports=[]):
     '''

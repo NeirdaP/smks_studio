@@ -2,24 +2,48 @@
 The Asset Module
 """
 
-# lib imports
+import os
+
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksMap, SmksAction
+from smks_kabaret.values.choices import SmksMultiChoice
+# kabaret.flow.objects imports
 
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.path import FolderMixin
-
-from smks_kabaret.values.choices import SmksMultiChoice
+from smks_studio.utils.flow_utils import SyncWithDiskAction
 
 from .asset import Asset, Char, Prop, Env, AssetCategoryChoice
-
-from smks_studio.utils.flow_utils import SyncWithDiskAction
 
 try:
     from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
 except ImportError:
     InGridConfig, ShowInGridDialogAction = flow.Object, flow.Action
+
+
+ASSETS_PREFIX = {
+    "Char": {
+        "Eggo": "CH01_",
+        "Enemy": "CH02_",
+        "Boss": "CH03_"
+    },
+    "Prop": {
+        "Item": "PR00_",
+        "Level_1": "PR01_",
+        "Level_2": "PR02_",
+        "Level_3": "PR03_",
+        "Level_4": "PR04_",
+        "Level_5": "PR05_"
+    },
+    "Env": {
+        "Level_1": "EN01_",
+        "Level_2": "EN02_",
+        "Level_3": "EN03_",
+        "Level_4": "EN04_",
+        "Level_5": "EN05_"
+    }
+}
 
 
 class _CreateAssetAction(SmksAction):
@@ -132,15 +156,10 @@ class CreateOneAssetAction(_CreateAssetAction):
                              % (asset_name, self._assets.name()))
             return self.get_result(close=False)
 
-        if self.type.get() == 'Char':
-            if self.category.get() == "Eggo":
-                type_name = 'CH01_'
-            elif self.category.get() == "Enemy":
-                type_name = 'CH02_'
-            else:
-                type_name = 'CH03_'
-        else:
-            type_name = ''
+        type_name = "" + ASSETS_PREFIX[self.type.get()][self.category.get()]
+
+        if not self.category.get():
+            self.category = self.category.choices()[0]
 
         new_asset = self._assets.add(type_name + asset_name, self.type.get_asset_type())
         new_asset.category.set(self.category.get())
@@ -170,6 +189,9 @@ class CreateMultiAction(_CreateAssetAction):
 
     def run(self, button):
         if button == 'Create':
+
+            type_name = "" + ASSETS_PREFIX[self.type.get()][self.category.get()]
+
             for name in self.asset_name.get().replace('\n', ' ').split(' '):
                 asset_name = str(name.strip())  # be sure to avoid unicodes!!
                 if not asset_name:
@@ -180,63 +202,13 @@ class CreateMultiAction(_CreateAssetAction):
                     self.message.set('The Asset %r already exists in %s.' % (asset_name, self._assets.name()))
                     continue
 
-                new_asset = self._assets.add(asset_name, self.type.get_asset_type())
+                new_asset = self._assets.add(type_name + asset_name, self.type.get_asset_type())
                 new_asset.category.set(self.category.get())
                 self._assets.touch()
 
                 self.message.set('Asset %r Created.' % (asset_name,))
                 self.asset_name.set('')
         return self.get_result()
-
-
-class CreateFromAction(_CreateAssetAction):
-
-    ICON = 'duplicate_actor'
-
-    from_asset = flow.Connection(Asset)
-    bash_mode = flow.Param(True).ui(editor='bool')
-    with_maps = flow.Param(True).ui(editor='bool')
-    with_cases = flow.Param(True).ui(editor='bool')
-
-    status = flow.Param('').ui(editor='textarea', editable=False, html=True)
-    CANCEL, OK = "Cancel", "Create"
-
-    def needs_dialog(self):
-        self.from_asset.set(None)
-        self.status.set("Status:\n<br>")
-        return True
-
-    def get_buttons(self):
-        return [self.CANCEL, self.OK]
-
-    def run(self, button):
-        import time
-        if button == self.CANCEL:
-            return
-        if not self.asset_name.get():
-            self.status.set("<font color='#F05656'>Please set a name !</font>")
-            return self.get_result(close=False)
-        if self._assets.has_mapped_name(self.asset_name.get()):
-            self.status.set("<font color='#F05656'>Asset name is already taken !</font>")
-            return self.get_result(close=False)
-        if not self.from_asset.get():
-            self.status.set("<font color='#F05656'>Please set a valid asset !</font>")
-            return self.get_result(close=False)
-
-        asset_name = str(self.asset_name.get().strip())
-        self.ASSET_TYPE = self.from_asset.get().__class__
-        super(CreateFromAction, self).run(button)
-        asset = self._assets.get_mapped(asset_name)
-        asset.grab_from_asset.from_asset.set(self.from_asset.get())
-        asset.grab_from_asset.with_cases.set(self.with_cases.get())
-        asset.grab_from_asset.bash_mode.set(self.bash_mode.get())
-        asset.grab_from_asset.with_maps.set(self.with_maps.get())
-        asset.grab_from_asset.publish_and_validate_after_clone.set(True)
-        asset.grab_from_asset.warned = asset.grab_from_asset.sources()  # bypass warning
-        asset.grab_from_asset.run(asset.grab_from_asset.OK)
-        self.status.set(asset.grab_from_asset.status.get())
-        time.sleep(1)
-        return self.get_result(close=True)
 
 
 class ToggleChoiceSelectionAction(flow.Action):
@@ -369,14 +341,14 @@ class SendMultiToUnity(SmksAction):
         nb_asset_to_send = len(self.to_send.get())
         progress_coef = 1.0 / nb_asset_to_send
 
-        json_path = self.project.admin.project_settings.unity_json.get()
+        unity_project_path = self.project.admin.project_settings.unity_project.get()
 
         for i, asset_name in enumerate(self.to_send.get()):
             logger.info("Send asset %s %d/%d \nprogress:%s"
                         % (asset_name, i + 1, nb_asset_to_send, i * progress_coef))
 
             asset = self._assets.get_mapped(asset_name)
-            send_to_unity(asset, json_path)
+            send_to_unity(asset, unity_project_path)
 
 
 class Assets(SmksMap, FolderMixin):
@@ -385,8 +357,7 @@ class Assets(SmksMap, FolderMixin):
     ICON = 'asset'
 
     create_asset = flow.Child(CreateOneAssetAction)
-    create_multi = flow.Child(CreateMultiAction)    # TODO: set up the categories
-    # create_from = flow.Child(CreateFromAction)      # TODO: set up the categories
+    create_multi = flow.Child(CreateMultiAction)
 
     send_to_unity = flow.Child(SendMultiToUnity)
 
@@ -484,7 +455,6 @@ class Assets(SmksMap, FolderMixin):
         logger('Done syncing', self.oid())
 
     def get_anim_bank_folder_path(self, create=False):
-        import os
         path = self.anim_bank.path()
         if create and not os.path.isdir(path):
             os.makedirs(path)

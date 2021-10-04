@@ -18,7 +18,7 @@ from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 
 from smks_studio.flow.common.file.cloning import CloneAction
 
-from .casting import Casting
+from smks_studio.flow.organ.project.casting import Casting
 from .anim import Anim, RumbaAnim
 from .anim_bake import AnimBake, RumbaBake
 from .lighting import Lighting
@@ -144,6 +144,16 @@ class GenericShot(SmksObject, FolderMixin):
 
     with flow.group("Tech"):
         remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
+
+    def get_task_file_prefix(self):
+        seq = self.sequence
+        film = seq.film
+
+        shot_name = self.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name + '_' + seq_name + '_' + shot_name + '-'
 
     def get_settings(self):
         return self.sequence.film.settings
