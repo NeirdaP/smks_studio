@@ -5,16 +5,15 @@ import os
 # lib imports
 
 import kabaret.flow as flow
-# smks_studio.flow.organ imports
 
-from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.event_log import EventLog
-
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.file.versioning import PublishAll
 from smks_studio.flow.common.file.file import File, InjectFileAction
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-# smks_studio.organ imports
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+# smks_studio imports
+
+from .asset_task import AssetTask, MayaTaskScene
 
 
 class InitModJob(MayaLocalJob):
@@ -134,7 +133,7 @@ class InjectZtlFilesAction(InjectFileAction):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return True
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.ARTIST)
 
     def run(self, button):
         import shutil
@@ -198,7 +197,7 @@ class InjectFbxFilesAction(InjectFileAction):
         self._file._mng.parent.touch()
 
 
-class FBXFile(File):
+class FBXFromZbrushFile(File):
     _asset = flow.Parent(3)
 
     inject_file = flow.Child(InjectFbxFilesAction).ui(label='Inject Fbx file')
@@ -207,7 +206,19 @@ class FBXFile(File):
         asset_name = self._asset.name()
         asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
         task_name = 'Modeling'
-        return asset_type + '_' + asset_name + '_' + task_name + '.fbx'
+        return asset_name + '_' + task_name + '_zbrush.fbx'
+
+
+class FBXFromMayaFile(File):
+    _asset = flow.Parent(3)
+
+    inject_file = flow.Child(InjectFbxFilesAction).ui(label='Inject Fbx file')
+
+    def path_basename(self):
+        asset_name = self._asset.name()
+        asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
+        task_name = 'Modeling'
+        return asset_type + '_' + asset_name + '_' + task_name + '_maya.fbx'
 
 
 class ModUnitTest(MayaLocalJob):
@@ -246,8 +257,9 @@ class Mod(AssetTask):
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     ztl_files = flow.Child(ZTLFile).ui(label='Ztl files')
-    fbx_files = flow.Child(FBXFile)
+    fbx_from_zbrush = flow.Child(FBXFromZbrushFile)
     scene = flow.Child(ModMayaTaskScene)
+    fbx_from_maya = flow.Child(FBXFromMayaFile)
     publish = flow.Child(PublishAll)
 
     init_mod_jobs = flow.Child(InitModJobs).ui(hidden=True)
@@ -276,8 +288,6 @@ class Mod(AssetTask):
             job.submit()
             setup.init_with_mod_jobs.touch()
 
-        # TODO: add shader task init
-
     def summary(self):
         return self.scene.summary()
 
@@ -287,7 +297,7 @@ class Mod(AssetTask):
         logger = logging.getLogger('kabaret.organ.mod.test')
 
         logger.debug("Initialization")
-        self.initialize.run(InitializeModAction.RESET)
+        self.initialize.run(InitializeModAction.FORCE_RESET)
 
         logger.debug("Building")
         self._unit_test.submit().wait()

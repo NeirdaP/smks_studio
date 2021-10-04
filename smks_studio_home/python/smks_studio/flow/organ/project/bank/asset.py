@@ -24,9 +24,13 @@ from .mod import Mod
 from .facial import Facial
 from .setup import Setup
 from .cfx import CFXSetup
+from .crowd_setup import CrowdSetup
 from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
+from .for_crowd import ForCrowd
+from .crowd_anim import CrowdAnim
+from .crowd_asset_fx_map import CrowdAssetFXMap
 
 
 class RemoveAssetAction(SmksAction):
@@ -649,6 +653,7 @@ class FXSetup(SmksObject, FolderMixin):
     facial = flow.Child(Facial)
     hair = flow.Child(Hair)
     cfx_setup = flow.Child(CFXSetup)
+    crowd_setup = flow.Child(CrowdSetup)
 
 
 class Asset(SmksObject, FolderMixin):
@@ -664,23 +669,28 @@ class Asset(SmksObject, FolderMixin):
 
     thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
     usable = flow.Param(False).ui(editor='bool')
+    animated_asset = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')
 
     mod = flow.Child(Mod)
     setup = flow.Child(Setup)
     fx_setup = flow.Child(FXSetup)
-    shad_render = flow.Child(ShadRender)
-    shad_anim = flow.Child(ShadAnim).ui(label='Actor')
+    crowd_anim = flow.Child(CrowdAnim)
+    crowd_fx = flow.Child(CrowdAssetFXMap)
+
+    with flow.group("Actors"):
+        shad_anim = flow.Child(ShadAnim)
+        shad_render = flow.Child(ShadRender)
+        for_crowd = flow.Child(ForCrowd)
 
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
+    asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
     sources = flow.Child(AssetSourcesFolder)
 
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
-
-    asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
@@ -769,9 +779,18 @@ class Asset(SmksObject, FolderMixin):
             'ASSETNAME': self.name(),
         }
 
+    def get_crowd_caches(self):
+        caches = []
+        for fx in self.crowd_fx.mapped_items():
+            caches.append(fx.crowd_cache)
+        return caches
+
     def unit_test(self):
         # self.mod.unit_test()
         print(self.name())
+
+    def is_animated(self):
+        return self.animated_asset.get()
 
 
 class _CrossProjectAssetRef_(Asset.ref_type()):

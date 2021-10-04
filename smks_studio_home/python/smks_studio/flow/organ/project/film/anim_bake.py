@@ -46,21 +46,8 @@ class AnimCacheArchive(AlembicArchive):
 class AnimMayaExtraAnim(MayaShotTaskScene):
     _bake = flow.Parent()
 
-    def path_basename(self):
-        ext = self.path_extension()
-        ext = ext and ('.' + ext) or ''
-
-        task_name = self.name()
-
-        shot = self._bake.shot
-        seq = shot.sequence
-        film = seq.film
-
-        shot_name = shot.name()
-        seq_name = seq.name()
-        film_name = film.name()
-
-        return film_name + '_' + seq_name + '_' + shot_name + '-' + task_name + ext
+    def get_shot(self):
+        return self._bake.shot
 
 
 class BakeJob(MayaLocalJob):

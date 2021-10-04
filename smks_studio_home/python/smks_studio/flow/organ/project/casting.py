@@ -6,9 +6,9 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 from smks_kabaret.values.overridable import OverridableComputed
 
 # smks_studio.flow.organ imports
-from ..bank.asset import Asset
-from .casted_hair import CastedAssetHairTask
-from .casted_cfx import CastedAssetCFXTask
+from smks_studio.flow.organ.project.bank.asset import Asset
+from smks_studio.flow.organ.project.film.casted_hair import CastedAssetHairTask
+from smks_studio.flow.organ.project.film.casted_cfx import CastedAssetCFXTask
 
 
 class AddAssetToCasting(flow.ConnectAction):

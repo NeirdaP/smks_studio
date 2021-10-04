@@ -203,9 +203,18 @@ def apply_maya_settings(settings, messager):
     start = settings.get('start', -1)
     if start >= 0:
         cmds.playbackOptions(min=start)
+    else:
+        minimum = floor(cmds.playbackOptions(min=True, q=True))
+        cmds.playbackOptions(min=minimum, ast=minimum)
+
     end = settings.get('end', -1)
     if end >= 0:
         cmds.playbackOptions(max=end)
+    else:
+        maximum = floor(cmds.playbackOptions(max=True, q=True))
+        cmds.playbackOptions(max=maximum, aet=maximum)
+
+    cmds.currentTime(cmds.playbackOptions(min=True, q=True), e=True)
 
     proj_path = settings.get('maya_project_path')
     if proj_path is None:
@@ -289,6 +298,10 @@ def rename_current_scene(scene_path, messager):
     except:
         pass
     cmds.file(rename=scene_path)
+
+
+def current_scene_name():
+    return os.path.basename(cmds.file(q=True, sn=True))
 
 
 def save_scene(scene_filename='', messager=None):
@@ -917,6 +930,7 @@ def add_reference(scene_path, parent=None, namespace='', loaded=True, messager=N
         type=file_type,
         namespace=namespace,
         returnNewNodes=True,
+        mergeNamespacesOnClash=True,
     )
     if not loaded:
         messager('\t Unload Reference %s' % namespace)
@@ -1324,6 +1338,39 @@ def _ensure_gpuCache_loaded(messager=None):
         cmds.loadPlugin('gpuCache')
     else:
         messager('  -> Already loaded.')
+
+
+def ensure_golaem_loaded(messager=None):
+    messager = messager or print_message
+    messager('Ensuring Golaem plugins is loaded.')
+
+    if not cmds.pluginInfo('glmCrowd.mll', loaded=True, q=True):
+        messager('  -> Loading Golaem...')
+        cmds.loadPlugin('glmCrowd.mll')
+    else:
+        messager('  -> Golaem already loaded.')
+
+
+def ensure_golaem_unloaded(messager=None):
+    messager = messager or print_message
+    messager('Ensuring Golaem plugins is unloaded.')
+
+    if not cmds.pluginInfo('glmCrowd.mll', loaded=False, q=True):
+        messager('  -> Unloading Golaem...')
+        cmds.unloadPlugin('glmCrowd.mll')
+    else:
+        messager('  -> Golaem already unloaded.')
+
+
+def release_golaem_license(messager=None):
+    messager = messager or print_message
+    messager('Ensuring Golaem license is not used.')
+
+    if cmds.glmCheckLicense(full=True):
+        messager('  -> Releasing Golaem License...')
+        cmds.glmCheckLicense(release=True)
+    else:
+        messager('  -> Golaem already in PLE or no golaem license found')
 
 
 def conform_objects_names(messager=None):

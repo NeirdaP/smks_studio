@@ -492,9 +492,10 @@ class ExportToShadRender(flow.Action):
 
         to_export = set(self._to_export)
         if self.export_meshes.get():
+            print(to_export)
             to_export.update(self._meshes)
-            to_export.update(dependent_of(self._meshes, 1))
             to_export.update(dependencies_of(self._meshes, 1))
+            print(to_export)
 
         maya_utils.export_scene(asset_scene_path, list(to_export),
                                 keep_reference=True, messager=print_message)

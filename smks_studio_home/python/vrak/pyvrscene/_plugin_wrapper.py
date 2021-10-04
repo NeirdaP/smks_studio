@@ -140,17 +140,28 @@ class _VrayPluginWrapper(object):
                 plugin.set(param, value)
                 
     def create(self, prefix, vray):
+        plugin_name = "%s$plugin_name" % prefix
+        return self.create_with_name(prefix, plugin_name, vray)
+
+    def create_with_name(self, prefix, plugin_name, vray):
+        """
+        create the vray plugin from VSL
+        :param prefix:
+        :param plugin_name: name of the created name, use $plugin_name to get original plugin name
+        :param vray:
+        :return:
+        """
         try:
             return self._created_plugins[prefix]
         except KeyError:
             pass
-        
+
         def to_vray(v, prefix, vray):
             try:
                 return v.to_vray(prefix, vray)
             except AttributeError as err:
                 if isinstance(v, list):
-                    return [ to_vray(i, prefix, vray) for i in v ]
+                    return [to_vray(i, prefix, vray) for i in v]
                 elif isinstance(v, basestring):
                     v = str(v)
                 return v
@@ -160,18 +171,18 @@ class _VrayPluginWrapper(object):
             vray_params[k] = to_vray(v, prefix, vray)
 
         plugin_type = self.vray_plugin_type()
-        plugin_name = prefix+'_'+self.plugin_name()
+        plugin_name = plugin_name.replace('$plugin_name', self.plugin_name())
         if plugin_type in self._SINGLETON_TYPES:
             plugins = vray.utils.findByType(plugin_type)
         else:
             plugins = vray.utils.findByName(plugin_name)
-        
+
         if plugins:
             plugin = plugins[0]
         else:
-            plugin = vray.utils.create(plugin_type, prefix+'_'+self.plugin_name())
+            plugin = vray.utils.create(plugin_type, plugin_name)
 
         self._set_created_plugin_params(prefix, vray, plugin, vray_params)
         
         self._created_plugins[prefix] = plugin
-        return plugin 
+        return plugin

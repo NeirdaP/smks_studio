@@ -337,7 +337,7 @@ class VSL_Load(Util):
         exec_context.app.cmds.ctrl.scenes.refresh(None, [])
         exec_context.app.cmds.ctrl.opinions.refresh(None, [])
     
-    def add_material(self, exec_context, scenes, scene_name):
+    def add_material(self, exec_context, scenes, scene_name, custom_name=''):
         with exec_context.log_section('Loading Material %r'%(scene_name,)):
             ename = scene_name.split('@',1)[0]
             eid = self.eid+'/'+ename
@@ -346,7 +346,7 @@ class VSL_Load(Util):
             app.cmds.item.set_properties(eid, [], __vsl_scene=scene_name)
         return eid
 
-    def add_displacement(self, exec_context, scenes, scene_name):
+    def add_displacement(self, exec_context, scenes, scene_name, custom_name=''):
         with exec_context.log_section('Loading Displacement %r' % (scene_name,)):
             ename = scene_name.split('@',1)[0]
             eid = self.eid+'/'+ename
@@ -455,6 +455,43 @@ class VSL_Load(Util):
         app.cmds.ctrl.opinions.refresh('', to_update)
         app.cmds.ctrl.scenes.refresh('', to_update)
 
+    @Util.exec_name
+    def set_original_name_for_all_materials(self, exec_context):
+        app = exec_context.app
+
+        asker = FormInput('Set Original Name For All Materials')
+        asker.add_button('Set', 1)
+        asker.add_button('Cancel', 0)
+
+        inputs = exec_context.get_inputs(asker)
+        if inputs.result != 1:
+            return
+
+        scene = app.session().stage().scene(refreshed=True)
+
+        to_update = []
+        self_item = scene.get(self.eid)
+        for item_id in self_item.children_paths():
+            item = scene.get(item_id)
+            if item.kind() == 'VSL_Material':
+                to_update.append((item_id, item))
+
+        error_messages = []
+        custom_name = "$plugin_name"
+        for item_id, _ in to_update:
+            try:
+                exec_context.app.cmds.item.set_properties(item_id, [], custom_vrscene_name=custom_name)
+            except RuntimeError as e:
+                error_messages.append(str(e))
+
+        if error_messages:
+            FormInput.message_box(app, "Error occurred", "Automatic pattern didn't run correctly:" +
+                              '<br/>\n - '.join([''] + error_messages))
+
+        to_update = [item_id for item_id, _ in to_update]
+        app.cmds.ctrl.opinions.refresh('', to_update)
+        app.cmds.ctrl.scenes.refresh('', to_update)
+
 
 class VSL_Plugin_MIXIN(object):
 
@@ -515,11 +552,20 @@ class VSL_Plugin_MIXIN(object):
             so = self._get_scene_object(exec_context)
             with exec_context.log_section('Affecting Original scene with options'):
                 self._affect_scene_object(exec_context, so)
-            
+
+            uparams = self.get_user_params()
+            try:
+                custom_name = uparams['custom_vrscene_name']
+            except KeyError:
+                custom_name = ''
+
             vray = exec_context.get_vray()
             prefix = self._get_plugin_prefix()
-            plugin = so.create(prefix, vray)
-            
+            if custom_name:
+                plugin = so.create_with_name(prefix, custom_name, vray)
+            else:
+                plugin = so.create(prefix, vray)
+
         return plugin
 
     def _show_scene(self, exec_context):
@@ -606,6 +652,20 @@ class VSL_Material(Shader, VSL_Plugin_MIXIN):
                               'Cannot find any material with name %r' % material_name)
             return
         maya.cmds.select(material_name)
+
+    @Util.exec_name
+    def set_custom_vrscene_name(self, exec_context):
+        inputs = FormInput('Set Custom VRSCENE Name')
+        inputs.add_text("Use $plugin_name to get original vsl name")
+        inputs.add_field('Name', 'str', value="")
+        inputs.add_button('Set', 1)
+        inputs.add_button('Cancel', 0)
+        inputs = exec_context.get_inputs(inputs)
+        if not inputs.result:
+            return
+
+        custom_name = inputs.get_value('Name')
+        exec_context.app.cmds.item.set_properties(self.eid, [], custom_vrscene_name=custom_name)
 
     def _follow_exposed_param(self, plugin, param, value):
         try:

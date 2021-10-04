@@ -5,15 +5,12 @@ Admin module
 # lib imports
 import os
 
-# kabaret.flow imports
-
 import kabaret.flow as flow
 from kabaret.app.actors.flow.generic_home_flow import ProjectStatusChoiceValue
 
 from smks_kabaret.flow import SmksObject
 from smks_kabaret.values.user_value import UserValue
 
-# smks_studio.flow.eggo imports
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.action.video import ConversionPresets
@@ -482,7 +479,7 @@ class VersioningSettings(SmksObject):
 class ProjectSettings(SmksObject):
 
     frame_rate = flow.Param(25)
-    unity_json = flow.Param('', UserValue)
+    unity_project = flow.Param('', UserValue).ui(editor="path", mode='d')
 
     def get_settings(self):
         return dict(frame_rate=self.frame_rate.get())
