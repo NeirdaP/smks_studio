@@ -23,23 +23,23 @@ EXTRA_ANIM_SET_NAME = "EXTRA_ANIM"
 
 
 class AnimCacheArchive(AlembicArchive):
-    
+
     _bake = flow.Parent()
-    
+
     def path_basename(self):
         ext = self.path_extension()
         ext = ext and ('.'+ext) or ''
-        
+
         task_name = self._bake.name()
-        
+
         shot = self._bake.shot
         seq = shot.sequence
         film = seq.film
-        
+
         shot_name = shot.name()
         seq_name = seq.name()
         film_name = film.name()
-        
+
         return film_name+'_'+seq_name+'_'+shot_name+'-'+task_name+ext
 
 
@@ -63,6 +63,7 @@ class BakeJob(MayaLocalJob):
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
+        from smks_studio.flow.common.dcc_scripts.maya import shading
 
         worker.set_log_filename(self.get_log_filename())
         NB_STEPS = 100
@@ -111,12 +112,7 @@ class BakeJob(MayaLocalJob):
 
         utils.store_smks_attributes(attributes, worker.message)
 
-        for maya_set in utils.ls(sets=True):
-            set_name = maya_set.rsplit(':', 1)[-1]
-            if set_name.startswith('vray_sel_'):
-                value = set_name.replace('vray_sel_', '')
-                utils.set_vray_selection_attributes(utils.list_set_content(maya_set), dict({value: "sel"}),
-                                                    worker.message)
+        shading.bake_vray_selection(worker.message)
 
         bksn_shapes = set()
         for pattern in ["*:*_BKSN", "ADDITIONAL_BKSN"]:
@@ -151,7 +147,7 @@ class BakeJob(MayaLocalJob):
 
     def get_maya_settings(self):
         return self._bake_group.bake_task.get_maya_settings_dict()
-    
+
     def on_validated_alembic_cache(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
@@ -191,7 +187,7 @@ class BakeJobs(SingleRunningJobs):
     @classmethod
     def mapped_type(cls):
         return BakeJob
-    
+
     def _update_stats(self, message):
         message.set('No Statistics for BakeJobs :/')
 
@@ -231,6 +227,8 @@ class CookJob(MayaLocalJob):
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import substitution
+        from smks_studio.flow.common.dcc_scripts.maya.bake import import_gpu_cache
+        from maya import cmds
 
         inputs, replacements_namespaces = self.get_inputs_and_replacements()
         cooked_scene = self._cook_group.bake_task.scene
@@ -238,7 +236,7 @@ class CookJob(MayaLocalJob):
 
         maya_settings = self.get_maya_settings()
         vs_system = self.root().project().versioning_system()
-        
+
         # turn the function to execute to python code
 
         NB_STEPS = 10
@@ -252,11 +250,22 @@ class CookJob(MayaLocalJob):
             utils.save_scene()
 
         worker.set_progress(2, NB_STEPS, 'Loading alembic archives.')
+
         utils.ensure_alembic_loaded(worker.message)
         for input in inputs:
             path = input["path"]
             namespace = input.get('namespace')
-            if input.get('as_reference', False):
+            bank = input.get('bank')
+            type = input.get('type')
+            asset_name = input.get('asset_name')
+            ref_index = input.get('ref_index')
+
+            print(namespace)
+            if namespace and namespace.endswith("_STATIC"):
+                group_name = "|".join(['_ASSETS_', bank, type.title(), asset_name, asset_name + "_id" + str(ref_index) + '_gpu_cache'])
+                import_gpu_cache(path, asset_name + "_gpuCache", parent=group_name)
+
+            elif input.get('as_reference', False):
                 new_nodes = utils.add_reference(path, namespace=namespace, messager=worker.message)
             else:
                 new_nodes = utils.import_file(path, namespace=namespace, messager=worker.message)
@@ -298,7 +307,12 @@ class CookJob(MayaLocalJob):
             if asset.shad_anim.use_static_cache.get():
                 inputs.append(
                     {'path': asset.shad_anim.static_cache.get_direct_read_path(),
-                     'position': (0, 0, 0), 'namespace': item.namespace.get() + '_STATIC'})
+                     'position': (0, 0, 0), 'namespace': item.namespace.get() + '_STATIC',
+                     'bank': asset.bank.name(),
+                     'type': asset.asset_type_name(),
+                     'asset_name': asset.name(),
+                     'ref_index': item.cast_id.get()
+                     })
 
         try:
             cloth_fxs = self._cook_group.bake_task.shot.fx.cloth_fx.cloth_fx_map
@@ -320,7 +334,7 @@ class CookJob(MayaLocalJob):
             inputs.append({'path': extra_anim, 'namespace': None, 'position': (0, 0, 0)})
 
         return inputs, replacements
-    
+
     def get_namespace_to_alembic_override_cache(self):
         '''
         Returns a dict of namespace -> alembic file containing shapes that should replace the ones in the
@@ -336,13 +350,13 @@ class CookJob(MayaLocalJob):
         '''
         casting = self._cook_group.bake_task.shot.casting
         return casting.get_namespaced_static_caches()
-    
+
     def get_cooked_scene(self):
         return self._cook_group.bake_task.scene.filename.get()
 
     def get_maya_settings(self):
         return self._cook_group.bake_task.get_maya_settings_dict()
-        
+
     def on_validated_cooked(self):
         # When a file is published/validated outside the flow, the on_validate is not
         # called. We do it ourselves:
@@ -366,21 +380,21 @@ class SubmitCookAction(RunJobAction):
 
 
 class CookJobs(SingleRunningJobs):
-    
+
     @classmethod
     def mapped_type(cls):
         return CookJob
-    
+
     def _update_stats(self, message):
         message.set('No Statistics for CookJobs :/')
 
 
 class CookGroup(SmksObject):
-    
+
     ICON = 'job'
-    
+
     bake_task = flow.Parent()
-    
+
     submit = flow.Child(SubmitCookAction)
     jobs = flow.Child(CookJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
@@ -539,7 +553,7 @@ class AnimBake(ShotTask):
 
     def get_context_node(self):
         return self
-        
+
     def summary(self):
         from smks_studio.flow.common.file import file_modification_date
         if file_modification_date(self.scene.path()) > file_modification_date(self.archive.path()):

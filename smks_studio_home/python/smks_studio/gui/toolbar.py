@@ -11,6 +11,7 @@ from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
 
 from qtpy import QtWidgets, QtGui, QtCore
+from smks_kabaret.app.ui.sound import SoundSlider
 
 from .style import SmksStyle, StyleDialog
 import json
@@ -21,6 +22,8 @@ class SmksSessionToolBar(SessionToolBar):
     SUPA_NETWORK = "https://sites.google.com/supamonks.com/supageneral?pli=1&authuser=1"
     SUPA_NETWORK_DOC = "https://sites.google.com/supamonks.com/workflows/accueil"
     SUPA_DISCORD = "https://discord.gg/armdDJP"
+    SUPAMONKS_LETTER = "https://sites.google.com/supamonks.com/supanewsletter/accueil"
+    SUPA_TICKET_SUPPORT = "https://www.notion.so/supamonks/Tickets-page-d85b23a15c9947feacf4206ab2eca4d5"
     SUPA_DISCORD_COMMAND = os.path.expanduser('~/AppData/Local/Discord/Update.exe')
 
     def __init__(self, session, view_id=None, hidden=False, area=None):
@@ -30,14 +33,20 @@ class SmksSessionToolBar(SessionToolBar):
 
         self.launcher_dialog = None  # lazy init
         self.supa_network_btn = QtWidgets.QPushButton(self)
+        self.supa_newsletter_btn = QtWidgets.QPushButton(self)
         self.supa_discord_btn = QtWidgets.QPushButton(self)
         self.supa_help_btn = QtWidgets.QPushButton(self)
+        self.supa_ticket_support_btn = QtWidgets.QPushButton(self)
         self.launcher_btn = QtWidgets.QPushButton(self)
         self.message_btn = QtWidgets.QPushButton(self)
         self.connect_btn = QtWidgets.QPushButton(self)
 
+        self.mute_btn = QtWidgets.QPushButton(self)
+        self.volume_slider = SoundSlider(self)
+
         self.buttons = [self.message_btn, self.launcher_btn,
-                        self.supa_network_btn, self.supa_help_btn, self.supa_discord_btn,
+                        self.supa_network_btn, self.supa_newsletter_btn, self.supa_help_btn, self.supa_ticket_support_btn,
+                        self.supa_discord_btn,
                         self.connect_btn]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
@@ -76,7 +85,22 @@ class SmksSessionToolBar(SessionToolBar):
         for button in self.buttons:
             button.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
             self.insertWidget(sep_action, button)
+
+        # volume slider
+
+        self.insertWidget(actions[4], self.mute_btn)
+        self.insertWidget(actions[4], self.volume_slider)
+        self.setStyleSheet("QSlider::handle:horizontal {"
+                           "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #e02b2b, stop:1 #8f8f8f);"
+                           "}")
+        self.volume_slider.setMaximumWidth(200)
+        self.volume_slider.setMinimum(0)
+        self.volume_slider.setMaximum(100)
         self.setMinimumHeight(30)
+        message_handler_actor = self.session.get_actor("MessageHandlerActor")
+        if message_handler_actor:
+            self.volume_slider.setValue(message_handler_actor.get_volume())
+            self.volume_slider.valueChanged.connect(self.set_volume)
 
     def resizeEvent(self, event):
         size = event.size().height() * 0.8
@@ -105,9 +129,19 @@ class SmksSessionToolBar(SessionToolBar):
         self.supa_network_btn.setIcon(icon)
         self.supa_network_btn.clicked.connect(self.open_supa_network)
 
+        icon = resources.get_icon(('icons.gui', 'supamonks_letter'))
+        self.supa_newsletter_btn.setIcon(icon)
+        self.supa_newsletter_btn.setToolTip("Link to the Supamonks letter")
+        self.supa_newsletter_btn.clicked.connect(self.open_supa_newsletter)
+
         icon = resources.get_icon(('icons.flow', 'help'))
         self.supa_help_btn.setIcon(icon)
         self.supa_help_btn.clicked.connect(self.open_help)
+
+        icon = resources.get_icon(('icons.gui', 'supa_ticket_support'))
+        self.supa_ticket_support_btn.setIcon(icon)
+        self.supa_ticket_support_btn.setToolTip("Link to the ticket's page ")
+        self.supa_ticket_support_btn.clicked.connect(self.open_supa_ticket_support)
 
         icon = resources.get_icon(('icons.gui', 'discord'))
         self.supa_discord_btn.setIcon(icon)
@@ -120,6 +154,10 @@ class SmksSessionToolBar(SessionToolBar):
         icon = resources.get_icon(('icons.gui', 'user'))
         self.connect_btn.setIcon(icon)
         self.connect_btn.clicked.connect(self.change_user_dialog)
+
+        icon = resources.get_icon(('icons.flow', 'volume'))
+        self.mute_btn.setIcon(icon)
+        self.mute_btn.clicked.connect(self.mute_btn_pressed)
 
         try:
             current_user = self.session.cmds.Flow.current_user()
@@ -217,6 +255,14 @@ class SmksSessionToolBar(SessionToolBar):
     def open_supa_network(cls):
         os.startfile(cls.SUPA_NETWORK)
 
+    @classmethod
+    def open_supa_newsletter(cls):
+        os.startfile(cls.SUPAMONKS_LETTER)
+
+    @classmethod
+    def open_supa_ticket_support(cls):
+        os.startfile(cls.SUPA_TICKET_SUPPORT)
+
     def open_help(self):
         current_oid = self.flow_view().flow_page.current_oid()
         try:
@@ -236,7 +282,6 @@ class SmksSessionToolBar(SessionToolBar):
 
     def change_user_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QMessageBox
-        from smks_studio.flow.common.user import UserType
 
         try:
             import win32security
@@ -283,6 +328,25 @@ class SmksSessionToolBar(SessionToolBar):
         )
         os.environ["USERNAME"] = username_line_edit.text()
         self.session.cmds.Flow.current_user()
+
+    def mute_btn_pressed(self):
+        message_handler_actor = self.session.get_actor("MessageHandlerActor")
+
+        if message_handler_actor:
+            if message_handler_actor.get_is_sound_muted():
+                icon = resources.get_icon(('icons.flow', 'volume'))
+                self.mute_btn.setIcon(icon)
+                message_handler_actor.unmute_sound()
+
+            else:
+                icon = resources.get_icon(('icons.flow', 'mute'))
+                self.mute_btn.setIcon(icon)
+                message_handler_actor.mute_sound()
+
+    def set_volume(self):
+        message_handler_actor = self.session.get_actor("MessageHandlerActor")
+        if message_handler_actor:
+            message_handler_actor.set_volume(self.volume_slider.value())
 
     def open_message_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit

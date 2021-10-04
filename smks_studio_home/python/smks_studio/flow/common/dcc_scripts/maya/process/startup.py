@@ -84,8 +84,8 @@ def install_kabaret_ui_client():
             import datetime
             match = self.progress_finder.search(msg)
             if match:
-                msg = msg.replace(match.group(), '')
-                progress = float(match.group(1))
+                return
+
             else:
                 progress = None
 
@@ -435,16 +435,25 @@ def show_kabaret_context(*args):
 def restart_and_show_kabaret(*args):
     import sys
     from smks_studio.utils.python import rreload
+    from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView
 
     global _SESSION
 
     if _SESSION:
+        try:
+            view = _SESSION.find_view(FlowView.view_type_name())
+        except ValueError:
+            view = None
+        if view:
+            view.close()
+            del view
         del _SESSION
         _SESSION = None
-        for module in sorted(sys.modules, key=lambda x: len(x)):
-            if len(module.split('.')) > 3:
+        for module in sorted(sys.modules, key=lambda x: (x.count('.'), x)):
+            if module.count('.') > 2:
                 break
+            print(module)
             if 'smks_studio.flow.' in module and 'common' not in module:
                 rreload(sys.modules[module])
 
-    return install_kabaret_ui_client()
+    return show_kabaret_context()

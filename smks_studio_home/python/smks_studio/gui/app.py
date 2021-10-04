@@ -29,11 +29,11 @@ from smks_kabaret.flow.actors import SmksFlow
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
+from smks_kabaret.app.ui.sound import StatusSound
 
 from smks_studio.resources import gui as _  # Import resources, Do not remove
 from smks_studio.resources import flow as _
 from smks_studio.resources import status as _
-
 
 try:
     from kabaret.script_view import ScriptView
@@ -212,13 +212,18 @@ class MessageHandlerActor(Actor):
         super(MessageHandlerActor, self).__init__(session)
         self.touch_unsubscribe = None
         self.logger = logging.getLogger('kabaret.smks_studio.messenger')
+        self.is_sound_muted = False
+        self.sound_volume = 25
 
     def _create_cmds(self):
         pass
 
     def _on_message(self, packet):
+
         import json
         import getpass
+
+        from qtpy.QtCore import QCoreApplication
 
         data = json.loads(packet['data'])
         if 'user' not in data:
@@ -238,10 +243,33 @@ class MessageHandlerActor(Actor):
             logger = logging.getLogger('kabaret.smks_studio.messenger')
 
         log = logger.info
+        current_user = self.session().cmds.Flow.current_user()
+
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
+            if data.get('user') == current_user.get('name'):
+                if not self.get_is_sound_muted():
+                    media = StatusSound(parent=QCoreApplication.instance())
+                    media.set_error()
+                    media.setVolume(self.get_volume())
+                    media.play()
+
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
+            if data.get('user') == current_user.get('name'):
+                if not self.get_is_sound_muted():
+                    media = StatusSound(parent=QCoreApplication.instance())
+                    media.set_warning()
+                    media.setVolume(self.get_volume())
+                    media.play()
+
+        elif 'Job Finished without error' in data.get('content'):
+            if data.get('user') == current_user.get('name'):
+                if not self.get_is_sound_muted():
+                    media = StatusSound(parent=QCoreApplication.instance())
+                    media.set_valid()
+                    media.setVolume(self.get_volume())
+                    media.play()
 
         for dst in user.split(';'):
             if current_user and ':' in dst:
@@ -250,6 +278,23 @@ class MessageHandlerActor(Actor):
                     log(data['content'])
             elif dst == '*' or getpass.getuser() == dst:
                 log(data['content'])
+
+    def mute_sound(self):
+        print("sound muted")
+        self.is_sound_muted = True
+
+    def unmute_sound(self):
+        print("sound unmuted")
+        self.is_sound_muted = False
+
+    def get_is_sound_muted(self):
+        return self.is_sound_muted
+
+    def get_volume(self):
+        return self.sound_volume
+
+    def set_volume(self, volume):
+        self.sound_volume = volume
 
     def on_session_connected(self):
         self.log('Subcribing to flow_touched messages.')
@@ -274,6 +319,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self._orig_stdout = sys.stdout
         self._orig_stderr = sys.stderr
         self._current_view = None
+        self.tool_bar = None
+
         try:
             os.makedirs(self.LOG_PATH)
         except OSError:
@@ -496,7 +543,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         self.add_view(type_name)
 
         type_name = self.register_view_type(SmksSessionToolBar)
-        self.add_view(type_name)
+        self.tool_bar = self.add_view(type_name)
 
         type_name = self.register_view_type(SmksNewsFeed)
         self.add_view(type_name)

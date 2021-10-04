@@ -638,6 +638,7 @@ class MayaEnvironments(EditorEnvironments):
         env = self.add("Anim")
         env.add_plugin("BCS", BCSEnvironment)
 
+
         env = self.add("Lighting")
         env.add_plugin("Yeti", YetiEnvironment)
         plug = env.add_plugin("Vray", VrayEnvironment)
@@ -844,7 +845,7 @@ class MayaEnvironment(Environment):
 
         for plugin in self.plugins.mapped_items():
             logger.info("Install plugin: %s" % plugin.name())
-            plugin.install(maya_version)
+            plugin.install(maya_version) # We get the maya version
 
     def empty_file_content(self, filename):
         import datetime

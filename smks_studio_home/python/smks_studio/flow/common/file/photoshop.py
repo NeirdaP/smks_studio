@@ -5,12 +5,9 @@
 # lib imports
 
 import os
-
 import kabaret.flow as flow
-
 from smks_studio.flow.common.action.photoshop import PhotoshopEdit
 from smks_studio.flow.common.file.file import File
-
 
 class PhotoshopDocument(File):
     ICON = 'photoshop'
@@ -127,6 +124,5 @@ class PhotoshopDocument(File):
 
     def create_render(self, output_folder):
         from smks_studio.flow.organ.organ_procs import photoshop
-
         js_script_path = str(os.path.join(os.path.dirname(photoshop.__file__), 'create_render.jsx'))
         self.configure_photoshop_startup(js_script_path, self.main_comp_name(), output_folder.replace('\\', '/'))

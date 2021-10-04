@@ -579,7 +579,7 @@ class Muster(SmksObject):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
 
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
+        import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
 
         logger = logging.getLogger('kabaret.smks_studio.muster')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)

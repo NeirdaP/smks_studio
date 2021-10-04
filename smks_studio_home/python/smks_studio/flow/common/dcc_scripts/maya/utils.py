@@ -117,6 +117,12 @@ def ls(filter='', **kwargs):
     return cmds.ls(filter, **kwargs)
 
 
+def select(filter='', **kwargs):
+    if not filter and kwargs:
+        return cmds.select(**kwargs)
+    return cmds.select(filter, **kwargs)
+
+
 def ensure_file_exists(path, force, default_file_content=None, messager=None):
     if os.path.exists(path) and not force:
         return False
@@ -373,7 +379,7 @@ def save_copy(file_path, messager=None):
     cmds.file(rename=original_path)
 
 
-def export_scene(file_path, objects=None, messager=None):
+def export_scene(file_path, objects=None, keep_reference=True, messager=None):
     messager = messager or print_message
 
     try:
@@ -388,18 +394,22 @@ def export_scene(file_path, objects=None, messager=None):
     if not objects:
         objects = cmds.ls(transforms=True)
 
+    objects = cmds.ls(objects)
     objects += get_relatives(objects)
 
     attempt = 0
     while attempt < 3:
-        cmds.select(cmds.ls(objects))
+
+        cmds.select(objects, r=True, ne=True)
         try:
             if file_path.endswith('.ma'):
                 messager('Export ascii scene %r' % file_path)
-                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii")
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaAscii",
+                          preserveReferences=keep_reference)
             else:
                 messager('Export binary scene %r' % file_path)
-                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary")
+                cmds.file(file_path, force=True, exportSelected=True, type="mayaBinary",
+                          preserveReferences=keep_reference)
         except Exception as e:
             messager("Error when exporting %r" % e)
             for node in cmds.ls(type="unknown"):
@@ -410,7 +420,8 @@ def export_scene(file_path, objects=None, messager=None):
             break
         attempt = attempt + 1
     if attempt >= 3:
-        cmds.file(file_path, force=True, exportSelected=True)
+        cmds.file(file_path, force=True, exportSelected=True,
+                  preserveReferences=keep_reference)
 
 
 def reap_reference(namespace, rmv_namespace=True):
@@ -534,6 +545,7 @@ def list_root_in_namespaces(namespace, messager=None):
                 roots.add(root)
                 break
     return roots
+
 
 def copy_attrs(src, dst, messager=None, to_skip=None):
     if not messager:
@@ -738,14 +750,14 @@ def remove_objects_from_set(objects, set_name, messager=None):
     remove_selection_from_set(set_name, messager)
 
 
-def assert_selection_set_exists(selection_set_name, messager):
+def assert_selection_set_exists(selection_set_name, messager=None):
+    messager = messager or print_message
     messager('Ensuring the selection set %r exists' % (selection_set_name,))
 
     try:
-        cmds.select(selection_set_name)
-        selection = cmds.sets(selection_set_name, q=True)
-        if not selection:
-            raise Exception('There is no element in %r' % selection_set_name)
+        content = cmds.sets(selection_set_name, q=True)
+        if not content:
+            raise RuntimeError("%r is empty" % selection_set_name)
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
@@ -1123,27 +1135,80 @@ def reference_roots(ref):
         return []
 
 
-def import_file(scene_path, namespace='', preserve_references=True, parent=None, messager=None):
+def export_fbx_file(file_path, messager=None):
+    import tempfile
+    import shutil
+
+    messager = messager or print_message
+
+    cmds.loadPlugin('fbxmaya.mll')
+    file_type = "FBX export"
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    messager('Exporting File %s as %s' % (file_path, file_type))
+
+    tmpfile = tempfile.NamedTemporaryFile(suffix='.fbx', delete=False).name
+
+    try:
+        cmds.file(
+            tmpfile,
+            exportAll=True,
+            force=True,
+            type=file_type
+        )
+    except Exception as e:
+        raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+
+    shutil.move(tmpfile, file_path)
+
+
+def export_obj_file(file_path, messager=None):
+    cmds.loadPlugin('objExport.mll')
+    file_type = "OBJexport"
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    messager('Exporting File %s as %s' % (file_path, file_type))
+
+    try:
+        cmds.file(
+            file_path,
+            exportAll=True,
+            force=True,
+            type=file_type
+        )
+    except Exception as e:
+        raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+
+
+def import_file(file_path, namespace='', preserve_references=True, parent=None, messager=None):
     from smks_studio.utils.file import compute_smart_path
     messager = messager or print_message
 
     file_type = "mayaAscii"
-    if scene_path.endswith('.abc'):
+    if file_path.endswith('.abc'):
         ensure_alembic_loaded()
         file_type = "Alembic"
-    elif scene_path.endswith('.fbx'):
+    elif file_path.endswith('.fbx'):
         cmds.loadPlugin('fbxmaya.mll')
         file_type = "FBX"
-    elif scene_path.endswith('.mb'):
+    elif file_path.endswith('.mb'):
         file_type = "mayaBinary"
 
-    messager('Importing File (%s:)%s as %s' % (namespace, scene_path, file_type))
-    if not os.path.isfile(compute_smart_path(scene_path)):
-        raise RuntimeError("%s (%s) is not a valid file to import" % (scene_path, file_type))
+    messager('Importing File (%s:)%s as %s' % (namespace, file_path, file_type))
+    if not os.path.isfile(compute_smart_path(file_path)):
+        raise RuntimeError("%s (%s) is not a valid file to import" % (file_path, file_type))
 
     if namespace:
         new_nodes = cmds.file(
-            scene_path,
+            file_path,
             i=True,
             type=file_type,
             namespace=namespace,
@@ -1152,7 +1217,7 @@ def import_file(scene_path, namespace='', preserve_references=True, parent=None,
         )
     else:
         new_nodes = cmds.file(
-            scene_path,
+            file_path,
             i=True,
             type=file_type,
             returnNewNodes=True,
@@ -1466,7 +1531,7 @@ def set_vray_selection_attributes(nodes, attributes, messager=None):
             except AttributeError:
                 cmds.addAttr(node, ln='vrayUserAttributes', dt="string")
         else:
-            vray_attr = cmds.getAttr(node+'.vrayUserAttributes') + ';'
+            vray_attr = (cmds.getAttr(node+'.vrayUserAttributes') or "") + ';'
         messager("Set vray attribute on %s" % node)
         value = vray_attr + attributes
         messager("\t" + value)
@@ -1930,6 +1995,7 @@ def repath_all_with_smart_paths():
             continue
         if os.path.exists(path):
             change_reference(reference, path)
+
 
 def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]

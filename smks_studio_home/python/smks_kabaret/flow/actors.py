@@ -1,6 +1,8 @@
 import getpass
+import logging
 import os
 
+from kabaret.app._actor import Actor
 from six import text_type as unicode
 
 from kabaret import flow
@@ -761,3 +763,86 @@ class SmksFlow(Flow):
         root.add_object_touched_handler(self._on_object_touched)
 
         return root
+
+
+class MessageHandlerActor(Actor):
+
+    def __init__(self, session):
+        super(MessageHandlerActor, self).__init__(session)
+        self.touch_unsubscribe = None
+        self.logger = logging.getLogger('kabaret.smks_studio.messenger')
+
+    def _create_cmds(self):
+        pass
+
+    def _on_message(self, packet):
+
+        import json
+        import getpass
+
+        from qtpy.QtCore import QCoreApplication
+
+        data = json.loads(packet['data'])
+
+        if 'user' not in data:
+            self.logger.debug("Cannot handle data %r" % data)
+            return
+
+        user = data['user']
+        try:
+            current_user = self.session().cmds.Flow.current_user()
+        except AttributeError:
+            current_user = None
+
+        namespace = data.get('namespace')
+        if namespace:
+            logger = logging.getLogger(namespace)
+        else:
+            logger = logging.getLogger('kabaret.smks_studio.messenger')
+
+        log = logger.info
+        current_user = self.session().cmds.Flow.current_user()
+        tool_bar = self.session().tool_bar
+        if data.get('type', 'info').lower() == 'error':
+            log = logger.critical
+            if data.get('user') == current_user.get('name'):
+                if not tool_bar.get_is_sound_muted():
+                    media = StatusSound(parent=QCoreApplication.instance())
+                    media.set_error()
+                    media.setVolume(tool_bar.get_volume())
+                    media.play()
+
+        elif data.get('type', 'info').startswith('warn'):
+            log = logger.warning
+            if data.get('user') == current_user.get('name'):
+                if not tool_bar.get_is_sound_muted():
+                    media = StatusSound(parent=QCoreApplication.instance())
+                    media.set_warning()
+                    media.setVolume(tool_bar.get_volume())
+                    media.play()
+
+        elif 'Job Finished without error' in data.get('content'):
+            if data.get('user') == current_user.get('name'):
+                if not tool_bar.get_is_sound_muted():
+                    media = StatusSound(parent=QCoreApplication.instance())
+                    media.set_valid()
+                    media.setVolume(tool_bar.get_volume())
+                    media.play()
+
+        for dst in user.split(';'):
+            if current_user and ':' in dst:
+                key, value = dst.split(':', 1)
+                if current_user.get(key) == value:
+                    log(data['content'])
+            elif dst == '*' or getpass.getuser() == dst:
+                log(data['content'])
+
+    def on_session_connected(self):
+        self.log('Subcribing to flow_touched messages.')
+        self.touch_unsubscribe = self.session().channels_subscribe(
+            message=self._on_message
+        )
+
+    def die(self):
+        if self.touch_unsubscribe is not None:
+            self.touch_unsubscribe()

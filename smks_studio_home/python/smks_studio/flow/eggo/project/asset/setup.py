@@ -1,0 +1,336 @@
+"""
+Setup Module
+"""
+
+import os
+# lib imports
+
+import kabaret.flow as flow
+
+from smks_studio.flow.common.event_log import EventLog
+from smks_studio.flow.common.action.maya_client_actions import (
+    MayaContext, OpenLibraryBrowserAction,
+)
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.utils.flow_utils import ActionMirror
+
+from .asset_task import AssetTask, MayaTaskScene
+
+
+class InitSetupWithModJob(MayaLocalJob):
+    _setup = flow.Parent(2)
+    _project = flow.Parent(6)
+
+    def get_environment_namespace(self):
+        return "Maya", self._setup.scene.get_environment_namespace()
+
+    def run_job(self, worker):
+        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+
+        setup_scene = self._setup.scene
+        mod_scene = self.get_mod_scene()
+
+        maya_settings = self.get_maya_settings()
+
+        worker.set_log_filename(self.get_log_filename())
+
+        worker.message('INIT SETUP:')
+
+        nb_steps = 3
+        step = 0
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Initializing scene.')
+
+        setup_scene.add_to_versioning()
+        rigging_anim.init_setup_scene_with_mod(
+            maya_settings, setup_scene.path(),
+            mod_scene, worker.message
+        )
+
+        step += 1
+        worker.set_progress(step, nb_steps, 'Publishing Scene.')
+        setup_scene.do_publish('Initialized', False)
+
+    def get_mod_scene(self):
+        from .mod import Mod
+        return self._setup.asset.tasks.get_task_of_type(Mod).scene.get_valid_filename()
+
+    def get_maya_settings(self):
+        return self._project.get_settings()
+
+
+class InitSetupWithModJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitSetupWithModJob
+
+
+class SetupSourceChoice(flow.values.ChoiceValue):
+
+    EMPTY, MOD, MOD_REF = 'Empty', 'Mod', 'Mod Reference'
+    CHOICES = [EMPTY, MOD, MOD_REF]
+
+    @classmethod
+    def default(cls):
+        return cls.MOD_REF
+
+
+class InitializeSetupAction(RunJobAction):
+    ICON = 'init-file'
+
+    _scene = flow.Parent()
+    _setup = flow.Parent(2)
+    _tasks = flow.Parent(4)
+
+    source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice)
+    validate = flow.BoolParam(False)
+
+    CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
+    RESET = OK_FORCE
+
+    def get_buttons(self):
+        if os.path.exists(self._scene.path()):
+            self.message.set('Setup scene exists.\nConfirm initialization ?')
+            return [self.CANCEL, self.OK_FORCE]
+        self.message.set('Initialize Setup From')
+        return [self.CANCEL, self.OK]
+
+    def _get_jobs(self, button):
+        return self._setup.init_with_mod_jobs
+
+    def needs_dialog(self):
+        return True
+
+    def _configure_job(self, job, button):
+        pass
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        if os.path.exists(self._scene.path()) and button != self.OK_FORCE:
+            return
+
+        if self.source.get() == SetupSourceChoice.EMPTY:
+            self.do_empty(button == self.OK_FORCE)
+        elif self.source.get() == SetupSourceChoice.MOD:
+            self.do_init_from_mod(button == self.OK_FORCE)
+        else:
+            super(InitializeSetupAction, self).run(button)
+        self._setup.touch()
+        return self.get_result(goto=self._setup.oid())
+
+    def do_empty(self, force=False):
+        if not force and os.path.exists(self._scene.path()):
+            return
+
+        scene = self._scene
+        env = self.root().project().get_environment("Maya")
+        filename = scene.filename.get()
+        file_content = env.empty_file_content(filename)
+        scene.add_to_versioning()
+
+        with open(filename, 'w') as fd:
+            fd.write(file_content)
+
+        scene.touch()
+
+    def do_init_from_mod(self, force=False):
+        import shutil
+        from .mod import Mod
+
+        if not force and os.path.exists(self._scene.path()):
+            return
+
+        mod_filename = self._tasks.get_task_of_type(Mod).scene.filename.get()
+        setup_filename = self._scene.filename.get()
+        msg = 'Init from Mod scene %r' % (self._tasks.get_task_of_type(Mod).scene.oid(),)
+        shutil.copyfile(mod_filename, setup_filename)
+        self._scene.do_publish(msg, self.validate.get())
+
+
+class TemplateSourceChoice(flow.values.ChoiceValue):
+
+    EMPTY, MOD, MOD_REF = 'Empty', 'Mod', 'Mod Reference'
+    CHOICES = [EMPTY, MOD, MOD_REF]
+
+    @classmethod
+    def default(cls):
+        return cls.MOD_REF
+
+
+class InitializeTemplateAction(InitializeSetupAction):
+    ICON = 'init-file'
+
+    source = flow.Param(TemplateSourceChoice.default(), TemplateSourceChoice)
+
+    def _get_jobs(self, button):
+        return self._setup.init_with_mod_jobs
+
+
+class MayaContextTools(MayaContext):
+    ICON = 'maya_tools'
+
+    open_library = flow.Child(OpenLibraryBrowserAction)
+
+
+class OpenSceneAction(ActionMirror):
+    ICON = "maya_setup"
+    SHOW_IN_PARENT_INLINE = True
+
+    _setup_parent = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenSceneAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._setup_parent.scene.maya_edit)
+
+
+class ExportIntoSetupAction(RunJobAction):
+
+    _setup = flow.Parent(3)
+
+    publish_message = flow.SessionParam()
+    show_console = RunJobAction.show_console
+
+    CANCEL, OK = 'Cancel', 'Export'
+
+    def get_buttons(self):
+        message = ["You are about to export the current scene into %r" % os.path.basename(self._setup.scene.path())]
+
+        destination = self._setup.scene
+        if os.path.exists(destination.path()):
+            if destination.is_versioned():
+                locker, has_lock = self._setup.scene.get_lock_info()
+                if locker:
+                    if not has_lock:
+                        self.message.set("<font color='orange'>You cannot initialize the Setup scene, "
+                                         "<b>%s</b> has the lock.</font>" % locker)
+                        return [self.CANCEL]
+                else:
+                    message.append("<font color='orange'><b>WARNING</b></font> The setup scene already exists !"
+                                   "<br/>\n<b>This action will override the current work.</b>")
+            self.message.set('<br/>'.join(message))
+        return [self.CANCEL, self.OK]
+
+    def _configure_job(self, job, button):
+        import tempfile
+        import maya.cmds
+        
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.ma', delete=False).name
+        maya.cmds.file(tmp_file, preserveReferences=True, exportAll=True, force=True, type='mayaAscii')
+
+        job.publish_message.set(self.publish_message.get())
+        
+    def run(self, button):
+        if button == self.CANCEL:
+            return 
+        super(ExportIntoSetupAction, self).run(button)
+
+
+class SetupMayaTaskScene(MayaTaskScene):
+
+    ICON = 'maya_setup'
+    initialize = flow.Child(InitializeSetupAction)
+
+
+class InitializeShortcut(ActionMirror):
+    ICON = 'init-file'
+
+    _task = flow.Parent()
+
+    source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice).watched(True)
+
+    CANCEL, OK = 'Cancel', 'Ok'
+
+    def __init__(self, parent, name):
+        super(InitializeShortcut, self).__init__(parent, name)
+        self.set_mirrored_action(self._task.scene.initialize)
+
+    def child_value_changed(self, child_value):
+        if child_value is self.source:
+            self._mirrored.source.set(self.source.get())
+        else:
+            super(InitializeShortcut, self).child_value_changed(child_value)
+
+
+class SetupUnitTest(MayaLocalJob):
+
+    _setup = flow.Parent()
+
+    def run_job(self, worker):
+        import logging
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
+        from smks_studio.flow.common.dcc_scripts.maya import unit_test
+
+        worker.set_log_filename(self.get_log_filename())
+        logger = logging.getLogger('kabaret.organ.maya')
+
+        def print_message(text):
+            logger.debug(text)
+
+        scene_path = self._setup.scene.path()
+        maya_module.open_scene(scene_path, self._setup.get_maya_settings_dict(), print_message)
+        unit_test.make_setup_test_scene()
+
+        self._setup.tools.supa_save.publish_message.set("UNIT TEST")
+        self._setup.tools.supa_save.validate.set(True)
+        self._setup.tools.supa_save.run(self._setup.tools.supa_save.OK)
+
+
+class Setup(AssetTask):
+
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/rigging"
+    ICON = 'setup'
+
+    asset = flow.Parent(2)
+
+    initialize = flow.Child(InitializeShortcut).ui(hidden=True)
+    open_setup = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
+
+    scene = flow.Child(SetupMayaTaskScene)
+    publish = flow.Child(PublishAll)
+
+    tools = flow.Child(MayaContextTools).ui(hidden=True)
+
+    init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
+
+    log = flow.Child(EventLog).ui(hidden=True)
+    _unit_test = flow.Child(SetupUnitTest)
+
+    def get_context_node(self):
+        return self.tools
+
+    def env_namespace(self):
+        return "Anim"
+
+    def on_validate(self, rvs_file):
+        from .for_anim import ForAnim
+
+        self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
+        if type(self.asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
+            self.asset.tasks.get_task_of_type(ForAnim).build_actor_group.submit.submit_from_setup()
+
+    def summary(self):
+        summary = self.scene.summary()
+        jobs_summary = self.init_with_mod_jobs.summary()
+        if jobs_summary:
+            summary += "<br/>\n\t" + jobs_summary
+        return summary
+
+    def unit_test(self):
+        import logging
+
+        logger = logging.getLogger('kabaret.organ.mod.test')
+
+        logger.debug("Initialization")
+        self.initialize.source.set(SetupSourceChoice.default())
+        self.initialize.run(InitializeSetupAction.RESET)
+
+        logger.debug("Building")
+        self._unit_test.submit().wait()
+
+    def get_work_file(self):
+        return self.scene

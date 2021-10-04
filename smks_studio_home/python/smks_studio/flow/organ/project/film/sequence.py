@@ -668,6 +668,8 @@ class CreateSequenceAction(SmksAction):
         return buttons
         
     def run(self, button):
+        if button == self.CANCEL:
+            return
         seq_name = str(self.sequence_name.get()) # cannot use unicode in **kwargs :/
         new_seq = self._sequences.add(seq_name)
         project = self.root().project()

@@ -95,7 +95,7 @@ class SendToProdTrackerAction(SmksAction):
 
     conversion_preset = flow.Param("", ConversionPreset).watched()
     force = flow.BoolParam().ui(hidden=True)
-    task_status = flow.Param(ProdTrackerStatusChoiceOption.DEFAULT, ProdTrackerStatusChoiceOption)
+    task_status = flow.Param("", ProdTrackerStatusChoiceOption)
 
     DEFAULT_MESSAGE = "You're about to send it to the production tracker"
 
@@ -199,8 +199,7 @@ class SendToProdTrackerAction(SmksAction):
         if not movie_path or not os.path.isfile(movie_path):
             montage = self._task.get_montage()
             source_path = self.get_product_images_info(product_name=self.render_folder.get())[0]
-            start = montage.first.get()
-            end = montage.last.get()
+            start, end = montage.get_scene_range()
             duration = end - start + 1
             directory = os.path.dirname(source_path)
             meta_files = glob.glob1(directory, "*.meta")
@@ -252,13 +251,8 @@ class SendToProdTrackerAction(SmksAction):
                 self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                 movie_path = self._product.movie.path()
 
-        status_name = '' # Get the correct status name # Todo: Generalize it for all project, this methode is dirty
-        prod_tracker._update_status() # To be sure that the _status var is not emppty
-        for i, status in prod_tracker._status.items():
-            if self.task_status.get().lower() in status['short_name'].lower():
-                status_name = status['name']
-        if not status_name:
-            status_name = self.task_status.get()
+
+        status_name = prod_tracker._status_by_short_name[self.task_status.get()]['name']
 
         return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
 
@@ -360,13 +354,7 @@ class SendToProdTrackerAction(SmksAction):
                     self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                     movie_path = self._product.movie.path()
 
-            status_name = ''  # Get the correct status name # Todo: Generalize it for all project, this methode because it is dirty
-            prod_tracker._update_status()  # To be sure that the _status var is not emppty
-            for i, status in prod_tracker._status.items():
-                if self.task_status.get().lower() in status['short_name'].lower():
-                    status_name = status['name']
-            if not status_name:
-                status_id = self.task_status.get()
+            status_name = prod_tracker._status_by_short_name[self.task_status.get()]['name']
 
             prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
 

@@ -521,7 +521,10 @@ class InitializeCompAction(RunJobAction):
         return self._comp.init_jobs
 
     def get_buttons(self):
-        return [self.CANCEL, self.FORCE]
+        if os.path.exists(self._comp.script.path()):
+            return [self.CANCEL, self.FORCE]
+        else:
+            return super(InitializeCompAction, self).get_buttons()
 
     def _configure_job(self, job, button):
         job.inputs.set(self.inputs.get())
@@ -530,9 +533,9 @@ class InitializeCompAction(RunJobAction):
         self._get_jobs(button)._added_layers.set(self.inputs.get())
 
     def run(self, button):
-        if button == self.FORCE or not os.path.exists(self._comp.script.path()):
-            self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
-            super(InitializeCompAction, self).run(button)
+        if button is self.CANCEL:
+            return
+        super(InitializeCompAction, self).run(button)
 
 
 class AddInputChoices(CompInputChoices):
@@ -629,7 +632,7 @@ class UpdateRangeAction(NukeToolActionScript):
 
 
 def show_read_manager():
-    from smks_studio.flow.organ.organ_procs.nuke import read_manager
+    from smks_studio.flow.common.dcc_scripts.nuke import read_manager
     read_manager.show_panel()
 
 
@@ -718,7 +721,7 @@ class InitCompJob(NukeLocalJob):
         import nuke  # @UnresolvedImport
         import os
 
-        from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
+        from smks_studio.flow.common.dcc_scripts.nuke.smks_nodes import configure_write_node
         from smks_studio.flow.common.dcc_scripts.nuke import utils
 
         comp = self._comp.script
@@ -812,9 +815,11 @@ class InitCompJob(NukeLocalJob):
                 nuke.nodes.Viewer(name="Viewer")
         worker.set_progress(1, NB_STEPS, 'Importing Template.')
 
+        print("YOLO")
         if template:
             if template.path_exists():
                 utils.import_file(template.path())
+        print("CACA")
 
         worker.set_progress(2, NB_STEPS, 'Save Compo %r' % comp_script)
         nuke.scriptSave(comp_script.replace('\\', '/'))

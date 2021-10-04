@@ -163,10 +163,6 @@ class InitLightingJob(MayaLocalJob):
                                'namespace': namespace})
                 replacements.append(('AnimSet', namespace))
                 replacements.append(('AnimBake', namespace))
-            if casting_item.use_static_cache.get():
-                path = casting_item.asset.get().shad_anim.static_cache.get_direct_read_path()
-                inputs.append({'path': path, 'position': (0, 0, 0),
-                               'namespace': '%s_Static' % casting_item.namespace.get()})
         return inputs, replacements
 
     def get_cooked_namespace(self):
@@ -429,6 +425,8 @@ class ExportToShadRender(flow.Action):
     def get_buttons(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
+        from smks_core.utils.maya import shapes as shapes_utils
+        from smks_core.utils.maya.surfacing import shading as shading_utils
 
         try:
             asset = self.get_asset()
@@ -443,19 +441,22 @@ class ExportToShadRender(flow.Action):
         try:
             maya_utils.assert_selection_set_exists(set_name, print_message)
         except Exception:
-            self._meshes = maya_utils.get_selection_shapes(print_message)
+            self._meshes = [str(item) for item in shapes_utils.get_children_shapes()]
             if not self._meshes:
-                self.message.set(error_message("You had to select what you want to export"))
+                self.message.set(error_message("You must select what you want to export"))
                 return [self.CANCEL]
             else:
-                maya_utils.create_set(set_name, print_message)
+                maya_utils.add_selection_to_set(set_name, print_message)
         else:
-            selected = maya_utils.list_set_content(set_name)
-            maya_utils.select(selected)
-            self._meshes = maya_utils.get_selection_shapes(print_message)
+            self._meshes = maya_utils.ls(sl=True)
+            if not self._meshes:
+                self._meshes = maya_utils.list_set_content(set_name)
+            self._meshes = [str(item) for item in shapes_utils.get_children_shapes(self._meshes)]
 
         if self.export_meshes.get():
-            self._to_export = maya_utils.get_shaders_from_objects([])
+            self._to_export = shading_utils.get_shaders_from_objects(self._meshes)
+            print(self._to_export)
+
         maya_utils.select(self._to_export + self._meshes)
         export = self._to_export
         if len(export) > 20:
@@ -475,6 +476,8 @@ class ExportToShadRender(flow.Action):
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.utils import print_message
+        from smks_core.utils.maya import dependencies_of, dependent_of
+
         if button == self.CANCEL:
             return
 
@@ -489,11 +492,13 @@ class ExportToShadRender(flow.Action):
 
         to_export = set(self._to_export)
         if self.export_meshes.get():
+            print(to_export)
             to_export.update(self._meshes)
-            to_export.update(maya_utils.depending_on(self._meshes, 1))
-            to_export.update(maya_utils.dependencies_of(self._meshes, 1))
+            to_export.update(dependencies_of(self._meshes, 1))
+            print(to_export)
 
-        maya_utils.export(list(to_export), asset_scene_path, print_message, keep_reference=True)
+        maya_utils.export_scene(asset_scene_path, list(to_export),
+                                keep_reference=True, messager=print_message)
 
         self.publish()
         return self.get_result(close=True)
@@ -601,12 +606,100 @@ class ExportHairToAssetAction(HairToolAction):
         asset.asset_config.has_hair.set(True)
         return self.get_result(close=True)
 
-        
+
+class SwitchGpuCacheChoiceValue(flow.values.ChoiceValue):
+
+    DEFAULT, SHAD_RENDER = "Alembic", "Shad Render"
+
+    CHOICES = {DEFAULT: "alembic",
+               SHAD_RENDER: "shad_render"}
+
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+
+class SwitchGpuCacheAction(SmksAction):
+    """
+    This function will import Alembic or Shad Render Scene of an asset's GPU Cache that are selected
+    and hide the current GPU cache.
+    """
+
+    ICON = 'alembic'
+
+    _lighting = flow.Parent(2)
+    _shot = flow.Parent(3)
+
+    OK = 'Switch me please...'
+    DEFAULT_MESSAGE = 'This action will hide the current gpu_cache selection \n' \
+                      'and add alembic or shad render . '
+    switch_type = flow.Param([], SwitchGpuCacheChoiceValue).ui()
+
+    def run(self, button):
+        if button == 'Cancel':
+            print("Au revoir !")
+            return self.get_result(close=True)
+
+        from smks_studio.flow.common.dcc_scripts.maya.bake import import_alembic_cache
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from maya import cmds
+
+        if not cmds.ls(selection=True, long=True):
+            print("Nothing selected")
+        else:
+            for gpu_cache in cmds.ls(selection=True, long=True):
+                if not "gpu_cache" in gpu_cache:
+                    print("%s  isn't a gpu cache" % gpu_cache)
+                else:
+                    # print(gpu_cache)
+                    gpu_cache_name = gpu_cache.split(":")[-1]
+                    asset_name = "_".join(gpu_cache_name.split("_")[:-3])  # Get rid of the "id" and "_gpu_cache"
+                    # asset_root = '|'.join(gpu_cache.split('|')[:-1])  # Get the parent
+                    casting = self._shot.get_casting()
+
+                    cmds.hide(gpu_cache)
+                    # Param of the loop
+                    bool_asset_found = False
+                    i = 0
+                    bank = ""  # Init
+                    cast_asset_name = ""
+                    while (not bool_asset_found) and i < len(casting):  # Loop for finding the asset
+                        bank, asset_type, cast_asset_name, id, name_space, path = casting[i].get_anim_casting_info()
+                        print(cast_asset_name, "from the casting")
+                        if cast_asset_name == asset_name:
+                            bool_asset_found = True
+                            print("Asset %s found in the casting" % asset_name)
+                        i += 1
+                    if not bool_asset_found:
+                        print("Asset %s not found in the casting" % asset_name)
+                    else:
+                        asset = self.root().project().banks.get_mapped(bank).assets.get_mapped(cast_asset_name)
+                        print(self.switch_type.get())
+                        if self.switch_type.get() == "Alembic":  # Import the Alembic
+                            cache_path = asset.shad_anim.static_cache.get_direct_read_path()
+                            if not os.path.exists(cache_path):
+                                print("No alembic cache found for %s" % cast_asset_name)
+                                cmds.showHidden(gpu_cache)
+                            else:
+                                import_alembic_cache(cache_path, None, "")
+
+
+                        elif self.switch_type.get() == "Shad Render":  # Import Shad Render
+                            shad_render_path = asset.shad_render.shading_scene.get_direct_read_path()
+                            if not os.path.exists(shad_render_path):
+                                print("No shad render scene found for %s" % cast_asset_name)
+                                cmds.showHidden(gpu_cache)
+                            else:
+                                utils.add_reference(shad_render_path, namespace=name_space)
+
+
+
 class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
     _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
+    switch_gpu_cache = flow.Child(SwitchGpuCacheAction)
 
     with flow.group("Vrak"):
         open_vrak = flow.Child(OpenVrak)
@@ -1205,7 +1298,6 @@ class GoToLastInitJobAction(GoToLastJobAction):
     def jobs_list(self):
         return [self._parent.init_jobs]
 
-
 class Lighting(ShotTask):
 
     ICON = 'lighting'
@@ -1291,6 +1383,9 @@ class Lighting(ShotTask):
 
     def products(self, update=False):
         return self.layers.products(update=update)
+
+    def get_casting(self):
+        return self.shot.casting
 
     def hook_init_lighting(self):
         print("No Hook")
