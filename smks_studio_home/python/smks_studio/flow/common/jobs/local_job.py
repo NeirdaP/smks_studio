@@ -225,10 +225,10 @@ class LocalJob(SmksObject):
         env_dict["PYTHONPATH"] = ';'.join(python_path)
         return env_dict
 
-    def get_log_filename(self):
+    def get_log_filename(self, new_log=False):
         from smks_kabaret.utils import find_attr_in_parents
 
-        if self.log_filename.get():
+        if not new_log and self.log_filename.get():
             return self.log_filename.get()
 
         parent_path = find_attr_in_parents(self, "path")()
