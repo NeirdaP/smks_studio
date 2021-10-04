@@ -25,8 +25,6 @@ class AddCrowdArchiverAction(flow.Action):
             utils.cmds.connectAttr("{}.message".format(archiver), "{}.inCrowdArchiver".format(manager))
 
 
-
-
 class CrowdContext(MayaContext):
 
     task = flow.Parent().ui(hidden=True)
