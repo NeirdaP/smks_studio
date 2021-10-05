@@ -49,6 +49,12 @@ class AnimMayaExtraAnim(MayaShotTaskScene):
     def get_shot(self):
         return self._bake.shot
 
+    def path_basename(self):
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+
+        return self.shot_basename() + "-ExtraAnim" + ext
+
 
 class BakeJob(MayaLocalJob):
     _shot = flow.Parent(4)
@@ -120,6 +126,7 @@ class BakeJob(MayaLocalJob):
 
         extra_anim = utils.ls(EXTRA_ANIM_SET_NAME, sets=True, l=True)
         if extra_anim:
+            worker.message("Found EXTRA_ANIM set, exporting extra anim")
             extra_anim_objects = utils.list_set_content(extra_anim)
             bksn_shapes.difference_update(utils.get_shapes(extra_anim_objects))
             extra_anim_scene.add_to_versioning()
@@ -298,7 +305,7 @@ class CookJob(MayaLocalJob):
             if os.path.isfile(anim.rumba_inputs.decors.get_direct_read_path()):
                 inputs.append(
                     {'path': anim.rumba_inputs.decors.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
-            if os.path.isfile(anim.rumba_inputs.decors.get_direct_read_path()):
+            if os.path.isfile(anim.rumba_inputs.cam.get_direct_read_path()):
                 inputs.append(
                     {'path': anim.rumba_inputs.cam.get_direct_read_path(), 'position': (0, 0, 0), 'namespace': None})
 
@@ -332,6 +339,8 @@ class CookJob(MayaLocalJob):
         extra_anim = self._cook_group.bake_task.extra_anim.get_direct_read_path()
         if extra_anim and os.path.isfile(extra_anim):
             inputs.append({'path': extra_anim, 'namespace': None, 'position': (0, 0, 0)})
+
+        print("INPUTS", inputs)
 
         return inputs, replacements
 
