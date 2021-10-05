@@ -108,6 +108,11 @@ def create_crowd_manager():
     crowd_manager = cmds.createNode("CrowdManagerNode", n=CROWD_MANAGER)
     cmds.rename(cmds.listRelatives(crowd_manager, p=True)[0], CROWD_MANAGER_TRANSFORM)
 
+    # connect a crowd archiver and connect it to crowd manager if doesnt already exists
+    if not cmds.listConnections("{}.inCrowdArchiver".format(crowd_manager)):
+        archiver = get_crowd_archiver()
+        cmds.connectAttr("{}.message".format(archiver), "{}.inCrowdArchiver".format(crowd_manager))
+
     return crowd_manager
 
 
@@ -269,6 +274,7 @@ def export_terrain(terrain, crowd_field, export_dir, file_prefix=""):
 def create_crowd_archiver():
     """
     Function to create crowd archiver if it does not exists
+    Crowd Archiver is used to send data to golaem support for debugging
     :return str: crowd archiver name
     """
 

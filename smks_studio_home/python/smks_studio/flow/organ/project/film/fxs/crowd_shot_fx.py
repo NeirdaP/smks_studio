@@ -102,7 +102,7 @@ class InitCrowdShotFXSceneJob(MayaLocalJob):
         shader_scenes = []
         asset_names = []
 
-        for i in self._task.casting.mapped_items():
+        for i in self._task.get_casting().mapped_items():
             gcha_path = i.asset.get().for_crowd.golaem_character.get_valid_filename().replace("\\", "/")
             shader_scene = i.asset.get().mod.scene.get_valid_filename().replace("\\", "/")
             asset_name = i.asset.get().name()
@@ -117,7 +117,7 @@ class InitCrowdShotFXSceneJob(MayaLocalJob):
     def get_background_mods(self):
         from smks_studio.flow.organ.project.bank.asset import Set
         bg_scenes = []
-        for i in self._task.casting.mapped_items():
+        for i in self._task.get_casting().mapped_items():
             if type(i.asset.get()) == Set:
                 mod = i.asset.get().mod.scene.get_valid_filename().replace("\\", "/")
                 if os.path.exists(mod):
@@ -237,8 +237,7 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
         utils.open_new_scene(crowd_fx_scene_path, maya_settings, messager=worker.message)
         utils.ensure_golaem_loaded()
 
-        # ...
-        utils.cmds.setAttr("crowd_manager_shape.crowdUnit", units)
+        utils.cmds.setAttr("{}.crowdUnit".format(golaem.get_crowd_manager()), units)
 
         worker.set_progress(3, NB_STEPS, 'Save & Publish.')
         utils.save_scene(crowd_fx_scene_path, worker.message)
@@ -407,3 +406,6 @@ class CrowdLayoutFX(SmksObject, FolderMixin):
 
     def get_context_node(self):
         return self._layout_tool
+
+    def get_casting(self):
+        return self.shot.casting
