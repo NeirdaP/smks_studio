@@ -163,9 +163,9 @@ class ShaderAssign(GeomWithTargets):
             plugins = self._get_target_plugins_from_vsl(cook_context)
         else:
             plugins = self.get_nodes_from_pattern(cook_context, targets)
-           
+        shader_ent, material = self._get_shader_and_material(cook_context)
+
         if plugins:
-            shader_ent, material = self._get_shader_and_material(cook_context)
             if material is None:
                 cook_context.log('No material found. Failing...')
                 return
