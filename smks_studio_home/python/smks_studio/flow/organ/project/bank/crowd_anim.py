@@ -177,13 +177,14 @@ class SaveMotionAction(SmksAction):
             outputFile=self._crowd_anim.golaem_motion.path().replace('\\', '/'),
             fromCharacterMaker=True
         )
+        self._crowd_anim.golaem_motion.do_publish("Updated", True)
 
 
 class CrowdAnimMayaContext(MayaContext):
     task = flow.Parent().ui(hidden=True)
     asset = flow.Parent(3).ui(hidden=True)
 
-    export_motion = flow.Child(ExportMotionAction)
+    #export_motion = flow.Child(ExportMotionAction)
     open_motion = flow.Child(OpenMotionAction)
     save_motion = flow.Child(SaveMotionAction)
     open_gcha = flow.Child(OpenGolaemCharAction)
@@ -262,7 +263,7 @@ class CrowdAnimTask(AssetTask):
     open_scene_shortcut = flow.Child(OpenSceneActionShortcut).ui(label="Open Scene", hidden=True)
     golaem_motion = flow.Child(GolaemMotion)
     init_shortcut = flow.Child(InitializeCrowdAnimShortcut).ui(hidden=True)
-    export_motion = flow.Child(ExportMotionActionShortcut).ui(hidden=True, label="Export Motion", icon="anim")
+    #export_motion = flow.Child(ExportMotionActionShortcut).ui(hidden=True, label="Export Motion", icon="anim")
     tools = flow.Child(CrowdAnimMayaContext).ui(hidden=True)
 
 
