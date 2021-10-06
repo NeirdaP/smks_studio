@@ -294,3 +294,12 @@ def get_crowd_archiver():
         archiver = archiver[0]
 
     return archiver
+
+
+def get_character_maker_locator():
+
+    loc = cmds.ls(typ="CharacterMakerLocator")
+    if loc:
+        return loc[0]
+    else:
+        return None
