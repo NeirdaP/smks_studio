@@ -450,10 +450,12 @@ def restart_and_show_kabaret(*args):
         del _SESSION
         _SESSION = None
         for module in sorted(sys.modules, key=lambda x: (x.count('.'), x)):
-            if module.count('.') > 2:
+            if module.count('.') > 3:
                 break
-            print(module)
-            if 'smks_studio.flow.' in module and 'common' not in module:
+            if module.count('.') < 3:
+                continue
+            if 'smks_studio.flow.' in module and 'common' not in module and 'supalib' not in module:
+                print(module)
                 rreload(sys.modules[module])
 
     return show_kabaret_context()

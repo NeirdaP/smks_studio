@@ -10,28 +10,21 @@ def rreload(module, loaded=None):
     """
     import sys
     from importlib import import_module
-    from types import ModuleType
 
-    if loaded is None:
-        loaded = set()
-
-    if type(module) is not ModuleType:
-        if module in sys.modules:
-            module = sys.modules[module]
-        else:
-            return
+    if module in sys.modules:
+        module = sys.modules[module]
+    if not module:
+        return
     print("/!\\ Reload of %r /!\\" % module)
 
     to_reload = dict()
     """Recursively reload modules."""
     parent_module = module.__name__ + '.'
     for k, sub_module in sys.modules.items():
-        if sub_module and sub_module.__name__ not in loaded and k.startswith(parent_module):
+        if sub_module and sub_module.__name__ not in to_reload and k.startswith(parent_module):
             to_reload[sub_module.__name__] = []
 
     for sub_module in sorted(to_reload, key=lambda x: x.count('.'), reverse=True):
-        for attr in dir(sys.modules[sub_module]):
-            del attr
         del sys.modules[sub_module]
     # for sub_module, attributes in to_reload.items():
     #     import_module(sub_module)
