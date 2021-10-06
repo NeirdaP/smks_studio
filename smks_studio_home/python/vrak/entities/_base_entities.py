@@ -632,6 +632,12 @@ class Render(Executable):
     def _get_camera(self):
         return ""  # Empty string will use the default camera (which does not always work...)
 
+    def set_glm_mel_callback(self, maya, attr, callback_name):
+        current_value = maya.cmds.getAttr("defaultRenderGlobals.%s" % attr)
+        if callback_name not in current_value:
+            current_value += ';glmRenderCallback("%s")' % callback_name
+            maya.cmds.setAttr("defaultRenderGlobals.%s" % attr, current_value, type="string")
+
     def _configure_and_launch_maya_render(self, exec_context, run_render=True):
         maya = exec_context.get_maya()
 
@@ -655,6 +661,9 @@ class Render(Executable):
             exec_context.debug_log("--> CONFIGURE RENDER", render_params)
 
             use_yeti = render_params.get('USE_YETI', False) or render_params.get('use_yeti', False)
+            use_glm = render_params.get('USE_GLM', False) or render_params.get('use_glm', False)
+            if use_glm:
+                use_glm = bool(maya.cmds.ls(type="SimulationCacheProxy"))
 
             if render_params.get('USE_VRAY_FRAME_BUFFER', False):
                 exec_context.debug_log('USING VRAY FRAME BUFFER')
@@ -685,13 +694,18 @@ class Render(Executable):
                     maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
                 except Exception as e:
                     exec_context.debug_log(e)
-            if render_params.get('USE_GLM', False) or render_params.get('use_glm', False):
+            if use_glm:
                 exec_context.debug_log('Using Golaem')
                 try:
                     maya.cmds.loadPlugin('glmCrowd.mll')
                 except Exception as e:
                     exec_context.debug_log(e)
                 maya.mel.eval('glmRenderCallback("PreRender")')
+
+            self.set_glm_mel_callback(maya, "preRenderLayerMel", "PreRenderLayer")
+            self.set_glm_mel_callback(maya, "postRenderLayerMel", "PostRenderLayer")
+            self.set_glm_mel_callback(maya, "preRenderMel", "PreRenderFrame")
+            self.set_glm_mel_callback(maya, "postRenderMel", "PostRenderFrame")
 
             default_lighting = render_params.get('DEFAULT_LIGHTING', None)
             if default_lighting is not None:
@@ -705,6 +719,8 @@ class Render(Executable):
             else:
                 cmd = 'RenderIntoNewWindow'
             maya.mel.eval(cmd)
+            if use_glm:
+                maya.mel.eval('glmRenderCallback("PostRender");')
 
     @Executable.exec_name
     def install(self, exec_context):
