@@ -3,6 +3,7 @@ Crowd Fx in shots
 """
 import logging
 import os
+import glob
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction, SmksMap
@@ -21,12 +22,15 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.flow.organ.task import Task
 from smks_studio.flow.organ.project.bank.crowd_asset_fx_map import CrowdAssetFXMap
 from smks_studio.flow.organ.project.casting import FXCasting
+from smks_studio.flow.organ.project.shared.crowd import CrowdContext
 
 
 class InitCrowdShotFXSceneAction(RunJobAction):
     ICON = 'init-file'
 
     _scene = flow.Parent()
+
+    validate = flow.BoolParam(True)
 
     CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
     RESET = OK_FORCE
@@ -45,7 +49,7 @@ class InitCrowdShotFXSceneAction(RunJobAction):
         return True
 
     def _configure_job(self, job, button):
-        pass
+        job.validate.set(self.validate.get())
 
 
 class InitCrowdShotFXSceneJob(MayaLocalJob):
@@ -101,7 +105,7 @@ class InitCrowdShotFXSceneJob(MayaLocalJob):
         shader_scenes = []
         asset_names = []
 
-        for i in self._task.casting.mapped_items():
+        for i in self._task.get_casting().mapped_items():
             gcha_path = i.asset.get().for_crowd.golaem_character.get_valid_filename().replace("\\", "/")
             shader_scene = i.asset.get().mod.scene.get_valid_filename().replace("\\", "/")
             asset_name = i.asset.get().name()
@@ -116,7 +120,7 @@ class InitCrowdShotFXSceneJob(MayaLocalJob):
     def get_background_mods(self):
         from smks_studio.flow.organ.project.bank.asset import Set
         bg_scenes = []
-        for i in self._task.casting.mapped_items():
+        for i in self._task.get_casting().mapped_items():
             if type(i.asset.get()) == Set:
                 mod = i.asset.get().mod.scene.get_valid_filename().replace("\\", "/")
                 if os.path.exists(mod):
@@ -181,7 +185,7 @@ class CrowdShotFX(Task):
     open_scene = flow.Child(OpenCrowdShotFXSceneActionShortcut).ui(hidden=True)
     crowd_cache = flow.Child(GolaemCacheFolder)
     cache_jobs = flow.Child(ExportCrowdCacheJobs).ui(hidden=True)
-    tools = flow.Child(CrowdShotFXContext)
+    tools = flow.Child(CrowdContext)
 
     def __init__(self, parent, name):
         super(CrowdShotFX, self).__init__(parent, name)
@@ -212,13 +216,22 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
 
     _task = flow.Parent(2)
 
+    validate = flow.Param()
+
     def get_environment_namespace(self):
         return "Maya", self._task.scene.get_environment_namespace()
 
     def run_job(self, worker):
-
+        import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
+        utils.ensure_golaem_loaded()
+        try:
+            from glm import simCacheUtils
+            from glm.simCacheLib import simCacheLib
+            from glm import qtUtils as qtutils
+        except ImportError:
+            raise RuntimeError("Cannot import Golaem utils ! Please check if Golaem is correctly installed")
 
         scene = self._task.scene
         scene.add_to_versioning()
@@ -229,19 +242,55 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
         settings = self._task.get_settings().fxs
         units = settings.crowd_units.get_maya_value()
 
-        NB_STEPS = 3
+        steps = 10
 
         worker.set_log_filename(self.get_log_filename())
-        worker.set_progress(1, NB_STEPS, 'Initializing Crowd FX Scene.')
+        worker.set_progress(1, steps, 'Initializing Crowd FX Scene.')
         utils.open_new_scene(crowd_fx_scene_path, maya_settings, messager=worker.message)
-        utils.ensure_golaem_loaded()
 
-        # ...
-        utils.cmds.setAttr("crowd_manager_shape.crowdUnit", units)
+        utils.cmds.setAttr("{}.crowdUnit".format(golaem.get_crowd_manager()), units)
 
-        worker.set_progress(3, NB_STEPS, 'Save & Publish.')
+        cache_lib = simCacheLib.SimCacheLib()
+        errors = []
+        crowd_caches = self._task.get_crowd_caches()
+        steps = 2 + len(crowd_caches)
+        for i, cache in enumerate(crowd_caches):
+            cache_folder_path = cache.get_direct_read_path()
+            worker.set_progress(1+i, steps, "Import cache %s" % cache_folder_path)
+            cache_files = glob.glob(os.path.join(cache_folder_path, "*.gscb"))
+            for cache_file in cache_files:
+                try:
+                    cache_lib.importLibFile(cache_file)
+                except Exception as error:
+                    errors.append((cache_file, error))
+
+        for item in cache_lib.items:
+            proxy = simCacheUtils.createSimCacheProxyFromItem(item)
+            parent = cmds.listRelatives(proxy, p=True)[0]
+            try:
+                layout = self._task.layouts.add(parent)
+            except ValueError:
+                layout = self._task.layouts.get_mapped(parent)
+            cache_path = cmds.getAttr("%s.inputCacheDir" % proxy)
+
+            # should be done in the simulation cache exportation
+            cmds.setAttr("%s.inputCacheDir" % proxy, cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
+                         type="string")
+
+            layout_path = layout.path()
+            try:
+                os.makedirs(os.path.dirname(layout_path))
+            except OSError:
+                pass
+            if not os.path.isfile(layout_path):
+                with open(layout_path, 'w') as fp:
+                    fp.write("{\"layoutFileVersion\": 1}")
+            layout.add_to_versioning()
+            cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
+
+        worker.set_progress(steps, steps, 'Save & Publish.')
         utils.save_scene(crowd_fx_scene_path, worker.message)
-        scene.do_publish("Initialized", False)
+        scene.do_publish("Initialized", bool(self.validate.get()))
 
         self._task.scene.touch()
         self._task.touch()
@@ -406,3 +455,6 @@ class CrowdLayoutFX(SmksObject, FolderMixin):
 
     def get_context_node(self):
         return self._layout_tool
+
+    def get_casting(self):
+        return self.shot.casting
