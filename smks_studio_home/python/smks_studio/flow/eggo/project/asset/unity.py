@@ -56,7 +56,7 @@ def send_to_unity(asset, unity_project_path):
         except Exception:
             print("fbx of asset %s can't be copied" % asset_name)
     else:
-        print("J'ai pas copié parce que c'est déjà la bonne version ;) *KLINK KLINK*")
+        print("J'ai pas copie parce que c'est deja la bonne version ;) *KLINK KLINK*")
 
     # Copy textures outputs
     text_folder_src = os.path.join(asset.tasks.get_task_of_type(Surfacing).path(), 'maps\\textures_unity')
