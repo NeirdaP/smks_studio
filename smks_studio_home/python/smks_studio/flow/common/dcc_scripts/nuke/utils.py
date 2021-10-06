@@ -81,6 +81,14 @@ def import_file(scene_path, namespace='', messager=None):
     nuke.nodePaste(scene_path)
     return nuke.selectedNodes()
 
+def get_inputs(node):
+    # node_inputs = node.dependencies() This function didn't give the input number
+    inputs_number = node.inputs()
+    input_list = []
+    for i in range(inputs_number):
+        input_list[i] = node.input(i).name()
+    return input_list
+
 def replace_node(old_node, new_node, messager=None):
     """
     This function will replace an existing nuke node by an other given one.
@@ -90,23 +98,42 @@ def replace_node(old_node, new_node, messager=None):
     :param keep_old_input: If false the new_node will loose all his original input (but
     :return: The new_node object
     """
-    # Check if they exist
     # Check if they are in the same class
-
+    if not old_node.Class() == new_node.Class():
+        messager("You're trying to replace a node %s by a node %s be carefull" % old_node.Class(), new_node.Class())
+    else:
+        inputs_already_here = get_inputs(new_node)
+        if inputs_already_here:
+            messager("%s already had inputs, the input of %s will be set in different order" %
+                     new_node.name(), old_node.name())
+        for i in range(old_node.inputs()):
+            # This will add the inputs of old_node to the new_node
+            new_node.setInput(len(inputs_already_here) + i, old_node.input(i))
+        nuke.delete(old_node)
     return new_node
 
 
-def import_template(scene_path, namespace='', messager=None):
+def import_template(template_path, namespace='', messager=None):
+    """
+    This function will import a Nuke template inside the current scene.
+    :param template_path: Path of the Nuke template script scene
+    :param namespace:
+    :param messager:
+    :return: The selected nodes
+    """
     messager = messager or print_message
 
-    messager("Import %s" % scene_path)
-    nuke.nodePaste(scene_path)
+    messager("Import %s" % template_path)
+    nuke.nodePaste(template_path)
 
     # Here if we already have an Out nodes it will create bugs so we replace Out1 imported by the current Out
-    imported_out = nuke.toNode('Out1')  # Todo: Make it stronger
-    current_out = nuke.toNode('Out')
-    replace_node(old_node=imported_out, new_node=current_out)
-
+    if nuke.exists('Out1'):
+        imported_out = nuke.toNode('Out1')  # Todo: Make it stronger
+        if not nuke.exists('Out'):
+            messager("No original Out node was found but Out1 has been created, check your comp")
+        else:
+            current_out = nuke.toNode('Out')
+            replace_node(old_node=imported_out, new_node=current_out, messager=messager)
 
     return nuke.selectedNodes()
 
