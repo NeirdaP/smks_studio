@@ -813,13 +813,12 @@ class InitCompJob(NukeLocalJob):
                 w = nuke.nodes.Write(name="Out")
                 configure_write_node(w)
                 nuke.nodes.Viewer(name="Viewer")
-        worker.set_progress(1, NB_STEPS, 'Importing Template.')
 
-        print("YOLO")
+
+        worker.set_progress(1, NB_STEPS, 'Importing Template.')
         if template:
             if template.path_exists():
-                utils.import_file(template.path())
-        print("CACA")
+                utils.import_template(template.path())
 
         worker.set_progress(2, NB_STEPS, 'Save Compo %r' % comp_script)
         nuke.scriptSave(comp_script.replace('\\', '/'))

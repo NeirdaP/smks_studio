@@ -81,6 +81,35 @@ def import_file(scene_path, namespace='', messager=None):
     nuke.nodePaste(scene_path)
     return nuke.selectedNodes()
 
+def replace_node(old_node, new_node, messager=None):
+    """
+    This function will replace an existing nuke node by an other given one.
+    /!\ The "new_node" will keep his current input so the order of inputs can change compare  to the "old_node" /!\
+    :param old_node: Nuke node that will be replace
+    :param new_node: Nuke node that will replace the old one
+    :param keep_old_input: If false the new_node will loose all his original input (but
+    :return: The new_node object
+    """
+    # Check if they exist
+    # Check if they are in the same class
+
+    return new_node
+
+
+def import_template(scene_path, namespace='', messager=None):
+    messager = messager or print_message
+
+    messager("Import %s" % scene_path)
+    nuke.nodePaste(scene_path)
+
+    # Here if we already have an Out nodes it will create bugs so we replace Out1 imported by the current Out
+    imported_out = nuke.toNode('Out1')  # Todo: Make it stronger
+    current_out = nuke.toNode('Out')
+    replace_node(old_node=imported_out, new_node=current_out)
+
+
+    return nuke.selectedNodes()
+
 
 def backdrop_children(backdrop, type=None):
     rect = [backdrop["xpos"].getValue(), backdrop["ypos"].getValue(),
