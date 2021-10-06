@@ -122,10 +122,10 @@ class SubmitMakeOutputsAction(RunJobAction):
         super(SubmitMakeOutputsAction, self).run(button)
         self.parent.touch()
 
-    def set_all_outputs(self):
-        self.do_fbx.set(True)
-        self.do_obj.set(True)
-        self.do_anim.set(True)
+    def set_outputs(self, fbx=True, obj=True, anim=True):
+        self.do_fbx.set(fbx)
+        self.do_obj.set(obj)
+        self.do_anim.set(anim)
 
 
 class MakeOutputsJob(MayaLocalJob):
