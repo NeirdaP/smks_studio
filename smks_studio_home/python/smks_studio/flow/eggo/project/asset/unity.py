@@ -42,10 +42,13 @@ def send_to_unity(asset, unity_project_path):
     fbx_dst = os.path.join(dst, asset_name + '.fbx')
     fbx_version = fbx.get_valid_version_entry().timestamp
 
-    json_data[asset_name] = []
-    json_data[asset_name].append({
-        "fbx version": fbx_version
-    })
+    try:
+        json_data["Assets"]
+    except:
+        json_data["Assets"] = {}
+
+    #json_data["Assets"][asset_name] = {}
+    json_data["Assets"][asset_name]["fbx version"] = fbx_version
 
     try:
         shutil.copyfile(fbx_src, fbx_dst)
