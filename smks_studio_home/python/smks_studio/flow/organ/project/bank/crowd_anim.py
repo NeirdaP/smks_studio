@@ -167,16 +167,40 @@ class OpenMotionAction(SmksAction):
 
 
 class SaveMotionAction(SmksAction):
-
+    _context = flow.Parent()
     _crowd_anim = flow.Parent(2)
 
     def run(self, button):
         import maya.cmds as cmds
-
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
         cmds.glmExportMotion(
-            outputFile=self._crowd_anim.golaem_motion.path().replace('\\', '/'),
+            outputFile=self._crowd_anim.golaem_motion.path().replace("\\", "/"),
             fromCharacterMaker=True
         )
+        left_leg_anim = None
+        right_leg_anim = None
+        cml = golaem.get_character_maker_locator()
+
+        for attr in cmds.listAttr(cml, ud=True):
+            plug = "{}.{}".format(cml, attr)
+
+            if cmds.attributeName(plug, nice=True) == "LeftLeg Footprints":
+                anim = cmds.listConnections(plug)
+                if anim:
+                    left_leg_anim = anim[0]
+
+            if cmds.attributeName(plug, nice=True) == "RightLeg Footprints":
+                anim = cmds.listConnections(plug)
+                if anim:
+                    right_leg_anim = anim[0]
+
+        cmds.glmExportMotion(outputFile=self._crowd_anim.golaem_motion.path().replace("\\", "/"),
+                             fromInputMotionFile=self._crowd_anim.golaem_motion.path().replace("\\", "/"),
+                             footprintsOnChannel=["LeftLeg", "RightLeg"],
+                             footprintsAnimCurve=[left_leg_anim,
+                                                  right_leg_anim
+                                                  ])
+
         self._crowd_anim.golaem_motion.do_publish("Updated", True)
 
 
