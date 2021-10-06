@@ -10,6 +10,7 @@ from smks_core.utils.maya import connections
 CROWD_MANAGER_TRANSFORM = "crowd_manager"
 CROWD_MANAGER = "{}_shape".format(CROWD_MANAGER_TRANSFORM)
 CROWD_CONTAINERS_GRP = "golaem_behaviors"
+CROWD_ARCHIVER = "crowd_archiver"
 
 ENTITY_TYPES_GRP = "golaem_entity_types"
 
@@ -106,6 +107,11 @@ def create_crowd_manager():
     """
     crowd_manager = cmds.createNode("CrowdManagerNode", n=CROWD_MANAGER)
     cmds.rename(cmds.listRelatives(crowd_manager, p=True)[0], CROWD_MANAGER_TRANSFORM)
+
+    # connect a crowd archiver and connect it to crowd manager if doesnt already exists
+    if not cmds.listConnections("{}.inCrowdArchiver".format(crowd_manager)):
+        archiver = get_crowd_archiver()
+        cmds.connectAttr("{}.message".format(archiver), "{}.inCrowdArchiver".format(crowd_manager))
 
     return crowd_manager
 
@@ -264,3 +270,27 @@ def export_terrain(terrain, crowd_field, export_dir, file_prefix=""):
                           fn="{}_{}".format(file_prefix, terrain_name),
                           fd=export_dir)
 
+
+def create_crowd_archiver():
+    """
+    Function to create crowd archiver if it does not exists
+    Crowd Archiver is used to send data to golaem support for debugging
+    :return str: crowd archiver name
+    """
+
+    return cmds.createNode("CrowdArchiverNode", n=CROWD_ARCHIVER)
+
+
+def get_crowd_archiver():
+    """
+    Function to get crowd archiver, creates it if does not exists
+    :return str: crowd archiver name
+    """
+    archiver = cmds.ls(typ="CrowdArchiverNode")
+    if not archiver:
+        archiver = create_crowd_archiver()
+
+    else:
+        archiver = archiver[0]
+
+    return archiver

@@ -693,6 +693,33 @@ class SwitchGpuCacheAction(SmksAction):
                                 utils.add_reference(shad_render_path, namespace=name_space)
 
 
+class UpdateInputsAction(SmksAction):
+
+    ICON = 'update_maya'
+
+    _lighting = flow.Parent(2)
+    _shot = flow.Parent(3)
+
+    def run(self, buttons):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import substitution
+
+        inputs, replacements = self._lighting.get_inputs_and_replacements()
+        for input in inputs:
+            path = input["path"]
+            namespace = input.get("namespace")
+            if namespace and utils.list_objects_in_namespace(namespace):
+                continue
+            if input.get("as_reference", True):
+                utils.ensure_reference(path, namespace=namespace or '', reload=True)
+            else:
+                utils.import_file(path, namespace=namespace or '')
+
+        visited = set()
+        for to_replace_namespace, replacer_namespace in replacements:
+            substitution.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
+                                                     False, visited, False, True, handle_lo_to_hi=True)
+
 
 class MayaContextTools(MayaContext):
 
@@ -700,6 +727,7 @@ class MayaContextTools(MayaContext):
 
     _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
     switch_gpu_cache = flow.Child(SwitchGpuCacheAction)
+    update_inputs = flow.Child(UpdateInputsAction)
 
     with flow.group("Vrak"):
         open_vrak = flow.Child(OpenVrak)
@@ -1337,6 +1365,25 @@ class Lighting(ShotTask):
             return self.work_case_tools
         else:
             return self.tools
+
+    def get_inputs_and_replacements(self):
+        casting = self.shot.casting
+        inputs = []
+        replacements = []
+
+        cook_path = self.shot.bake.scene.get_direct_read_path()
+        inputs.append({'path': cook_path, 'position': (0, 0, 0), 'namespace': 'AnimBake'})
+
+        try:
+            crowd_path = self.shot.fx.crowd_fx.crowd_fx_layout.scene.get_direct_read_path()
+        except RuntimeError as e:
+            logging.getLogger("kabaret.smks_studio.lighting").debug("Cannot get crowd path: %s" % e)
+            crowd_path = ''
+
+        if crowd_path and os.path.isfile(crowd_path):
+            inputs.append({'path': crowd_path, 'position': (0, 0, 0), 'namespace': 'Crowd'})
+
+        return inputs, replacements
 
     def summary(self):
         summary = self.scene.summary()
