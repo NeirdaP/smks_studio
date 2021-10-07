@@ -303,3 +303,33 @@ def get_character_maker_locator():
         return loc[0]
     else:
         return None
+
+
+def add_motion(entity, motion_file):
+    import maya.mel as mel
+    from glm import mapNodeUtils as mnutils
+
+    be_container = mnutils.getMapNode(entityType + ".inBeContainer")
+    be_motion = mel.eval("addCrowdBeMotion()")
+    mnutils.mapNode(be_container, "childrenBehaviors", be_motion, "parentBehavior")
+    mnutils.mapNode(be_container, "initialBehavior", be_motion, "previousBehaviors[0]")
+    mnutils.mapNode(be_motion, "nextBehaviors", be_container, "finalBehaviors[0]")
+    motion_clip = mnutils.getMapNode(be_motion + ".motionClips")
+    cmds.setAttr(motion_clip + ".motionFile", motion_file, type="string")
+    cmds.setAttr(be_motion + ".startPercentMax", 1)
+    cmds.setAttr(be_motion + ".startingDurationMin", 0)
+
+
+def export_motion_mapping(out_file, gcha_path, gmo_path):
+
+    cmds.glmExportMotionMapping(outputFile=out_file,
+                                characterFile=gcha_path,
+                                refAnimation=gmo_path,
+                                replayRoot=True,
+                                replaySpine=True,
+                                autoMapBlindDataByName=True)
+
+
+def has_ple_license():
+    return cmds.glmCheckLicense(ple=True)
+
