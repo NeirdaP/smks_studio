@@ -1,7 +1,11 @@
 """
 Shared crowd module
 """
+import logging
+import os
 from kabaret import flow
+from smks_kabaret.flow import SmksAction
+
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.golaem_cache import ExportCrowdCacheAction
 
@@ -25,11 +29,56 @@ class AddCrowdArchiverAction(flow.Action):
             utils.cmds.connectAttr("{}.message".format(archiver), "{}.inCrowdArchiver".format(manager))
 
 
+class RepathLayoutFiles(SmksAction):
+
+    ICON = 'golaem'
+
+    _layout_group = flow.Parent(2)
+
+    def run(self, button):
+        import shutil
+        import maya.cmds as cmds
+
+        proxies = cmds.ls(type="SimulationCacheProxy")
+        if not proxies:
+            logging.getLogger("kabaret.smks_studio.maya").error("Cannot find any proxies")
+            return
+
+        proxy = proxies[0]
+        cache_path = cmds.getAttr("%s.inputCacheDir" % proxy)
+
+
+        try:
+            current_layout = cmds.getAttr("%s.layoutFiles[0].path" % proxy)
+        except RuntimeError:
+            current_layout = ''
+
+        # should be done in the simulation cache exportation
+        cmds.setAttr("%s.inputCacheDir" % proxy, cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
+                     type="string")
+
+        layout_path = self._layout_group.crowd_layout.path()
+        try:
+            os.makedirs(os.path.dirname(layout_path))
+        except OSError:
+            pass
+        if current_layout and os.path.isfile(current_layout):
+            shutil.copyfile(current_layout, layout_path)
+        elif not os.path.isfile(layout_path):
+            with open(layout_path, 'w') as fp:
+                fp.write("{\"layoutFileVersion\": 1}")
+
+        self._layout_group.crowd_layout.add_to_versioning()
+        cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
+        logging.getLogger("kabaret.smks_studio.maya").info("%s has been updated" % proxy)
+
+
 class CrowdContext(MayaContext):
 
     task = flow.Parent().ui(hidden=True)
     export_cache = flow.Child(ExportCrowdCacheAction)
     add_archiver = flow.Child(AddCrowdArchiverAction)
+    repath_layout_file = flow.Child(RepathLayoutFiles)
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
