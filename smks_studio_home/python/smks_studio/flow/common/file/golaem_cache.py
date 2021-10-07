@@ -118,7 +118,7 @@ class GolaemCacheFolder(Folder):
     crowd_task = flow.Parent()
     export_crowd_cache = flow.Child(ExportCrowdCacheJobAction)
 
-    def export_files(self):
+    def export_files(self, import_it=True):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
         start_frame = int(utils.cmds.playbackOptions(q=True, min=True))
@@ -127,15 +127,17 @@ class GolaemCacheFolder(Folder):
 
         self.export_simulations(crowd_fields,
                                 start_frame=start_frame,
-                                end_frame=end_frame)
+                                end_frame=end_frame,
+                                import_it=import_it)
 
-    def export_simulations(self, crowd_fields, start_frame=None, end_frame=None):
+    def export_simulations(self, crowd_fields, start_frame=None, end_frame=None, import_it=True):
         """
         Export simulations (and terrains if they exists)
 
         :param str crowd_fields: crowd field names to export
         :param int start_frame: simulation start frame
         :param int end_frame: simulation start frame
+        :param import_it: import the cache after exporting it
         :return: None
         """
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -178,6 +180,25 @@ class GolaemCacheFolder(Folder):
             # edit golaem cache lib with new location of caches
             golaem.edit_gscb(self.get_gscb_file_path(), self.path().replace("\\", "/"), start_frame, end_frame)
 
+            if import_it:
+                proxy = utils.mel.eval("addSimulationCacheProxyAfterExport();")
+                print("PROXIES", proxy)
+
+                cache_path = utils.cmds.getAttr("%s.inputCacheDir" % proxy)
+                utils.cmds.setAttr("%s.inputCacheDir" % proxy,
+                             cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
+                             type="string")
+
+                layout_path = self.crowd_task.crowd_layout.path()
+                try:
+                    os.makedirs(os.path.dirname(layout_path))
+                except OSError:
+                    pass
+                if not os.path.isfile(layout_path):
+                    with open(layout_path, 'w') as fp:
+                        fp.write("{\"layoutFileVersion\": 1}")
+                self.crowd_task.crowd_layout.add_to_versioning()
+                utils.cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
         else:
             raise Exception("Can't export simulation cache, no crowd field found in the scene")
 

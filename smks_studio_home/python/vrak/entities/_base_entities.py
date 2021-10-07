@@ -633,7 +633,7 @@ class Render(Executable):
         return ""  # Empty string will use the default camera (which does not always work...)
 
     def set_glm_mel_callback(self, maya, attr, callback_name):
-        current_value = maya.cmds.getAttr("defaultRenderGlobals.%s" % attr)
+        current_value = maya.cmds.getAttr("defaultRenderGlobals.%s" % attr) or ''
         if callback_name not in current_value:
             current_value += ';glmRenderCallback("%s")' % callback_name
             maya.cmds.setAttr("defaultRenderGlobals.%s" % attr, current_value, type="string")
@@ -702,10 +702,10 @@ class Render(Executable):
                     exec_context.debug_log(e)
                 maya.mel.eval('glmRenderCallback("PreRender")')
 
-            self.set_glm_mel_callback(maya, "preRenderLayerMel", "PreRenderLayer")
-            self.set_glm_mel_callback(maya, "postRenderLayerMel", "PostRenderLayer")
-            self.set_glm_mel_callback(maya, "preRenderMel", "PreRenderFrame")
-            self.set_glm_mel_callback(maya, "postRenderMel", "PostRenderFrame")
+                self.set_glm_mel_callback(maya, "preRenderLayerMel", "PreRenderLayer")
+                self.set_glm_mel_callback(maya, "postRenderLayerMel", "PostRenderLayer")
+                self.set_glm_mel_callback(maya, "preRenderMel", "PreRenderFrame")
+                self.set_glm_mel_callback(maya, "postRenderMel", "PostRenderFrame")
 
             default_lighting = render_params.get('DEFAULT_LIGHTING', None)
             if default_lighting is not None:
@@ -735,6 +735,8 @@ class Render(Executable):
         try:
             self._configure_and_launch_maya_render(exec_context)
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             FormInput.message_box(exec_context.app, "Error when cooking VRAK", str(e))
 
     def get_report(self, app):

@@ -464,7 +464,6 @@ class GolaemEnvironment(PluginEnvironment):
         self.add_environment_path('PATH', get_golaem_path('bin'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_golaem_path('plug-ins'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_golaem_path('scripts'))
-        self.add_environment_path('VRAY_PLUGINS', get_golaem_path('procedurals/vray'))
         self.add_environment_path('VRAY_PLUGINS', get_golaem_path('procedurals/vray/compatibility'))
         self.add_environment_path(vray_maya_variable, get_golaem_path('procedurals/vray'))
         self.add_environment_path(vray_maya_variable, get_golaem_path('procedurals/vray/compatibility'))
@@ -638,7 +637,6 @@ class MayaEnvironments(EditorEnvironments):
         env = self.add("Anim")
         env.add_plugin("BCS", BCSEnvironment)
 
-
         env = self.add("Lighting")
         env.add_plugin("Yeti", YetiEnvironment)
         plug = env.add_plugin("Vray", VrayEnvironment)
@@ -748,7 +746,6 @@ class MayaEnvironment(Environment):
         self._env['MAYA'] = self.get_maya_exe()
         self._env['MAYABATCH'] = self.get_maya_batch()
         self._env['MAYAPY'] = self.get_mayapy()
-
 
         try:
             self._env['PROJECT_ASSETS_PATH'] = self.root().project().get_assets_path()

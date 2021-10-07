@@ -8,6 +8,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_kabaret.flow import SmksObject
 from smks_studio.flow.common.file.golaem_cache import ExportCrowdCacheJobs, GolaemCacheFolder, ExportCrowdCacheAction
+from smks_studio.flow.common.file.golaem import GolaemLayout
 from smks_studio.flow.common.file.maya import MayaScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
@@ -167,6 +168,7 @@ class CrowdAssetFX(Task):
     init_scene = flow.Child(InitCrowdAssetFXSceneActionShortcut).ui(hidden=True)
     open_scene = flow.Child(OpenCrowdAssetFXSceneActionShortcut).ui(hidden=True)
     crowd_cache = flow.Child(GolaemCacheFolder)
+    crowd_layout = flow.Child(GolaemLayout)
     cache_jobs = flow.Child(ExportCrowdCacheJobs).ui(hidden=True)
     maya_tools = flow.Child(CrowdFXContext).ui(hidden=True)
 

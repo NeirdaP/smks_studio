@@ -17,7 +17,7 @@ from smks_studio.flow.common.browsing.browser import Browser
 
 from .asset import Asset, Char, Prop, Set, LightSet, Cam, _CrossProjectAssetRef_
 from .shared_vsl import SharedVSL
-from ..settings import ImageSettings, Settings
+from ..settings import ImageSettings, Settings, MayaUnits
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
@@ -552,8 +552,16 @@ class GlobalSettings(SmksObject):
         self.auto_validate_actor.set(settings.auto_validate_actor.get())
 
 
+class FXsSettings(SmksObject):
+
+    crowd_simu_duration = flow.Param(500)
+    crowd_units = flow.Param(MayaUnits.DEFAULT, MayaUnits)
+
+
 class BankSettings(Settings):
+
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
+    fxs = flow.Child(FXsSettings)
 
     def set_settings(self, settings):
         super(BankSettings, self).set_settings(settings)
