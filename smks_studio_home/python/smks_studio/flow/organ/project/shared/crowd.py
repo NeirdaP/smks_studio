@@ -25,13 +25,44 @@ class AddCrowdArchiverAction(flow.Action):
             utils.cmds.connectAttr("{}.message".format(archiver), "{}.inCrowdArchiver".format(manager))
 
 
+class LoadGolaemAction(flow.Action):
+
+    ICON = "golaem"
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.ensure_golaem_loaded()
+
+
+class ReleaseGolaemLicenseAction(flow.Action):
+
+    ICON = "golaem_black"
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        utils.release_golaem_license()
+
+
 class CrowdContext(MayaContext):
 
     task = flow.Parent().ui(hidden=True)
-    export_cache = flow.Child(ExportCrowdCacheAction)
+    load_golaem = flow.Child(LoadGolaemAction)
+    release_golaem_license = flow.Child(ReleaseGolaemLicenseAction)
     add_archiver = flow.Child(AddCrowdArchiverAction)
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.ensure_golaem_loaded()
+
+
+class CrowdFXContext(CrowdContext):
+
+    export_cache = flow.Child(ExportCrowdCacheAction)
+
 

@@ -12,7 +12,7 @@ from smks_studio.flow.common.file.maya import MayaScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.organ.project.casting import Casting
-from smks_studio.flow.organ.project.shared.crowd import CrowdContext
+from smks_studio.flow.organ.project.shared.crowd import CrowdFXContext
 
 from smks_studio.flow.organ.task import Task
 
@@ -168,7 +168,7 @@ class CrowdAssetFX(Task):
     open_scene = flow.Child(OpenCrowdAssetFXSceneActionShortcut).ui(hidden=True)
     crowd_cache = flow.Child(GolaemCacheFolder)
     cache_jobs = flow.Child(ExportCrowdCacheJobs).ui(hidden=True)
-    maya_tools = flow.Child(CrowdContext).ui(hidden=True)
+    maya_tools = flow.Child(CrowdFXContext).ui(hidden=True)
 
     def get_context_node(self):
         return self.maya_tools

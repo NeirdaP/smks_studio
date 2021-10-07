@@ -22,7 +22,7 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.flow.organ.task import Task
 from smks_studio.flow.organ.project.bank.crowd_asset_fx_map import CrowdAssetFXMap
 from smks_studio.flow.organ.project.casting import FXCasting
-from smks_studio.flow.organ.project.shared.crowd import CrowdContext
+from smks_studio.flow.organ.project.shared.crowd import CrowdFXContext
 
 
 class InitCrowdShotFXSceneAction(RunJobAction):
@@ -185,7 +185,7 @@ class CrowdShotFX(Task):
     open_scene = flow.Child(OpenCrowdShotFXSceneActionShortcut).ui(hidden=True)
     crowd_cache = flow.Child(GolaemCacheFolder)
     cache_jobs = flow.Child(ExportCrowdCacheJobs).ui(hidden=True)
-    tools = flow.Child(CrowdContext)
+    tools = flow.Child(CrowdFXContext)
 
     def __init__(self, parent, name):
         super(CrowdShotFX, self).__init__(parent, name)
