@@ -31,6 +31,7 @@ class InitCrowdShotFXSceneAction(RunJobAction):
     _scene = flow.Parent()
 
     validate = flow.BoolParam(True)
+    reset_layouts = flow.BoolParam(False)
 
     CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
     RESET = OK_FORCE
@@ -50,6 +51,7 @@ class InitCrowdShotFXSceneAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.validate.set(self.validate.get())
+        job.reset_layouts.set(self.reset_layouts.get())
 
 
 class InitCrowdShotFXSceneJob(MayaLocalJob):
@@ -184,6 +186,7 @@ class CrowdShotFX(Task):
     init_scene = flow.Child(InitCrowdShotFXSceneActionShortcut).ui(hidden=True)
     open_scene = flow.Child(OpenCrowdShotFXSceneActionShortcut).ui(hidden=True)
     crowd_cache = flow.Child(GolaemCacheFolder)
+    crowd_layout = flow.Child(GolaemLayout)
     cache_jobs = flow.Child(ExportCrowdCacheJobs).ui(hidden=True)
     tools = flow.Child(CrowdFXContext)
 
@@ -216,12 +219,14 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
 
     _task = flow.Parent(2)
 
+    reset_layouts = flow.Param()
     validate = flow.Param()
 
     def get_environment_namespace(self):
         return "Maya", self._task.scene.get_environment_namespace()
 
     def run_job(self, worker):
+        import shutil
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
@@ -250,11 +255,20 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
 
         utils.cmds.setAttr("{}.crowdUnit".format(golaem.get_crowd_manager()), units)
 
-        cache_lib = simCacheLib.SimCacheLib()
         errors = []
         crowd_caches = self._task.get_crowd_caches()
         steps = 2 + len(crowd_caches)
         for i, cache in enumerate(crowd_caches):
+            original_layout = None
+            namespace = ''
+
+            if isinstance(cache, (tuple, list)):
+                if len(cache) == 3:
+                    namespace, cache, original_layout = cache
+                else:
+                    cache, original_layout = cache
+
+            cache_lib = simCacheLib.SimCacheLib()
             cache_folder_path = cache.get_direct_read_path()
             worker.set_progress(1+i, steps, "Import cache %s" % cache_folder_path)
             cache_files = glob.glob(os.path.join(cache_folder_path, "*.gscb"))
@@ -264,29 +278,41 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
                 except Exception as error:
                     errors.append((cache_file, error))
 
-        for item in cache_lib.items:
-            proxy = simCacheUtils.createSimCacheProxyFromItem(item)
-            parent = cmds.listRelatives(proxy, p=True)[0]
-            try:
-                layout = self._task.layouts.add(parent)
-            except ValueError:
-                layout = self._task.layouts.get_mapped(parent)
-            cache_path = cmds.getAttr("%s.inputCacheDir" % proxy)
+            for item in cache_lib.items:
+                proxy_name = item.cacheName.split('.', 1)[0]
+                if namespace:
+                    proxy_name = namespace
+                proxy = simCacheUtils.createSimCacheProxyFromItem(item)
+                proxy = cmds.rename(proxy, proxy_name)
+                parent = cmds.listRelatives(proxy, p=True)[0]
+                parent = cmds.rename(parent, proxy + "Shape")
 
-            # should be done in the simulation cache exportation
-            cmds.setAttr("%s.inputCacheDir" % proxy, cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
-                         type="string")
+                try:
+                    layout = self._task.layouts.add(parent)
+                except ValueError:
+                    layout = self._task.layouts.get_mapped(parent)
+                cache_path = cmds.getAttr("%s.inputCacheDir" % proxy)
 
-            layout_path = layout.path()
-            try:
-                os.makedirs(os.path.dirname(layout_path))
-            except OSError:
-                pass
-            if not os.path.isfile(layout_path):
-                with open(layout_path, 'w') as fp:
-                    fp.write("{\"layoutFileVersion\": 1}")
-            layout.add_to_versioning()
-            cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
+                # should be done in the simulation cache exportation
+                cmds.setAttr("%s.inputCacheDir" % proxy, cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
+                             type="string")
+
+                layout_path = layout.path()
+                try:
+                    os.makedirs(os.path.dirname(layout_path))
+                except OSError:
+                    pass
+
+                if not os.path.isfile(layout_path) or self.reset_layouts.get():
+                    layout.add_to_versioning()
+                    if original_layout and os.path.isfile(original_layout.get_direct_read_path()):
+                        shutil.copyfile(original_layout.get_direct_read_path(), layout_path)
+                    else:
+                        with open(layout_path, 'w') as fp:
+                            fp.write("{\"layoutFileVersion\": 1}")
+                    layout.do_publish("Initialized", bool(self.validate.get()))
+
+                cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
 
         worker.set_progress(steps, steps, 'Save & Publish.')
         utils.save_scene(crowd_fx_scene_path, worker.message)
@@ -294,6 +320,7 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
 
         self._task.scene.touch()
         self._task.touch()
+        self._task.layouts.touch()
 
     def get_maya_settings(self):
         return self._task.get_settings().get_maya_settings_dict()
