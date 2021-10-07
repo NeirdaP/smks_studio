@@ -15,31 +15,6 @@ from smks_kabaret.flow import SmksDynamicMap
 from smks_studio.flow.organ.project.shared.crowd import CrowdContext
 
 
-class InitializeCrowdAction(RunJobAction):
-    ICON = 'init-file'
-
-    _scene = flow.Parent()
-
-    CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
-    RESET = OK_FORCE
-
-    def get_buttons(self):
-        if os.path.exists(self._scene.path()):
-            self.message.set('Crowd scene exists.\nConfirm initialization ?')
-            return [self.CANCEL, self.OK_FORCE]
-        self.message.set('Initialize Crowd')
-        return [self.CANCEL, self.OK]
-
-    def _get_jobs(self, button):
-        return self._scene.init_jobs
-
-    def needs_dialog(self):
-        return True
-
-    def _configure_job(self, job, button):
-        pass
-
-
 class InitializeCrowdAnimAction(RunJobAction):
     ICON = 'init-file'
     _scene = flow.Parent()
@@ -285,7 +260,6 @@ class CrowdAnimTask(AssetTask):
     open_scene_shortcut = flow.Child(OpenSceneActionShortcut).ui(label="Open Scene", hidden=True)
     golaem_motion = flow.Child(GolaemMotion)
     init_shortcut = flow.Child(InitializeCrowdAnimShortcut).ui(hidden=True)
-    #export_motion = flow.Child(ExportMotionActionShortcut).ui(hidden=True, label="Export Motion", icon="anim")
     tools = flow.Child(CrowdAnimMayaContext).ui(hidden=True)
 
 

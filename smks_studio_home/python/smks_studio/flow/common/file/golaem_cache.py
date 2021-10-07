@@ -21,7 +21,6 @@ class ExportCrowdCacheAction(flow.Action):
     ICON = "init_character_file"
     _context = flow.Parent()
     CANCEL, OK = "Cancel", "Export"
-    #crowd_fields = flow.Param([], CrowdFields)
 
     def needs_dialog(self):
         return True
@@ -144,6 +143,11 @@ class GolaemCacheFolder(Folder):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
 
+        # check license
+
+        if golaem.has_ple_license():
+            raise Exception("Golaem PLE license found when exporting cache.\n"
+                            "This will cause some textures to be missing when rendering")
         if not start_frame:
             start_frame = int(utils.cmds.playbackOptions(q=True, min=True))
         if not end_frame:
