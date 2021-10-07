@@ -8,7 +8,8 @@ import kabaret.flow as flow
 from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs, MayaLocalJob
 from smks_studio.utils.flow_utils import ActionMirror
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+
+from smks_studio.flow.organ.project.shared.crowd import CrowdContext
 
 
 class OpenSceneAction(ActionMirror):
@@ -338,35 +339,11 @@ class ExportGlmModAction(flow.Action):
 
     def get_gcg_file(self):
         return self._context.asset.for_crowd.golaem_model
-class LoadGolaemAction(flow.Action):
-
-    ICON = "golaem"
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.ensure_golaem_loaded()
 
 
-class ReleaseGolaemLicenseAction(flow.Action):
-
-    ICON = "golaem_black"
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.release_golaem_license()
-
-
-class CrowdSetupMayaContext(MayaContext):
+class CrowdSetupMayaContext(CrowdContext):
 
     asset = flow.Parent(3)
-    load_golaem = flow.Child(LoadGolaemAction)
-    release_golaem_license = flow.Child(ReleaseGolaemLicenseAction)
     init_gcha = flow.Child(InitGolaemCharAction)
     open_gcha = flow.Child(OpenGolaemCharAction)
     save_gcha = flow.Child(SaveGlmCharAction)
