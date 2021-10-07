@@ -43,9 +43,10 @@ class RepathLayoutFiles(SmksAction):
         if not proxies:
             logging.getLogger("kabaret.smks_studio.maya").error("Cannot find any proxies")
             return
+        proxies = [proxy for proxy in proxies if proxy]
 
         proxy = proxies[0]
-        cache_path = cmds.getAttr("%s.inputCacheDir" % proxy)
+        cache_path = cmds.getAttr("%s.inputCacheDir" % proxy) or ''
 
 
         try:
