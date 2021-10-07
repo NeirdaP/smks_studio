@@ -98,13 +98,32 @@ class ReleaseGolaemLicenseAction(flow.Action):
         utils.release_golaem_license()
 
 
+class CheckSavedWithPle(flow.Action):
+    ICON = "golaem_black"
+
+    def needs_dialog(self):
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
+        if golaem.is_saved_with_ple():
+            self.message.set("Oh Nooo, Your scene is saved with PLE :'(")
+        else:
+            self.message.set("Your good, scene is not saved with PLE :D")
+
+        return True
+
+    def get_buttons(self):
+        return ["OK Bro"]
+
+    def run(self, button):
+        pass
+
+
 class CrowdContext(MayaContext):
 
     task = flow.Parent().ui(hidden=True)
+    check_scene = flow.Child(CheckSavedWithPle)
     load_golaem = flow.Child(LoadGolaemAction)
     release_golaem_license = flow.Child(ReleaseGolaemLicenseAction)
     add_archiver = flow.Child(AddCrowdArchiverAction)
-    repath_layout_file = flow.Child(RepathLayoutFiles)
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -114,5 +133,5 @@ class CrowdContext(MayaContext):
 class CrowdFXContext(CrowdContext):
 
     export_cache = flow.Child(ExportCrowdCacheAction)
-
+    repath_layout_file = flow.Child(RepathLayoutFiles)
 

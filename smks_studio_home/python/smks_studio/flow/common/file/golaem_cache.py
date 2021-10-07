@@ -148,6 +148,10 @@ class GolaemCacheFolder(Folder):
         if golaem.has_ple_license():
             raise Exception("Golaem PLE license found when exporting cache.\n"
                             "This will cause some textures to be missing when rendering")
+
+        elif golaem.is_saved_with_ple():
+            raise Exception("Scene is saved with Golaem PLE License.\n"
+                            "This will cause some textures to be missing when rendering")
         if not start_frame:
             start_frame = int(utils.cmds.playbackOptions(q=True, min=True))
         if not end_frame:

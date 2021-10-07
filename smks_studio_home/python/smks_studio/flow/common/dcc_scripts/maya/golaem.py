@@ -333,3 +333,7 @@ def export_motion_mapping(out_file, gcha_path, gmo_path):
 def has_ple_license():
     return cmds.glmCheckLicense(ple=True)
 
+
+def is_saved_with_ple():
+    return cmds.glmCheckLicense(spl=True)
+

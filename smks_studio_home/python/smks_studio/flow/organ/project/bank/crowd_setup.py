@@ -341,6 +341,22 @@ class ExportGlmModAction(flow.Action):
         return self._context.asset.for_crowd.golaem_model
 
 
+class ExportGolaemMappingAction(flow.Action):
+    _context = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+
+        gmo_file = self.get_gmo_file()
+        gmo_file.export_file()
+        gmo_file.do_publish("Updated", True)
+
+    def get_gmo_file(self):
+        return self._context.asset.for_crowd.golaem_mapping
+
+
 class CrowdSetupMayaContext(CrowdContext):
 
     asset = flow.Parent(3)
@@ -348,6 +364,7 @@ class CrowdSetupMayaContext(CrowdContext):
     open_gcha = flow.Child(OpenGolaemCharAction)
     save_gcha = flow.Child(SaveGlmCharAction)
     export_gcg = flow.Child(ExportGlmModAction)
+    export_mapping = flow.Child(ExportGolaemMappingAction)
     get_shader_attributes = flow.Child(GetShaderAttributes)
 
 
