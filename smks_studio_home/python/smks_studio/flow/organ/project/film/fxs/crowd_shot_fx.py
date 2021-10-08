@@ -499,9 +499,6 @@ class CrowdLayoutFX(SmksObject, FolderMixin):
     layouts = flow.Child(GolaemLayouts).ui(expanded=True)
     publish = flow.Child(PublishAllLayouts)
 
-    initialize = flow.Child(InitCrowdLayoutFXSceneAction)
-    init_jobs = flow.Child(InitCrowdLayoutFXSceneJobs).ui(hidden=True)
-
     def get_crowd_caches(self):
         caches = self._mng.parent.get_crowd_caches()
         for item in self.shot.casting.mapped_items():
