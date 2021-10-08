@@ -334,6 +334,11 @@ def has_ple_license():
     return cmds.glmCheckLicense(ple=True)
 
 
+def check_scene_license():
+    import maya.mel as mel
+    return mel.eval("glmGetSceneLicenseCheck()")
+
+
 def is_saved_with_ple():
     return cmds.glmCheckLicense(spl=True)
 

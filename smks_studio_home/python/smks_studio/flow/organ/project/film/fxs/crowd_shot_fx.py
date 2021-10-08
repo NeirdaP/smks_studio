@@ -22,7 +22,7 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.flow.organ.task import Task
 from smks_studio.flow.organ.project.bank.crowd_asset_fx_map import CrowdAssetFXMap
 from smks_studio.flow.organ.project.casting import FXCasting
-from smks_studio.flow.organ.project.shared.crowd import CrowdFXContext
+from smks_studio.flow.organ.project.shared.crowd import CrowdFXContext, CrowdContext
 
 
 class InitCrowdShotFXSceneAction(RunJobAction):
@@ -415,7 +415,7 @@ class RepathLayoutFiles(SmksAction):
             cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
 
 
-class CrowdLayoutTool(MayaContext):
+class CrowdLayoutTool(CrowdContext):
     open_cache_library = flow.Child(OpenCacheLibrary)
     repath_layout_files = flow.Child(RepathLayoutFiles)
 

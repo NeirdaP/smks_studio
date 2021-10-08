@@ -98,16 +98,13 @@ class ReleaseGolaemLicenseAction(flow.Action):
         utils.release_golaem_license()
 
 
-class CheckSavedWithPle(flow.Action):
+class CheckSceneLicense(flow.Action):
     ICON = "golaem_black"
 
     def needs_dialog(self):
         from smks_studio.flow.common.dcc_scripts.maya import golaem
-        if golaem.is_saved_with_ple():
-            self.message.set("Oh Nooo, Your scene is saved with PLE :'(")
-        else:
-            self.message.set("Your good, scene is not saved with PLE :D")
-
+        license_data = golaem.check_scene_license()
+        self.message.set(license_data)
         return True
 
     def get_buttons(self):
@@ -120,7 +117,7 @@ class CheckSavedWithPle(flow.Action):
 class CrowdContext(MayaContext):
 
     task = flow.Parent().ui(hidden=True)
-    check_scene = flow.Child(CheckSavedWithPle)
+    check_scene_license = flow.Child(CheckSceneLicense)
     load_golaem = flow.Child(LoadGolaemAction)
     release_golaem_license = flow.Child(ReleaseGolaemLicenseAction)
     add_archiver = flow.Child(AddCrowdArchiverAction)
