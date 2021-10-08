@@ -661,8 +661,12 @@ class InitCompJob(NukeLocalJob):
     templates = flow.Param("None", CompTemplateChoices)
     reset = flow.Param(False).ui(editor='bool', editable=False)
 
-    _shot = flow.Parent(3)
+
     _comp = flow.Parent(2)
+    _shot = flow.Parent(3)
+    _sequence = flow.Parent(5)
+    _film = flow.Parent(6)
+
 
     def get_log_filename(self):
         comp_path = self.get_comp_script()
@@ -818,7 +822,10 @@ class InitCompJob(NukeLocalJob):
         worker.set_progress(1, NB_STEPS, 'Importing Template.')
         if template:
             if template.path_exists():
-                utils.import_template(template.path())
+                utils.import_template(template_path=template.path(),
+                                      shot=self._shot,
+                                      sequence=self._sequence,
+                                      film=self._film)
 
         worker.set_progress(2, NB_STEPS, 'Save Compo %r' % comp_script)
         nuke.scriptSave(comp_script.replace('\\', '/'))

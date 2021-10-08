@@ -1,6 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+
 import logging
 import nuke
 logger = None
@@ -84,7 +86,7 @@ def import_file(scene_path, namespace='', messager=None):
 def get_inputs(node):
     # node_inputs = node.dependencies() This function didn't give the input number
     inputs_number = node.inputs()
-    input_list = []
+    input_list = dict()
     for i in range(inputs_number):
         input_list[i] = node.input(i).name()
     return input_list
@@ -100,12 +102,13 @@ def replace_node(old_node, new_node, messager=None):
     """
     # Check if they are in the same class
     if not old_node.Class() == new_node.Class():
-        messager("You're trying to replace a node %s by a node %s be carefull" % old_node.Class(), new_node.Class())
+        messager("You're trying to replace a node %s by a node %s be carefull" % (old_node.Class(), new_node.Class()))
     else:
         inputs_already_here = get_inputs(new_node)
         if inputs_already_here:
             messager("%s already had inputs, the input of %s will be set in different order" %
-                     new_node.name(), old_node.name())
+                     (new_node.name(), old_node.name())
+                     )
         for i in range(old_node.inputs()):
             # This will add the inputs of old_node to the new_node
             new_node.setInput(len(inputs_already_here) + i, old_node.input(i))
@@ -113,12 +116,15 @@ def replace_node(old_node, new_node, messager=None):
     return new_node
 
 
-def import_template(template_path, namespace='', messager=None):
+def import_template(template_path, shot=None, sequence=None, film=None, namespace='', messager=None):
     """
     This function will import a Nuke template inside the current scene.
+	if param shot,sequence and film are given, it will try to replace all read node by similar files in
+the project
     :param template_path: Path of the Nuke template script scene
-    :param namespace:
-    :param messager:
+	:param shot: current Kabaret shot
+    :param namespace: current Kabaret sequence
+    :param messager: current Kabaret film
     :return: The selected nodes
     """
     messager = messager or print_message
@@ -134,6 +140,42 @@ def import_template(template_path, namespace='', messager=None):
         else:
             current_out = nuke.toNode('Out')
             replace_node(old_node=imported_out, new_node=current_out, messager=messager)
+
+    if shot and sequence and film:
+        # Replace exr in read node by exr of the current shot
+        first_frame = shot.montage.first.get()
+
+        all_reads = [x for x in nuke.allNodes() if x.Class() == "Read"]  # Maybe add recurseGroups=True option later
+        for read in all_reads:
+            old_path = read.knob("file").value()
+            # Warning : this part of the code can be broke if the nomenclature change too much
+            splitted_path = old_path.split('/')
+
+            film_name = film.name()
+            sequence_name = sequence.name()
+            shot_name = shot.name()
+            long_name = "_".join((film_name,sequence_name, shot_name))
+            old_long_name = "_".join((splitted_path[5], splitted_path[6] , splitted_path[7]))
+
+            splitted_path[2] = film.root().project().name()
+            splitted_path[5] = film_name
+            splitted_path[6] = sequence_name
+            splitted_path[7] = shot_name
+            # The folder will have this nomenclature : VALID=FV_401_S003_P130-lighting-Render_GOMBOC_ID
+            splitted_path[10] = splitted_path[10].replace(old_long_name, long_name)
+            # The file will have this nomenclature : FV_401_S003_P130-lighting-Render_GOMBOC_ID.%04d.exr'
+            splitted_path[11] = splitted_path[11].replace(old_long_name, long_name)
+            new_path = os.path.join(splitted_path[0] + os.path.sep, *splitted_path[1:])
+
+            if not (new_path % first_frame).isfile(): # Check if the first frame exist by replacing the string format
+                messager("%s is not found, %s node has been disabled" % new_path)
+                read['disable'].setValue(True)
+            else:
+                
+                read.knob("file").set(new_path)
+
+
+        
 
     return nuke.selectedNodes()
 
