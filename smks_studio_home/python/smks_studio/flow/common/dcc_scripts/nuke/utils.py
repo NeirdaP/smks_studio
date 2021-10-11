@@ -118,13 +118,14 @@ def replace_node(old_node, new_node, messager=None):
 
 def import_template(template_path, shot=None, sequence=None, film=None, namespace='', messager=None):
     """
-    This function will import a Nuke template inside the current scene.
-	if param shot,sequence and film are given, it will try to replace all read node by similar files in
-the project
+    This function will import a Nuke template inside the current scene.	if param shot,sequence and film are given,
+    it will try to replace all read node by similar files in the project.
     :param template_path: Path of the Nuke template script scene
 	:param shot: current Kabaret shot
-    :param namespace: current Kabaret sequence
-    :param messager: current Kabaret film
+	:param sequence: current Kabaret sequence
+	:param film: current Kabaret film
+	:param namespace:
+    :param messager:
     :return: The selected nodes
     """
     messager = messager or print_message
@@ -147,35 +148,39 @@ the project
 
         all_reads = [x for x in nuke.allNodes() if x.Class() == "Read"]  # Maybe add recurseGroups=True option later
         for read in all_reads:
-            old_path = read.knob("file").value()
+            old_path = read['file'].value()
             # Warning : this part of the code can be broke if the nomenclature change too much
             splitted_path = old_path.split('/')
 
-            film_name = film.name()
-            sequence_name = sequence.name()
-            shot_name = shot.name()
-            long_name = "_".join((film_name,sequence_name, shot_name))
-            old_long_name = "_".join((splitted_path[5], splitted_path[6] , splitted_path[7]))
-
-            splitted_path[2] = film.root().project().name()
-            splitted_path[5] = film_name
-            splitted_path[6] = sequence_name
-            splitted_path[7] = shot_name
-            # The folder will have this nomenclature : VALID=FV_401_S003_P130-lighting-Render_GOMBOC_ID
-            splitted_path[10] = splitted_path[10].replace(old_long_name, long_name)
-            # The file will have this nomenclature : FV_401_S003_P130-lighting-Render_GOMBOC_ID.%04d.exr'
-            splitted_path[11] = splitted_path[11].replace(old_long_name, long_name)
-            new_path = os.path.join(splitted_path[0] + os.path.sep, *splitted_path[1:])
-
-            if not (new_path % first_frame).isfile(): # Check if the first frame exist by replacing the string format
-                messager("%s is not found, %s node has been disabled" % new_path)
-                read['disable'].setValue(True)
+            if len(splitted_path) != 12:
+                read['disable'].setValue(True)  # Probably a background
             else:
-                
-                read.knob("file").set(new_path)
+                film_name = film.name()
+                sequence_name = sequence.name()
+                shot_name = shot.name()
+                long_name = "_".join((film_name, sequence_name, shot_name))
+                old_long_name = "_".join((splitted_path[5], splitted_path[6], splitted_path[7]))
 
+                splitted_path[2] = film.root().project().name()
+                splitted_path[5] = film_name
+                splitted_path[6] = sequence_name
+                splitted_path[7] = shot_name
 
-        
+                # The folder will have this nomenclature : VALID=FV_401_S003_P130-lighting-Render_GOMBOC_ID
+                splitted_path[10] = splitted_path[10].replace(old_long_name, long_name)
+                # The file will have this nomenclature : FV_401_S003_P130-lighting-Render_GOMBOC_ID.%04d.exr'
+                splitted_path[11] = splitted_path[11].replace(old_long_name, long_name)
+                new_path = os.path.join(splitted_path[0] + os.path.sep, *splitted_path[1:])
+
+                # Check if the first frame exist by replacing the string format
+                real_path = os.path.realpath(new_path % first_frame)
+
+                if not os.path.isfile(real_path) and new_path:
+                    messager("%s is not found, %s node has been disabled" % (new_path, read.name()))
+                    read['disable'].setValue(True)
+                else:
+                    messager("%s has been set to %s node " % (new_path, read.name()))
+                    read["file"].setValue(new_path.replace("\\", "/"))
 
     return nuke.selectedNodes()
 

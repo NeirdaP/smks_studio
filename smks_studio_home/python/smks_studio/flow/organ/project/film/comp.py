@@ -665,7 +665,7 @@ class InitCompJob(NukeLocalJob):
     _comp = flow.Parent(2)
     _shot = flow.Parent(3)
     _sequence = flow.Parent(5)
-    _film = flow.Parent(6)
+    _film = flow.Parent(7)
 
 
     def get_log_filename(self):
