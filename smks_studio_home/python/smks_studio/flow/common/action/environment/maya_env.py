@@ -473,7 +473,8 @@ class GolaemEnvironment(PluginEnvironment):
         self.add_environment_path('XBMLANGPATH', get_golaem_path('icons'))
         self.add_environment_path('XBMLANGPATH', get_golaem_path('icons'))
 
-        os.environ['golaem_LICENSE'] = self.license_server.get()
+        if not os.environ.get(Environment.SMKS_RENDER_ENV):
+            os.environ['golaem_LICENSE'] = self.license_server.get()
 
     def _load_plugin(self, maya_version):
         self.load_plugin('glmCrowd.mll')
