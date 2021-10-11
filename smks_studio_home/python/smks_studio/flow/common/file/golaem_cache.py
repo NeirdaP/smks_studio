@@ -22,10 +22,15 @@ class ExportCrowdCacheAction(flow.Action):
     _context = flow.Parent()
 
     def needs_dialog(self):
-        return False
+        return True
+
+    def get_buttons(self):
+        self.message.set("Export Crowd simulation?")
+        return ["Cancel", "Export"]
 
     def run(self, button):
-
+        if button == "Cancel":
+            return
         crowd_cache = self.get_crowd_cache()
         crowd_cache.export_files()
 
