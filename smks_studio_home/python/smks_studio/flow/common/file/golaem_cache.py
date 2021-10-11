@@ -177,14 +177,13 @@ class GolaemCacheFolder(Folder):
             golaem.edit_gscb(self.get_gscb_file_path(), self.path().replace("\\", "/"), start_frame, end_frame)
 
             # import cache in scene
-            """
             # TO FIX
             
             if import_it:
                 proxy = utils.mel.eval("addSimulationCacheProxyAfterExport();")
                 print("PROXIES", proxy)
                 cache_dir_plug = "{}.inputCacheDir".format(proxy)
-                cache_path = utils.cmds.getAttr(cache_dir_plug)
+                cache_path = utils.cmds.getAttr(cache_dir_plug) or ""
                 input_plug = utils.cmds.listConnections(cache_dir_plug, p=True)
                 if input_plug:
                     utils.cmds.disconnectAttr(input_plug[0], cache_dir_plug)
@@ -207,7 +206,6 @@ class GolaemCacheFolder(Folder):
                         fp.write("{\"layoutFileVersion\": 1}")
                 self.crowd_task.crowd_layout.add_to_versioning()
                 utils.cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
-            """
         else:
             raise Exception("Can't export simulation cache, no crowd field found in the scene")
 
