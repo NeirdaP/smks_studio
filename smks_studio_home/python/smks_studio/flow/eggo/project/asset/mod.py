@@ -218,7 +218,7 @@ class FBXFromMayaFile(File):
         asset_name = self._asset.name()
         asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
         task_name = 'Modeling'
-        return asset_type + '_' + asset_name + '_' + task_name + '_maya.fbx'
+        return asset_name + '_' + task_name + '_maya.fbx'
 
 
 class ModUnitTest(MayaLocalJob):

@@ -14,6 +14,12 @@ from .asset_task import AssetTask
 class SurfacingMapsFolder(Browser):
     _task = flow.Parent()
 
+    def __init__(self, parent, name):
+        super(SurfacingMapsFolder, self).__init__(parent, name)
+        path = self.get_import_path() + '/textures_unity'
+        os.makedirs(path)
+
+
     def get_root_path(self):
         return self._task.path() + '/' + self.name()
 

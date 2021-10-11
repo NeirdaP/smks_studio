@@ -14,7 +14,7 @@ from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
-from .asset import Asset, Char, Prop, Env, AssetCategoryChoice
+from .asset import Asset, Char, Prop, Env, Item, AssetCategoryChoice
 
 try:
     from kabaret.ingrid.flow_objects import InGridConfig, ShowInGridDialogAction
@@ -29,7 +29,7 @@ ASSETS_PREFIX = {
         "Boss": "CH03_"
     },
     "Prop": {
-        "Item": "PR00_",
+        "Generic": "PR00_",
         "Level_1": "PR01_",
         "Level_2": "PR02_",
         "Level_3": "PR03_",
@@ -37,11 +37,15 @@ ASSETS_PREFIX = {
         "Level_5": "PR05_"
     },
     "Env": {
+        "Generic": "EN00_",
         "Level_1": "EN01_",
         "Level_2": "EN02_",
         "Level_3": "EN03_",
         "Level_4": "EN04_",
         "Level_5": "EN05_"
+    },
+    "Item": {
+        "Generic": "IT00_",
     }
 }
 
@@ -104,12 +108,18 @@ class CreateEnvAction(_CreateAssetAction):
     ASSET_TYPE = Env
 
 
+class CreateItemAction(_CreateAssetAction):
+
+    ASSET_TYPE = Item
+
+
 class AssetTypeChoice(flow.values.ChoiceValue):
 
     CHOICES = {
         CreateCharAction.ASSET_TYPE.__name__: CreateCharAction.ASSET_TYPE,
         CreatePropAction.ASSET_TYPE.__name__: CreatePropAction.ASSET_TYPE,
         CreateEnvAction.ASSET_TYPE.__name__: CreateEnvAction.ASSET_TYPE,
+        CreateItemAction.ASSET_TYPE.__name__: CreateItemAction.ASSET_TYPE,
     }
 
     def choices(self):
@@ -156,7 +166,10 @@ class CreateOneAssetAction(_CreateAssetAction):
                              % (asset_name, self._assets.name()))
             return self.get_result(close=False)
 
-        type_name = "" + ASSETS_PREFIX[self.type.get()][self.category.get()]
+        try:
+            type_name = "" + ASSETS_PREFIX[self.type.get()][self.category.get()]
+        except Exception as e:
+            raise RuntimeError("Can't give type_name because %s" % e)
 
         if not self.category.get():
             self.category = self.category.choices()[0]
