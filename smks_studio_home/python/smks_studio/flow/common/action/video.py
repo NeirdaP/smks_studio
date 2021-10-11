@@ -544,7 +544,7 @@ class ConvertVideo(object):
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
         if output_audio_samples:
-            args += ['-sample_fmts', output_audio_samples]
+            args += ['-sample_fmt', output_audio_samples]
         if resolution[0] and resolution[1]:
             args += ['-s', '%dx%d' % resolution]
         if output_pixel_format:
@@ -691,7 +691,7 @@ class ConvertVideo(object):
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
         if output_audio_samples:
-            args += ['-sample_fmts', output_audio_samples]
+            args += ['-sample_fmt', output_audio_samples]
         # else:
         #     args += ["-c:a", "copy"]
         if resolution[0] and resolution[1]:
@@ -831,7 +831,7 @@ class ConvertVideo(object):
         if output_audio_codec:
             args += ['-c:a', output_audio_codec]
         if output_audio_samples:
-            args += ['-sample_fmts', output_audio_samples]
+            args += ['-sample_fmt', output_audio_samples]
         # else:
         #     args += ["-c:a", "copy"]
         if resolution[0] and resolution[1]:

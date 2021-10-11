@@ -93,7 +93,7 @@ class OrganProject(SmksProject):
                 client.connect()
             except Exception:
                 self._prod_tracker_attempt += 1
-                logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
+                logging.getLogger('kabaret.smks_studio').warning("Cannot connect Prod Tracker Client")
         return client
 
 
