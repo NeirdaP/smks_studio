@@ -25,7 +25,7 @@ catch(e){
     stderr.writeln(e.toString());
 }
 
-function progress(value) {
+function progress(value, message) {
     if (!progress_dialog)
         return;
     progress_dialog.progress.value = value;
@@ -33,6 +33,10 @@ function progress(value) {
     {
         progress_dialog.close();
         return;
+    }
+    if (message !== undefined)
+    {
+        progress_dialog.text = "Kabaret Processing:" + message;
     }
     progress_dialog.center();
     progress_dialog.show();

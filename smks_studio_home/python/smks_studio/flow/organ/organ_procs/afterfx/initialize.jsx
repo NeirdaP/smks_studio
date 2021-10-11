@@ -14,6 +14,7 @@ try {
 
 /*** INIT ***/
 new_project();
+progress(5, "Init");
 app.preferences.savePrefAsLong("Import Options Preference Section", "Import Options Default Sequence FPS",
                                 comp_settings['frame_rate'], PREFType.PREF_Type_MACHINE_INDEPENDENT);
 app.project.timeDisplayType = TimeDisplayType.FRAMES;
@@ -44,6 +45,7 @@ out_folder.parentFolder = compos_folder;
 
 solids_folder = app.project.items.addFolder("SOLIDS");
 
+progress(7, "Init Template");
 comp_duration =  (comp_settings['duration']+1)/comp_settings['frame_rate'];
 main_comp = app.project.items.addComp(main_comp_name+"_WORK", comp_settings['width'], comp_settings['height'], 1,
                                       comp_duration, comp_settings['frame_rate']);
@@ -92,13 +94,16 @@ var scale = 13 * scaled;
 layer.property("Transform").property("Scale").setValue([scale, scale]);
 layer.enabled = false;
 
+progress(10, "Import images");
 for(var i = 0; i < inputs.length; i++)
-{ 
+{
     name = inputs[i][0];
     path = inputs[i][1];
     start = inputs[i][2];
     end = inputs[i][3];
     position = inputs[i][4];
+
+    progress(10.0 + 85.0 * i /inputs.length, "Import " + name);
     try{
         import_options = new ImportOptions(new File(path));
         if (end > start)
@@ -118,7 +123,6 @@ for(var i = 0; i < inputs.length; i++)
     catch(e) {
         stderr.writeln(e.toString());
     }
-    progress(5.0 + 90.0 * i /inputs.length);
 }
 
 /*** TIMECODE FRAME ***/
@@ -133,6 +137,7 @@ timecode = timecode_layer.source;
 timecode.parentFolder = solids_folder;
 
 
+progress(90, "Create Comp")
 effect = timecode_layer.property("Effects").addProperty("ADBE Timecode");
 effect.name = "Frame display";
 effect.property("Format d'affichage").setValue(2);
