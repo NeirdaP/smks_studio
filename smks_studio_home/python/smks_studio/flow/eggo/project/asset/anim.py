@@ -108,6 +108,14 @@ class InitializeAnimAction(RunJobAction):
             return
         super(InitializeAnimAction, self).run(button)
         self._anim.touch()
+
+        folder_path = os.path.join(
+            self._anim.asset.project.assets.get_anim_bank_folder_path(),
+            'UnityCycles',
+            self._anim.asset.name()
+        )
+        os.makedirs(folder_path)
+
         return self.get_result(goto=self._anim.oid())
 
 
@@ -177,7 +185,7 @@ class Anim(AssetTask):
         from.outputs import Outputs
 
         if rvs_file is self.scene:
-            self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.submit.set_all_outputs()
+            self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.submit.set_outputs(fbx=False, obj=False)
             job = self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.jobs.create_job()
             job.submit()
             self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.jobs.touch()

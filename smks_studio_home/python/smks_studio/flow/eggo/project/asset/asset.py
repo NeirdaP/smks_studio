@@ -216,9 +216,11 @@ class AssetCategoryChoice(flow.values.ChoiceValue):
         if type == 'Char':
             choices = ['Eggo', 'Enemy', 'Boss']
         elif type == 'Env':
-            choices = ['Level_1', 'Level_2', 'Level_3', 'Level_4', 'Level_5']
+            choices = ['Generic', 'Level_1', 'Level_2', 'Level_3', 'Level_4', 'Level_5']
         elif type == 'Prop':
-            choices = ['Item', 'Level_1', 'Level_2', 'Level_3', 'Level_4', 'Level_5']
+            choices = ['Generic', 'Level_1', 'Level_2', 'Level_3', 'Level_4', 'Level_5']
+        elif type == 'Item':
+            choices = ['Generic']
         else:
             choices = []
         return choices
@@ -464,6 +466,10 @@ class Prop(Asset):
 
 class Env(Asset):
     asset_config = flow.Child(SetAssetConfig)
+
+
+class Item(Asset):
+    asset_config = flow.Child(BakableAssetConfig)
 
 
 class NoHairAssetConfig(AssetConfig):
