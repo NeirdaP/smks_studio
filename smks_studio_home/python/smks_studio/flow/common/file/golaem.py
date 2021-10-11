@@ -305,7 +305,17 @@ class GolaemMotionMapping(GolaemFile):
         utils.ensure_golaem_loaded()
 
         gcha = self.get_gcha_file_path()
+
+        if not os.path.exists(gcha):
+            raise Exception("No Golaem Character File found for this asset.\n"
+                            "Can't export Motion Mapping File")
+
         gmo = self.get_gmo_file_path()
+
+        if not gmo:
+            raise Exception("No Golaem Motion File found for this asset.\n"
+                            "Can't export Motion Mapping File")
+
         golaem.export_motion_mapping(self.path(), gcha, gmo)
         self.lock_file()
 

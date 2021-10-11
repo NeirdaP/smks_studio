@@ -22,7 +22,7 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.flow.organ.task import Task
 from smks_studio.flow.organ.project.bank.crowd_asset_fx_map import CrowdAssetFXMap
 from smks_studio.flow.organ.project.casting import FXCasting
-from smks_studio.flow.organ.project.shared.crowd import CrowdFXContext
+from smks_studio.flow.organ.project.shared.crowd import CrowdFXContext, CrowdContext
 
 
 class InitCrowdShotFXSceneAction(RunJobAction):
@@ -31,7 +31,6 @@ class InitCrowdShotFXSceneAction(RunJobAction):
     _scene = flow.Parent()
 
     validate = flow.BoolParam(True)
-    reset_layouts = flow.BoolParam(False)
 
     CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
     RESET = OK_FORCE
@@ -51,6 +50,34 @@ class InitCrowdShotFXSceneAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.validate.set(self.validate.get())
+
+
+class InitCrowdLayoutFXSceneAction(RunJobAction):
+    ICON = 'init-file'
+
+    _scene = flow.Parent()
+
+    validate = flow.BoolParam(True)
+    reset_layouts = flow.BoolParam(False)
+
+    CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
+    RESET = OK_FORCE
+
+    def get_buttons(self):
+        if os.path.exists(self._scene.path()):
+            self.message.set('Crowd Layout scene exists.\nConfirm initialization ?')
+            return [self.CANCEL, self.OK_FORCE]
+        self.message.set('Initialize Crowd Layout')
+        return [self.CANCEL, self.OK]
+
+    def _get_jobs(self, button):
+        return self._scene.init_jobs
+
+    def needs_dialog(self):
+        return True
+
+    def _configure_job(self, job, button):
+        job.validate.set(self.validate.get())
         job.reset_layouts.set(self.reset_layouts.get())
 
 
@@ -58,6 +85,7 @@ class InitCrowdShotFXSceneJob(MayaLocalJob):
 
     _task = flow.Parent(3)
     _scene = flow.Parent(2)
+    validate = flow.BoolParam()
 
     def get_environment_namespace(self):
         return "Maya", self._scene.get_environment_namespace()
@@ -130,6 +158,8 @@ class InitCrowdShotFXSceneJob(MayaLocalJob):
                 else:
                     raise Warning("No mod scene found at '{}'".format(mod))
         return bg_scenes
+
+
 
 
 class InitCrowdShotFXSceneJobs(SingleRunningJobs):
@@ -217,7 +247,7 @@ class CrowdShotFXMap(CrowdAssetFXMap):
 
 class InitCrowdLayoutFXSceneJob(MayaLocalJob):
 
-    _task = flow.Parent(2)
+    _task = flow.Parent(3)
 
     reset_layouts = flow.Param()
     validate = flow.Param()
@@ -334,7 +364,8 @@ class InitCrowdLayoutFXSceneJobs(SingleRunningJobs):
 
 
 class CrowdLayoutFXScene(CrowdShotFXScene):
-    pass
+    initialize = flow.Child(InitCrowdLayoutFXSceneAction)
+    init_jobs = flow.Child(InitCrowdLayoutFXSceneJobs)
 
 
 class OpenCacheLibrary(SmksAction):
@@ -415,7 +446,7 @@ class RepathLayoutFiles(SmksAction):
             cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
 
 
-class CrowdLayoutTool(MayaContext):
+class CrowdLayoutTool(CrowdContext):
     open_cache_library = flow.Child(OpenCacheLibrary)
     repath_layout_files = flow.Child(RepathLayoutFiles)
 
@@ -467,9 +498,6 @@ class CrowdLayoutFX(SmksObject, FolderMixin):
     scene = flow.Child(CrowdLayoutFXScene)
     layouts = flow.Child(GolaemLayouts).ui(expanded=True)
     publish = flow.Child(PublishAllLayouts)
-
-    initialize = flow.Child(InitCrowdShotFXSceneAction)
-    init_jobs = flow.Child(InitCrowdLayoutFXSceneJobs).ui(hidden=True)
 
     def get_crowd_caches(self):
         caches = self._mng.parent.get_crowd_caches()

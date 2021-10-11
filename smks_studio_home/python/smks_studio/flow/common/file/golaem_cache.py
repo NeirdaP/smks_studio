@@ -20,24 +20,14 @@ class CrowdFields(flow.values.MultiChoiceValue):
 class ExportCrowdCacheAction(flow.Action):
     ICON = "init_character_file"
     _context = flow.Parent()
-    CANCEL, OK = "Cancel", "Export"
 
     def needs_dialog(self):
-        return True
-
-    def get_buttons(self):
-
-        self.message.set("Choose crowd fields to export")
-        return [self.CANCEL, self.OK]
+        return False
 
     def run(self, button):
 
-        if button == self.CANCEL:
-            return
-        if button == self.OK:
-            crowd_cache = self.get_crowd_cache()
-            crowd_cache.create_new_version("", True, message="Crowd Cache Export")
-            crowd_cache.export_files()
+        crowd_cache = self.get_crowd_cache()
+        crowd_cache.export_files()
 
     def get_crowd_cache(self):
         return self._context.task.crowd_cache
@@ -80,8 +70,6 @@ class ExportCrowdCacheJob(MayaLocalJob):
         crowd_cache_folder = self._task.crowd_cache
         maya_settings = self.get_maya_settings()
 
-        crowd_cache_folder.add_to_versioning()
-        crowd_cache_folder.create_new_version("", True, message="Crowd Cache Export")
         worker.set_log_filename(self.get_log_filename())
 
         NB_STEPS = 4
@@ -148,6 +136,14 @@ class GolaemCacheFolder(Folder):
         if golaem.has_ple_license():
             raise Exception("Golaem PLE license found when exporting cache.\n"
                             "This will cause some textures to be missing when rendering")
+
+        elif golaem.is_saved_with_ple():
+            raise Exception("Scene is saved with Golaem PLE License.\n"
+                            "This will cause some textures to be missing when rendering")
+
+        self.add_to_versioning()
+        self.create_new_version("", True, message="Crowd Cache Export")
+
         if not start_frame:
             start_frame = int(utils.cmds.playbackOptions(q=True, min=True))
         if not end_frame:
@@ -180,17 +176,29 @@ class GolaemCacheFolder(Folder):
             # edit golaem cache lib with new location of caches
             golaem.edit_gscb(self.get_gscb_file_path(), self.path().replace("\\", "/"), start_frame, end_frame)
 
+            # import cache in scene
+            """
+            # TO FIX
+            
             if import_it:
                 proxy = utils.mel.eval("addSimulationCacheProxyAfterExport();")
                 print("PROXIES", proxy)
+                cache_dir_plug = "{}.inputCacheDir".format(proxy)
+                cache_path = utils.cmds.getAttr(cache_dir_plug)
+                input_plug = utils.cmds.listConnections(cache_dir_plug, p=True)
+                if input_plug:
+                    utils.cmds.disconnectAttr(input_plug[0], cache_dir_plug)
 
-                cache_path = utils.cmds.getAttr("%s.inputCacheDir" % proxy)
-                utils.cmds.setAttr("%s.inputCacheDir" % proxy,
-                             cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
-                             type="string")
+                utils.cmds.setAttr(
+                    cache_dir_plug,
+                    cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
+                    type="string")
 
                 layout_path = self.crowd_task.crowd_layout.path()
+                print("AAAAAAAAAAAAAAAAAAAAAAAAA")
+                print(layout_path)
                 try:
+
                     os.makedirs(os.path.dirname(layout_path))
                 except OSError:
                     pass
@@ -199,6 +207,7 @@ class GolaemCacheFolder(Folder):
                         fp.write("{\"layoutFileVersion\": 1}")
                 self.crowd_task.crowd_layout.add_to_versioning()
                 utils.cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
+            """
         else:
             raise Exception("Can't export simulation cache, no crowd field found in the scene")
 
