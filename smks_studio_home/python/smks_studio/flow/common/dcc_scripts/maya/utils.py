@@ -451,6 +451,7 @@ def reap_references(rmv_namespace=True, messager=None):
             visited.add(path)
             try:
                 node = cmds.referenceQuery(path, referenceNode=True)
+                cmds.referenceQuery(path, namespace=True)
             except RuntimeError as e:
                 messager(str(e))
             else:
