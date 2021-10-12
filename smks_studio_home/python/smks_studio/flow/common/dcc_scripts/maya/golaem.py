@@ -222,21 +222,20 @@ def edit_gscb(file_path, cache_dir="", start_frame="", end_frame=""):
     :param str/int end_frame: end frame of simulation
     :return: None
     """
-    with open(file_path, 'r+') as f:
-
+    with open(file_path, 'r') as f:
         data = json.load(f)
-        items = data["items"][0]
 
-        if cache_dir:
-            items["cacheDir"] = cache_dir
-        if start_frame:
-            items["startFrame"] = start_frame
-        if end_frame:
-            items["endFrame"] = end_frame
+    items = data["items"][0]
 
-        f.seek(0)  # reset file position to the beginning.
+    if cache_dir:
+        items["cacheDir"] = cache_dir
+    if start_frame:
+        items["startFrame"] = start_frame
+    if end_frame:
+        items["endFrame"] = end_frame
+
+    with open(file_path, 'w') as f:
         json.dump(data, f, indent=4)
-        f.close()
 
 
 def export_all_terrains(export_dir, file_prefix=""):

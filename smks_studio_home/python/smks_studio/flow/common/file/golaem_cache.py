@@ -83,7 +83,7 @@ class ExportCrowdCacheJob(MayaLocalJob):
         utils.open_scene(crowd_fx_scene, maya_settings, worker.message)
 
         worker.set_progress(2, NB_STEPS, 'Exporting cache files')
-        self._task.crowd_cache.export_files()
+        self._task.crowd_cache.export_files(import_it=False)
 
         worker.set_progress(3, NB_STEPS, 'Triggering Validation Pipeline.')
         crowd_cache_folder.do_validate_last_version()
@@ -137,6 +137,7 @@ class GolaemCacheFolder(Folder):
         from smks_studio.flow.common.dcc_scripts.maya import golaem
 
         # check license
+        utils.ensure_golaem_loaded()
 
         if golaem.has_ple_license():
             raise Exception("Golaem PLE license found when exporting cache.\n"
@@ -155,22 +156,25 @@ class GolaemCacheFolder(Folder):
             end_frame = int(utils.cmds.playbackOptions(q=True, max=True))
 
         if crowd_fields:
-            temp_cache_folder = self.get_temp_cache_folder()
-            utils.ensure_golaem_loaded()
+            temp_cache_folder = tempfile.mkdtemp(prefix="crowd_cache_")
+            export_folder = os.path.join(temp_cache_folder, "export").replace("\\", "/")
 
             # export simulation in local
+            # (Can't export directly on the server,
+            # Golaem tries to edit the files when created and since it's in a versioned folder
+            # it doesn't have permissions)
             utils.cmds.glmBatchCrowdSimulationExporter(startFrame=start_frame,
                                                        endFrame=end_frame,
                                                        crowdFieldNode=crowd_fields,
                                                        scExpName="{}_golaem_cache".format(self.crowd_task.name()),
-                                                       scExpOutDir=temp_cache_folder,
+                                                       scExpOutDir=export_folder,
                                                        exportFromCache=False)
             # export terrains in local
-            golaem.export_all_terrains(export_dir=temp_cache_folder, file_prefix=self.crowd_task.name())
+            golaem.export_all_terrains(export_dir=export_folder, file_prefix=self.crowd_task.name())
 
             # copy files from local directory to server
-            for file in os.listdir(temp_cache_folder):
-                file_path = os.path.join(temp_cache_folder, file)
+            for file in os.listdir(export_folder):
+                file_path = os.path.join(export_folder, file)
                 utils.print_message("Copying file {} to {}".format(file_path, os.path.join(self.path(), file)))
                 if os.path.isfile(file_path):
                     shutil.copyfile(file_path, os.path.join(self.path(), file))
@@ -179,14 +183,13 @@ class GolaemCacheFolder(Folder):
             shutil.rmtree(temp_cache_folder)
 
             # edit golaem cache lib with new location of caches
+            print(self.get_gscb_file_path())
             golaem.edit_gscb(self.get_gscb_file_path(), self.path().replace("\\", "/"), start_frame, end_frame)
 
             # import cache in scene
-            # TO FIX
             
             if import_it:
                 proxy = utils.mel.eval("addSimulationCacheProxyAfterExport();")
-                print("PROXIES", proxy)
                 cache_dir_plug = "{}.inputCacheDir".format(proxy)
                 cache_path = utils.cmds.getAttr(cache_dir_plug) or ""
                 input_plug = utils.cmds.listConnections(cache_dir_plug, p=True)
@@ -199,10 +202,8 @@ class GolaemCacheFolder(Folder):
                     type="string")
 
                 layout_path = self.crowd_task.crowd_layout.path()
-                print("AAAAAAAAAAAAAAAAAAAAAAAAA")
-                print(layout_path)
-                try:
 
+                try:
                     os.makedirs(os.path.dirname(layout_path))
                 except OSError:
                     pass
@@ -214,14 +215,13 @@ class GolaemCacheFolder(Folder):
         else:
             raise Exception("Can't export simulation cache, no crowd field found in the scene")
 
-    def get_temp_cache_folder(self):
-        return "{}/{}".format(tempfile.gettempdir(), self.name()).replace("\\", "/")
-
     def get_gscb_file_path(self):
-        return "{}/{}_golaem_cache.gscb".format(self.path().replace("\\", "/"), self.crowd_task.name())
+        return "{}/{}_golaem_cache.gscb".format(self.get_direct_write_path(in_repo=True).replace("\\", "/"),
+                                                self.crowd_task.name())
 
     def get_valid_gscb_file_path(self):
-        return "{}/{}_golaem_cache.gscb".format(self.get_valid_filename().replace("\\", "/"), self.crowd_task.name())
+        return "{}/{}_golaem_cache.gscb".format(self.get_direct_write_path(in_repo=True).replace("\\", "/"),
+                                                self.crowd_task.name())
 
     def validate_gscb(self):
         from smks_studio.flow.common.dcc_scripts.maya import golaem
