@@ -46,7 +46,7 @@ class InitSetupWithModJob(MayaLocalJob):
         setup_scene.add_to_versioning()
         rigging_anim.init_setup_scene_with_mod(
             maya_settings, setup_scene.path(),
-            mod_scene, worker.message
+            mod_scene, type_ref='Mod Reference', asset=self._setup.asset, messager=worker.message
         )
 
         step += 1
