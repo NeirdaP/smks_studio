@@ -133,7 +133,7 @@ class ExportMotionActionShortcut(ActionMirror):
 
 
 class OpenMotionAction(SmksAction):
-
+    ICON = "glm_motion"
     _crowd_anim = flow.Parent(2)
 
     def run(self, button):
@@ -142,6 +142,7 @@ class OpenMotionAction(SmksAction):
 
 
 class SaveMotionAction(SmksAction):
+    ICON = "anim"
     _context = flow.Parent()
     _crowd_anim = flow.Parent(2)
 

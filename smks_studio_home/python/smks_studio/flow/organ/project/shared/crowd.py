@@ -15,7 +15,7 @@ class AddCrowdArchiverAction(flow.Action):
     Temporary button to add crowd archiver if does not exist
     (should be created by default at initialization of a crowd scene)
     """
-    ICON = "golaem_black"
+    ICON = "glm_crowd_archiver"
 
     def needs_dialog(self):
         return False
@@ -31,7 +31,7 @@ class AddCrowdArchiverAction(flow.Action):
 
 class RepathLayoutFiles(SmksAction):
 
-    ICON = 'golaem'
+    ICON = 'glm_repath_layout'
 
     _layout_group = flow.Parent(2)
 
@@ -99,7 +99,7 @@ class ReleaseGolaemLicenseAction(flow.Action):
 
 
 class CheckSceneLicense(flow.Action):
-    ICON = "golaem_black"
+    ICON = "glm_check_license"
 
     def needs_dialog(self):
         from smks_studio.flow.common.dcc_scripts.maya import golaem

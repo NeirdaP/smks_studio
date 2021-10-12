@@ -370,7 +370,7 @@ class CrowdLayoutFXScene(CrowdShotFXScene):
 
 class OpenCacheLibrary(SmksAction):
 
-    ICON = 'golaem'
+    ICON = 'glm_cache_library'
 
     _layout_group = flow.Parent(2)
 
@@ -400,6 +400,7 @@ class OpenCacheLibrary(SmksAction):
         cache_lib = simCacheLib.SimCacheLib()
         errors = []
         for cache in self._layout_group.get_crowd_caches():
+            print("AAAAAAAAAAA")
             print(cache)
             cache_folder_path = cache.get_direct_read_path()
             cache_files = glob.glob(os.path.join(cache_folder_path, "*.gscb"))
@@ -416,7 +417,7 @@ class OpenCacheLibrary(SmksAction):
 
 class RepathLayoutFiles(SmksAction):
 
-    ICON = 'golaem'
+    ICON = 'glm_repath_layout'
 
     _layout_group = flow.Parent(2)
 

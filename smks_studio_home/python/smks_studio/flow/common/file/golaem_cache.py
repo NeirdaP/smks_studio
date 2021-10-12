@@ -9,7 +9,7 @@ from smks_studio.flow.common.jobs.local_job import RunJobAction, MayaLocalJob, S
 
 
 class CrowdFields(flow.values.MultiChoiceValue):
-    ICON = "population_tool"
+    ICON = "glm_population_tool"
 
     def choices(self):
         from smks_studio.flow.common.dcc_scripts.maya import golaem
@@ -18,7 +18,7 @@ class CrowdFields(flow.values.MultiChoiceValue):
 
 
 class ExportCrowdCacheAction(flow.Action):
-    ICON = "init_character_file"
+    ICON = "glm_init_character_file"
     _context = flow.Parent()
 
     def needs_dialog(self):

@@ -106,7 +106,7 @@ class CrowdSetupMayaScene(MayaTaskScene):
 
 
 class InitGolaemCharAction(flow.Action):
-    ICON = "init_character_file"
+    ICON = "glm_init_character_file"
     _context = flow.Parent()
     CANCEL, OK = "Cancel", "Initialize"
 
@@ -141,7 +141,7 @@ class InitGolaemCharAction(flow.Action):
 
 
 class OpenGolaemCharAction(flow.Action):
-    ICON = "character_maker"
+    ICON = "glm_character_maker"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -295,7 +295,7 @@ class GetShaderAttributes(flow.Action):
 
 
 class SaveGlmCharAction(flow.Action):
-    ICON = "save"
+    ICON = "glm_save_character"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -318,7 +318,7 @@ class SaveGlmCharAction(flow.Action):
 
 
 class ExportGlmModAction(flow.Action):
-    ICON = "export_gcg"
+    ICON = "glm_export_gcg"
     _context = flow.Parent()
 
     def needs_dialog(self):
