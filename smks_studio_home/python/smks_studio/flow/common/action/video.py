@@ -298,12 +298,53 @@ class AddExportPresetAction(flow.Action):
         return self.get_result(goto=preset.oid())
 
 
+class AddExportPresetConnectAction(flow.ConnectAction):
+
+    ICON = ('icons.gui', 'plus-symbol-in-a-rounded-black-square')
+
+    _presets = flow.Parent()
+
+    def get_connectables(self, objects):
+        ret = []
+        for object in objects:
+            if isinstance(object, ConversionParameters):
+                ret.append(object)
+        return ret
+
+    def accept_label(self, objects, urls):
+        connectable = self.get_connectables(objects)
+        if not connectable:
+            return None
+        return 'Add {}\n here'.format(
+            ', '.join([ '"'+o.name()+'"' for o in connectable])
+        )
+
+    def run(self, objects, urls):
+        for connectable in self.get_connectables(objects):
+            self._presets.add_preset(connectable)
+        self._presets.touch()
+
 class ConversionPresets(flow.Map):
 
     add_preset = flow.Child(AddExportPresetAction)
+    _add_preset = flow.Child(AddExportPresetConnectAction)
 
     def mapped_type(cls):
         return ConversionParameters
+
+    def add_preset(self, source_preset):
+        name = source_preset.name()
+        if name in self.mapped_names():
+            return
+        preset = self.add(name)
+
+        # Here we get  all the param of the source to put in inside the destination preset
+        source_relations = source_preset._mng.relations()
+        for source_relation in source_relations:
+            if issubclass(type(source_relation), flow.Param):
+                attribute = getattr(preset, source_relation.name)
+                source_attribute = getattr(source_preset, source_relation.name)
+                attribute.set(source_attribute.get())
 
 
 class ConvertVideo(object):
