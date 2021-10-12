@@ -638,23 +638,18 @@ class Render(Executable):
             current_value += ';glmRenderCallback("%s")' % callback_name
             maya.cmds.setAttr("defaultRenderGlobals.%s" % attr, current_value, type="string")
 
+    def clear_mel_callback(self, maya, attr):
+        maya.cmds.setAttr("defaultRenderGlobals.%s" % attr, "", type="string")
+
     def _configure_and_launch_maya_render(self, exec_context, run_render=True):
         maya = exec_context.get_maya()
 
         exec_context.debug_log("--> CONFIGURE VRAY")
         try:
             vray_settings_node = exec_context.get_vray_settings_node()
-
-            maya.cmds.setAttr(
-                vray_settings_node + '.postTranslatePython',
-                'import vrak.scene; vrak.scene.Scene.get().cook(%r)' % (self.eid,),
-                type='string'
-            )
-
         except Exception as err:
             raise Exception(
                 'Error while configuring maya for entity execution:\n%s\n\n(Did you set VRAY as Renderer?)' % (err,))
-
         else:
             render_params = self.get_user_params()
             render_params.update(self.get_params())
@@ -662,8 +657,17 @@ class Render(Executable):
 
             use_yeti = render_params.get('USE_YETI', False) or render_params.get('use_yeti', False)
             use_glm = render_params.get('USE_GLM', False) or render_params.get('use_glm', False)
+            clear_parms = render_params.get("clear_vray_script_params", True)
+
             if use_glm:
                 use_glm = bool(maya.cmds.ls(type="SimulationCacheProxy"))
+
+            if clear_parms:
+                self.clear_mel_callback(maya, "preRenderLayerMel")
+                self.clear_mel_callback(maya, "postRenderLayerMel")
+                self.clear_mel_callback(maya, "preRenderMel")
+                self.clear_mel_callback(maya, "postRenderMel")
+                maya.cmds.setAttr(vray_settings_node + '.postTranslatePython', "", type='string')
 
             if render_params.get('USE_VRAY_FRAME_BUFFER', False):
                 exec_context.debug_log('USING VRAY FRAME BUFFER')
@@ -701,6 +705,7 @@ class Render(Executable):
                 except Exception as e:
                     exec_context.debug_log(e)
                 maya.mel.eval('glmRenderCallback("PreRender")')
+                maya.mel.eval('glmRenderCallback("PreRenderLayer")')
 
                 self.set_glm_mel_callback(maya, "preRenderLayerMel", "PreRenderLayer")
                 self.set_glm_mel_callback(maya, "postRenderLayerMel", "PostRenderLayer")
@@ -711,6 +716,12 @@ class Render(Executable):
             if default_lighting is not None:
                 exec_context.debug_log('USING DEFAULT_LIGHTING:', default_lighting)
                 maya.cmds.setAttr(vray_settings_node + '.globopt_light_doDefaultLights', default_lighting and 1 or 0)
+
+            maya.cmds.setAttr(
+                vray_settings_node + '.postTranslatePython',
+                'import vrak.scene; vrak.scene.Scene.get().cook(%r)' % (self.eid,),
+                type='string'
+            )
 
         if run_render:
             camera = self._get_camera()
