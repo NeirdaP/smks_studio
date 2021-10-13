@@ -156,7 +156,7 @@ class ProductRefInput(BaseInput):
         product = self.product.get()
         if product:
             ui['icon'] = product.ICON
-            product._fill_ui(ui)
+            product.file._fill_ui(ui)
 
     def update_from_source(self, source):
         session = self.root().session()
