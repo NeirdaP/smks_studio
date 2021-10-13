@@ -221,7 +221,11 @@ class SendToProdTracker(ProdTrackerAction):
                 self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                 movie_path = self._product.movie.path()
 
-        prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=self.task_status.get())
+        if prod_tracker_id:
+            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=self.task_status.get())
+        else:
+            logging.getLogger("kabaret.smks_studio.images").warning("Cannot send to Prod Tracker: "
+                                                                    "there is no corresponding task")
 
     def get_product_images_info(self):
         """
