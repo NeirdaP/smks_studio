@@ -720,7 +720,8 @@ class Shot(TasksGroupTask):
         prod_id = self._prod_tracker_id.get()
 
         if not prod_id:
-            raise RuntimeError("%s is not connected to Prod Tracker" % self.name())
+            logging.getLogger("kabaret.smks_studio.shot").warning("%s is not connected to Prod Tracker" % self.name())
+            return None
 
         shot = prod_tracker.get_shot(prod_id)
 
