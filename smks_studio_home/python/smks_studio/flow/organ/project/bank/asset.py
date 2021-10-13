@@ -1008,7 +1008,7 @@ class MakeCamJob(MayaLocalJob):
         setup_scene.add_to_versioning()
         utils.open_new_scene(setup_scene.path(), maya_settings)
         cam, cam_shape = cameras.create_default_camera(cam_name)
-        cam_rigging.rig_cam(cam_name)
+        cam_rigging.rig_cam(self._cam, cam_name)
         rigging_anim.add_to_bksn([cam], self._cam.asset_config.get_bksn_set_name())
 
         utils.save_scene(setup_scene.path())
