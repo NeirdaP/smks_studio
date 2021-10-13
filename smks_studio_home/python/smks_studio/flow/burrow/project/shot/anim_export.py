@@ -329,7 +329,7 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             anim_task, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params
+            settings_dict, environment, muster_template_params, heritate_previous_render
     ):
         from smks_studio.flow.muster import Muster
         job = self._task.export_anim_data_jobs.create_job(force=True)

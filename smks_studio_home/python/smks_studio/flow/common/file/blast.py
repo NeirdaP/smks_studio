@@ -534,7 +534,7 @@ class BlastSubmitJobs(muster_submit.MusterSubmitGroup):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, output_path, maya_project_path,
-            settings_dict, environment, muster_template_params
+            settings_dict, environment, muster_template_params, heritate_previous_render
     ):
 
         pools = settings_dict['job.pool']
