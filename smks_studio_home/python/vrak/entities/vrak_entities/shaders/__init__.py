@@ -11,7 +11,6 @@ from . import p  # needed to register the PWorldShader and PCamShader entities
 from . import uv  # needed to register the UVShader and UVRefract entities
 from . import facing_ratio  # needed to register the FacingRatioShader entity
 from . import normals  # needed to register the CNormShader entity
-from . import preserve_materials
 
 
 @VRAKShadersFactory.register
