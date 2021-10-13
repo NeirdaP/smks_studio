@@ -266,20 +266,27 @@ class OpenVrak(SmksAction):
         return self.get_result(close=True)
 
 
-def do_reboot_vrak():
+def do_reboot_vrak(project_name, project_python_path, stage_path):
     from smks_studio.flow.common.dcc_scripts.maya import maya_vrak
     maya_vrak.reboot()
+    do_show_vrak(project_name, project_python_path, stage_path)
 
 
 class RebootVrak(SmksAction):
     ICON = 'vrak'
 
+    _lighting = flow.Parent(2)
+
     def needs_dialog(self):
         return False
     
     def run(self, button):
-        do_reboot_vrak()
-        return self.get_result(close=True)
+        project = self.root().project()
+        project_name = project.name()
+        project_python_path = project.get_tools_path()
+
+        stage_path = self._lighting.stage.filename.get()
+        do_reboot_vrak(project_name, project_python_path, stage_path)
 
 
 class SendVrakToBank(flow.Action):
