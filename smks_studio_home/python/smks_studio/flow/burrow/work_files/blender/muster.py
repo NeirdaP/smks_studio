@@ -270,7 +270,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params
+            settings_dict, environment, muster_template_params, heritate_previous_render
     ):
         version = settings_dict['version']
         use_scene_settings = settings_dict['use_scene_settings']
