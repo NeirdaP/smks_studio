@@ -989,7 +989,7 @@ class CamAssetConfig(BakableAssetConfig):
         return self.render_cam_name.get() % tokens
 
 
-class MakeCamJob(MayaLocalJob):
+class MakeCameraJob(MayaLocalJob):
 
     _cam = flow.Parent(2)
 
@@ -1000,6 +1000,7 @@ class MakeCamJob(MayaLocalJob):
         from third_party.smks_core.utils.maya import cameras
 
         worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(0, 5, "Init Scene")
 
         setup_scene = self._cam.setup.scene
         maya_settings = self.get_maya_settings()
@@ -1007,13 +1008,16 @@ class MakeCamJob(MayaLocalJob):
 
         setup_scene.add_to_versioning()
         utils.open_new_scene(setup_scene.path(), maya_settings)
+        worker.set_progress(2, 5, "Create Camera")
         cam, cam_shape = cameras.create_default_camera(cam_name)
         cam_rigging.rig_cam(self._cam, cam_name)
         rigging_anim.add_to_bksn([cam], self._cam.asset_config.get_bksn_set_name())
 
+        worker.set_progress(4, 5, "Save & Publish")
         utils.save_scene(setup_scene.path())
         setup_scene.do_publish("Init Cam", True)
         self._cam.asset_config.render_cam_name.set("AnimBake:%s" % cam_name)
+        worker.set_progress(5, 5, "End")
 
     def get_maya_settings(self):
         return self._cam.get_maya_settings_dict()
@@ -1022,13 +1026,13 @@ class MakeCamJob(MayaLocalJob):
         return self._cam.get_image_settings()
 
 
-class MakeCamJobs(SingleRunningJobs):
+class MakeCameraJobs(SingleRunningJobs):
 
     def mapped_type(cls):
-        return MakeCamJob
+        return MakeCameraJob
 
 
-class SubmitMakeCamJob(RunJobAction):
+class SubmitMakeCameraJob(RunJobAction):
 
     _cam = flow.Parent()
 
@@ -1041,6 +1045,6 @@ class SubmitMakeCamJob(RunJobAction):
 
 class Cam(Asset):
 
-    make_cam_jobs = flow.Child(MakeCamJobs).ui(hidden=True)
-    make_cam_action = flow.Child(SubmitMakeCamJob).ui(label="Initialise Camera")
+    make_cam_jobs = flow.Child(MakeCameraJobs).ui(hidden=True)
+    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialise Camera")
     asset_config = flow.Child(CamAssetConfig)
