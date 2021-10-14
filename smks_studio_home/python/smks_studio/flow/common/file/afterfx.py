@@ -206,7 +206,7 @@ class AfterFXScript(File):
             pass
 
         js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'initialize.jsx'))
-        timeout = 25+len(inputs)*6
+        timeout = 30+sum(10 if '.exr' in input[0] else 30 for input in inputs)
         self.call_afterfx_worker_with_timeout(js_script_path, timeout,
                                               self.main_comp_name(), json.dumps(settings), json.dumps(inputs))
         self.add_to_versioning()

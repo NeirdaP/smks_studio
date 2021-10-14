@@ -115,22 +115,28 @@ class SubmitMakeOutputsAction(RunJobAction):
     do_anim = flow.BoolParam(True)
 
     def _configure_job(self, job, button):
-        pass
+        job.do_fbx.set(self.do_fbx.get())
+        job.do_obj.set(self.do_obj.get())
+        job.do_anim.set(self.do_anim.get())
 
     def run(self, button):
         self._get_jobs(button).unlock(5)
         super(SubmitMakeOutputsAction, self).run(button)
         self.parent.touch()
 
-    def set_all_outputs(self):
-        self.do_fbx.set(True)
-        self.do_obj.set(True)
-        self.do_anim.set(True)
+    def set_outputs(self, fbx=True, obj=True, anim=True):
+        self.do_fbx.set(fbx)
+        self.do_obj.set(obj)
+        self.do_anim.set(anim)
 
 
 class MakeOutputsJob(MayaLocalJob):
 
     output_task = flow.Parent(3)
+
+    do_fbx = flow.BoolParam(True)
+    do_obj = flow.BoolParam(True)
+    do_anim = flow.BoolParam(True)
 
     validate = flow.Param(False).ui(editor='bool')
 

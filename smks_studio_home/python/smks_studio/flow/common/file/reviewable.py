@@ -472,7 +472,7 @@ class ReviewableFolder(Folder):
                 self.update_products_list()
             except Exception as e:
                 print(e)
-                return []
+                return dict()
 
         products = self._products_info.get()
         if direct_path:
@@ -482,4 +482,4 @@ class ReviewableFolder(Folder):
                 product = products[key][1]
                 if valid_root in product:
                     products[key][1] = product.replace(valid_root, revision_root)
-        return products
+        return products or dict()

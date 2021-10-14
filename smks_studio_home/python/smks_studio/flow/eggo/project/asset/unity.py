@@ -38,26 +38,30 @@ def send_to_unity(asset, unity_project_path):
 
     # Copy fbx output
     fbx = asset.tasks.get_task_of_type(Outputs).fbx
-    fbx_src = os.path.normpath(fbx.path()).replace('Outputs', 'outputs')
-    fbx_dst = os.path.join(dst, asset_name + '.fbx')
     fbx_version = fbx.get_valid_version_entry().timestamp
 
-    json_data[asset_name] = []
-    json_data[asset_name].append({
-        "fbx version": fbx_version
-    })
+    if not fbx_version == json_data["Assets"][asset_name]["fbx version"]:
+        fbx_src = os.path.normpath(fbx.path()).replace('Outputs', 'outputs')
+        fbx_dst = os.path.join(dst, asset_name + '.fbx')
 
-    try:
-        shutil.copyfile(fbx_src, fbx_dst)
-    except Exception:
-        print("fbx of asset %s can't be copied" % asset_name)
+        try:
+            json_data["Assets"]
+        except:
+            json_data["Assets"] = {}
+
+        json_data["Assets"][asset_name]["fbx version"] = fbx_version
+
+        try:
+            shutil.copyfile(fbx_src, fbx_dst)
+        except Exception:
+            print("fbx of asset %s can't be copied" % asset_name)
+    else:
+        print("J'ai pas copie parce que c'est deja la bonne version ;) *KLINK KLINK*")
 
     # Copy textures outputs
-    text_folder_src = os.path.join(asset.tasks.get_task_of_type(Surfacing).path(), 'maps\\textures_painter')
+    text_folder_src = os.path.join(asset.tasks.get_task_of_type(Surfacing).path(), 'maps\\textures_unity')
     text_folder_dst = os.path.join(dst, 'textures')
 
-    print("textures src : ", text_folder_src)
-    print("textures dst : ", text_folder_dst)
     try:
         shutil.copytree(text_folder_src, text_folder_dst)
     except Exception:

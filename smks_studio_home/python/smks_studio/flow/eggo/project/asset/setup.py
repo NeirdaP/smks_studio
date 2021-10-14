@@ -46,7 +46,7 @@ class InitSetupWithModJob(MayaLocalJob):
         setup_scene.add_to_versioning()
         rigging_anim.init_setup_scene_with_mod(
             maya_settings, setup_scene.path(),
-            mod_scene, worker.message
+            mod_scene, type_ref='Mod Reference', asset=self._setup.asset, messager=worker.message
         )
 
         step += 1
@@ -308,10 +308,17 @@ class Setup(AssetTask):
 
     def on_validate(self, rvs_file):
         from .for_anim import ForAnim
+        from .outputs import Outputs
 
         self.log.add_entry('Validate', 'Shad Anim scene already exists, forcing for-anim update.')
-        if type(self.asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
-            self.asset.tasks.get_task_of_type(ForAnim).build_actor_group.submit.submit_from_setup()
+        if rvs_file is self.scene:
+            if type(self.asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
+                self.asset.tasks.get_task_of_type(ForAnim).build_actor_group.submit.submit_from_setup()
+
+            self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.submit.set_outputs(anim=False)
+            job = self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.jobs.create_job()
+            job.submit()
+            self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.jobs.touch()
 
     def summary(self):
         summary = self.scene.summary()
