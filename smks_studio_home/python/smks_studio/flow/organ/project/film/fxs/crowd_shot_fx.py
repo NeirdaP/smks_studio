@@ -237,6 +237,9 @@ class CrowdShotFX(Task):
     def get_context_node(self):
         return self.tools
 
+    def type(self):
+        return "Crowd Simulation"
+
 
 class CrowdShotFXMap(CrowdAssetFXMap):
 

@@ -181,5 +181,8 @@ class CrowdAssetFX(Task):
     def summary(self):
         return self.scene.summary()
 
+    def type(self):
+        return "Crowd Simulation"
+
 
 
