@@ -14,6 +14,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 from .crowd_setup import CrowdSetupMayaContext
 from smks_studio.flow.common.file.golaem import GolaemChar
 from smks_studio.flow.common.file.golaem import GolaemMod
+from smks_studio.flow.common.file.golaem import GolaemMotionMapping
 
 
 class BuildActorJob(MayaLocalJob):
@@ -190,6 +191,7 @@ class ForCrowd(AssetTask):
     with flow.group("Golaem Files"):
         golaem_character = flow.Child(GolaemChar)
         golaem_model = flow.Child(GolaemMod)
+        golaem_mapping = flow.Child(GolaemMotionMapping)
 
     def env_namespace(self):
         return "Crowd"

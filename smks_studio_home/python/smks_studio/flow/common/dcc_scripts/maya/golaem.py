@@ -222,21 +222,20 @@ def edit_gscb(file_path, cache_dir="", start_frame="", end_frame=""):
     :param str/int end_frame: end frame of simulation
     :return: None
     """
-    with open(file_path, 'r+') as f:
-
+    with open(file_path, 'r') as f:
         data = json.load(f)
-        items = data["items"][0]
 
-        if cache_dir:
-            items["cacheDir"] = cache_dir
-        if start_frame:
-            items["startFrame"] = start_frame
-        if end_frame:
-            items["endFrame"] = end_frame
+    items = data["items"][0]
 
-        f.seek(0)  # reset file position to the beginning.
+    if cache_dir:
+        items["cacheDir"] = cache_dir
+    if start_frame:
+        items["startFrame"] = start_frame
+    if end_frame:
+        items["endFrame"] = end_frame
+
+    with open(file_path, 'w') as f:
         json.dump(data, f, indent=4)
-        f.close()
 
 
 def export_all_terrains(export_dir, file_prefix=""):
@@ -303,3 +302,42 @@ def get_character_maker_locator():
         return loc[0]
     else:
         return None
+
+
+def add_motion(entity, motion_file):
+    import maya.mel as mel
+    from glm import mapNodeUtils as mnutils
+
+    be_container = mnutils.getMapNode(entityType + ".inBeContainer")
+    be_motion = mel.eval("addCrowdBeMotion()")
+    mnutils.mapNode(be_container, "childrenBehaviors", be_motion, "parentBehavior")
+    mnutils.mapNode(be_container, "initialBehavior", be_motion, "previousBehaviors[0]")
+    mnutils.mapNode(be_motion, "nextBehaviors", be_container, "finalBehaviors[0]")
+    motion_clip = mnutils.getMapNode(be_motion + ".motionClips")
+    cmds.setAttr(motion_clip + ".motionFile", motion_file, type="string")
+    cmds.setAttr(be_motion + ".startPercentMax", 1)
+    cmds.setAttr(be_motion + ".startingDurationMin", 0)
+
+
+def export_motion_mapping(out_file, gcha_path, gmo_path):
+
+    cmds.glmExportMotionMapping(outputFile=out_file,
+                                characterFile=gcha_path,
+                                refAnimation=gmo_path,
+                                replayRoot=True,
+                                replaySpine=True,
+                                autoMapBlindDataByName=True)
+
+
+def has_ple_license():
+    return cmds.glmCheckLicense(ple=True)
+
+
+def check_scene_license():
+    import maya.mel as mel
+    return mel.eval("glmGetSceneLicenseCheck()")
+
+
+def is_saved_with_ple():
+    return cmds.glmCheckLicense(spl=True)
+
