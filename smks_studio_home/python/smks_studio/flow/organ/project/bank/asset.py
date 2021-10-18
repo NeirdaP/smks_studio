@@ -782,7 +782,7 @@ class Asset(SmksObject, FolderMixin):
     def get_crowd_caches(self):
         caches = []
         for fx in self.crowd_fx.mapped_items():
-            caches.append(fx.crowd_cache)
+            caches.append(('%s_%s' % (self.name(), fx.name()), fx.crowd_cache, fx.crowd_layout))
         return caches
 
     def unit_test(self):

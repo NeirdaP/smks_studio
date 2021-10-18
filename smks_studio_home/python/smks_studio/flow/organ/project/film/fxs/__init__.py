@@ -606,7 +606,7 @@ class CrowdFXGroup(SmksObject, FolderMixin):
     def get_crowd_caches(self):
         caches = []
         for fx in self.crowd_fx_map.mapped_items():
-            caches.append(fx.crowd_cache)
+            caches.append(('%s_%s' % (self._shot.name(), fx.name()), fx.crowd_cache, fx.crowd_layout))
         return caches
 
     def env_namespace(self):

@@ -282,6 +282,63 @@ class GolaemLayout(GolaemFile):
 
     def export_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        self.add_to_versioning()
+        utils.ensure_golaem_loaded()
+
+
+class GolaemMotionMapping(GolaemFile):
+
+    def path_extension(self):
+        return "gmm"
+
+    def file_name(self):
+        return "golaem_motion_mapping"
+
+    def file_type(self):
+        return "Golaem Motion Mapping"
+
+    def export_file(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
         self.add_to_versioning()
         utils.ensure_golaem_loaded()
+
+        gcha = self.get_gcha_file_path()
+
+        if not os.path.exists(gcha):
+            raise Exception("No Golaem Character File found for this asset.\n"
+                            "Can't export Motion Mapping File")
+
+        gmo = self.get_gmo_file_path()
+
+        if not gmo:
+            raise Exception("No Golaem Motion File found for this asset.\n"
+                            "Can't export Motion Mapping File")
+
+        golaem.export_motion_mapping(self.path(), gcha, gmo)
+        self.lock_file()
+
+    def get_gcha_file_path(self):
+        return self.asset.for_crowd.golaem_character.get_valid_filename().replace("\\", "/")
+
+    def get_gmo_file_path(self):
+        crowd_anim_map = self.asset.crowd_anim
+        task = crowd_anim_map.mapped_items(page_size=1)
+        if task:
+            motion_path = task[0].golaem_motion.get_valid_filename()
+            if os.path.exists(motion_path):
+                return motion_path
+            else:
+                return None
+        else:
+            return None
+
+
+
+
+
+
+
+
+

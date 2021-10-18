@@ -721,13 +721,65 @@ class UpdateInputsAction(SmksAction):
                                                      False, visited, False, True, handle_lo_to_hi=True)
 
 
+class ImportCrowdAction(flow.Action):
+    ICON = "golaem"
+    _context = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        if utils.cmds.objExists(self.get_crowd_ref_node()):
+
+            self.message.set("Crowd already referenced in the scene\n"
+                             "Do you want to reload it?")
+            return ["Cancel", "Reload"]
+        else:
+            self.message.set("Import crowd?")
+            return ["Cancel", "Import"]
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        crowd_buffer_scene = self.get_crowd_buffer_scene()
+        buffer_scene_path = crowd_buffer_scene.get_valid_filename().replace("\\", "/")
+
+        if button == "Cancel":
+            return
+
+        if button == "Import":
+
+            if not os.path.exists(buffer_scene_path):
+                job = crowd_buffer_scene.init_jobs.create_job(False, force=True)
+                job.validate.set(True)
+                job.reset_layouts.set(True)
+                job.submit().wait()
+            utils.add_reference(buffer_scene_path)
+
+        elif button == "Reload":
+            ref_node = self.get_crowd_ref_node()
+            utils.cmds.file(loadReference=ref_node)
+
+    def get_crowd_buffer_scene(self):
+        return self._context.asset.shot.fx.crowd_fx.crowd_fx_layout.scene
+
+    def get_crowd_ref_node(self):
+        buffer_scene_path = self.get_crowd_buffer_scene().get_valid_filename().replace("\\", "/")
+        file_name = os.path.splitext(os.path.basename(buffer_scene_path))[0]
+        ref_node = "{}RN".format(file_name).replace("=", "_").replace("-", "_")
+
+        return ref_node
+
+
 class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
-
+    asset = flow.Parent().ui(hidden=True)
     _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
     switch_gpu_cache = flow.Child(SwitchGpuCacheAction)
     update_inputs = flow.Child(UpdateInputsAction)
+    import_crowd = flow.Child(ImportCrowdAction)
 
     with flow.group("Vrak"):
         open_vrak = flow.Child(OpenVrak)
@@ -1325,6 +1377,7 @@ class GoToLastInitJobAction(GoToLastJobAction):
 
     def jobs_list(self):
         return [self._parent.init_jobs]
+
 
 class Lighting(ShotTask):
 
