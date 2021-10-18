@@ -1,6 +1,7 @@
 """
 Golaem utils module
 """
+import os
 
 import maya.cmds as cmds
 import json
@@ -327,6 +328,39 @@ def export_motion_mapping(out_file, gcha_path, gmo_path):
                                 replayRoot=True,
                                 replaySpine=True,
                                 autoMapBlindDataByName=True)
+
+
+def import_last_simulation(layout_path):
+    """
+    If a golaem simulation has been processed, it creates a SimulationCacheProxy with the exported simulation and
+    the given layout path
+    :param layout_path: the layout file path, if it does not exist, it will create an empty layout
+    :return: the SimulationCacheProxy object
+    """
+    proxy = utils.mel.eval("addSimulationCacheProxyAfterExport();")
+    cache_dir_plug = "{}.inputCacheDir".format(proxy)
+    cache_path = utils.cmds.getAttr(cache_dir_plug) or ""
+    input_plug = utils.cmds.listConnections(cache_dir_plug, p=True) or []
+    for plug in input_plug:
+        try:
+            utils.cmds.disconnectAttr(plug, cache_dir_plug)
+        except RuntimeError as e:  # no connections
+            print(e)
+        else:
+            break
+
+    utils.cmds.setAttr(cache_dir_plug, cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
+                       type="string")
+
+    try:
+        os.makedirs(os.path.dirname(layout_path))
+    except OSError:
+        pass
+    if not os.path.isfile(layout_path):
+        with open(layout_path, 'w') as fp:
+            fp.write("{\"layoutFileVersion\": 1}")
+    utils.cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
+    return proxy
 
 
 def has_ple_license():
