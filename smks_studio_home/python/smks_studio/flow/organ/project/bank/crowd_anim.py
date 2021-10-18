@@ -7,37 +7,12 @@ from kabaret import flow
 from smks_kabaret.flow import SmksMap, SmksAction
 from smks_studio.flow.organ.project.bank.asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs, MayaLocalJob
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.golaem import GolaemMotion
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.organ.project.bank.crowd_setup import OpenGolaemCharAction, SaveGlmCharAction
 from smks_kabaret.flow import SmksDynamicMap
-
-
-class InitializeCrowdAction(RunJobAction):
-    ICON = 'init-file'
-
-    _scene = flow.Parent()
-
-    CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
-    RESET = OK_FORCE
-
-    def get_buttons(self):
-        if os.path.exists(self._scene.path()):
-            self.message.set('Crowd scene exists.\nConfirm initialization ?')
-            return [self.CANCEL, self.OK_FORCE]
-        self.message.set('Initialize Crowd')
-        return [self.CANCEL, self.OK]
-
-    def _get_jobs(self, button):
-        return self._scene.init_jobs
-
-    def needs_dialog(self):
-        return True
-
-    def _configure_job(self, job, button):
-        pass
+from smks_studio.flow.organ.project.shared.crowd import CrowdContext
 
 
 class InitializeCrowdAnimAction(RunJobAction):
@@ -158,7 +133,7 @@ class ExportMotionActionShortcut(ActionMirror):
 
 
 class OpenMotionAction(SmksAction):
-
+    ICON = "glm_motion"
     _crowd_anim = flow.Parent(2)
 
     def run(self, button):
@@ -167,6 +142,7 @@ class OpenMotionAction(SmksAction):
 
 
 class SaveMotionAction(SmksAction):
+    ICON = "anim"
     _context = flow.Parent()
     _crowd_anim = flow.Parent(2)
 
@@ -204,16 +180,14 @@ class SaveMotionAction(SmksAction):
         self._crowd_anim.golaem_motion.do_publish("Updated", True)
 
 
-class CrowdAnimMayaContext(MayaContext):
+class CrowdAnimMayaContext(CrowdContext):
     task = flow.Parent().ui(hidden=True)
     asset = flow.Parent(3).ui(hidden=True)
 
-    #export_motion = flow.Child(ExportMotionAction)
     open_motion = flow.Child(OpenMotionAction)
     save_motion = flow.Child(SaveMotionAction)
     open_gcha = flow.Child(OpenGolaemCharAction)
     save_gcha = flow.Child(SaveGlmCharAction)
-
 
 
 class InitializeCrowdAnimShortcut(ActionMirror):
@@ -287,7 +261,6 @@ class CrowdAnimTask(AssetTask):
     open_scene_shortcut = flow.Child(OpenSceneActionShortcut).ui(label="Open Scene", hidden=True)
     golaem_motion = flow.Child(GolaemMotion)
     init_shortcut = flow.Child(InitializeCrowdAnimShortcut).ui(hidden=True)
-    #export_motion = flow.Child(ExportMotionActionShortcut).ui(hidden=True, label="Export Motion", icon="anim")
     tools = flow.Child(CrowdAnimMayaContext).ui(hidden=True)
 
 
