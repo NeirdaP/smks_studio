@@ -537,6 +537,10 @@ class VSL_Plugin_MIXIN(object):
         return vsl_scene_name
     
     def _get_scene_object(self, exec_context):
+        """
+        :param exec_context:
+        :return: the corresponding VRay object if exists, None otherwise
+        """
         scenes = self._get_scenes(exec_context)
         
         vsl_scene_name = self._get_vsl_scene_name()
@@ -544,9 +548,9 @@ class VSL_Plugin_MIXIN(object):
         try:
             scene = scenes.get_scene(vsl_scene_name)
             return scene[vsl_scene_name]
-        except KeyError:
+        except KeyError:  # The VRay object does not exists, return None
             pass
-        return None
+        return None  # let calling function handle a warning or an error if scene object does not exists
     
     def _affect_scene_object(self, exec_context, scene_object):
         raise NotImplementedError()
