@@ -36,42 +36,28 @@ class RepathLayoutFiles(SmksAction):
     _layout_group = flow.Parent(2)
 
     def run(self, button):
-        import shutil
+        from smks_studio.flow.common.dcc_scripts.maya import utils
         import maya.cmds as cmds
 
-        proxies = cmds.ls(type="SimulationCacheProxy")
-        if not proxies:
-            logging.getLogger("kabaret.smks_studio.maya").error("Cannot find any proxies")
-            return
+        logger = logging.getLogger("kabaret.smks_studio.maya")
+
+        proxies = cmds.ls(type="SimulationCacheProxy") or []
         proxies = [proxy for proxy in proxies if proxy]
+        if not proxies:
+            logger.error("Cannot find any proxies")
+            return
 
         proxy = proxies[0]
         cache_path = cmds.getAttr("%s.inputCacheDir" % proxy) or ''
-
-
-        try:
-            current_layout = cmds.getAttr("%s.layoutFiles[0].path" % proxy)
-        except RuntimeError:
-            current_layout = ''
 
         # should be done in the simulation cache exportation
         cmds.setAttr("%s.inputCacheDir" % proxy, cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
                      type="string")
 
         layout_path = self._layout_group.crowd_layout.path()
-        try:
-            os.makedirs(os.path.dirname(layout_path))
-        except OSError:
-            pass
-        if current_layout and os.path.isfile(current_layout):
-            shutil.copyfile(current_layout, layout_path)
-        elif not os.path.isfile(layout_path):
-            with open(layout_path, 'w') as fp:
-                fp.write("{\"layoutFileVersion\": 1}")
-
+        utils.retarget_attribute_path(proxy, "layoutFiles[0].path", layout_path,
+                                      default_content="{\"layoutFileVersion\": 1}", messager=logger.info)
         self._layout_group.crowd_layout.add_to_versioning()
-        cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
-        logging.getLogger("kabaret.smks_studio.maya").info("%s has been updated" % proxy)
 
 
 class LoadGolaemAction(flow.Action):
