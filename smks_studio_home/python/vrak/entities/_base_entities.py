@@ -1,4 +1,5 @@
 import os
+import logging
 
 from six import string_types as basestring
 
@@ -93,6 +94,22 @@ class VRAKEntity(_Entity):
         'default':  ParamConverter(),
     }
 
+    class WarningCatcher(logging.Handler):
+
+        def __init__(self):
+            super(VRAKEntity.WarningCatcher, self).__init__()
+            self._warnings = []
+
+        def emit(self, record):
+            if record.levelno != logging.WARNING:
+                return
+
+            msg = self.format(record)
+            self._warnings.append(msg)
+
+        def get_warnings(self):
+            return self._warnings
+
     class ExecContext(_Entity.ExecContext):
         _MAYA = None
         _VRAY = None
@@ -103,6 +120,9 @@ class VRAKEntity(_Entity):
             from ..scene import Scene
             self.scene = Scene.get()
             self.vray_settings_node = ''
+            self._warnings_handler = VRAKEntity.WarningCatcher()
+
+            self.logger.addHandler(self._warnings_handler)
 
         @classmethod
         def get_maya(cls):
@@ -163,6 +183,11 @@ class VRAKEntity(_Entity):
             start_t = time.time()
 
             self.app.session().stage().scene().build_all_entities()
+
+        def display_warnings(self):
+            maya = self.get_maya()
+            for warning in self._warnings_handler.get_warnings():
+                maya.cmds.warning(warning)
 
     def __init__(self, eid, **param_values):
         super(VRAKEntity, self).__init__(eid, **param_values)
@@ -322,12 +347,24 @@ class VRAKEntity(_Entity):
         return [i.strip() for i in patterns.split(' ')]
 
     def pre_cook(self, cook_context):
+        """
+        first pass of vrak render cooking
+        :param VRAKEntity.ExecContext cook_context:
+        """
         pass
 
     def cook(self, cook_context):
+        """
+        middle pass of vrak render cooking
+        :param VRAKEntity.ExecContext cook_context:
+        """
         pass
 
     def post_cook(self, cook_context):
+        """
+        last pass of vrak render cooking
+        :param VRAKEntity.ExecContext cook_context:
+        """
         pass
 
     def convert_value_to_vray(self, cook_context, param_name, value):

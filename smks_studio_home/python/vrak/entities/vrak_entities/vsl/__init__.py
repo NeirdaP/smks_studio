@@ -540,9 +540,13 @@ class VSL_Plugin_MIXIN(object):
         scenes = self._get_scenes(exec_context)
         
         vsl_scene_name = self._get_vsl_scene_name()
-                
-        scene = scenes.get_scene(vsl_scene_name)
-        return scene[vsl_scene_name]
+
+        try:
+            scene = scenes.get_scene(vsl_scene_name)
+            return scene[vsl_scene_name]
+        except KeyError:
+            pass
+        return None
     
     def _affect_scene_object(self, exec_context, scene_object):
         raise NotImplementedError()
@@ -550,6 +554,9 @@ class VSL_Plugin_MIXIN(object):
     def create_plugin(self, exec_context):
         with exec_context.log_section(self.__class__.__name__+' '+self.eid):
             so = self._get_scene_object(exec_context)
+            if not so:
+                exec_context.warn("Cannot find VSL object for %s (%s)" % (self.eid, self._get_vsl_scene_name()))
+                return
             with exec_context.log_section('Affecting Original scene with options'):
                 self._affect_scene_object(exec_context, so)
 
