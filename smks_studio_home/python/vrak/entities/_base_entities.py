@@ -95,6 +95,9 @@ class VRAKEntity(_Entity):
     }
 
     class WarningCatcher(logging.Handler):
+        """
+        logging.Handle which store only warnings message from attached loggers
+        """
 
         def __init__(self):
             super(VRAKEntity.WarningCatcher, self).__init__()
@@ -120,8 +123,8 @@ class VRAKEntity(_Entity):
             from ..scene import Scene
             self.scene = Scene.get()
             self.vray_settings_node = ''
-            self._warnings_handler = VRAKEntity.WarningCatcher()
 
+            self._warnings_handler = VRAKEntity.WarningCatcher()
             self.logger.addHandler(self._warnings_handler)
 
         @classmethod
@@ -185,6 +188,9 @@ class VRAKEntity(_Entity):
             self.app.session().stage().scene().build_all_entities()
 
         def display_warnings(self):
+            """
+            Display all warnings stacked by cook_context.warning
+            """
             maya = self.get_maya()
             for warning in self._warnings_handler.get_warnings():
                 maya.cmds.warning(warning)
@@ -349,22 +355,25 @@ class VRAKEntity(_Entity):
     def pre_cook(self, cook_context):
         """
         first pass of vrak render cooking
-        :param VRAKEntity.ExecContext cook_context:
+        :param VRAKEntity.ExecContext cook_context: this object gives some utils for the vrak cooking,
+        mainly used for logging (use method cook_context.log_section, cook_context.debug_log, cook_context.log...)
         """
         pass
 
     def cook(self, cook_context):
         """
         middle pass of vrak render cooking
-        :param VRAKEntity.ExecContext cook_context:
+        :param VRAKEntity.ExecContext cook_context: this object gives some utils for the vrak cooking,
+        mainly used for logging (use method cook_context.log_section, cook_context.debug_log, cook_context.log...)
         """
         pass
 
     def post_cook(self, cook_context):
         """
         last pass of vrak render cooking
-        :param VRAKEntity.ExecContext cook_context:
-        """
+        :param VRAKEntity.ExecContext cook_context: this object gives some utils for the vrak cooking,
+        mainly used for logging (use method cook_context.log_section, cook_context.debug_log, cook_context.log...)
+                """
         pass
 
     def convert_value_to_vray(self, cook_context, param_name, value):
