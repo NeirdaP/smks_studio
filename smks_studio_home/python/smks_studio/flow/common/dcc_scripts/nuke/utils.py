@@ -84,6 +84,11 @@ def import_file(scene_path, namespace='', messager=None):
     return nuke.selectedNodes()
 
 def get_inputs(node):
+    """
+    Get all the inputs nodes
+    :param node:
+    :return: List of inputs node 
+    """
     # node_inputs = node.dependencies() This function didn't give the input number
     inputs_number = node.inputs()
     input_list = dict()
@@ -95,7 +100,7 @@ def replace_node(old_node, new_node, messager=None):
     """
     This function will replace an existing nuke node by an other given one.
     /!\ The "new_node" will keep his current input so the order of inputs can change compare  to the "old_node" /!\
-    :param old_node: Nuke node that will be replace
+    :param old_node: Nuke node that will be replaced
     :param new_node: Nuke node that will replace the old one
     :param keep_old_input: If false the new_node will loose all his original input (but
     :return: The new_node object
