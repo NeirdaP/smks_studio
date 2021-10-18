@@ -104,6 +104,8 @@ class Render(_Render):
         if cleanup:
             self._cleanup(cook_context)
 
+        cook_context.display_warnings()
+
         if errors:
             for message, exc_info in errors:
                 traceback.print_exception(exc_info[0], exc_info[1], exc_info[2])
