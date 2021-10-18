@@ -355,6 +355,7 @@ class VRAKEntity(_Entity):
     def pre_cook(self, cook_context):
         """
         first pass of vrak render cooking
+        Override this method to process something in vray earlier
         :param VRAKEntity.ExecContext cook_context: this object gives some utils for the vrak cooking,
         mainly used for logging (use method cook_context.log_section, cook_context.debug_log, cook_context.log...)
         """
@@ -363,6 +364,7 @@ class VRAKEntity(_Entity):
     def cook(self, cook_context):
         """
         middle pass of vrak render cooking
+        Override this method to process something in vray after the first pass of Vrak cooking
         :param VRAKEntity.ExecContext cook_context: this object gives some utils for the vrak cooking,
         mainly used for logging (use method cook_context.log_section, cook_context.debug_log, cook_context.log...)
         """
@@ -371,9 +373,10 @@ class VRAKEntity(_Entity):
     def post_cook(self, cook_context):
         """
         last pass of vrak render cooking
+        Override this method to process something in vray later
         :param VRAKEntity.ExecContext cook_context: this object gives some utils for the vrak cooking,
         mainly used for logging (use method cook_context.log_section, cook_context.debug_log, cook_context.log...)
-                """
+        """
         pass
 
     def convert_value_to_vray(self, cook_context, param_name, value):
