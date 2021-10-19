@@ -7,11 +7,11 @@ from . import surface_shader # needed to register the BasicShader entity
 from . import ambiant_occlusion # needed to register the BasicShader entity
 #MOVED TO PROJECT SHADERS: from skin import SkinShader # needed to register the BasicShader entity
 
-#TEMP:
-from . import p # needed to register the PWorldShader and PCamShader entities
-from . import uv # needed to register the UVShader and UVRefract entities
-from . import facing_ratio # needed to register the FacingRatioShader entity
-from . import normals # needed to register the CNormShader entity
+from . import p  # needed to register the PWorldShader and PCamShader entities
+from . import uv  # needed to register the UVShader and UVRefract entities
+from . import facing_ratio  # needed to register the FacingRatioShader entity
+from . import normals  # needed to register the CNormShader entity
+
 
 @VRAKShadersFactory.register
 class SyntheticShader(VrayShadingNetwork):

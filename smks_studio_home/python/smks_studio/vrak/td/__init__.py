@@ -110,6 +110,7 @@ def install_tweak_factory(factory):
     factory.register(tweaks.plugin_switch.PluginSwitch)
     factory.register(tweaks.masking_tweak.MaskingTweak)
     factory.register(tweaks.plugin_tweak.PluginTweak)
+    factory.register(tweaks.relocalize_tweak.RelocalizeTweak)
 
 
 def install_lights_factory(factory):
