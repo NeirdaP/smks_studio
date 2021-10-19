@@ -342,6 +342,7 @@ class ExportGlmModAction(flow.Action):
 
 
 class ExportGolaemMappingAction(flow.Action):
+    ICON = "glm_export_mapping"
     _context = flow.Parent()
 
     def needs_dialog(self):

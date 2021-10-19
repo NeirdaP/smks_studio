@@ -1157,7 +1157,6 @@ class LightingRenderFolders(RenderFolders):
                 time.sleep(1)
 
 
-
 class InitializeFromAnimAction(flow.Action):
     ICON = 'init-file'
     _lighting = flow.Parent(2)
