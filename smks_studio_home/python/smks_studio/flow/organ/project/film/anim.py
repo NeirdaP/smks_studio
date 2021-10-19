@@ -667,8 +667,8 @@ class CreateExtraAnimSetAction(SmksAction):
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
-    update_range = flow.Child(UpdateRangeClientAction)
-    save_range = flow.Child(SaveRangeClientAction)
+    pull_range = flow.Child(UpdateRangeClientAction)
+    push_range = flow.Child(SaveRangeClientAction)
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     create_extra_anim_set = flow.Child(CreateExtraAnimSetAction)
     edit_casting = flow.Child(EditCastingAction)
