@@ -22,6 +22,7 @@ from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset
 from .render import RenderFolder, RenderFolders, LightingMusterSubmit, RenderChoice, LayerChoice
+from smks_studio.flow.organ.project.film.anim import SaveRangeClientAction, UpdateRangeClientAction
 
 
 class InitMode(flow.values.ChoiceValue):
@@ -777,6 +778,8 @@ class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
     asset = flow.Parent().ui(hidden=True)
     _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
+    pull_range = flow.Child(UpdateRangeClientAction)
+    push_range = flow.Child(SaveRangeClientAction)
     switch_gpu_cache = flow.Child(SwitchGpuCacheAction)
     update_inputs = flow.Child(UpdateInputsAction)
     import_crowd = flow.Child(ImportCrowdAction)
