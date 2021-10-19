@@ -31,7 +31,7 @@ from .shot_summaries import Summaries
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
-from smks_studio.utils.flow_utils import SyncWithDiskAction
+from smks_studio.utils.flow_utils import SyncWithDiskAction, ActionMirror
 
 
 class Montage(SmksObject):
@@ -135,6 +135,7 @@ class GenericShot(SmksObject, FolderMixin):
     ICON = 'shot'
 
     sequence = flow.Parent(2).ui(hidden=True)
+
 
     explore = flow.Child(ExploreEditAction).ui(hidden=True)
     montage = flow.Child(Montage)
@@ -289,6 +290,46 @@ class GrabAction(CloneAction):
                 pass
         return result
 
+class OpenAnimMirrorAction(ActionMirror):
+
+    ICON = 'anim'
+
+    DEFAULT_MESSAGE = "You're about to open animation"
+
+    OK, CANCEL = 'Open Anim', 'Cancel'
+
+    _shot = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenAnimMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._shot.anim.open_anim)
+
+
+class OpenLightingMirrorAction(ActionMirror):
+    ICON = 'lighting'
+
+    DEFAULT_MESSAGE = "You're about to open the lighting"
+
+    OK, CANCEL = 'Open Lighting', 'Cancel'
+
+    _shot = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenLightingMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._shot.lighting.open_lighting)
+
+class OpenCompMirrorAction(ActionMirror):
+    ICON = 'lighting'
+
+    DEFAULT_MESSAGE = "You're about to open the lighting"
+
+    OK, CANCEL = 'Open Lighting', 'Cancel'
+
+    _shot = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenCompMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._shot.comp.open_comp)
 
 class Shot(GenericShot):
     """
@@ -305,10 +346,16 @@ class Shot(GenericShot):
     polish = flow.Child(Polish)
     casting = flow.Child(Casting).ui(sort_by="name")
 
-    src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
+    # Maybe create an "Open scene group"
+    open_anim = flow.Child(OpenAnimMirrorAction).ui(hidden=True)
+    open_lighting = flow.Child(OpenLightingMirrorAction).ui(hidden=True)
+    open_comp = flow.Child(OpenCompMirrorAction).ui(hidden=True)
 
+    src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
+
+
 
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())

@@ -197,6 +197,18 @@ class EditAction(SmksAction):
                         self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
                         self._ask_wait = True
                         return True
+
+        try:
+            file_object = self._get_edited_object()
+        except (AttributeError, NotImplementedError) as e:
+            pass
+        else:
+            if file_object.is_versioned():  # Check if the file is versioned
+                if not file_object.get_lock_info()[0] is None:
+                    self.message.set("<font color='#F0A875'>This file is locked by <b>{}</b>, are you"
+                                     " sure to open it ?</font>".format(file_object.get_lock_info()[0]))
+                    return True
+
         return False
 
     def pull_n_edit(self, file_object, button, force=False):
