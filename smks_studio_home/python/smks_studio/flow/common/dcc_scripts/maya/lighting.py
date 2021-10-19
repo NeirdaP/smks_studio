@@ -133,7 +133,7 @@ def init_lighting_scene(maya_settings, lighting_scene, first, last, inputs,
         substitution.process_replacement_by_attr(to_replace_namespace, replacer_namespace,
                                          False, visited, False, True,
                                          messager=messager, handle_lo_to_hi=True)
-
+    utils.set_range(first, last, messager)
     utils.save_scene(lighting_scene, messager)
 
 
