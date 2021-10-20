@@ -203,12 +203,12 @@ class EditAction(SmksAction):
         except (AttributeError, NotImplementedError) as e:
             pass
         else:
-            if file_object.is_versioned():  # Check if the file is versioned
-                if not file_object.get_lock_info()[0] is None:
-                    self.set_warning_message("This file is locked by <b>{}</b>, are you"
-                                     " sure to open it ?".format(file_object.get_lock_info()[0]))
-                    return True
-
+            if isinstance(file_object, File):
+                if file_object.is_versioned():  # Check if the file is versioned
+                    if not file_object.get_lock_info()[0] is None:
+                        self.set_warning_message("This file is locked by <b>{}</b>, are you"
+                                         " sure to open it ?".format(file_object.get_lock_info()[0]))
+                        return True
         return False
 
     def pull_n_edit(self, file_object, button, force=False):
