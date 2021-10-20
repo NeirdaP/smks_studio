@@ -31,9 +31,6 @@ class EditAction(SmksAction):
     def action_brief(self):
         return "Edit %s with %s" % (self._get_edited_path(''), self.EDITOR_NAME)
 
-    def allow_context(self, context):
-        return True
-
     @classmethod
     def get_default_executable(cls, button):
         raise NotImplementedError()
@@ -176,7 +173,13 @@ class EditAction(SmksAction):
         else:
             if file_object.creation_date() == 0:
                 self.set_warning_message("This file is not initialize yet.")
-                return [self.INITIALIZE, self.CANCEL]
+                try:
+                    self._mng.parent.initialize
+                except AttributeError:
+                    logging.getLogger("kabaret.smks_studio").debug("There is no initialize button for this task")
+                    return [self.CANCEL]
+                else:
+                    return [self.INITIALIZE, self.CANCEL]
 
         if self._ask_wait:
             return [self.CANCEL, self.FORCE]
@@ -252,10 +255,9 @@ class EditAction(SmksAction):
 
 
         if button == self.INITIALIZE:
-                # Note that in Comp the Edit Button is Allowed even if the file isn't init instead of Maya files
             try:
                 return self.get_result(next_action=self._mng.parent.initialize.oid())
-            except:
+            except(AttributeError, NotImplementedError) as e:
                 logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
             return
 
