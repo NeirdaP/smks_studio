@@ -3,7 +3,7 @@
 # """
 
 # lib imports
-
+import getpass
 import os
 import logging
 import subprocess
@@ -20,7 +20,8 @@ class EditAction(SmksAction):
     ACCEPT_PULL = False
     EDITOR_NAME = 'Editor'
 
-    CANCEL, OK, FORCE, FORCE_LOCAL, FORCE_PULL = 'Cancel', 'Open as it', 'Open Anyway', 'Open Local', 'Pull N Edit'
+    CANCEL, OK, FORCE, FORCE_LOCAL, FORCE_PULL, INITIALIZE = 'Cancel', 'Open as it', \
+                                                             'Open Anyway', 'Open Local', 'Pull N Edit', 'Initialize'
 
     def __init__(self, parent, name):
         super(EditAction, self).__init__(parent, name)
@@ -161,18 +162,31 @@ class EditAction(SmksAction):
         if self.is_running():
             self.message.set('%s is already open.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
             return [self.FORCE]
+
+        # Push Pull Mode
         if self.root().project().push_pull_mode.get():
             try:
                 file_object = self._get_edited_object()
             except (AttributeError, NotImplementedError) as e:
                 pass
             else:
-                if isinstance(file_object, File) and file_object.local_file_is_outdated():
-                    self.set_warning_message("Your local version is outdated, pull before editing ?")
-                    buttons = [self.CANCEL, self.OK, self.FORCE_PULL]
-                    if os.path.exists(file_object.local_path()):
-                        buttons.append(self.FORCE_LOCAL)
+                if isinstance(file_object, File):
+                    if file_object.local_file_is_outdated():
+                        self.set_warning_message("Your local version is outdated, pull before editing ?")
+                        buttons = [self.CANCEL, self.OK, self.FORCE_PULL]
+                        if os.path.exists(file_object.local_path()):
+                            buttons.append(self.FORCE_LOCAL)
                     return buttons
+
+        # Check if initialized
+        try:
+            file_object = self._get_edited_object()
+        except (AttributeError, NotImplementedError) as e:
+            pass
+        else:
+            if file_object.creation_date() == 0:
+                self.set_warning_message("This file is not initialize yet.")
+                return [self.INITIALIZE, self.CANCEL]
 
         if self._ask_wait:
             return [self.CANCEL, self.FORCE]
@@ -203,12 +217,16 @@ class EditAction(SmksAction):
         except (AttributeError, NotImplementedError) as e:
             pass
         else:
-            if isinstance(file_object, File):
-                if file_object.is_versioned():  # Check if the file is versioned
-                    if not file_object.get_lock_info()[0] is None:
+            if isinstance(file_object, File):  # Can be none if we are in Appz
+                if file_object.is_versioned():  # Check if the file is versioned to get the user
+                    lock_info = file_object.get_lock_info()[0]
+                    if not lock_info is None and lock_info != getpass.getuser():  # Check if it's not lock by ourself
                         self.set_warning_message("This file is locked by <b>{}</b>, are you"
-                                         " sure to open it ?".format(file_object.get_lock_info()[0]))
+                                         " sure to open it ?".format(lock_info))
                         return True
+                else:  # The file isn't initialize, the init button will be add in the get_button method
+                    return True
+
         return False
 
     def pull_n_edit(self, file_object, button, force=False):
@@ -240,6 +258,15 @@ class EditAction(SmksAction):
             file_object = self._get_edited_object()
         except (AttributeError, NotImplementedError) as e:
             file_object = None
+
+
+        if button == self.INITIALIZE:
+            logging.getLogger("kabaret.smks_studio").info("This feature is not implemented yet,"
+                                                          "you must enter in the shot sorry bro/sis")
+            if isinstance(file_object, File):  # Todo: Check it with Steeve
+                #run(self._mng.parent.initialize)
+                return
+
 
         if self.ACCEPT_PULL:
             if isinstance(file_object, File):

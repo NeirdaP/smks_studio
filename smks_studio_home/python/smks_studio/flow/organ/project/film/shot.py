@@ -292,25 +292,13 @@ class GrabAction(CloneAction):
 
 class OpenAnimMirrorAction(ActionMirror):
 
-    ICON = 'anim'
-
-    DEFAULT_MESSAGE = "You're about to open animation"
-
-    OK, CANCEL = 'Open Anim', 'Cancel'
-
     _shot = flow.Parent()
 
     def __init__(self, parent, name):
         super(OpenAnimMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._shot.anim.open_anim)
 
-
 class OpenLightingMirrorAction(ActionMirror):
-    ICON = 'lighting'
-
-    DEFAULT_MESSAGE = "You're about to open the lighting"
-
-    OK, CANCEL = 'Open Lighting', 'Cancel'
 
     _shot = flow.Parent()
 
@@ -319,12 +307,6 @@ class OpenLightingMirrorAction(ActionMirror):
         self.set_mirrored_action(self._shot.lighting.open_lighting)
 
 class OpenCompMirrorAction(ActionMirror):
-    ICON = 'lighting'
-
-    DEFAULT_MESSAGE = "You're about to open the lighting"
-
-    OK, CANCEL = 'Open Lighting', 'Cancel'
-
     _shot = flow.Parent()
 
     def __init__(self, parent, name):
@@ -333,17 +315,13 @@ class OpenCompMirrorAction(ActionMirror):
 
 
 class OpenPolishMirrorAction(ActionMirror):
-    ICON = 'lighting'
-
-    DEFAULT_MESSAGE = "You're about to open the lighting"
-
-    OK, CANCEL = 'Open Lighting', 'Cancel'
 
     _shot = flow.Parent()
 
     def __init__(self, parent, name):
         super(OpenPolishMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._shot.polish.open_polish)
+
 
 class Shot(GenericShot):
     """
@@ -360,11 +338,11 @@ class Shot(GenericShot):
     polish = flow.Child(Polish)
     casting = flow.Child(Casting).ui(sort_by="name")
 
-    # Maybe create an "Open scene group"
-    open_anim = flow.Child(OpenAnimMirrorAction).ui(hidden=True)
-    open_lighting = flow.Child(OpenLightingMirrorAction).ui(hidden=True)
-    open_comp = flow.Child(OpenCompMirrorAction).ui(hidden=True)
-    open_polish = flow.Child(OpenPolishMirrorAction).ui(hidden=True)
+    # Maybe create an "Open scene group" by using with flow.group
+    open_anim = flow.Child(OpenAnimMirrorAction).ui(hidden=True, label="Open Anim")
+    open_lighting = flow.Child(OpenLightingMirrorAction).ui(hidden=True, label="Open Lighting")
+    open_comp = flow.Child(OpenCompMirrorAction).ui(hidden=True, label="Open Comp")
+    open_polish = flow.Child(OpenPolishMirrorAction).ui(hidden=True, label="Open Polish")
 
     src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
