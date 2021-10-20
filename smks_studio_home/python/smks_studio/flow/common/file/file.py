@@ -1110,6 +1110,9 @@ class InjectFileAction(SmksAction):
 
 
 class LocalModeValue(flow.values.ChoiceValue):
+    """
+    Flag to indicate if File should be used locally or from server
+    """
 
     REMOTE = -1
     AUTO = 0
@@ -1145,6 +1148,8 @@ class File(Versionable, FileMixin):
     local_file = flow.Computed(cached=True).ui(hidden=True)
     local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
     _user_who_pulled = flow.OrderedStringSetParam()
+
+    # historically a boolean but switched to an enum
     force_local = flow.Param(LocalModeValue.DEFAULT_VALUE, UserValue).ui(editable=False, hidden=True, editor="bool")
 
     with flow.group("File"):
@@ -1321,6 +1326,9 @@ class File(Versionable, FileMixin):
         return int(remote_date) - int(local_date) > 25
 
     def is_local(self):
+        """
+        :return: True if this file should be used locally or from server
+        """
         local_mode = self.force_local.get()
         if local_mode == LocalModeValue.REMOTE:
             return False
