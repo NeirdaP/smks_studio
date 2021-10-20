@@ -1109,6 +1109,27 @@ class InjectFileAction(SmksAction):
         self._file._mng.parent.touch()
 
 
+class LocalModeValue(flow.values.ChoiceValue):
+
+    REMOTE = -1
+    AUTO = 0
+    LOCAL = 1
+
+    CHOICES = dict({
+        'Only Remote': REMOTE,
+        'Automatic': AUTO,
+        'Only Local': LOCAL
+    })
+
+    DEFAULT_VALUE = 0
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_mode(self):
+        return self.CHOICES[self.get()]
+
+
 class File(Versionable, FileMixin):
 
     ICON = 'file'
@@ -1124,7 +1145,7 @@ class File(Versionable, FileMixin):
     local_file = flow.Computed(cached=True).ui(hidden=True)
     local_pulled_dependencies = flow.Child(LocalDependencyBrowser).ui(hidden=True)
     _user_who_pulled = flow.OrderedStringSetParam()
-    force_local = flow.Param(False, UserValue).ui(editable=False, hidden=True, editor="bool")
+    force_local = flow.Param(LocalModeValue.DEFAULT_VALUE, UserValue).ui(editable=False, hidden=True, editor="bool")
 
     with flow.group("File"):
         explore = flow.Child(ExploreEditAction)
@@ -1300,8 +1321,11 @@ class File(Versionable, FileMixin):
         return int(remote_date) - int(local_date) > 25
 
     def is_local(self):
+        local_mode = self.force_local.get()
+        if local_mode == LocalModeValue.REMOTE:
+            return False
         if os.path.exists(self.local_file.get()):
-            if self.force_local.get():
+            if local_mode:
                 return True
             if not self.local_file_is_outdated():
                 return True
@@ -1469,7 +1493,7 @@ class File(Versionable, FileMixin):
             progress_visitor(5, "\t Pulled")
 
         if force_local:
-            self.force_local.set(True)
+            self.force_local.set(LocalModeValue.LOCAL)
 
         self.filename.touch()
         self.touch()
