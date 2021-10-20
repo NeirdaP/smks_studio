@@ -869,6 +869,7 @@ class AnimMayaShotTaskScene(MayaShotTaskScene):
     initialize = flow.Child(InitializeAnimAction)
 
 
+
 class ShotBABPDPlayer(BABPDPlayer):
 
     _anim = flow.Parent()

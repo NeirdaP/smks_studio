@@ -650,6 +650,9 @@ class ShadAnim(AssetTask):
             if self.static_cache.is_versioned():
                 self.static_cache.trash_work.run(self.static_cache.trash_work.OK)
 
+        self.asset.usable.set(True)
+        self.asset.touch()
+
     def get_context_node(self):
         return self.tools
             

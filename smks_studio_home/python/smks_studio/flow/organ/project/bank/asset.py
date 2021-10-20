@@ -19,6 +19,7 @@ from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJ
 from smks_studio.flow.common.browsing.browser import FolderBrowser
 
 from smks_studio.flow.common.file.cloning import CloneAction
+from smks_studio.utils.flow_utils import ActionMirror
 
 from .mod import Mod
 from .facial import Facial
@@ -655,6 +656,19 @@ class FXSetup(SmksObject, FolderMixin):
     cfx_setup = flow.Child(CFXSetup)
     crowd_setup = flow.Child(CrowdSetup)
 
+class OpenModMirrorAction(ActionMirror):
+    _asset = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenModMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._asset.mod.open_mod)
+
+class OpenSetupMirrorAction(ActionMirror):
+    _asset = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenSetupMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._asset.setup.open_setup)
 
 class Asset(SmksObject, FolderMixin):
     """
@@ -677,6 +691,11 @@ class Asset(SmksObject, FolderMixin):
     fx_setup = flow.Child(FXSetup)
     crowd_anim = flow.Child(CrowdAnim)
     crowd_fx = flow.Child(CrowdAssetFXMap)
+
+    # Maybe create an "Open scene group" by using with flow.group
+    open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
+    open_setup = flow.Child(OpenSetupMirrorAction).ui(hidden=True, label="Open Setup")
+
 
     with flow.group("Actors"):
         shad_anim = flow.Child(ShadAnim)

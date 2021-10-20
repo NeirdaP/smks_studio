@@ -1281,12 +1281,13 @@ class InitializeLightingScene(ActionMirror):
 
     init_vrak = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
     init_scene = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
+    init_casting_stage = flow.Param(InitMode.INIT_IF_MISSING, InitMode)
 
     _lighting = flow.Parent(2)
 
     def __init__(self, parent, name):
         super(InitializeLightingScene, self).__init__(parent, name)
-        # self.set_mirrored_action(self._lighting.initialize)
+        self.set_mirrored_action(self._lighting.initialize)
 
 
 class LightingMayaShotTaskScene(MayaShotTaskScene):
