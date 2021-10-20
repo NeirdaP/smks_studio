@@ -264,7 +264,8 @@ class EditAction(SmksAction):
             logging.getLogger("kabaret.smks_studio").info("This feature is not implemented yet,"
                                                           "you must enter in the shot sorry bro/sis")
             if isinstance(file_object, File):  # Todo: Check it with Steeve
-                #run(self._mng.parent.initialize)
+                # Note that in Comp the Edit Button is Allowed even if the file isn't init instead of Maya files
+                # run(self._mng.parent.initialize)
                 return
 
 
