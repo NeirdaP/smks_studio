@@ -1327,7 +1327,7 @@ class File(Versionable, FileMixin):
 
     def is_local(self):
         """
-        :return: True if this file should be used locally or from server
+        :return: True if this file should be used locally, False if it's from server
         """
         local_mode = self.force_local.get()
         if local_mode == LocalModeValue.REMOTE:
