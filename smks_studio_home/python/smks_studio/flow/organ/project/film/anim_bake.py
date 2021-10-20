@@ -88,13 +88,17 @@ class BakeJob(MayaLocalJob):
         is_local = anim_scene.is_local()
         self._original_local_mode = anim_scene.force_local.get()
 
-        try:
-            anim_scene_path = anim_scene.pull_valid()
-        except RuntimeError:  # more recent
-            pass
+        if not is_local:
+            try:
+                anim_scene_path = anim_scene.pull_valid()
+            except RuntimeError:  # more recent
+                pass
+            else:
+                self._pulled = True
+                anim_scene.force_local.set(LocalModeValue.LOCAL if is_local else LocalModeValue.REMOTE)
         else:
-            self._pulled = True
-            anim_scene.force_local.set(LocalModeValue.LOCAL if is_local else LocalModeValue.REMOTE)
+            # TODO: use local but ensure if it's the VALID version (To Dig)
+            pass
 
         worker.set_progress(3, NB_STEPS, 'Prepare Bake.')
         alembic = self._bake_group.bake_task.archive
