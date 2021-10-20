@@ -32,16 +32,6 @@ class EditAction(SmksAction):
         return "Edit %s with %s" % (self._get_edited_path(''), self.EDITOR_NAME)
 
     def allow_context(self, context):
-        '''
-        Subclasses may return None here to cancel the command.
-        '''
-        if not super(EditAction, self).allow_context(context):
-            return False
-        filename = self._get_edited_path('')
-        if not filename:
-            return True
-        if not os.path.exists(filename):
-            return False
         return True
 
     @classmethod
@@ -176,7 +166,7 @@ class EditAction(SmksAction):
                         buttons = [self.CANCEL, self.OK, self.FORCE_PULL]
                         if os.path.exists(file_object.local_path()):
                             buttons.append(self.FORCE_LOCAL)
-                    return buttons
+                        return buttons
 
         # Check if initialized
         try:
@@ -246,6 +236,7 @@ class EditAction(SmksAction):
         self.execute(button)
 
     def run(self, button):
+
         from ..file.file import File
 
         if button == self.CANCEL:
@@ -261,12 +252,12 @@ class EditAction(SmksAction):
 
 
         if button == self.INITIALIZE:
-            logging.getLogger("kabaret.smks_studio").info("This feature is not implemented yet,"
-                                                          "you must enter in the shot sorry bro/sis")
-            if isinstance(file_object, File):  # Todo: Check it with Steeve
                 # Note that in Comp the Edit Button is Allowed even if the file isn't init instead of Maya files
-                # run(self._mng.parent.initialize)
-                return
+            try:
+                return self.get_result(next_action=self._mng.parent.initialize.oid())
+            except:
+                logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
+            return
 
 
         if self.ACCEPT_PULL:
