@@ -63,6 +63,11 @@ class BakeJob(MayaLocalJob):
 
     also_validate = flow.BoolParam(False)
 
+    def __init__(self, parent, name):
+        super(BakeJob, self).__init__(parent, name)
+        self._pulled = False
+        self._original_local_mode = None
+
     def get_environment_namespace(self):
         return "Maya", self._shot.anim.scene.get_environment_namespace()
 
@@ -70,19 +75,29 @@ class BakeJob(MayaLocalJob):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.flow.common.file.file import LocalModeValue
 
         worker.set_log_filename(self.get_log_filename())
         NB_STEPS = 100
 
         anim_scene = self._bake_group.bake_task.shot.anim.scene
 
-        pulled = False
+        self._pulled = False
         anim_scene_path = anim_scene.get_direct_read_path()
         worker.set_progress(1, NB_STEPS, 'Pulling Anim.')
-        try:
-            anim_scene_path = anim_scene.pull_valid()
-            pulled = True
-        except RuntimeError:  # more recent
+        is_local = anim_scene.is_local()
+        self._original_local_mode = anim_scene.force_local.get()
+
+        if not is_local:
+            try:
+                anim_scene_path = anim_scene.pull_valid()
+            except RuntimeError:  # more recent
+                pass
+            else:
+                self._pulled = True
+                anim_scene.force_local.set(LocalModeValue.LOCAL if is_local else LocalModeValue.REMOTE)
+        else:
+            # TODO: use local but ensure if it's the VALID version (To Dig)
             pass
 
         worker.set_progress(3, NB_STEPS, 'Prepare Bake.')
@@ -141,16 +156,24 @@ class BakeJob(MayaLocalJob):
         )
 
         worker.set_progress(90, NB_STEPS, 'Pushing to Server + Publish.')
-        if pulled:
-            anim_scene.trash_local()
 
         alembic.push_to_remote(remove_local=True)
+
         alembic.do_publish('(Re)Baked', do_validate)
         alembic.touch()
         if extra_anim:
             extra_anim_scene.do_publish("Export Extra", do_validate)
             extra_anim_scene.touch()
         self._bake_group.bake_task.touch()
+
+    def final(self):
+        if self._pulled:
+            # if file has been pulled, restore old state
+
+            anim_scene = self._bake_group.bake_task.shot.anim.scene
+            if self._original_local_mode is not None:
+                anim_scene.force_local.set(self._original_local_mode)
+            anim_scene.trash_local()
 
     def get_maya_settings(self):
         return self._bake_group.bake_task.get_maya_settings_dict()
