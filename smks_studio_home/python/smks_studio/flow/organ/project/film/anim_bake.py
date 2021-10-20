@@ -156,8 +156,6 @@ class BakeJob(MayaLocalJob):
         )
 
         worker.set_progress(90, NB_STEPS, 'Pushing to Server + Publish.')
-        if self._pulled:
-            anim_scene.trash_local()
 
         alembic.push_to_remote(remove_local=True)
 
@@ -169,9 +167,13 @@ class BakeJob(MayaLocalJob):
         self._bake_group.bake_task.touch()
 
     def final(self):
-        if self._pulled and self._original_local_mode is not None:
+        if self._pulled:
+            # if file has been pulled, restore old state
+
             anim_scene = self._bake_group.bake_task.shot.anim.scene
-            anim_scene.force_local.set(self._original_local_mode)
+            if self._original_local_mode is not None:
+                anim_scene.force_local.set(self._original_local_mode)
+            anim_scene.trash_local()
 
     def get_maya_settings(self):
         return self._bake_group.bake_task.get_maya_settings_dict()
