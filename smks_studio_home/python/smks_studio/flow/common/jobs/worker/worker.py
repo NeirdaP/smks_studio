@@ -14,6 +14,9 @@ from kabaret.app.session import KabaretSession
 from smks_kabaret.flow.actors import SmksFlow
 
 
+THREAD_WHITE_LIST = ('main', 'pydevd', )  # Do not wait for these thread launched by pycharm or python
+
+
 class WriteTee(object):
 
     def __init__(self, fh, orig, prefix=''):
@@ -164,8 +167,10 @@ class WorkerSession(KabaretSession):
                 time.sleep(1)
         else:
             self.job.finish()
+
+        # Wait for running thread (escape native threads launched by Pycharm or Python itself)
         for thread in threading.enumerate():
-            if 'main' not in thread.name and thread != threading.current_thread():
+            if all(exc not in thread.name for exc in THREAD_WHITE_LIST) and thread != threading.current_thread():
                 thread.join()
         self.job.final()
         self.close_log()
