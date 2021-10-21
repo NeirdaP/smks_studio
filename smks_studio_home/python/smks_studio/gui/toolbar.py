@@ -69,11 +69,14 @@ class SmksSessionToolBar(SessionToolBar):
         actions = self.actions()
         self.init_btns()
 
+        # User info
         self.icon_lbl = QtWidgets.QLabel(self)
         self.icon_lbl.setProperty("image", True)
         self.insertWidget(actions[0], self.icon_lbl)
         self.update_user_picture()
         label = '<h3>%s</h3>' % getpass.getuser()
+
+        # Session information
         self.user_label.setText(label)
         label = '<h5>%s [%s]</h5>' % (
             self.session.session_name(),
@@ -124,6 +127,8 @@ class SmksSessionToolBar(SessionToolBar):
         from smks_studio.flow.common.user import UserType
 
         size = self.height() * 0.8
+
+
 
         icon = resources.get_icon(('icons.gui', 'supa_network'))
         self.supa_network_btn.setIcon(icon)
