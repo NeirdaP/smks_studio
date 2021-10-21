@@ -682,7 +682,6 @@ class Asset(SmksObject, FolderMixin):
     bank = flow.Parent(2)
 
     thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
-    usable = flow.Param(False).ui(editor='bool')
     animated_asset = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')
 
@@ -744,7 +743,6 @@ class Asset(SmksObject, FolderMixin):
         return self.get_settings().image
 
     def _sync_with_disk(self, logger, recursive=False):
-        self.usable.set(True)
         self._sync_bank_settings(logger)
         logger('   Synced', self.oid())
 
