@@ -103,7 +103,6 @@ class CreateCamAction(_CreateAssetAction):
         if not self._assets.has_mapped_name(asset_name):
             return result
         asset = self._assets.get_mapped(asset_name)
-        asset.usable.set(True)
         asset.make_cam_action.run('')
         return result
 
