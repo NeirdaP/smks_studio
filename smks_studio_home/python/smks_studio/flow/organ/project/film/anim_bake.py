@@ -88,13 +88,17 @@ class BakeJob(MayaLocalJob):
         is_local = anim_scene.is_local()
         self._original_local_mode = anim_scene.force_local.get()
 
-        try:
-            anim_scene_path = anim_scene.pull_valid()
-        except RuntimeError:  # more recent
-            pass
+        if not is_local:
+            try:
+                anim_scene_path = anim_scene.pull_valid()
+            except RuntimeError:  # more recent
+                pass
+            else:
+                self._pulled = True
+                anim_scene.force_local.set(LocalModeValue.LOCAL if is_local else LocalModeValue.REMOTE)
         else:
-            self._pulled = True
-            anim_scene.force_local.set(LocalModeValue.LOCAL if is_local else LocalModeValue.REMOTE)
+            # TODO: use local but ensure if it's the VALID version (To Dig)
+            pass
 
         worker.set_progress(3, NB_STEPS, 'Prepare Bake.')
         alembic = self._bake_group.bake_task.archive
@@ -152,8 +156,6 @@ class BakeJob(MayaLocalJob):
         )
 
         worker.set_progress(90, NB_STEPS, 'Pushing to Server + Publish.')
-        if self._pulled:
-            anim_scene.trash_local()
 
         alembic.push_to_remote(remove_local=True)
 
@@ -165,9 +167,13 @@ class BakeJob(MayaLocalJob):
         self._bake_group.bake_task.touch()
 
     def final(self):
-        if self._pulled and self._original_local_mode is not None:
+        if self._pulled:
+            # if file has been pulled, restore old state
+
             anim_scene = self._bake_group.bake_task.shot.anim.scene
-            anim_scene.force_local.set(self._original_local_mode)
+            if self._original_local_mode is not None:
+                anim_scene.force_local.set(self._original_local_mode)
+            anim_scene.trash_local()
 
     def get_maya_settings(self):
         return self._bake_group.bake_task.get_maya_settings_dict()

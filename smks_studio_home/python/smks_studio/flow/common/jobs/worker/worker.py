@@ -14,7 +14,7 @@ from kabaret.app.session import KabaretSession
 from smks_kabaret.flow.actors import SmksFlow
 
 
-THREAD_WHITE_LIST = ('main', 'pydevd', )  # Do not wait for these thread launched by pycharm of python
+THREAD_WHITE_LIST = ('main', 'pydevd', )  # Do not wait for these thread launched by pycharm or python
 
 
 class WriteTee(object):

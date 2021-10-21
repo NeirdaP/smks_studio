@@ -3,7 +3,7 @@
 # """
 
 # lib imports
-
+import getpass
 import os
 import logging
 import subprocess
@@ -20,7 +20,8 @@ class EditAction(SmksAction):
     ACCEPT_PULL = False
     EDITOR_NAME = 'Editor'
 
-    CANCEL, OK, FORCE, FORCE_LOCAL, FORCE_PULL = 'Cancel', 'Open as it', 'Open Anyway', 'Open Local', 'Pull N Edit'
+    CANCEL, OK, FORCE, FORCE_LOCAL, FORCE_PULL, INITIALIZE = 'Cancel', 'Open as it', \
+                                                             'Open Anyway', 'Open Local', 'Pull N Edit', 'Initialize'
 
     def __init__(self, parent, name):
         super(EditAction, self).__init__(parent, name)
@@ -29,19 +30,6 @@ class EditAction(SmksAction):
 
     def action_brief(self):
         return "Edit %s with %s" % (self._get_edited_path(''), self.EDITOR_NAME)
-
-    def allow_context(self, context):
-        '''
-        Subclasses may return None here to cancel the command.
-        '''
-        if not super(EditAction, self).allow_context(context):
-            return False
-        filename = self._get_edited_path('')
-        if not filename:
-            return True
-        if not os.path.exists(filename):
-            return False
-        return True
 
     @classmethod
     def get_default_executable(cls, button):
@@ -161,18 +149,37 @@ class EditAction(SmksAction):
         if self.is_running():
             self.message.set('%s is already open.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
             return [self.FORCE]
+
+        # Push Pull Mode
         if self.root().project().push_pull_mode.get():
             try:
                 file_object = self._get_edited_object()
             except (AttributeError, NotImplementedError) as e:
                 pass
             else:
-                if isinstance(file_object, File) and file_object.local_file_is_outdated():
-                    self.set_warning_message("Your local version is outdated, pull before editing ?")
-                    buttons = [self.CANCEL, self.OK, self.FORCE_PULL]
-                    if os.path.exists(file_object.local_path()):
-                        buttons.append(self.FORCE_LOCAL)
-                    return buttons
+                if isinstance(file_object, File):
+                    if file_object.local_file_is_outdated():
+                        self.set_warning_message("Your local version is outdated, pull before editing ?")
+                        buttons = [self.CANCEL, self.OK, self.FORCE_PULL]
+                        if os.path.exists(file_object.local_path()):
+                            buttons.append(self.FORCE_LOCAL)
+                        return buttons
+
+        # Check if initialized
+        try:
+            file_object = self._get_edited_object()
+        except (AttributeError, NotImplementedError) as e:
+            pass
+        else:
+            if file_object.creation_date() == 0:
+                self.set_warning_message("This file is not initialize yet.")
+                try:
+                    self._mng.parent.initialize
+                except AttributeError:
+                    logging.getLogger("kabaret.smks_studio").debug("There is no initialize button for this task")
+                    return [self.CANCEL]
+                else:
+                    return [self.INITIALIZE, self.CANCEL]
 
         if self._ask_wait:
             return [self.CANCEL, self.FORCE]
@@ -197,6 +204,22 @@ class EditAction(SmksAction):
                         self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
                         self._ask_wait = True
                         return True
+
+        try:
+            file_object = self._get_edited_object()
+        except (AttributeError, NotImplementedError) as e:
+            pass
+        else:
+            if isinstance(file_object, File):  # Can be none if we are in Appz
+                if file_object.is_versioned():  # Check if the file is versioned to get the user
+                    lock_info = file_object.get_lock_info()[0]
+                    if not lock_info is None and lock_info != getpass.getuser():  # Check if it's not lock by ourself
+                        self.set_warning_message("This file is locked by <b>{}</b>, are you"
+                                         " sure to open it ?".format(lock_info))
+                        return True
+                else:  # The file isn't initialize, the init button will be add in the get_button method
+                    return True
+
         return False
 
     def pull_n_edit(self, file_object, button, force=False):
@@ -216,6 +239,7 @@ class EditAction(SmksAction):
         self.execute(button)
 
     def run(self, button):
+
         from ..file.file import File
 
         if button == self.CANCEL:
@@ -228,6 +252,15 @@ class EditAction(SmksAction):
             file_object = self._get_edited_object()
         except (AttributeError, NotImplementedError) as e:
             file_object = None
+
+
+        if button == self.INITIALIZE:
+            try:
+                return self.get_result(next_action=self._mng.parent.initialize.oid())
+            except(AttributeError, NotImplementedError) as e:
+                logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
+            return
+
 
         if self.ACCEPT_PULL:
             if isinstance(file_object, File):
