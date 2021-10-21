@@ -287,7 +287,7 @@ class CastingItem(SmksObject):
         if not self.enabled.get():
             return False
         asset = self.asset.get()
-        return asset and asset.usable.get()
+        return asset and asset.shad_anim.for_anim_scene.path_exists()
 
     def _get_asset_comment(self):
         asset = self.asset.get()
