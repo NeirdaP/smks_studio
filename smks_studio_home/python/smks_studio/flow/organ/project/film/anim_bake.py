@@ -174,6 +174,7 @@ class BakeJob(MayaLocalJob):
             if self._original_local_mode is not None:
                 anim_scene.force_local.set(self._original_local_mode)
             anim_scene.trash_local()
+        super(BakeJob, self).final()
 
     def get_maya_settings(self):
         return self._bake_group.bake_task.get_maya_settings_dict()
