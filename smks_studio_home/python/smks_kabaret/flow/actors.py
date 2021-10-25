@@ -467,7 +467,7 @@ class GoToCurrentUser(flow.Action):
 
     def run(self, button):
         current_user = self.root().flow_actor.current_user()
-        return self.get_result(goto=current_user.oid(), goto_target_type="FlowOnePage")
+        return self.get_result(goto=current_user.oid())  # , goto_target_type="FlowOnePage")
 
 
 class SwitchDisplayAction(flow.Action):
