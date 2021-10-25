@@ -40,6 +40,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn = QtWidgets.QPushButton(self)
         self.message_btn = QtWidgets.QPushButton(self)
         self.connect_btn = QtWidgets.QPushButton(self)
+        self.licence_btn = QtWidgets.QPushButton(self)
 
         self.mute_btn = QtWidgets.QPushButton(self)
         self.volume_slider = SoundSlider(self)
@@ -47,7 +48,8 @@ class SmksSessionToolBar(SessionToolBar):
         self.buttons = [self.message_btn, self.launcher_btn,
                         self.supa_network_btn, self.supa_newsletter_btn, self.supa_help_btn, self.supa_ticket_support_btn,
                         self.supa_discord_btn,
-                        self.connect_btn]
+                        self.connect_btn,
+                        self.licence_btn]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
         self.change_profile_action = QtWidgets.QAction(self)
@@ -75,9 +77,10 @@ class SmksSessionToolBar(SessionToolBar):
         self.insertWidget(actions[0], self.icon_lbl)
         self.update_user_picture()
         label = '<h3>%s</h3>' % getpass.getuser()
+        self.user_label.setText(label)
+
 
         # Session information
-        self.user_label.setText(label)
         label = '<h5>%s [%s]</h5>' % (
             self.session.session_name(),
             self.session.cmds.Cluster.get_cluster_name(),
@@ -90,7 +93,6 @@ class SmksSessionToolBar(SessionToolBar):
             self.insertWidget(sep_action, button)
 
         # volume slider
-
         self.insertWidget(actions[4], self.mute_btn)
         self.insertWidget(actions[4], self.volume_slider)
         self.setStyleSheet("QSlider::handle:horizontal {"
@@ -159,6 +161,10 @@ class SmksSessionToolBar(SessionToolBar):
         icon = resources.get_icon(('icons.gui', 'user'))
         self.connect_btn.setIcon(icon)
         self.connect_btn.clicked.connect(self.change_user_dialog)
+
+        icon = resources.get_icon(('icons.flow', 'tech'))
+        self.licence_btn.setIcon(icon)
+        self.connect_btn.clicked.connect(self.user_licence_dialog)
 
         icon = resources.get_icon(('icons.flow', 'volume'))
         self.mute_btn.setIcon(icon)
@@ -284,6 +290,10 @@ class SmksSessionToolBar(SessionToolBar):
             os.system(cls.SUPA_DISCORD_COMMAND)
             time.sleep(2)
         os.startfile(cls.SUPA_DISCORD)
+
+    def user_licence_dialog(self):
+        pass
+
 
     def change_user_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QMessageBox
@@ -467,7 +477,7 @@ class SmksSessionToolBar(SessionToolBar):
                                                          "CSS Files (*.css)")
         if filename[0]:
             settings.setValue('css_file', filename[0])
-        StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
+            StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
 
     def change_font(self):
         settings = QtCore.QSettings()
