@@ -412,6 +412,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
         import logging
 
+        # Init of GUI
         app = QtWidgets.QApplication(sys.argv)
 
         QtWidgets.QApplication.setOrganizationName("Supamonks")
@@ -427,7 +428,8 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         desktop_geometry = app.desktop().availableGeometry()
 
-        mw.resize(desktop_geometry.width()*window_width_ratio, desktop_geometry.height()*window_height_ratio)
+        # Size of the main windows
+        mw.resize(desktop_geometry.width()*window_width_ratio*0.63, desktop_geometry.height()*window_height_ratio)
         mw.setGeometry(
             QtWidgets.QStyle.alignedRect(
                 QtCore.Qt.LeftToRight,
@@ -534,17 +536,24 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         type_name = self.register_view_type(SmksFlowOnePageView)
 
+        # User page open at the start
+        """
         current_user = self.cmds.Flow.current_user()
         view = self.add_view(type_name, root_oid=current_user["oid"], area=QtCore.Qt.RightDockWidgetArea)
         view.setMaximumWidth(550)
         view.setMinimumWidth(350)
+        """
+
+        # Home Windows
 
         type_name = self.register_view_type(SmksFlowView)
-        self.add_view(type_name)
+        view = self.add_view(type_name)
 
+        # Tool bar
         type_name = self.register_view_type(SmksSessionToolBar)
         self.tool_bar = self.add_view(type_name)
 
+        # Animation bar
         type_name = self.register_view_type(SmksNewsFeed)
         self.add_view(type_name)
 
