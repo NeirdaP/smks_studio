@@ -141,10 +141,10 @@ class InjectZtlFilesAction(InjectFileAction):
             return
         src = self.source_file.get()
         if not src.upper().endswith(".ZTL"):
-            self.message.set("<font color='#AA5555'>%r is not a .ztl file</font>" % src)
+            self.set_error_message("<font color='#AA5555'>%r is not a .ztl file</font>" % src)
             return self.get_result(close=False)
         if not os.path.isfile(src):
-            self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
+            self.set_error_message("<font color='#AA5555'>%r is not a valid path</font>" % src)
             return self.get_result(close=False)
         if not self._file.is_versioned():
             self._file.add_to_versioning()
@@ -183,10 +183,10 @@ class InjectObjFilesAction(InjectFileAction):
             return
         src = self.source_file.get()
         if not src.upper().endswith(".OBJ"):
-            self.message.set("<font color='#AA5555'>%r is not a .obj file</font>" % src)
+            self.set_error_message("<font color='#AA5555'>%r is not a .obj file</font>" % src)
             return self.get_result(close=False)
         if not os.path.isfile(src):
-            self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
+            self.set_error_message("<font color='#AA5555'>%r is not a valid path</font>" % src)
             return self.get_result(close=False)
         if not self._file.is_versioned():
             self._file.add_to_versioning()
@@ -212,10 +212,10 @@ class InjectFbxFilesAction(InjectFileAction):
             return
         src = self.source_file.get()
         if not src.upper().endswith(".FBX"):
-            self.message.set("<font color='#AA5555'>%r is not a .fbx file</font>" % src)
+            self.set_error_message("<font color='#AA5555'>%r is not a .fbx file</font>" % src)
             return self.get_result(close=False)
         if not os.path.isfile(src):
-            self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
+            self.set_error_message("<font color='#AA5555'>%r is not a valid path</font>" % src)
             return self.get_result(close=False)
         if not self._file.is_versioned():
             self._file.add_to_versioning()
