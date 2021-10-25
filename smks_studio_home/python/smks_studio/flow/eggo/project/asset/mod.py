@@ -141,10 +141,10 @@ class InjectZtlFilesAction(InjectFileAction):
             return
         src = self.source_file.get()
         if not src.upper().endswith(".ZTL"):
-            self.message.set("<font color='#AA5555'>%r is not a .ztl file</font>" % src)
+            self.set_error_message("%r is not a .ztl file</font>" % src)
             return self.get_result(close=False)
         if not os.path.isfile(src):
-            self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
+            self.set_error_message("%r is not a valid path</font>" % src)
             return self.get_result(close=False)
         if not self._file.is_versioned():
             self._file.add_to_versioning()
@@ -168,25 +168,25 @@ class ZTLFile(File):
         return asset_type + '_' + asset_name + '_' + task_name + '.ztl'
 
 
-class InjectFbxFilesAction(InjectFileAction):
+class InjectObjFilesAction(InjectFileAction):
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return True
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.ARTIST)
 
     def run(self, button):
         import shutil
         if button == self.CANCEL:
             return
         src = self.source_file.get()
-        if not src.upper().endswith(".FBX"):
-            self.message.set("<font color='#AA5555'>%r is not a .ztl file</font>" % src)
+        if not src.upper().endswith(".OBJ"):
+            self.set_error_message("%r is not a .obj file</font>" % src)
             return self.get_result(close=False)
         if not os.path.isfile(src):
-            self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
+            self.set_error_message("%r is not a valid path</font>" % src)
             return self.get_result(close=False)
         if not self._file.is_versioned():
             self._file.add_to_versioning()
@@ -197,28 +197,85 @@ class InjectFbxFilesAction(InjectFileAction):
         self._file._mng.parent.touch()
 
 
-class FBXFromZbrushFile(File):
+class InjectFbxFilesAction(InjectFileAction):
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return True
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.ARTIST)
+
+    def run(self, button):
+        import shutil
+        if button == self.CANCEL:
+            return
+        src = self.source_file.get()
+        if not src.upper().endswith(".FBX"):
+            self.set_error_message("%r is not a .fbx file</font>" % src)
+            return self.get_result(close=False)
+        if not os.path.isfile(src):
+            self.set_error_message("%r is not a valid path</font>" % src)
+            return self.get_result(close=False)
+        if not self._file.is_versioned():
+            self._file.add_to_versioning()
+        shutil.copyfile(src, self._file.path())
+        if self.publish.get():
+            self._file.do_publish("Copy from %s" % os.path.basename(src), True)
+        self._file.touch()
+        self._file._mng.parent.touch()
+
+
+class OBJFromZbrushFile(File):
+    ICON = 'file'
+
     _asset = flow.Parent(3)
 
-    inject_file = flow.Child(InjectFbxFilesAction).ui(label='Inject Fbx file')
+    inject_file = flow.Child(InjectObjFilesAction).ui(label='Inject obj file')
 
     def path_basename(self):
         asset_name = self._asset.name()
-        asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
         task_name = 'Modeling'
-        return asset_name + '_' + task_name + '_zbrush.fbx'
+        return asset_name + '_' + task_name + '_zbrush.obj'
 
 
 class FBXFromMayaFile(File):
+    ICON = 'fbx'
+
     _asset = flow.Parent(3)
 
     inject_file = flow.Child(InjectFbxFilesAction).ui(label='Inject Fbx file')
 
     def path_basename(self):
         asset_name = self._asset.name()
-        asset_type = type(self._asset).__name__.rsplit('.', 1)[-1].upper()
         task_name = 'Modeling'
         return asset_name + '_' + task_name + '_maya.fbx'
+
+
+class BaseRotopoFile(File):
+    ICON = 'fbx'
+
+    _asset = flow.Parent(3)
+
+    inject_file = flow.Child(InjectFbxFilesAction).ui(label='Inject Base Rotopology file')
+
+    def path_basename(self):
+        asset_name = self._asset.name()
+        task_name = 'Modeling'
+        return asset_name + '_' + task_name + '_baseRoto.fbx'
+
+
+class CageBakeFile(File):
+    ICON = 'fbx'
+
+    _asset = flow.Parent(3)
+
+    inject_file = flow.Child(InjectFbxFilesAction).ui(label='Inject Cage Bake file')
+
+    def path_basename(self):
+        asset_name = self._asset.name()
+        task_name = 'Modeling'
+        return asset_name + '_' + task_name + '_cageBake.fbx'
 
 
 class ModUnitTest(MayaLocalJob):
@@ -257,9 +314,11 @@ class Mod(AssetTask):
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     ztl_files = flow.Child(ZTLFile).ui(label='Ztl files')
-    fbx_from_zbrush = flow.Child(FBXFromZbrushFile)
+    high_poly_from_zbrush = flow.Child(OBJFromZbrushFile)
     scene = flow.Child(ModMayaTaskScene)
     fbx_from_maya = flow.Child(FBXFromMayaFile)
+    base_rotopology = flow.Child(BaseRotopoFile)
+    cage_bake = flow.Child(CageBakeFile)
     publish = flow.Child(PublishAll)
 
     init_mod_jobs = flow.Child(InitModJobs).ui(hidden=True)
@@ -312,7 +371,7 @@ class Mod(AssetTask):
         utils.open_new_scene(scene_path, maya_settings, worker.message)
         utils.save_scene()
 
-        fbx_path = self.fbx_from_zbrush.path()
+        fbx_path = self.high_poly_from_zbrush.path()
 
         try:
             import_file(fbx_path)
