@@ -15,6 +15,7 @@ from kabaret.app import resources
 
 from smks_kabaret.flow import SmksAction, SmksObject
 from smks_kabaret.utils import find_attr_in_parents
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
 from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.file.path import FolderMixin
@@ -1029,7 +1030,7 @@ class PublishWorkAction(VersioningAction):
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
-    # on_validate_options = flow.Mirror(OnValidateOptions)
+    on_validate_options = flow.Mirror(OnValidateOptions)
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1139,6 +1140,7 @@ class ValidateLastVersionAction(VersioningAction):
 
 class PublishFilesAction(flow.Action):
     publish_message = flow.Param('__ Publish All __')
+    on_validate_options = flow.Mirror(OnValidateOptions)
 
     CANCEL, OK = "Cancel", "Publish"
 
@@ -1146,6 +1148,18 @@ class PublishFilesAction(flow.Action):
 
     def allow_context(self, context):
         return True
+
+    def compute_child_value(self, child_value):
+        if child_value is self.on_validate_options:
+            try:
+                self.on_validate_options.set(self._mng.parent.on_validate_options)
+            except AttributeError:
+                try:
+                    self.on_validate_options.set(self._mng.parent.get_on_validate_options())
+                except AttributeError:
+                    pass
+        else:
+            super(PublishFilesAction, self).compute_child_value(child_value)
 
     def needs_dialog(self):
         return True
@@ -1196,6 +1210,7 @@ class PublishAll(SmksAction):
 
     publish_message = flow.Param("First version")
     validate = flow.BoolParam(False)
+    on_validate_options = flow.Mirror(OnValidateOptions)
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1205,6 +1220,18 @@ class PublishAll(SmksAction):
     def __init__(self, parent, name):
         super(PublishAll, self).__init__(parent, name)
         self._files_to_publish = []
+
+    def compute_child_value(self, child_value):
+        if child_value is self.on_validate_options:
+            try:
+                self.on_validate_options.set(self._parent.on_validate_options)
+            except AttributeError:
+                try:
+                    self.on_validate_options.set(self._parent.get_on_validate_options())
+                except AttributeError:
+                    pass
+        else:
+            super(PublishWorkAction, self).compute_child_value(child_value)
 
     def action_brief(self):
         if self._files_to_publish:
