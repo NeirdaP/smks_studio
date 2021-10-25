@@ -633,6 +633,10 @@ class RenderChannelLights(UtilWithTargets):
 
 @VrayPluginFactory.register
 class RenderChannelLightsFull(UtilWithTargets):
+    """
+    Create a pass for each light channel
+    """
+
     available_modes = dict({
         1: 'direct_raw',
         2: 'direct_diff',
@@ -642,10 +646,21 @@ class RenderChannelLightsFull(UtilWithTargets):
         7: 'indirect_spec'
     })
 
+    direct_raw = BoolParam(True)
+    direct_diff = BoolParam(True)
+    direct_spec = BoolParam(True)
+    full = BoolParam(True)
+    indirect_diff = BoolParam(True)
+    indirect_spec = BoolParam(True)
+
     name = Param('Lights_Full')
     targets = Param('*')
 
     def post_cook(self, cook_context):
+        """
+        Create a RenderChannelLightSelect (render pass) plugin for each checked light channel
+        and connect all lights to these channels
+        """
         vray = cook_context.get_vray()
 
         all_lights = self.get_nodes_from_pattern(cook_context, self.targets, '*Light|Light*|MayaLight*')
@@ -654,6 +669,8 @@ class RenderChannelLightsFull(UtilWithTargets):
 
         pass_name = str(self.name)
         for value, mode in self.available_modes.items():
+            if not getattr(self, mode):
+                continue
             name = 'VRAK_LightSelect_%s_%s' % (pass_name, mode)
             light_select = vray.utils.create('RenderChannelLightSelect', name)
             if light_select:
@@ -663,6 +680,7 @@ class RenderChannelLightsFull(UtilWithTargets):
             else:
                 cook_context.log("Cannot create RenderChannelLightSelect %s" % name)
 
+        # connect all lights to each channel
         for i, light in enumerate(sorted(all_lights, key=lambda x: x.name())):
             try:
                 current_lights_selects = light.get("channels") or []

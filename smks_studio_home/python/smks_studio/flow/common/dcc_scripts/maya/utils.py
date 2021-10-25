@@ -451,6 +451,7 @@ def reap_references(rmv_namespace=True, messager=None):
             visited.add(path)
             try:
                 node = cmds.referenceQuery(path, referenceNode=True)
+                cmds.referenceQuery(path, namespace=True)
             except RuntimeError as e:
                 messager(str(e))
             else:
@@ -2265,3 +2266,31 @@ def switch_eval_mode(mode):
     cmds.evaluationManager(mode=l_mode)
     start_frame = cmds.playbackOptions(q=1, min=1)
     cmds.currentTime(start_frame)
+
+
+def retarget_attribute_path(maya_object, attribute, layout_path, default_content="", messager=None):
+    import shutil
+
+    if not messager:
+        messager = print_message
+
+    maya_attribute = "{}.{}".format(maya_object, attribute)
+
+    try:
+        current_layout = cmds.getAttr(maya_attribute)
+    except RuntimeError:
+        current_layout = ''
+
+    try:
+        os.makedirs(os.path.dirname(layout_path))
+    except OSError:
+        pass
+
+    if current_layout and os.path.isfile(current_layout):
+        shutil.copyfile(current_layout, layout_path)
+    elif not os.path.isfile(layout_path) and default_content:
+        with open(layout_path, 'w') as fp:
+            fp.write(default_content)
+
+    cmds.setAttr(maya_attribute, layout_path, type="string")
+    messager("%s has been updated" % maya_object)

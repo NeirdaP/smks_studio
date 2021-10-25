@@ -8,7 +8,8 @@ import kabaret.flow as flow
 from .asset_task import AssetTask, MayaTaskScene
 from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJobs, MayaLocalJob
 from smks_studio.utils.flow_utils import ActionMirror
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
+
+from smks_studio.flow.organ.project.shared.crowd import CrowdContext
 
 
 class OpenSceneAction(ActionMirror):
@@ -105,7 +106,7 @@ class CrowdSetupMayaScene(MayaTaskScene):
 
 
 class InitGolaemCharAction(flow.Action):
-    ICON = "init_character_file"
+    ICON = "glm_init_character_file"
     _context = flow.Parent()
     CANCEL, OK = "Cancel", "Initialize"
 
@@ -140,7 +141,7 @@ class InitGolaemCharAction(flow.Action):
 
 
 class OpenGolaemCharAction(flow.Action):
-    ICON = "character_maker"
+    ICON = "glm_character_maker"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -294,7 +295,7 @@ class GetShaderAttributes(flow.Action):
 
 
 class SaveGlmCharAction(flow.Action):
-    ICON = "save"
+    ICON = "glm_save_character"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -317,7 +318,7 @@ class SaveGlmCharAction(flow.Action):
 
 
 class ExportGlmModAction(flow.Action):
-    ICON = "export_gcg"
+    ICON = "glm_export_gcg"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -338,39 +339,32 @@ class ExportGlmModAction(flow.Action):
 
     def get_gcg_file(self):
         return self._context.asset.for_crowd.golaem_model
-class LoadGolaemAction(flow.Action):
-
-    ICON = "golaem"
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.ensure_golaem_loaded()
 
 
-class ReleaseGolaemLicenseAction(flow.Action):
-
-    ICON = "golaem_black"
+class ExportGolaemMappingAction(flow.Action):
+    _context = flow.Parent()
 
     def needs_dialog(self):
         return False
 
     def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        utils.release_golaem_license()
+
+        gmo_file = self.get_gmo_file()
+        gmo_file.export_file()
+        gmo_file.do_publish("Updated", True)
+
+    def get_gmo_file(self):
+        return self._context.asset.for_crowd.golaem_mapping
 
 
-class CrowdSetupMayaContext(MayaContext):
+class CrowdSetupMayaContext(CrowdContext):
 
     asset = flow.Parent(3)
-    load_golaem = flow.Child(LoadGolaemAction)
-    release_golaem_license = flow.Child(ReleaseGolaemLicenseAction)
     init_gcha = flow.Child(InitGolaemCharAction)
     open_gcha = flow.Child(OpenGolaemCharAction)
     save_gcha = flow.Child(SaveGlmCharAction)
     export_gcg = flow.Child(ExportGlmModAction)
+    export_mapping = flow.Child(ExportGolaemMappingAction)
     get_shader_attributes = flow.Child(GetShaderAttributes)
 
 

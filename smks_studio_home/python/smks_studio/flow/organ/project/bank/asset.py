@@ -19,6 +19,7 @@ from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJ
 from smks_studio.flow.common.browsing.browser import FolderBrowser
 
 from smks_studio.flow.common.file.cloning import CloneAction
+from smks_studio.utils.flow_utils import ActionMirror
 
 from .mod import Mod
 from .facial import Facial
@@ -655,6 +656,19 @@ class FXSetup(SmksObject, FolderMixin):
     cfx_setup = flow.Child(CFXSetup)
     crowd_setup = flow.Child(CrowdSetup)
 
+class OpenModMirrorAction(ActionMirror):
+    _asset = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenModMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._asset.mod.open_mod)
+
+class OpenSetupMirrorAction(ActionMirror):
+    _asset = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenSetupMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._asset.setup.open_setup)
 
 class Asset(SmksObject, FolderMixin):
     """
@@ -668,7 +682,6 @@ class Asset(SmksObject, FolderMixin):
     bank = flow.Parent(2)
 
     thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
-    usable = flow.Param(False).ui(editor='bool')
     animated_asset = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')
 
@@ -677,6 +690,11 @@ class Asset(SmksObject, FolderMixin):
     fx_setup = flow.Child(FXSetup)
     crowd_anim = flow.Child(CrowdAnim)
     crowd_fx = flow.Child(CrowdAssetFXMap)
+
+    # Maybe create an "Open scene group" by using with flow.group
+    open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
+    open_setup = flow.Child(OpenSetupMirrorAction).ui(hidden=True, label="Open Setup")
+
 
     with flow.group("Actors"):
         shad_anim = flow.Child(ShadAnim)
@@ -725,7 +743,6 @@ class Asset(SmksObject, FolderMixin):
         return self.get_settings().image
 
     def _sync_with_disk(self, logger, recursive=False):
-        self.usable.set(True)
         self._sync_bank_settings(logger)
         logger('   Synced', self.oid())
 
@@ -782,7 +799,7 @@ class Asset(SmksObject, FolderMixin):
     def get_crowd_caches(self):
         caches = []
         for fx in self.crowd_fx.mapped_items():
-            caches.append(fx.crowd_cache)
+            caches.append(('%s_%s' % (self.name(), fx.name()), fx.crowd_cache, fx.crowd_layout))
         return caches
 
     def unit_test(self):
@@ -989,7 +1006,7 @@ class CamAssetConfig(BakableAssetConfig):
         return self.render_cam_name.get() % tokens
 
 
-class MakeCamJob(MayaLocalJob):
+class MakeCameraJob(MayaLocalJob):
 
     _cam = flow.Parent(2)
 
@@ -1000,6 +1017,7 @@ class MakeCamJob(MayaLocalJob):
         from third_party.smks_core.utils.maya import cameras
 
         worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(0, 5, "Init Scene")
 
         setup_scene = self._cam.setup.scene
         maya_settings = self.get_maya_settings()
@@ -1007,13 +1025,16 @@ class MakeCamJob(MayaLocalJob):
 
         setup_scene.add_to_versioning()
         utils.open_new_scene(setup_scene.path(), maya_settings)
+        worker.set_progress(2, 5, "Create Camera")
         cam, cam_shape = cameras.create_default_camera(cam_name)
-        cam_rigging.rig_cam(cam_name)
+        cam_rigging.rig_cam(self._cam, cam_name)
         rigging_anim.add_to_bksn([cam], self._cam.asset_config.get_bksn_set_name())
 
+        worker.set_progress(4, 5, "Save & Publish")
         utils.save_scene(setup_scene.path())
         setup_scene.do_publish("Init Cam", True)
         self._cam.asset_config.render_cam_name.set("AnimBake:%s" % cam_name)
+        worker.set_progress(5, 5, "End")
 
     def get_maya_settings(self):
         return self._cam.get_maya_settings_dict()
@@ -1022,13 +1043,13 @@ class MakeCamJob(MayaLocalJob):
         return self._cam.get_image_settings()
 
 
-class MakeCamJobs(SingleRunningJobs):
+class MakeCameraJobs(SingleRunningJobs):
 
     def mapped_type(cls):
-        return MakeCamJob
+        return MakeCameraJob
 
 
-class SubmitMakeCamJob(RunJobAction):
+class SubmitMakeCameraJob(RunJobAction):
 
     _cam = flow.Parent()
 
@@ -1041,6 +1062,6 @@ class SubmitMakeCamJob(RunJobAction):
 
 class Cam(Asset):
 
-    make_cam_jobs = flow.Child(MakeCamJobs).ui(hidden=True)
-    make_cam_action = flow.Child(SubmitMakeCamJob).ui(label="Initialise Camera")
+    make_cam_jobs = flow.Child(MakeCameraJobs).ui(hidden=True)
+    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialise Camera")
     asset_config = flow.Child(CamAssetConfig)

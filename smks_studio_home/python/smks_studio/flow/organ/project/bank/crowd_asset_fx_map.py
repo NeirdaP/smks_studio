@@ -34,5 +34,13 @@ class CrowdAssetFXMap(SmksMap, FolderMixin):
 
         return CrowdAssetFX
 
+    def columns(self):
+        return ["Name", "Type", "Summary"]
+
+    def _fill_row_cells(self, row, item):
+        row["Name"] = item.name()
+        row["Type"] = item.type()
+        row["Summary"] = item.scene.summary()
+
 
 
