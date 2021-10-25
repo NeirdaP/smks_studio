@@ -62,6 +62,14 @@ class OrganProject(SmksProject):
         _versa_system = flow.Child(VersaSystem)
 
     def __init__(self, parent, name):
+        import smks_studio.flow.organ.project.film as film
+
+        # TODO: this piece of code is for removing old film.casting.pyc
+        # remove it when you're sure it does not exist anymore
+        old_casting_path = os.path.join(os.path.dirname(film.__file__), "casting.pyc")
+        if os.path.exists(old_casting_path):
+            os.remove(old_casting_path)
+
         super(OrganProject, self).__init__(parent, name)
         self._prod_tracker_attempt = 0
 
