@@ -10,7 +10,7 @@ import shutil
 
 from threading import Thread
 
-from smks_studio.utils.file import copy_folder, SKIP_IF_EXISTS
+from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
 
 try:
     from queue import Queue, Empty
@@ -1797,23 +1797,6 @@ class Folder(Versionable, FolderMixin):
             raise RuntimeError("Cannot use %r: %s" % (path, str(error)))
         return path
 
-    def ensure_version_exists(self, version, in_repo=False, heritate_previous_version=False):
-        vs_system = self.root().project().versioning_system()
-        try:
-            versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
-            self.ensure_folder_usable(versioned_path)
-        except:
-            return self.create_new_version(version, False, in_repo, heritate_previous_version=heritate_previous_version)
-        else:
-            return versioned_path
-
-    def create_new_version(self, version, also_validate, in_repo=False, heritate_previous_version=False, message=''):
-        if not version:
-            version = self.compute_new_version()
-
-        return self.create_new_versions([version], also_validate, in_repo, heritate_previous_version=heritate_previous_version, message=message)
-
-
     def create_new_versions(self, versions, also_validate, in_repo=False, heritate_previous_version=False, message=''):
         # TODO: remove also_validate option
         path = self.path()
@@ -1843,7 +1826,7 @@ class Folder(Versionable, FolderMixin):
                 print(os.path.isdir(head_version_path))
 
                 if os.path.isdir(old_version_path):
-                    copy_folder(old_version_path, head_version_path, if_exists_behavior=SKIP_IF_EXISTS)
+                    copy_folder(old_version_path, head_version_path, if_exists_behavior=UPDATE_IF_EXISTS)
                     print('Copied folder', old_version_path)
 
         head_rev = vs_system.get_version_revision(self, head_version)
@@ -1858,10 +1841,23 @@ class Folder(Versionable, FolderMixin):
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
             self.ensure_folder_usable(versioned_path)
 
-
-
-
         return versioned_path
+
+    def create_new_version(self, version, also_validate, in_repo=False, heritate_previous_version=False, message=''):
+        if not version:
+            version = self.compute_new_version()
+
+        return self.create_new_versions([version], also_validate, in_repo, heritate_previous_version=heritate_previous_version, message=message)
+
+    def ensure_version_exists(self, version, in_repo=False, heritate_previous_version=False):
+        vs_system = self.root().project().versioning_system()
+        try:
+            versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
+            self.ensure_folder_usable(versioned_path)
+        except:
+            return self.create_new_version(version, False, in_repo, heritate_previous_version=heritate_previous_version)
+        else:
+            return versioned_path
 
     def trash_local(self):
         return
