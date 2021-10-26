@@ -159,6 +159,26 @@ class OpenRenderLayer(PDPlayer):
         else:
             super(OpenRenderLayer, self).child_value_changed(child_value)
 
+class ValidateAllRenderFolders(SmksAction):
+
+    _render_folders = flow.Parent()
+
+    DEFAULT_MESSAGE = "Are you sure to validate all the layers ?"
+    CANCEL, OK = "No", "Yes"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set(self.DEFAULT_MESSAGE)
+        return [self.OK, self.CANCEL]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        for layer in self._render_folders.mapped_items():
+            layer.do_validate_last_version()
 
 class RenderFolders(flow.Map, FolderMixin):
     ICON = 'folder'
@@ -168,6 +188,7 @@ class RenderFolders(flow.Map, FolderMixin):
     explore = flow.Child(ExploreRenderLayersAction)
     open_render = flow.Child(OpenRenderLayer).ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendToProdTrackerAction)
+    validate_all_layers = flow.Child(ValidateAllRenderFolders)
 
     @classmethod
     def mapped_type(cls):
