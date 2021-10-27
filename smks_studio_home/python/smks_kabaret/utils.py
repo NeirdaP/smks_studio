@@ -12,13 +12,14 @@ def copy_child(relation, override_type=None):
     return clone
 
 
-def find_attr_in_parents(start_object, attribute_name):
+def find_attr_in_parents(start_object, attribute_name, level=-1):
     parent = start_object._mng.parent
-    while parent:
+    while parent and level != 0:
         try:
             return getattr(parent, attribute_name)
         except AttributeError:
             parent = parent._mng.parent
+        level -= 1
     return None
 
 
