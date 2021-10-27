@@ -6,7 +6,7 @@ from kabaret.app.ui.gui.widgets.flow.flow_form import (
     FlowForm, MapField,
     ObjectField, ObjectSummary, ReferencesField,
     ParamField, ParentField, ActionField,
-    ConnectionField, GroupField, ErrorField, MirrorField
+    ConnectionField, GroupField, ErrorField
 )
 
 from .flow_field import ActionsMenu, SmksActionsMenuButton, SmksSpaceField
@@ -169,8 +169,6 @@ class SmksFlowForm(FlowForm):
 
         if relation_type == 'Connection':
             return ConnectionField(parent_item, session, related_oid, ui_config)
-        elif relation_type == 'Mirror':
-            return MirrorField(parent_item, session, related_oid, ui_config)
         raise ValueError(
             'Unsupported relation %r under %r' % (relation_type, related_oid)
         )
