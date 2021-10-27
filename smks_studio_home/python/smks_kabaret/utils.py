@@ -13,6 +13,13 @@ def copy_child(relation, override_type=None):
 
 
 def find_attr_in_parents(start_object, attribute_name, level=-1):
+    """
+    Check all parents to find an attribute corresponding to attribute_name
+    :param start_object: object from which we check parents
+    :param attribute_name: the name of attribute to find
+    :param level: if non-negative, it stop the search after this number of parents
+    :return: the corresponding attribute if it exists, None otherwise
+    """
     parent = start_object._mng.parent
     while parent and level != 0:
         try:
