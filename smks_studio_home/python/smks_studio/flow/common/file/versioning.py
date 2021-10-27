@@ -1030,7 +1030,7 @@ class PublishWorkAction(VersioningAction):
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
-    on_validate_options = flow.Relative(OnValidateOptions)
+    on_validate_options = flow.Mirror(OnValidateOptions)
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1140,7 +1140,7 @@ class ValidateLastVersionAction(VersioningAction):
 
 class PublishFilesAction(flow.Action):
     publish_message = flow.Param('__ Publish All __')
-    on_validate_options = flow.Relative(OnValidateOptions)
+    on_validate_options = flow.Mirror(OnValidateOptions)
 
     CANCEL, OK = "Cancel", "Publish"
 
@@ -1210,7 +1210,7 @@ class PublishAll(SmksAction):
 
     publish_message = flow.Param("First version")
     validate = flow.BoolParam(False)
-    on_validate_options = flow.Relative(OnValidateOptions)
+    on_validate_options = flow.Mirror(OnValidateOptions)
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
