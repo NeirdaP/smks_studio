@@ -15,6 +15,7 @@ from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 from smks_studio.flow.common.action.nuke import NukePlayer
+from smks_studio.flow.common.file.versioning import ValidateLastVersionAction
 
 
 class FolderChoice(flow.values.ChoiceValue):
@@ -257,12 +258,24 @@ class OpenRenderWith(SmksAction):
         if self.player.get() == PlayerProgramChoice.MR_VIEWER:
             return self._mr_viewer.run('')
 
+class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
+    """
+    Overide of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
+    """
+
+    def needs_dialog(self):
+        return False
 
 class RenderFolder(ReviewableFolder):
     render = flow.Parent(2)
     open_with = flow.Child(OpenRenderWith).ui(label="Open With...")
     open = flow.Child(RenderLayerPlayer)
     basename = flow.Param('').ui(editable=False)
+
+    with flow.group('versioning'):
+        # Overide of the validate_last_version action of Versionable class
+        validate_last_version = flow.Child(ValidateLastVersionNoDialogAction)
+
 
     DEFAULT_PASS = ('rgb', 'rgba')
 
