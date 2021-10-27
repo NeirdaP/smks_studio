@@ -850,7 +850,7 @@ class SubmitAction(SmksAction):
     _open_muster = flow.Child(OpenMuster)
 
     reset_all_settings = flow.Child(ResetAllSettingsAction)
-    heritate_previous_render = flow.BoolParam(False)
+    inherit_previous_render = flow.BoolParam(False)
 
     CANCEL, OK, DRAFT = 'Cancel', 'Submit', 'Submit Draft'
 
@@ -888,9 +888,9 @@ class SubmitAction(SmksAction):
         try:
             if button == self.DRAFT:
                 with self.configure_draft():
-                    job_ids = self._muster_group.do_submit(self.heritate_previous_render.get())
+                    job_ids = self._muster_group.do_submit(self.inherit_previous_render.get())
             else:
-                job_ids = self._muster_group.do_submit(self.heritate_previous_render.get())
+                job_ids = self._muster_group.do_submit(self.inherit_previous_render.get())
         except RuntimeError as e:
             logging.getLogger("kabaret.smks_studio.muster").error("%s\nNothing has been submitted !" % e)
             return
@@ -1108,7 +1108,7 @@ class MusterSubmitGroup(flow.Object):
         project = self.root().project()
         return project.muster
 
-    def do_submit(self, heritate_previous_render):
+    def do_submit(self, inherit_previous_render):
         import json
 
         muster = self.get_muster()
@@ -1132,7 +1132,7 @@ class MusterSubmitGroup(flow.Object):
         job_ids = self._submit_job(
             muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, render_folders, project_path,
-            settings, environment, template_params, heritate_previous_render
+            settings, environment, template_params, inherit_previous_render
         )
 
         for job_id in job_ids:
@@ -1143,7 +1143,7 @@ class MusterSubmitGroup(flow.Object):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params, heritate_previous_render
+            settings_dict, environment, muster_template_params, inherit_previous_render
         ):
         '''
         Must call muster.submit_***() and return the id of the created job

@@ -1829,7 +1829,7 @@ class Folder(Versionable, FolderMixin):
             raise RuntimeError("Cannot use %r: %s" % (path, str(error)))
         return path
 
-    def create_new_versions(self, versions, also_validate, in_repo=False, heritate_previous_version=False, message=''):
+    def create_new_versions(self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''):
         # TODO: remove also_validate option
         path = self.path()
         if not os.path.isdir(path):
@@ -1852,13 +1852,17 @@ class Folder(Versionable, FolderMixin):
 
             vs_system.publish(self, message or "New Version", also_validate)
 
-            if heritate_previous_version and valid_version:
+            if inherit_previous_version and valid_version:
                 head_version_path = vs_system.get_path(self, version=head_version, in_repo=True)
                 print(head_version_path)
                 print(os.path.isdir(head_version_path))
 
                 if os.path.isdir(old_version_path):
-                    copy_folder(old_version_path, head_version_path, if_exists_behavior=UPDATE_IF_EXISTS)
+                    # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
+                    copy_folder(old_version_path, head_version_path,
+                                logger=logging.getLogger("kabaret.smks_studio.files").info,
+                                if_exists_behavior=UPDATE_IF_EXISTS,
+                                filter_pattern=".*")
                     print('Copied folder', old_version_path)
 
         head_rev = vs_system.get_version_revision(self, head_version)
@@ -1875,19 +1879,19 @@ class Folder(Versionable, FolderMixin):
 
         return versioned_path
 
-    def create_new_version(self, version, also_validate, in_repo=False, heritate_previous_version=False, message=''):
+    def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
         if not version:
             version = self.compute_new_version()
 
-        return self.create_new_versions([version], also_validate, in_repo, heritate_previous_version=heritate_previous_version, message=message)
+        return self.create_new_versions([version], also_validate, in_repo, inherit_previous_version=inherit_previous_version, message=message)
 
-    def ensure_version_exists(self, version, in_repo=False, heritate_previous_version=False):
+    def ensure_version_exists(self, version, in_repo=False, inherit_previous_version=False):
         vs_system = self.root().project().versioning_system()
         try:
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
             self.ensure_folder_usable(versioned_path)
         except:
-            return self.create_new_version(version, False, in_repo, heritate_previous_version=heritate_previous_version)
+            return self.create_new_version(version, False, in_repo, inherit_previous_version=inherit_previous_version)
         else:
             return versioned_path
 

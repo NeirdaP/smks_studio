@@ -1,3 +1,4 @@
+import fnmatch
 import os
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx']
@@ -97,7 +98,7 @@ def file_size(path):
 
 
 def copy_file(source, destination_folder, destination_name='',
-              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False):
+              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False, filter_pattern=None):
     import shutil
     import os
 
@@ -134,15 +135,15 @@ def copy_file(source, destination_folder, destination_name='',
 
         with open(destination, 'w'):
             pass
-
-        shutil.copy2(source, destination)
+        if not fnmatch.fnmatch(os.path.basename(source), filter_pattern):
+            shutil.copy2(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
 
 
 def copy_folder(source, destination_folder, destination_name=None, if_exists_behavior=REPLACE_IF_EXISTS,
-                logger=None):
+                logger=None, filter_pattern=None):
     import shutil
     import os
 
@@ -183,7 +184,8 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
             for j, file in enumerate(files):
                 if len(files) > 0:
                     logger("Copy %s \nprogress:%s" % (relative_dir, str(100*(j+1)/len(files))))
-                copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, None)
+                copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, None,
+                          filter_pattern=filter_pattern)
             shutil.copystat(source, destination_folder)
     return destination_folder
 
