@@ -278,12 +278,14 @@ class ShotStatus(TaskStatusValue):
 
 class Shot(TasksGroupTask):
 
+    # Matching dict to synchro kitsu tasks name with kabaret tasks type
     TASK_TYPES = {
         "Layout": LayoutTask,
         "Confo_Layout": LayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
         "Confo_anim": ConfoAnimTask,
+        "Confo_Anim": ConfoAnimTask,
         "Lighting": LightingTask,
         "Compositing": CompTask,
         "FX": FXTask
@@ -301,7 +303,6 @@ class Shot(TasksGroupTask):
     film = flow.Param("").ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
-
 
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
@@ -560,9 +561,13 @@ class Shot(TasksGroupTask):
                 "*%s*:camera*" % self.name()]
 
     def reset_tasks_types(self):
+        """
+        Use TASK_TYPES dict to redefine task types
+        """
         for name in self.tasks.mapped_names():
-            type = self.TASK_TYPES.get(name, ShotProductTask)
-            self.tasks.change_type(name, type)
+            type = self.TASK_TYPES.get(name, None)
+            if type is not None:
+                self.tasks.change_type(name, type)
 
     def available_task_types(self):
         return self.TASK_TYPES
