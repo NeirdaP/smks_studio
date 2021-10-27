@@ -1,6 +1,8 @@
 QtPy
 Pillow==8.0.1; python_version >= '3.6'
 Pillow==5.2.0; python_version <= '2.8'
+importlib-metadata
+pluggy
 kabaret
 kabaret.flow_button_pages
 kabaret.ingrid
