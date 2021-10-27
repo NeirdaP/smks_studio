@@ -1815,15 +1815,11 @@ class Folder(Versionable, FolderMixin):
             old_version_path = ''
             if valid_version:
                 old_version_path = vs_system.get_path(self, version=valid_version, in_repo=True)
-                print(old_version_path)
-                print(os.path.isdir(old_version_path))
 
             vs_system.publish(self, message or "New Version", also_validate)
 
             if inherit_previous_version and valid_version:
                 head_version_path = vs_system.get_path(self, version=head_version, in_repo=True)
-                print(head_version_path)
-                print(os.path.isdir(head_version_path))
 
                 if os.path.isdir(old_version_path):
                     # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
@@ -1831,7 +1827,8 @@ class Folder(Versionable, FolderMixin):
                                 logger=logging.getLogger("kabaret.smks_studio.files").info,
                                 if_exists_behavior=UPDATE_IF_EXISTS,
                                 skip_pattern=".*")
-                    print('Copied folder', old_version_path)
+                    logging.getLogger("kabaret.smks_studio.dev").\
+                        debug('Copied folder : {} to {}'.format(old_version_path, head_version_path))
 
         head_rev = vs_system.get_version_revision(self, head_version)
         work_rev = vs_system.get_version_revision(self, "WORK")
