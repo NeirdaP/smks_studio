@@ -402,7 +402,7 @@ class Muster(SmksObject):
             render_eids, cam_names, vrak_render_layer,
             first, last, step, image_extension, image_width, image_height, environment,
             template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            heritate_previous_render=False
+            inherit_previous_render=False
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
@@ -446,7 +446,7 @@ class Muster(SmksObject):
                 render_name = render_eid.rsplit('/', 1)[-1]
                 img_basename = scene_basename + '-Render_' + render_name
                 output_folder = render_folders.get_folder(img_basename, True)
-                destination_folder = output_folder.ensure_version_exists(version, in_repo=True, heritate_previous_version=heritate_previous_render)
+                destination_folder = output_folder.ensure_version_exists(version, in_repo=True, inherit_previous_version=inherit_previous_render)
                 pre_render_cmd = maya_render_vrak_hooker.get_muster_pre_render_cmd(
                     vrak_path, render_eid, project_name, project_tools_path,
                 )
@@ -495,7 +495,7 @@ class Muster(SmksObject):
             cam_names, render_layers, first, last, step, image_extension,
             image_width, image_height, environment, template_params,
             pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            heritate_previous_render=False
+            inherit_previous_render=False
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
