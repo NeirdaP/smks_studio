@@ -98,7 +98,18 @@ def file_size(path):
 
 
 def copy_file(source, destination_folder, destination_name='',
-              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False, filter_pattern=None):
+              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False, skip_pattern=None):
+    """
+    Copy a source file into a folder
+    :param (str) source: Source path
+    :param (str) destination_folder: Destination folder path
+    :param (str) destination_name: Optional destination file name (otherwise it will take the source file name)
+    :param (int) if_exists_behavior: Different behavior
+    :param logger: Logger
+    :param ensure_dir_exists:
+    :param (str) skip_pattern: fnmatch pattern of the file name that will be skip
+    :return: Destination file
+    """
     import shutil
     import os
 
@@ -135,7 +146,7 @@ def copy_file(source, destination_folder, destination_name='',
 
         with open(destination, 'w'):
             pass
-        if not fnmatch.fnmatch(os.path.basename(source), filter_pattern):
+        if not fnmatch.fnmatch(os.path.basename(source), skip_pattern):
             shutil.copy2(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
@@ -143,7 +154,17 @@ def copy_file(source, destination_folder, destination_name='',
 
 
 def copy_folder(source, destination_folder, destination_name=None, if_exists_behavior=REPLACE_IF_EXISTS,
-                logger=None, filter_pattern=None):
+                logger=None, skip_pattern=None):
+    """
+    Copy a source folder with all its files to a destination folder
+    :param (str) source: Source folder path
+    :param (str) destination_folder: Destination folder path
+    :param (str) destination_name: Optional additional folder
+    :param (int) if_exists_behavior: Behavior if the folder already exists
+    :param logger: Logger
+    :param skip_pattern: fnmatch pattern that will skip copying files
+    :return: Destination folder
+    """
     import shutil
     import os
 
@@ -185,7 +206,7 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
                 if len(files) > 0:
                     logger("Copy %s \nprogress:%s" % (relative_dir, str(100*(j+1)/len(files))))
                 copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, None,
-                          filter_pattern=filter_pattern)
+                          skip_pattern=skip_pattern)
             shutil.copystat(source, destination_folder)
     return destination_folder
 
