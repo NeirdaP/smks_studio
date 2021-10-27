@@ -813,6 +813,7 @@ class SupaSaveClientAction(flow.Action):
         return True
 
     def get_child_relative_oid(self, relation):
+        # use on_validate_options of targeted publish action
         if relation is SupaSaveClientAction.on_validate_options:
             try:
                 self._get_publish_action()

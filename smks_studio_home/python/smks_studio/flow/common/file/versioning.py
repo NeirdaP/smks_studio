@@ -1046,6 +1046,7 @@ class PublishWorkAction(VersioningAction):
         return self._file_object().is_versioned()
 
     def get_child_relative_oid(self, relation):
+        # find on_validate_options from parents
         if relation is PublishWorkAction.on_validate_options:
             relative = None
             try:
@@ -1149,6 +1150,7 @@ class PublishFilesAction(flow.Action):
         return True
 
     def get_child_relative_oid(self, relation):
+        # find on_validate_options from parents
         if relation is PublishFilesAction.on_validate_options:
             relative = None
             try:
@@ -1221,6 +1223,7 @@ class PublishAll(smks_flow.SmksAction):
         self._files_to_publish = []
 
     def get_child_relative_oid(self, relation):
+        # find on_validate_options from parents
         if relation is PublishAll.on_validate_options:
             relative = None
             try:
