@@ -5,6 +5,7 @@ import os
 # lib imports
 
 import kabaret.flow as flow
+from smks_kabaret import flow as smks_flow
 
 from .video import VLC, QuickTime
 from .images import PDPlayer
@@ -795,6 +796,9 @@ class SupaSaveClientAction(flow.Action):
     publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
     validate = flow.Param(True).ui(editor='bool')
 
+    # TODO: use SmksRelative to use directly Publish action of the corresponding task
+    on_validate_options = smks_flow.SmksRelative(cached=True)
+
     CANCEL, OK = 'Cancel', 'Publish'
 
     def allow_context(self, context):
@@ -807,6 +811,16 @@ class SupaSaveClientAction(flow.Action):
         except ImportError:
             return False
         return True
+
+    def get_child_relative_oid(self, relation):
+        if relation is SupaSaveClientAction.on_validate_options:
+            try:
+                self._get_publish_action()
+            except AttributeError:
+                pass
+            else:
+                return self._get_publish_action().on_validate_options.oid()
+        return None
 
     def needs_dialog(self):
         return True
