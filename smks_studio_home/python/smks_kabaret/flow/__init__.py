@@ -849,7 +849,7 @@ class SmksConnection(flow.Connection):
 
 class SmksRelative(flow.Relative):
     """
-    Override of flow.Relative which ask parent for the object to reference
+    Override of flow.Relative which asks parent for the object to reference
     Implements get_child_relative_oid in parent to make this relation works
     get_child_relative_oid should take this relation as parameter and
     should return the oid of the referenced object (this oid can be relative to itself)
