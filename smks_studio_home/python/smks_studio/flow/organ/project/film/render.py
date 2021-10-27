@@ -447,7 +447,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, render_folders, maya_project_path,
-            settings_dict, environment, muster_template_params
+            settings_dict, environment, muster_template_params, inherit_previous_render
     ):
         version = settings_dict['version']
         render_eids = settings_dict['render.vrak_render_eids']
@@ -474,7 +474,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,
                 template_params=muster_template_params, pools=pools, priority=priority,
-                packet_size=packet_size, paused=paused
+                packet_size=packet_size, paused=paused, inherit_previous_render=inherit_previous_render
             )
         else:
             job_ids = muster.submit_vray_job(
@@ -484,7 +484,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,
                 template_params=muster_template_params, pools=pools, priority=priority,
-                packet_size=packet_size, paused=paused
+                packet_size=packet_size, paused=paused, inherit_previous_render=inherit_previous_render
             )
         return job_ids
 
