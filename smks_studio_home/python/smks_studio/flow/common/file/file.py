@@ -1862,7 +1862,7 @@ class Folder(Versionable, FolderMixin):
                     copy_folder(old_version_path, head_version_path,
                                 logger=logging.getLogger("kabaret.smks_studio.files").info,
                                 if_exists_behavior=UPDATE_IF_EXISTS,
-                                filter_pattern=".*")
+                                skip_pattern=".*")
                     print('Copied folder', old_version_path)
 
         head_rev = vs_system.get_version_revision(self, head_version)

@@ -104,10 +104,10 @@ def copy_file(source, destination_folder, destination_name='',
     :param (str) source: Source path
     :param (str) destination_folder: Destination folder path
     :param (str) destination_name: Optional destination file name (otherwise it will take the source file name)
-    :param (int) if_exists_behavior: Different behavior
-    :param logger: Logger
+    :param (int) if_exists_behavior: REPLACE_IF_EXISTS, UPDATE_IF_EXISTS, RENAME_IF_EXISTS : Behavior if the folder already exists
+    :param logger: Function that permit to treat messages
     :param ensure_dir_exists:
-    :param (str) skip_pattern: fnmatch pattern of the file name that will be skip
+    :param (str) skip_pattern: fnmatch pattern which will skip file copy
     :return: Destination file
     """
     import shutil
@@ -162,7 +162,7 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
     :param (str) destination_name: Optional additional folder
     :param (int) if_exists_behavior: Behavior if the folder already exists
     :param logger: Logger
-    :param skip_pattern: fnmatch pattern that will skip copying files
+    :param skip_pattern: fnmatch pattern which will skip file copy
     :return: Destination folder
     """
     import shutil
