@@ -6,10 +6,11 @@ from kabaret import flow
 
 try:
     from sqarf import QATest
-    from kabaret.sqarf_flow import QARun
+    from kabaret.sqarf_flow.qagroup import QAGroup
 except ImportError:
+    QAGroup = flow.Object
     QATest = object
-    QARun = flow.Action
+    RunQATestsAction = flow.Action
 
 from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation, SmksObject
 from smks_studio.utils.flow_utils import ActionMirror
@@ -249,13 +250,6 @@ class NoQATest(QATest):
             tested.oid()
         )
 
-class WorkQARun(QARun):
-
-    _work = flow.Parent()
-
-    def get_test_types(self):
-        return self._work.get_scarf_test_types()
-
 
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     INGEST_PRIORITY = 100
@@ -269,9 +263,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     main_source = SmksConnection(flow.Object)
     basename = flow.Param("").ui(hidden=True).watched()
 
-    
     edit = flow.Child(EditFile)
-    QA = flow.Child(WorkQARun)
+    QA = flow.Child(QAGroup)
     publish = flow.Child(PublishAll)
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
 
