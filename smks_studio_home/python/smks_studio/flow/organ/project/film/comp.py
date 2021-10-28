@@ -280,7 +280,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
         if namespace is None:
             namespace = 'render'
         return self._with_namespace(namespace, dict(
-            render_node_names=[ str(i) for i in self.render_node_names.get() ], # avoid unicodes !!!
+            render_node_names=[str(i) for i in self.render_node_names.get()],  # avoid unicodes !!!
         ))
 
 
@@ -440,7 +440,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             script_object, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params
+            settings_dict, environment, muster_template_params, inherit_previous_render
         ):
         from smks_studio.flow.muster import Muster
 

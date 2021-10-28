@@ -10,12 +10,11 @@ from collections import OrderedDict
 
 from six import string_types as basestring
 
-from kabaret import flow, flow as flow
+from kabaret import flow
 from kabaret.app import resources
 
-from smks_kabaret.flow import SmksAction, SmksObject
+from smks_kabaret import flow as smks_flow
 from smks_kabaret.utils import find_attr_in_parents
-from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 
 from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.file.path import FolderMixin
@@ -52,7 +51,7 @@ class TestFiles(flow.Map, FolderMixin):
         return os.path.join(self.root().project().path(), '.unit_test')
 
 
-class VersioningUnitTest(SmksAction):
+class VersioningUnitTest(smks_flow.SmksAction):
     _vs_system = flow.Parent()
     _test_files = flow.Child(TestFiles)
 
@@ -215,7 +214,7 @@ class VersioningUnitTest(SmksAction):
 
 
 
-class VersioningSystem(SmksObject):
+class VersioningSystem(smks_flow.SmksObject):
     unit_test = flow.Child(VersioningUnitTest)
 
     def is_versioned(self, file):
@@ -538,7 +537,7 @@ class VersionExploreAction(ExploreEditAction):
         return self._entry.get_filename()
 
 
-class ValidateAction(SmksAction):
+class ValidateAction(smks_flow.SmksAction):
 
     ICON = 'validate'
 
@@ -570,7 +569,7 @@ class ValidateAction(SmksAction):
         return self._history._file.trigger_on_validate()
 
 
-class UseThisVersionAsWorkAction(SmksAction):
+class UseThisVersionAsWorkAction(smks_flow.SmksAction):
     ICON = 'reset'
 
     _entry = flow.Parent()
@@ -609,7 +608,7 @@ class UseThisVersionAsWorkAction(SmksAction):
         return self.get_result(goto=file.oid())
 
 
-class AddVersionAction(SmksAction):
+class AddVersionAction(smks_flow.SmksAction):
     ICON = 'add'
 
     _entry = flow.Parent()
@@ -631,7 +630,7 @@ class AddVersionAction(SmksAction):
         self._history.touch()
 
 
-class RemoveVersionAction(SmksAction):
+class RemoveVersionAction(smks_flow.SmksAction):
     ICON = 'delete'
 
     _entry = flow.Parent()
@@ -845,7 +844,7 @@ class HistoryGroup(flow.Object):
         return self.versions.mapped_items()
 
 
-class VersioningAction(SmksAction):
+class VersioningAction(smks_flow.SmksAction):
 
     def allow_context(self, context):
         try:
@@ -1030,7 +1029,7 @@ class PublishWorkAction(VersioningAction):
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
-    on_validate_options = flow.Mirror(OnValidateOptions)
+    on_validate_options = smks_flow.SmksRelative(cached=True)
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1046,17 +1045,18 @@ class PublishWorkAction(VersioningAction):
             return False
         return self._file_object().is_versioned()
 
-    def compute_child_value(self, child_value):
-        if child_value is self.on_validate_options:
+    def get_child_relative_oid(self, relation):
+        # find on_validate_options from parents
+        if relation is PublishWorkAction.on_validate_options:
+            relative = None
             try:
-                self.on_validate_options.set(self._file.on_validate_options)
+                relative = self._file.on_validate_options
             except AttributeError:
-                try:
-                    self.on_validate_options.set(self._file.get_on_validate_options())
-                except AttributeError:
-                    pass
-        else:
-            super(PublishWorkAction, self).compute_child_value(child_value)
+                options_getter = find_attr_in_parents(self, "get_on_validate_options", 2)
+                if options_getter:
+                    relative = options_getter()
+            return relative.oid() if relative else None
+        return None
 
     def get_buttons(self):
         file = self._file_object()
@@ -1140,7 +1140,7 @@ class ValidateLastVersionAction(VersioningAction):
 
 class PublishFilesAction(flow.Action):
     publish_message = flow.Param('__ Publish All __')
-    on_validate_options = flow.Mirror(OnValidateOptions)
+    on_validate_options = smks_flow.SmksRelative(cached=True)
 
     CANCEL, OK = "Cancel", "Publish"
 
@@ -1149,17 +1149,18 @@ class PublishFilesAction(flow.Action):
     def allow_context(self, context):
         return True
 
-    def compute_child_value(self, child_value):
-        if child_value is self.on_validate_options:
+    def get_child_relative_oid(self, relation):
+        # find on_validate_options from parents
+        if relation is PublishFilesAction.on_validate_options:
+            relative = None
             try:
-                self.on_validate_options.set(self._mng.parent.on_validate_options)
+                relative = self._mng.parent.on_validate_options
             except AttributeError:
-                try:
-                    self.on_validate_options.set(self._mng.parent.get_on_validate_options())
-                except AttributeError:
-                    pass
-        else:
-            super(PublishFilesAction, self).compute_child_value(child_value)
+                options_getter = find_attr_in_parents(self, "get_on_validate_options", 2)
+                if options_getter:
+                    relative = options_getter()
+            return relative.oid() if relative else None
+        return None
 
     def needs_dialog(self):
         return True
@@ -1203,14 +1204,14 @@ class PublishFilesAction(flow.Action):
         return self.get_result()
 
 
-class PublishAll(SmksAction):
+class PublishAll(smks_flow.SmksAction):
     ICON = 'rvs_publish'
 
     _parent = flow.Parent()
 
     publish_message = flow.Param("First version")
     validate = flow.BoolParam(False)
-    on_validate_options = flow.Mirror(OnValidateOptions)
+    on_validate_options = smks_flow.SmksRelative("")
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1221,17 +1222,18 @@ class PublishAll(SmksAction):
         super(PublishAll, self).__init__(parent, name)
         self._files_to_publish = []
 
-    def compute_child_value(self, child_value):
-        if child_value is self.on_validate_options:
+    def get_child_relative_oid(self, relation):
+        # find on_validate_options from parents
+        if relation is PublishAll.on_validate_options:
+            relative = None
             try:
-                self.on_validate_options.set(self._parent.on_validate_options)
+                relative = self._parent.on_validate_options
             except AttributeError:
-                try:
-                    self.on_validate_options.set(self._parent.get_on_validate_options())
-                except AttributeError:
-                    pass
-        else:
-            super(PublishWorkAction, self).compute_child_value(child_value)
+                options_getter = find_attr_in_parents(self, "get_on_validate_options", 2)
+                if options_getter:
+                    relative = options_getter()
+            return relative.oid() if relative else None
+        return None
 
     def action_brief(self):
         if self._files_to_publish:
@@ -1297,7 +1299,7 @@ class PublishAll(SmksAction):
         return result
 
 
-class Versionable(SmksObject):
+class Versionable(smks_flow.SmksObject):
 
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 

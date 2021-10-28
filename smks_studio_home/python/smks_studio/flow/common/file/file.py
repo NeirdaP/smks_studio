@@ -6,9 +6,12 @@ import os
 import getpass
 import logging
 import functools
-
+import shutil
 
 from threading import Thread
+
+from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
+
 try:
     from queue import Queue, Empty
 except ImportError:
@@ -1826,22 +1829,7 @@ class Folder(Versionable, FolderMixin):
             raise RuntimeError("Cannot use %r: %s" % (path, str(error)))
         return path
 
-    def ensure_version_exists(self, version, in_repo=False):
-        vs_system = self.root().project().versioning_system()
-        try:
-            versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
-            self.ensure_folder_usable(versioned_path)
-        except:
-            return self.create_new_version(version, False, in_repo)
-        else:
-            return versioned_path
-
-    def create_new_version(self, version, also_validate, in_repo=False, message=''):
-        if not version:
-            version = self.compute_new_version()
-        return self.create_new_versions([version], also_validate, in_repo, message)
-
-    def create_new_versions(self, versions, also_validate, in_repo=False, message=''):
+    def create_new_versions(self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''):
         # TODO: remove also_validate option
         path = self.path()
         if not os.path.isdir(path):
@@ -1856,7 +1844,23 @@ class Folder(Versionable, FolderMixin):
             if also_validate:
                 vs_system.add_version_to_version(self, valid_version, head_version)
         else:
+            old_version_path = ''
+            if valid_version:
+                old_version_path = vs_system.get_path(self, version=valid_version, in_repo=True)
+
             vs_system.publish(self, message or "New Version", also_validate)
+
+            if inherit_previous_version and valid_version:
+                head_version_path = vs_system.get_path(self, version=head_version, in_repo=True)
+
+                if os.path.isdir(old_version_path):
+                    # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
+                    copy_folder(old_version_path, head_version_path,
+                                logger=logging.getLogger("kabaret.smks_studio.files").info,
+                                if_exists_behavior=UPDATE_IF_EXISTS,
+                                skip_pattern=".*")
+                    logging.getLogger("kabaret.smks_studio.dev").\
+                        debug('Copied folder : {} to {}'.format(old_version_path, head_version_path))
 
         head_rev = vs_system.get_version_revision(self, head_version)
         work_rev = vs_system.get_version_revision(self, "WORK")
@@ -1871,6 +1875,22 @@ class Folder(Versionable, FolderMixin):
             self.ensure_folder_usable(versioned_path)
 
         return versioned_path
+
+    def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
+        if not version:
+            version = self.compute_new_version()
+
+        return self.create_new_versions([version], also_validate, in_repo, inherit_previous_version=inherit_previous_version, message=message)
+
+    def ensure_version_exists(self, version, in_repo=False, inherit_previous_version=False):
+        vs_system = self.root().project().versioning_system()
+        try:
+            versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
+            self.ensure_folder_usable(versioned_path)
+        except:
+            return self.create_new_version(version, False, in_repo, inherit_previous_version=inherit_previous_version)
+        else:
+            return versioned_path
 
     def trash_local(self):
         return
