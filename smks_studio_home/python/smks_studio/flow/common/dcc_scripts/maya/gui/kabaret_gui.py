@@ -10,6 +10,7 @@ except ImportError:
 from qtpy import QtCore, QtWidgets
 
 from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
+from smks_kabaret.app.ui.gui.widgets.flow.flow_view import SmksDialogView
 
 from kabaret.app.ui.gui.widgets.flow.flow_view import FlowContextView as _FlowContextView, FlowView
 from kabaret.app.ui.gui.widgets.flow.flow_view import CustomPageHost, FlowDialogView
@@ -201,7 +202,7 @@ class MayaFlowPage(QtWidgets.QWidget):
             self.run_action(action_oid, None)
             return
 
-        dialog = FlowDialogView(
+        dialog = SmksDialogView(
             self.session,
             view_id=None,
             source_view_id=self.view.view_id(),
