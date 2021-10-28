@@ -195,18 +195,6 @@ class SmksDialogView(FlowDialogView):
         self.setMinimumSize(size*0.7)
         self.resize(size)
 
-    def resizeEvent(self, event):
-        super(SmksDialogView, self).resizeEvent(event)
-        try:
-            screen = QtWidgets.QApplication.instance().desktop().screenGeometry(self)
-        except AttributeError:
-            pass
-        else:
-            if self._position.isNull() or self._position == self.pos():
-                self._position = (screen.size() - self.rect().size()) * 0.5
-                self._position = QtCore.QPoint(self._position.width(), self._position.height())
-                self.move(self._position)
-
 
 class SmksFlowView(FlowView):
 

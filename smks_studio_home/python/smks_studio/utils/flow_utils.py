@@ -95,6 +95,16 @@ class SyncWithDiskAction(ParentLoggedFuncAction):
 
 class OnValidateOptions(flow.Object):
 
+    def __init__(self, parent, name):
+        super(OnValidateOptions, self).__init__(parent, name)
+        for rel in self._mng.relations():
+            if rel._ui.get('editor_type') == 'bool':
+                rel.watched()
+
+    def child_value_changed(self, child_value):
+        self.touch()
+        self._mng.parent.touch()
+
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
         try:

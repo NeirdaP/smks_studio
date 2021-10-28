@@ -159,6 +159,26 @@ class OpenRenderLayer(PDPlayer):
         else:
             super(OpenRenderLayer, self).child_value_changed(child_value)
 
+class ValidateAllRenderFolders(SmksAction):
+
+    _render_folders = flow.Parent()
+
+    DEFAULT_MESSAGE = "Are you sure to validate all the layers ?"
+    CANCEL, OK = "No", "Yes"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set(self.DEFAULT_MESSAGE)
+        return [self.OK, self.CANCEL]
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
+        for layer in self._render_folders.mapped_items():
+            layer.do_validate_last_version()
 
 class RenderFolders(flow.Map, FolderMixin):
     ICON = 'folder'
@@ -168,6 +188,7 @@ class RenderFolders(flow.Map, FolderMixin):
     explore = flow.Child(ExploreRenderLayersAction)
     open_render = flow.Child(OpenRenderLayer).ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendToProdTrackerAction)
+    validate_all_layers = flow.Child(ValidateAllRenderFolders)
 
     @classmethod
     def mapped_type(cls):
@@ -447,7 +468,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, render_folders, maya_project_path,
-            settings_dict, environment, muster_template_params
+            settings_dict, environment, muster_template_params, inherit_previous_render
     ):
         version = settings_dict['version']
         render_eids = settings_dict['render.vrak_render_eids']
@@ -474,7 +495,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,
                 template_params=muster_template_params, pools=pools, priority=priority,
-                packet_size=packet_size, paused=paused
+                packet_size=packet_size, paused=paused, inherit_previous_render=inherit_previous_render
             )
         else:
             job_ids = muster.submit_vray_job(
@@ -484,7 +505,7 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
                 first=first, last=last, step=step, image_extension=image_extension,
                 image_width=image_width, image_height=image_height, environment=environment,
                 template_params=muster_template_params, pools=pools, priority=priority,
-                packet_size=packet_size, paused=paused
+                packet_size=packet_size, paused=paused, inherit_previous_render=inherit_previous_render
             )
         return job_ids
 

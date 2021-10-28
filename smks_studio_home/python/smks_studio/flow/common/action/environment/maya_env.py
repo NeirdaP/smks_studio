@@ -146,11 +146,15 @@ class CustomPluginEnvironment(PluginEnvironment):
 
 class VrayEnvironment(PluginEnvironment):
     vray_root = flow.Param('I:/bin/_OFFICIALVRAY')
+    local_vray_root = flow.Param('C:/software/_OFFICIALVRAY')
     vray_version = CustomizableParam('43000')
     custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
     def get_vray_dir(self, maya_version):
         vray_build = self.vray_version.get()
+        vray_dir = os.path.join(self.local_vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, maya_version))
+        if os.path.exists(vray_dir):
+            return vray_dir
         vray_dir = os.path.join(self.vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, maya_version))
         return vray_dir
 
@@ -208,7 +212,7 @@ class VrayEnvironment(PluginEnvironment):
 
     def status(self, editor_version):
         vray_build = self.vray_version.get()
-        vray_dir = os.path.join(self.vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, editor_version))
+        vray_dir = self.get_vray_dir(editor_version)
 
         if not vray_dir or not os.path.exists(vray_dir):
             return False, "Cannot find %r" % vray_dir
@@ -226,6 +230,7 @@ class VrayEnvironment(PluginEnvironment):
     def copy(self, other_env):
         super(VrayEnvironment, self).copy(other_env)
         self.vray_root.set(other_env.vray_root.get())
+        self.local_vray_root.set(other_env.local_vray_root.get())
         self.vray_version.set(other_env.vray_version.get())
         self.custom_plugins_path.set(other_env.custom_plugins_path.get())
 
