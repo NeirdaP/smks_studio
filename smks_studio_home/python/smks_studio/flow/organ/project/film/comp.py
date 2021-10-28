@@ -280,7 +280,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
         if namespace is None:
             namespace = 'render'
         return self._with_namespace(namespace, dict(
-            render_node_names=[ str(i) for i in self.render_node_names.get() ], # avoid unicodes !!!
+            render_node_names=[str(i) for i in self.render_node_names.get()],  # avoid unicodes !!!
         ))
 
 
@@ -440,7 +440,7 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             script_object, vrak_object, render_folders, project_path,
-            settings_dict, environment, muster_template_params
+            settings_dict, environment, muster_template_params, inherit_previous_render
         ):
         from smks_studio.flow.muster import Muster
 
@@ -521,7 +521,10 @@ class InitializeCompAction(RunJobAction):
         return self._comp.init_jobs
 
     def get_buttons(self):
-        return [self.CANCEL, self.FORCE]
+        if os.path.exists(self._comp.script.path()):
+            return [self.CANCEL, self.FORCE]
+        else:
+            return super(InitializeCompAction, self).get_buttons()
 
     def _configure_job(self, job, button):
         job.inputs.set(self.inputs.get())
@@ -530,9 +533,9 @@ class InitializeCompAction(RunJobAction):
         self._get_jobs(button)._added_layers.set(self.inputs.get())
 
     def run(self, button):
-        if button == self.FORCE or not os.path.exists(self._comp.script.path()):
-            self._comp.log.add_entry('Initialize', 'Running Compo scene initialization.')
-            super(InitializeCompAction, self).run(button)
+        if button is self.CANCEL:
+            return
+        super(InitializeCompAction, self).run(button)
 
 
 class AddInputChoices(CompInputChoices):
@@ -629,7 +632,7 @@ class UpdateRangeAction(NukeToolActionScript):
 
 
 def show_read_manager():
-    from smks_studio.flow.organ.organ_procs.nuke import read_manager
+    from smks_studio.flow.common.dcc_scripts.nuke import read_manager
     read_manager.show_panel()
 
 
@@ -658,8 +661,12 @@ class InitCompJob(NukeLocalJob):
     templates = flow.Param("None", CompTemplateChoices)
     reset = flow.Param(False).ui(editor='bool', editable=False)
 
-    _shot = flow.Parent(3)
+
     _comp = flow.Parent(2)
+    _shot = flow.Parent(3)
+    _sequence = flow.Parent(5)
+    _film = flow.Parent(7)
+
 
     def get_log_filename(self):
         comp_path = self.get_comp_script()
@@ -718,7 +725,7 @@ class InitCompJob(NukeLocalJob):
         import nuke  # @UnresolvedImport
         import os
 
-        from smks_studio.flow.organ.organ_procs.nuke.smks_nodes import configure_write_node
+        from smks_studio.flow.common.dcc_scripts.nuke.smks_nodes import configure_write_node
         from smks_studio.flow.common.dcc_scripts.nuke import utils
 
         comp = self._comp.script
@@ -810,11 +817,15 @@ class InitCompJob(NukeLocalJob):
                 w = nuke.nodes.Write(name="Out")
                 configure_write_node(w)
                 nuke.nodes.Viewer(name="Viewer")
-        worker.set_progress(1, NB_STEPS, 'Importing Template.')
 
+
+        worker.set_progress(1, NB_STEPS, 'Importing Template.')
         if template:
             if template.path_exists():
-                utils.import_file(template.path())
+                utils.import_template(template_path=template.path(),
+                                      shot=self._shot,
+                                      sequence=self._sequence,
+                                      film=self._film)
 
         worker.set_progress(2, NB_STEPS, 'Save Compo %r' % comp_script)
         nuke.scriptSave(comp_script.replace('\\', '/'))

@@ -9,12 +9,9 @@
 # lib imports
 
 import os
-
 import kabaret.flow as flow
-
 from smks_studio.flow.common.action.photoshop import PhotoshopEdit
 from smks_studio.flow.common.file.file import File
-
 
 class PhotoshopDocument(File):
     ICON = 'photoshop'

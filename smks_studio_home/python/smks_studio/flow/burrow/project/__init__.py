@@ -346,7 +346,7 @@ class CompExtensionValue(flow.values.ChoiceValue):
     STRICT_CHOICES = False
 
     def choices(self):
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
+        import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
         return [''] + out_config.get_config_names()
 
 

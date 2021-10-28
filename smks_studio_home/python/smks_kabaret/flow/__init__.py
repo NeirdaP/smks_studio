@@ -426,6 +426,14 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
 
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
+    """
+    Override of flow.Action
+    If you use this class, you can define DEFAULT_MESSAGE, CANCEL and OK attributes to have default
+    behavior for Action (you don't have to implements needs_dialog and get_buttons)
+    if DEFAULT_MESSAGE is not empty, the action will use a dialog
+    Use USER_RESTRICTION to restrict action to a certain type of user (e.g. USER_RESTRICTION = UserType.LEAD_ARTIST)
+
+    """
     CANCEL, OK = 'Cancel', 'Run'
     DEFAULT_MESSAGE = ''
     USER_RESTRICTION = None
@@ -448,6 +456,9 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         return True
 
     def _destroy(self):
+        """
+        remove from the database the keys of this object
+        """
         for rel in self._mng.relations():
             if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
                 continue
@@ -470,6 +481,12 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         return [self.CANCEL, self.OK]
 
     def _fill_ui(self, ui):
+        """
+        Define a default style
+        use a 'delete' icon if the action's name reference to an act of deletion ('remove, 'delete')
+        make a tooltip from the `action_brief` method
+        if the action needs a dialog, it add '...' to the label
+        """
         super(SmksAction, self)._fill_ui(ui)
 
         if ui.get('icon', 'action') == 'action' and 'remove' in self.name() or 'delete' in self.name():
@@ -485,17 +502,28 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
             ui["label"] = title.title() + '...'
 
     def action_brief(self):
+        """
+        :return: a string describing what's the purpose of the action, by default, it returns the action
+        docstring
+        """
         import inspect
         for class_ in inspect.getmro(self.__class__)[:-1]:
             if class_.__doc__:
                 return class_.__doc__
 
     def set_error_message(self, message):
+        """
+        set a formatted string to the `message` param
+        """
         from smks_studio.utils.html import error_message
         self.message.set(error_message(message))
         return self.get_result(close=False)
 
     def set_warning_message(self, message, solution=""):
+        """
+        set a formatted string to the `message` param
+        you can set a second parameter to indicate how to tackle the warning
+        """
         from smks_studio.utils.html import warning_message
         self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
 
@@ -818,3 +846,30 @@ class SmksConnection(flow.Connection):
     def __init__(self, related_type=None, ref_type=None):
         super(SmksConnection, self).__init__(ref_type=ref_type or _smks_ref(related_type))
 
+
+class SmksRelative(flow.Relative):
+    """
+    Override of flow.Relative which asks parent for the object to reference
+    Implements get_child_relative_oid in parent to make this relation works
+    get_child_relative_oid should take this relation as parameter and
+    should return the oid of the referenced object (this oid can be relative to itself)
+    """
+
+    def __init__(self, cached=True):
+        """
+        :param cached: if True, store once the relative oid and will not recompute the
+        get_child_relative_oid from parent
+        """
+        super(SmksRelative, self).__init__(None)
+        self._cached = cached
+
+    def get_relative_oid(self, owner):
+        if self._relative_oid and self._cached:
+            return self._relative_oid
+
+        try:
+            self._relative_oid = owner.get_child_relative_oid(self)
+        except (AttributeError, TypeError):
+            raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
+                                      "def get_child_relative_oid(self, relation): -> str".format(owner))
+        return self._relative_oid

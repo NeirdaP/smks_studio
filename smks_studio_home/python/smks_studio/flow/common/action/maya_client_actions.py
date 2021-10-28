@@ -5,6 +5,7 @@ import os
 # lib imports
 
 import kabaret.flow as flow
+from smks_kabaret import flow as smks_flow
 
 from .video import VLC, QuickTime
 from .images import PDPlayer
@@ -795,6 +796,9 @@ class SupaSaveClientAction(flow.Action):
     publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
     validate = flow.Param(True).ui(editor='bool')
 
+    # TODO: use SmksRelative to use directly Publish action of the corresponding task
+    on_validate_options = smks_flow.SmksRelative(cached=True)
+
     CANCEL, OK = 'Cancel', 'Publish'
 
     def allow_context(self, context):
@@ -807,6 +811,17 @@ class SupaSaveClientAction(flow.Action):
         except ImportError:
             return False
         return True
+
+    def get_child_relative_oid(self, relation):
+        # use on_validate_options of targeted publish action
+        if relation is SupaSaveClientAction.on_validate_options:
+            try:
+                self._get_publish_action()
+            except AttributeError:
+                pass
+            else:
+                return self._get_publish_action().on_validate_options.oid()
+        return None
 
     def needs_dialog(self):
         return True
@@ -996,10 +1011,11 @@ class AddVRAYSelectionSet(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya.utils import add_selection_to_set
+        from smks_studio.flow.common.dcc_scripts.maya.shading import VRAY_SELECTION_SET_PREFIX
 
         if button is self.CANCEL:
             return
-        add_selection_to_set("vray_sel_%s" % self.selection_tag.get())
+        add_selection_to_set("%s%s" % (VRAY_SELECTION_SET_PREFIX, self.selection_tag.get()))
 
 
 # class OpenLibraryBrowserAction(flow.Action):

@@ -55,16 +55,11 @@ class MayaShotTaskScene(MayaScene):
     def version_entry_type(self):
         return ShotMayaVersionHistoryEntry
 
+    def get_shot(self):
+        return self._shot_task.shot
+
     def shot_basename(self):
-        shot = self._shot_task.shot
-        seq = shot.sequence
-        film = seq.film
-
-        shot_name = shot.name()
-        seq_name = seq.name()
-        film_name = film.name()
-
-        return film_name + '_' + seq_name + '_' + shot_name
+        return self.get_shot().get_task_file_prefix()
 
     def path_basename(self):
         ext = self.path_extension()
@@ -72,7 +67,7 @@ class MayaShotTaskScene(MayaScene):
         
         task_name = self._shot_task.name()
         
-        return self.shot_basename() + '-' + task_name+ext
+        return self.shot_basename() + task_name+ext
 
     def get_environment_namespace(self):
         return self._shot_task.env_namespace()

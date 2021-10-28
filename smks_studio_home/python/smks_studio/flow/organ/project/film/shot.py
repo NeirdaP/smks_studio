@@ -18,7 +18,7 @@ from smks_studio.flow.organ.project.bank.asset import DepartmentsChoices
 
 from smks_studio.flow.common.file.cloning import CloneAction
 
-from .casting import Casting
+from smks_studio.flow.organ.project.casting import Casting
 from .anim import Anim, RumbaAnim
 from .anim_bake import AnimBake, RumbaBake
 from .lighting import Lighting
@@ -31,7 +31,7 @@ from .shot_summaries import Summaries
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 
-from smks_studio.utils.flow_utils import SyncWithDiskAction
+from smks_studio.utils.flow_utils import SyncWithDiskAction, ActionMirror
 
 
 class Montage(SmksObject):
@@ -136,6 +136,7 @@ class GenericShot(SmksObject, FolderMixin):
 
     sequence = flow.Parent(2).ui(hidden=True)
 
+
     explore = flow.Child(ExploreEditAction).ui(hidden=True)
     montage = flow.Child(Montage)
 
@@ -144,6 +145,16 @@ class GenericShot(SmksObject, FolderMixin):
 
     with flow.group("Tech"):
         remove_shot = flow.Child(RemoveThisShotAction).ui(hidden=True)
+
+    def get_task_file_prefix(self):
+        seq = self.sequence
+        film = seq.film
+
+        shot_name = self.name()
+        seq_name = seq.name()
+        film_name = film.name()
+
+        return film_name + '_' + seq_name + '_' + shot_name + '-'
 
     def get_settings(self):
         return self.sequence.film.settings
@@ -279,6 +290,38 @@ class GrabAction(CloneAction):
                 pass
         return result
 
+class OpenAnimMirrorAction(ActionMirror):
+
+    _shot = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenAnimMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._shot.anim.open_anim)
+
+class OpenLightingMirrorAction(ActionMirror):
+
+    _shot = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenLightingMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._shot.lighting.open_lighting)
+
+class OpenCompMirrorAction(ActionMirror):
+    _shot = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenCompMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._shot.comp.open_comp)
+
+
+class OpenPolishMirrorAction(ActionMirror):
+
+    _shot = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenPolishMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._shot.polish.open_polish)
+
 
 class Shot(GenericShot):
     """
@@ -295,10 +338,17 @@ class Shot(GenericShot):
     polish = flow.Child(Polish)
     casting = flow.Child(Casting).ui(sort_by="name")
 
-    src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
+    # Maybe create an "Open scene group" by using with flow.group
+    open_anim = flow.Child(OpenAnimMirrorAction).ui(hidden=True, label="Open Anim")
+    open_lighting = flow.Child(OpenLightingMirrorAction).ui(hidden=True, label="Open Lighting")
+    open_comp = flow.Child(OpenCompMirrorAction).ui(hidden=True, label="Open Comp")
+    open_polish = flow.Child(OpenPolishMirrorAction).ui(hidden=True, label="Open Polish")
 
+    src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
+
+
 
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())

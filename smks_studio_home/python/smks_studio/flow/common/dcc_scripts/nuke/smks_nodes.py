@@ -23,4 +23,4 @@ def SmksCreateNode(node_class, knobs="", inpanel=True):
 
 def configure_write_node(node):
     # TODO: change module for common.dcc_scripts
-    node['beforeRender'].setValue('import smks_studio.flow.organ.organ_procs.nuke.py_render as R; R.prepare_write_node(nuke.thisNode())')
+    node['beforeRender'].setValue('import smks_studio.flow.common.dcc_scripts.nuke.py_render as R; R.prepare_write_node(nuke.thisNode())')

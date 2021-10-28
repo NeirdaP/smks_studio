@@ -16,16 +16,22 @@ from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
+from smks_studio.flow.common.browsing.browser import FolderBrowser
 
 from smks_studio.flow.common.file.cloning import CloneAction
+from smks_studio.utils.flow_utils import ActionMirror
 
 from .mod import Mod
 from .facial import Facial
 from .setup import Setup
 from .cfx import CFXSetup
+from .crowd_setup import CrowdSetup
 from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
+from .for_crowd import ForCrowd
+from .crowd_anim import CrowdAnim
+from .crowd_asset_fx_map import CrowdAssetFXMap
 
 
 class RemoveAssetAction(SmksAction):
@@ -368,13 +374,301 @@ class GrabAction(CloneAction):
         return super(GrabAction, self).run(button)
 
 
+class FxFile(File):
+    NAME = 'Undefined'
+
+    _fxs = flow.Parent(1)
+    _shot = flow.Parent(4)
+
+    open = flow.Child(ExtensionBasedEditAction)
+
+    def path_dirname(self):
+        # Add an extra folder as requested by Niels:
+        d = super(FxFile, self).path_dirname()
+        return os.path.join(d, self.name())
+
+    def path_basename(self):
+        # use shot id as prefix:
+        shot = self._shot.name()
+
+        ext = self.path_extension()
+        ext = ext and ('.' + ext) or ''
+
+        return '%s-%s%s' % (shot, self.name(), ext)
+
+
+class FxFileChoice(flow.values.ChoiceValue):
+    CHOICES = dict()
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_file_type(self):
+        return self.CHOICES.get(self.get())
+
+    @classmethod
+    def register(cls, class_object):
+        cls.CHOICES[class_object.NAME] = class_object
+        return class_object
+
+
+@FxFileChoice.register
+class AEComp(FxFile):
+    ICON = 'afterfx'
+    NAME = 'After Effect'
+
+    # open = flow.Child(AfterFXEdit)
+
+    def path_extension(self):
+        return 'aep'
+
+
+class AddFxAction(flow.Action):
+    _fxs = flow.Parent()
+    type = flow.Param(AEComp.NAME, FxFileChoice)
+    scene_name = flow.Param('')
+
+    CANCEL, OK = 'Cancel', 'Create'
+
+    def allow_context(self, context):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Create new FX file:")
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        scene_name = self.scene_name.get().strip()
+        if not scene_name:
+            self.message.set('Please enter a scene name.')
+            return self.get_result(close=False)
+
+        scene_name = str(scene_name)
+        self._fxs.add(scene_name, self.type.get_file_type())
+        self._fxs.touch()
+
+
+class RemoveFx(flow.Action):
+    SHOW_IN_PARENT_INLINE = False
+
+    _fxs = flow.Parent()
+
+    confirm = flow.Param(False).ui(editor='bool')
+
+    def get_buttons(self):
+        self.confirm.set(False)
+        self.message.set('Warning: NO UNDO!')
+        return self._fxs.mapped_names()
+
+    def run(self, button):
+        if not self.confirm.get():
+            self.message.set('Please check the confirm box.')
+            return self.get_result(close=False)
+
+        self._fxs.remove(button)
+        self.message.set('Fx removed: ' + button)
+        self.confirm.set(False)
+        self._fxs.touch()
+        self.get_result(close=False, refresh=True)
+
+
+class FxScenes(flow.Map, FolderMixin):
+    add_new_fx = flow.Child(AddFxAction)
+    remove_fx = flow.Child(RemoveFx)
+
+    @classmethod
+    def mapped_type(cls):
+        return FxFile
+
+    def columns(self):
+        return ['Name', 'Info']
+
+    def _fill_row_style(self, style, item, row):
+        style['icon'] = ('icons.flow', item.ICON)
+
+    def _get_row_data(self, name, child):
+        exists = os.path.exists(child.path())
+        if exists:
+            is_reversionned = child.is_versioned()
+            if is_reversionned:
+                locker, is_me = child.get_lock_infos()
+                if locker:
+                    if is_me:
+                        lock_info = 'Locked by You'
+                    else:
+                        lock_info = 'Locked by ' + locker
+                else:
+                    lock_info = 'Available'
+            else:
+                lock_info = 'file is not reversionned :/'
+        else:
+            lock_info = 'file does not exists :/'
+
+        infos = '%s' % (lock_info,)
+
+        return dict(
+            Name=name,
+            Info=infos,
+        )
+
+    def _fill_row_cells(self, row, item):
+        row.update(self._get_row_data(item.name(), item))
+
+    def on_validate(self, file):
+        pass
+
+
+class CreateLocalFxFolderAction(SmksAction):
+    _extra_fx = flow.Parent()
+
+    OK = "Create folder please !"
+    DEFAULT_MESSAGE = "You are about to create folder's in your local computer \n" \
+                      "in the disk E: ."
+
+    def run(self, button):
+        if button == self.OK:
+            fx_folder = self._extra_fx.path()
+            local_fx_folder = fx_folder.replace("P:", "E:")  # Make it work for all disk later
+
+            if os.path.exists(local_fx_folder):
+                logging.getLogger('kabaret.organ.file').info("Local folders in E: already exists for this extra fx")
+            else:
+                # Initialize local folders
+                os.makedirs(local_fx_folder)
+
+                # Create local folder
+                local_in_files = os.path.join(local_fx_folder, 'in_files')
+                local_out_files = os.path.join(local_fx_folder, 'out_files')
+                local_scenes = os.path.join(local_fx_folder, 'scenes_folder')
+
+                os.makedirs(local_in_files)
+                os.makedirs(local_out_files)
+                os.makedirs(local_scenes)
+
+                logging.getLogger('kabaret.organ.file').info("You correctly create local folder \n"
+                                                             + local_in_files + "\n"
+                                                             + local_out_files + "\n"
+                                                             + local_scenes)
+            if os.path.exists(fx_folder):
+                logging.getLogger('kabaret.organ.file').info("Server folders in P: already exists for this extra fx")
+            else:
+                # Create server folder
+                server_in_files = os.path.join(fx_folder, 'in_files')
+                server_out_files = os.path.join(fx_folder, 'out_files')
+                server_scenes = os.path.join(fx_folder, 'scenes_folder')
+
+                os.makedirs(server_in_files)
+                os.makedirs(server_out_files)
+                os.makedirs(server_scenes)
+
+                logging.getLogger('kabaret.organ.file').info("You correctly create server folder \n"
+                                                             + server_in_files + "\n"
+                                                             + server_out_files + "\n"
+                                                             + server_scenes)
+
+
+class PushLocalFxFolderAction(SmksAction):
+    _extra_fx = flow.Parent()
+
+    OK = "Push my folder please !"
+    DEFAULT_MESSAGE = "You are about to replace actual folder in P: for your local folder \n" \
+                      "from the disk E: ,this action is irreversible."
+
+    push_local_in_files = flow.BoolParam(True)
+    push_local_out_files = flow.BoolParam(True)
+    push_local_scene = flow.BoolParam(True)
+
+    def run(self, button):
+        from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
+        if button == self.OK:
+            fx_folder = self._extra_fx.path()
+            local_fx_folder = fx_folder.replace("P:", "E:")
+
+            if not os.path.exists(local_fx_folder):
+                logging.getLogger('kabaret.organ.file').warning("Sorry, but you have nothing local to push !")
+            else:
+                if self.push_local_in_files.get():
+                    copy_folder(os.path.join(local_fx_folder, "in_files"), os.path.join(fx_folder, "in_files"),
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_out_files.get():
+                    copy_folder(os.path.join(local_fx_folder, 'out_files'), os.path.join(fx_folder, 'out_files'),
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+                if self.push_local_scene.get():
+                    copy_folder(os.path.join(local_fx_folder, 'scenes_folder'), os.path.join(fx_folder, 'scenes_folder'),
+                                if_exists_behavior=REPLACE_IF_EXISTS)
+
+                logging.getLogger('kabaret.organ.file').info("Copy of your local folder has been correctly done!")
+
+
+class PullFxFolderAction(SmksAction):
+    _extra_fx = flow.Parent()
+
+    OK = "Pull the folder please !"
+    DEFAULT_MESSAGE = "You are about to erase your actual files in E: for the kabaret files \n" \
+                      "from the disk P: ,this action is irreversible."
+
+    push_local_in_files = flow.BoolParam(True)
+    push_local_out_files = flow.BoolParam(True)
+    push_local_scene = flow.BoolParam(True)
+
+    def run(self, button):
+        from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
+
+        if button == self.CANCEL:
+            return
+
+        fx_folder = self._extra_fx.path()
+        local_fx_folder = fx_folder.replace("P:", "E:")
+
+        if not os.path.exists(fx_folder):
+            logging.getLogger('kabaret.organ.file').warning("Sorry, but you have nothing in remote to push !")
+        else:
+            if self.push_local_in_files.get():
+                copy_folder(os.path.join(fx_folder, "in_files"), os.path.join(local_fx_folder, "in_files"),
+                            if_exists_behavior=REPLACE_IF_EXISTS)
+            if self.push_local_out_files.get():
+                copy_folder(os.path.join(fx_folder, 'out_files'), os.path.join(local_fx_folder, 'out_files'),
+                            if_exists_behavior=REPLACE_IF_EXISTS)
+            if self.push_local_scene.get():
+                copy_folder(os.path.join(fx_folder, 'scenes_folder'), os.path.join(local_fx_folder, 'scenes_folder'),
+                            if_exists_behavior=REPLACE_IF_EXISTS)
+
+            logging.getLogger('kabaret.organ.file').info("Copy of remote folder has been correctly done!")
+
+
+class ExtraFxs(SmksObject, FolderMixin):
+
+    create_local_fx_folder = flow.Child(CreateLocalFxFolderAction)
+    push_local_fx_to_kabaret = flow.Child(PushLocalFxFolderAction)
+    pull_fx_to_local = flow.Child(PullFxFolderAction)
+
+    in_files = flow.Child(FolderBrowser)
+    scenes = flow.Child(FxScenes)
+    out_files = flow.Child(FolderBrowser)
+
+
 class FXSetup(SmksObject, FolderMixin):
     ICON = 'fx'
 
+    extra_fx = flow.Child(ExtraFxs)
     facial = flow.Child(Facial)
     hair = flow.Child(Hair)
     cfx_setup = flow.Child(CFXSetup)
+    crowd_setup = flow.Child(CrowdSetup)
 
+class OpenModMirrorAction(ActionMirror):
+    _asset = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenModMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._asset.mod.open_mod)
+
+class OpenSetupMirrorAction(ActionMirror):
+    _asset = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(OpenSetupMirrorAction, self).__init__(parent, name)
+        self.set_mirrored_action(self._asset.setup.open_setup)
 
 class Asset(SmksObject, FolderMixin):
     """
@@ -388,24 +682,33 @@ class Asset(SmksObject, FolderMixin):
     bank = flow.Parent(2)
 
     thumbnail = flow.Computed().ui(label='').ui(editor='thumbnail', editable=True, height=100)
-    usable = flow.Param(False).ui(editor='bool')
+    animated_asset = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')
 
     mod = flow.Child(Mod)
     setup = flow.Child(Setup)
     fx_setup = flow.Child(FXSetup)
-    shad_render = flow.Child(ShadRender)
-    shad_anim = flow.Child(ShadAnim).ui(label='Actor')
+    crowd_anim = flow.Child(CrowdAnim)
+    crowd_fx = flow.Child(CrowdAssetFXMap)
+
+    # Maybe create an "Open scene group" by using with flow.group
+    open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
+    open_setup = flow.Child(OpenSetupMirrorAction).ui(hidden=True, label="Open Setup")
+
+
+    with flow.group("Actors"):
+        shad_anim = flow.Child(ShadAnim)
+        shad_render = flow.Child(ShadRender)
+        for_crowd = flow.Child(ForCrowd)
 
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
+    asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
     sources = flow.Child(AssetSourcesFolder)
 
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
-
-    asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
@@ -440,7 +743,6 @@ class Asset(SmksObject, FolderMixin):
         return self.get_settings().image
 
     def _sync_with_disk(self, logger, recursive=False):
-        self.usable.set(True)
         self._sync_bank_settings(logger)
         logger('   Synced', self.oid())
 
@@ -494,9 +796,18 @@ class Asset(SmksObject, FolderMixin):
             'ASSETNAME': self.name(),
         }
 
+    def get_crowd_caches(self):
+        caches = []
+        for fx in self.crowd_fx.mapped_items():
+            caches.append(('%s_%s' % (self.name(), fx.name()), fx.crowd_cache, fx.crowd_layout))
+        return caches
+
     def unit_test(self):
         # self.mod.unit_test()
         print(self.name())
+
+    def is_animated(self):
+        return self.animated_asset.get()
 
 
 class _CrossProjectAssetRef_(Asset.ref_type()):
@@ -695,7 +1006,7 @@ class CamAssetConfig(BakableAssetConfig):
         return self.render_cam_name.get() % tokens
 
 
-class MakeCamJob(MayaLocalJob):
+class MakeCameraJob(MayaLocalJob):
 
     _cam = flow.Parent(2)
 
@@ -706,6 +1017,7 @@ class MakeCamJob(MayaLocalJob):
         from third_party.smks_core.utils.maya import cameras
 
         worker.set_log_filename(self.get_log_filename())
+        worker.set_progress(0, 5, "Init Scene")
 
         setup_scene = self._cam.setup.scene
         maya_settings = self.get_maya_settings()
@@ -713,13 +1025,16 @@ class MakeCamJob(MayaLocalJob):
 
         setup_scene.add_to_versioning()
         utils.open_new_scene(setup_scene.path(), maya_settings)
+        worker.set_progress(2, 5, "Create Camera")
         cam, cam_shape = cameras.create_default_camera(cam_name)
-        cam_rigging.rig_cam(cam_name)
+        cam_rigging.rig_cam(self._cam, cam_name)
         rigging_anim.add_to_bksn([cam], self._cam.asset_config.get_bksn_set_name())
 
+        worker.set_progress(4, 5, "Save & Publish")
         utils.save_scene(setup_scene.path())
         setup_scene.do_publish("Init Cam", True)
         self._cam.asset_config.render_cam_name.set("AnimBake:%s" % cam_name)
+        worker.set_progress(5, 5, "End")
 
     def get_maya_settings(self):
         return self._cam.get_maya_settings_dict()
@@ -728,13 +1043,13 @@ class MakeCamJob(MayaLocalJob):
         return self._cam.get_image_settings()
 
 
-class MakeCamJobs(SingleRunningJobs):
+class MakeCameraJobs(SingleRunningJobs):
 
     def mapped_type(cls):
-        return MakeCamJob
+        return MakeCameraJob
 
 
-class SubmitMakeCamJob(RunJobAction):
+class SubmitMakeCameraJob(RunJobAction):
 
     _cam = flow.Parent()
 
@@ -747,6 +1062,6 @@ class SubmitMakeCamJob(RunJobAction):
 
 class Cam(Asset):
 
-    make_cam_jobs = flow.Child(MakeCamJobs).ui(hidden=True)
-    make_cam_action = flow.Child(SubmitMakeCamJob).ui(label="Initialise Camera")
+    make_cam_jobs = flow.Child(MakeCameraJobs).ui(hidden=True)
+    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialise Camera")
     asset_config = flow.Child(CamAssetConfig)

@@ -146,11 +146,15 @@ class CustomPluginEnvironment(PluginEnvironment):
 
 class VrayEnvironment(PluginEnvironment):
     vray_root = flow.Param('I:/bin/_OFFICIALVRAY')
+    local_vray_root = flow.Param('C:/software/_OFFICIALVRAY')
     vray_version = CustomizableParam('43000')
     custom_plugins_path = flow.Param('T:/TOOLZ/vray/custom_plugins')
 
     def get_vray_dir(self, maya_version):
         vray_build = self.vray_version.get()
+        vray_dir = os.path.join(self.local_vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, maya_version))
+        if os.path.exists(vray_dir):
+            return vray_dir
         vray_dir = os.path.join(self.vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, maya_version))
         return vray_dir
 
@@ -208,7 +212,7 @@ class VrayEnvironment(PluginEnvironment):
 
     def status(self, editor_version):
         vray_build = self.vray_version.get()
-        vray_dir = os.path.join(self.vray_root.get(), 'vray_adv_%s_maya%s_x64' % (vray_build, editor_version))
+        vray_dir = self.get_vray_dir(editor_version)
 
         if not vray_dir or not os.path.exists(vray_dir):
             return False, "Cannot find %r" % vray_dir
@@ -226,6 +230,7 @@ class VrayEnvironment(PluginEnvironment):
     def copy(self, other_env):
         super(VrayEnvironment, self).copy(other_env)
         self.vray_root.set(other_env.vray_root.get())
+        self.local_vray_root.set(other_env.local_vray_root.get())
         self.vray_version.set(other_env.vray_version.get())
         self.custom_plugins_path.set(other_env.custom_plugins_path.get())
 
@@ -464,15 +469,17 @@ class GolaemEnvironment(PluginEnvironment):
         self.add_environment_path('PATH', get_golaem_path('bin'))
         self.add_environment_path('MAYA_PLUG_IN_PATH', get_golaem_path('plug-ins'))
         self.add_environment_path('MAYA_SCRIPT_PATH', get_golaem_path('scripts'))
-        self.add_environment_path('VRAY_PLUGINS', get_golaem_path('procedurals'))
-        self.add_environment_path(vray_maya_variable, get_golaem_path('procedurals'))
+        self.add_environment_path('VRAY_PLUGINS', get_golaem_path('procedurals/vray/compatibility'))
+        self.add_environment_path(vray_maya_variable, get_golaem_path('procedurals/vray'))
+        self.add_environment_path(vray_maya_variable, get_golaem_path('procedurals/vray/compatibility'))
         self.add_environment_path('VRAY_FOR_MAYA_SHADERS', get_golaem_path('shaders'))
         self.add_environment_path('PYTHONPATH', get_golaem_path('bin'))
         self.add_environment_path('PYTHONPATH', get_golaem_path('scripts'))
         self.add_environment_path('XBMLANGPATH', get_golaem_path('icons'))
         self.add_environment_path('XBMLANGPATH', get_golaem_path('icons'))
 
-        os.environ['golaem_LICENSE'] = self.license_server.get()
+        if not os.environ.get(Environment.SMKS_RENDER_ENV):
+            os.environ['golaem_LICENSE'] = self.license_server.get()
 
     def _load_plugin(self, maya_version):
         self.load_plugin('glmCrowd.mll')
@@ -746,7 +753,6 @@ class MayaEnvironment(Environment):
         self._env['MAYABATCH'] = self.get_maya_batch()
         self._env['MAYAPY'] = self.get_mayapy()
 
-
         try:
             self._env['PROJECT_ASSETS_PATH'] = self.root().project().get_assets_path()
             self._env['PROJECT_SHOTS_PATH'] = self.root().project().get_shots_path()
@@ -842,7 +848,7 @@ class MayaEnvironment(Environment):
 
         for plugin in self.plugins.mapped_items():
             logger.info("Install plugin: %s" % plugin.name())
-            plugin.install(maya_version)
+            plugin.install(maya_version) # We get the maya version
 
     def empty_file_content(self, filename):
         import datetime

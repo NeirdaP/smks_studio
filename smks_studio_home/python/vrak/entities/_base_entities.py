@@ -1,4 +1,5 @@
 import os
+import logging
 
 from six import string_types as basestring
 
@@ -93,6 +94,25 @@ class VRAKEntity(_Entity):
         'default':  ParamConverter(),
     }
 
+    class WarningCatcher(logging.Handler):
+        """
+        logging.Handle which store only warnings message from attached loggers
+        """
+
+        def __init__(self):
+            super(VRAKEntity.WarningCatcher, self).__init__()
+            self._warnings = []
+
+        def emit(self, record):
+            if record.levelno != logging.WARNING:
+                return
+
+            msg = self.format(record)
+            self._warnings.append(msg)
+
+        def get_warnings(self):
+            return self._warnings
+
     class ExecContext(_Entity.ExecContext):
         _MAYA = None
         _VRAY = None
@@ -103,6 +123,9 @@ class VRAKEntity(_Entity):
             from ..scene import Scene
             self.scene = Scene.get()
             self.vray_settings_node = ''
+
+            self._warnings_handler = VRAKEntity.WarningCatcher()
+            self.logger.addHandler(self._warnings_handler)
 
         @classmethod
         def get_maya(cls):
@@ -163,6 +186,14 @@ class VRAKEntity(_Entity):
             start_t = time.time()
 
             self.app.session().stage().scene().build_all_entities()
+
+        def display_warnings(self):
+            """
+            Display all warnings stacked by cook_context.warning
+            """
+            maya = self.get_maya()
+            for warning in self._warnings_handler.get_warnings():
+                maya.cmds.warning(warning)
 
     def __init__(self, eid, **param_values):
         super(VRAKEntity, self).__init__(eid, **param_values)
@@ -322,12 +353,30 @@ class VRAKEntity(_Entity):
         return [i.strip() for i in patterns.split(' ')]
 
     def pre_cook(self, cook_context):
+        """
+        first pass of vrak render cooking
+        Override this method to process something in vray earlier
+        :param VRAKEntity.ExecContext cook_context: this object gives some utils for the vrak cooking,
+        mainly used for logging (use method cook_context.log_section, cook_context.debug_log, cook_context.log...)
+        """
         pass
 
     def cook(self, cook_context):
+        """
+        middle pass of vrak render cooking
+        Override this method to process something in vray after the first pass of Vrak cooking
+        :param VRAKEntity.ExecContext cook_context: this object gives some utils for the vrak cooking,
+        mainly used for logging (use method cook_context.log_section, cook_context.debug_log, cook_context.log...)
+        """
         pass
 
     def post_cook(self, cook_context):
+        """
+        last pass of vrak render cooking
+        Override this method to process something in vray later
+        :param VRAKEntity.ExecContext cook_context: this object gives some utils for the vrak cooking,
+        mainly used for logging (use method cook_context.log_section, cook_context.debug_log, cook_context.log...)
+        """
         pass
 
     def convert_value_to_vray(self, cook_context, param_name, value):
@@ -632,29 +681,42 @@ class Render(Executable):
     def _get_camera(self):
         return ""  # Empty string will use the default camera (which does not always work...)
 
+    def set_glm_mel_callback(self, maya, attr, callback_name):
+        current_value = maya.cmds.getAttr("defaultRenderGlobals.%s" % attr) or ''
+        if callback_name not in current_value:
+            current_value += ';glmRenderCallback("%s")' % callback_name
+            maya.cmds.setAttr("defaultRenderGlobals.%s" % attr, current_value, type="string")
+
+    def clear_mel_callback(self, maya, attr):
+        maya.cmds.setAttr("defaultRenderGlobals.%s" % attr, "", type="string")
+
     def _configure_and_launch_maya_render(self, exec_context, run_render=True):
         maya = exec_context.get_maya()
 
         exec_context.debug_log("--> CONFIGURE VRAY")
         try:
             vray_settings_node = exec_context.get_vray_settings_node()
-
-            maya.cmds.setAttr(
-                vray_settings_node + '.postTranslatePython',
-                'import vrak.scene; vrak.scene.Scene.get().cook(%r)' % (self.eid,),
-                type='string'
-            )
-
         except Exception as err:
             raise Exception(
                 'Error while configuring maya for entity execution:\n%s\n\n(Did you set VRAY as Renderer?)' % (err,))
-
         else:
             render_params = self.get_user_params()
             render_params.update(self.get_params())
             exec_context.debug_log("--> CONFIGURE RENDER", render_params)
 
             use_yeti = render_params.get('USE_YETI', False) or render_params.get('use_yeti', False)
+            use_glm = render_params.get('USE_GLM', False) or render_params.get('use_glm', False)
+            clear_parms = render_params.get("clear_vray_script_params", True)
+
+            if use_glm:
+                use_glm = bool(maya.cmds.ls(type="SimulationCacheProxy"))
+
+            if clear_parms:
+                self.clear_mel_callback(maya, "preRenderLayerMel")
+                self.clear_mel_callback(maya, "postRenderLayerMel")
+                self.clear_mel_callback(maya, "preRenderMel")
+                self.clear_mel_callback(maya, "postRenderMel")
+                maya.cmds.setAttr(vray_settings_node + '.postTranslatePython', "", type='string')
 
             if render_params.get('USE_VRAY_FRAME_BUFFER', False):
                 exec_context.debug_log('USING VRAY FRAME BUFFER')
@@ -685,18 +747,30 @@ class Render(Executable):
                     maya.mel.eval('pgYetiPreRender; pgYetiVRayPreRender;')
                 except Exception as e:
                     exec_context.debug_log(e)
-            if render_params.get('USE_GLM', False) or render_params.get('use_glm', False):
+            if use_glm:
                 exec_context.debug_log('Using Golaem')
                 try:
                     maya.cmds.loadPlugin('glmCrowd.mll')
                 except Exception as e:
                     exec_context.debug_log(e)
                 maya.mel.eval('glmRenderCallback("PreRender")')
+                maya.mel.eval('glmRenderCallback("PreRenderLayer")')
+
+                self.set_glm_mel_callback(maya, "preRenderLayerMel", "PreRenderLayer")
+                self.set_glm_mel_callback(maya, "postRenderLayerMel", "PostRenderLayer")
+                self.set_glm_mel_callback(maya, "preRenderMel", "PreRenderFrame")
+                self.set_glm_mel_callback(maya, "postRenderMel", "PostRenderFrame")
 
             default_lighting = render_params.get('DEFAULT_LIGHTING', None)
             if default_lighting is not None:
                 exec_context.debug_log('USING DEFAULT_LIGHTING:', default_lighting)
                 maya.cmds.setAttr(vray_settings_node + '.globopt_light_doDefaultLights', default_lighting and 1 or 0)
+
+            maya.cmds.setAttr(
+                vray_settings_node + '.postTranslatePython',
+                'import vrak.scene; vrak.scene.Scene.get().cook(%r)' % (self.eid,),
+                type='string'
+            )
 
         if run_render:
             camera = self._get_camera()
@@ -705,6 +779,8 @@ class Render(Executable):
             else:
                 cmd = 'RenderIntoNewWindow'
             maya.mel.eval(cmd)
+            if use_glm:
+                maya.mel.eval('glmRenderCallback("PostRender");')
 
     @Executable.exec_name
     def install(self, exec_context):
@@ -719,6 +795,8 @@ class Render(Executable):
         try:
             self._configure_and_launch_maya_render(exec_context)
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             FormInput.message_box(exec_context.app, "Error when cooking VRAK", str(e))
 
     def get_report(self, app):

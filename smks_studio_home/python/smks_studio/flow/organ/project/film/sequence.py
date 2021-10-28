@@ -30,7 +30,7 @@ from smks_studio.flow.common.jobs.blender_job import BlenderBABJob
 from .shot import Shots, PrintShots, RumbaShots, Montage
 from .layout import Layout, RumbaLayout
 from .layout_split import SplitGroup
-from .casting import Casting
+from smks_studio.flow.organ.project.casting import Casting
 
 
 try:
@@ -668,6 +668,8 @@ class CreateSequenceAction(SmksAction):
         return buttons
         
     def run(self, button):
+        if button == self.CANCEL:
+            return
         seq_name = str(self.sequence_name.get()) # cannot use unicode in **kwargs :/
         new_seq = self._sequences.add(seq_name)
         project = self.root().project()

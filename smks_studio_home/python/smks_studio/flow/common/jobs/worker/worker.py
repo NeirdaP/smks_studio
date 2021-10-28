@@ -105,6 +105,24 @@ class WorkerSession(KabaretSession):
         '''
         SmksFlow(self)
 
+    def wait_for_threads(self):
+        """
+        Wait for running thread (escape native threads launched by Pycharm or Python itself)
+        """
+        THREAD_WHITE_LIST = ('main', 'pydevd',)  # Do not wait for these thread launched by pycharm or python
+        for thread in threading.enumerate():
+            if thread == threading.current_thread():
+                continue
+
+            wait_for_it = True
+            for exc in THREAD_WHITE_LIST:
+                if exc in thread.name:
+                    wait_for_it = False
+                    break
+
+            if wait_for_it:
+                thread.join()
+
     def execute_job(self):
         import sys
         import time
@@ -137,11 +155,12 @@ class WorkerSession(KabaretSession):
             if getpass.getuser() in ('firegreen', ):
                 # TODO: find a better condition even if I know we will not do that
                 profile_file = os.path.join("./.profiling",
-                                            "%s_worker_%s_%s_.log" % (self._session_name, getpass.getuser(), int(time.time())))
+                                            "%s_worker_%s_%s_.log" % (self._session_name, getpass.getuser(),
+                                                                      int(time.time())))
                 with profiling(profile_file):
-                    exec (script, namespace, namespace)
+                    exec(script, namespace, namespace)
             else:
-                exec (script, namespace, namespace)
+                exec(script, namespace, namespace)
         except Exception as err:
             import traceback
             import time
@@ -164,9 +183,8 @@ class WorkerSession(KabaretSession):
                 time.sleep(1)
         else:
             self.job.finish()
-        for thread in threading.enumerate():
-            if 'main' not in thread.name and thread != threading.current_thread():
-                thread.join()
+
+        self.wait_for_threads()
         self.job.final()
         self.close_log()
 

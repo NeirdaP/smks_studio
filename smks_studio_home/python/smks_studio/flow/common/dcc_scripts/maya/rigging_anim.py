@@ -101,15 +101,38 @@ def init_shad_anim(maya_settings, setup_scene, bksn_set_name, shad_anim_scene, m
     utils.save_scene()
 
 
-def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, messager=None):
+def init_asset_anim(maya_settings, for_anim_scene, anim_scene, messager=None):
     messager = messager or utils.print_message
 
-    if not os.path.exists(setup_scene):
-        utils.init_maya_scene(setup_scene, messager)
+    utils.open_new_scene(anim_scene, maya_settings, messager)
+    if not os.path.isfile(for_anim_scene):
+        utils.save_scene()
+    utils.add_reference(for_anim_scene, namespace='ForAnim', messager=messager)
+    utils.save_scene()
+
+
+def init_setup_scene_with_mod(maya_settings, setup_scene, mod_scene, asset, type_ref='Mod', do_actorize=False, messager=None):
+    from smks_studio.flow.common.dcc_scripts.maya import utils
+    from smks_core.rigging.actor import actorize
+
+    messager = messager or utils.print_message
 
     utils.open_new_scene(setup_scene, maya_settings, messager)
 
-    utils.ensure_reference(mod_scene, namespace='mod', messager=messager)
+    if type_ref == 'Mod Reference':
+        utils.ensure_reference(mod_scene, namespace='mod', messager=messager)
+        maya_meshes = utils.reference_roots(ref='mod')
+        if do_actorize:
+            if len(maya_meshes):
+                actorize(maya_meshes, asset=asset)
+    elif type_ref == 'Mod':
+        utils.import_file(mod_scene)
+        maya_mesh = utils.ls(transforms=True)
+        if do_actorize:
+            actorize(maya_mesh, asset=asset)
+    else:
+        pass
+
     utils.save_scene()
 
 
@@ -244,3 +267,54 @@ def make_controller(name, node, dimensions=None):
         cmds.parent(node, controller)
     except Exception as e:
         print("Cannot parent %s to %s: %s" % (node, controller, e))
+
+
+def import_studiolib():
+    import supa.third_party as lib
+    import sys
+    import os
+
+    studiolib_face_path = os.path.join(
+        os.path.dirname(lib.__file__), "studiolibrary")
+    studiolib_python_path = os.path.join(studiolib_face_path, "src")
+    if studiolib_python_path not in sys.path:
+        sys.path.append(studiolib_python_path)
+
+
+def export_anim_file(animPathToExport, file_path, objects=None, messager=None):
+
+    import_studiolib()
+
+    from studiolibrarymaya import animitem
+    import maya.cmds as cmds
+    import tempfile
+    import shutil
+
+    if objects is None:
+        objects = cmds.ls(selection=True) or []
+
+    animitem.load(animPathToExport, objects=objects, option='replace all', connect=False, currentTime=False)
+
+    cmds.loadPlugin('fbxmaya.mll')
+    file_type = "FBX export"
+
+    try:
+        os.makedirs(os.path.dirname(file_path))
+    except OSError:
+        pass
+
+    messager('Exporting File %s as %s' % (file_path, file_type))
+
+    tmpfile = tempfile.NamedTemporaryFile(suffix='.fbx', delete=False).name
+
+    try:
+        cmds.file(
+            tmpfile,
+            exportAll=True,
+            force=True,
+            type=file_type
+        )
+    except Exception as e:
+        raise RuntimeError('Export of %s impossible because %s' % (file_type, e))
+
+    shutil.move(tmpfile, file_path)

@@ -32,11 +32,11 @@ class CompExtensionValue(flow.values.ChoiceValue):
     STRICT_CHOICES = False
 
     def choices(self):
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
+        import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
         return out_config.get_config_names()
 
     def get_extension(self):
-        import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
+        import smks_studio.flow.common.dcc_scripts.nuke.py_render.out_config as out_config
         return out_config.get_config_extension(self.get())
 
 
@@ -56,6 +56,23 @@ class CompoRenderSettings(SmksObject):
 
     def set_settings(self, compo_render_settings):
         self.extension.set(compo_render_settings.extension.get())
+
+
+class MayaUnits(flow.values.ChoiceValue):
+
+    CHOICES = {
+        'centimeter': 1,
+        'decimeter': 2,
+        'meter': 3
+    }
+
+    DEFAULT = 'meter'
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_maya_value(self):
+        return self.CHOICES[self.get()]
 
 
 class MayaSettings(SmksObject):

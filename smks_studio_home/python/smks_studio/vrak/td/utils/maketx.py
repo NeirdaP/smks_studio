@@ -1,6 +1,7 @@
 import os
 import contextlib
 import subprocess
+import re
 
 from vrak.entities._base_entities import Util, Param, BoolParam
 
@@ -25,7 +26,6 @@ def lock_file(file_pathc):
 
 class MakeTx(Util):
     MIPMAP_STORE = 'LOCAL_MIPMAP_STORE'
-    MIPMAP_SUFFIX = '_MIPMAP.tx'
 
     EXE = r"I:\bin\OpenImageIO\bin\maketx.exe"
     DEFAULT_CONFIG = r"P:\SYSTEM\OpenColorIO-Configs\aces_1.2\config.ocio"
@@ -47,7 +47,8 @@ class MakeTx(Util):
             map_folder, map_file = map_path.rsplit('/', 1)
             parent_folder = '/'.join(map_folder.split('/')[-3:])
             map_path = '%s/%s/%s' % (mipmap_local_path, parent_folder, map_file)
-        return map_path+self.MIPMAP_SUFFIX
+        extension = map_path.split(".")[-1]
+        return map_path.replace(extension, "tx")
 
     def make_mipmap(self, src, dst, cook_context, input_space='', output_space=''):
         '''
@@ -112,21 +113,21 @@ class MakeTx(Util):
         self.update_mipmap(path, mipmap_path, cook_context, input_space, output_space)
         return mipmap_path
 
-    def prepare_udim(self, path, cook_context, input_space='', output_space=''):
+    def prepare_udim(self, image_path, cook_context, input_space='', output_space=''):
         '''
-        Checks that the given path is the path of a mipmaped file and return None.
+        Checks that the given image path is the path of a mipmaped file and return None.
         If the path is not the path of a mipmaped file, returns the path 
         to the mipmaped file corresponding to the given one.
         '''
-        mipmap_path = self.get_mipmap_path(path)
-        cook_context.log('Preparing UDIM MipMap for %r (MipMap file:%r)', path, mipmap_path)
-        for i in range(1001,1021):
-            udim_path = path.replace('<UDIM>', str(i))
-            print('Looking for %r' % udim_path)
-            if os.path.isfile(udim_path):
-                cook_context.log('UDIM map %r found', udim_path)
-                self.prepare_map(udim_path, cook_context, input_space, output_space)
+        mipmap_path = self.get_mipmap_path(image_path)
+        cook_context.log('Preparing UDIM MipMap for %r (MipMap file:%r)', image_path, mipmap_path)
 
+        folder = os.path.dirname(image_path)
+        regex = os.path.basename(image_path).replace('<UDIM>', "(\d{4})")  # Replace UDIM by a number with 4 digits
+        files = [os.path.join(folder, f) for f in os.listdir(folder) if re.match(regex, f)]
+        for file in files:
+            cook_context.debug_log('UDIM map %r found', file)
+            self.prepare_map(file, cook_context, input_space, output_space)
         return mipmap_path
 
     def post_cook(self, cook_context):
@@ -141,8 +142,8 @@ class MakeTx(Util):
             nodes = vray.utils.findByType("*BRDF*")+vray.utils.findByType("*Color*")+vray.utils.findByType("Tex*")
             tex_bitmaps = dict()
 
-            for node in nodes:
-                for param in node.params(onlyExisting=True):
+            for node in nodes:  # Pass through all Vray nodes
+                for param in node.params(onlyExisting=True):  # Pass trough all param available
                     value = node.get(param)
                     if isinstance(value, vray.pluginoutput.PluginOutput):
                         value = value.plugin

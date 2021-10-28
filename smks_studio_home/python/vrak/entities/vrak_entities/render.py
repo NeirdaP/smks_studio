@@ -18,7 +18,8 @@ class Render(_Render):
     verbose = Param(False)
     camera = Param()
     use_yeti = Param(False)
-    use_glm = Param(False)
+    use_glm = Param(True)
+    clear_vray_script_params = Param(True)
 
     def _get_camera(self):
         return self.camera or '' # Empty string will use the default camera (which does not always work...)
@@ -102,6 +103,8 @@ class Render(_Render):
         cleanup = self.get_user_params().get('CLEANUP', False)
         if cleanup:
             self._cleanup(cook_context)
+
+        cook_context.display_warnings()
 
         if errors:
             for message, exc_info in errors:

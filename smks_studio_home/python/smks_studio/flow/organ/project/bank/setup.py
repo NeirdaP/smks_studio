@@ -48,6 +48,7 @@ class InitSetupWithModJob(MayaLocalJob):
 
         setup_scene = self._setup.scene
         mod_scene = self.get_mod_scene()
+        asset = self._setup.asset
 
         maya_settings = self.get_maya_settings()
 
@@ -62,9 +63,13 @@ class InitSetupWithModJob(MayaLocalJob):
         worker.set_progress(step, nb_steps, 'Initializing scene.')
 
         setup_scene.add_to_versioning()
+
+        option_act = self.get_option_actor()
+        type_ref = self.get_type_actor()
+
         rigging_anim.init_setup_scene_with_mod(
             maya_settings, setup_scene.path(),
-            mod_scene, worker.message
+            mod_scene, asset, type_ref, option_act,  worker.message
         )
 
         step += 1
@@ -76,7 +81,13 @@ class InitSetupWithModJob(MayaLocalJob):
 
     def get_maya_settings(self):
         return self._setup.get_settings().get_maya_settings_dict()
-    
+
+    def get_option_actor(self):
+        return self._setup.initialize.actorize.get()
+
+    def get_type_actor(self):
+        return self._setup.initialize.source.get()
+
 
 class InitWithBodyTemplateJob(MayaLocalJob):
     _setup = flow.Parent(2)
@@ -142,6 +153,7 @@ class InitializeSetupAction(RunJobAction):
     _asset = flow.Parent(3)
 
     source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice)
+    actorize = flow.Param(False).ui(editor='bool', hidden=True)
 
     CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
     RESET = OK_FORCE
@@ -154,7 +166,7 @@ class InitializeSetupAction(RunJobAction):
         return [self.CANCEL, self.OK]
 
     def _get_jobs(self, button):
-        if self.source.get() == SetupSourceChoice.MOD_REF:
+        if self.source.get() == SetupSourceChoice.MOD_REF or self.source.get() == SetupSourceChoice.MOD:
             return self._setup.init_with_mod_jobs
         return self._setup.init_with_body_template_jobs
 
@@ -174,9 +186,7 @@ class InitializeSetupAction(RunJobAction):
 
         if self.source.get() == SetupSourceChoice.EMPTY:
             self.do_empty(button == self.OK_FORCE)
-        elif self.source.get() == SetupSourceChoice.MOD:
-            self.do_init_from_mod(button == self.OK_FORCE)
-        else:
+        elif self.source.get() == SetupSourceChoice.MOD_REF or self.source.get() == SetupSourceChoice.MOD:
             super(InitializeSetupAction, self).run(button)
         self._setup.touch()
         return self.get_result(goto=self._setup.oid())
@@ -195,18 +205,6 @@ class InitializeSetupAction(RunJobAction):
             fd.write(file_content)
 
         scene.touch()
-
-    def do_init_from_mod(self, force=False):
-        import shutil
-
-        if not force and os.path.exists(self._scene.path()):
-            return
-
-        mod_filename = self._asset.mod.scene.filename.get()
-        setup_filename = self._scene.filename.get()
-        msg = 'Init from Mod scene %r' % (self._asset.mod.scene.oid(),)
-        shutil.copyfile(mod_filename, setup_filename)
-        self._scene.do_publish(msg, True)
 
 
 class TemplateSourceChoice(flow.values.ChoiceValue):
@@ -384,6 +382,7 @@ class InitializeShortcut(ActionMirror):
     _task = flow.Parent()
 
     source = flow.Param(SetupSourceChoice.default(), SetupSourceChoice).watched(True)
+    actorize = flow.Param(True).ui(editor='bool', hidden=False)
 
     CANCEL, OK = 'Cancel', 'Ok'
 

@@ -7,23 +7,26 @@ The Film Module list all steps of a shot which are mainly Animation, Lighting an
 import kabaret.flow as flow
 
 from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_studio.utils.flow_utils import SyncWithDiskAction
 
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.file.file import File
-from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
-from ..bank import FilmBank
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.file.blender import BlenderScene
-from .shared_vrak import SharedVraks
-from .sequence import Sequences, PrintSequences, RumbaSequences
 from smks_studio.flow.common.action.video import QuickTime
-
 from smks_studio.flow.common.action.images import BABImageType
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 
-from smks_studio.utils.flow_utils import SyncWithDiskAction
+from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings, MayaUnits
+
+from ..bank import FilmBank
+
+from .shared_vrak import SharedVraks
+from .sequence import Sequences, PrintSequences, RumbaSequences
+from smks_studio.flow.organ.project.bank.crowd_asset_fx import CrowdAssetFX
+from ..bank.crowd_asset_fx_map import AddCrowdFXAction
 
 
 class CreateEditCutAction(flow.Action):
@@ -172,11 +175,18 @@ class GlobalSettings(SmksObject):
         self.simulation_preroll.set(settings.simulation_preroll.get())
 
 
+class FXsSettings(SmksObject):
+
+    crowd_simu_duration = flow.Param(500)
+    crowd_units = flow.Param(MayaUnits.DEFAULT, MayaUnits)
+
+
 class FilmSettings(Settings):
 
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
+    fxs = flow.Child(FXsSettings)
 
     def set_settings(self, settings):
         super(FilmSettings, self).set_settings(settings)
@@ -220,6 +230,24 @@ class RemoveFilmAction(SmksAction):
         films.touch()
 
 
+class FilmCrowdFX(CrowdAssetFX):
+    _sequence = flow.Parent(2)
+
+    def get_shot(self):
+        return self._sequence
+
+
+class FilmCrowdFXs(SmksMap, FolderMixin):
+
+    ICON = 'golaem'
+
+    add_crowd = flow.Child(AddCrowdFXAction)
+
+    @classmethod
+    def mapped_type(cls):
+        return FilmCrowdFX
+
+
 class Film(SmksObject, FolderMixin):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films"
@@ -232,6 +260,9 @@ class Film(SmksObject, FolderMixin):
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     settings = flow.Child(FilmSettings)
 
+    with flow.group("FXs"):
+        crowd_simus = flow.Child(FilmCrowdFXs)
+
     with flow.group("Extra Files"):
         shared_vrak = flow.Child(SharedVraks)
         # blender_bab = flow.Child(BABBlenderGroup) Not Yet Available
@@ -239,6 +270,9 @@ class Film(SmksObject, FolderMixin):
     with flow.group("Film Actions"):
         create_edit_cut = flow.Child(CreateEditCutAction).ui(label="Create Edit Cut From Film")
         remove = flow.Child(RemoveFilmAction)
+
+    def get_task_file_prefix(self):
+        return self.name() + '-'
 
     def get_settings(self):
         return self.settings
