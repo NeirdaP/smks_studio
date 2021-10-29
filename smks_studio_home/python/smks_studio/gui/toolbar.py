@@ -316,25 +316,38 @@ class SmksSessionToolBar(SessionToolBar):
         Init user's licence windows that permit to copyclipboard logging licence info
         :return:
         """
-        from qtpy.QtWidgets import QDialog, QGridLayout
+        from qtpy.QtWidgets import QDialog, QGridLayout, QGroupBox
 
         global_settings = self.session.cmds.Flow.get_global_settings()
 
         dialog = QDialog(self.parentWidget())
 
         dialog.setWindowTitle("User's licence")
-        dialog.setMaximumSize(250, 100)
-        dialog.setMinimumSize(250, 100)
+        dialog.setMaximumSize(370, 140)
+        dialog.setMinimumSize(370, 140)
 
-        layout = QGridLayout()
+        global_layout = QGridLayout()
+
+        maya_group = QGroupBox("Maya")
+        maya_layout = QGridLayout()
+
+        #Login Label
+        login_lbl = QLabel()
+        login_lbl.setText("<b>Login </b>")
+
+        #Password Label
+        password_lbl = QLabel()
+        password_lbl.setText("<b>Password </b>")
 
         # Maya Account Label
         lbl_maya_licence = QLabel()
-        lbl_maya_licence.setText(global_settings.get("maya_license_info")[1])
+        maya_login = global_settings.get("maya_license_info")[1]
+        lbl_maya_licence.setText("<i>"+maya_login+"</i>")
 
         # Maya Password Label
         lbl_maya_password = QLabel()
-        lbl_maya_password.setText(global_settings.get("maya_license_info")[3])
+        maya_password = global_settings.get("maya_license_info")[3]
+        lbl_maya_password.setText("<i>"+maya_password+"</i>")
 
         clipboard_icon = resources.get_icon(('icons.gui', 'copy_clipboard'))
 
@@ -342,25 +355,32 @@ class SmksSessionToolBar(SessionToolBar):
         btn_clipboard_maya_licence_account = QPushButton()
         btn_clipboard_maya_licence_account.setIcon(clipboard_icon)
         btn_clipboard_maya_licence_account.setToolTip("Copy to clipboard")
-        btn_clipboard_maya_licence_account.clicked.connect(lambda: self.copy_to_clipboard(lbl_maya_licence.text()))
+        btn_clipboard_maya_licence_account.clicked.connect(lambda: self.copy_to_clipboard(maya_login))
+        btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
 
         # Copy Clipboard Maya Licence Password Button
         btn_clipboard_maya_password = QPushButton()
         btn_clipboard_maya_password.setIcon(clipboard_icon)
         btn_clipboard_maya_password.setToolTip("Copy to clipboard")
-        btn_clipboard_maya_password.clicked.connect(lambda: self.copy_to_clipboard(lbl_maya_password.text()))
+        btn_clipboard_maya_password.clicked.connect(lambda: self.copy_to_clipboard(maya_password))
+        btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
 
         # Placement in the layout
 
-        # First line
-        layout.addWidget(btn_clipboard_maya_licence_account, 0, 1)
-        layout.addWidget(lbl_maya_licence, 0, 0)
+        # First line from left to right
+        maya_layout.addWidget(login_lbl, 0, 0)
+        maya_layout.addWidget(lbl_maya_licence, 0, 1)
+        maya_layout.addWidget(btn_clipboard_maya_licence_account, 0, 2)
 
-        # Second line
-        layout.addWidget(btn_clipboard_maya_password, 1, 1)
-        layout.addWidget(lbl_maya_password, 1, 0)
+        # Second line from left to right
+        maya_layout.addWidget(password_lbl, 1, 0)
+        maya_layout.addWidget(lbl_maya_password, 1, 1)
+        maya_layout.addWidget(btn_clipboard_maya_password, 1, 2)
 
-        dialog.setLayout(layout)
+        maya_group.setLayout(maya_layout)
+
+        global_layout.addWidget(maya_group)
+        dialog.setLayout(global_layout)
 
         dialog.exec_()
 
