@@ -1,3 +1,7 @@
+"""
+Tasks stuff
+"""
+
 import os
 import logging
 import random

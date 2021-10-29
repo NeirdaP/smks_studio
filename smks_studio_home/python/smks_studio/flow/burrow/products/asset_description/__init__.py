@@ -5,7 +5,21 @@ from kabaret import flow
 
 class AssetDescriptionJson(Product):
     """
+    This product is a Json which describes an asset content, it provides some predefined
+    structures filled by methods you can override. Here is the basic structure of this json
+    {
+        task: <str: task name>,
+        date: <timestamp: scene last modification date>,
+        path: <str: scenepath>,
+        meshes: <dict: dict of all meshes> (filled by self.get_asset_meshes()),
+        materials: <dict: dict of all materials> (filled by self.get_asset_materials()),
+        textures: <dict: dict of all textures> (filled by self.get_asset_textures()),
+        extra: = <any: extra information> (filled by self.get_extra_description()),
+        libraries: <dict: dict of all referenced scene> (filled by self.get_asset_libraries())
+    }
     Subclass this class to get a SceneDescription Writer/Reader
+    you can read a description wrote by a certain type with another like this:
+    my_maya_description_product.read_and_apply(BlenderSceneDescription, ...)
     """
 
     INGEST_PRIORITY = 300

@@ -1,6 +1,7 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
+"""
+Module which describe a task using DPA system (product/conso)
+# TODO: move supa_nexus.dpa here
+"""
 import os
 import shutil
 import logging
@@ -254,6 +255,9 @@ class References(flow.Map, FolderMixin):
 
 
 class ProductTask(Task):
+    """
+    Base class describing a task producing Products using Works intialised from Inputs
+    """
 
     AVAILABLE_FILE_TYPES = set()
     AVAILABLE_PRODUCT_TYPES = set()

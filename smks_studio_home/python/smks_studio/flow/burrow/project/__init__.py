@@ -40,6 +40,9 @@ from .launchers import Launchers
 
 
 def register_work_files():
+    """
+    Register default Work Types
+    """
     from smks_studio.flow.common.task.product_task import ProductTask
     from ..work_files.blender.lookdev import BlenderLookdevWork
     from ..work_files.maya.setup import MayaSetupWork
@@ -49,6 +52,9 @@ def register_work_files():
 
 
 def register_products():
+    """
+    Register default Product Types
+    """
     from smks_studio.flow.common.task.product_task import ProductTask
     from ..products.blender.surfacing import BlenderSurfacing
     from ..products.images import TexturesFolderProduct
@@ -65,26 +71,6 @@ def register_products():
     ProductTask.register_product_file_class(BlenderProduct)
 
 
-class Productions(Tasks):
-
-    ICON = 'supa_prod'
-    _project = flow.Parent()
-
-    add_task = copy_child(Tasks.add_task).ui(label="Add Production")
-
-    def available_task_types(self):
-        return dict()
-
-    def available_user_names(self):
-        return self._project.users.mapped_names()
-
-    def get_user(self, name):
-        return self._project.users.get_mapped(name)
-
-    def path(self):
-        return self._project.path()
-
-
 class ProductsReferences(SmksMap):
 
     @classmethod
@@ -93,6 +79,11 @@ class ProductsReferences(SmksMap):
 
 
 class TexturesLib(Folder):
+    """
+    Textures folders
+    # TODO: seems to be an ordinary folder but with the method add_file, we should move this method in Folder and
+    # remove this class
+    """
 
     files = flow.HashParam()
 
@@ -105,11 +96,16 @@ class TexturesLib(Folder):
         basename = os.path.basename(source_path)
         destination = os.path.join(destination_dir, basename)
         shutil.copyfile(source_path, destination)
+
+        # TODO: seems this line is not really necessary (files attributes is not used
         self.files.set_key(os.path.relpath(destination, self.path()), source_path)
         return destination
 
 
 class AnimLib(Folder):
+    """
+    Folder for Studio lib, is this class relevant ? I don't think...
+    """
     pass
 
 
@@ -120,18 +116,28 @@ class Library(SmksObject, FolderMixin):
 
 
 class LookdevRenderSet(BlenderScene):
+    """
+    Render Set which should be integrated to Lookdev Blender scenes
+    """
 
     def path_dirname(self):
         return os.path.join(super(LookdevRenderSet, self).path_dirname(), "lookdev")
 
 
 class MayaMissingActor(MayaBinaryScene):
+    """
+    Fake asset to represent assets which are not ready to be used in a shot scene
+    """
 
     def path_dirname(self):
         return os.path.join(super(MayaMissingActor, self).path_dirname(), "actors")
 
 
 class ProductTypes(flow.values.MultiChoiceValue):
+    """
+    Choice for available product types
+    # TODO: should be in product module ?
+    """
 
     STRICT_CHOICES = False
 
@@ -167,6 +173,11 @@ class HookEdit(TextEditorsAction):
 
 
 class HookScript(File):
+    """
+    Hook which can be executed in an init process for the chosen product type
+    # TODO: should have its own module ?
+    # TODO: add an BoolParam to select the version to use
+    """
 
     ICON = 'python'
 
@@ -214,6 +225,9 @@ class AddHookAction(SmksAction):
 
 
 class HookScriptsMap(SmksMap, FolderMixin):
+    """
+    See :class:`HookScript`
+    """
 
     ICON = 'python'
 
@@ -265,6 +279,7 @@ class CommonResources(SmksObject, FolderMixin):
         return path
 
 
+# TODO: move all Settings class to settings module (which already exists and has the few classes)
 class GlobalSettings(SmksObject):
     """
     * Shots Start Frame: First frame of all shots, if None (not set), shots starts at the frame defined in montage
@@ -427,14 +442,17 @@ class Settings(BaseSettings):
 
 
 class BurrowProject(SmksProject):
+    """
+    Burrow home page, like Organ, it is mainly a list of assets and films with some settings.
+
+    To initialize it, please to this page
+    https://www.notion.so/supamonks/DOC-Lister-les-tapes-de-Burrow-et-les-documenter-fe6ce659ea9e499196bb4bc3e168ead7
+    """
     open = flow.Child(Launchers).ui(hidden=True)
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
     assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 20, 10, 20),
                                    default_height=400, auto_fit=False, page_size=30)
-    # WIP For map shot changement
-    # shots = flow.Child(Shots).ui(show_filter=True, columns_width=(25, 20, 10, 20),
-    #                            default_height=400, auto_fit=False, page_size=40)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)
@@ -450,12 +468,18 @@ class BurrowProject(SmksProject):
         super(BurrowProject, self).__init__(parent, name)
         self._prod_tracker_attempt = 0
         try:
+            # The ProjectRoot (self.root()) is the first thing initialized when opening a project
+            # This is the one which instantiate the BurrowProject and at this point
+            # it has not the _project attribute yet. So we manually define this attribute to get
+            # the update_current_user_tasks working (it need a well-initialized root).
             if not self.root().project():
                 self.root()._set_project(self)
-        except AttributeError:
-            pass
+        except AttributeError:  # TODO: is this try/except necessary ?
+            import traceback
+            traceback.print_exc()
         else:
             self.update_current_user_tasks()
+
         register_work_files()
         register_products()
 
@@ -474,6 +498,12 @@ class BurrowProject(SmksProject):
                 if child and child[3]]
 
     def production_tracker_client(self, auto_connect=True):
+        """
+        return the object which manage the interaction with the production tracker
+
+        :param auto_connect: connect with the production tracker if not connected yet
+        :rtype: smks_studio.flow.common.prod_trackers.ProdTrackerClient
+        """
         production_tracker = self.admin.production_tracker.system
         if production_tracker.get() == production_tracker.AQUARIUM:
             client = self.admin.production_tracker.aquarium
@@ -489,7 +519,7 @@ class BurrowProject(SmksProject):
     
     def update_current_user_tasks(self):
         return
-        # TOO LONG
+        # TODO: TOO LONG
         client = self.production_tracker_client()
         try:
             current_user = self.root().session().cmds.Flow.current_user()
@@ -526,6 +556,8 @@ class BurrowProject(SmksProject):
 
     def versioning_system(self):
         """
+        return the object which manage the interaction with the versioning system
+
         :rtype: smks_studio.flow.common.file.versioning.VersioningSystem
         """
         system_choice = self.admin.versioning_system.system
