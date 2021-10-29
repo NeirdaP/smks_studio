@@ -429,7 +429,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         desktop_geometry = app.desktop().availableGeometry()
 
         # Size of the main windows
-        mw.resize(desktop_geometry.width()*window_width_ratio*0.63, desktop_geometry.height()*window_height_ratio)
+        mw.resize(desktop_geometry.width()*window_width_ratio*0.612, desktop_geometry.height()*window_height_ratio)
         mw.setGeometry(
             QtWidgets.QStyle.alignedRect(
                 QtCore.Qt.LeftToRight,
