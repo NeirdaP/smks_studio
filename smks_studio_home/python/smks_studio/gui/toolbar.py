@@ -1,5 +1,8 @@
+import logging
 import os
 import getpass
+
+from PySide2.QtWidgets import QMenu, QHBoxLayout, QLabel, QPushButton, QApplication
 
 try:
     from importlib import reload
@@ -40,8 +43,12 @@ class SmksSessionToolBar(SessionToolBar):
         self.launcher_btn = QtWidgets.QPushButton(self)
         self.message_btn = QtWidgets.QPushButton(self)
         self.connect_btn = QtWidgets.QPushButton(self)
+
+        #Licence menu
         self.licence_btn = QtWidgets.QPushButton(self)
 
+
+        #Volume panel
         self.mute_btn = QtWidgets.QPushButton(self)
         self.volume_slider = SoundSlider(self)
 
@@ -162,9 +169,10 @@ class SmksSessionToolBar(SessionToolBar):
         self.connect_btn.setIcon(icon)
         self.connect_btn.clicked.connect(self.change_user_dialog)
 
-        icon = resources.get_icon(('icons.flow', 'tech'))
+        icon = resources.get_icon(('icons.flow', 'cogwheel'))
         self.licence_btn.setIcon(icon)
-        self.connect_btn.clicked.connect(self.user_licence_dialog)
+        self.licence_btn.clicked.connect(self.user_licence_dialog)
+        self.licence_btn.setToolTip("User's licence info")
 
         icon = resources.get_icon(('icons.flow', 'volume'))
         self.mute_btn.setIcon(icon)
@@ -291,9 +299,70 @@ class SmksSessionToolBar(SessionToolBar):
             time.sleep(2)
         os.startfile(cls.SUPA_DISCORD)
 
-    def user_licence_dialog(self):
-        pass
+    def copy_to_clipboard(self, text):
+        """
+        Clear the clipboard and set the given text in it
+        :param (str) text: Text that will be added to clipboard
+        :return: Clipboard QApplication object
+        """
+        clipboard = QApplication.clipboard()
+        clipboard.clear()
+        clipboard.setText(text)
+        return clipboard
 
+
+    def user_licence_dialog(self):
+        """
+        Init user's licence windows that permit to copyclipboard logging licence info
+        :return:
+        """
+        from qtpy.QtWidgets import QDialog, QGridLayout
+
+        global_settings = self.session.cmds.Flow.get_global_settings()
+
+        dialog = QDialog(self.parentWidget())
+
+        dialog.setWindowTitle("User's licence")
+        dialog.setMaximumSize(250, 100)
+        dialog.setMinimumSize(250, 100)
+
+        layout = QGridLayout()
+
+        # Maya Account Label
+        lbl_maya_licence = QLabel()
+        lbl_maya_licence.setText(global_settings.get("maya_license_info")[1])
+
+        # Maya Password Label
+        lbl_maya_password = QLabel()
+        lbl_maya_password.setText(global_settings.get("maya_license_info")[3])
+
+        clipboard_icon = resources.get_icon(('icons.gui', 'copy_clipboard'))
+
+        # Copy Clipboard Maya Licence Account Button
+        btn_clipboard_maya_licence_account = QPushButton()
+        btn_clipboard_maya_licence_account.setIcon(clipboard_icon)
+        btn_clipboard_maya_licence_account.setToolTip("Copy to clipboard")
+        btn_clipboard_maya_licence_account.clicked.connect(lambda: self.copy_to_clipboard(lbl_maya_licence.text()))
+
+        # Copy Clipboard Maya Licence Password Button
+        btn_clipboard_maya_password = QPushButton()
+        btn_clipboard_maya_password.setIcon(clipboard_icon)
+        btn_clipboard_maya_password.setToolTip("Copy to clipboard")
+        btn_clipboard_maya_password.clicked.connect(lambda: self.copy_to_clipboard(lbl_maya_password.text()))
+
+        # Placement in the layout
+
+        # First line
+        layout.addWidget(btn_clipboard_maya_licence_account, 0, 1)
+        layout.addWidget(lbl_maya_licence, 0, 0)
+
+        # Second line
+        layout.addWidget(btn_clipboard_maya_password, 1, 1)
+        layout.addWidget(lbl_maya_password, 1, 0)
+
+        dialog.setLayout(layout)
+
+        dialog.exec_()
 
     def change_user_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QMessageBox
