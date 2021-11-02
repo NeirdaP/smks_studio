@@ -30,8 +30,8 @@ from .hair import Hair
 from .shad_anim import ShadAnim
 from .shad_render import ShadRender
 from .for_crowd import ForCrowd
-from .crowd_anim import CrowdAnim
-from .crowd_asset_fx_map import CrowdAssetFXMap
+from .crowd_anim import CrowdAnims
+from .crowd_asset_sim_map import CrowdAssetSimMap
 
 
 class RemoveAssetAction(SmksAction):
@@ -654,7 +654,78 @@ class FXSetup(SmksObject, FolderMixin):
     facial = flow.Child(Facial)
     hair = flow.Child(Hair)
     cfx_setup = flow.Child(CFXSetup)
+
+
+class Crowd(SmksObject, FolderMixin):
+
+    asset = flow.Parent().ui(hidden=True)
+    """
+    Crowd Object
+    Contains:
+    - Crowd Setup (smks_studio.flow.organ.project.bank.crowd_setup.CrowdSetup)
+    - Crowd Anims (smks_studio.flow.organ.project.bank.crowd_setup.CrowdSetup)
+    - Crowd Simulations (smks_studio.flow.organ.project.bank.crowd_asset_fx_map.CrowdAssetFXMap)
+    """
+    ICON = "golaem"
+
     crowd_setup = flow.Child(CrowdSetup)
+    crowd_anims = flow.Child(CrowdAnims)
+    crowd_simulations = flow.Child(CrowdAssetSimMap)
+
+    def _fill_ui(self, ui):
+        ui["hidden"] = type(self.asset) not in (Char, Set)
+
+    def get_gcha(self):
+        """
+        Gets Golaem Character of the asset
+        :return: Golaem Character (flow.common.file.golaem.GolaemChar)
+        """
+        return self.crowd_setup.get_gcha()
+
+    def get_gcha_path(self):
+        return self.get_gcha().path().replace("\\", "/")
+
+    def get_valid_gcha_path(self):
+        return self.get_gcha().get_valid_filename().replace("\\", "/")
+
+    def get_gcg(self):
+        """
+        Gets Golaem Model of the asset
+        :return: Golaem Model (flow.common.file.golaem.GolaemMod)
+        """
+        return self.crowd_setup.get_gcg()
+
+    def get_gcg_path(self):
+        """
+        Gets the file path of the Golaem Model (gcg)
+        :return: Golaem Model file path (str)
+        """
+        return self.get_gcg().path().replace("\\", "/")
+
+    def get_crowd_anim(self):
+        """
+        Gets Crowd Anims map of the asset
+        :return: Crowd Anims (flow.organ.project.bank.crowd_anim.CrowdAnims)
+        """
+        return self.crowd_anim
+
+    def get_gmm(self):
+        """
+        Gets Golaem Motion Mapping of the asset
+        :return: Golaem Motion Mapping (flow.common.file.golaem.GolaemMotionMapping)
+        """
+        return self.crowd_setup.get_gmm()
+
+    def get_valid_for_crowd_scene(self):
+        """
+        Gets For Crowd valid file path of the asset
+        :return: For Crowd valid file path (str)
+        """
+        return self.crowd_setup.get_valid_for_crowd_scene()
+
+    def is_background(self):
+        return self.asset.asset_type_name() == "SET"
+
 
 class OpenModMirrorAction(ActionMirror):
     _asset = flow.Parent()
@@ -688,8 +759,7 @@ class Asset(SmksObject, FolderMixin):
     mod = flow.Child(Mod)
     setup = flow.Child(Setup)
     fx_setup = flow.Child(FXSetup)
-    crowd_anim = flow.Child(CrowdAnim)
-    crowd_fx = flow.Child(CrowdAssetFXMap)
+    crowd = flow.Child(Crowd)
 
     # Maybe create an "Open scene group" by using with flow.group
     open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
@@ -699,7 +769,6 @@ class Asset(SmksObject, FolderMixin):
     with flow.group("Actors"):
         shad_anim = flow.Child(ShadAnim)
         shad_render = flow.Child(ShadRender)
-        for_crowd = flow.Child(ForCrowd)
 
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
     asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
@@ -798,8 +867,8 @@ class Asset(SmksObject, FolderMixin):
 
     def get_crowd_caches(self):
         caches = []
-        for fx in self.crowd_fx.mapped_items():
-            caches.append(('%s_%s' % (self.name(), fx.name()), fx.crowd_cache, fx.crowd_layout))
+        for sim in self.crowd.crowd_simulations.mapped_items():
+            caches.append(('{}_{}'.format(self.name(), sim.name()), sim.crowd_cache, sim.crowd_layout))
         return caches
 
     def unit_test(self):

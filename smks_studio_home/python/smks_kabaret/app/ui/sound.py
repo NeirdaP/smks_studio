@@ -2,9 +2,13 @@
 Sound module
 """
 import os
-from qtpy.QtMultimedia import QMediaPlayer, QMediaContent
-from qtpy import QtWidgets, QtGui, QtCore
 
+from qtpy import QtWidgets, QtGui, QtCore
+try:
+    from qtpy.QtMultimedia import QMediaPlayer, QMediaContent
+except ImportError:
+    QMediaPlayer = QtCore.QObject
+    QMediaContent = QtCore.QObject
 from smks_studio.resources import sounds
 
 import random

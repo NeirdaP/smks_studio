@@ -330,37 +330,40 @@ def export_motion_mapping(out_file, gcha_path, gmo_path):
                                 autoMapBlindDataByName=True)
 
 
-def import_last_simulation(layout_path):
+def import_simulation(cache_folder_path, layout_path=None):
     """
-    If a golaem simulation has been processed, it creates a SimulationCacheProxy with the exported simulation and
-    the given layout path
-    :param layout_path: the layout file path, if it does not exist, it will create an empty layout
-    :return: the SimulationCacheProxy object
+    Imports crowd simulations from a cache folder
+
+    :param cache_folder_path: path of the crowd cache folder
+    :param layout_path: layout of the simulation
+    :return: the SimCacheLibrary object (.gscb)
     """
-    proxy = utils.mel.eval("addSimulationCacheProxyAfterExport();")
-    cache_dir_plug = "{}.inputCacheDir".format(proxy)
-    cache_path = utils.cmds.getAttr(cache_dir_plug) or ""
-    input_plug = utils.cmds.listConnections(cache_dir_plug, p=True) or []
-    for plug in input_plug:
-        try:
-            utils.cmds.disconnectAttr(plug, cache_dir_plug)
-        except RuntimeError as e:  # no connections
-            print(e)
-        else:
-            break
+    import glob
+    from glm.simCacheLib import simCacheLib
+    from glm import simCacheUtils
 
-    utils.cmds.setAttr(cache_dir_plug, cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
-                       type="string")
+    cache_lib = simCacheLib.SimCacheLib()
+    cache_files = glob.glob(os.path.join(cache_folder_path, "*.gscb"))
 
-    try:
-        os.makedirs(os.path.dirname(layout_path))
-    except OSError:
-        pass
-    if not os.path.isfile(layout_path):
-        with open(layout_path, 'w') as fp:
-            fp.write("{\"layoutFileVersion\": 1}")
-    utils.cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
-    return proxy
+    for cache_file in cache_files:
+
+        cache_lib.importLibFile(cache_file)
+
+    for item in cache_lib.items:
+        proxy_name = item.cacheName.split('.', 1)[0]
+        proxy = simCacheUtils.createSimCacheProxyFromItem(item)
+        parent = cmds.listRelatives(proxy, p=True)[0]
+        cmds.rename(parent, "{}".format(proxy_name))
+
+    if layout_path:
+        cmds.setAttr("{}.layoutFiles[0].path".format(proxy_name), layout_path, type="string")
+
+    return cache_lib
+
+
+def save_layout():
+    from glm.layout import layout
+    layout.saveLayoutFile(True)
 
 
 def has_ple_license():

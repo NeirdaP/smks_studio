@@ -10,9 +10,8 @@ from smks_studio.flow.common.jobs.local_job import RunJobAction, SingleRunningJo
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.file.golaem import GolaemMotion
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.organ.project.bank.crowd_setup import OpenGolaemCharAction, SaveGlmCharAction
 from smks_kabaret.flow import SmksDynamicMap
-from smks_studio.flow.organ.project.shared.crowd import CrowdContext
+from smks_studio.flow.organ.project.shared.crowd import CrowdContext, OpenGolaemCharAction, SaveGlmCharAction
 
 
 class InitializeCrowdAnimAction(RunJobAction):
@@ -24,7 +23,7 @@ class InitializeCrowdAnimAction(RunJobAction):
 
     def get_buttons(self):
         if os.path.exists(self._scene.path()):
-            self.message.set('Crowd Anim scene exists.\nConfirm initialization ?')
+            self.message.set('Crowd Anim scene already exists.\nInitialize anyway?')
             return [self.CANCEL, self.OK_FORCE]
         self.message.set('Initialize Crowd Anim')
         return [self.CANCEL, self.OK]
@@ -70,7 +69,7 @@ class InitCrowdAnimJob(MayaLocalJob):
         self._task.touch()
 
     def get_for_crowd_scene(self):
-        return self._task.asset.for_crowd.for_crowd_scene.get_valid_filename().replace('\\', '/')
+        return self._task.asset.crowd.get_valid_for_crowd_scene()
 
     def get_maya_settings(self):
         return self._task.get_settings().get_maya_settings_dict()
@@ -180,9 +179,9 @@ class SaveMotionAction(SmksAction):
         self._crowd_anim.golaem_motion.do_publish("Updated", True)
 
 
-class CrowdAnimMayaContext(CrowdContext):
+class CrowdAnimContext(CrowdContext):
     task = flow.Parent().ui(hidden=True)
-    asset = flow.Parent(3).ui(hidden=True)
+    asset = flow.Parent(4).ui(hidden=True)
 
     open_motion = flow.Child(OpenMotionAction)
     save_motion = flow.Child(SaveMotionAction)
@@ -228,12 +227,12 @@ class AddAnimAction(SmksAction):
         self._map.touch()
 
 
-class CrowdAnim(SmksMap, FolderMixin):
+class CrowdAnims(SmksMap, FolderMixin):
 
     ICON = "anim"
 
-    asset = flow.Parent().ui(hidden=True)
-    bank = flow.Parent(3).ui(hidden=True)
+    asset = flow.Parent(2).ui(hidden=True)
+    bank = flow.Parent(4).ui(hidden=True)
     add_animation = flow.Child(AddAnimAction)
 
     @classmethod
@@ -248,6 +247,10 @@ class CrowdAnim(SmksMap, FolderMixin):
         row["Type"] = item.file_type()
         row["Summary"] = item.summary()
 
+    def _fill_ui(self, ui):
+        from smks_studio.flow.organ.project.bank.asset import Char
+        ui["hidden"] = type(self.asset) is not Char
+
     def get_settings(self):
         return self.bank.settings
 
@@ -256,13 +259,12 @@ class CrowdAnimTask(AssetTask):
 
     ICON = "anim"
 
-    asset = flow.Parent(2).ui(hidden=True)
+    asset = flow.Parent(3).ui(hidden=True)
     scene = flow.Child(CrowdAnimMayaScene)
     open_scene_shortcut = flow.Child(OpenSceneActionShortcut).ui(label="Open Scene", hidden=True)
     golaem_motion = flow.Child(GolaemMotion)
     init_shortcut = flow.Child(InitializeCrowdAnimShortcut).ui(hidden=True)
-    tools = flow.Child(CrowdAnimMayaContext).ui(hidden=True)
-
+    tools = flow.Child(CrowdAnimContext).ui(hidden=True)
 
     @classmethod
     def departments(cls):
@@ -271,17 +273,7 @@ class CrowdAnimTask(AssetTask):
 
     def summary(self):
         return self.scene.summary()
-    """
-    def on_validate(self, rvs_file):
 
-        if rvs_file is not self.scene:
-            raise Exception('Wait Whaaaat??? who\'s that file?!?', rvs_file.filename.get())
-        else:
-            init_job = self.asset.for_crowd.for_crowd_scene.init_jobs.create_job()
-            init_job.submit()
-
-        return super(CrowdAnim, self).on_validate(rvs_file)
-    """
     def get_context_node(self):
         return self.tools
 

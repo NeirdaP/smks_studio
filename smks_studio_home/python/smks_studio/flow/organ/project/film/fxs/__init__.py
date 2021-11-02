@@ -2,7 +2,6 @@
 
 import os
 import logging
-import shutil
 
 import kabaret.flow as flow
 
@@ -15,12 +14,10 @@ from smks_studio.flow.common.browsing.browser import FolderBrowser
 from smks_studio.utils.python import get_call_script
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, Jobs, RunJobAction
 from smks_studio.flow.common.action.edit_action import ExtensionBasedEditAction
-from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 from ..shot_task import ShotTask
 from .cloth_fx import ClothFXMap
 from .hair_fx import HairFXMap
-from .crowd_shot_fx import CrowdShotFXMap, CrowdLayoutFX
 
 
 class FxFileChoice(flow.values.ChoiceValue):
@@ -589,40 +586,12 @@ class HairFXGroup(SmksObject, FolderMixin):
     hair_fx_map = flow.Child(HairFXMap).ui(label=' ', expanded=True)
 
 
-class CrowdFXGroup(SmksObject, FolderMixin):
-    ICON = 'golaem'
-
-    _shot = flow.Parent(2)
-    crowd_fx_map = flow.Child(CrowdShotFXMap).ui(label=' ', expanded=True)
-    crowd_fx_layout = flow.Child(CrowdLayoutFX)
-
-    def __init__(self, parent, name):
-        super(CrowdFXGroup, self).__init__(parent, name)
-        self.scene = self.crowd_fx_layout
-
-    def get_shot(self):
-        return self._shot
-
-    def get_crowd_caches(self):
-        caches = []
-        for fx in self.crowd_fx_map.mapped_items():
-            caches.append(('%s_%s' % (self._shot.name(), fx.name()), fx.crowd_cache, fx.crowd_layout))
-        return caches
-
-    def env_namespace(self):
-        return "Crowd"
-
-    def get_settings(self):
-        return self._shot.get_settings()
-
-
 class Fxs(ShotTask, FolderMixin):
     ICON = 'fxs'
 
     extra_fx = flow.Child(ExtraFxs)
     cloth_fx = flow.Child(ClothFXGroup)
     hair_fx = flow.Child(HairFXGroup)
-    crowd_fx = flow.Child(CrowdFXGroup)
 
     @classmethod
     def departments(cls):

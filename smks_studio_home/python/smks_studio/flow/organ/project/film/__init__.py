@@ -25,8 +25,8 @@ from ..bank import FilmBank
 
 from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
-from smks_studio.flow.organ.project.bank.crowd_asset_fx import CrowdAssetFX
-from ..bank.crowd_asset_fx_map import AddCrowdFXAction
+from smks_studio.flow.organ.project.bank.crowd_asset_sim import CrowdAssetSim
+from ..bank.crowd_asset_sim_map import AddCrowdSimAction
 
 
 class CreateEditCutAction(flow.Action):
@@ -230,7 +230,7 @@ class RemoveFilmAction(SmksAction):
         films.touch()
 
 
-class FilmCrowdFX(CrowdAssetFX):
+class FilmCrowdFX(CrowdAssetSim):
     _sequence = flow.Parent(2)
 
     def get_shot(self):
@@ -241,7 +241,7 @@ class FilmCrowdFXs(SmksMap, FolderMixin):
 
     ICON = 'golaem'
 
-    add_crowd = flow.Child(AddCrowdFXAction)
+    add_crowd = flow.Child(AddCrowdSimAction)
 
     @classmethod
     def mapped_type(cls):

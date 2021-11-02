@@ -20,12 +20,12 @@ from smks_studio.flow.common.file.golaem import GolaemLayout
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 
 from smks_studio.flow.organ.task import Task
-from smks_studio.flow.organ.project.bank.crowd_asset_fx_map import CrowdAssetFXMap
+from smks_studio.flow.organ.project.bank.crowd_asset_sim_map import CrowdAssetSimMap
 from smks_studio.flow.organ.project.casting import FXCasting
-from smks_studio.flow.organ.project.shared.crowd import CrowdFXContext, CrowdContext
+from smks_studio.flow.organ.project.shared.crowd import CrowdSimulationContext, CrowdContext
 
 
-class InitCrowdShotFXSceneAction(RunJobAction):
+class InitCrowdShotSimSceneAction(RunJobAction):
     ICON = 'init-file'
 
     _scene = flow.Parent()
@@ -37,9 +37,9 @@ class InitCrowdShotFXSceneAction(RunJobAction):
 
     def get_buttons(self):
         if os.path.exists(self._scene.path()):
-            self.message.set('Crowd FX scene exists.\nConfirm initialization ?')
+            self.message.set('Crowd Simulation scene already exists.\nInitialize anyway?')
             return [self.CANCEL, self.OK_FORCE]
-        self.message.set('Initialize Crowd FX')
+        self.message.set('Initialize Crowd Simulation')
         return [self.CANCEL, self.OK]
 
     def _get_jobs(self, button):
@@ -52,7 +52,7 @@ class InitCrowdShotFXSceneAction(RunJobAction):
         job.validate.set(self.validate.get())
 
 
-class InitCrowdLayoutFXSceneAction(RunJobAction):
+class InitCrowdPolishSceneAction(RunJobAction):
     ICON = 'init-file'
 
     _scene = flow.Parent()
@@ -65,7 +65,7 @@ class InitCrowdLayoutFXSceneAction(RunJobAction):
 
     def get_buttons(self):
         if os.path.exists(self._scene.path()):
-            self.message.set('Crowd Layout scene exists.\nConfirm initialization ?')
+            self.message.set('Crowd Layout scene already exists.\nInitialize anyway?')
             return [self.CANCEL, self.OK_FORCE]
         self.message.set('Initialize Crowd Layout')
         return [self.CANCEL, self.OK]
@@ -81,7 +81,7 @@ class InitCrowdLayoutFXSceneAction(RunJobAction):
         job.reset_layouts.set(self.reset_layouts.get())
 
 
-class InitCrowdShotFXSceneJob(MayaLocalJob):
+class InitCrowdShotSimSceneJob(MayaLocalJob):
 
     _task = flow.Parent(3)
     _scene = flow.Parent(2)
@@ -136,7 +136,7 @@ class InitCrowdShotFXSceneJob(MayaLocalJob):
         asset_names = []
 
         for i in self._task.get_casting().mapped_items():
-            gcha_path = i.asset.get().for_crowd.golaem_character.get_valid_filename().replace("\\", "/")
+            gcha_path = i.asset.get().crowd.get_valid_gcha_path()
             shader_scene = i.asset.get().mod.scene.get_valid_filename().replace("\\", "/")
             asset_name = i.asset.get().name()
 
@@ -160,45 +160,43 @@ class InitCrowdShotFXSceneJob(MayaLocalJob):
         return bg_scenes
 
 
-
-
-class InitCrowdShotFXSceneJobs(SingleRunningJobs):
+class InitCrowdShotSimSceneJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
-        return InitCrowdShotFXSceneJob
+        return InitCrowdShotSimSceneJob
 
 
-class CrowdShotFXScene(MayaScene):
+class CrowdShotSimScene(MayaScene):
 
     task = flow.Parent().ui(hidden=True)
-    initialize = flow.Child(InitCrowdShotFXSceneAction)
-    init_jobs = flow.Child(InitCrowdShotFXSceneJobs).ui(hidden=True)
+    initialize = flow.Child(InitCrowdShotSimSceneAction)
+    init_jobs = flow.Child(InitCrowdShotSimSceneJobs).ui(hidden=True)
 
     def path_basename(self):
         return "{}{}.{}".format(self.task.shot.get_task_file_prefix(), self.task.name(), self.path_extension())
 
 
-class OpenCrowdShotFXSceneActionShortcut(ActionMirror):
+class OpenCrowdShotSimSceneActionShortcut(ActionMirror):
     ICON = "maya"
 
     _task = flow.Parent()
 
     def __init__(self, parent, name):
-        super(OpenCrowdShotFXSceneActionShortcut, self).__init__(parent, name)
+        super(OpenCrowdShotSimSceneActionShortcut, self).__init__(parent, name)
         self.set_mirrored_action(self._task.scene.maya_edit)
 
 
-class InitCrowdShotFXSceneActionShortcut(ActionMirror):
+class InitCrowdShotSimSceneActionShortcut(ActionMirror):
     ICON = "maya"
     _task = flow.Parent()
 
     def __init__(self, parent, name):
-        super(InitCrowdShotFXSceneActionShortcut, self).__init__(parent, name)
+        super(InitCrowdShotSimSceneActionShortcut, self).__init__(parent, name)
         self.set_mirrored_action(self._task.scene.initialize)
 
 
-class CrowdShotFXContext(MayaContext):
+class CrowdShotSimContext(MayaContext):
 
     task = flow.Parent().ui(hidden=True)
     export_cache = flow.Child(ExportCrowdCacheAction)
@@ -208,20 +206,21 @@ class CrowdShotFXContext(MayaContext):
         utils.ensure_golaem_loaded()
 
 
-class CrowdShotFX(Task):
-    shot = flow.Parent(4).ui(hidden=True)
+class CrowdShotSim(Task):
+    ICON = "crowd"
+    shot = flow.Parent(3).ui(hidden=True)
 
     casting = flow.Child(FXCasting)
-    scene = flow.Child(CrowdShotFXScene)
-    init_scene = flow.Child(InitCrowdShotFXSceneActionShortcut).ui(hidden=True)
-    open_scene = flow.Child(OpenCrowdShotFXSceneActionShortcut).ui(hidden=True)
+    scene = flow.Child(CrowdShotSimScene)
+    init_scene = flow.Child(InitCrowdShotSimSceneActionShortcut).ui(hidden=True)
+    open_scene = flow.Child(OpenCrowdShotSimSceneActionShortcut).ui(hidden=True)
     crowd_cache = flow.Child(GolaemCacheFolder)
     crowd_layout = flow.Child(GolaemLayout)
     cache_jobs = flow.Child(ExportCrowdCacheJobs).ui(hidden=True)
-    tools = flow.Child(CrowdFXContext)
+    tools = flow.Child(CrowdSimulationContext).ui(hidden=True)
 
     def __init__(self, parent, name):
-        super(CrowdShotFX, self).__init__(parent, name)
+        super(CrowdShotSim, self).__init__(parent, name)
         if len(self.casting.mapped_names()) == 0:
             try:
                 self.casting.add_casting(self.get_shot().casting)
@@ -241,14 +240,17 @@ class CrowdShotFX(Task):
         return "Crowd Simulation"
 
 
-class CrowdShotFXMap(CrowdAssetFXMap):
+class CrowdShotSimMap(CrowdAssetSimMap):
 
     @classmethod
     def mapped_type(cls):
-        return CrowdShotFX
+        return CrowdShotSim
+
+    def _fill_ui(self, ui):
+        pass
 
 
-class InitCrowdLayoutFXSceneJob(MayaLocalJob):
+class InitCrowdPolishSceneJob(MayaLocalJob):
 
     _task = flow.Parent(3)
 
@@ -267,7 +269,6 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
         try:
             from glm import simCacheUtils
             from glm.simCacheLib import simCacheLib
-            from glm import qtUtils as qtutils
         except ImportError:
             raise RuntimeError("Cannot import Golaem utils ! Please check if Golaem is correctly installed")
 
@@ -293,7 +294,6 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
         steps = 2 + len(crowd_caches)
         for i, cache in enumerate(crowd_caches):
             original_layout = None
-            namespace = ''
 
             if isinstance(cache, (tuple, list)):
                 if len(cache) == 3:
@@ -301,34 +301,20 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
                 else:
                     cache, original_layout = cache
 
-            cache_lib = simCacheLib.SimCacheLib()
             cache_folder_path = cache.get_direct_read_path()
-            worker.set_progress(1+i, steps, "Import cache %s" % cache_folder_path)
+            worker.set_progress(1 + i, steps, "Import cache {}".format(cache_folder_path))
+            cache_lib = golaem.import_simulation(cache_folder_path)
+
             cache_files = glob.glob(os.path.join(cache_folder_path, "*.gscb"))
-            for cache_file in cache_files:
-                try:
-                    cache_lib.importLibFile(cache_file)
-                except Exception as error:
-                    errors.append((cache_file, error))
-
             for item in cache_lib.items:
-                proxy_name = item.cacheName.split('.', 1)[0]
-                if namespace:
-                    proxy_name = namespace
-                proxy = simCacheUtils.createSimCacheProxyFromItem(item)
-                proxy = cmds.rename(proxy, proxy_name)
-                parent = cmds.listRelatives(proxy, p=True)[0]
-                parent = cmds.rename(parent, proxy + "Shape")
-
+                cache_name = str(item.cacheName)
+                print(cache_name)
+                print(type(cache_name))
+                print("AAAAAAAAAAAAAAAAAAAAAAA")
                 try:
-                    layout = self._task.layouts.add(parent)
+                    layout = self._task.layouts.add(cache_name)
                 except ValueError:
-                    layout = self._task.layouts.get_mapped(parent)
-                cache_path = cmds.getAttr("%s.inputCacheDir" % proxy)
-
-                # should be done in the simulation cache exportation
-                cmds.setAttr("%s.inputCacheDir" % proxy, cache_path.replace('\\', '/').replace('/WORK/', '/SYSTEM/RVS/REPO/'),
-                             type="string")
+                    layout = self._task.layouts.get_mapped(cache_name)
 
                 layout_path = layout.path()
                 try:
@@ -345,7 +331,7 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
                             fp.write("{\"layoutFileVersion\": 1}")
                     layout.do_publish("Initialized", bool(self.validate.get()))
 
-                cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
+                #cmds.setAttr("%s.layoutFiles[0].path" % proxy, layout_path, type="string")
 
         worker.set_progress(steps, steps, 'Save & Publish.')
         utils.save_scene(crowd_fx_scene_path, worker.message)
@@ -359,16 +345,17 @@ class InitCrowdLayoutFXSceneJob(MayaLocalJob):
         return self._task.get_settings().get_maya_settings_dict()
 
 
-class InitCrowdLayoutFXSceneJobs(SingleRunningJobs):
+class InitCrowdPolishSceneJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
-        return InitCrowdLayoutFXSceneJob
+        return InitCrowdPolishSceneJob
 
 
-class CrowdLayoutFXScene(CrowdShotFXScene):
-    initialize = flow.Child(InitCrowdLayoutFXSceneAction)
-    init_jobs = flow.Child(InitCrowdLayoutFXSceneJobs)
+class CrowdPolishScene(CrowdShotSimScene):
+    shot = flow.Parent(3)
+    initialize = flow.Child(InitCrowdPolishSceneAction)
+    init_jobs = flow.Child(InitCrowdPolishSceneJobs).ui(hidden=True)
 
 
 class OpenCacheLibrary(SmksAction):
@@ -389,7 +376,6 @@ class OpenCacheLibrary(SmksAction):
             from glm.simCacheLib import simCacheLibWindowMayaWrapper
             from glm.simCacheLib import simCacheLibWindow
             from glm.simCacheLib import simCacheLib
-            from glm import qtUtils as qtutils
         except ImportError:
             logger.error("Cannot import Golaem utils ! Please check if Golaem is correctly loaded")
 
@@ -403,8 +389,6 @@ class OpenCacheLibrary(SmksAction):
         cache_lib = simCacheLib.SimCacheLib()
         errors = []
         for cache in self._layout_group.get_crowd_caches():
-            print("AAAAAAAAAAA")
-            print(cache)
             cache_folder_path = cache.get_direct_read_path()
             cache_files = glob.glob(os.path.join(cache_folder_path, "*.gscb"))
             for cache_file in cache_files:
@@ -452,7 +436,7 @@ class RepathLayoutFiles(SmksAction):
 
 class CrowdLayoutTool(CrowdContext):
     open_cache_library = flow.Child(OpenCacheLibrary)
-    repath_layout_files = flow.Child(RepathLayoutFiles)
+    #repath_layout_files = flow.Child(RepathLayoutFiles) temporary button
 
 
 class OpenLayoutSceneShortcut(ActionMirror):
@@ -464,6 +448,7 @@ class OpenLayoutSceneShortcut(ActionMirror):
 
 
 class GolaemLayouts(SmksMap, FolderMixin):
+    ICON = "crowd_layout"
 
     def columns(self):
         return ["Name", "Summary"]
@@ -489,17 +474,17 @@ class PublishAllLayouts(PublishAll):
             self._files_to_publish.append(layout)
 
 
-class CrowdLayoutFX(SmksObject, FolderMixin):
+class CrowdPolish(SmksObject, FolderMixin):
 
-    ICON = 'golaem'
+    ICON = 'crowd_polish'
 
-    shot = flow.Parent(3).ui(hidden=True)
+    shot = flow.Parent(2).ui(hidden=True)
 
     open = flow.Child(OpenLayoutSceneShortcut)
 
     _layout_tool = flow.Child(CrowdLayoutTool)
 
-    scene = flow.Child(CrowdLayoutFXScene)
+    scene = flow.Child(CrowdPolishScene)
     layouts = flow.Child(GolaemLayouts).ui(expanded=True)
     publish = flow.Child(PublishAllLayouts)
 

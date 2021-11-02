@@ -19,9 +19,9 @@ class InitGolaemFileAction(RunJobAction):
 
     def get_buttons(self):
         if os.path.exists(self._file.path()):
-            self.message.set('Golaem Character file exists.\nConfirm initialization ?')
+            self.message.set('{} file already exists.\nInitialize anyway?'.format(self._file.file_type()))
             return [self.CANCEL, self.OK_FORCE]
-        self.message.set('Initialize Golaem Character')
+        self.message.set('Initialize {}'.format(self._file.file_type()))
         return [self.CANCEL, self.OK]
 
     def _get_jobs(self, button):
@@ -40,7 +40,7 @@ class InitGolaemFileJob(MayaLocalJob):
     _golaem_file = flow.Parent(2)
 
     def get_environment_namespace(self):
-        return "Maya", self._task.asset.for_crowd.for_crowd_scene.get_environment_namespace()
+        return "Maya", self._task.asset.crowd.crowd_setup.scene.get_environment_namespace()
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -92,7 +92,7 @@ class InitGolaemMotionAction(InitGolaemFileAction):
 class GolaemFile(File):
     ICON = "golaem_black"
     task = flow.Parent().ui(hidden=True)
-    asset = flow.Parent(2).ui(hidden=True)
+    asset = flow.Parent(3).ui(hidden=True)
     initialize = flow.Child(InitGolaemFileAction)
     init_jobs = flow.Child(InitGolaemFileJobs).ui(hidden=True)
 
@@ -132,7 +132,15 @@ class GolaemFile(File):
         Override this function with the path of the scene needed to export the files
         :return:
         """
-        return self.asset.for_crowd.for_crowd_scene.get_valid_filename()
+        return self.asset.crowd.crowd_setup.scene.get_valid_filename()
+
+    def file_type(self):
+        """
+        Override this by returning the name of the type of the file
+        Used when displaying file type, or in confirmation dialogue
+        :return:
+        """
+        return "Golaem File"
 
 
 class GolaemChar(GolaemFile):
@@ -163,6 +171,9 @@ class GolaemChar(GolaemFile):
 
     def get_root_joint(self):
         return "crowd_root_jnt"
+
+    def file_type(self):
+        return "Golaem Character"
 
     def link_geo(self):
         from smks_studio.flow.common.dcc_scripts.maya import golaem
@@ -210,6 +221,9 @@ class GolaemMod(GolaemFile):
 
     def file_name(self):
         return "golaem_model"
+
+    def file_type(self):
+        return "Golaem Model"
 
     def get_gcg_file_path(self):
         return self.path().replace("\\", "/")
@@ -268,17 +282,18 @@ class GolaemMotion(GolaemFile):
 
 
 class GolaemLayout(GolaemFile):
+    ICON = "crowd_layout"
     # initialize = flow.Child(InitGolaemMotionAction).ui(label="Export Motion")
     _task = flow.Parent()
 
     def path_extension(self):
         return "gscl"
 
-    def path_basename(self):
-        ext = self.path_extension()
-        ext = ext and ('.'+ext) or ''
+    def file_name(self):
+        return "golaem_layout"
 
-        return "%s_layout%s" % (self.name(), ext)
+    def path_basename(self):
+        return "{}_{}.{}".format(self._task.name(), self.file_name(), self.path_extension())
 
     def export_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -286,8 +301,15 @@ class GolaemLayout(GolaemFile):
         self.add_to_versioning()
         utils.ensure_golaem_loaded()
 
+    def file_type(self):
+        return "Golaem Layout"
+
 
 class GolaemMotionMapping(GolaemFile):
+    """
+    Golaem Motion Mapping File
+    Used to map an animation made with a rig to a different one
+    """
 
     def path_extension(self):
         return "gmm"
@@ -320,10 +342,10 @@ class GolaemMotionMapping(GolaemFile):
         self.lock_file()
 
     def get_gcha_file_path(self):
-        return self.asset.for_crowd.golaem_character.get_valid_filename().replace("\\", "/")
+        return self.asset.crowd.crowd_setup.golaem_character.get_valid_filename().replace("\\", "/")
 
     def get_gmo_file_path(self):
-        crowd_anim_map = self.asset.crowd_anim
+        crowd_anim_map = self.asset.crowd.crowd_anims
         task = crowd_anim_map.mapped_items(page_size=1)
         if task:
             motion_path = task[0].golaem_motion.get_valid_filename()

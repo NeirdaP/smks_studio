@@ -11,10 +11,7 @@ from smks_studio.flow.organ.project.bank.asset_task import MayaTaskScene
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.utils.flow_utils import ActionMirror
 
-from .crowd_setup import CrowdSetupMayaContext
-from smks_studio.flow.common.file.golaem import GolaemChar
-from smks_studio.flow.common.file.golaem import GolaemMod
-from smks_studio.flow.common.file.golaem import GolaemMotionMapping
+from ..shared.crowd import CrowdSetupContext
 
 
 class BuildActorJob(MayaLocalJob):
@@ -22,7 +19,7 @@ class BuildActorJob(MayaLocalJob):
     _task = flow.Parent(3)
 
     def get_environment_namespace(self):
-        return "Maya", self._task.asset.fx_setup.crowd_setup.scene.get_environment_namespace()
+        return "Maya", self._task.asset.crowd.crowd_setup.scene.get_environment_namespace()
 
     def run_job(self, worker):
         for_crowd_scene = self.get_for_crowd_scene()
@@ -36,7 +33,7 @@ class BuildActorJob(MayaLocalJob):
         self._task.build_actor(worker, maya_settings, crowd_scene,
                                for_crowd_scene, after_reap_script,
                                also_validate)
-        self._task.for_crowd_scene.touch()
+        self._task.scene.touch()
         self._task.touch()
 
     def get_after_reap_script(self):
@@ -52,10 +49,13 @@ class BuildActorJob(MayaLocalJob):
         return ''
 
     def get_for_crowd_scene(self):
-        return self._task.for_crowd_scene.filename.get()
+        print("AAAAAAAAAA")
+        print(self._task.asset.crowd.crowd_setup.for_crowd.scene.filename.get())
+        return self._task.asset.crowd.crowd_setup.for_crowd.scene.filename.get()
+
 
     def get_crowd_scene(self):
-        return self._task.asset.fx_setup.crowd_setup.scene.filename.get()
+        return self._task.asset.crowd.crowd_setup.scene.filename.get()
 
     def get_maya_settings(self):
         return self._task.get_settings().get_maya_settings_dict()
@@ -66,7 +66,7 @@ class BuildGolaemFilesJob(MayaLocalJob):
     _task = flow.Parent(2)
 
     def get_environment_namespace(self):
-        return "Maya", self._task.asset.fx_setup.crowd_setup.scene.get_environment_namespace()
+        return "Maya", self._task.asset.crowd.crowd_setup.scene.get_environment_namespace()
 
     def run_job(self, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -99,13 +99,13 @@ class BuildGolaemFilesJob(MayaLocalJob):
         return self._task.get_settings().get_maya_settings_dict()
 
     def get_golaem_char(self):
-        return self._task.golaem_character
+        return self._task.asset.crowd.crowd_setup.golaem_character
 
     def get_golaem_model(self):
-        return self._task.golaem_model
+        return self._task.asset.crowd.crowd_setup.golaem_model
 
     def get_for_crowd_scene_path(self):
-        return self._task.for_crowd_scene.get_valid_filename().replace("\\", "/")
+        return self._task.scene.get_valid_filename().replace("\\", "/")
 
 
 class BuildActorJobs(SingleRunningJobs):
@@ -132,7 +132,7 @@ class InitForCrowdAction(RunJobAction):
 
     def get_buttons(self):
         if os.path.exists(self._scene.path()):
-            self.message.set('For Crowd scene exists.\nConfirm initialization ?')
+            self.message.set('For Crowd scene already exists.\nInitialize anyway?')
             return [self.CANCEL, self.OK_FORCE]
         self.message.set('Initialize For Crowd')
         return [self.CANCEL, self.OK]
@@ -154,7 +154,7 @@ class OpenSceneAction(ActionMirror):
 
     def __init__(self, parent, name):
         super(OpenSceneAction, self).__init__(parent, name)
-        self.set_mirrored_action(self._for_crowd.for_crowd_scene.maya_edit)
+        self.set_mirrored_action(self._for_crowd.scene.maya_edit)
 
 
 class InitForCrowdActionShortcut(ActionMirror):
@@ -164,34 +164,28 @@ class InitForCrowdActionShortcut(ActionMirror):
 
     def __init__(self, parent, name):
         super(InitForCrowdActionShortcut, self).__init__(parent, name)
-        self.set_mirrored_action(self._for_crowd.for_crowd_scene.initialize)
+        self.set_mirrored_action(self._for_crowd.scene.initialize)
 
 
 class ForCrowdScene(MayaTaskScene):
-
-    asset = flow.Parent(2).ui(hidden=True)
+    asset = flow.Parent(4).ui(hidden=True)
     initialize = flow.Child(InitForCrowdAction)
     init_jobs = flow.Child(BuildActorJobs).ui(hidden=True)
 
 
-class ForCrowdMayaContext(CrowdSetupMayaContext):
-    asset = flow.Parent(2)
+class ForCrowdContext(CrowdSetupContext):
+    asset = flow.Parent(4)
 
 
 class ForCrowd(AssetTask):
     ICON = "golaem_black"
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/assets"
-
-    for_crowd_scene = flow.Child(ForCrowdScene)
+    asset = flow.Parent(3)
+    scene = flow.Child(ForCrowdScene)
     open_for_crowd = flow.Child(OpenSceneAction)
     init_shortcut = flow.Child(InitForCrowdActionShortcut)
     build_golaem_files_jobs = flow.Child(BuildGolaemFilesJobs)
-    tools = flow.Child(ForCrowdMayaContext).ui(hidden=True)
-
-    with flow.group("Golaem Files"):
-        golaem_character = flow.Child(GolaemChar)
-        golaem_model = flow.Child(GolaemMod)
-        golaem_mapping = flow.Child(GolaemMotionMapping)
+    tools = flow.Child(ForCrowdContext).ui(hidden=True)
 
     def env_namespace(self):
         return "Crowd"
@@ -227,7 +221,7 @@ class ForCrowd(AssetTask):
 
         worker.set_progress(1, NB_STEPS, 'Open Crowd')
 
-        self.for_crowd_scene.add_to_versioning()
+        self.scene.add_to_versioning()
 
         utils.open_scene(crowd_scene, maya_settings, worker.message)
         golaem.remove_character_maker_locators()
@@ -239,22 +233,13 @@ class ForCrowd(AssetTask):
 
         # This must be called to trigger next jobs in the pipeline:
         worker.set_progress(3, NB_STEPS, 'Triggering Validation Pipeline.')
-        self.for_crowd_scene.do_publish('Updated from Anim', also_validate)
+        self.scene.do_publish('Updated from Anim', also_validate)
 
     def summary(self):
-        return self.for_crowd_scene.summary()
+        return self.scene.summary()
 
     def get_context_node(self):
         return self.tools
-
-    def on_validate(self, rvs_file):
-
-        if rvs_file is self.for_crowd_scene:
-
-            build_golaem_files_jobs = self.build_golaem_files_jobs.create_job()
-            build_golaem_files_jobs.submit()
-        
-        return super(ForCrowd, self).on_validate(rvs_file)
 
 
 

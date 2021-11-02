@@ -763,7 +763,7 @@ class ImportCrowdAction(flow.Action):
             utils.cmds.file(loadReference=ref_node)
 
     def get_crowd_buffer_scene(self):
-        return self._context.asset.shot.fx.crowd_fx.crowd_fx_layout.scene
+        return self._context.asset.shot.fx.crowd_fx.crowd_polish.scene
 
     def get_crowd_ref_node(self):
         buffer_scene_path = self.get_crowd_buffer_scene().get_valid_filename().replace("\\", "/")
@@ -1431,7 +1431,7 @@ class Lighting(ShotTask):
         inputs.append({'path': cook_path, 'position': (0, 0, 0), 'namespace': 'AnimBake'})
 
         try:
-            crowd_path = self.shot.fx.crowd_fx.crowd_fx_layout.scene.get_direct_read_path()
+            crowd_path = self.shot.fx.crowd_fx.crowd_polish.scene.get_direct_read_path()
         except RuntimeError as e:
             logging.getLogger("kabaret.smks_studio.lighting").debug("Cannot get crowd path: %s" % e)
             crowd_path = ''

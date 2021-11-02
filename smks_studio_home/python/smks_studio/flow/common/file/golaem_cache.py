@@ -38,6 +38,28 @@ class ExportCrowdCacheAction(flow.Action):
         return self._context.task.crowd_cache
 
 
+class ImportCrowdCacheAction(flow.Action):
+
+    _context = flow.Parent()
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("Import Crowd Simulation?")
+        return ["Cancel", "Import"]
+
+    def run(self, button):
+        if button == "Cancel":
+            return
+
+        crowd_cache = self.get_crowd_cache()
+        crowd_cache.import_simulation()
+
+    def get_crowd_cache(self):
+        return self._context.task.crowd_cache
+
+
 class ExportCrowdCacheJobAction(RunJobAction):
     ICON = 'add'
     _cache_folder = flow.Parent()
@@ -187,16 +209,37 @@ class GolaemCacheFolder(Folder):
         shutil.rmtree(temp_cache_folder)
 
         # edit golaem cache lib with new location of caches
-        print(self.get_gscb_file_path())
         golaem.edit_gscb(self.get_gscb_file_path(), self.path().replace("\\", "/"), start_frame, end_frame)
 
         # import cache in scene
 
         if import_it:
-            golaem.import_last_simulation(self.crowd_task.crowd_layout.path())
-            self.crowd_task.crowd_layout.add_to_versioning()
+            self.import_simulation()
 
+    def import_simulation(self):
+        """
+        Import all simulations found in the cache folder
+        Raises an error if no crowd caches are found
+        :return: the SimulationCacheProxy object
+        """
+        import glob
+        from smks_studio.flow.common.dcc_scripts.maya import golaem
 
+        if not glob.glob(os.path.join(self.path(), "*.gscb")):
+            raise OSError("Can't import simulation, no caches found.\n Export your simulation first")
+        crowd_layout = self.crowd_task.crowd_layout
+        proxy = golaem.import_simulation(cache_folder_path=self.path().replace("\\", "/"),
+                                 layout_path=crowd_layout.path())
+
+        # create layout if does not already exist
+        if not os.path.exists(crowd_layout.path()):
+            crowd_layout.add_to_versioning()
+
+            # save the layout with golaem functions to avoid errors (initialize the xml layout file)
+            golaem.save_layout()
+            crowd_layout.do_publish("Crowd Layout Initialized", True)
+
+        return proxy
 
     def get_gscb_file_path(self):
         return "{}/{}_golaem_cache.gscb".format(self.get_direct_write_path(in_repo=True).replace("\\", "/"),
