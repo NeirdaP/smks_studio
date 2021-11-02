@@ -125,7 +125,8 @@ class EditAction(SmksAction):
         '''
         filename = self._get_edited_path(button)
         executable = self._get_executable(button)
-
+        if not executable:
+            raise RuntimeError("Cannot find executable for %s" % self.name())
         if not filename:
             return [executable]
         filename = os.path.normpath(filename)

@@ -26,7 +26,64 @@ def handle_route_error(function):
     return handled_function
 
 
+class ProjectKitsuTypeChoices(flow.values.ChoiceValue):
+
+    CHOICES = {
+        'Short': 'short',
+        'Feature Film': 'featurefilm',
+        'TV Show': 'tvshow'
+    }
+
+    def choices(self):
+        return self.CHOICES.keys()
+
+    def get_type(self):
+        return self.CHOICES[self.get()]
+
+
+class CreateKitsuProject(flow.Action):
+    """
+    Action button that create Kitsu project with a choice value
+    """
+    CANCEL, OK = 'Cancel', 'Create'
+
+    project_name = flow.StringParam("")
+    project_type = flow.Param("", ProjectKitsuTypeChoices)
+
+    def __init__(self, parent, name):
+        self.project_name.set(self.root().project().production_tracker_client().project_name.get())
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("<div style='text-align: center'>"
+                         "You are about to initialize a Kitsu project.\n Are you sure to do that ?"
+                         "</div>")
+        return [self.CANCEL, self.OK]
+
+    def is_kitsu_project_exist(self):
+        kabaret_kitsu_name = self.root().project().production_tracker_client().project_name.get()
+        kitsu_info = gazu.project.get_project_by_name(kabaret_kitsu_name)
+        if kitsu_info is None:
+            return False
+        return True
+
+    def run(self, button):
+        if button == self.OK:
+            if not self.is_kitsu_project_exist():
+                gazu.project.new_project(self.project_name.get(), production_type=self.project_type.get_type())
+                self.root().project().production_tracker_client().project_name.set(self.project_name.get())
+            else:
+                logging.getLogger("kabaret.smks_studio").warning("This kitsu project already exist !")
+        else:
+            pass
+
+
 class KitsuClient(ProdTrackerClient):
+    """
+    Main Kitsu class that regroup all function using the gazu module
+    """
     import tempfile
 
     PREVIEWS_FOLDER = 'KITSU_PREVIEWS'
@@ -39,7 +96,10 @@ class KitsuClient(ProdTrackerClient):
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
     login = flow.Param("steeve@supamonks.com")
     _password = flow.Param("supamonk09,").ui(editor="password")
+
     project_name = flow.Param("")
+
+    create_kitsu_project = flow.Child(CreateKitsuProject)
 
     def __init__(self, parent, name):
         super(KitsuClient, self).__init__(parent, name)
@@ -72,6 +132,11 @@ class KitsuClient(ProdTrackerClient):
         return bool(self.project)
 
     def find_user(self, email='', full_name=''):
+        """ Get kitsu user info from email of full_name
+        :param (str) email: Email of the user. Like "mail@something.com"
+        :param full_name: Full name of the user. Like "Steeve Vincent"
+        :return: Dict of the user's info
+        """
         person = None
         if email:
             try:
@@ -105,6 +170,9 @@ class KitsuClient(ProdTrackerClient):
             assets.append(asset)
         return assets
 
+    def get_sequences(self):
+        return gazu.shot.all_sequences_for_project(self.project)
+
     def get_shots(self):
         shots = []
         sequences = dict()
@@ -117,6 +185,48 @@ class KitsuClient(ProdTrackerClient):
         return shots
 
     def get_shot(self, shot_id):
+        """ Get the shot info in kitsu
+        :param (str) shot_id: Production tracker id of the shot
+        :return: Dict of the shot's info
+            {
+            'parent_id':
+            'entity_type_id:
+            'id':
+            'frame_in':
+            'source_id':
+            'canceled':
+            'nb_frames':
+            'preview_file_id':
+            'sequence_id':
+            'frame_out':
+            'data':
+            'fps':
+            'type':
+            'episode_id':
+            'tasks':
+                list({
+                        'start_date':
+                        'assignees':
+                        'retake_count':
+                        'real_start_date':
+                        'due_date':
+                        'entity_id':
+                        'last_comment_date':
+                        'task_status_id':
+                        'estimation':
+                        'id':
+                        'task_type_id':
+                        'end_date':
+                        'duration':
+                        'priority':
+                    },
+            'project_name':
+            'sequence_name':
+            'episode_name':
+            'project_id':
+            'description':
+            'name':
+        """
         return gazu.shot.get_shot(shot_id)
 
     @handle_route_error
@@ -515,8 +625,39 @@ class KitsuClient(ProdTrackerClient):
             return result
         return dict()
 
+    def get_shot_link(self, shot):
+        """ Get the kitsu URL link of a given shot (can be a Kitsu dict or the Kitsu ID)
+        :param shot:
+        :return: Kitsu url string of the given shot
+        """
+        if not isinstance(shot, dict):
+            try:
+                shot = gazu.shot.get_shot(shot)
+            except gazu.exception.RouteNotFoundException:
+                raise RuntimeError("Cannot find this task(%s) in Kitsu" % shot)
+        shot['project_id'] = self.project['id']
+        return gazu.shot.get_shot_url(shot)
+
+    @handle_route_error
+    def get_asset_link(self, asset):
+        """ Get the kitsu URL link of a given asset (can be a Kitsu dict or the Kitsu ID)
+        :param asset:
+        :return: Kitsu url string of the given asset
+        """
+        if not isinstance(asset, dict):
+            try:
+                asset = gazu.asset.get_asset(asset)
+            except gazu.exception.RouteNotFoundException:
+                raise RuntimeError("Cannot find this task(%s) in Kitsu" % asset)
+        asset['project_id'] = self.project['id']
+        return gazu.asset.get_asset_url(asset)
+
     @handle_route_error
     def get_task_link(self, task):
+        """ Get the kitsu URL link of a given task (can be a Kitsu dict or the Kitsu ID)
+        :param task: kitsu ID of the given task
+        :return: Kitsu url string of the given task
+        """
         if not isinstance(task, dict):
             try:
                 task = gazu.task.get_task(task)

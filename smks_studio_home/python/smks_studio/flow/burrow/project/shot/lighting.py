@@ -111,6 +111,7 @@ class BaseLightingTask(ShotProductTask):
 
 
 class ConfoAnimTask(BaseLightingTask):
+    TYPENAME = 'Confo Anim'
 
     def __init__(self, parent, name):
         super(ConfoAnimTask, self).__init__(parent, name)

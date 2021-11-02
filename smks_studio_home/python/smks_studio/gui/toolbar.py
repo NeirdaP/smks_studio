@@ -276,6 +276,10 @@ class SmksSessionToolBar(SessionToolBar):
             os.startfile(self.SUPA_NETWORK_DOC)
 
     @classmethod
+    def open_supamonks_letter(cls):
+        os.startfile(cls.SUPAMONKS_LETTER)
+
+    @classmethod
     def open_discord(cls):
         import os
         import time
