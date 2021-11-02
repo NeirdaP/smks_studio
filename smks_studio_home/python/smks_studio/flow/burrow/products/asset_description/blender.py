@@ -14,7 +14,7 @@ class BlenderAssetDescription(AssetDescriptionJson):
     def open_scene(self):
         import bpy
         source = self.main_source.get()
-        bpy.ops.wm.open_mainfile(filepath=source.get_direct_read_path())
+        bpy.ops.wm.open_mainfile(filepath=source.file_path())
 
     def get_asset_transforms(self, asset_obj):
         from smks_studio.flow.common.dcc_scripts.blender import utils

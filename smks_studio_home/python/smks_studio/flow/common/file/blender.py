@@ -8,9 +8,12 @@ import os
 
 import kabaret.flow as flow
 
+from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
+from smks_studio.flow.supa_nexus.dpa.file.work_file import InitializeAction
 # kabaret.flow.objects imports
 
 # smks_studio.flow.organ imports
+from smks_studio.flow.common.file.common_resources_file import InitializeCommonResourceAction
 from smks_studio.flow.common.action.blender import BlenderEdit, BABBlenderEdit
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.file.file import File
@@ -53,7 +56,6 @@ class BlenderReplacePathJob(BlenderJob):
 
 
 class BlenderScene(File):
-
     ICON = 'blender'
 
     blender_edit = flow.Child(BlenderEdit).ui(label='Open in Blender')
@@ -93,6 +95,12 @@ class BlenderScene(File):
         self._replace_path_job.set_replacements(_replacements)
         self._replace_path_job.submit()
         self._replace_path_job.wait()
+
+
+class BlenderCommonResource(BlenderScene):
+    ICON = 'blender'
+
+    init_lookdev = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
 
 
 class BlenderBAB(BlenderScene):

@@ -83,8 +83,21 @@ class InitializeProject(flow.Action):
             'AWAY': project.get_away_path(),
             'REFS': project.get_refs_path(),
             'PROD': project.get_prod_path(),
-            'MayaProjects': project.get_maya_project_path(),
+            'MayaProjects': project.get_environment('Maya').maya_project_path.get()
         }
+
+    def init_common_resources(self):
+        project = self.root().project()
+        lookdev_render_set = project.common_resources.lookdev_render_set
+        aov_livrary = project.common_resources.aov_library
+        render_settings = project.common_resources.render_settings
+        lookdev_render_set_character = project.common_resources.lookdev_render_set_character
+        surfacing_base_file = project.common_resources.surfacing_base_file
+
+        for resource in [lookdev_render_set, aov_livrary, render_settings, lookdev_render_set_character, surfacing_base_file]:
+            resource.add_to_versioning()
+            resource.do_publish('init version')
+            resource.do_validate_last_version()
 
     def run(self, button):
         if button != self.OK:
@@ -94,6 +107,11 @@ class InitializeProject(flow.Action):
                 os.makedirs(directory)
             except OSError:
                 pass
+            print('directory created   :   ', directory)
+
+        self.init_common_resources()
+
+        self.message.set('Project initialization completed')
 
 
 class ChooseImageAction(flow.Action):
