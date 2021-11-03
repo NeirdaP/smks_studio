@@ -316,7 +316,7 @@ class AddExportPresetConnectAction(flow.ConnectAction):
         if not connectable:
             return None
         return 'Add {}\n here'.format(
-            ', '.join([ '"'+o.name()+'"' for o in connectable])
+            ', '.join(['"'+o.name()+'"' for o in connectable])
         )
 
     def run(self, objects, urls):
@@ -333,6 +333,11 @@ class ConversionPresets(flow.Map):
         return ConversionParameters
 
     def add_preset_from_drag_and_drop(self, source_preset):
+        """
+        This method add a source preset to the map. Especially use for the drag & drop function.
+        :param source_preset:
+        :return:
+        """
         name = source_preset.name()
         if name in self.mapped_names():
             return
@@ -344,7 +349,8 @@ class ConversionPresets(flow.Map):
             if issubclass(type(source_relation), flow.Param):
                 attribute = getattr(preset, source_relation.name)
                 source_attribute = getattr(source_preset, source_relation.name)
-                attribute.set(source_attribute.get())
+                if source_attribute.get():
+                    attribute.set(source_attribute.get())
 
 
 class ConvertVideo(object):
