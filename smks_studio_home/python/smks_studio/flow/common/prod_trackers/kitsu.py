@@ -29,17 +29,17 @@ def handle_route_error(function):
 class ProjectKitsuTypeChoices(flow.values.ChoiceValue):
 
     CHOICES = {
-        'Short': 'short',
-        'Feature Film': 'featurefilm',
+        # 'Short': 'short',
+        # 'Feature Film': 'featurefilm',
         'TV Show': 'tvshow'
     }
+    DEFAULT = 'TV Show'
 
     def choices(self):
         return self.CHOICES.keys()
 
     def get_type(self):
         return self.CHOICES[self.get()]
-
 
 class CreateKitsuProject(flow.Action):
     """
@@ -48,17 +48,26 @@ class CreateKitsuProject(flow.Action):
     CANCEL, OK = 'Cancel', 'Create'
 
     project_name = flow.StringParam("")
-    project_type = flow.Param("", ProjectKitsuTypeChoices)
+    project_type = flow.Param(ProjectKitsuTypeChoices.DEFAULT, ProjectKitsuTypeChoices)
+    info = flow.Label("<i style='font-size: 10px; color=#F05656 '> Short Film and Feature film has been disable because"
+                         " Kabaret function has been made around TV Show </i>")
+
 
     def __init__(self, parent, name):
-        self.project_name.set(self.root().project().production_tracker_client().project_name.get())
+        production_tracker = self.root().project().admin.production_tracker.system
+        if production_tracker.get() == production_tracker.KITSU:
+            self.project_name.set(self.root().project().production_tracker_client().project_name.get())
 
     def needs_dialog(self):
         return True
 
+    def allow_context(self, context):
+        production_tracker = self.root().project().admin.production_tracker.system
+        return production_tracker.get() == production_tracker.KITSU
+
     def get_buttons(self):
         self.message.set("<div style='text-align: center'>"
-                         "You are about to initialize a Kitsu project.\n Are you sure to do that ?"
+                         "You are about to initialize a Kitsu project.<br> Are you sure to do that ? "
                          "</div>")
         return [self.CANCEL, self.OK]
 
@@ -96,6 +105,7 @@ class KitsuClient(ProdTrackerClient):
     kitsu_url = flow.Param("https://supamonks.cg-wire.com")
     login = flow.Param("steeve@supamonks.com")
     _password = flow.Param("supamonk09,").ui(editor="password")
+    _token = flow.Param()
 
     project_name = flow.Param("")
 
@@ -109,6 +119,7 @@ class KitsuClient(ProdTrackerClient):
         self._task_types = dict()
         self._status = dict()
         self._status_by_name = dict()
+        self._status_by_short_name = dict()
         self._asset_type = dict()
         self._persons = dict()
         self._current_user = None
@@ -116,7 +127,19 @@ class KitsuClient(ProdTrackerClient):
 
     def connect(self):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
-        gazu.log_in(self.login.get(), self._password.get())
+
+        if self._token.get():
+            gazu.client.set_tokens(self._token.get())
+            try:
+                gazu.client.get_current_user()  # If it return an exception the token is expired
+            except:
+                # Todo: Kitsu connect dialog to get login and password
+                self._token.set(gazu.log_in(self.login.get(), self._password.get()))
+        else:
+            # Todo Kitsu connect dialog to get login and password
+            self._token.set(gazu.log_in(self.login.get(), self._password.get()))
+
+
         self.project = gazu.project.get_project_by_name(self.project_name.get())
         if not self.project:
             raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
@@ -426,23 +449,38 @@ class KitsuClient(ProdTrackerClient):
         return list_path
 
     @handle_route_error
-    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None):
-        if not is_main_preview:
-            is_main_preview = len(self.get_previews(task)) == 0
+    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None, sequence_image_folder=None):
+        """
+        :param task: task kitsu id
+        :param preview_file: path of the file to upload to kitsu
+        :param is_main_preview:
+        :param task_status: Task status short name
+        :param (str) sequence_image_folder: Optional string to send to add the folder info
+        :return: return the preview_file
+        """
 
         if not isinstance(task, dict):
             task = gazu.task.get_task(task)
         if not task_status:
             task_status = task['task_status_id']
         else:
-            if not self._status_by_name:
+            if not self._status_by_short_name:
                 self._update_status()
-            task_status = self._status_by_name.get(task_status)
+            task_status = self._status_by_short_name.get(task_status)
             task_status = task_status['id'] if task_status else task['task_status_id']
-        comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s" % preview_file, self._current_user)
+        if not sequence_image_folder:
+            comment = gazu.task.add_comment(task, task_status, "Post new preview from file %s" % preview_file,
+                                            self._current_user)
+        else:
+            comment = gazu.task.add_comment(task, task_status, "Post new preview from file:"
+                                                               "</br> <b>%s</b>"
+                                                               "</br></br>From the image sequence:"
+                                                               "</br> <b>%s</b>" % (
+                                            preview_file, sequence_image_folder), self._current_user)
         preview_file = gazu.task.add_preview(task, comment, preview_file)
         if is_main_preview:
             gazu.task.set_main_preview(preview_file)
+        return preview_file
 
     def add_previews(self, task, preview_files, is_main_preview=False, status=None, force=False):
         import tempfile
@@ -489,6 +527,63 @@ class KitsuClient(ProdTrackerClient):
                 gazu.task.set_main_preview(preview)
                 is_main_preview = False
         return handled
+
+    def get_episode_by_name(self, episode_name):
+        """
+        :param (str) episode_name:  name of the episode
+        :return: Return dict of the episode
+        """
+        episode = gazu.shot.get_episode_by_name(self.project, episode_name)
+        return episode
+
+    def get_sequence_shot_by_name(self, sequence_dict, shot_name):
+        """ Get the dict of a shot with the given sequence Dict and the shot name
+        :param sequence_dict:
+        :param shot_name:
+        :return:
+        """
+        shot = gazu.shot.get_shot_by_name(sequence_dict, shot_name)
+        return shot
+
+    def get_task_shot_by_name(self, shot_dict, task_name):
+        """
+        :param shot_dict: Dict of the shot
+        :param task_name: Name of the task
+        :return: Return the dict of the task or False if it didn't found the task
+        """
+        tasks = gazu.task.all_task_types_for_shot(shot_dict)
+        task = {}
+        for task_type in tasks:
+            if task_type['name'] == task_name:
+                task = task_type
+        if task:
+            return gazu.task.all_tasks_for_entity_and_task_type(shot_dict, task)[0]
+        else:
+            return False
+
+
+    def get_sequence_by_name(self, episode_dict, sequence_name):
+        """ Get the dict of a sequence with the given episode dict
+        :param episode_dict: Episode dict
+        :param sequence_name: Sequence name
+        :return: Dict of the sequence
+        """
+        sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode_dict)
+        return sequence
+
+    def get_task_by_episode_sequence_shot_name(self, task_name, episode_name, sequence_name, shot_name):
+        """
+        :param (str) episode_name: Episode name
+        :param (str) sequence_name: Sequence name
+        :param (str) shot_name: Shot name
+        :param (str) task_name: Task name
+        :return: Task dict
+        """
+        episode = self.get_episode_by_name(episode_name)
+        sequence = self.get_sequence_by_name(episode, sequence_name)
+        shot = self.get_sequence_shot_by_name(sequence, shot_name)
+        task = self.get_task_shot_by_name(shot, task_name)  # Will return false if it didn't found it
+        return task
 
     @handle_route_error
     def post_task_comment(self, task, comment, status=None, attachments=[]):
@@ -555,10 +650,24 @@ class KitsuClient(ProdTrackerClient):
         gazu.shot.update_shot_data(shot, metadata)
 
     def _update_status(self):
-        for status in gazu.task.all_task_statuses():
-            self._status[status['id']] = status
-            self._status_by_name[status['short_name']] = status
-            self._status_by_name[status['name']] = status
+        self._status = dict()
+        self._status_by_name = dict()
+        self._status_by_short_name = dict()
+
+        # Only the function get_project return the project status but just the ID
+        project_statuses = gazu.project.get_project(self.project['id'])['task_statuses']
+        if not project_statuses:  # If there are no status restriction in the settings it will be empty
+            project_statuses = gazu.task.all_task_statuses()  # Return a list of dict
+            for status in project_statuses:
+                self._status[status['id']] = status
+                self._status_by_short_name[status['short_name']] = status
+                self._status_by_name[status['name']] = status
+        else:
+            for status_id in project_statuses:
+                status = gazu.task.get_task_status(status_id)
+                self._status[status['id']] = status
+                self._status_by_short_name[status['short_name']] = status
+                self._status_by_name[status['name']] = status
 
     @handle_route_error
     def set_task_status(self, task_id, status):
