@@ -505,9 +505,16 @@ class BurrowProject(SmksProject):
         """
         production_tracker = self.admin.production_tracker.system
         if production_tracker.get() == production_tracker.AQUARIUM:
+            # Aquarium isn't implemented yet
             client = self.admin.production_tracker.aquarium
+            if self._prod_tracker_attempt < 2:
+                logging.getLogger('kabaret.smks_studio').error("Production tracker Aquarium is not implemented yet.")
+                self._prod_tracker_attempt += 1
+            return client
         else:
             client = self.admin.production_tracker.kitsu
+
+
         if self._prod_tracker_attempt < 2 and auto_connect and not client.is_connected():
             try:
                 client.connect()
