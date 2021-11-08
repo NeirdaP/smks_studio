@@ -99,8 +99,6 @@ class Sequence(TasksGroupTask):
     # Todo: Set the proper link
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/sequences"
 
-
-
     film = flow.Parent(2).ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
@@ -136,6 +134,12 @@ class Sequence(TasksGroupTask):
         if get_sorted:
             shots = sorted(shots, key=lambda shot: shot.montage.first.get())
         return shots
+
+    def get_cameras(self):
+        # TODO: set camera name from CameraTask
+        camera_task = self.get_task_of_type(CameraTask)
+        return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name(),
+                "*%s*:camera*" % self.name()]
 
 
 class CreateSequenceAction(SmksAction):
