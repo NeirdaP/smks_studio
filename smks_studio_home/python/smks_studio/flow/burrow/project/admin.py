@@ -206,12 +206,35 @@ class ProdTrackerClientChoice(flow.values.ChoiceValue):
     CHOICES = [AQUARIUM, KITSU]
     DEFAULT = KITSU
 
+class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
+
+    CHOICES = set()
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        prod_tracker = self.root().project().production_tracker_client()
+        prod_tracker._update_status()
+        for i, status in prod_tracker._status_by_name.items():
+            self.CHOICES.add(status['short_name'])
 
 class ProdTrackerSettings(SmksObject):
 
     system = flow.Param(VersioningSystemChoice.DEFAULT, ProdTrackerClientChoice)
     aquarium = flow.Child(AquariumClient)
     kitsu = flow.Child(KitsuClient)
+
+    auto_send_blender_blast_to_prod_tracker = flow.BoolParam(True).ui(tooltip="This option permit to automaticaly send "
+                                                                              "Blender blast to the production tracker")
+
+
+    layout_task_name = flow.Param("Layout")
+    anim_task_name = flow.Param("Animation")
+    lighting_task_name = flow.Param("Lighting")
+    anim_blocking_task_name = flow.Param("Blocking")
+    anim_spline_task_name = flow.Param("Spline")
+    anim_polish_task_name = flow.Param("Polish anim")
+    compositing_task_name = flow.Param("Compositing")
+    confo_anim_task_name = flow.Param("Confo anim")
 
 
 class Admin(SmksObject):
