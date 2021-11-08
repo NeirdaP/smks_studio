@@ -1371,6 +1371,8 @@ class Assets(Tasks):
     add_task = copy_child(Tasks.add_task).ui(label="Add Asset")  # Redefine to override the label
     sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
+    _prod_tracker_id = flow.Param()
+
     with flow.group("Delivery"):
         make_delivery = flow.Child(MakeAnimaDelivery)
         make_ubi_delivery = flow.Child(MakeUbiDelivery)
