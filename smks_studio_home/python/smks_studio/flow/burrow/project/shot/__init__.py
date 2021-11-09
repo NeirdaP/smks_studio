@@ -313,7 +313,7 @@ class Shot(TasksGroupTask):
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenShotProdTracker).ui(tooltip="Open the shot in the current production tracker")
-        sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker).ui(tooltip="Update tasks status, montage, and casting of the shot from production tracker")
+        _sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker).ui(tooltip="Update tasks status, montage, and casting of the shot from production tracker")
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
@@ -1790,7 +1790,7 @@ class Shots(Tasks):
 
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
-    sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
+    _sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
 
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
