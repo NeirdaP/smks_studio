@@ -223,8 +223,8 @@ class ProdTrackerSettings(SmksObject):
     kitsu = flow.Child(KitsuClient)
 
     auto_send_blender_blast_to_prod_tracker = flow.BoolParam(True).ui(tooltip="This option permit to automaticaly send "
-                                                                              "Blender blast to the production tracker")
-
+                                                                              "Blender blast to the production tracker"
+                                                                              "during its validation ")
 
     layout_task_name = flow.Param("Layout")
     anim_task_name = flow.Param("Animation")
