@@ -369,7 +369,7 @@ class SendToProdTracker(ProdTrackerAction):
                 parameters["gamma"] = 2.2
 
             movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-            sounds = self.get_sounds() # Todo: CHECK HERE WHERE IT GETS THE SOURCE_PATH !!!!
+            sounds = self.get_sounds()
             ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
                                           sounds=sounds, **parameters)
 
