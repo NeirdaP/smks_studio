@@ -1167,6 +1167,12 @@ class ConvertVideo(object):
 
 class ConversionPreset(flow.values.ChoiceValue):
 
+    DEFAULT = ""
+
+    def __init__(self, parent, name):
+        super().__init__(parent, name)
+        self.DEFAULT = self.default()
+
     def choices(self):
         try:
             admin = self.root().project().admin

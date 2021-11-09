@@ -203,12 +203,13 @@ class VersioningSettings(SmksObject):
 
 class ProdTrackerClientChoice(flow.values.ChoiceValue):
     AQUARIUM, KITSU = 'Aquarium', 'Kitsu'
-    CHOICES = [AQUARIUM, KITSU]
+    CHOICES = [KITSU, AQUARIUM]
     DEFAULT = KITSU
 
 class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
 
     CHOICES = set()
+    DEFAULT = ""
 
     def __init__(self, parent, name):
         super().__init__(parent, name)
@@ -216,6 +217,14 @@ class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
         prod_tracker._update_status()
         for i, status in prod_tracker._status_by_name.items():
             self.CHOICES.add(status['short_name'])
+        self.DEFAULT = self.default()
+
+    def default(self):
+        if self.CHOICES:
+            return list(self.CHOICES)[0]
+        else:
+            return ""
+
 
 class ProdTrackerSettings(SmksObject):
 
