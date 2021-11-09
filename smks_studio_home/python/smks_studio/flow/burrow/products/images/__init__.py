@@ -194,6 +194,8 @@ class SendToProdTracker(ProdTrackerAction):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
+        if not self.task_status.get():
+            self.task_status.set(self.task_status.DEFAULT)
 
     def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, preset=None):
 
@@ -361,7 +363,7 @@ class SendToProdTracker(ProdTrackerAction):
         else:
             task_status = self.task_status.get()
 
-        prod_tracker.add_preview(prod_tracker_id, movie_path,
+            prod_tracker.add_preview(prod_tracker_id, movie_path,
                                  task_status=task_status,
                                  sequence_image_folder=directory)
 
