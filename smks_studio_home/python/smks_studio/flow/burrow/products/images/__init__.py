@@ -127,9 +127,9 @@ class AnimChoiceOption(flow.values.ChoiceValue):
     """
     Anim option for sending blast or files to prod tracker
     """
-    BLOCKING, SPLINE, POLISH, NORMAL_ANIM = 'Blocking', 'Spline', 'Polish anim', 'Normal'
-    CHOICES = [BLOCKING, SPLINE, POLISH]
-    DEFAULT = NORMAL_ANIM
+    BLOCKING, SPLINE, POLISH, NORMAL_ANIM = 'Blocking', 'Spline', 'Polish anim', 'Animation'
+    CHOICES = [NORMAL_ANIM, BLOCKING, SPLINE, POLISH]
+    DEFAULT = BLOCKING
 
     _task = flow.Parent(4)
 
@@ -147,7 +147,7 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
     Layout option for sending blast or files to prod tracker
     """
     SPLITTED_SHOT, NORMAL_LAYOUT = 'Divide and send to shots task', 'Send to sequence'
-    CHOICES = [SPLITTED_SHOT, NORMAL_LAYOUT]
+    CHOICES = [NORMAL_LAYOUT, SPLITTED_SHOT]
     DEFAULT = NORMAL_LAYOUT
 
     _task = flow.Parent(4)
@@ -156,40 +156,6 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
         from smks_studio.flow.burrow.project.shot import LayoutTask
 
         if isinstance(self._task, LayoutTask):
-            ui["hidden"] = False
-        else:
-            ui["hidden"] = True
-
-class RenderFolderOption(flow.values.ChoiceValue):
-    """
-    Get all the render folder that are available
-    """
-
-    _task = flow.Parent(4)
-    _comp_folders = flow.Parent(2)
-
-    def choices(self):
-        # Todo make it work
-        from smks_studio.flow.organ.project.film.render import RenderFolders
-
-        rows = []
-        # We can fill the ui only if the parent are RenderFolders
-        if isinstance(self._comp_folders, RenderFolders):
-            # Here we clean the name to get only the suffix of the folders
-            prefix = self._comp_folders.mapped_type().get_layer_folder_prefix_for_layers(self._comp_folders)
-            prefix_len = len(prefix)
-            for item in self._comp_folders.mapped_items():
-                row = item.path_basename()[prefix_len:]  # Firegreen style
-                rows.append(row)
-            if not self.get():
-                self.set_default_value(rows[0])
-        return rows
-
-    def _fill_ui(self, ui):
-        from smks_studio.flow.burrow.project.shot import CompTask
-        from smks_studio.flow.burrow.project.shot import LightingTask
-
-        if isinstance(self._task, CompTask) or isinstance(self._task, LightingTask):
             ui["hidden"] = False
         else:
             ui["hidden"] = True
@@ -211,16 +177,15 @@ class SendToProdTracker(ProdTrackerAction):
     _sequence = flow.Parent(7)
     _film = flow.Parent(9)
 
-    conversion_preset = flow.Param("", ConversionPreset).watched()
+    conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset).watched()
 
-    # Param useful if the movie has been already made but comport some bug in the conversion process
-    force_conversion = flow.BoolParam()
-    task_status = flow.Param("", ProdTrackerStatusChoiceOption)
+    force_conversion = flow.BoolParam(False).ui(tooltip="Param useful if the movie has been already made but "
+                                                        "comport some bug in the conversion process")
+    task_status = flow.Param(ProdTrackerStatusChoiceOption.DEFAULT, ProdTrackerStatusChoiceOption)
 
     # Hidden by default
     anim_type = flow.Param(AnimChoiceOption.DEFAULT, AnimChoiceOption)
     layout_option = flow.Param(LayoutChoiceOption.DEFAULT, LayoutChoiceOption)
-    render_folder = flow.Param("", RenderFolderOption)
 
     OK = "Launch the rabbid !"
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
@@ -395,6 +360,7 @@ class SendToProdTracker(ProdTrackerAction):
             task_status = status
         else:
             task_status = self.task_status.get()
+
         prod_tracker.add_preview(prod_tracker_id, movie_path,
                                  task_status=task_status,
                                  sequence_image_folder=directory)
