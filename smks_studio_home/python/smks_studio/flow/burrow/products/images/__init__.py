@@ -131,11 +131,13 @@ class AnimChoiceOption(flow.values.ChoiceValue):
     CHOICES = [BLOCKING, SPLINE, POLISH]
     DEFAULT = NORMAL_ANIM
 
-    _task = flow.Parent(3)
+    _task = flow.Parent(4)
 
     def _fill_ui(self, ui):
         # Display the context only if it is a anim
-        if self._task.name() == "anim":
+        from smks_studio.flow.burrow.project.shot import AnimTask
+
+        if isinstance(self._task, AnimTask):
             ui["hidden"] = False
         else:
             ui["hidden"] = True
@@ -148,11 +150,12 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
     CHOICES = [SPLITTED_SHOT, NORMAL_LAYOUT]
     DEFAULT = NORMAL_LAYOUT
 
-    _task = flow.Parent(3)
+    _task = flow.Parent(4)
 
     def _fill_ui(self, ui):
-        # Display the context only if it is a layout
-        if self._task.name() == "layout":
+        from smks_studio.flow.burrow.project.shot import LayoutTask
+
+        if isinstance(self._task, LayoutTask):
             ui["hidden"] = False
         else:
             ui["hidden"] = True
@@ -162,10 +165,11 @@ class RenderFolderOption(flow.values.ChoiceValue):
     Get all the render folder that are available
     """
 
-    _task = flow.Parent(3)
+    _task = flow.Parent(4)
     _comp_folders = flow.Parent(2)
 
     def choices(self):
+        # Todo make it work
         from smks_studio.flow.organ.project.film.render import RenderFolders
 
         rows = []
@@ -182,8 +186,10 @@ class RenderFolderOption(flow.values.ChoiceValue):
         return rows
 
     def _fill_ui(self, ui):
-        # Display the context only if it is a render layer task
-        if self._task.name() == "comp" or self._task.name() == "lighting":
+        from smks_studio.flow.burrow.project.shot import CompTask
+        from smks_studio.flow.burrow.project.shot import LightingTask
+
+        if isinstance(self._task, CompTask) or isinstance(self._task, LightingTask):
             ui["hidden"] = False
         else:
             ui["hidden"] = True
@@ -217,14 +223,14 @@ class SendToProdTracker(ProdTrackerAction):
     render_folder = flow.Param("", RenderFolderOption)
 
     OK = "Launch the rabbid !"
-    DEFAULT_MESSAGE = "Want you send a preview to the production tracker ?"
+    DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 
     def _fill_ui(self, ui):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
 
-    def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, force_conversion=False, preset=None):
+    def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, preset=None):
 
         from smks_studio.utils.file import file_modification_date
 
@@ -236,11 +242,22 @@ class SendToProdTracker(ProdTrackerAction):
         import logging
         # Get all relative shots name and start/end frame and loop over it
 
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        preset = self.conversion_preset.get_preset()
+        fps = project.get_settings().image.frame_rate.get()
+        source_path = self.get_product_images_info()[0]
+        start_sequence = self.get_product_images_info()[1]  # Or get it from shots_start_frame from film settings
+
+        directory = os.path.dirname(source_path)
+        meta_files = glob.glob1(directory, "*.meta")
+        meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+
         for shot in self._shot.shots.mapped_items():
 
             shot_name = shot.name()
-            last = shot.montage.last.get()
-            start = shot.montage.first.get()
+            start = shot.montage.first.get() + start_sequence - 1  # Ex: 1 + 1001 - 1 = 1001
+            last = shot.montage.last.get() + start_sequence - 1
             duration = (last - start) + 1  # Take in count the first frame
 
             prod_tracker_id = self._get_prod_tracker_task_id_by_name(task_name, film_name, sequence_name, shot_name)
@@ -248,86 +265,47 @@ class SendToProdTracker(ProdTrackerAction):
                 logging.getLogger('kabaret.smks_studio.settings').warning(
                     "Any {} has been found for {}_{}_{}".format(task_name, film_name, sequence_name, shot_name))
 
-            project = self.root().project()
-            prod_tracker = project.production_tracker_client()
-            preset = self.conversion_preset.get_preset()
-
             movie_path = ''
 
-            fps = project.get_settings().image.frame_rate.get()
+            data = {}
+            logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+            if os.path.exists(meta_file):
+                with open(meta_file) as fp:
+                    data = json.load(fp)
+                fps = data.get("frame_rate", fps)
+            if data:
+                duration = min(data.get('frame_count'), duration)
 
-            source_path = self._product.get_direct_read_path()
-            directory = os.path.dirname(source_path)
-
-            if not force_conversion:
-                try:
-                    movie = self._product.movie
-                except AttributeError:
-                    pass
+            format = 'mp4'
+            if preset:
+                parameters = preset.get_parameters()
+                if parameters.get('output_video_format'):
+                    format = parameters['output_video_format']
+                    del parameters['output_video_format']
+                if parameters.get('frame_rate'):
+                    del parameters['frame_rate']
+            else:
+                parameters = dict()
+                if movie_path.endswith('.mov'):
+                    parameters["output_video_format"] = "mov"
+                    parameters["output_pixel_format"] = "yuv422p"
+                    parameters["output_video_codec"] = "prores"
+                    parameters["output_encode_mode"] = "veryslow"
                 else:
-                    movie_path = movie.get_direct_read_path()
-                    if os.path.isdir(source_path):
-                        last_conversion = file_modification_date(movie_path)
-                        files = os.listdir(source_path)
-                        for file in files:
-                            if file_modification_date(os.path.join(file)) + 50 > last_conversion:
-                                movie_path = ''
-                                break
+                    parameters["output_pixel_format"] = "yuv420p"
+                    parameters["output_video_codec"] = "libx264"
 
-            if not movie_path or not os.path.isfile(movie_path):
+            ext = source_path.split(".")[-1]
+            if ext == "exr":
+                parameters["layer"] = ""
+                parameters["gamma"] = 2.2
 
-                source_path = self.get_product_images_info()[0]  # We don't get the start frame and end frame from here
-                directory = os.path.dirname(source_path)
-                meta_files = glob.glob1(directory, "*.meta")
-                meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
+            movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
+            sounds = self.get_sounds() # Todo: CHECK HERE WHERE IT GETS THE SOURCE_PATH !!!!
+            ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
+                                          sounds=sounds, **parameters)
 
-                data = {}
-                logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
-                if os.path.exists(meta_file):
-                    with open(meta_file) as fp:
-                        data = json.load(fp)
-                    fps = data.get("frame_rate", fps)
-
-                if data:
-                    duration = min(data.get('frame_count'), duration)
-
-                format = 'mp4'
-                if preset:
-                    parameters = preset.get_parameters()
-                    if parameters.get('output_video_format'):
-                        format = parameters['output_video_format']
-                        del parameters['output_video_format']
-                    if parameters.get('frame_rate'):
-                        del parameters['frame_rate']
-                else:
-                    parameters = dict()
-                    if movie_path.endswith('.mov'):
-                        parameters["output_video_format"] = "mov"
-                        parameters["output_pixel_format"] = "yuv422p"
-                        parameters["output_video_codec"] = "prores"
-                        parameters["output_encode_mode"] = "veryslow"
-                    else:
-                        parameters["output_pixel_format"] = "yuv420p"
-                        parameters["output_video_codec"] = "libx264"
-
-                ext = source_path.split(".")[-1]
-                if ext == "exr":
-                    parameters["layer"] = ""
-                    parameters["gamma"] = 2.2
-
-                movie_path = tempfile.NamedTemporaryFile(suffix='.%s' % format, delete=False).name
-                sounds = self.get_sounds()
-                ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, format,
-                                              sounds=sounds, **parameters)
-                try:
-                    shutil.copyfile(movie_path, self._product.movie.path())
-                except AttributeError:
-                    pass
-                else:
-                    self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
-                    movie_path = self._product.movie.path()
-
-            status_name = prod_tracker._status_by_short_name[self.task_status.get()]['name']
+            status_name = self.task_status.get()
 
             prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
 
@@ -575,7 +553,7 @@ class SendToProdTracker(ProdTrackerAction):
                                                                     (self._task.name(),
                                                                      directory))
         else:
-            self.send_sequence_to_split_to_prod_tracker(task_name, film_name, sequence_name, shot_name)
+            self.send_sequence_to_split_to_prod_tracker(task_name, film_name, sequence_name)
 
     def run(self, button):
         if button is self.CANCEL:
