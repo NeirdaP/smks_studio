@@ -397,10 +397,15 @@ class AssetsSettings(Settings):
 
 
 class GoToSettings(flow.Action):
+    # Todo: Maybe hiding it for Artists
     _assets = flow.Parent()
 
     def run(self, button):
-        return self.get_result(goto=self._assets.settings)
+        return self.get_result(goto=self._assets.settings.oid())
+
+    def needs_dialog(self):
+        return False
+
 
 
 class SyncFromProdTracker(ProdTrackerAction):
