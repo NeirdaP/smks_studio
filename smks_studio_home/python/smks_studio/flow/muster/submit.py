@@ -412,7 +412,10 @@ class SubmitVersion(flow.values.ChoiceValue):
         value = self.get()
 
         if value not in self._versions:
-            value = self.get_muster_group().get_render_file_object().compute_new_version()
+            try:  # use first render versions and if not available, use work file versions
+                value = self.get_muster_group().get_render_folders().compute_new_version()
+            except AttributeError:
+                value = self.get_muster_group().get_render_file_object().compute_new_version()
             self._versions.insert(0, value)
 
         if '(' in value:
