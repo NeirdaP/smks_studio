@@ -1198,7 +1198,8 @@ class ConversionPreset(flow.values.ChoiceValue):
         return None
 
     def default(self):
-        return self.choices()[0]
+        if self.choices():
+            return self.choices()[0]
 
 
 class ConvertVideoAction(EditAction):
