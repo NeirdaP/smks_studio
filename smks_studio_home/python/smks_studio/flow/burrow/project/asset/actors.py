@@ -618,7 +618,7 @@ class MayaGPUActor(MayaActor):
             except Exception as e:
                 worker.message("Cannot process dimension of %s: %r" % (parent_node, e))
 
-        node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), worker.message)
+        node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), messager=worker.message)
         cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
