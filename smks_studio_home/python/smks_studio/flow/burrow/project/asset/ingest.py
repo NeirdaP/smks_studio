@@ -139,7 +139,7 @@ class IngestTask(AssetProductTask):
 
     def _ingest_setup(self, root, files, handled, progress_visitor):
         from ...work_files.maya.setup import MayaSetupWork
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic, SetupTask
         from smks_studio.flow.burrow.products.maya import MayaProduct
 
         setup_work = None
@@ -150,55 +150,55 @@ class IngestTask(AssetProductTask):
         try:
             setup_task = self._asset.get_task("Setup")
         except flow.MappedNameError:
-            pass
-        else:
-            ani_uv = ''
-            ani = ''
-            for file in files:
-                file_basename = file[:-3]
-                file_path = os.path.join(root, file)
-                handled[file_path] = []
-                if file_basename.endswith("ANI_uv"):
-                    ani_uv = file_path
-                elif file_basename.endswith("ANI"):
-                    ani = file_path
+            setup_task = self._asset.add_task("Setup", SetupTask)
 
-            ani_input = ani_uv or ani
-            if ani_input:
-                progress_visitor("Ingest %s" % ani_input, 0.2)
-                try:
-                    input = setup_task.inputs.add_input_from_file(ani_input)
-                except (flow.MappedNameError, ValueError):
-                    input = setup_task.inputs.mapped_items(page_size=1, page_num=0)[0]
+        ani_uv = ''
+        ani = ''
+        for file in files:
+            file_basename = file[:-3]
+            file_path = os.path.join(root, file)
+            handled[file_path] = []
+            if file_basename.endswith("ANI_uv"):
+                ani_uv = file_path
+            elif file_basename.endswith("ANI"):
+                ani = file_path
 
-                works = setup_task.works.mapped_items()
-                for work in works:
-                    if isinstance(work, MayaSetupWork):
-                        setup_work = work
-                        break
-                if not setup_work:
-                    setup_work = setup_task.works.add_work_from(input, MayaSetupWork)
+        ani_input = ani_uv or ani
+        if ani_input:
+            progress_visitor("Ingest %s" % ani_input, 0.2)
+            try:
+                input = setup_task.inputs.add_input_from_file(ani_input)
+            except (flow.MappedNameError, ValueError):
+                input = setup_task.inputs.mapped_items(page_size=1, page_num=0)[0]
 
-                setup_work.main_source.set(input)
+            works = setup_task.works.mapped_items()
+            for work in works:
+                if isinstance(work, MayaSetupWork):
+                    setup_work = work
+                    break
+            if not setup_work:
+                setup_work = setup_task.works.add_work_from(input, MayaSetupWork)
 
-                products = setup_task.outputs.mapped_items()
+            setup_work.main_source.set(input)
 
-                for product in products:
-                    if isinstance(product, MayaModAlembic):
-                        baked_product = product
-                    elif isinstance(product, MayaProduct):
-                        setup_product = product
+            products = setup_task.outputs.mapped_items()
 
-                if not setup_product:
-                    setup_product = setup_task.outputs.add_product_from(setup_work, MayaProduct)
+            for product in products:
+                if isinstance(product, MayaModAlembic):
+                    baked_product = product
+                elif isinstance(product, MayaProduct):
+                    setup_product = product
 
-                if not baked_product:
-                    baked_product = setup_task.outputs.add_product_from(setup_work, MayaModAlembic)
-                progress_visitor("Ingest %s" % ani_input, 0.6)
+            if not setup_product:
+                setup_product = setup_task.outputs.add_product_from(setup_work, MayaProduct)
 
-                handled[ani_input].append(setup_work.file.path())
-                handled[ani_input].append(setup_product.file.path())
-                handled[ani_input].append(baked_product.file.path())
+            if not baked_product:
+                baked_product = setup_task.outputs.add_product_from(setup_work, MayaModAlembic)
+            progress_visitor("Ingest %s" % ani_input, 0.6)
+
+            handled[ani_input].append(setup_work.file.path())
+            handled[ani_input].append(setup_product.file.path())
+            handled[ani_input].append(baked_product.file.path())
         return setup_task, setup_work, setup_product, baked_product
 
     def _list_dependencies_from_data(self, lib_root, data_path, data, maps, dependencies, assets=None):
@@ -379,7 +379,7 @@ class IngestTask(AssetProductTask):
         try:
             self._asset.tasks.change_type("Lookdev", LookdevTask)
             lookdev_task = self._asset.get_task("Lookdev")
-        except flow.MappedNameError:
+        except (flow.MappedNameError, ValueError):
             lookdev_task = self._asset.add_task("Lookdev", LookdevTask)
 
         max_step = float(len(os.listdir(source_folder)) * 10)

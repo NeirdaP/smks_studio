@@ -560,7 +560,7 @@ class IngestAssets(SmksAction):
             try:
                 ingest = asset.get_task("Ingest")
             except flow.MappedNameError:
-                pass
+                logger.debug("No Ingest Task for %s" % asset_name)
             else:
                 source_folder = self.get_ingest_folder_for_asset(asset)
                 ingest.ingest_folder.source_folder.set(source_folder)
