@@ -9,10 +9,7 @@ from six import string_types as basestring
 
 from kabaret import flow
 
-try:
-    import gazu
-except ImportError:
-    logging.getLogger("kabaret.smks_studio.prod_tracker").debug("Cannot import gazu !")
+import gazu
 
 from . import ProdTrackerClient, InvalidIDError, ProdTrackerError
 
@@ -569,6 +566,23 @@ class KitsuClient(ProdTrackerClient):
         sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode_dict)
         return sequence
 
+    def get_task_by_asset_name(self, task_name, asset_name):
+        """
+        :param task_name:
+        :param asset_name:
+        :return: Task dict
+        """
+        asset = gazu.asset.get_asset_by_name(self.project, asset_name)
+        task_type = gazu.task.get_task_type_by_name(task_name)
+        if not asset:
+            self.logger.debug("Cannot find asset {} in Kitsu".format(asset_name))
+            return False
+        task = gazu.task.get_task_by_name(asset, task_type, "main")
+        if not task:
+            self.logger.debug("Cannot find task {} of {} in Kitsu".format(task_name, asset_name))
+            return False
+        return task
+
     def get_task_by_episode_sequence_shot_name(self, task_name, episode_name, sequence_name, shot_name):
         """
         :param (str) episode_name: Episode name
@@ -648,12 +662,17 @@ class KitsuClient(ProdTrackerClient):
         gazu.shot.update_shot_data(shot, metadata)
 
     def _update_status(self):
+
+        if not self.is_connected():
+            return False
+
         self._status = dict()
         self._status_by_name = dict()
         self._status_by_short_name = dict()
 
         # Only the function get_project return the project status but just the ID
         project_statuses = gazu.project.get_project(self.project['id'])['task_statuses']
+
         if not project_statuses:  # If there are no status restriction in the settings it will be empty
             project_statuses = gazu.task.all_task_statuses()  # Return a list of dict
             for status in project_statuses:
