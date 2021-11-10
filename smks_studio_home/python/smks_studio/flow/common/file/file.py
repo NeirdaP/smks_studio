@@ -1867,10 +1867,11 @@ class Folder(Versionable, FolderMixin):
 
         versioned_path = ''
         for version in versions:
-            if work_rev:
-                vs_system.add_version_to_revision(self, version, work_rev)
-            elif head_rev:
+            if head_rev:
                 vs_system.add_version_to_revision(self, version, head_rev)
+            elif work_rev:
+                vs_system.add_version_to_revision(self, version, work_rev)
+
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
             self.ensure_folder_usable(versioned_path)
 
