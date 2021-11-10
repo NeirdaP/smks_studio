@@ -360,7 +360,6 @@ class SendToProdTrackerAction(SmksAction):
                     movie_path = self._product.movie.path()
 
             status_name = prod_tracker._status_by_short_name[self.task_status.get()]['name']
-
             prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
 
     def get_product_images_info(self, product_name=None):
