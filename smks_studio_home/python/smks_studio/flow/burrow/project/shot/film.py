@@ -367,7 +367,7 @@ class Films(SmksMap, FolderMixin):
     change_film_type = flow.Child(ChangeFilmTypeAction)
     remove_film = flow.Child(RemoveFilmAction)
 
-    sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
+    _sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
 
     @classmethod
     def mapped_type(cls):
