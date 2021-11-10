@@ -295,7 +295,7 @@ class SendToProdTracker(ProdTrackerAction):
             last = shot.montage.last.get() + start_sequence - 1
             duration = (last - start) + 1  # Take in count the first frame
 
-            prod_tracker_id = self._get_prod_tracker_task_id_by_name(task_name, film_name, sequence_name, shot_name)
+            prod_tracker_id = self._get_prod_tracker_shot_task_id_by_name(task_name, film_name, sequence_name, shot_name)
             if not prod_tracker_id:
                 logging.getLogger('kabaret.smks_studio.settings').warning(
                     "Any {} has been found for {}_{}_{}".format(task_name, film_name, sequence_name, shot_name))
@@ -444,8 +444,8 @@ class SendToProdTracker(ProdTrackerAction):
         folder = self._product.folder
 
         product = folder.default_product(force_update=True)
-        if not product:
-            product = self._product.folder.products(True, True)
+        if not product:  # Todo here a problem with RenderFolder from the Asset that return nothing need to inspect
+            product = folder.products(True, True)
             if not product:
                 raise RuntimeError("Cannot find images !")
             product = product[0]
@@ -462,7 +462,7 @@ class SendToProdTracker(ProdTrackerAction):
             else:
                 ext = os.path.splitext(file)[-1]
                 supa_logo = os.path.splitext(SUPA_LOGO)[0]+ext
-                if supa_logo: # Todo: Inspect here
+                if supa_logo:  # Todo: Inspect here
                     while frame > current_frame + 1:
                         basename = file.split('.')[0]
                         shutil.copyfile(supa_logo,
@@ -493,7 +493,19 @@ class SendToProdTracker(ProdTrackerAction):
                 sounds[i]["path"] = os.path.join(directory, sounds[i]["filename"])
         return sounds
 
-    def _get_prod_tracker_task_id_by_name(self, task_name, film_name, sequence_name, shot_name):
+    def _get_prod_tracker_asset_task_id_by_name(self, task_name, asset_name):
+        """ Get the asset's task ID with the given task name and asset name
+        :param task_name:  Name of the task to find
+        :param asset_name: Name of the asset
+        :return: Return the production tracker id of the task, return False if it didn't found it
+        """
+        prod_tracker = self.root().project().production_tracker_client()
+        asset = prod_tracker.get_task_by_asset_name(task_name, asset_name)
+        if not asset:
+            return False
+        return asset["id"]
+
+    def _get_prod_tracker_shot_task_id_by_name(self, task_name, film_name, sequence_name, shot_name):
         """ Get the task ID with the given task name, film name, sequence name, and shot name
         :param task_name: Name of the task to find
         :param film_name: Name of the film name (or episode)
@@ -502,8 +514,10 @@ class SendToProdTracker(ProdTrackerAction):
         :return: Return the production tracker id of the task, return False if it didn't found it
         """
         prod_tracker = self.root().project().production_tracker_client()
-        id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)["id"]
-        return id
+        shot = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)
+        if not id:
+            return False
+        return shot["id"]
 
     def _get_prod_tracker_id(self):
         return self._task._prod_tracker_id.get()
@@ -521,6 +535,9 @@ class SendToProdTracker(ProdTrackerAction):
         from smks_studio.flow.burrow.project.shot import LightingTask
         from smks_studio.flow.burrow.project.shot import ConfoAnimTask
 
+        from smks_studio.flow.burrow.project.asset import LookdevTask
+        from smks_studio.flow.burrow.project.asset import Asset
+
         prod_tracker = project.production_tracker_client()
 
         # Get the production tracker settings with all the correct tasks name
@@ -528,14 +545,18 @@ class SendToProdTracker(ProdTrackerAction):
         id = 0
         task_name = ""
 
-        # Here we get the proper task taking care of the different options
+        # Here we get the proper task name, shot name, sequence name, taking care of the different options
         # The film, sequence, and shot name will be different if it's a sequences
-
+        # And it will also be different for the Asset
         if isinstance(self._shot, Sequence):
             film_name = self._sequence.name()
             sequence_name = self._shot.name()
-            shot_name = "_SEQ"  # Todo: Can be a production param
+            shot_name = "_SEQ"  # Todo: Can be a settings param for production manager
             task_name = prod_settings.layout_task_name.get()
+        elif isinstance(self._shot, Asset):
+            asset_name = self._shot.name()
+            if isinstance(self._task, LookdevTask):
+                task_name = prod_settings.lookdev_task_name.get()
         else:
             film_name = self._film.name()
             sequence_name = self._sequence.name()
@@ -558,8 +579,8 @@ class SendToProdTracker(ProdTrackerAction):
             elif isinstance(self._task, ConfoAnimTask):
                 task_name = prod_settings.confo_anim_task_name.get()
 
+        # Not a Layout with split option and not an Asset
         if not (isinstance(self._task, LayoutTask) and self.layout_option.get() == self.SPLITTED_SHOT):
-
             id = self._task._prod_tracker_id.get()
             # Make sure that the current task is on Kitsu
             if id == 0 or isinstance(self._task, AnimTask):  # The task's id has to be change when it change the task type
@@ -567,8 +588,11 @@ class SendToProdTracker(ProdTrackerAction):
                     logging.getLogger('kabaret.smks_studio.settings').warning(
                         "Any production tracker name has been set for this type of task")
                 else:
-                    id = self._get_prod_tracker_task_id_by_name(task_name, film_name, sequence_name,
-                                                                shot_name)
+                    if isinstance(self._shot, Asset):
+                        id = self._get_prod_tracker_asset_task_id_by_name(task_name, asset_name)
+                    else:
+                        id = self._get_prod_tracker_shot_task_id_by_name(task_name, film_name, sequence_name,
+                                                                         shot_name)
                     self._task._prod_tracker_id.set(id)
             if not id:
                 logging.getLogger('kabaret.smks_studio.settings').warning(
@@ -588,7 +612,7 @@ class SendToProdTracker(ProdTrackerAction):
                 logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sended to prod tracker !" %
                                                                     (self._task.name(),
                                                                      directory))
-        else:
+        else:  # It's a sequence layout with split option
             self.send_sequence_to_split_to_prod_tracker(task_name, film_name, sequence_name)
 
     def run(self, button):
