@@ -58,7 +58,7 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
     if not os.path.exists(destination_path):
         try:
             os.makedirs(destination_path)
-        except Exception as e:  # get Exception or OSError
+        except FileExistsError as e:  # get Exception or OSError
             raise
 
     # -------------------------------------------------------------------------------------------------------------------------------------#
