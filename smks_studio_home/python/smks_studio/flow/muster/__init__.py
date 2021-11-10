@@ -748,7 +748,8 @@ class Muster(SmksObject):
         messager("Getting scene\nprogress:10")
         valid_version = scene_object.get_valid_versions()[-1]
         scene_path = str(scene_object.get_version_path(version=valid_version, in_repo=True))
-        vs_system.add_version_to_version(scene_object, version, vs_system.get_valid_version())
+
+        vs_system.add_version_to_version(scene_object, "RENDER_" + version, vs_system.get_valid_version())
 
         scene_basename = os.path.split(scene_path)[-1].split('.', 1)[0].split('=', 1)[-1]
         if not job_folder_path:
@@ -778,7 +779,7 @@ class Muster(SmksObject):
 
         specific_params = {
             'MAYADIGITS': ('int', 1),
-            'BLENDEROUTPUTFILE': ('string', render_basename)
+            'BLENDEROUTPUTFILE': ('string', str(render_basename))
         }
         specific_params.update(template_params)
 
