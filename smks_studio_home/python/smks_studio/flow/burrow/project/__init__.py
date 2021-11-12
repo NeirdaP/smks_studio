@@ -11,7 +11,6 @@ from smks_studio.flow.muster import Muster
 
 from smks_studio.flow.common.project import SmksProject
 from smks_studio.flow.common.task.tasks import Tasks, AddTask
-from smks_studio.flow.common.product import Product
 from smks_studio.flow.common.settings import BaseSettings
 from smks_studio.flow.common.settings.image import (
     ImageSettings, ImageExtensionValue, BlenderEngineValue, RenderDeviceValue
@@ -75,7 +74,7 @@ class ProductsReferences(SmksMap):
 
     @classmethod
     def mapped_type(cls):
-        return Product.ref_type()
+        return SmksObject
 
 
 class TexturesLib(Folder):
