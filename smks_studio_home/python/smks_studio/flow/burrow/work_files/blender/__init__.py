@@ -214,7 +214,9 @@ class BlenderWork(Work):
                     return
             blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend':
-            blender_utils.reference_external_scene(input_path, library_override=True)
+            blender_utils.reference_external_scene(input_path, id=namespace,
+                                                   library_override=True,
+                                                   collection_pattern=namespace)
             blender_utils.load_external_scene_markers(input_path)
         elif ext == '.json' and not isinstance(input, ProductRefInput):
             try:
