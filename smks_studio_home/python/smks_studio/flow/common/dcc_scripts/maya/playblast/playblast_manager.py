@@ -1243,6 +1243,8 @@ class PlayBlastManager(object):
                     os.makedirs(dir)
 
             print("BLAST: %s -> %s" % (start, end))
+            print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA : ", start)
+            print("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB : ", end)
             maya.cmds.playblast(
                 startTime=start,
                 endTime=end,

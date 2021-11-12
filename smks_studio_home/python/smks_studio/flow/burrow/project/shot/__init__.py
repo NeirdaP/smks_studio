@@ -32,8 +32,9 @@ from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, May
 from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
-from .anim import BaseAnimTask, LayoutTask, CameraTask, CameraBaked, \
-    CameraMayaProduct, AnimTask, MayaAnimProduct, MayaPreBakeProduct
+from .camera import CameraTask, CameraMayaProduct, CameraBaked
+
+from .anim import BaseAnimTask, LayoutTask, AnimTask, MayaAnimProduct, MayaPreBakeProduct
 from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
