@@ -144,10 +144,9 @@ def copy_file(source, destination_folder, destination_name='',
             except OSError:
                 pass
 
-        with open(destination, 'w'):
-            pass
-
         if not skip_pattern or not fnmatch.fnmatch(os.path.basename(source), skip_pattern):
+            with open(destination, 'w'):
+                pass
             shutil.copy2(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
@@ -187,10 +186,8 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
         # logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files))
         # logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), relative_dir))
         do_it = False
-        if os.path.exists(new_root):
-            if if_exists_behavior == REPLACE_IF_EXISTS:
-                do_it = True
-            elif if_exists_behavior == UPDATE_IF_EXISTS:
+        if if_exists_behavior != REPLACE_IF_EXISTS and os.path.exists(new_root):
+            if if_exists_behavior == UPDATE_IF_EXISTS:
                 if abs(file_modification_date(source) - file_modification_date(destination_folder)) > 50:
                     do_it = True
             elif if_exists_behavior == RENAME_IF_EXISTS:
@@ -200,7 +197,10 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
                     i = i + 1
                 do_it = True
         else:
-            os.makedirs(new_root)
+            try:
+                os.makedirs(new_root)
+            except OSError:
+                pass
             do_it = True
         if do_it:
             for j, file in enumerate(files):

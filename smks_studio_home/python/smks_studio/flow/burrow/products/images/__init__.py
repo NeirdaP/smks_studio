@@ -10,6 +10,9 @@ from kabaret import flow
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 
+from smks_studio.flow.common.file.versioning import Versionable
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 
@@ -39,6 +42,66 @@ class GenerateMultiResolutions(SmksAction):
         time.sleep(3)
 
 
+class TexturesFolder(ReviewableFolder):
+
+    def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
+        """
+        Create new version and copy previous textures in the new version
+        """
+        from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS
+
+        vs_system = self.root().project().versioning_system()
+        head_version = vs_system.get_head_version()
+        current_version_path = ''
+
+        if not inherit_previous_version:
+            # inherit_previous_version already copy previous valid textures, skip copy if this parameters is set to True
+            current_version_path = vs_system.get_path(self, version="WORK", in_repo=True)
+
+        super(TexturesFolder, self).create_new_version(version, also_validate, in_repo, inherit_previous_version, message)
+
+        vs_system.publish(self, message or "New Version", also_validate)
+
+        if not inherit_previous_version:
+            head_version_path = vs_system.get_path(self, version="WORK", in_repo=True)
+
+            if os.path.isdir(current_version_path):
+                # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
+                copy_folder(current_version_path, head_version_path,
+                            logger=logging.getLogger("kabaret.smks_studio.files").info,
+                            if_exists_behavior=REPLACE_IF_EXISTS)
+                logging.getLogger("kabaret.smks_studio.dev"). \
+                    debug('Copied folder : {} to {}'.format(current_version_path, head_version_path))
+
+    def do_publish(self, publish_message, also_validate=False):
+        from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS, UPDATE_IF_EXISTS
+
+        vs_system = self.root().project().versioning_system()
+        work_rev = vs_system.get_version_revision(self, "WORK")
+
+        current_version_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
+
+        if not vs_system.is_versioned(self):
+            vs_system.add_to_versioning(self)
+        else:
+            vs_system.publish(self, publish_message, also_validate)
+
+        work_rev = vs_system.get_version_revision(self, "WORK")
+        new_version_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
+
+        if os.path.isdir(current_version_path):
+            # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
+            copy_folder(current_version_path, new_version_path,
+                        logger=logging.getLogger("kabaret.smks_studio.files").info,
+                        if_exists_behavior=REPLACE_IF_EXISTS)
+            logging.getLogger("kabaret.smks_studio.dev"). \
+                debug('Copied folder : {} to {}'.format(current_version_path, new_version_path))
+
+        if also_validate:
+            return self.trigger_on_validate()
+        return dict()
+
+
 class TexturesFolderProduct(FolderProduct):
     FAMILY = 'Textures'
 
@@ -49,6 +112,11 @@ class TexturesFolderProduct(FolderProduct):
     update_action = flow.Child(flow.Action).ui(hidden=True)
     generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
     files_list = flow.HashParam().ui(hidden=True)
+
+    def _injection_provider(self, slot_name, default_type):
+        if default_type == Versionable:
+            return TexturesFolder
+        return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
     def get_direct_read_path(self, folder=HIGH_DIR):
         if not folder:
