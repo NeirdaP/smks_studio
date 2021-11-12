@@ -320,6 +320,7 @@ class ReviewableFolder(Folder):
         return invalid
 
     def update_products_list(self):
+        import math
         from smks_studio.utils.file import is_image, file_size
         from smks_studio.flow.common.file import seq_matcher
         from collections import OrderedDict
@@ -353,19 +354,20 @@ class ReviewableFolder(Folder):
         frames = []
         warnings = []
 
-        total_size = 0
+        sizes = []
 
         for i, file in enumerate(sorted(files)):
             basename = os.path.basename(file)
             if is_image(file):
                 size = file_size(file)
-                if size < 10000:
+                if size < 100000:
                     warnings.append("%s weights %sKo !" % (file, size / 1000))
                 else:
-                    total_size += size
+                    sizes.append(size)
                 if i > 5:
-                    average_size = total_size / (i+1)
-                    if size < average_size * 0.5:
+                    average_size = sum(sizes) / (i+1)
+                    variance = math.sqrt(sum(pow(size-average_size, 2) for size in sizes) / (i+1))
+                    if size+variance*0.5 < average_size * 0.5:
                         warnings.append("%s weights %sKo !" % (file, size / 1000))
                 match = matcher.search(file)
                 if match:
