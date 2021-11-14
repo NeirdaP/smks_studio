@@ -404,3 +404,24 @@ class ProductTask(Task):
             status = None
         # self.add_comment("%s has been validated with message:\n\n%s" %
         #                  (os.path.basename(product.file_path()), message), status)
+
+    def ensure_product_from_work(self, work, product_type, wait_timeout=0):
+        """
+        :param work:
+        :param product_type:
+        :param wait_timeout: if different to 0, wait for the job for the given time in seconds,
+        if wait_timeout is negative, it will wait until the job end
+        :return:
+        """
+        if not work:
+            work = self.default_work()
+
+        new_product = self.products.get_product_of_type(product_type, create=True)
+        if new_product.main_source.get():
+            new_product.main_source.set(work)
+            job = new_product.generate(force=True, do_publish=True, do_validate=True)
+            if wait_timeout != 0:
+                job.wait(wait_timeout)
+            return job
+        return None
+

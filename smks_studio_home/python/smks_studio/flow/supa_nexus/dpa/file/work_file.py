@@ -387,9 +387,11 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         return self.run_build_work_job(update=True, **kwargs)
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         if not os.path.exists(self.file.path()):
-            return self.initialize(do_publish=True)
+            job = self.initialize(do_publish=True)
+            if wait_timeout:
+                job.wait(wait_timeout)
 
     def _update_refs(self, file):
         import time
@@ -404,12 +406,12 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             except:
                 to_remove.append(oid)
             else:
+                # TODO: check a way to wait a certain time for a job but not too long according to the
+                # complexity of the product generation (use -2 to use Product default wait time ?)
                 try:
-                    session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
+                    session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict(wait_timeout=20))
                 except Exception as e:
                     print("Cannot update ", parent_oid, e)
-                else:
-                    time.sleep(70)
 
     def on_validate(self, file):
         import threading

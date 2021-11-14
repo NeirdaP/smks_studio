@@ -57,7 +57,14 @@ class BlenderAttributesJsonProduct(BlenderProduct):
 class BlenderActorsAttributesJsonProduct(BlenderAttributesJsonProduct):
     FAMILY = 'ActorsAttributes'
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
+        """
+        :param source: can be a BaseProduct or work_file.BaseWork, it will be used as
+        the main source of this product
+        :param wait_timeout: if different to 0, wait for the job for the given time in seconds,
+        if wait_timeout is negative, it will wait until the job end
+        :return:
+        """
         pass
 
     def export(self, product_file, worker):

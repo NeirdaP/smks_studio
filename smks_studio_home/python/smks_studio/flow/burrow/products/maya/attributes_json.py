@@ -58,7 +58,7 @@ class AttributesJsonProduct(MayaProduct):
 class ActorsAttributesJsonProduct(AttributesJsonProduct):
     FAMILY = 'ActorsAttributes'
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         pass
 
     def export(self, product_file, worker):
@@ -109,7 +109,7 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
     INGEST_PRIORITY = 1
     FAMILY = 'DistanceToCamera'
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         pass
 
     def export(self, product_file, worker):

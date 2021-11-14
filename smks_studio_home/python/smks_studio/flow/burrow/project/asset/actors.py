@@ -77,7 +77,7 @@ class BlenderActor(BlenderProduct):
     def _update_main_source(self):
         pass
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         from . import SetTask
         if isinstance(self._asset, SetTask):
             return

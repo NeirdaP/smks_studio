@@ -285,7 +285,14 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         self.pre_make_product()
         return self.run_make_product_job(force=force, **kwargs)
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
+        """
+        :param source: can be a BaseProduct or work_file.BaseWork, it will be used as
+        the main source of this product
+        :param wait_timeout: if different to 0, wait for the job for the given time in seconds,
+        if wait_timeout is negative, it will wait until the job end
+        :return:
+        """
         from .input import ProductRefInput
         versions = None
         if not isinstance(source, basestring):
@@ -298,8 +305,10 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         message = "Update from %s" % os.path.basename(source)
         if versions:
             message = "Update from %s:[%s]" % (os.path.basename(source), ", ".join(versions))
-        self.generate(force=True, do_publish=True, publish_message=message,
+        job = self.generate(force=True, do_publish=True, publish_message=message,
                       do_validate=True)
+        if wait_timeout != 0:
+            job.wait(wait_timeout)
 
     def on_validate(self, file):
         refs = file._mng.refs() + self._mng.refs()

@@ -139,7 +139,7 @@ class TexturesFolderProduct(FolderProduct):
                 pass
         return texture_path
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         return
 
     def on_validate(self, file):

@@ -75,7 +75,7 @@ class MayaAnimBaked(MayaAlembicBaked):
     FAMILY = 'AnimBaked'
     _shot = flow.Parent(4)
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         pass
 
 

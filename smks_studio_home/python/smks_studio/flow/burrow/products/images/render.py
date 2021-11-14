@@ -270,7 +270,7 @@ class RenderProduct(FolderProduct):
                 threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
                 time.sleep(2)
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         return
 
     def get_main_exr_layer(self):

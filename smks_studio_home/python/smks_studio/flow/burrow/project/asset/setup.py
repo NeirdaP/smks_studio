@@ -162,7 +162,7 @@ class ForSetupInput(VersionableInput):
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         self.initialize(do_publish=True, do_validate=True)
 
     def _ingest_source(self, worker, source, is_update):
@@ -304,10 +304,7 @@ class SetupTask(AssetProductTask):
             if not asset_description.main_source.get():
                 asset_description.main_source.set(product)
                 asset_description.generate(force=True, do_publish=True, do_validate=True)
-            asset_description = self.products.get_product_of_type(SetupProduct, create=True)
-            if not asset_description.main_source.get():
-                asset_description.main_source.set(product)
-                asset_description.generate(force=True, do_publish=True, do_validate=True)
+            self.ensure_product_from_work(product, MayaSetupWork, wait=False)
 
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
