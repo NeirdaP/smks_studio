@@ -579,7 +579,7 @@ class KitsuClient(ProdTrackerClient):
         if not asset:
             self.logger.debug("Cannot find asset {} in Kitsu".format(asset_name))
             return False
-        task = gazu.task.get_task_by_name(asset, task_type, "main")
+        task = gazu.task.get_task_by_name(asset, task_type)
         if not task:
             self.logger.debug("Cannot find task {} of {} in Kitsu".format(task_name, asset_name))
             return False
