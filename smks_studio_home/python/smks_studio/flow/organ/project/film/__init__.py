@@ -414,7 +414,7 @@ class Films(SmksMap, FolderMixin):
     project = flow.Parent()
 
     create_film = flow.Child(CreateFilmAction)
-    change_film_type = flow.Child(ChangeFilmTypeAction)
+    _change_film_type = flow.Child(ChangeFilmTypeAction)  # Seems to be obsolete so I hide it
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 

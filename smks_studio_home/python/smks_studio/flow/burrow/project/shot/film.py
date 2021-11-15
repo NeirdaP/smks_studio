@@ -239,6 +239,8 @@ class Film(SmksObject, FolderMixin):
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     settings = flow.Child(FilmSettings)
 
+    _prod_tracker_id = flow.Param()  # Not implemented in Kitsu yet but can be useful for another prod tracker
+
     def path_dirname(self):
         return os.path.join(super(Film, self).path_dirname(), self.FOLDER)
 
@@ -365,7 +367,7 @@ class Films(SmksMap, FolderMixin):
     change_film_type = flow.Child(ChangeFilmTypeAction)
     remove_film = flow.Child(RemoveFilmAction)
 
-    sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
+    _sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
 
     @classmethod
     def mapped_type(cls):

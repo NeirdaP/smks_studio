@@ -451,7 +451,7 @@ class BurrowProject(SmksProject):
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
     assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 20, 10, 20),
-                                   default_height=400, auto_fit=False, page_size=30)
+                                   default_height=250, auto_fit=False, page_size=30)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)
@@ -505,9 +505,16 @@ class BurrowProject(SmksProject):
         """
         production_tracker = self.admin.production_tracker.system
         if production_tracker.get() == production_tracker.AQUARIUM:
+            # Aquarium isn't implemented yet
             client = self.admin.production_tracker.aquarium
+            if self._prod_tracker_attempt < 2:
+                logging.getLogger('kabaret.smks_studio').error("Production tracker Aquarium is not implemented yet.")
+                self._prod_tracker_attempt += 1
+            return client
         else:
             client = self.admin.production_tracker.kitsu
+
+
         if self._prod_tracker_attempt < 2 and auto_connect and not client.is_connected():
             try:
                 client.connect()
