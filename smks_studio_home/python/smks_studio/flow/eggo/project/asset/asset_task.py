@@ -58,7 +58,7 @@ class MayaTaskScene(MayaScene):
         return asset_name+'_'+task_name+ext
 
     def get_on_validate_options(self):
-        return self._asset_task.on_validate_options
+        return None
 
 
 class AssetTask(Task):
