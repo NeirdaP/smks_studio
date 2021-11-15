@@ -1171,6 +1171,9 @@ class File(Versionable, FileMixin):
 
     def __init__(self, parent, name):
         super(File, self).__init__(parent, name)
+
+        # historically force_local param was a boolean, if value is still a boolean
+        # remove set value to get LocalModeValue.DEFAULT_VALUE
         if isinstance(self.force_local.get(), bool):
             self.force_local.revert_to_default()
         
