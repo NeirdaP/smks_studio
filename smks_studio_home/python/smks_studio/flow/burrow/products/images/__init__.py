@@ -440,11 +440,11 @@ class SendToProdTracker(ProdTrackerAction):
         :return: tuple (sequence directory, start frame, duration)
         """
         import shutil
-        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern, get_frame_id
+        from smks_studio.utils.file import get_sequence_pattern, get_frame_id
         folder = self._product.folder
 
         product = folder.default_product(force_update=True)
-        if not product:  # Todo here a problem with RenderFolder from the Asset that return nothing need to inspect
+        if not product: 
             product = folder.products(True, True)
             if not product:
                 raise RuntimeError("Cannot find images !")
@@ -601,14 +601,15 @@ class SendToProdTracker(ProdTrackerAction):
             project = self.root().project()
             preset = self.conversion_preset.get_preset()
 
-            source_path = self._product.get_direct_read_path()
-            directory = os.path.dirname(source_path)
+
             # Then upload it with right status and check if it works with layer maybe add a parameter for it
             try:
                 self.send_to_prod_tracker(project, id, force_conversion=self.force_conversion.get(), preset=preset)
             except Exception as e:
                 logging.getLogger("kabaret.smks_studio.image").error(str(e))
             else:
+                source_path = self._product.get_direct_read_path()
+                directory = os.path.dirname(source_path)
                 logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sended to prod tracker !" %
                                                                     (self._task.name(),
                                                                      directory))
