@@ -29,6 +29,9 @@ def repath_broken_textures(job, messager=None):
     from smks_studio.utils.file import compute_smart_path, make_smart_path
     import bpy
 
+    project_disk, project_folder = os.path.splitdrive(bpy.data.filepath)
+    project_disk = project_disk + '\\'
+
     errors = []
     processed = []
     for material in bpy.data.materials:
@@ -74,6 +77,20 @@ def repath_broken_textures(job, messager=None):
                                 textures_path = output.get_direct_read_path("hi")
                             if basename in os.listdir(textures_path):
                                 new_path = os.path.join(textures_path, basename)
+
+            if not new_path:
+                if not image_path.startswith(project_disk):
+                    image_disk, image_folder = os.path.splitdrive(image_path)
+                    new_path = os.path.join(project_disk, image_folder)
+
+                    if not os.path.exists(new_path):
+                        new_path = new_path.replace("{sep}VERSIONS{sep}".format(sep=os.sep), os.sep)
+                        new_path = new_path.replace(".VALID" + os.sep, os.sep)
+                        try:
+                            os.makedirs(os.path.dirname(new_path))
+                        except OSError:
+                            pass
+                        shutil.copyfile(image_path, new_path)
 
         if not new_path:
             new_path = repair_texture_path(image_path, low=False)
@@ -486,9 +503,7 @@ class RepathTexturesJob(BlenderJob):
 
     def run_job(self, worker):
         import bpy
-        import os
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        import time
 
         worker.set_log_filename(self.get_log_filename())
 
