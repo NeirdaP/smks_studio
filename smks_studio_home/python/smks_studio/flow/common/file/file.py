@@ -1174,7 +1174,6 @@ class File(Versionable, FileMixin):
         
     def touch(self):
         self.sum_up.touch()
-
         return super(File, self).touch()
 
     def compute_child_value(self, child_value):
