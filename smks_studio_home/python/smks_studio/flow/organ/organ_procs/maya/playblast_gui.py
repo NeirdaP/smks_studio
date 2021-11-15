@@ -675,7 +675,7 @@ class PlayBlastParams(CtrlWidget):
             raise self.ParamError('Display Config')
         
         try:
-            ret['display_options'] = [ (display_option.__class__.__name__, display_option.active) for display_option in self.display_options ]
+            ret['display_options'] = [(display_option.__class__.__name__, display_option.active) for display_option in self.display_options]
         except:
             raise self.ParamError('Display Options')
 

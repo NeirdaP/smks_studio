@@ -260,7 +260,7 @@ class OpenRenderWith(SmksAction):
 
 class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
     """
-    Overide of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
+    Override of the ValidateLastVersionAction to permit to select multiple layers and validate them in one action
     """
 
     def needs_dialog(self):

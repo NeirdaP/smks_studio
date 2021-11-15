@@ -313,8 +313,8 @@ class BlastInfos(object):
         i = 0
         while os.path.exists(blast_path):
             i += 1
-            blast_path = path+'/'+('%s_%s' % (blast_dir,i))
-            
+            blast_path = path+'/'+('%s_%s' % (blast_dir, i))
+
         logging.getLogger('kabaret.organ.playblast').debug('Creating Blast Infos: %s', blast_path)
         os.makedirs(blast_path)
         blast = cls()
@@ -335,7 +335,7 @@ class BlastInfos(object):
         blast.bg_color = bg_color
         blast.supa_distord_compatible = supa_distord_compatible
         blast.display_types = display_types
-        blast.display_options = display_options # list of option_type_str:active_bool
+        blast.display_options = display_options  # list of option_type_str:active_bool
         blast.timestamp = timestamp
         blast.hud_options = hud_options
         blast.use_sequencer = use_sequencer
@@ -373,7 +373,7 @@ class BlastInfos(object):
         self.width = -1
         self.height = -1
         self.scale = 1
-        self.bg_color = (160,160,160)
+        self.bg_color = (160, 160, 160)
         self.supa_distord_compatible = False
         self.display_types = '???'
         self.display_options = []
@@ -405,7 +405,7 @@ class BlastInfos(object):
         return os.path.join(self.path, 'MOV', self.movie_name())
     
     def seq_pattern(self, frame_pattern='*'):
-        return os.path.basename(os.path.dirname(self.path))+('.%s.png' % (frame_pattern,))
+        return os.path.basename(os.path.dirname(self.path))+('.%s.png' % frame_pattern)
 
     def seq_meta_file_path(self):
         filename = self.seq_pattern().split('.', 1)[0] + '.meta'

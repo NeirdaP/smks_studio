@@ -259,14 +259,14 @@ class RenderProduct(FolderProduct):
 
         if file is self.folder:
             super(RenderProduct, self).on_validate(file)
-            self.send_to_prod_tracker.force.set(True)
+            self.send_to_prod_tracker.force_conversion.set(True)
             threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
             time.sleep(2)
             threading.Thread(target=self.folder.update_products_list).start()
             time.sleep(2)
         elif file is self.movie:
             if not os.path.isdir(self.folder.path()):
-                self.send_to_prod_tracker.force.set(False)
+                self.send_to_prod_tracker.force_conversion.set(False)
                 threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
                 time.sleep(2)
 
