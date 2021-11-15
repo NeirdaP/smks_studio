@@ -301,7 +301,7 @@ class SmksSessionToolBar(SessionToolBar):
 
     def copy_to_clipboard(self, text):
         """
-        Clear the clipboard and set the given text in it
+        Clear the current clipboard and set the given text inside the clipboard
         :param (str) text: Text that will be added to clipboard
         :return: Clipboard QApplication object
         """
@@ -313,7 +313,7 @@ class SmksSessionToolBar(SessionToolBar):
 
     def user_licence_dialog(self):
         """
-        Init user's licence windows that permit to copyclipboard logging licence info
+        Initialization of user's licence windows that permit to copyclipboard logging licences informations
         :return:
         """
         from qtpy.QtWidgets import QDialog, QGridLayout, QGroupBox

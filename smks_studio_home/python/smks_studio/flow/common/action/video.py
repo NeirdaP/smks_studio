@@ -321,7 +321,7 @@ class AddExportPresetConnectAction(flow.ConnectAction):
 
     def run(self, objects, urls):
         for connectable in self.get_connectables(objects):
-            self._presets.add_drag_drop_preset(connectable)
+            self._presets.add_preset_from_drag_and_drop(connectable)
         self._presets.touch()
 
 class ConversionPresets(flow.Map):
@@ -332,7 +332,7 @@ class ConversionPresets(flow.Map):
     def mapped_type(cls):
         return ConversionParameters
 
-    def add_drag_drop_preset(self, source_preset):
+    def add_preset_from_drag_and_drop(self, source_preset):
         name = source_preset.name()
         if name in self.mapped_names():
             return

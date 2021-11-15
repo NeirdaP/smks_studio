@@ -412,7 +412,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
         import logging
 
-        # Init of GUI
+        # Init GUI
         app = QtWidgets.QApplication(sys.argv)
 
         QtWidgets.QApplication.setOrganizationName("Supamonks")
@@ -428,7 +428,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         desktop_geometry = app.desktop().availableGeometry()
 
-        # Size of the main windows
+        # Main window size
         mw.resize(desktop_geometry.width()*window_width_ratio*0.612, desktop_geometry.height()*window_height_ratio)
         mw.setGeometry(
             QtWidgets.QStyle.alignedRect(
