@@ -76,8 +76,7 @@ class TexturesFolder(ReviewableFolder):
                     debug('Copied folder : {} to {}'.format(current_version_path, head_version_path))
 
     def do_publish(self, publish_message, also_validate=False):
-        from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS, UPDATE_IF_EXISTS
-
+        from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS
         vs_system = self.root().project().versioning_system()
         work_rev = vs_system.get_version_revision(self, "WORK")
 
