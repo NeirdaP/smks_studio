@@ -13,31 +13,6 @@ from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 
 from smks_studio.utils.flow_utils import ActionMirror
 
-from .layout import LayoutTask
-
-
-class ShowMayaEditShotAction(SmksAction):
-    ICON = 'edit_shot'
-
-    _work = flow.Parent(2)
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
-        editor = create_panel(self._work)
-        editor.show()
-
-
-class ShowKabaretEditShotAction(SmksAction):
-
-    ICON = 'edit_shot'
-
-    _task = flow.Parent()
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
-        editor = create_panel(self._task)
-        editor.show()
-
 
 class SplitJob(MayaLocalJob):
 
@@ -49,6 +24,7 @@ class SplitJob(MayaLocalJob):
     skip_confo_blasts = flow.BoolParam().ui(editable=False)
 
     def split_blast(self, worker, sequence_blast, shot):
+        from .layout import LayoutTask
         from smks_studio.flow.common.action.video import ConvertVideo
 
         shot_layout = None
@@ -86,6 +62,8 @@ class SplitJob(MayaLocalJob):
         import math
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
+
+        from .layout import LayoutTask
 
         # with profiling("MAYA_SPLIT"):
         worker.set_log_filename(self.get_log_filename())

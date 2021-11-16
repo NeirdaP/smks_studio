@@ -1,44 +1,50 @@
 import os
-import re
-import logging
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction, SmksObject
-from smks_kabaret.values.choices import SmksMultiChoice
-
-from smks_studio.flow.common.action.maya_client_actions import (
-    MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
-)
-
 # smks_studio.flow.organ imports
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-from smks_studio.flow.burrow.products.maya import MayaProduct, local_to_server_refpath
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
-from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked
-)
+from smks_kabaret.flow import SmksAction
+from smks_studio.flow.burrow.products.maya import MayaProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import (
-    AttributesJsonProduct, ActorsAttributesJsonProduct,
-    CameraAttributesJsonProduct, CameraDistanceJsonProduct
+    AttributesJsonProduct
 )
+from smks_studio.flow.burrow.products.maya.baked import (
+    MayaAnimBaked
+)
+from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-
-from .anim import BaseAnimTask, AnimTask
-from .split import SplitMirror, SplitGroup, ShowKabaretEditShotAction
-from .shot_task import ShotProductTask
-from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
+from .anim import BaseAnimTask, AnimTask, BaseMayaContextTools
+from .split import SplitMirror, SplitGroup
 from ...work_files.maya import MayaWork
 
-from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
-from smks_studio.utils.flow_utils import ActionMirror
 
-from ..casting.asset_actor_input import AssetActorInput
-from .anim_ingest import AnimaBlastProduct
-from .anim_export import (
-    ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
-    MayaAnimProduct, MayaPreBakeProduct
-)
 
+class ShowKabaretEditShotAction(SmksAction):
+
+    ICON = 'edit_shot'
+
+    _task = flow.Parent()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
+        editor = create_panel(self._task)
+        editor.show()
+
+
+class ShowMayaEditShotAction(SmksAction):
+    ICON = 'edit_shot'
+
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
+        editor = create_panel(self._work)
+        editor.show()
+
+
+class LayoutMayaContextTool(BaseMayaContextTools):
+    ICON = 'maya_tools'
+
+    edit_shot = flow.Child(ShowMayaEditShotAction)
 
 
 class LayoutTask(BaseAnimTask):
