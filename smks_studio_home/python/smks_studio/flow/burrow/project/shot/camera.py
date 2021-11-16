@@ -1,22 +1,16 @@
 import os
-import re
-import logging
 
 from kabaret import flow
-
-from smks_kabaret.flow import SmksAction, SmksObject
-
+from smks_kabaret.flow import SmksAction
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.maya.baked import (
-    MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
-)
 from smks_studio.flow.burrow.products.maya.attributes_json import (
-    AttributesJsonProduct, ActorsAttributesJsonProduct,
-    CameraAttributesJsonProduct, CameraDistanceJsonProduct
+    CameraAttributesJsonProduct
 )
-from ..asset.actors import MayaAnimActor
-
+from smks_studio.flow.burrow.products.maya.baked import (
+    CameraBaked
+)
 from .anim import BaseAnimTask, MayaAnimWork
+from ..asset.actors import MayaAnimActor
 
 
 class CameraMayaProduct(MayaProduct):

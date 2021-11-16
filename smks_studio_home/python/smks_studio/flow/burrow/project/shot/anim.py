@@ -2,46 +2,36 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
+import logging
 import os
 import re
-import logging
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction, SmksObject
-from smks_kabaret.values.choices import SmksMultiChoice
-
-from smks_studio.flow.common.action.maya_client_actions import (
-    MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
-)
-
+from smks_kabaret.flow import SmksAction
 # smks_studio.flow.organ imports
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-from smks_studio.flow.burrow.products.maya import MayaProduct, local_to_server_refpath
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+from smks_studio.flow.burrow.products.maya import local_to_server_refpath
+from smks_studio.flow.burrow.products.maya.attributes_json import (
+    AttributesJsonProduct, ActorsAttributesJsonProduct,
+    CameraDistanceJsonProduct
+)
 from smks_studio.flow.burrow.products.maya.baked import (
     MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked
 )
-from smks_studio.flow.burrow.products.maya.attributes_json import (
-    AttributesJsonProduct, ActorsAttributesJsonProduct,
-    CameraAttributesJsonProduct, CameraDistanceJsonProduct
-)
+from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-# from . import CameraTask
-
-from .split import SplitMirror, SplitGroup, ShowMayaEditShotAction
-from .shot_task import ShotProductTask
-from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
-from ...work_files.maya import MayaWork
-
+from smks_studio.flow.common.action.maya_client_actions import (
+    MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
+)
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
-from smks_studio.utils.flow_utils import ActionMirror
-
-from ..casting.asset_actor_input import AssetActorInput
-from .anim_ingest import AnimaBlastProduct
 from .anim_export import (
     ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
     MayaAnimProduct, MayaPreBakeProduct
 )
+from .anim_ingest import AnimaBlastProduct
+from .shot_task import ShotProductTask
+from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
+from ..casting.asset_actor_input import AssetActorInput
+from ...work_files.maya import MayaWork
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -312,7 +302,6 @@ class BaseMayaContextTools(MayaContext):
     update_sounds = flow.Child(UpdateSoundsAction)
     fix_refs_path = flow.Child(FixRefPathsAction)
     import_board = flow.Child(ImportStoryboardAction)
-    edit_shot = flow.Child(ShowMayaEditShotAction)
     import_previz = flow.Child(ImportPrevizAction)
 
 
@@ -530,6 +519,7 @@ class MayaAnimWork(MayaWork):
         import time
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from .camera import CameraTask
         from maya import cmds
 
         messager("Load Camera of Shot %s" % shot.name())
