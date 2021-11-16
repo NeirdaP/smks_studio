@@ -996,6 +996,7 @@ class ActorSanityCheckJob(OrganLocalJob):
     def run_job(self, worker):
         import time
         from smks_studio.utils.color import VALID_COLOR, WARNING_COLOR
+
         delta = time.time() - self._actor._last_check.get()
         asset = self._actor._asset
 
@@ -1003,15 +1004,21 @@ class ActorSanityCheckJob(OrganLocalJob):
         warnings = self._actor.check_actors()
         self.write_formatted_log(self._jobs.report.path())
 
+        logger = logging.getLogger("kabaret.smks_studio.actors")
+
         try:
             asset.update_from_prod_tracker()
         except RuntimeError:
             import traceback
-            logging.getLogger("kabaret.smks_studio.actors").error(traceback.format_exc())
+            logger.error(traceback.format_exc())
             worker.warning("Cannot update prod tracker ! (See logs for more information)")
             return
 
-        deliver_task = asset.get_task("Assets_Deliver")
+        try:
+            deliver_task = asset.get_task("Assets_Deliver")
+        except flow.MappedNameError:
+            logger.debug("No task Assets_Deliver in %s !" % asset.name())
+            return
 
         if warnings:
             if deliver_task and (delta > 60 or 'VALID' in self._actor.last_status.get()):
@@ -1138,12 +1145,17 @@ class ActorizationTask(AssetProductTask):
             pass
         environ['PROJECT_PATH'] = self.root().project().path()
 
+        project_drive, project_folder = os.path.splitdrive(self.root().project().path())
+
         for texture in description.get("textures", []):
             texture = texture.replace('\\', '/')
             errors = []
             if not os.path.exists(compute_smart_path(texture, environ)):
                 errors.append('Original does not exist')
             if 'OUTPUTS' in texture:
+                texture_drive, _ = os.path.splitdrive(self.root().project().path())
+                if texture_drive != project_drive:
+                    errors.append("Is not in project drive ({})".format(project_drive))
                 if 'VERSIONS' not in texture and 'VALID' not in texture:
                     errors.append('Is not VALID')
                 elif check_lo:
