@@ -456,6 +456,12 @@ class Tasks(SmksMap, FolderMixin):
         return Task
 
     def get_task_of_type(self, task_type, create=False, strict=False):
+        """
+        :param type task_type:
+        :param bool create: create a task of this type if not exists
+        :param bool strict: if True, find exactly this type and not a subclass
+        :rtype: smks_studio.flow.common.task.product_task.ProductTask
+        """
         for name in self.mapped_names():
             item = self.get_mapped(name)
             if not strict and isinstance(item, task_type):
@@ -587,7 +593,10 @@ class TasksGroupTask(Task):
 
     def get_task_of_type(self, type, create=False, strict=False):
         """
-        :rtype: Task
+        :param type task_type:
+        :param bool create: create a task of this type if not exists
+        :param bool strict: if True, find exactly this type and not a subclass
+        :rtype: smks_studio.flow.common.task.product_task.ProductTask
         """
         return self.tasks.get_task_of_type(type, create=create, strict=strict)
 
