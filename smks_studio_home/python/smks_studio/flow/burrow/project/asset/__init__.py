@@ -29,6 +29,7 @@ from ..casting import Casting
 from .asset_task import AssetProductTask
 from .ingest import IngestTask
 from .setup import SetupTask
+from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .surfacing import SurfacingTask
 from .lookdev import LookdevTask
 from .actors import ActorizationTask
@@ -266,6 +267,9 @@ class Asset(TasksGroupTask):
             else:
                 item.import_sub_casting(only_missing=True)
 
+    def get_maya_settings_dict(self):
+        return self._assets.get_settings().get_maya_settings_dict()
+
 
 class LibraryTask(Asset):
     ICON = "prop"
@@ -362,6 +366,15 @@ class CamTask(Asset):
     LONG_TYPE = 'Camera'
 
     TYPENAME = ASSET_TYPE
+
+    make_cam_jobs = flow.Child(MakeCameraJobs).ui(hidden=True)
+    make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialise Camera")
+    cam_object_name = flow.Param("")
+
+    def generate_maya_cam(self):
+        init_job = self.make_cam_jobs.create_job(force=True)
+        init_job.submit()
+        return init_job
 
 
 class GlobalSettings(SmksObject):
@@ -1413,15 +1426,19 @@ class Assets(Tasks):
             CamTask.TYPENAME: CamTask,
         }
 
-    def get_default_cam(self):
+    def get_default_cam(self, create=True):
         cam = self.default_cam.get()
-        if cam:
-            return cam
-        for asset in self.mapped_items():
-            if isinstance(asset, CamTask):
-                self.default_cam.set(asset)
-                return asset
-        raise RuntimeError("There is no default camera in banks !")
+        if not cam:
+            for asset in self.mapped_items():
+                if isinstance(asset, CamTask):
+                    self.default_cam.set(asset)
+                    cam = asset
+                    break
+            if not cam:
+                cam = self.add("Camera", CamTask)
+        if create:
+            cam.generate_maya_cam()
+        return cam
 
     def get_settings(self):
         return self.settings
@@ -1433,11 +1450,11 @@ class Assets(Tasks):
         except AttributeError:
             return
         #   Was useful to expend the map for specific UserType
-        #if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
+        # if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
         #    ui['expanded'] = True
         #    return
-        #asset_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
-        #ui['expanded'] = any(dpt in current_user['departments'] for dpt in asset_departments)
+        # asset_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
+        # ui['expanded'] = any(dpt in current_user['departments'] for dpt in asset_departments)
 
     def object_from_path(self, path):
         from kabaret import flow

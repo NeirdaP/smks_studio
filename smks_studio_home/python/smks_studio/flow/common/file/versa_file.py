@@ -136,8 +136,11 @@ class VersaSystem(VersioningSystem):
         if data:
             data = (b''.join(data)).decode('utf-8')
             if data.startswith('error:'):
-                raise RuntimeError("Versa ERROR: %s" % data.split('error:', 1)[-1])
-            return json.loads(data)
+                raise RuntimeError("Versa ERROR: {}".format(data.split('error:', 1)[-1]))
+            try:
+                return json.loads(data)
+            except ValueError:
+                raise RuntimeError("Cannot interpret Versa result: {}".format(data))
         return None
 
     def is_versioned(self, file):
