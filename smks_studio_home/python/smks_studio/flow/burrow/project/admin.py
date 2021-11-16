@@ -212,18 +212,23 @@ class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
     DEFAULT = ""
 
     def __init__(self, parent, name):
-        super().__init__(parent, name)
+        super(ProdTrackerStatusChoiceOption, self).__init__(parent, name)
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker._update_status()
         for i, status in prod_tracker._status_by_name.items():
             self.CHOICES.add(status['short_name'])
-        self.DEFAULT = self.default()
 
     def default(self):
         if self.CHOICES:
             return list(self.CHOICES)[0]
         else:
             return ""
+
+    def get(self):
+        value = super(ProdTrackerStatusChoiceOption, self).get()
+        if not value:
+            return self.default()
+        return value
 
 
 class ProdTrackerSettings(SmksObject):
