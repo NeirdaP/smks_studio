@@ -227,9 +227,22 @@ class InitializeAction(SmksAction):
         self._input.initialize(do_publish=self.publish.get(), do_validate=self.validate.get())
 
 
+class CopyPathAction(SmksAction):
+
+    _input = flow.Parent()
+
+    def run(self, button):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            raise RuntimeError("Copy/Paste is not available without GUI")
+        QtWidgets.QApplication.clipboard().setText(self._input.get_direct_read_path())
+
+
 class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
     basename = flow.Param("").ui(hidden=True).watched()
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
+    copy_path = flow.Child(CopyPathAction)
 
     with flow.group("Files"):
         file = flow.Child(File).injectable(True).ui(expanded=True)
