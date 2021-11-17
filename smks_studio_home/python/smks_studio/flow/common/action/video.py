@@ -1169,10 +1169,6 @@ class ConversionPreset(flow.values.ChoiceValue):
 
     DEFAULT = ""
 
-    def __init__(self, parent, name):
-        super().__init__(parent, name)
-        self.DEFAULT = self.default()
-
     def choices(self):
         try:
             admin = self.root().project().admin
@@ -1200,6 +1196,12 @@ class ConversionPreset(flow.values.ChoiceValue):
     def default(self):
         if self.choices():
             return self.choices()[0]
+
+    def get(self):
+        value = super(ConversionPreset, self).get()
+        if not value:
+            return self.default()
+        return value
 
 
 class ConvertVideoAction(EditAction):
