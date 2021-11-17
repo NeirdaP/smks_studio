@@ -168,6 +168,7 @@ class AssetProductTask(ProductTask):
 
     def __init__(self, parent, name):
         super(AssetProductTask, self).__init__(parent, name)
+        self.asset = self._asset  # compatibility with setup tools
         if not self.works.mapped_names():
             work_type = self.get_default_work_type()
             if work_type:
@@ -180,6 +181,9 @@ class AssetProductTask(ProductTask):
     @classmethod
     def enabled_casting_actor_types(cls):
         return []
+
+    def get_asset(self):
+        return self._asset
 
     def env_namespace(self):
         return 'Default'

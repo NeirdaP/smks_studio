@@ -17,8 +17,12 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.settings.project_settings import Settings
 
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
+
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE
+from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
+from smks_studio.flow.common.task import UpdateFromProdTracker
 
 from ..casting import Casting
 
@@ -111,6 +115,15 @@ class AssetAssignedUser(AssignedUser):
             else:
                 self.set(user)
 
+class OpenAssetProdTracker(OpenProdTracker):
+
+    def run(self, button):
+        id = self._task._prod_tracker_id.get()
+        if not id:
+            return
+        prod_tracker = self.root().project().production_tracker_client()
+
+        os.startfile(prod_tracker.get_asset_link(id))
 
 class Asset(TasksGroupTask):
     ICON = "asset"
@@ -128,7 +141,7 @@ class Asset(TasksGroupTask):
 
     ASSET_TYPE = 'Asset'
     ASSET_SHORT_TYPE = ''
-    FOLDER = 'assets'
+    FOLDER = 'ASSETS'
     TYPENAME = ASSET_TYPE
 
     _assets = flow.Parent()
@@ -140,6 +153,10 @@ class Asset(TasksGroupTask):
 
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
+
+    with flow.group("Prod Tracker"):
+        open_prod_tracker = flow.Child(OpenAssetProdTracker)
+        sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
@@ -173,6 +190,9 @@ class Asset(TasksGroupTask):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
 
     def update_from_prod_tracker(self):
+        """ Update the asset from the current production tracker
+        :return:
+        """
         from smks_studio.flow.common.prod_trackers import InvalidIDError
 
         task_id = self._prod_tracker_id.get()
@@ -383,14 +403,16 @@ class GoToSettings(flow.Action):
         return self.get_result(goto=self._assets.settings)
 
 
-class SyncWithProdTracker(SmksAction):
+class SyncFromProdTracker(ProdTrackerAction):
+    """
+    Synchronize all the asset from the production tracker
+    """
     _assets = flow.Parent()
-
-    running = flow.Param()
+    _running = flow.Param()
     only_missing = flow.BoolParam(True)
 
-    DEFAULT_MESSAGE = "Synchronise with production tracker:"
-    OK = "Synchronise"
+    DEFAULT_MESSAGE = "Synchronize from production tracker:"
+    OK = "Synchronize"
 
     PROD_TRACKER_ASSET_TYPES = {
         "Library": LibraryTask,
@@ -405,27 +427,27 @@ class SyncWithProdTracker(SmksAction):
     }
 
     def __init__(self, parent, name):
-        super(SyncWithProdTracker, self).__init__(parent, name)
+        super(SyncFromProdTracker, self).__init__(parent, name)
         self._sync_process = None
 
     def get_buttons(self):
-        if self.running.get():
-            self.message.set("Synchronizing is currently running by %s" % self.running.get())
+        if self._running.get():
+            self.message.set("Synchronizing is currently running by %s" % self._running.get())
             return [self.CANCEL]
-        return super(SyncWithProdTracker, self).get_buttons()
+        return super(SyncFromProdTracker, self).get_buttons()
 
-    def synchronize(self, prod_tracker_assets, only_missing=True):
+    def synchronize_from_prod_tracker(self, prod_tracker_assets, only_missing=True):
         import time
         import getpass
 
         prod_tracker = self.root().project().production_tracker_client()
-        logger = logging.getLogger('kabaret.smks_studio.asset')
-        self.running.set(getpass.getuser())
+        logger = logging.getLogger('kabaret.smks_studio.prod_tracker')
+        #self._running.set(getpass.getuser())
 
         max = float(len(prod_tracker_assets))
         for i, asset in enumerate(prod_tracker_assets):
             name = asset['name']
-            logger.info("Synchronize %r\nprogress:%s" % (name, 100 * (i + 1) / max))
+            logger.info("Synchronizing from prod tracker %r \nprogress:%s" % (name, 100 * (i + 1) / max))
             try:
                 if not self._assets.has_mapped_name(name):
                     asset_object = self._assets.add(name, self.PROD_TRACKER_ASSET_TYPES[asset["type"]])
@@ -467,12 +489,12 @@ class SyncWithProdTracker(SmksAction):
             except Exception as err:
                 logger.warning("Cannot synchronize %s: %s" % (name, err))
 
-        for asset in self._assets.mapped_items():
-            asset.update_casting_from_prod_tracker()
+        # for asset in self._assets.mapped_items():
+        #    asset.update_casting_from_prod_tracker()
 
         logger.info("Synchronizing Ended !")
 
-        self.running.set("")
+        self._running.set("")
         self._assets.touch()
 
     def run(self, button):
@@ -489,7 +511,7 @@ class SyncWithProdTracker(SmksAction):
         self._sync_process.start()
 
     def _fill_ui(self, ui):
-        super(SyncWithProdTracker, self)._fill_ui(ui)
+        super(SyncFromProdTracker, self)._fill_ui(ui)
         prod_tracker = self.root().project().production_tracker_client(False)
         prod_tracker._fill_ui(ui)
         ui['icon'] = prod_tracker.ICON
@@ -1346,8 +1368,8 @@ class Assets(Tasks):
 
     edit_settings = flow.Child(GoToSettings)
     ingest = flow.Child(IngestAssets)
-    add_task = copy_child(Tasks.add_task).ui(label="Add Asset")
-    sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
+    add_task = copy_child(Tasks.add_task).ui(label="Add Asset")  # Redefine to override the label
+    sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
     with flow.group("Delivery"):
         make_delivery = flow.Child(MakeAnimaDelivery)
@@ -1403,12 +1425,12 @@ class Assets(Tasks):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
-            ui['expanded'] = True
-            return
-
-        asset_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
-        ui['expanded'] = any(dpt in current_user['departments'] for dpt in asset_departments)
+        #   Was useful to expend the map for specific UserType
+        #if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
+        #    ui['expanded'] = True
+        #    return
+        #asset_departments = (UserDepartments.MOD, UserDepartments.SHADING, UserDepartments.SETUP)
+        #ui['expanded'] = any(dpt in current_user['departments'] for dpt in asset_departments)
 
     def object_from_path(self, path):
         from kabaret import flow

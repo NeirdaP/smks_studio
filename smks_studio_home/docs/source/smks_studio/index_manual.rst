@@ -17,4 +17,5 @@ To run Smks Studio: `python -m smks_studio.gui.app`
    kabaret_manual.rst
    prod_manual.rst
    flow/organ/.index.rst
+   flow/burrow/.index.rst
    gui/.app.rst
