@@ -410,7 +410,7 @@ class ProductTask(Task):
             work = self.default_work()
 
         new_product = self.products.get_product_of_type(product_type, create=True)
-        if new_product.main_source.get():
+        if new_product.main_source.get() != work:
             new_product.main_source.set(work)
             job = new_product.generate(force=True, do_publish=True, do_validate=True)
             if wait:

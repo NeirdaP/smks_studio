@@ -411,11 +411,10 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     if not messager:
         messager = print_message
 
-    if not os.path.isfile(blender_path):
-        messager("Wrong filepath %s" % blender_path)
-        return
-
     messager("Reference %s" % blender_path)
+    if not os.path.isfile(blender_path):
+        messager("ERROR: Wrong filepath %s" % blender_path)
+        return
 
     cols = set()
     imported = []
