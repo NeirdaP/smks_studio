@@ -6,7 +6,7 @@ import os
 import kabaret.flow as flow
 
 from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
 
 
 class InitGolaemFileAction(RunJobAction):
@@ -90,6 +90,13 @@ class InitGolaemMotionAction(InitGolaemFileAction):
 
 
 class GolaemFile(File):
+    """
+    Base Golaem File Class
+    Initialisation will open the scene given by the get_scene() method
+    Initialisation job will execute the export_file() method before saving
+    Override path_extension() and file_name() methods to give it the name and extension you want
+    """
+    HELP_LINK = "https://golaem.com/content/doc/golaem-crowd-documentation/file-formats_0"
     ICON = "golaem_black"
     task = flow.Parent().ui(hidden=True)
     asset = flow.Parent(3).ui(hidden=True)
@@ -144,7 +151,10 @@ class GolaemFile(File):
 
 
 class GolaemChar(GolaemFile):
-
+    """
+    Golaem Character File, created in Crowd Setup and used in Crowd simulations
+    """
+    ICON = "golaem_character"
     _for_crowd = flow.Parent()
 
     def path_extension(self):
@@ -169,7 +179,8 @@ class GolaemChar(GolaemFile):
     def file_name(self):
         return "golaem_character"
 
-    def get_root_joint(self):
+    @staticmethod
+    def get_root_joint():
         return "crowd_root_jnt"
 
     def file_type(self):
@@ -185,6 +196,10 @@ class GolaemChar(GolaemFile):
 
 
 class GolaemMod(GolaemFile):
+    """
+    Golaem Model File, created in Crowd Setup and used in Crowd Simulations
+    """
+    ICON = "glm_export_gcg"
 
     def path_extension(self):
         return "gcg"
@@ -236,6 +251,10 @@ class GolaemMod(GolaemFile):
 
 
 class GolaemMotion(GolaemFile):
+    """
+    Golaem Motion File, Created in Crowd Animations, and used in Crowd Simulations
+    """
+    ICON = "glm_motion"
     asset = flow.Parent(3)
     initialize = flow.Child(InitGolaemMotionAction).ui(label="Export Motion")
     _task = flow.Parent()
@@ -281,9 +300,58 @@ class GolaemMotion(GolaemFile):
         return self._task.scene.get_valid_filename()
 
 
+class InitGolaemLayoutAction(RunJobAction):
+    ICON = "init-file"
+
+    validate = flow.BoolParam(True)
+
+    _file = flow.Parent()
+
+    CANCEL, OK, OK_FORCE = 'Cancel', 'Initialize', 'Reset'
+    RESET = OK_FORCE
+
+    def get_buttons(self):
+        if os.path.exists(self._file.path()):
+            self.message.set('{} file already exists.\nInitialize anyway?'.format(self._file.file_type()))
+            return [self.CANCEL, self.OK_FORCE]
+        self.message.set('Initialize {}'.format(self._file.file_type()))
+        return [self.CANCEL, self.OK]
+
+    def _get_jobs(self, button):
+        return self._file.init_jobs
+
+    def needs_dialog(self):
+        return True
+
+    def _configure_job(self, job, button):
+        job.validate.set(self.validate.get())
+
+
+class InitGolaemLayoutJob(OrganLocalJob):
+    _layout = flow.Parent(2)
+    validate = flow.BoolParam()
+
+    def run_job(self, worker):
+        self._layout.export_file()
+        self._layout.do_publish("Initialized", self.validate.get())
+
+
+class InitGolaemLayoutJobs(SingleRunningJobs):
+
+    @classmethod
+    def mapped_type(cls):
+        return InitGolaemLayoutJob
+
+
 class GolaemLayout(GolaemFile):
+    """
+    Crowd Layout File, Created in Crowd Simulations, and used in Crowd Simulations and Crowd Polish
+    """
     ICON = "crowd_layout"
-    # initialize = flow.Child(InitGolaemMotionAction).ui(label="Export Motion")
+    asset = flow.Parent(4)
+    initialize = flow.Child(InitGolaemLayoutAction)
+    init_jobs = flow.Child(InitGolaemLayoutJobs).ui(hidden=True)
+
     _task = flow.Parent()
 
     def path_extension(self):
@@ -296,19 +364,21 @@ class GolaemLayout(GolaemFile):
         return "{}_{}.{}".format(self._task.name(), self.file_name(), self.path_extension())
 
     def export_file(self):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
         self.add_to_versioning()
-        utils.ensure_golaem_loaded()
+        with open(self.path(), "w") as fp:
+            fp.write("{\"layoutFileVersion\": 1}")
+        #self.do_publish("Initialized", True)
 
     def file_type(self):
         return "Golaem Layout"
 
 
 class GolaemMotionMapping(GolaemFile):
+    ICON = "golaem_mapping"
     """
     Golaem Motion Mapping File
     Used to map an animation made with a rig to a different one
+    Created in Crowd Setup and used in Crowd Animations
     """
 
     def path_extension(self):

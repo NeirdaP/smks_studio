@@ -91,6 +91,9 @@ class CrowdAnimMayaScene(MayaTaskScene):
 
 
 class ExportMotionAction(flow.Action):
+    """
+    Exports a Golaem Motion File for this Crowd Anim
+    """
     ICON = "anim"
 
     _context = flow.Parent()
@@ -132,6 +135,9 @@ class ExportMotionActionShortcut(ActionMirror):
 
 
 class OpenMotionAction(SmksAction):
+    """
+    Opens the Golaem Motion of this Crowd Anim
+    """
     ICON = "glm_motion"
     _crowd_anim = flow.Parent(2)
 
@@ -141,6 +147,9 @@ class OpenMotionAction(SmksAction):
 
 
 class SaveMotionAction(SmksAction):
+    """
+    Saves the motion from the active tab of the Golaem Character Maker
+    """
     ICON = "anim"
     _context = flow.Parent()
     _crowd_anim = flow.Parent(2)
@@ -180,6 +189,9 @@ class SaveMotionAction(SmksAction):
 
 
 class CrowdAnimContext(CrowdContext):
+    """
+    Tools for Crowd Anim
+    """
     task = flow.Parent().ui(hidden=True)
     asset = flow.Parent(4).ui(hidden=True)
 
@@ -209,6 +221,9 @@ class OpenSceneActionShortcut(ActionMirror):
 
 
 class AddAnimAction(SmksAction):
+    """
+    Adds a Crowd Anim task for this asset in the Crowd Anims Map
+    """
     ICON = 'add'
     _map = flow.Parent()
     animation_name = flow.SessionParam("")
@@ -229,6 +244,10 @@ class AddAnimAction(SmksAction):
 
 class CrowdAnims(SmksMap, FolderMixin):
 
+    """
+    Map that contains all the Crowd Anim tasks of the asset
+    """
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-anim?authuser=1"
     ICON = "anim"
 
     asset = flow.Parent(2).ui(hidden=True)
@@ -257,6 +276,10 @@ class CrowdAnims(SmksMap, FolderMixin):
 
 class CrowdAnimTask(AssetTask):
 
+    """
+    Used to animate Crowd Characters, and generate Golaem Motion files.
+    """
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-anim?authuser=1"
     ICON = "anim"
 
     asset = flow.Parent(3).ui(hidden=True)
@@ -279,6 +302,17 @@ class CrowdAnimTask(AssetTask):
 
     def file_type(self):
         return "Crowd Anim"
+
+    def on_validate(self, rvs_file):
+        super(CrowdAnimTask, self).on_validate(rvs_file)
+
+        # Validate golaem motion
+        if self.golaem_motion.can_publish()[0]:
+            self.golaem_motion.do_publish("Published from Crowd Simulation validation", True)
+        self.golaem_motion.do_validate_last_version()
+        self.golaem_motion.touch()
+
+        self.touch()
 
 
 

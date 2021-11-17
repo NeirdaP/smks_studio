@@ -18,7 +18,10 @@ class CrowdFields(flow.values.MultiChoiceValue):
 
 
 class ExportCrowdCacheAction(flow.Action):
-    ICON = "glm_init_character_file"
+    """
+    Exports the cache of the Crowd Simulation
+    """
+    ICON = "export_crowd_cache"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -39,7 +42,11 @@ class ExportCrowdCacheAction(flow.Action):
 
 
 class ImportCrowdCacheAction(flow.Action):
-
+    """
+    Imports the cache of the Crowd Simulation
+    Raises an error if no cache found
+    """
+    ICON = "crowd_cache"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -61,7 +68,7 @@ class ImportCrowdCacheAction(flow.Action):
 
 
 class ExportCrowdCacheJobAction(RunJobAction):
-    ICON = 'add'
+    ICON = 'export_crowd_cache'
     _cache_folder = flow.Parent()
     _task = flow.Parent(2)
     CANCEL, OK = 'Cancel', 'Export'
@@ -130,7 +137,14 @@ class ExportCrowdCacheJobs(SingleRunningJobs):
 
 
 class GolaemCacheFolder(Folder):
-    crowd_task = flow.Parent()
+
+    """
+    Golaem Cache Folder
+    Created in Crowd Simulations, and used in Crowd Simulations and Crowd Polish
+    """
+    HELP_LINK = "https://golaem.com/content/doc/golaem-crowd-documentation/file-formats_0"
+    ICON = "crowd_cache"
+    crowd_sim = flow.Parent()
     export_crowd_cache = flow.Child(ExportCrowdCacheJobAction)
 
     def export_files(self, import_it=True):
@@ -191,11 +205,11 @@ class GolaemCacheFolder(Folder):
         utils.cmds.glmBatchCrowdSimulationExporter(startFrame=start_frame,
                                                    endFrame=end_frame,
                                                    crowdFieldNode=crowd_fields,
-                                                   scExpName="{}_golaem_cache".format(self.crowd_task.name()),
+                                                   scExpName="{}_golaem_cache".format(self.crowd_sim.name()),
                                                    scExpOutDir=export_folder,
                                                    exportFromCache=False)
         # export terrains in local
-        golaem.export_all_terrains(export_dir=export_folder, file_prefix=self.crowd_task.name())
+        golaem.export_all_terrains(export_dir=export_folder, file_prefix=self.crowd_sim.name())
 
         # copy files from local directory to server
         # TODO: use smks_studio.utils.file.copy_folder
@@ -227,27 +241,23 @@ class GolaemCacheFolder(Folder):
 
         if not glob.glob(os.path.join(self.path(), "*.gscb")):
             raise OSError("Can't import simulation, no caches found.\n Export your simulation first")
-        crowd_layout = self.crowd_task.crowd_layout
+        crowd_layout = self.crowd_sim.crowd_layout
         proxy = golaem.import_simulation(cache_folder_path=self.path().replace("\\", "/"),
                                  layout_path=crowd_layout.path())
 
         # create layout if does not already exist
         if not os.path.exists(crowd_layout.path()):
-            crowd_layout.add_to_versioning()
-
-            # save the layout with golaem functions to avoid errors (initialize the xml layout file)
-            golaem.save_layout()
-            crowd_layout.do_publish("Crowd Layout Initialized", True)
+            crowd_layout.export_file()
 
         return proxy
 
     def get_gscb_file_path(self):
         return "{}/{}_golaem_cache.gscb".format(self.get_direct_write_path(in_repo=True).replace("\\", "/"),
-                                                self.crowd_task.name())
+                                                self.crowd_sim.name())
 
     def get_valid_gscb_file_path(self):
         return "{}/{}_golaem_cache.gscb".format(self.get_direct_write_path(in_repo=True).replace("\\", "/"),
-                                                self.crowd_task.name())
+                                                self.crowd_sim.name())
 
     def validate_gscb(self):
         from smks_studio.flow.common.dcc_scripts.maya import golaem

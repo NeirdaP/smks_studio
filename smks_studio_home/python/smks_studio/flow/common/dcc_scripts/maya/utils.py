@@ -1041,6 +1041,20 @@ def remove_reference(ref, messager=None):
         messager("\tCannot remove it: %s" % e)
 
 
+def remove_references(messager=None):
+    """
+    Removes all references in the scene
+    :param messager: Messager
+    :return: None
+    """
+    messager = messager or print_message
+
+    ref_paths = cmds.file(query=True, reference=True)
+    for path in ref_paths:
+        node = cmds.referenceQuery(path, referenceNode=True)
+        remove_reference(node, messager=messager)
+
+
 def ensure_reference(ref_scene_path, namespace, parent=None, loaded=True, reload=False, messager=None):
     messager = messager or print_message
 
@@ -2000,6 +2014,18 @@ def repath_all_with_smart_paths():
 
 def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]
+
+
+def remove_cameras():
+    """
+    Remove all cameras in the scene apart from base cams
+    :return: None
+    """
+    base_cams = ["persp", "top", "front", "side"]
+    for cam in cmds.ls(type="camera"):
+        transform = cmds.listRelatives(cam, p=True)
+        if transform not in base_cams:
+            cmds.delete(transform)
 
 
 def bake_hair(namespace, first, last, export_path, name, messager):

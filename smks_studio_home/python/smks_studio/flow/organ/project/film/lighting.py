@@ -23,7 +23,7 @@ from smks_studio.utils.flow_utils import OnValidateOptions, ActionMirror
 from smks_studio.flow.common.action.maya_client_actions import MayaContext, ExportVRayAttributesToAsset
 from .render import RenderFolder, RenderFolders, LightingMusterSubmit, RenderChoice, LayerChoice
 from smks_studio.flow.organ.project.film.anim import SaveRangeClientAction, UpdateRangeClientAction
-
+from smks_studio.flow.organ.project.shared.crowd import CheckSceneLicense
 
 class InitMode(flow.values.ChoiceValue):
 
@@ -723,7 +723,7 @@ class UpdateInputsAction(SmksAction):
 
 
 class ImportCrowdAction(flow.Action):
-    ICON = "golaem"
+    ICON = "crowd_for_lighting"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -743,30 +743,49 @@ class ImportCrowdAction(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        crowd_buffer_scene = self.get_crowd_buffer_scene()
-        buffer_scene_path = crowd_buffer_scene.get_valid_filename().replace("\\", "/")
+        crowd_for_lighting_scene = self.get_crowd_for_lighting_scene()
+        crowd_for_lighting_scene_path = crowd_for_lighting_scene.get_valid_filename().replace("\\", "/")
+        crowd_polish_scene = self.get_crowd_polish_scene()
 
+        crowd_polish_scene_path = crowd_polish_scene.path().replace("\\", "/")
+        crowd_polish_valid_scene_path = crowd_polish_scene.get_valid_filename().replace("\\", "/")
         if button == "Cancel":
             return
 
         if button == "Import":
 
-            if not os.path.exists(buffer_scene_path):
-                job = crowd_buffer_scene.init_jobs.create_job(False, force=True)
-                job.validate.set(True)
-                job.reset_layouts.set(True)
-                job.submit().wait()
-            utils.add_reference(buffer_scene_path)
+            if not os.path.exists(crowd_for_lighting_scene_path):
+                if not os.path.exists(crowd_polish_valid_scene_path):
+                    if not os.path.exists(crowd_polish_scene_path):
+
+                        job = crowd_polish_scene.init_jobs.create_job(False, force=True)
+                        job.validate.set(True)
+                        job.reset_layouts.set(True)
+                        job.submit().wait()
+                        crowd_for_lighting_scene.init_jobs.wait_current_job()
+
+                    else:
+                        crowd_polish_scene.do_validate_last_version()
+                        crowd_for_lighting_scene.init_jobs.wait_current_job()
+
+                else:
+                    job = crowd_for_lighting_scene.init_jobs.create_job(False, force=True)
+                    job.submit().wait()
+
+            utils.add_reference(crowd_for_lighting_scene_path)
 
         elif button == "Reload":
             ref_node = self.get_crowd_ref_node()
             utils.cmds.file(loadReference=ref_node)
 
-    def get_crowd_buffer_scene(self):
-        return self._context.asset.shot.fx.crowd_fx.crowd_polish.scene
+    def get_crowd_for_lighting_scene(self):
+        return self._context.asset.shot.crowd.crowd_for_lighting.scene
+
+    def get_crowd_polish_scene(self):
+        return self._context.asset.shot.crowd.crowd_polish.scene
 
     def get_crowd_ref_node(self):
-        buffer_scene_path = self.get_crowd_buffer_scene().get_valid_filename().replace("\\", "/")
+        buffer_scene_path = self.get_crowd_for_lighting_scene().get_valid_filename().replace("\\", "/")
         file_name = os.path.splitext(os.path.basename(buffer_scene_path))[0]
         ref_node = "{}RN".format(file_name).replace("=", "_").replace("-", "_")
 
@@ -781,12 +800,16 @@ class MayaContextTools(MayaContext):
     pull_range = flow.Child(UpdateRangeClientAction)
     push_range = flow.Child(SaveRangeClientAction)
     switch_gpu_cache = flow.Child(SwitchGpuCacheAction)
-    update_inputs = flow.Child(UpdateInputsAction)
+    check_licences = flow.Child(CheckSceneLicense)
+    # update_inputs = flow.Child(UpdateInputsAction) TODO: Check this action
     import_crowd = flow.Child(ImportCrowdAction)
 
     with flow.group("Vrak"):
         open_vrak = flow.Child(OpenVrak)
         reboot_vrak = flow.Child(RebootVrak)
+
+    def on_maya_load(self):
+        os.environ["GLMCROWD_LAYOUTSAVE_ENABLE"] = "0"
 
 
 class MayaWorkCaseContextTools(MayaContextTools):

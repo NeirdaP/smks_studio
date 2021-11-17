@@ -551,8 +551,11 @@ class GlobalSettings(SmksObject):
         self.auto_validate_actor.set(settings.auto_validate_actor.get())
 
 
-class FXsSettings(SmksObject):
-
+class CrowdSettings(SmksObject):
+    """
+    Used to set default parameters when itinializing a crowd simulation
+    """
+    ICON = "settings"
     crowd_simu_duration = flow.Param(500)
     crowd_units = flow.Param(MayaUnits.DEFAULT, MayaUnits)
 
@@ -560,7 +563,7 @@ class FXsSettings(SmksObject):
 class BankSettings(Settings):
 
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
-    fxs = flow.Child(FXsSettings)
+    crowd = flow.Child(CrowdSettings)
 
     def set_settings(self, settings):
         super(BankSettings, self).set_settings(settings)

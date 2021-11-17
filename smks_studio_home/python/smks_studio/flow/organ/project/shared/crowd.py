@@ -11,27 +11,12 @@ from smks_studio.flow.common.file.golaem_cache import ExportCrowdCacheAction, Im
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
 
 
-class AddCrowdArchiverAction(flow.Action):
-    """
-    Temporary button to add crowd archiver if does not exist
-    (should be created by default at initialization of a crowd scene)
-    """
-    ICON = "glm_crowd_archiver"
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya import golaem
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        manager = golaem.get_crowd_manager()
-        archiver = golaem.get_crowd_archiver()
-        if not utils.cmds.listConnections("{}.inCrowdArchiver".format(manager)):
-            utils.cmds.connectAttr("{}.message".format(archiver), "{}.inCrowdArchiver".format(manager))
-
-
 class RepathLayoutFiles(SmksAction):
-
+    """
+    Action to repath layout files when they were created by the artist
+    Not used anymore since it's automatic now
+    Should we remove it?
+    """
     ICON = 'glm_repath_layout'
 
     _layout_group = flow.Parent(2)
@@ -120,11 +105,12 @@ class CrowdContext(MayaContext):
     check_scene_license = flow.Child(CheckSceneLicense)
     load_golaem = flow.Child(LoadGolaemAction)
     release_golaem_license = flow.Child(ReleaseGolaemLicenseAction)
-    add_archiver = flow.Child(AddCrowdArchiverAction)
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.ensure_golaem_loaded()
+
+        os.environ["GLMCROWD_LAYOUTSAVE_ENABLE"] = "1"
 
 
 class CrowdSimulationContext(CrowdContext):
@@ -141,7 +127,7 @@ class InitGolaemCharAction(flow.Action):
     """
     Button in maya to initializee Golaem Character file (or reset it if already exists)
     """
-    ICON = "glm_init_character_file"
+    ICON = "golaem_character"
     _context = flow.Parent()
     CANCEL, OK = "Cancel", "Initialize"
 
@@ -177,7 +163,7 @@ class InitGolaemCharAction(flow.Action):
 
 class OpenGolaemCharAction(flow.Action):
     """
-    Button in Maya Context to open a Golaem Character in
+    Button in Maya Context to open a Golaem Character in the Golaem Character Maker
     """
     ICON = "glm_character_maker"
     _context = flow.Parent()
@@ -332,6 +318,9 @@ class GetShaderAttributes(flow.Action):
 
 
 class SaveGlmCharAction(flow.Action):
+    """
+    Saves, publishes and validates the current Golaem Character in the Golaem Character Maker.
+    """
     ICON = "glm_save_character"
     _context = flow.Parent()
 
@@ -355,6 +344,9 @@ class SaveGlmCharAction(flow.Action):
 
 
 class ExportGlmModAction(flow.Action):
+    """
+    Exports the Golaem Model (gcg)
+    """
     ICON = "glm_export_gcg"
     _context = flow.Parent()
 
@@ -379,7 +371,10 @@ class ExportGlmModAction(flow.Action):
 
 
 class ExportGolaemMappingAction(flow.Action):
-    ICON = "glm_export_mapping"
+    """
+    Exports the Golaem Motion Mapping (gmm)
+    """
+    ICON = "golaem_mapping"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -400,7 +395,9 @@ class ExportGolaemMappingAction(flow.Action):
 
 
 class CrowdSetupContext(CrowdContext):
-
+    """
+    Tools for Crowd Setup
+    """
     asset = flow.Parent(3)
     init_gcha = flow.Child(InitGolaemCharAction)
     open_gcha = flow.Child(OpenGolaemCharAction)

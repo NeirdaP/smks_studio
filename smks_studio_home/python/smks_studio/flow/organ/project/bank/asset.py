@@ -657,7 +657,7 @@ class FXSetup(SmksObject, FolderMixin):
 
 
 class Crowd(SmksObject, FolderMixin):
-
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd?authuser=1"
     asset = flow.Parent().ui(hidden=True)
     """
     Crowd Object
@@ -674,6 +674,24 @@ class Crowd(SmksObject, FolderMixin):
 
     def _fill_ui(self, ui):
         ui["hidden"] = type(self.asset) not in (Char, Set)
+
+    def get_crowd_caches_infos(self):
+        """
+        Gets the crowd caches info of the asset
+        returns a list, with a dict for each caches found
+        :return: list(
+                    dict(
+                    "namespace": str, names of the asset where the cache is coming from
+                    "cache": GolaemCacheFolder,
+                    "layout": GolaemLayout))
+        """
+        caches = []
+        for sim in self.crowd_simulations.mapped_items():
+            caches.append({"namespace": self.asset.name(),
+                           "cache": sim.crowd_cache,
+                           "layout": sim.crowd_layout
+                           })
+        return caches
 
     def get_gcha(self):
         """
@@ -864,12 +882,6 @@ class Asset(SmksObject, FolderMixin):
             self.asset_type_name() + 'S': "sel",
             'ASSETNAME': self.name(),
         }
-
-    def get_crowd_caches(self):
-        caches = []
-        for sim in self.crowd.crowd_simulations.mapped_items():
-            caches.append(('{}_{}'.format(self.name(), sim.name()), sim.crowd_cache, sim.crowd_layout))
-        return caches
 
     def unit_test(self):
         # self.mod.unit_test()

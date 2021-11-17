@@ -121,6 +121,7 @@ class InitCrowdAssetSimSceneJobs(SingleRunningJobs):
 
 
 class CrowdAssetSimScene(MayaScene):
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-simulation?authuser=1"
     asset = flow.Parent(4).ui(hidden=True)
     map = flow.Parent(2).ui(hidden=True)
     task = flow.Parent().ui(hidden=True)
@@ -152,6 +153,9 @@ class InitCrowdAssetSimSceneActionShortcut(ActionMirror):
 
 class CrowdAssetSimContext(MayaContext):
 
+    """
+    Tools for Crowd Simulations in Assets
+    """
     task = flow.Parent().ui(hidden=True)
     export_cache = flow.Child(ExportCrowdCacheAction)
 
@@ -162,6 +166,11 @@ class CrowdAssetSimContext(MayaContext):
 
 class CrowdAssetSim(Task):
 
+    """
+    Used to create a Crowd Simulation in a Set asset
+    Contains the golaem cache and layout of the simulation.
+    """
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-simulation?authuser=1"
     ICON = "crowd"
 
     assets = flow.Parent(4).ui(hidden=True)
@@ -181,11 +190,28 @@ class CrowdAssetSim(Task):
     def on_validate(self, rvs_file):
         super(CrowdAssetSim, self).on_validate(rvs_file)
 
+        if rvs_file == self.scene:
+
+            # Validate layout file
+            if self.crowd_layout.can_publish()[0]:
+                self.crowd_layout.do_publish("Published from Crowd Simulation validation", True)
+            self.crowd_layout.do_validate_last_version()
+            self.crowd_layout.touch()
+
+            # Validate cache folder
+            self.crowd_cache.do_validate_last_version()
+            self.crowd_cache.touch()
+
+            self.touch()
+
     def summary(self):
         return self.scene.summary()
 
     def type(self):
         return "Crowd Simulation"
+
+    def get_asset(self):
+        return self.asset
 
 
 

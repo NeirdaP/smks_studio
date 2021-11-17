@@ -175,8 +175,11 @@ class GlobalSettings(SmksObject):
         self.simulation_preroll.set(settings.simulation_preroll.get())
 
 
-class FXsSettings(SmksObject):
-
+class CrowdSettings(SmksObject):
+    """
+    Used to set default parameters when itinializing a crowd simulation
+    """
+    ICON = "settings"
     crowd_simu_duration = flow.Param(500)
     crowd_units = flow.Param(MayaUnits.DEFAULT, MayaUnits)
 
@@ -186,7 +189,7 @@ class FilmSettings(Settings):
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
-    fxs = flow.Child(FXsSettings)
+    crowd = flow.Child(CrowdSettings)
 
     def set_settings(self, settings):
         super(FilmSettings, self).set_settings(settings)
@@ -241,7 +244,7 @@ class FilmCrowdFXs(SmksMap, FolderMixin):
 
     ICON = 'golaem'
 
-    add_crowd = flow.Child(AddCrowdSimAction)
+    add_simulation = flow.Child(AddCrowdSimAction)
 
     @classmethod
     def mapped_type(cls):
@@ -259,9 +262,6 @@ class Film(SmksObject, FolderMixin):
     bank = flow.Child(FilmBank)
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     settings = flow.Child(FilmSettings)
-
-    with flow.group("FXs"):
-        crowd_simus = flow.Child(FilmCrowdFXs)
 
     with flow.group("Extra Files"):
         shared_vrak = flow.Child(SharedVraks)

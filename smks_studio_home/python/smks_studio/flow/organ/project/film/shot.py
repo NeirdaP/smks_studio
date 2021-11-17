@@ -24,7 +24,9 @@ from .anim import Anim, RumbaAnim
 from .anim_bake import AnimBake, RumbaBake
 from .lighting import Lighting
 from .fxs import Fxs
-from .crowd_shot_sim import CrowdShotSimMap, CrowdPolish
+from .crowd_shot_sim import CrowdShotSimMap
+from .crowd_polish import CrowdPolish
+from .crowd_for_lighting import CrowdForLighting
 from .comp import Comp
 from .print_compo import PrintComp
 from .polish import Polish
@@ -300,6 +302,7 @@ class OpenAnimMirrorAction(ActionMirror):
         super(OpenAnimMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._shot.anim.open_anim)
 
+
 class OpenLightingMirrorAction(ActionMirror):
 
     _shot = flow.Parent()
@@ -307,6 +310,7 @@ class OpenLightingMirrorAction(ActionMirror):
     def __init__(self, parent, name):
         super(OpenLightingMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._shot.lighting.open_lighting)
+
 
 class OpenCompMirrorAction(ActionMirror):
     _shot = flow.Parent()
@@ -327,10 +331,12 @@ class OpenPolishMirrorAction(ActionMirror):
 
 class Crowd(SmksObject, FolderMixin):
     ICON = 'golaem'
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd"
 
     _shot = flow.Parent()
     crowd_simulations = flow.Child(CrowdShotSimMap).ui(expanded=True)
     crowd_polish = flow.Child(CrowdPolish)
+    crowd_for_lighting = flow.Child(CrowdForLighting)
 
     def __init__(self, parent, name):
         super(Crowd, self).__init__(parent, name)
@@ -339,10 +345,22 @@ class Crowd(SmksObject, FolderMixin):
     def get_shot(self):
         return self._shot
 
-    def get_crowd_caches(self):
+    def get_crowd_caches_infos(self):
+        """
+        Gets the crowd caches infos of the shot
+        returns a list, with a dict for each caches found
+        :return: list(
+                    dict(
+                    "namespace": str, name of the shot where the cache is coming from
+                    "cache": GolaemCacheFolder,
+                    "layout": GolaemLayout))
+        """
         caches = []
-        for fx in self.crowd_simulations.mapped_items():
-            caches.append(('%s_%s' % (self._shot.name(), fx.name()), fx.crowd_cache, fx.crowd_layout))
+        for sim in self.crowd_simulations.mapped_items():
+            caches.append({"namespace": self.get_shot().name(),
+                           "cache": sim.crowd_cache,
+                           "layout": sim.crowd_layout
+                           })
         return caches
 
     def env_namespace(self):

@@ -297,7 +297,10 @@ def get_crowd_archiver():
 
 
 def get_character_maker_locator():
-
+    """
+    Gets the Character Maker Locator
+    :return: str or None if not found
+    """
     loc = cmds.ls(typ="CharacterMakerLocator")
     if loc:
         return loc[0]
@@ -306,6 +309,14 @@ def get_character_maker_locator():
 
 
 def add_motion(entity, motion_file):
+    """
+    TODO: Not working at all yet, but can be helpfull in simulation to import motions automatically
+    WIP
+    Add a motion file to the entity node
+    :param entity: str, entity node
+    :param motion_file: str, path of the motion file to import
+    :return: None
+    """
     import maya.mel as mel
     from glm import mapNodeUtils as mnutils
 
@@ -321,7 +332,13 @@ def add_motion(entity, motion_file):
 
 
 def export_motion_mapping(out_file, gcha_path, gmo_path):
-
+    """
+    Exports Golaem Motion Mapping
+    :param out_file: str, out file path
+    :param gcha_path: str, gcha path to create the motion mapping from
+    :param gmo_path: str, gmo path to create the motion mapping from
+    :return: NOne
+    """
     cmds.glmExportMotionMapping(outputFile=out_file,
                                 characterFile=gcha_path,
                                 refAnimation=gmo_path,
@@ -330,51 +347,78 @@ def export_motion_mapping(out_file, gcha_path, gmo_path):
                                 autoMapBlindDataByName=True)
 
 
-def import_simulation(cache_folder_path, layout_path=None):
+def import_simulation(cache_folder_path, layout_path=None, namespace=""):
     """
     Imports crowd simulations from a cache folder
 
-    :param cache_folder_path: path of the crowd cache folder
-    :param layout_path: layout of the simulation
+    :param cache_folder_path: str, path of the crowd cache folder
+    :param layout_path: str, path of the layout file
+    :param namespace: str, namespace of the imported simulation
     :return: the SimCacheLibrary object (.gscb)
     """
     import glob
     from glm.simCacheLib import simCacheLib
     from glm import simCacheUtils
 
+    # get cache library files
     cache_lib = simCacheLib.SimCacheLib()
     cache_files = glob.glob(os.path.join(cache_folder_path, "*.gscb"))
 
-    for cache_file in cache_files:
+    # add namespace
+    if namespace:
+        if not cmds.namespace(exists=namespace):
+            cmds.namespace(add=namespace)
 
+    # import caches
+    for cache_file in cache_files:
         cache_lib.importLibFile(cache_file)
 
     for item in cache_lib.items:
         proxy_name = item.cacheName.split('.', 1)[0]
         proxy = simCacheUtils.createSimCacheProxyFromItem(item)
         parent = cmds.listRelatives(proxy, p=True)[0]
-        cmds.rename(parent, "{}".format(proxy_name))
+        if namespace:
+            # add name space to proxy
+            proxy_name = ":{}:{}".format(namespace, proxy_name)
+        cmds.rename(parent, proxy_name)
 
-    if layout_path:
-        cmds.setAttr("{}.layoutFiles[0].path".format(proxy_name), layout_path, type="string")
+        # set layout file
+        if layout_path:
+            cmds.setAttr("{}.layoutFiles[0].path".format(proxy_name), layout_path, type="string")
 
     return cache_lib
 
 
 def save_layout():
+    """
+    Saves Golaem Layout
+    :return: None
+    """
     from glm.layout import layout
     layout.saveLayoutFile(True)
 
 
 def has_ple_license():
+    """
+    Checks if current scene is using PLE
+    :return: bool
+    """
     return cmds.glmCheckLicense(ple=True)
 
 
 def check_scene_license():
+    """
+    Checks all licenses used in the current scene
+    :return: str, licences informations
+    """
     import maya.mel as mel
     return mel.eval("glmGetSceneLicenseCheck()")
 
 
 def is_saved_with_ple():
+    """
+    Checks if current scene is saved with PLE
+    :return: bool
+    """
     return cmds.glmCheckLicense(spl=True)
 

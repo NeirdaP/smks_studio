@@ -125,6 +125,7 @@ class CrowdSetupMayaScene(MayaTaskScene):
     Crowd Setup Scene
     Imports in reference For Anim scene when initialized
     """
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-setup?authuser=3"
     initialize = flow.Child(InitializeCrowdSetupAction)
     init_jobs = flow.Child(InitCrowdSetupJobs).ui(hidden=True)
 
@@ -139,8 +140,8 @@ class CrowdSetup(AssetTask):
     - Golaem Motion Mapping (gmm)
     - For Crowd scene
     """
-
-    ICON = "golaem"
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-setup?authuser=3"
+    ICON = "crowd_setup"
 
     asset = flow.Parent(2).ui(hidden=True)
     scene = flow.Child(CrowdSetupMayaScene)
@@ -165,14 +166,6 @@ class CrowdSetup(AssetTask):
 
     def summary(self):
         return self.scene.summary()
-
-    def on_validate(self, rvs_file):
-
-        if rvs_file is self.scene:
-            init_job = self.for_crowd.scene.init_jobs.create_job(force=True)
-            init_job.submit()
-
-        return super(CrowdSetup, self).on_validate(rvs_file)
 
     def get_context_node(self):
         return self.tools
@@ -204,5 +197,39 @@ class CrowdSetup(AssetTask):
         :return: For Crowd valid file path (str)
         """
         return self.for_crowd.scene.get_valid_filename()
+
+    def on_validate(self, rvs_file):
+        super(CrowdSetup, self).on_validate(rvs_file)
+
+        if rvs_file is self.scene:
+
+            # create for crowd scene
+            init_job = self.for_crowd.scene.init_jobs.create_job(force=True)
+            init_job.submit()
+
+            # validate golaem character file (gcha)
+            gcha = self.get_gcha()
+            if gcha.can_publish()[0]:
+                gcha.do_publish("Published from Crowd Setup Validation", True)
+            gcha.do_validate_last_version()
+            gcha.touch()
+
+            # validate golaem model file (gcg)
+            gcg = self.get_gcg()
+            if gcg.can_publish()[0]:
+                gcg.do_publish("Published from Crowd Setup Validation", True)
+            gcg.do_validate_last_version()
+            gcg.touch()
+
+            # validate golaem motion mapping (gmm)
+
+            gmm = self.get_gmm()
+            if gmm.can_publish()[0]:
+                gmm.do_publish("Published from Crowd Setup Validation", True)
+            gmm.do_validate_last_version()
+            gmm.touch()
+
+            self.touch()
+
 
 

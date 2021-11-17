@@ -29,10 +29,14 @@ class AddCrowdSimAction(SmksAction):
 
 
 class CrowdAssetSimMap(SmksMap, FolderMixin):
+    """
+    Map that contains Crowd Simulations of the asset
+    """
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-simulation?authuser=1"
     ICON = "crowd"
     asset = flow.Parent(2)
 
-    add_crowd = flow.Child(AddCrowdSimAction)
+    add_simulation = flow.Child(AddCrowdSimAction)
 
     @classmethod
     def mapped_type(cls):
