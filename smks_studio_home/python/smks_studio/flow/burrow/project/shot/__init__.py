@@ -1737,7 +1737,6 @@ class AddShot(AddTask):
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
     task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
 
-
     def get_buttons(self):
         """ Override of AddTask function : set the message suitable for shot
         :return: list of button name
@@ -1774,6 +1773,107 @@ class AddShot(AddTask):
         else:
             return self.get_result(close=False)
 
+
+class AddMultiShots(AddShot):
+    ICON = 'add'
+
+    _shots = flow.Parent()
+
+    task_name = flow.Param("").ui(hidden=True)  # Override to hide it
+
+    first = flow.Param(1).watched()
+    last = flow.Param(1).watched()
+    first_frame = flow.Param(1).watched()
+    duration = flow.Param(100).watched()
+    step = flow.Param(1).watched()
+    prefix = flow.Param('P').watched()
+    padding = flow.Param(3).watched()
+
+    shot_names = flow.Computed()
+
+    def allow_context(self, context):
+        return True
+
+    def get_shots(self):
+        """
+        :return: Return the flow map object of shots
+        """
+        return self._shots
+
+    def child_value_changed(self, child_value):
+        if child_value in (self.prefix, self.padding, self.first, self.last, self.step):
+            self.shot_names.touch()
+
+    def _compute_shot_names(self):
+        try:
+            first = self.first.get()
+            last = self.last.get()
+            step = self.step.get()
+            padding = self.padding.get()
+        except:
+            raise ValueError('Could not get first, last, step and/or padding, please use integers!')
+        prefix = self.prefix.get()
+        return [
+            # !!! str() because cannot use unicode in **kwargs :/
+            str('%s%s' % (prefix, str(i).zfill(padding)))
+            for i in range(first, last + 1, step)
+        ]
+
+    def compute_child_value(self, child_value):
+        if child_value is self.shot_names:
+            self.update_shot_names()
+        else:
+            super(AddMultiShots, self).compute_child_value(child_value)
+
+    def update_shot_names(self):
+        MAX_LEN = 100
+        names = ', '.join(self._compute_shot_names())
+        try:
+            names[MAX_LEN]
+        except IndexError:
+            pass
+        else:
+            names = names[:MAX_LEN] + '...'
+        self.shot_names.set(names)
+
+    def get_buttons(self):
+        self.message.set("Create new shots:")
+        self.update_shot_names()
+        return ['Create']
+
+    def run(self, button):
+        existing = set(self._shots.mapped_names())
+        project = self.root().project()
+        first, last, duration = self.first_frame.get(), 0, self.duration.get()
+
+        project.assets.get_default_cam(create=True)  # ensure a default cam exists
+        warnings = []
+
+        for name in self._compute_shot_names():
+            new_shot = None
+            try:
+                new_shot = self._shots.add(name)
+            except ValueError:
+                new_shot = self._shots.get_mapped(name)
+            except Exception as err:
+                warnings.append('Error creating shot %r: %s' % (name, err))
+
+            if new_shot:
+                last = first + duration
+                new_shot.montage.first.set(first)
+                new_shot.montage.last.set(last)
+                first = last + 1
+                self.message.set('Shot %r created.' % name)
+
+        if warnings:
+            logging.getLogger("kabaret.smks_studio.shots").warning("Errors occurred during shot creation:\n-{}".format(
+                '\n-'.join(warnings)
+            ))
+
+        self._shots.touch()
+        return self.get_result()
+
+
 class Shots(Tasks):
 
     ICON = 'sequence'
@@ -1787,13 +1887,13 @@ class Shots(Tasks):
         "Camera", "Lens",
     ]
 
-
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
     _sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
 
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
+    add_multi_shots = flow.Child(AddMultiShots)
 
     with flow.group("Ingest"):
         ingest_ubisoft = flow.Child(IngestUbisoftAction)
