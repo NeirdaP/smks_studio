@@ -1427,6 +1427,7 @@ class Assets(Tasks):
         }
 
     def get_default_cam(self, create=True):
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         cam = self.default_cam.get()
         if not cam:
             for asset in self.mapped_items():
@@ -1437,7 +1438,11 @@ class Assets(Tasks):
             if not cam:
                 cam = self.add("Camera", CamTask)
         if create:
-            cam.generate_maya_cam()
+            actor = cam.get_task_of_type(ActorizationTask)
+            if actor:
+                product = actor.get_product_of_type(MayaAnimActor)
+                if not product or not os.path.exists(product.path()):
+                    cam.generate_maya_cam()
         return cam
 
     def get_settings(self):
