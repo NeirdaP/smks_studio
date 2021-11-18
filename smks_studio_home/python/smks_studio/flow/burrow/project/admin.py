@@ -89,15 +89,14 @@ class InitializeProject(flow.Action):
     def init_common_resources(self):
         project = self.root().project()
         lookdev_render_set = project.common_resources.lookdev_render_set
-        aov_livrary = project.common_resources.aov_library
+        aov_library = project.common_resources.aov_library
         render_settings = project.common_resources.render_settings
         lookdev_render_set_character = project.common_resources.lookdev_render_set_character
         surfacing_base_file = project.common_resources.surfacing_base_file
 
-        for resource in [lookdev_render_set, aov_livrary, render_settings, lookdev_render_set_character, surfacing_base_file]:
-            resource.add_to_versioning()
-            resource.do_publish('init version')
-            resource.do_validate_last_version()
+        for resource in [lookdev_render_set, aov_library, render_settings, lookdev_render_set_character,
+                         surfacing_base_file]:
+            resource.init_setting.run('')
 
     def run(self, button):
         if button != self.OK:

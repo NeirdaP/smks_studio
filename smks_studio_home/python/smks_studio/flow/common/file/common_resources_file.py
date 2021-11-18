@@ -27,6 +27,7 @@ class InitializeCommonResourceAction(flow.Action):
         scene = self._common_resource_scene
         path = scene.path()
         file_name = os.path.basename(path)
+
         try:
             shutil.copy2(
                 r"L:\BASE_RESOURCES\{0}".format(file_name),

@@ -18,4 +18,4 @@ class JsonFile(File):
 class JsonCommonResource(JsonFile):
     ICON = 'settings'
 
-    init_settings = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
+    init_setting = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
