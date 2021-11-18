@@ -170,7 +170,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.connect_btn.setIcon(icon)
         self.connect_btn.clicked.connect(self.change_user_dialog)
 
-        icon = resources.get_icon(('icons.flow', 'cogwheel'))
+        icon = resources.get_icon(('icons.gui', 'key_licence'))
         self.licence_btn.setIcon(icon)
         self.licence_btn.clicked.connect(self.user_licence_dialog)
         self.licence_btn.setToolTip("User's licence info")
