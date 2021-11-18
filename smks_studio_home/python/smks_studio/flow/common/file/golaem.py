@@ -61,7 +61,7 @@ class InitGolaemFileJob(MayaLocalJob):
         worker.set_progress(2, NB_STEPS, 'Loading Goalem ')
 
         worker.set_progress(3, NB_STEPS, 'Exporting File')
-        self._golaem_file.export_file()
+        self._golaem_file.initialize_file()
 
         worker.set_progress(4, NB_STEPS, 'Triggering Validation Pipeline.')
 
@@ -120,7 +120,7 @@ class GolaemFile(File):
         """
         return "golaem_file"
 
-    def export_file(self):
+    def initialize_file(self):
         """
         Function to override, called by initialize jobs
         This is where you call the golaem functions to export files
@@ -160,7 +160,7 @@ class GolaemChar(GolaemFile):
     def path_extension(self):
         return "gcha"
 
-    def export_file(self):
+    def initialize_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
         utils.ensure_golaem_loaded()
@@ -204,7 +204,7 @@ class GolaemMod(GolaemFile):
     def path_extension(self):
         return "gcg"
 
-    def export_file(self):
+    def initialize_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
         utils.ensure_golaem_loaded()
@@ -262,7 +262,7 @@ class GolaemMotion(GolaemFile):
     def path_extension(self):
         return "gmo"
 
-    def export_file(self):
+    def initialize_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
         self.add_to_versioning()
@@ -332,7 +332,7 @@ class InitGolaemLayoutJob(OrganLocalJob):
     validate = flow.BoolParam()
 
     def run_job(self, worker):
-        self._layout.export_file()
+        self._layout.initialize_file()
         self._layout.do_publish("Initialized", self.validate.get())
 
 
@@ -363,11 +363,10 @@ class GolaemLayout(GolaemFile):
     def path_basename(self):
         return "{}_{}.{}".format(self._task.name(), self.file_name(), self.path_extension())
 
-    def export_file(self):
+    def initialize_file(self):
         self.add_to_versioning()
         with open(self.path(), "w") as fp:
             fp.write("{\"layoutFileVersion\": 1}")
-        #self.do_publish("Initialized", True)
 
     def file_type(self):
         return "Golaem Layout"
@@ -390,7 +389,7 @@ class GolaemMotionMapping(GolaemFile):
     def file_type(self):
         return "Golaem Motion Mapping"
 
-    def export_file(self):
+    def initialize_file(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
         self.add_to_versioning()

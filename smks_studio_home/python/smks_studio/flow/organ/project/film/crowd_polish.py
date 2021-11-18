@@ -72,9 +72,9 @@ class InitCrowdPolishSceneJob(MayaLocalJob):
                 layout.set_origin(namespace)
 
             layout_path = layout.path()
-            cache_lib = golaem.import_simulation(cache_folder_path=cache_folder_path,
-                                                 layout_path=layout_path,
-                                                 namespace=namespace)
+            cache_lib = golaem.import_simulation_cache(cache_folder_path=cache_folder_path,
+                                                       layout_path=layout_path,
+                                                       namespace=namespace)
 
             for item in cache_lib.items:
 
@@ -90,7 +90,7 @@ class InitCrowdPolishSceneJob(MayaLocalJob):
                         layout.lock_file()
                         layout.do_publish("Initialized", True)
                     else:
-                        layout.export_file()
+                        layout.initialize_file()
                         layout.do_publish("Initialized", True)
 
         worker.set_progress(steps-1, steps, 'Import archive')

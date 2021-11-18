@@ -89,7 +89,7 @@ class BuildGolaemFilesJob(MayaLocalJob):
         golaem_char.touch()
 
         worker.set_progress(3, NB_STEPS, "Exporting GCG file.")
-        golaem_model.export_file()
+        golaem_model.initialize_file()
         golaem_model.do_publish("Published from For Crowd", True)
         golaem_model.touch()
 

@@ -117,7 +117,7 @@ class ExportMotionAction(flow.Action):
             return
         if button == self.OK:
             motion_file = self.get_motion_file()
-            motion_file.export_file()
+            motion_file.initialize_file()
             motion_file.do_publish("Updated", True)
 
     def get_motion_file(self):
@@ -245,7 +245,7 @@ class AddAnimAction(SmksAction):
 class CrowdAnims(SmksMap, FolderMixin):
 
     """
-    Map that contains all the Crowd Anim tasks of the asset
+    Map containing all the Crowd Anim tasks of the asset
     """
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-anim?authuser=1"
     ICON = "anim"
@@ -306,13 +306,14 @@ class CrowdAnimTask(AssetTask):
     def on_validate(self, rvs_file):
         super(CrowdAnimTask, self).on_validate(rvs_file)
 
-        # Validate golaem motion
-        if self.golaem_motion.can_publish()[0]:
-            self.golaem_motion.do_publish("Published from Crowd Simulation validation", True)
-        self.golaem_motion.do_validate_last_version()
-        self.golaem_motion.touch()
+        if rvs_file == self.scene:
+            # Validate golaem motion
+            if self.golaem_motion.can_publish()[0]:
+                self.golaem_motion.do_publish("Published from Crowd Simulation validation", True)
+            self.golaem_motion.do_validate_last_version()
+            self.golaem_motion.touch()
 
-        self.touch()
+            self.touch()
 
 
 

@@ -1041,7 +1041,7 @@ def remove_reference(ref, messager=None):
         messager("\tCannot remove it: %s" % e)
 
 
-def remove_references(messager=None):
+def remove_all_references(messager=None):
     """
     Removes all references in the scene
     :param messager: Messager

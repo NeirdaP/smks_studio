@@ -61,7 +61,7 @@ class ImportCrowdCacheAction(flow.Action):
             return
 
         crowd_cache = self.get_crowd_cache()
-        crowd_cache.import_simulation()
+        crowd_cache.import_simulation_cache()
 
     def get_crowd_cache(self):
         return self._context.task.crowd_cache
@@ -228,13 +228,13 @@ class GolaemCacheFolder(Folder):
         # import cache in scene
 
         if import_it:
-            self.import_simulation()
+            self.import_simulation_cache()
 
-    def import_simulation(self):
+    def import_simulation_cache(self):
         """
         Import all simulations found in the cache folder
         Raises an error if no crowd caches are found
-        :return: the SimulationCacheProxy object
+        :return: the SimCacheLib object
         """
         import glob
         from smks_studio.flow.common.dcc_scripts.maya import golaem
@@ -242,14 +242,14 @@ class GolaemCacheFolder(Folder):
         if not glob.glob(os.path.join(self.path(), "*.gscb")):
             raise OSError("Can't import simulation, no caches found.\n Export your simulation first")
         crowd_layout = self.crowd_sim.crowd_layout
-        proxy = golaem.import_simulation(cache_folder_path=self.path().replace("\\", "/"),
-                                 layout_path=crowd_layout.path())
+        cache_lib = golaem.import_simulation_cache(cache_folder_path=self.path().replace("\\", "/"),
+                                               layout_path=crowd_layout.path())
 
         # create layout if does not already exist
         if not os.path.exists(crowd_layout.path()):
-            crowd_layout.export_file()
+            crowd_layout.initialize_file()
 
-        return proxy
+        return cache_lib
 
     def get_gscb_file_path(self):
         return "{}/{}_golaem_cache.gscb".format(self.get_direct_write_path(in_repo=True).replace("\\", "/"),

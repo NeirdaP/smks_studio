@@ -347,14 +347,14 @@ def export_motion_mapping(out_file, gcha_path, gmo_path):
                                 autoMapBlindDataByName=True)
 
 
-def import_simulation(cache_folder_path, layout_path=None, namespace=""):
+def import_simulation_cache(cache_folder_path, layout_path=None, namespace=""):
     """
-    Imports crowd simulations from a cache folder
+    Imports crowd simulations from a cache folder and create SimCacheProxy node
 
     :param cache_folder_path: str, path of the crowd cache folder
     :param layout_path: str, path of the layout file
     :param namespace: str, namespace of the imported simulation
-    :return: the SimCacheLibrary object (.gscb)
+    :return: the SimCacheLibrary object (.gscb) (Golaem\<version>\Maya2020\scripts\glm\simCacheLib\simCacheLib.py)
     """
     import glob
     from glm.simCacheLib import simCacheLib

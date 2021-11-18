@@ -657,16 +657,17 @@ class FXSetup(SmksObject, FolderMixin):
 
 
 class Crowd(SmksObject, FolderMixin):
-    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd?authuser=1"
-    asset = flow.Parent().ui(hidden=True)
+
     """
     Crowd Object
     Contains:
     - Crowd Setup (smks_studio.flow.organ.project.bank.crowd_setup.CrowdSetup)
-    - Crowd Anims (smks_studio.flow.organ.project.bank.crowd_setup.CrowdSetup)
+    - Crowd Anims (smks_studio.flow.organ.project.bank.crowd_anim.CrowdAnims)
     - Crowd Simulations (smks_studio.flow.organ.project.bank.crowd_asset_fx_map.CrowdAssetFXMap)
     """
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd?authuser=1"
     ICON = "golaem"
+    asset = flow.Parent().ui(hidden=True)
 
     crowd_setup = flow.Child(CrowdSetup)
     crowd_anims = flow.Child(CrowdAnims)

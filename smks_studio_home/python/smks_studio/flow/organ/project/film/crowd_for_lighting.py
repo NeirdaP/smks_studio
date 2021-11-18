@@ -65,7 +65,7 @@ class InitCrowdForLightingSceneJob(MayaLocalJob):
         utils.import_file(crowd_polish_path, namespace=":", messager=worker.message)
 
         worker.set_progress(3, NB_STEPS, "Removing references.")
-        utils.remove_references(messager=worker.message)
+        utils.remove_all_references(messager=worker.message)
 
         # replace paths with VALID paths
 
