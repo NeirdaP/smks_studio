@@ -2,6 +2,7 @@ import logging
 import os
 import getpass
 
+from PySide2.QtGui import QCursor
 from PySide2.QtWidgets import QMenu, QHBoxLayout, QLabel, QPushButton, QApplication
 
 try:
@@ -169,7 +170,7 @@ class SmksSessionToolBar(SessionToolBar):
         self.connect_btn.setIcon(icon)
         self.connect_btn.clicked.connect(self.change_user_dialog)
 
-        icon = resources.get_icon(('icons.flow', 'cogwheel'))
+        icon = resources.get_icon(('icons.gui', 'key_licence'))
         self.licence_btn.setIcon(icon)
         self.licence_btn.clicked.connect(self.user_licence_dialog)
         self.licence_btn.setToolTip("User's licence info")
@@ -321,14 +322,13 @@ class SmksSessionToolBar(SessionToolBar):
         :return:
         """
         from qtpy.QtWidgets import QDialog, QGridLayout, QGroupBox
-
+        from qtpy.QtCore import Qt
         global_settings = self.session.cmds.Flow.get_global_settings()
 
         dialog = QDialog(self.parentWidget())
 
         dialog.setWindowTitle("User's licence")
-        dialog.setMaximumSize(370, 140)
-        dialog.setMinimumSize(370, 140)
+        dialog.setFixedSize(370, 140)
 
         global_layout = QGridLayout()
 
@@ -347,11 +347,17 @@ class SmksSessionToolBar(SessionToolBar):
         lbl_maya_licence = QLabel()
         maya_login = global_settings.get("maya_license_info")[1]
         lbl_maya_licence.setText("<i>"+maya_login+"</i>")
+        #   Make it Selectable
+        text_flags = lbl_maya_licence.textInteractionFlags()
+        lbl_maya_licence.setTextInteractionFlags(text_flags | Qt.TextSelectableByMouse)
 
         # Maya Password Label
         lbl_maya_password = QLabel()
         maya_password = global_settings.get("maya_license_info")[3]
         lbl_maya_password.setText("<i>"+maya_password+"</i>")
+        #   Make it Selectable
+        text_flags = lbl_maya_password.textInteractionFlags()
+        lbl_maya_password.setTextInteractionFlags(text_flags | Qt.TextSelectableByMouse)
 
         clipboard_icon = resources.get_icon(('icons.gui', 'copy_clipboard'))
 
@@ -359,6 +365,7 @@ class SmksSessionToolBar(SessionToolBar):
         btn_clipboard_maya_licence_account = QPushButton()
         btn_clipboard_maya_licence_account.setIcon(clipboard_icon)
         btn_clipboard_maya_licence_account.setToolTip("Copy to clipboard")
+        btn_clipboard_maya_licence_account.setCursor(QCursor(Qt.PointingHandCursor))
         btn_clipboard_maya_licence_account.clicked.connect(lambda: self.copy_to_clipboard(maya_login))
         btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
 
@@ -366,6 +373,7 @@ class SmksSessionToolBar(SessionToolBar):
         btn_clipboard_maya_password = QPushButton()
         btn_clipboard_maya_password.setIcon(clipboard_icon)
         btn_clipboard_maya_password.setToolTip("Copy to clipboard")
+        btn_clipboard_maya_password.setCursor(QCursor(Qt.PointingHandCursor))
         btn_clipboard_maya_password.clicked.connect(lambda: self.copy_to_clipboard(maya_password))
         btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
 
