@@ -1763,7 +1763,7 @@ class AddShot(AddTask):
 
         for shot_name in shot_names:
             if shots.has_mapped_name(shot_name):
-                self.message.set(self.message.get() + "<div style='text-align=center'> <font color='orange'>%s already exists</font><div/>" % shot_name)
+                self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
                 shot = shots.add(shot_name)
