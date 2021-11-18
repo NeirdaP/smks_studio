@@ -153,7 +153,7 @@ class InitGolaemCharAction(flow.Action):
             gcha_file = self.get_gcha()
             gcha_file_path = gcha_file.path().replace("\\", "/")
 
-            gcha_file.initialize_file()
+            gcha_file.build()
 
             cmds.glmCharacterMaker(f=gcha_file_path)
 
@@ -178,7 +178,7 @@ class OpenGolaemCharAction(flow.Action):
         gcha_file_path = gcha_file.path().replace("\\", "/")
 
         if not os.path.exists(gcha_file_path) or os.stat(gcha_file_path).st_size == 0:
-            gcha_file.initialize_file()
+            gcha_file.build()
             gcha_file.add_to_versioning()
 
         cmds.glmCharacterMaker(f=gcha_file_path)
@@ -383,7 +383,7 @@ class ExportGolaemMappingAction(flow.Action):
     def run(self, button):
 
         gmm_file = self.get_gmm()
-        gmm_file.initialize_file()
+        gmm_file.build()
         gmm_file.do_publish("Updated", True)
 
     def get_gmm(self):

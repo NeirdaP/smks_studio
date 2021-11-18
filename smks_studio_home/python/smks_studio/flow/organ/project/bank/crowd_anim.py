@@ -117,7 +117,7 @@ class ExportMotionAction(flow.Action):
             return
         if button == self.OK:
             motion_file = self.get_motion_file()
-            motion_file.initialize_file()
+            motion_file.build()
             motion_file.do_publish("Updated", True)
 
     def get_motion_file(self):

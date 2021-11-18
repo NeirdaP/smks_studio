@@ -90,7 +90,7 @@ class InitCrowdPolishSceneJob(MayaLocalJob):
                         layout.lock_file()
                         layout.do_publish("Initialized", True)
                     else:
-                        layout.initialize_file()
+                        layout.build()
                         layout.do_publish("Initialized", True)
 
         worker.set_progress(steps-1, steps, 'Import archive')
