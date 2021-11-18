@@ -82,7 +82,7 @@ class MayaShotTaskScene(MayaScene):
 
 
 class ShotTask(Task):
-    
+
     shot = flow.Parent().ui(hidden=True)
 
     def get_film_seq_shot_dept(self):

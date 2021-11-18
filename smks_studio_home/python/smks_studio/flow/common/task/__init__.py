@@ -1,3 +1,7 @@
+"""
+Tasks stuff
+"""
+
 import os
 import logging
 import random
@@ -9,6 +13,8 @@ from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType, AssignedUser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
+
 
 from ..file.path import FolderMixin
 
@@ -39,8 +45,7 @@ class SetTaskStatusAction(flow.action.ChoiceValueSetAction):
             except Exception:
                 logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
                                                                     self._task.name())
-        self._task.touch()
-        self._task.status.touch()
+        self._task.head.touch()
 
 
 class SetTodoAction(SetTaskStatusAction):
@@ -166,7 +171,7 @@ class TaskThumbnail(flow.ThumbnailInfo):
         return 0, 0, 0
 
 
-class OpenProdTracker(SmksAction):
+class OpenProdTracker(ProdTrackerAction):
 
     _task = flow.Parent()
     
@@ -181,8 +186,8 @@ class OpenProdTracker(SmksAction):
         id = self._task._prod_tracker_id.get()
         if not id:
             return
-
         prod_tracker = self.root().project().production_tracker_client()
+
         os.startfile(prod_tracker.get_task_link(id))
 
     def _fill_ui(self, ui):
@@ -193,7 +198,7 @@ class OpenProdTracker(SmksAction):
             pass
 
 
-class UpdateFromProdTracker(SmksAction):
+class UpdateFromProdTracker(ProdTrackerAction):
     _task = flow.Parent()
 
     def allow_context(self, context):

@@ -3,6 +3,7 @@
 # """
 from kabaret import flow
 
+from smks_studio.flow.common.file.common_resources_file import InitializeCommonResourceAction
 from ..action.edit_action import TextEditorsAction
 from .file import File
 
@@ -13,3 +14,8 @@ class JsonFile(File):
 
     def path_extension(self):
         return "json"
+
+class JsonCommonResource(JsonFile):
+    ICON = 'settings'
+
+    init_settings = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
