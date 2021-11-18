@@ -1280,7 +1280,7 @@ class BlenderLightingWork(BlenderWork):
 
         if not isinstance(self, BlenderConfoAnimWork):
             project = self.root().project()
-            json_file = self._task.inputs.add_input_from_file(project.common_resources.lighting.render_settings)
+            json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
             apply_render_settings(json_file.path(), create_comp_tree=False)
 
     def is_actor_anim(self, namespace):

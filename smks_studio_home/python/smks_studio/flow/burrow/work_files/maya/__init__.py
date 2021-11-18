@@ -10,6 +10,7 @@ from kabaret import flow
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 from smks_studio.flow.common.file.maya import MayaScene, MayaBinaryScene
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, MayaLocalJob, RunJobAction
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 
@@ -172,11 +173,16 @@ class RepathTexturesGroup(flow.Object):
 
 class MayaWork(Work):
 
+    _maya_context = flow.Child(MayaContext)
+
     with flow.group("Special"):
         repath_jobs = flow.Child(RepathTexturesGroup)
 
     def _injection_provider(self, slot_name, default_type):
         return MayaScene
+
+    def get_context_node(self):
+        return self._maya_context
 
     def get_build_work_job_type(self):
         return BuildMayaWorkJob

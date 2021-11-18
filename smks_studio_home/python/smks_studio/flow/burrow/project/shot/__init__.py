@@ -10,13 +10,16 @@ from smks_kabaret.flow import SmksObject, SmksAction, SmksDynamicMap
 from smks_kabaret.values.user_value import UserValue
 from smks_kabaret.values.choices import SmksMultiChoice
 
+from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.action.video import ConversionPreset
 
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
+from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, AddTask, TaskTypes
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.common.task import TaskStatusValue
+from smks_studio.flow.common.task import OpenProdTracker, SetTaskStatusAction
+from smks_studio.flow.common.task import SetCancelledAction, SetDoneAction, SetTodoAction, SetInProgressAction
 
 from smks_studio.flow.common.file import copy_folder, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS
 
@@ -123,17 +126,23 @@ class ExtraResources(Browser):
         return os.path.join(self._shot.path(), self.name().title())
 
 
-class SequenceShots(SmksDynamicMap):
+class ShotsFromRelatedSequence(SmksDynamicMap):
 
     _shots = flow.Parent(2)
     _shot = flow.Parent()
 
     def _fill_ui(self, ui):
-        if not self._shot.is_sequence():
+        if self._shot.is_sequence():
             ui["hidden"] = True
 
-    def mapped_names(self, page_num=0, page_size=None):
-        return self._shot.get_sequence_shots_name()
+    def mapped_names(self):
+        """
+        Display all the shot that are related except the shot himself
+        """
+        shot_names = []
+        if not self._shot.is_sequence():
+            shot_names = [shot.name() for shot in self._shots.mapped_items() if self._shot.oid() != shot.oid()]
+        return shot_names
 
     def get_mapped(self, name):
         return self._shots.get_mapped(name)
@@ -155,15 +164,100 @@ class UpdateAllInputs(SmksAction):
         for task in self._shot.tasks.mapped_items():
             task.inputs.update_from_casting()
 
-
-class UpdateShotFromProdTracker(UpdateFromProdTracker):
+class OpenShotProdTracker(OpenProdTracker):
 
     def run(self, button):
-        self._task.update_casting_from_prod_tracker()
-        super(UpdateShotFromProdTracker, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if not id:
+            return
+        prod_tracker = self.root().project().production_tracker_client()
 
+        os.startfile(prod_tracker.get_shot_link(id))
+
+class UpdateShotFromProdTracker(UpdateFromProdTracker):
+    _shot = flow.Parent()
+
+    def run(self, button):
+        _shot.update_shot_from_prod_tracker()
+
+class SetShotTodoAction(SetTodoAction):
+    """
+    Override of SetTodoAction for Burrow
+    Todo: Rework UX usage of status
+    """
+
+    def run(self, button):
+        super(SetTaskStatusAction, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker.set_task_status(id, self.PROD_TRACKER_STATUS)
+            except Exception:
+                logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
+                                                                    self._task.name())
+        self._task.head.touch()
+
+
+class SetShotInProgressAction(SetInProgressAction):
+    """
+    Override of SetInProgressAction for Burrow
+    Todo: Rework UX usage of status
+    """
+    def run(self, button):
+        super(SetTaskStatusAction, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker.set_task_status(id, self.PROD_TRACKER_STATUS)
+            except Exception:
+                logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
+                                                                    self._task.name())
+        self._task.head.touch()
+
+class SetShotDoneAction(SetDoneAction):
+    """
+    Override of SetDoneAction for Burrow
+    Todo: Rework UX usage of status
+    """
+    def run(self, button):
+
+        super(SetTaskStatusAction, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker.set_task_status(id, self.PROD_TRACKER_STATUS)
+            except Exception:
+                logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
+                                                                    self._task.name())
+        self._task.head.touch()
+
+class SetShotCancelledAction(SetCancelledAction):
+    """
+    Override of SetCancelledAction for Burrow
+    Todo: Rework UX usage of status
+    """
+    def run(self, button):
+        super(SetTaskStatusAction, self).run(button)
+        id = self._task._prod_tracker_id.get()
+        if id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                prod_tracker.set_task_status(id, self.PROD_TRACKER_STATUS)
+            except Exception:
+                logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
+                                                                    self._task.name())
+        self._task.head.touch()
 
 class ShotStatus(TaskStatusValue):
+
+    with flow.group("Set Status"):
+        to_do = flow.Child(SetShotTodoAction)
+        in_progress = flow.Child(SetShotInProgressAction)
+        done = flow.Child(SetShotDoneAction)
+        cancelled = flow.Child(SetShotCancelledAction)
 
     def update_from_prod_tracker(self):
         try:
@@ -182,12 +276,14 @@ class ShotStatus(TaskStatusValue):
 
 class Shot(TasksGroupTask):
 
+    # Matching dict to synchro kitsu tasks name with kabaret tasks type
     TASK_TYPES = {
         "Layout": LayoutTask,
         "Confo_Layout": LayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
         "Confo_anim": ConfoAnimTask,
+        "Confo_Anim": ConfoAnimTask,
         "Lighting": LightingTask,
         "Compositing": CompTask,
         "FX": FXTask
@@ -195,26 +291,29 @@ class Shot(TasksGroupTask):
 
     SHOT_TYPE = 'Shot'
     SHOT_SHORT_TYPE = ''
-    FOLDER = 'shots'
+    FOLDER = ''
     TYPENAME = 'Shot'
 
     _shots = flow.Parent()
+    _film = flow.Parent(4)
     status = flow.Child(ShotStatus)
 
-    act = flow.Param("").ui(hidden=True)
+    film = flow.Param("").ui(hidden=True)
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
 
-    explore = flow.Child(ExploreEditAction)
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     update_all_inputs = flow.Child(UpdateAllInputs)
+    related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
     extra_resources = flow.Child(ExtraResources)
-    shots = flow.Child(SequenceShots).ui(expanded=True)
+    explore = flow.Child(ExploreEditAction)
+
 
     with flow.group("Prod Tracker"):
-        sync_with_prod_tracker = flow.Child(UpdateShotFromProdTracker)
+        open_prod_tracker = flow.Child(OpenShotProdTracker).ui(tooltip="Open the shot in the current production tracker")
+        sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker).ui(tooltip="Update tasks status, montage, and casting of the shot from production tracker")
 
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
@@ -234,23 +333,6 @@ class Shot(TasksGroupTask):
                 id_matching[self.casting.make_namespace(asset_name, child_id)] = item.name()
         print("ID mathcing", id_matching)
         return id_matching
-
-    def update_from_prod_tracker(self):
-        from smks_studio.flow.common.prod_trackers import InvalidIDError
-
-        task_id = self._prod_tracker_id.get()
-        if not task_id:
-            prod_tracker = self.root().project().production_tracker_client()
-            try:
-                task_id = prod_tracker.find_shot_id(*self.name().rsplit('_', 1))
-            except InvalidIDError:
-                return
-            else:
-                self._prod_tracker_id.set(task_id)
-
-        super(Shot, self).update_from_prod_tracker()
-        self.status.set(self.get_task("Shot_Status").status.get())
-        self.reset_tasks_types()
 
     def get_casting(self):
         return self.casting
@@ -346,14 +428,19 @@ class Shot(TasksGroupTask):
                             task.inputs.remove(item)
                     task.inputs.add_input_from_casting_items(to_add)
 
-    def get_cameras(self):
-        # TODO: set camera name from CameraTask
-        camera_task = self.get_task_of_type(CameraTask)
-        return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name()]
+    def update_task_from_prod_tracker(self):
+        """
+        Update tasks of the current shot
+        """
+        pass
 
     def update_casting_from_prod_tracker(self):
+        """
+        Todo: Get the casting from the sequences
+        """
         from smks_studio.flow.common.prod_trackers import InvalidIDError
         from smks_studio.flow.common.task import STATUS_CANCELLED
+
         id = self._prod_tracker_id.get()
 
         if not id:
@@ -413,10 +500,71 @@ class Shot(TasksGroupTask):
             if not len(shot.casting):
                 shot.casting.add_casting(self.casting)
 
+    def update_montage_from_prod_tracker(self):
+        """
+        Todo: Make it work again with this base
+        self._prod_tracker_id.get_shot()
+
+        for i, prod_tracker_shot in enumerate(prod_tracker_shots):
+            if self.update_montage.get():
+                pass
+                if shot.get('data'):
+            data = shot.get('data', dict())
+            frames = data.get('frames')
+            if frames:
+                frames = int(frames)
+                shot['nb_frames'] = frames
+                timecode = frames_to_timecode(frames, self._shots.get_settings().image.frame_rate.get(),
+                                              milliseconds=False)
+                timecode = "%smin %ss %sf" % (timecode[1], timecode[2], timecode[3])
+                prod_tracker.update_shot_metadata(shot, duration=timecode)
+            if self.update_montage.get():
+                data = shot["data"]
+            if data:
+                frame_in, frame_out = data.get("frame_in"), data.get("frame_out")
+                if frame_in is not None:
+                    shot_object.montage.first.set(frame_in)
+                if frame_out is not None:
+                    shot_object.montage.last.set(frame_out)
+        """
+        pass
+
+
+    def update_from_prod_tracker(self):
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+        id = self._prod_tracker_id.get()
+        if not id:
+            prod_tracker = self.root().project().production_tracker_client()
+            try:
+                # Todo: Adjust the nomenclature easily with the Prod
+                film_name = self._film.name()
+                sequence_name = film_name + "_" + self.name().split('_')[0]
+                shot_name = self.name().split('_')[1]
+                id = prod_tracker.find_shot_id(sequence_name=sequence_name, shot_name=shot_name)
+            except InvalidIDError:
+                return
+            else:
+                self._prod_tracker_id.set(id)
+
+        super(Shot, self).update_from_prod_tracker()
+        self.status.set(self.get_task("Shot_Status").status.get())
+        self.reset_tasks_types()
+
+    def get_cameras(self):
+        # TODO: set camera name from CameraTask
+        camera_task = self.get_task_of_type(CameraTask)
+        return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name(),
+                "*%s*:camera*" % self.name()]
+
     def reset_tasks_types(self):
+        """
+        Use TASK_TYPES dict to redefine task types
+        """
         for name in self.tasks.mapped_names():
-            type = self.TASK_TYPES.get(name, ShotProductTask)
-            self.tasks.change_type(name, type)
+            type = self.TASK_TYPES.get(name, None)
+            if type is not None:
+                self.tasks.change_type(name, type)
 
     def available_task_types(self):
         return self.TASK_TYPES
@@ -425,12 +573,10 @@ class Shot(TasksGroupTask):
         return os.path.join(super(Shot, self).path_dirname(), self.FOLDER)
 
     def is_sequence(self):
-        return not bool(self.shot.get())
+        return False
 
     def title(self):
-        if self.is_sequence():
-            return "%s - %s" % (self.act.get(), self.sequence.get())
-        return "%s - %s" % (self.sequence.get(), self.shot.get())
+        return self.name()
 
     def files_prefix(self):
         return '%s_%s' % (self.SHOT_SHORT_TYPE, self.name()) if self.SHOT_SHORT_TYPE else self.name()
@@ -544,9 +690,10 @@ class Shot(TasksGroupTask):
         prod_tracker = project.production_tracker_client()
         prod_id = self._prod_tracker_id.get()
 
-        if not prod_id:
-            raise RuntimeError("%s is not connected to Prod Tracker" % self.name())
 
+        if not prod_id:
+            logging.getLogger('smks.kabaret.initialize').warning("%s is not connected to Prod Tracker, we act like this shot isn't a master shot" % self.name())
+            return False
         shot = prod_tracker.get_shot(prod_id)
 
         master_shot = False
@@ -572,7 +719,8 @@ class Shot(TasksGroupTask):
         prod_id = self._prod_tracker_id.get()
 
         if not prod_id:
-            raise RuntimeError("%s is not connected to Prod Tracker" % self.name())
+            logging.getLogger("kabaret.smks_studio.shot").warning("%s is not connected to Prod Tracker" % self.name())
+            return None
 
         shot = prod_tracker.get_shot(prod_id)
 
@@ -603,119 +751,34 @@ class GoToSettings(flow.Action):
         return self.get_result(goto=self._shots.settings.oid())
 
 
-class SyncWithProdTracker(SmksAction):
+class SyncShotsFromProdTracker(ProdTrackerAction):
+    """
+    Will update the shots of the current sequence.
+    Take the list of dict shots from the prod tracker, filter it to get only the sequence shots.
+    Use the function of synchronize films from prod tracker.
+    """
 
-    _shots = flow.Parent()
+    _shots = flow.Parent()  # Mapped items of shots
+    _sequence = flow.Parent(2)  # Sequence object
+    _films = flow.Parent(5)  # Mapped items of films
 
     running = flow.BoolParam().ui(hidden=True)
     only_missing = flow.BoolParam(True)
     update_montage = flow.BoolParam(False)
     update_castings = flow.BoolParam(False)
-
-    DEFAULT_MESSAGE = "Synchronise with production tracker:"
-    OK = "Synchronise"
+    update_tasks_status = flow.BoolParam(False)
+    DEFAULT_MESSAGE = "Synchronize from production tracker:"
+    OK = "Synchronize"
 
     def __init__(self, parent, name):
-        super(SyncWithProdTracker, self).__init__(parent, name)
+        super(SyncShotsFromProdTracker, self).__init__(parent, name)
         self._sync_process = None
 
     def get_buttons(self):
-        if self.running.get():
-            self.message.set("Synchronizing is currently running")
-            return [self.CANCEL]
-        return super(SyncWithProdTracker, self).get_buttons()
-
-    def synchronize(self, prod_tracker_shots):
-        import time
-        from smks_studio.utils.time import str_timecode, frames_to_timecode
-        prod_tracker = self.root().project().production_tracker_client()
-        logger = logging.getLogger('kabaret.smks_studio.shot')
-        update_castings = self.update_castings.get()
-
-        max = float(len(prod_tracker_shots))
-        try:
-            for i, shot in enumerate(prod_tracker_shots):
-                if not shot['name']:
-                    continue
-
-                if shot.get('data'):
-                    data = shot.get('data', dict())
-                    frames = data.get('frames')
-                    if frames:
-                        frames = int(frames)
-                        shot['nb_frames'] = frames
-                        timecode = frames_to_timecode(frames, self._shots.get_settings().image.frame_rate.get(),
-                                                      milliseconds=False)
-                        timecode = "%smin %ss %sf" % (timecode[1], timecode[2], timecode[3])
-                        prod_tracker.update_shot_metadata(shot, duration=timecode)
-                    # f_in = int(data.get('seq_in', 0))
-                    # f_out = int(data.get('seq_out', 0))
-                    # prod_tracker.update_shot_range(shot, f_in, f_out)
-
-                seq_name = shot['sequence']['name']
-                if seq_name.startswith("00"):
-                    seq_name = seq_name[3:]
-                name = "%s_%s" % (seq_name, shot['name'])
-                logger.info("Synchronize %r\nprogress:%s" % (name, 100*(i+1)/max))
-                if not self._shots.has_mapped_name(name):
-                    try:
-                        shot_object = self._shots.add(name, Shot)
-                    except Exception as e:
-                        logger.error("Cannot add %s as shot: %s" % (name, e))
-                        continue
-                else:
-                    if self.only_missing.get():
-                        continue
-                    shot_object = self._shots.get_mapped(name)
-
-                shot_object._prod_tracker_id.set(shot['id'])
-                tasks = prod_tracker.get_shot_tasks(shot)
-
-                names = name.split('_')
-                act_name, seq_name = names[0], names[1]
-                shot_name = ''
-                if len(names) >= 3:
-                    seq_name = '%s_%s' % (act_name, seq_name)
-                    shot_name = '_'.join(names[2:])
-
-                shot_object.act.set(act_name)
-                shot_object.sequence.set(seq_name)
-                shot_object.shot.set(shot_name)
-
-                if self.update_montage.get():
-                    data = shot["data"]
-                    if data:
-                        frame_in, frame_out = data.get("frame_in"), data.get("frame_out")
-                        if frame_in is not None:
-                            shot_object.montage.first.set(frame_in)
-                        if frame_out is not None:
-                            shot_object.montage.last.set(frame_out)
-
-                for task in tasks:
-                    task_name = task['type']['name']
-                    if not shot_object.tasks.has_mapped_name(task_name):
-                        task_object = shot_object.tasks.add(task_name,
-                                                             Shot.TASK_TYPES.get(task_name, ShotProductTask))
-                    else:
-                        shot_object.tasks.change_type(task_name, Shot.TASK_TYPES.get(task_name, ShotProductTask))
-                        task_object = shot_object.tasks.get_mapped(task_name)
-                    task_object._prod_tracker_id.set(task['id'])
-                    shot_object.tasks.set_mapped_score(task_name, task['type']['priority'])
-                    if update_castings:
-                        shot_object.update_casting_from_prod_tracker()
-                if i % 20 == 0:
-                    self._shots.touch()
-                    time.sleep(1)
-                time.sleep(0.05)
-        except Exception:
-            self.running.set(False)
-            raise
-        else:
-            logger.info("Synchronizing Ended !\nprogress:100")
-            logger.info("Synchronizing Ended !")
-
-        self.running.set(False)
-        self._shots.touch()
+        #if self.running.get():
+            #self.message.set("Synchronizing is currently running")
+            #return [self.CANCEL]
+        return super(SyncShotsFromProdTracker, self).get_buttons()
 
     def run(self, button):
         import threading
@@ -725,15 +788,33 @@ class SyncWithProdTracker(SmksAction):
 
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker_shots = prod_tracker.get_shots()
+        current_sequence_name = self._sequence.name().title()
+
+        prod_tracker_sequence_shots = []
+        # Filter that get only shot of the current sequence (Sequence name inside the prod tracker shot's sequence name)
+        # Todo: Maybe we need adapt the filter for futur changment
+        for prod_tracker_shot in prod_tracker_shots:
+            prod_tracker_sequence_name = prod_tracker_shot['sequence']['name'].title()
+            if current_sequence_name in prod_tracker_sequence_name:
+                prod_tracker_sequence_shots.append(prod_tracker_shot)
 
         self.running.set(True)
 
-        self._sync_process = threading.Thread(target=self.synchronize,
-                                              args=[prod_tracker_shots])
+        #  Synchronize function param with the global function :
+        self._films.sync_films_from_prod_tracker.update_tasks_status.set(self.update_tasks_status.get())
+        self._films.sync_films_from_prod_tracker.update_castings.set(self.update_castings.get())
+        self._films.sync_films_from_prod_tracker.update_montage.set(self.update_montage.get())
+        self._films.sync_films_from_prod_tracker.running.set(self.running.get())
+        #  Using the global function of synchronizing
+        self._sync_process = threading.Thread(target=self._films.sync_films_from_prod_tracker.synchronize,
+                                              args=[prod_tracker_sequence_shots])
         self._sync_process.start()
 
+        self.running.set(False)
+        self._shots.touch()
+
     def _fill_ui(self, ui):
-        super(SyncWithProdTracker, self)._fill_ui(ui)
+        super(SyncShotsFromProdTracker, self)._fill_ui(ui)
         prod_tracker = self.root().project().production_tracker_client(False)
         prod_tracker._fill_ui(ui)
         ui['icon'] = prod_tracker.ICON
@@ -1643,9 +1724,62 @@ class MakeBABsAction(SmksAction):
                                               burned=send_to_prod_tracker == WhichToSend.BURNED)
 
 
+class AddShot(AddTask):
+    """
+    Add a shot to the current sequence. You can add several shots by separated them with space caracter.
+    """
+
+    ICON = 'add'
+    _shots = flow.Parent()
+
+    CANCEL, OK, OK_GO_TO = "Cancel", "Add shot", "Add shot and Open it"
+
+    task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
+    task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
+
+
+    def get_buttons(self):
+        """ Override of AddTask function : set the message suitable for shot
+        :return: list of button name
+        """
+        self.message.set("<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
+        return [self.CANCEL, self.OK, self.OK_GO_TO]
+
+    def get_shots(self):
+        """
+        :return: Return the flow map object of shots
+        """
+        return self._shots
+
+    def run(self, button):
+        if button is self.CANCEL:
+            return
+        shots = self.get_shots()
+        shot_names = self.task_name.get()  # Get the user input(s)
+        if shot_names:
+            shot_names = shot_names.replace(';', ' ').replace('\n', ' ').split(' ')  # Can be adapt to another arrangement
+        else:
+            shot_names = [self.task_type.get()]  # Default shot name
+
+        for shot_name in shot_names:
+            if shots.has_mapped_name(shot_name):
+                self.set_warning_message("%s already exists" % shot_name)
+                return self.get_result(close=False)
+            else:
+                shot = shots.add(shot_name)
+            shots.touch()
+
+        if button is self.OK_GO_TO:
+            return self.get_result(close=True, goto=shot.oid())  # Will enter in the last shot
+        else:
+            return self.get_result(close=False)
+
 class Shots(Tasks):
+
     ICON = 'sequence'
     TYPENAME = "Bank Production"
+    FOLDER = 'SHOTS'
+
     BURNIN_OPTIONS = [
         "Range", "Frame",
         "Version", "Date",
@@ -1653,10 +1787,13 @@ class Shots(Tasks):
         "Camera", "Lens",
     ]
 
+
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
-    sync_with_prod_tracker = flow.Child(SyncWithProdTracker).ui(label="Synchronise With Prod Tracker")
+    sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
+
+    add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
 
     with flow.group("Ingest"):
         ingest_ubisoft = flow.Child(IngestUbisoftAction)
@@ -1858,7 +1995,7 @@ class Shots(Tasks):
     def ingest_edit(self, seq_folder, edit_folder, prod_tracker):
         sequence = os.path.basename(seq_folder)
         file = ''
-        timeline_file=None
+        timeline_file = None
         for file in os.listdir(edit_folder):
             if file.endswith(".xml"):
                 timeline_file = os.path.join(edit_folder, file)
@@ -2308,20 +2445,20 @@ class Shots(Tasks):
             if '_seq' not in seq_name.lower():
                 return
         seq_name = seq_name.upper()
-        act, seq_name = seq_name.split('_')[:2]
-        name = '%s_%s' % (act, seq_name)
+        film, seq_name = seq_name.split('_')[:2]
+        name = '%s_%s' % (film, seq_name)
         try:
             seq = self.get_mapped(name)
         except flow.MappedNameError:
             seq = self.add(name)
 
-        seq.act.set(act)
+        seq.film.set(film)
         seq.sequence.set(seq_name)
 
         if update_prod_tracker:
             duration = tl.duration()
             timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
-            seq_id = prod_tracker.add_shot(act, seq_name,
+            seq_id = prod_tracker.add_shot(film, seq_name,
                                            tasks=["Shot Status", "Ingest S", "Reference S"],
                                            frame_in=0, frame_out=duration.value,
                                            duration="%02dmin %02ds %02df" % timecode[1:],
@@ -2348,7 +2485,7 @@ class Shots(Tasks):
                     except flow.MappedNameError:
                         shot = self.add(name)
 
-                    shot.act.set(act_name)
+                    shot.film.set(act_name)
                     shot.sequence.set(seq_name)
                     shot.shot.set(shot_name)
 

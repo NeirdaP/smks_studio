@@ -820,7 +820,9 @@ class SupaSaveClientAction(flow.Action):
             except AttributeError:
                 pass
             else:
-                return self._get_publish_action().on_validate_options.oid()
+                options = self._get_publish_action().on_validate_options
+                if options:
+                    return options.oid()
         return None
 
     def needs_dialog(self):

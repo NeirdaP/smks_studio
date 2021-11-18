@@ -230,7 +230,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         return self.submit
 
     def get_shot_settings(self):
-        return self.root().project().shots.get_settings()
+        return self.root().project().get_settings()
 
     def get_image_settings(self):
         return self.root().project().get_settings().image
