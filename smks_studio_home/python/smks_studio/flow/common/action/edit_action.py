@@ -125,7 +125,8 @@ class EditAction(SmksAction):
         '''
         filename = self._get_edited_path(button)
         executable = self._get_executable(button)
-
+        if not executable:
+            raise RuntimeError("Cannot find executable for %s" % self.name())
         if not filename:
             return [executable]
         filename = os.path.normpath(filename)
@@ -261,11 +262,12 @@ class EditAction(SmksAction):
                 logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
             return
 
-
         if self.ACCEPT_PULL:
+            # TODO: check this piece of code when reworking on push/pull, should we force local if
+            # local file become more recent
             if isinstance(file_object, File):
                 force_pull = button == self.FORCE_PULL and self.root().project().push_pull_mode.get()
-                file_object.force_local.set(button is self.FORCE_LOCAL)
+                # file_object.force_local.set(button is self.FORCE_LOCAL)
                 if force_pull:
                     threading.Thread(target=self.pull_n_edit, args=[file_object, button, force_pull]).start()
                     return

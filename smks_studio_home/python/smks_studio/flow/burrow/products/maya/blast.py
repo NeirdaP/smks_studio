@@ -216,7 +216,10 @@ class MayaBlastProduct(MayaProduct):
         # set hardware rendering settings
         cmds.setAttr("defaultRenderGlobals.currentRenderer", "mayaHardware2", type="string")
         cmds.setAttr("hardwareRenderingGlobals.lightingMode", 0)
-        cmds.setAttr("hardwareRenderingGlobals.textureMaxResMode", 1)
+        try:
+            cmds.setAttr("hardwareRenderingGlobals.textureMaxResMode", 1)
+        except RuntimeError as e:  # compatibility with maya2018
+            print(e)
         cmds.setAttr("hardwareRenderingGlobals.textureMaxResolution", 512)
         cmds.setAttr("hardwareRenderingGlobals.enableTextureMaxRes", 1)
 

@@ -870,6 +870,8 @@ class SmksRelative(flow.Relative):
         try:
             self._relative_oid = owner.get_child_relative_oid(self)
         except (AttributeError, TypeError):
+            import traceback
+            traceback.print_exc()
             raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str".format(owner))
         return self._relative_oid
