@@ -121,7 +121,7 @@ class InitCrowdShotSimSceneJob(MayaLocalJob):
                 if os.path.exists(mod):
                     bg_scenes.append(mod)
                 else:
-                    raise Warning("No mod scene found at '{}'".format(mod))
+                    logging.getLogger("kabaret.smks_studio").warning("No mod scene found at '{}'".format(mod))
         return bg_scenes
 
 
