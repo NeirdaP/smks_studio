@@ -373,12 +373,13 @@ class GolaemLayout(GolaemFile):
 
 
 class GolaemMotionMapping(GolaemFile):
-    ICON = "golaem_mapping"
     """
     Golaem Motion Mapping File
     Used to map an animation made with a rig to a different one
     Created in Crowd Setup and used in Crowd Animations
     """
+
+    ICON = "golaem_mapping"
 
     def path_extension(self):
         return "gmm"

@@ -1045,7 +1045,6 @@ def remove_all_references(messager=None):
     """
     Removes all references in the scene
     :param messager: Messager
-    :return: None
     """
     messager = messager or print_message
 
@@ -2019,7 +2018,6 @@ def get_camera(name, type="camera"):
 def remove_cameras():
     """
     Remove all cameras in the scene apart from base cams
-    :return: None
     """
     base_cams = ["persp", "top", "front", "side"]
     for cam in cmds.ls(type="camera"):

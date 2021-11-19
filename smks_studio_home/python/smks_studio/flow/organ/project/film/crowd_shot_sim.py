@@ -270,7 +270,6 @@ class ShotGolaemLayout(GolaemLayout):
         Sets the origin of the layout,
         Used when copying layouts in shot, to have a visual display where they come from.
         :param origin: str, name of the asset or shot where the layout comes from
-        :return: None
         """
         self._origin.set(origin)
 

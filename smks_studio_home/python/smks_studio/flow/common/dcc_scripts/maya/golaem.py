@@ -25,7 +25,6 @@ def create_glm_entity(gcha, shader_file=None, name=None):
     :param str gcha: path of gcha
     :param str shader_file: path of the scene containing shaders of the character
     :param str name: name of the created entity node
-    :return: None
     """
 
     # load golaem
@@ -168,7 +167,6 @@ def export_gcg(gcha_path, gcg_path, link_to_gcha=True):
     :param str gcha_path: location of golaem character file (gcha) of the character
     :param str gcg_path: export destination of golaem model (gcg)
     :param bool link_to_gcha: give True to link gcg in gcha
-    :return: None
     """
     cmds.glmExportCharacterGeometry(cf=gcha_path, gcg=gcg_path)
 
@@ -181,7 +179,6 @@ def link_gcg_to_gcha(gcha_path, gcg_path):
     Function to link golaem model (gcg) to golaem character file (gcha)
     :param str gcha_path: gcha file to edit gcg path
     :param str gcg_path: path of the gcg file to link to gcha file
-    :return: None
     """
     cmds.glmCharacterMaker(script=True,
                            f=gcha_path,
@@ -193,7 +190,6 @@ def link_gcg_to_gcha(gcha_path, gcg_path):
 def remove_character_maker_locators():
     """
     Removes all character locators
-    :return: None
     """
     loc_nodes = cmds.ls(typ="CharacterMakerLocator")
     if loc_nodes:
@@ -208,7 +204,6 @@ def export_gmo(gmo_path, gcha_path, root_jnt):
     :param str gmo_path: destination of gmo file to export
     :param str gcha_path: location of the character file (gcha) of the golaem rig
     :param str root_jnt: root joint name of the golaem rig
-    :return: None
     """
     cmds.glmExportMotion(outputFile=gmo_path, fromRoot=root_jnt, characterFile=gcha_path)
 
@@ -221,7 +216,6 @@ def edit_gscb(file_path, cache_dir="", start_frame="", end_frame=""):
     :param str cache_dir: directory where the cache files (gscf) are stored
     :param str/int start_frame: start frame of simulation
     :param str/int end_frame: end frame of simulation
-    :return: None
     """
     with open(file_path, 'r') as f:
         data = json.load(f)
@@ -244,7 +238,6 @@ def export_all_terrains(export_dir, file_prefix=""):
     Function to export all terrains with all crowd fields found in the scene
     :param str export_dir: export directory of the gtg files
     :param str file_prefix: prefix of the gtg files created
-    :return: None
     """
 
     terrains = get_terrain_nodes()
@@ -261,7 +254,6 @@ def export_terrain(terrain, crowd_field, export_dir, file_prefix=""):
     :param str crowd_field: name of the crowd field attached to this terrain
     :param str export_dir: path to export the gtg file
     :param str file_prefix: prefix of the gtg file created
-    :return: None
     """
     meshes = cmds.listConnections("{}.inMayaGeometry".format(terrain))
     terrain_name = cmds.listRelatives(terrain, p=True)[0]
@@ -315,7 +307,6 @@ def add_motion(entity, motion_file):
     Add a motion file to the entity node
     :param entity: str, entity node
     :param motion_file: str, path of the motion file to import
-    :return: None
     """
     import maya.mel as mel
     from glm import mapNodeUtils as mnutils
@@ -337,7 +328,6 @@ def export_motion_mapping(out_file, gcha_path, gmo_path):
     :param out_file: str, out file path
     :param gcha_path: str, gcha path to create the motion mapping from
     :param gmo_path: str, gmo path to create the motion mapping from
-    :return: NOne
     """
     cmds.glmExportMotionMapping(outputFile=out_file,
                                 characterFile=gcha_path,
@@ -392,7 +382,6 @@ def import_simulation_cache(cache_folder_path, layout_path=None, namespace=""):
 def save_layout():
     """
     Saves Golaem Layout
-    :return: None
     """
     from glm.layout import layout
     layout.saveLayoutFile(True)

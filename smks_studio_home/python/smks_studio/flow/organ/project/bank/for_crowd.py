@@ -49,10 +49,8 @@ class BuildActorJob(MayaLocalJob):
         return ''
 
     def get_for_crowd_scene(self):
-        print("AAAAAAAAAA")
-        print(self._task.asset.crowd.crowd_setup.for_crowd.scene.filename.get())
-        return self._task.asset.crowd.crowd_setup.for_crowd.scene.filename.get()
 
+        return self._task.asset.crowd.crowd_setup.for_crowd.scene.filename.get()
 
     def get_crowd_scene(self):
         return self._task.asset.crowd.crowd_setup.scene.filename.get()
