@@ -35,7 +35,7 @@ class ExportCrowdCacheAction(flow.Action):
         if button == "Cancel":
             return
         crowd_cache = self.get_crowd_cache()
-        crowd_cache.build()
+        crowd_cache.build_files()
 
     def get_crowd_cache(self):
         return self._context.task.crowd_cache
@@ -112,7 +112,7 @@ class ExportCrowdCacheJob(MayaLocalJob):
         utils.open_scene(crowd_fx_scene, maya_settings, worker.message)
 
         worker.set_progress(2, NB_STEPS, 'Exporting cache files')
-        self._task.crowd_cache.build(import_it=False)
+        self._task.crowd_cache.build_files(import_it=False)
 
         worker.set_progress(3, NB_STEPS, 'Triggering Validation Pipeline.')
         crowd_cache_folder.do_validate_last_version()
@@ -147,7 +147,7 @@ class GolaemCacheFolder(Folder):
     crowd_sim = flow.Parent()
     export_crowd_cache = flow.Child(ExportCrowdCacheJobAction)
 
-    def build(self, import_it=True):
+    def build_files(self, import_it=True):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.flow.common.dcc_scripts.maya import golaem
         start_frame = int(utils.cmds.playbackOptions(q=True, min=True))
