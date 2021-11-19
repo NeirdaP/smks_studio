@@ -195,7 +195,8 @@ class CrowdAssetSim(Task):
             # Validate layout file
             if self.crowd_layout.can_publish()[0]:
                 self.crowd_layout.do_publish("Published from Crowd Simulation validation", True)
-            self.crowd_layout.do_validate_last_version()
+            else:
+                self.crowd_layout.do_validate_last_version()
             self.crowd_layout.touch()
 
             # Validate cache folder

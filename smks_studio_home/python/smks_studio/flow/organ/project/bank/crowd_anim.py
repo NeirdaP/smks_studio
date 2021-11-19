@@ -310,7 +310,8 @@ class CrowdAnimTask(AssetTask):
             # Validate golaem motion
             if self.golaem_motion.can_publish()[0]:
                 self.golaem_motion.do_publish("Published from Crowd Simulation validation", True)
-            self.golaem_motion.do_validate_last_version()
+            else:
+                self.golaem_motion.do_validate_last_version()
             self.golaem_motion.touch()
 
             self.touch()

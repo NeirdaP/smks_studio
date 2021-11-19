@@ -4,11 +4,12 @@ Shared crowd module
 import logging
 import os
 from kabaret import flow, flow as flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksObject
 
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.file.golaem_cache import ExportCrowdCacheAction, ImportCrowdCacheAction
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob
+from smks_studio.flow.organ.project.settings import MayaUnits
 
 
 class RepathLayoutFiles(SmksAction):
@@ -405,3 +406,12 @@ class CrowdSetupContext(CrowdContext):
     export_gcg = flow.Child(ExportGlmModAction)
     export_mapping = flow.Child(ExportGolaemMappingAction)
     get_shader_attributes = flow.Child(GetShaderAttributes)
+
+
+class CrowdSettings(SmksObject):
+    """
+    Used to set default parameters when itinializing a crowd simulation
+    """
+    ICON = "settings"
+    crowd_simu_duration = flow.Param(500)
+    crowd_units = flow.Param(MayaUnits.DEFAULT, MayaUnits)

@@ -19,7 +19,7 @@ from smks_studio.flow.common.action.video import QuickTime
 from smks_studio.flow.common.action.images import BABImageType
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 
-from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings, MayaUnits
+from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
 from ..bank import FilmBank
 
@@ -27,6 +27,7 @@ from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
 from smks_studio.flow.organ.project.bank.crowd_asset_sim import CrowdAssetSim
 from ..bank.crowd_asset_sim_map import AddCrowdSimAction
+from ..shared.crowd import CrowdSettings
 
 
 class CreateEditCutAction(flow.Action):
@@ -173,15 +174,6 @@ class GlobalSettings(SmksObject):
         self.shots_start_frame.set(settings.shots_start_frame.get())
         self.bake_start_frame.set(settings.bake_start_frame.get())
         self.simulation_preroll.set(settings.simulation_preroll.get())
-
-
-class CrowdSettings(SmksObject):
-    """
-    Used to set default parameters when itinializing a crowd simulation
-    """
-    ICON = "settings"
-    crowd_simu_duration = flow.Param(500)
-    crowd_units = flow.Param(MayaUnits.DEFAULT, MayaUnits)
 
 
 class FilmSettings(Settings):

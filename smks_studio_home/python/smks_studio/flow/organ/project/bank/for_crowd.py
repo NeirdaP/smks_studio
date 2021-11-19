@@ -14,7 +14,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 from ..shared.crowd import CrowdSetupContext
 
 
-class BuildActorJob(MayaLocalJob):
+class InitForCrowdSceneJob(MayaLocalJob):
     validate = flow.BoolParam(True).ui(hidden=True)
     _task = flow.Parent(3)
 
@@ -59,65 +59,11 @@ class BuildActorJob(MayaLocalJob):
         return self._task.get_settings().get_maya_settings_dict()
 
 
-class BuildGolaemFilesJob(MayaLocalJob):
-
-    _task = flow.Parent(2)
-
-    def get_environment_namespace(self):
-        return "Maya", self._task.asset.crowd.crowd_setup.scene.get_environment_namespace()
-
-    def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
-        golaem_char = self.get_golaem_char()
-        golaem_model = self.get_golaem_model()
-        for_crowd_scene_path = self.get_for_crowd_scene_path()
-
-        maya_settings = self.get_maya_settings()
-
-        NB_STEPS = 3
-
-        worker.set_log_filename(self.get_log_filename())
-        worker.set_progress(1, NB_STEPS, "Opening For Crowd Scene.")
-        utils.open_scene(for_crowd_scene_path, maya_settings)
-
-        worker.set_progress(2, NB_STEPS, "Publishing GCHA file.")
-        golaem_char.lock_file()
-        golaem_char.do_publish("Published from For Crowd", True)
-        golaem_char.touch()
-
-        worker.set_progress(3, NB_STEPS, "Exporting GCG file.")
-        golaem_model.build()
-        golaem_model.do_publish("Published from For Crowd", True)
-        golaem_model.touch()
-
-        self._task.touch()
-
-    def get_maya_settings(self):
-        return self._task.get_settings().get_maya_settings_dict()
-
-    def get_golaem_char(self):
-        return self._task.asset.crowd.crowd_setup.golaem_character
-
-    def get_golaem_model(self):
-        return self._task.asset.crowd.crowd_setup.golaem_model
-
-    def get_for_crowd_scene_path(self):
-        return self._task.scene.get_valid_filename().replace("\\", "/")
-
-
-class BuildActorJobs(SingleRunningJobs):
+class InitForCrowdSceneJobs(SingleRunningJobs):
 
     @classmethod
     def mapped_type(cls):
-        return BuildActorJob
-
-
-class BuildGolaemFilesJobs(SingleRunningJobs):
-
-    @classmethod
-    def mapped_type(cls):
-        return BuildGolaemFilesJob
+        return InitForCrowdSceneJob
 
 
 class InitForCrowdAction(RunJobAction):
@@ -169,7 +115,7 @@ class ForCrowdScene(MayaTaskScene):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-setup?authuser=3"
     asset = flow.Parent(4).ui(hidden=True)
     initialize = flow.Child(InitForCrowdAction)
-    init_jobs = flow.Child(BuildActorJobs).ui(hidden=True)
+    init_jobs = flow.Child(InitForCrowdSceneJobs).ui(hidden=True)
 
 
 class ForCrowdContext(CrowdSetupContext):
@@ -189,7 +135,7 @@ class ForCrowd(AssetTask):
     scene = flow.Child(ForCrowdScene)
     open_for_crowd = flow.Child(OpenSceneAction)
     init_shortcut = flow.Child(InitForCrowdActionShortcut)
-    build_golaem_files_jobs = flow.Child(BuildGolaemFilesJobs).ui(hidden=True)
+    build_golaem_files_jobs = flow.Child(InitForCrowdSceneJobs).ui(hidden=True)
     tools = flow.Child(ForCrowdContext).ui(hidden=True)
 
     def env_namespace(self):

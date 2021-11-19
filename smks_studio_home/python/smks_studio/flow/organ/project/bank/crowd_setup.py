@@ -211,14 +211,16 @@ class CrowdSetup(AssetTask):
             gcha = self.get_gcha()
             if gcha.can_publish()[0]:
                 gcha.do_publish("Published from Crowd Setup Validation", True)
-            gcha.do_validate_last_version()
+            else:
+                gcha.do_validate_last_version()
             gcha.touch()
 
             # validate golaem model file (gcg)
             gcg = self.get_gcg()
             if gcg.can_publish()[0]:
                 gcg.do_publish("Published from Crowd Setup Validation", True)
-            gcg.do_validate_last_version()
+            else:
+                gcg.do_validate_last_version()
             gcg.touch()
 
             # validate golaem motion mapping (gmm)
@@ -226,7 +228,8 @@ class CrowdSetup(AssetTask):
             gmm = self.get_gmm()
             if gmm.can_publish()[0]:
                 gmm.do_publish("Published from Crowd Setup Validation", True)
-            gmm.do_validate_last_version()
+            else:
+                gmm.do_validate_last_version()
             gmm.touch()
 
             self.touch()

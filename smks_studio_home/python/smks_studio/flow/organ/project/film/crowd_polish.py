@@ -281,12 +281,13 @@ class CrowdPolishContext(CrowdContext):
 
 
 class CrowdPolish(Task):
-    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-polish?authuser=1"
     """
     Scene where all the Crowd Simulations are imported, before sending it to the lighting
     the alembic of the animation is also imported to have a preview of the whole shot with the crowd simulation.
     Creates a Crowd For Lighting scene when validated
     """
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-polish?authuser=1"
+
     ICON = 'crowd_polish'
 
     shot = flow.Parent(2).ui(hidden=True)
@@ -332,8 +333,9 @@ class CrowdPolish(Task):
             # Validate crowd layouts
             for layout in self.layouts.mapped_items():
                 if layout.can_publish()[0]:
-                    layout.do_publish("Published from Crowd Polish validation")
-                layout.do_validate_last_version()
+                    layout.do_publish("Published from Crowd Polish validation", True)
+                else:
+                    layout.do_validate_last_version()
                 layout.touch()
 
             self.touch()
