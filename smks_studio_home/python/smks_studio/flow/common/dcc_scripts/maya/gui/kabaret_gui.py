@@ -44,7 +44,6 @@ class MayaWindowManager(SmksWindowManager):
         dock = MayaDock(self.dock_closed, view, self.main_window)
         dock.setObjectName('Kabaret_%i' % (len(self._docks),))
         dock.setWindowTitle("Kabaret Context")
-
         # Auto tabify views of matching type name:
         self._docks.append(dock)
         dock.show_dock()
@@ -87,18 +86,19 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
             workspaces = cmds.lsUI(type='workspaceControl')
             sibling_workspace = ''
 
-            if cmds.workspaceControl(self.workspace_control, q=True, exists=True):
+            if cmds.workspaceControl(self.workspace_control, q=True, exists=True):  # Check if workspace exists
                 for workspace in workspaces:
                     if not cmds.workspaceControl(workspace, q=True, exists=True):
                         continue
                     if not cmds.workspaceControl(workspace, q=True, visible=True):
                         continue
-                    if 'main' in workspace.lower() or 'supa' in workspace.lower():
+                    if "ChannelBoxLayerEditor" in workspace:
                         sibling_workspace = workspace
                         break
+                # Put the workspace_control into the ChannelBoxLayer tab
                 if sibling_workspace:
                     cmds.workspaceControl(self.workspace_control, e=True,
-                                          dockToPanel=[sibling_workspace, 'left', True])
+                                          tabToControl=[sibling_workspace, -1])
 
         settings = QtCore.QSettings()
         showRepr = str(settings.value("kabaret/%s/showRepr" % self.workspace_control, ''))
