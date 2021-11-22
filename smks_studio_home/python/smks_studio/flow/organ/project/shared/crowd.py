@@ -290,7 +290,8 @@ class CreateShaderAttributesFromLookdev(flow.Action):
 
     def create_gcha_shader_attributes_nodes(self, gcha_file, maya_shader_attributes):
         """
-        :class:`FetchShaderAttributesJob`, :func:`FetchShaderAttributesJob.pop_result`
+        Fetch shader attributes from the lookdev scene and from this create the corresponding nodes in the GCHA File
+        See :class:`FetchShaderAttributesJob`, :func:`FetchShaderAttributesJob.pop_result`
 
         :param gcha_file:
         :param dict[list[str]] maya_shader_attributes: dict which associate shader attributes with their connected materials
