@@ -296,8 +296,9 @@ class SetupTask(AssetProductTask):
         return SetupProduct
 
     def on_validate(self, product):
-        super(SetupTask, self).on_validate(product)
         from .actors import ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor
+
+        super(SetupTask, self).on_validate(product)
 
         if isinstance(product, MayaSetupWork):
             asset_description = self.products.get_product_of_type(MayaAssetDescription, create=True)
