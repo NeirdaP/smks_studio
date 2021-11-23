@@ -304,7 +304,7 @@ class SetupTask(AssetProductTask):
             if not asset_description.main_source.get():
                 asset_description.main_source.set(product)
                 asset_description.generate(force=True, do_publish=True, do_validate=True)
-            self.ensure_product_from_work(product, MayaSetupWork, wait=False)
+            self.ensure_product_from_work(product, MayaSetupWork, wait_timeout=2)
 
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)

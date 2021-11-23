@@ -127,10 +127,10 @@ class LookdevTask(AssetProductTask):
 
         if isinstance(self._asset, SetTask):
             if isinstance(validated, BlenderLookdevWork):
-                self.ensure_product_from_work(validated, BlenderSceneDescription, wait=False)
+                self.ensure_product_from_work(validated, BlenderSceneDescription, wait_timeout=2)
             if isinstance(validated, BlenderSceneDescription):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.ensure_product_from_work(validated, SceneDescriptionActor, wait=False)
+                actor_task.ensure_product_from_work(validated, SceneDescriptionActor, wait_timeout=2)
         else:
             if isinstance(validated, BlenderLookdevWork):
                 thread = threading.Thread(target=self._create_lookdev_outputs, args=[validated])
