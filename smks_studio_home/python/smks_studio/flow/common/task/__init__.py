@@ -247,6 +247,43 @@ class ExploreTaskAction(ExploreEditAction):
         return self._task.path()
 
 
+class AvailableProductTask(flow.values.ChoiceValue):
+
+    _task = flow.Parent(2)
+    _tasks = flow.Parent(3)
+
+    def __init__(self, parent, value):
+        super(AvailableProductTask, self).__init__(parent, value)
+        self._types = dict()
+
+    def choices(self):
+        if not self._types:
+            self._types = self._tasks.available_task_types()
+        return ['-- Task Type --'] + list(self._types.keys())
+
+    def get_type(self):
+        try:
+            return self._types[self.get()]
+        except KeyError:
+            return next(iter(self._types.values()))
+
+
+class ChangeTaskTypeAction(SmksAction):
+
+    _tasks = flow.Parent(2)
+    _task = flow.Parent()
+
+    type = flow.Param('', AvailableProductTask)
+
+    USER_RESTRICTION = UserType.TECH
+    DEFAULT_MESSAGE = "Change type to:"
+
+    def run(self, button):
+        tasks = self._tasks
+        self._tasks.change_type(self._task.name(), self.type.get_type())
+        return self.get_result(goto=tasks.oid())
+
+
 class Task(SmksObject, FolderMixin):
 
     DEFAULT_ORDER = 100
@@ -273,6 +310,9 @@ class Task(SmksObject, FolderMixin):
 
     with flow.group("Actions"):
         remove_task = flow.Child(RemoveTask).ui(hidden=True)
+
+    with flow.group("Tech"):
+        change_type = flow.Child(ChangeTaskTypeAction)
 
     def update_from_prod_tracker(self):
         self.status.update_from_prod_tracker()

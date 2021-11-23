@@ -28,10 +28,10 @@ from .anim_export import (
     MayaAnimProduct, MayaPreBakeProduct
 )
 from .anim_ingest import AnimaBlastProduct
-from .shot_task import ShotProductTask
-from ..asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
-from ..casting.asset_actor_input import AssetActorInput
-from ...work_files.maya import MayaWork
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+from smks_studio.flow.burrow.work_files.maya import MayaWork
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -234,7 +234,7 @@ class ImportPrevizAction(SmksAction):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import bake
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from . import UbiPrevizMayaBaked
+        from .. import UbiPrevizMayaBaked
 
         try:
             previz_task = self._asset.get_task("Previz")

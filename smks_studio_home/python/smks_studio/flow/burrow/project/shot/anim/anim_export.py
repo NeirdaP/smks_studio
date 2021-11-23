@@ -2,6 +2,10 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import os
 import logging
 
@@ -17,9 +21,9 @@ from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJo
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 
-from ..asset.actors import MayaAnimActor
-from ..casting.asset_actor_input import AssetActorInput
-from ...products.maya import MayaProduct
+from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+from smks_studio.flow.burrow.products.maya import MayaProduct
 
 
 class ActorAnimChoices(SmksMultiChoice):
@@ -63,7 +67,7 @@ class ExportAnimData(SmksAction):
                 self.process.start()
 
     def generate_camera_alembic(self, product):
-        from .anim import CameraTask, MayaAnimCamWork
+        from .camera import CameraTask, MayaAnimCamWork
 
         camera_task = self._task.get_shot().get_task_of_type(CameraTask, create=True)
         file_name = "%s-CameraAnim" % self._shot.name()
@@ -394,9 +398,8 @@ class ExportAnimDataJob(OrganLocalJob):
 
         worker.set_progress(STEPS, STEPS, "Data Exported")
 
-
     def generate_camera_alembic(self, product):
-        from .anim import CameraTask, MayaAnimCamWork
+        from .camera import CameraTask, MayaAnimCamWork
 
         camera_task = self._task.get_shot().get_task_of_type(CameraTask)
         file_name = "%s-CameraAnim" % self._shot.name()

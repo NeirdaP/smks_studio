@@ -95,7 +95,7 @@ class UpdateProductAction(SmksAction):
 
 class AvailableProductType(flow.values.ChoiceValue):
 
-    _work = flow.Parent(3)
+    _task = flow.Parent(3)
 
     def __init__(self, parent, name):
         super(AvailableProductType, self).__init__(parent, name)
@@ -103,9 +103,9 @@ class AvailableProductType(flow.values.ChoiceValue):
 
     def choices(self):
         if not self.choices_dict:
-            self.choices_dict = dict((type.type_name(), type) for type in self._work.available_product_types())
+            self.choices_dict = dict((type.type_name(), type) for type in self._task.available_product_types())
             if self.choices_dict:
-                default = self._work.get_default_product_type()
+                default = self._task.get_default_product_type()
                 if default:
                     self.set_default_value(default.type_name())
                     self.set(default.type_name())
@@ -120,7 +120,7 @@ class AvailableProductType(flow.values.ChoiceValue):
         try:
             return self.choices_dict[self.get()]
         except KeyError:
-            return self._work.get_default_product_type()
+            return self._task.get_default_product_type()
 
 
 class CopyReadPath(SmksAction):

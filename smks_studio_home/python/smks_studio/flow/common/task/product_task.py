@@ -8,12 +8,14 @@ import logging
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
 
 from smks_studio.flow.common.file.path import FileMixin, FolderMixin
+from smks_studio.flow.common.user import UserType, AssignedUser
 
 from . import Task
 
