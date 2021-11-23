@@ -79,6 +79,7 @@ class SyncSequenceFromProdTracker(ActionMirror):
         self._mirrored.update_tasks_status.set(self.update_tasks_status.get())
         return super(SyncSequenceFromProdTracker, self).run(button)
 
+
 class Sequence(TasksGroupTask):
 
     TYPENAME = "Sequence"

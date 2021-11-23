@@ -21,25 +21,22 @@ from smks_studio.flow.common.task import TaskStatusValue
 from smks_studio.flow.common.task import OpenProdTracker, SetTaskStatusAction
 from smks_studio.flow.common.task import SetCancelledAction, SetDoneAction, SetTodoAction, SetInProgressAction
 
-from smks_studio.flow.common.file import copy_folder, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS
-
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.task.tasks import CopyAssetsAction
 from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
-from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaProduct, MayaAlembicBaked
+from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
 from smks_studio.flow.burrow.project.casting import Casting
 
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
-from .camera import CameraTask, CameraMayaProduct, CameraBaked
+from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
 
-from .layout import LayoutTask
-from .anim import BaseAnimTask, AnimTask, MayaAnimProduct, MayaPreBakeProduct
+from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
+from .anim import AnimTask, MayaPreBakeProduct
 from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
-from ...products.images.render import BlenderRenderProduct
 
 
 class Montage(SmksObject):
@@ -1063,7 +1060,7 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
 
     def build(self, job, worker):
         import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name, export_gpu_cache
+        from smks_studio.flow.common.dcc_scripts.maya.bake import export_gpu_cache
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         self.file.add_to_versioning()
@@ -1124,7 +1121,6 @@ class MakeUbiDelivery(CopyAssetsAction):
             return False
 
     def _init_files_to_copy(self, task, to_copy, logger, shot_name, json_data, scene_range):
-        import logging
         from smks_studio.flow.burrow.project.shot.comp import CompRenderProduct
 
         bool_exr_exist = False
@@ -1185,7 +1181,6 @@ class MakeUbiDelivery(CopyAssetsAction):
         return files_count
 
     def process(self, process_assets=True):
-        import shutil
         from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
         import logging
         import os
@@ -1385,8 +1380,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
             to_copy.add(output.get_direct_read_path())
 
     def _add_tasks_movies(self, task, to_copy):
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaAnimActor
         from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
         from smks_studio.utils.file import is_video
 
@@ -1417,7 +1410,6 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
     def _add_anim_task(self, task, to_copy, asset_dependencies, copy_outputs=False):
         import logging
-        import tempfile
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.asset import SetTask
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask, MayaActor
@@ -2261,7 +2253,7 @@ class Shots(Tasks):
         task.export_anim_data.run('')
 
     def make_anima_blast(self, shot, task, generate_now=True):
-        from smks_studio.flow.burrow.project.shot.anim_ingest import AnimaBlastProduct
+        from smks_studio.flow.burrow.project.shot.anim.anim_ingest import AnimaBlastProduct
         product = task.get_product_of_type(AnimaBlastProduct, create=True, strict=True)
         if generate_now:
             job = product.generate(force=True, do_publish=True, do_validate=True,

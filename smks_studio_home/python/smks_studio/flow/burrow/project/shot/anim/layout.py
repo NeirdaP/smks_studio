@@ -1,3 +1,7 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import os
 
 from kabaret import flow
@@ -12,10 +16,9 @@ from smks_studio.flow.burrow.products.maya.baked import (
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-from .anim import BaseAnimTask, AnimTask, BaseMayaContextTools
-from .split import SplitMirror, SplitGroup
-from ...work_files.maya import MayaWork
-
+from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaContextTools
+from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
+from smks_studio.flow.burrow.work_files.maya import MayaWork
 
 
 class ShowKabaretEditShotAction(SmksAction):

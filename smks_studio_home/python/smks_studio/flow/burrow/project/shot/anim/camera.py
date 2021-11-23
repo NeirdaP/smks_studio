@@ -1,3 +1,7 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+
 import os
 
 from kabaret import flow
@@ -9,8 +13,8 @@ from smks_studio.flow.burrow.products.maya.attributes_json import (
 from smks_studio.flow.burrow.products.maya.baked import (
     CameraBaked
 )
-from .anim import BaseAnimTask, MayaAnimWork
-from ..asset.actors import MayaAnimActor
+from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, MayaAnimWork
+from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
 
 
 class CameraMayaProduct(MayaProduct):
