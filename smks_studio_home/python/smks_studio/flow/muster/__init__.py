@@ -746,7 +746,12 @@ class Muster(SmksObject):
 
         # Set the version on the files we render:
         messager("Getting scene\nprogress:10")
-        valid_version = scene_object.get_valid_versions()[-1]
+        try:
+            valid_version = scene_object.get_valid_versions()[-1]
+        except IndexError:
+            logger.error("Cannot send this scene in Muster, there is no VALID versions !")
+            return
+
         scene_path = str(scene_object.get_version_path(version=valid_version, in_repo=True))
 
         vs_system.add_version_to_version(scene_object, "RENDER_" + version, vs_system.get_valid_version())
