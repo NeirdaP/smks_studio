@@ -191,8 +191,8 @@ class Asset(TasksGroupTask):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
 
     def update_from_prod_tracker(self):
-        """ Update the asset from the current production tracker
-        :return:
+        """
+        Update the asset from the current production tracker
         """
         from smks_studio.flow.common.prod_trackers import InvalidIDError
 

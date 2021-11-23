@@ -82,8 +82,6 @@ class CreateKitsuProject(flow.Action):
                 self.root().project().production_tracker_client().project_name.set(self.project_name.get())
             else:
                 logging.getLogger("kabaret.smks_studio").warning("This kitsu project already exist !")
-        else:
-            pass
 
 
 class KitsuClient(ProdTrackerClient):

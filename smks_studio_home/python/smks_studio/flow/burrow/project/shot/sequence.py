@@ -47,7 +47,7 @@ class RemoveThisSequenceAction(SmksAction):
 
 class SyncSequenceFromProdTracker(ActionMirror):
     """
-    Mirror Action that will use synchronize function of sync shots from prod tracker
+    Mirror Action of :class:`SyncShotsFromProdTracker`
     """
     _sequence = flow.Parent()
 

@@ -39,7 +39,7 @@ class TaskTypes(flow.values.ChoiceValue):
         return self.types[self.get()]
 
 
-class AddTask(flow.Action):
+class AddTask(SmksAction):
     ICON = 'add'
     _tasks = flow.Parent()
 
@@ -70,7 +70,7 @@ class AddTask(flow.Action):
 
         for task_name in task_names:
             if tasks.has_mapped_name(task_name):
-                self.message.set(self.message.get() + "\n <font color='orange'>%r already exists</font>" % task_name)
+                self.set_warning_message("<font color='orange'>%r already exists</font>" % task_name)
                 return self.get_result(close=False)
             else:
                 task = tasks.add(task_name, self.task_type.get_task_type())
