@@ -832,9 +832,9 @@ class MayaEnvironment(Environment):
             import sys
             import third_party
 
-            for path in sys.path:
-                print("Check python path", path)
-
+            # Force adding smks_core to sys.path, should be done before running maya by MayaEnvironment.setup
+            # but the muster template does not call it
+            # TODO: check this template and why this method is not called
             smks_core_path = self.smks_core_path.get()
             if not smks_core_path or not os.path.exists(smks_core_path):
                 smks_core_path = os.path.dirname(third_party.__file__)
