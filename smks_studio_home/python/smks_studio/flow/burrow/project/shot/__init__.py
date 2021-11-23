@@ -134,7 +134,7 @@ class ShotsFromRelatedSequence(SmksDynamicMap):
         if self._shot.is_sequence():
             ui["hidden"] = True
 
-    def mapped_names(self):
+    def mapped_names(self, page_num=0, page_size=None):
         """
         Display all the shot that are related except the shot himself
         """
