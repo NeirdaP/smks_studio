@@ -419,7 +419,7 @@ class FxScenes(flow.Map, FolderMixin):
         if exists:
             is_reversionned = child.is_versioned()
             if is_reversionned:
-                locker, is_me = child.get_lock_infos()
+                locker, is_me = child.get_lock_info()
                 if locker:
                     if is_me:
                         lock_info = 'Locked by You'
