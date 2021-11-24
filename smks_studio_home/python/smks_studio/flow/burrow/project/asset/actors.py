@@ -1006,6 +1006,7 @@ class ActorSanityCheckJob(OrganLocalJob):
 
         logger = logging.getLogger("kabaret.smks_studio.actors")
 
+        """
         try:
             asset.update_from_prod_tracker()
         except RuntimeError:
@@ -1013,7 +1014,7 @@ class ActorSanityCheckJob(OrganLocalJob):
             logger.error(traceback.format_exc())
             worker.warning("Cannot update prod tracker ! (See logs for more information)")
             return
-
+        """
         try:
             deliver_task = asset.get_task("Assets_Deliver")
         except flow.MappedNameError:

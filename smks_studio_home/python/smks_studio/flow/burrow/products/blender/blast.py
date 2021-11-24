@@ -278,7 +278,7 @@ class BlenderBlastProduct(BlenderProduct):
         prod_settings = self.root().project().admin.production_tracker
 
         if rvs_file is self.folder and prod_settings.auto_send_blender_blast_to_prod_tracker.get():
-            self._task.status.update_from_prod_tracker()
+            # self._task.status.update_from_prod_tracker()
             if self._task.status.get() == 'RND':  # Todo: Maybe add a param to change this status
                 self.send_to_prod_tracker.task_status.set('wts')
             self.send_to_prod_tracker.force_conversion.set(True)

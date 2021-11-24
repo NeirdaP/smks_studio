@@ -315,8 +315,13 @@ class Task(SmksObject, FolderMixin):
         change_type = flow.Child(ChangeTaskTypeAction)
 
     def update_from_prod_tracker(self):
-        self.status.update_from_prod_tracker()
-        self.assigned.update_from_prod_tracker()
+        """
+        Disable until we remade UX Kabaret
+        :return:
+        """
+        # self.status.update_from_prod_tracker()
+        # self.assigned.update_from_prod_tracker()
+        pass
 
     def compute_child_value(self, child_value):
         if child_value is self.head:

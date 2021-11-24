@@ -183,7 +183,7 @@ class ConfoAnimTask(BaseLightingTask):
                     if key_shot_product:
                         next_task.inputs.add_input_from_product(key_shot_product)
 
-                next_task.status.update_from_prod_tracker()
+                # next_task.status.update_from_prod_tracker()
                 work = next_task.get_default_work(create=True)
                 if not os.path.isfile(work.file_path()) or next_task.status.get() in ("TODO", "WTS"):
                     work.initialize(force=True, do_publish=True, do_validate=False)
@@ -230,6 +230,6 @@ class LightingTask(BaseLightingTask):
         if isinstance(product, BlenderProduct) or isinstance(product, RenderProduct):
             time.sleep(3)
             work = comp_task.get_default_work(create=True)
-            comp_task.status.update_from_prod_tracker()
+            # comp_task.status.update_from_prod_tracker()
             if not os.path.isfile(work.file_path()) or comp_task.status.get() in ("TODO", "WTS"):
                 work.initialize(force=True, do_publish=True, do_validate=False)

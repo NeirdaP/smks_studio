@@ -10,7 +10,7 @@ class SendAnimaBlastToProdTracker(SendBlastToProdTracker):
     _shot = flow.Parent(5)
 
     def _get_prod_tracker_id(self):
-        self._shot.update_from_prod_tracker()
+        #self._shot.update_from_prod_tracker()
         try:
             anima_deliver = self._shot.get_task("Anima_Delivery")
         except flow.MappedNameError:
