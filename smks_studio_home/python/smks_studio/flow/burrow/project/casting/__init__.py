@@ -562,7 +562,7 @@ class CleanCastingAction(SmksAction):
             if asset.name() in assets:
                 status = assets[asset.name()]
             else:
-                asset.update_from_prod_tracker()
+                # asset.update_from_prod_tracker()
                 assets[asset.name()] = asset.status.get()
                 status = asset.status.get()
             if status == STATUS_CANCELLED:
