@@ -800,14 +800,25 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
         self.running.set(True)
 
         #  Synchronize function param with the global function :
-        self._films.sync_films_from_prod_tracker.update_tasks_status.set(self.update_tasks_status.get())
-        self._films.sync_films_from_prod_tracker.update_castings.set(self.update_castings.get())
-        self._films.sync_films_from_prod_tracker.update_montage.set(self.update_montage.get())
-        self._films.sync_films_from_prod_tracker.running.set(self.running.get())
-        #  Using the global function of synchronizing
+        # self._films.sync_films_from_prod_tracker.update_tasks_status.set(self.update_tasks_status.get())
+        # self._films.sync_films_from_prod_tracker.update_castings.set(self.update_castings.get())
+        # self._films.sync_films_from_prod_tracker.update_montage.set(self.update_montage.get())
+        # self._films.sync_films_from_prod_tracker.running.set(self.running.get())
+        # #  Using the global function of synchronizing
         # self._sync_process = threading.Thread(target=self._films.sync_films_from_prod_tracker.synchronize,
-        #                                      args=[prod_tracker_sequence_shots])
-        self._sync_process.start()
+        #                                       args=[prod_tracker_sequence_shots])
+        # self._sync_process.start()
+
+        for shot_dict in prod_tracker_sequence_shots:
+            shot_name = shot_dict['name']
+            if shot_name.startswith('_'):
+                continue
+            try:
+                shot = self._shots.get_mapped(shot_name)
+            except flow.MappedNameError:
+                shot = self._shots.add(shot_name)
+            print(shot_dict, shot)
+            # shot.montage.first.set()
 
         self.running.set(False)
         self._shots.touch()
@@ -2559,7 +2570,7 @@ class Shots(Tasks):
                                            frames=duration.value)
             seq.montage.last.set(duration.value)
             seq._prod_tracker_id.set(seq_id)
-            # seq.update_from_prod_tracker()
+            seq.update_from_prod_tracker()
 
         shot_count = 0
         for track in tl.video_tracks():
@@ -2605,7 +2616,7 @@ class Shots(Tasks):
                         )
                         data["1-edit-order"] = i + 1
                         shot._prod_tracker_id.set(prod_tracker.add_shot(seq_name, shot_name, **data))
-                        # shot.update_from_prod_tracker()
+                        shot.update_from_prod_tracker()
                         shot.touch()
                         shot_count += 1
             if prod_tracker and seq_id:
