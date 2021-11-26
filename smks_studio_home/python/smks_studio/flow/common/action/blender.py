@@ -8,11 +8,43 @@ from smks_kabaret.flow import SmksObject
 
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
+class SupaSaveAction(flow.Action):
+    """
+    Action that save the blender scene and publish the scene (and validate if the param is True)
+    """
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+
+    publish_message = flow.Param('')
+    validate = flow.Param(True).ui(editor='bool')
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return ['Publish', 'Cancel']
+
+    def run(self, button):
+        if button == "Publish":
+            if self.publish_message.get() == '':
+                logger = logging.getLogger('kabaret.smks_studio.blender')
+                logger.info("You need to write a publish message to publish")
+                return
+            from smks_studio.flow.common.dcc_scripts.blender import utils
+
+            work_file = self._work.file
+            utils.save_scene(filepath=work_file.working_path())
+            work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
+
+
+
 
 class BlenderContext(SmksObject):
 
     _task = flow.Parent(4)
     _blender_edit = flow.Parent()
+
+    supa_save = flow.Child(SupaSaveAction)
 
     def load(self):
         """
