@@ -53,8 +53,8 @@ class SyncSequenceFromProdTracker(ActionMirror):
 
     only_missing = flow.BoolParam(True)
     update_montage = flow.BoolParam(False)
-    update_castings = flow.BoolParam(False)
-    update_tasks_status = flow.BoolParam(False)
+    _update_castings = flow.BoolParam(False)
+    _update_tasks_status = flow.BoolParam(False)
     DEFAULT_MESSAGE = "Synchronize from production tracker:"
     OK = "Synchronize"
 
@@ -63,7 +63,7 @@ class SyncSequenceFromProdTracker(ActionMirror):
 
     def __init__(self, parent, name):
         super(SyncSequenceFromProdTracker, self).__init__(parent, name)
-        self.set_mirrored_action(self._sequence.shots._sync_from_prod_tracker)
+        self.set_mirrored_action(self._sequence.shots.sync_from_prod_tracker)
 
     def _fill_ui(self, ui):
         super(SyncSequenceFromProdTracker, self)._fill_ui(ui)
@@ -75,8 +75,8 @@ class SyncSequenceFromProdTracker(ActionMirror):
         self._mirrored._sequence = self._sequence
         self._mirrored.only_missing.set(self.only_missing.get())
         self._mirrored.update_montage.set(self.update_montage.get())
-        self._mirrored.update_castings.set(self.update_castings.get())
-        self._mirrored.update_tasks_status.set(self.update_tasks_status.get())
+        self._mirrored._update_castings.set(self._update_castings.get())
+        self._mirrored._update_tasks_status.set(self._update_tasks_status.get())
         return super(SyncSequenceFromProdTracker, self).run(button)
 
 
@@ -117,7 +117,7 @@ class Sequence(TasksGroupTask):
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)
-        _sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
+        sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
 
     explore = flow.Child(ExploreEditAction)
 

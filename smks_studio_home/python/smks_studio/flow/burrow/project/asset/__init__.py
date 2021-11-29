@@ -1126,7 +1126,7 @@ class MakeUbiDelivery(CopyAssetsAction):
             asset = self._assets.get_mapped(asset_name)
             asset.status.update_from_prod_tracker()
             try:
-                asset.sync_with_prod_tracker.run("")
+                asset._sync_with_prod_tracker.run("")
             except:
                 logger.warning("%s not found in kitsu" % asset_name)
 
