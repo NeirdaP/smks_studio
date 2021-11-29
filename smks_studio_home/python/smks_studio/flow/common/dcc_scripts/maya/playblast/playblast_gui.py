@@ -460,6 +460,8 @@ class PlayBlastParams(CtrlWidget):
         for display_option in self.display_options:
             display_option.build_controls(self, group)
 
+        self.display_grid = self._add_bool(group, 'Display grid')
+
         self.hud_options.add_to_ctrl_widget(self)
 
         group = self._add_group('More options')
@@ -701,6 +703,11 @@ class PlayBlastParams(CtrlWidget):
             ret['display_options'] = [
                 (display_option.__class__.__name__, display_option.active) for display_option in self.display_options
             ]
+        except:
+            raise self.ParamError('Display Options')
+
+        try:
+            ret['display_grid'] = self.display_grid.isChecked()
         except:
             raise self.ParamError('Display Options')
 
