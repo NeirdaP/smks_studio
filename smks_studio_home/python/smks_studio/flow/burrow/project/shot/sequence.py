@@ -75,8 +75,8 @@ class SyncSequenceFromProdTracker(ActionMirror):
         self._mirrored._sequence = self._sequence
         self._mirrored.only_missing.set(self.only_missing.get())
         self._mirrored.update_montage.set(self.update_montage.get())
-        self._mirrored.update_castings.set(self.update_castings.get())
-        self._mirrored.update_tasks_status.set(self.update_tasks_status.get())
+        self._mirrored._update_castings.set(self._update_castings.get())
+        self._mirrored._update_tasks_status.set(self._update_tasks_status.get())
         return super(SyncSequenceFromProdTracker, self).run(button)
 
 
