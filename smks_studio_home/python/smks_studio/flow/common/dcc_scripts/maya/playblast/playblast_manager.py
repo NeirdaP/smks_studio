@@ -1265,9 +1265,9 @@ class PlayBlastManager(object):
                 h=height,
             )
 
-    def _do_blast(self, type, blast):
+    def _do_blast(self, blast_type, blast):
         '''
-        :param type: must be one of .cmds.MOV / .cmds.SEQ Todo: Maybe change this name
+        :param type: must be one of .cmds.MOV / .cmds.SEQ 
         :param (BlastInfos) blast: object that contain all the UI setting parameters
         '''
         from ..utils import get_all_audios
@@ -1286,7 +1286,7 @@ class PlayBlastManager(object):
                 blast.camera = maya.cmds.shot(shot, q=True, currentCamera=True)
 
                 blasts.append((
-                    path, type, maya.cmds.shot(shot, q=True, currentCamera=True),
+                    path, blast_type, maya.cmds.shot(shot, q=True, currentCamera=True),
                     None, start, end,
                     blast.display_types, blast.bg_color,
                     blast.supa_distord_compatible, blast.display_options, blast.hud_options, blast.display_grid,
@@ -1297,7 +1297,7 @@ class PlayBlastManager(object):
             if '*' in blast.sounds:
                 blast.sounds = get_all_audios(blast.start, blast.end)
             blasts = [(
-                path, type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
+                path, blast_type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
                 blast.bg_color, blast.supa_distord_compatible, blast.display_options,
                 blast.hud_options, blast.display_grid, blast.width, blast.height, blast.scale
             )]
