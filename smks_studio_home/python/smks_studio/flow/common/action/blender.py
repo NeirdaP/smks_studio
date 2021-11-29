@@ -13,7 +13,6 @@ class SupaSaveAction(flow.Action):
     Action that save the blender scene and publish the scene (and validate if the param is True)
     """
     _task = flow.Parent(4)
-    _work = flow.Parent(2)
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
@@ -23,6 +22,21 @@ class SupaSaveAction(flow.Action):
 
     def get_buttons(self):
         return ['Publish', 'Cancel']
+
+    def get_work_file(self):
+        """
+        Try to get the working file with Burrow's nomenclature and try Organ's before
+        :return: The working file
+        """
+        try:
+            work_file = self._mng.parent._mng.file
+        except AttributeError:
+            logger = logging.getLogger('kabaret.smks_studio.blender')
+            logger.info("No work file has been founded, are you out of the pipeline ?")
+            # Todo: Test with organ and try to get the working file correctly
+        else:
+            return work_file
+
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender import utils
@@ -35,11 +49,15 @@ class SupaSaveAction(flow.Action):
             logger.info("You need to write a publish message to publish")
             return
 
-        work_file = self._work.file
-        utils.save_scene(filepath=work_file.working_path())
-        work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
-
-
+        work_file = self.get_work_file()
+        try:
+            work_file_path = work_file.working_path()
+        except AttributeError:
+            logger = logging.getLogger('kabaret.smks_studio.blender')
+            logger.info("No working path has been founded")
+        else:
+            utils.save_scene(filepath=work_file_path)
+            work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
 
 
 class BlenderContext(SmksObject):
