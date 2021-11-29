@@ -25,16 +25,19 @@ class SupaSaveAction(flow.Action):
         return ['Publish', 'Cancel']
 
     def run(self, button):
-        if button == "Publish":
-            if self.publish_message.get() == '':
-                logger = logging.getLogger('kabaret.smks_studio.blender')
-                logger.info("You need to write a publish message to publish")
-                return
-            from smks_studio.flow.common.dcc_scripts.blender import utils
+        from smks_studio.flow.common.dcc_scripts.blender import utils
 
-            work_file = self._work.file
-            utils.save_scene(filepath=work_file.working_path())
-            work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
+        if button == "Cancel":
+            return
+        
+        if self.publish_message.get() == '':
+            logger = logging.getLogger('kabaret.smks_studio.blender')
+            logger.info("You need to write a publish message to publish")
+            return
+
+        work_file = self._work.file
+        utils.save_scene(filepath=work_file.working_path())
+        work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
 
 
 
