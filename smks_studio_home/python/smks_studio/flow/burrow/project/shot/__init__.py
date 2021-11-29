@@ -817,8 +817,10 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
                 shot = self._shots.get_mapped(shot_name)
             except flow.MappedNameError:
                 shot = self._shots.add(shot_name)
-            print(shot_dict, shot)
-            # shot.montage.first.set()
+
+            if self.update_montage.get():
+                shot.montage.first.set(shot_dict['data']['frame_in'])
+                shot.montage.last.set(shot_dict['data']['frame_out'])
 
         self.running.set(False)
         self._shots.touch()
