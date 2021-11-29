@@ -177,7 +177,7 @@ class UpdateShotFromProdTracker(UpdateFromProdTracker):
     _shot = flow.Parent()
 
     def run(self, button):
-        _shot.update_shot_from_prod_tracker()
+        self._shot.update_shot_from_prod_tracker()
 
 class SetShotTodoAction(SetTodoAction):
     """
@@ -764,8 +764,8 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
     running = flow.BoolParam().ui(hidden=True)
     only_missing = flow.BoolParam(True)
     update_montage = flow.BoolParam(False)
-    update_castings = flow.BoolParam(False)
-    update_tasks_status = flow.BoolParam(False)
+    _update_castings = flow.BoolParam(False)
+    _update_tasks_status = flow.BoolParam(False)
     DEFAULT_MESSAGE = "Synchronize from production tracker:"
     OK = "Synchronize"
 
@@ -774,9 +774,9 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
         self._sync_process = None
 
     def get_buttons(self):
-        #if self.running.get():
-            #self.message.set("Synchronizing is currently running")
-            #return [self.CANCEL]
+        if self.running.get():
+            self.message.set("Synchronizing is currently running")
+            return [self.CANCEL]
         return super(SyncShotsFromProdTracker, self).get_buttons()
 
     def run(self, button):
@@ -784,6 +784,8 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
 
         if button is self.CANCEL:
             return
+
+        self.running.set(True)
 
         prod_tracker = self.root().project().production_tracker_client()
         prod_tracker_shots = prod_tracker.get_shots()
@@ -797,17 +799,28 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
             if current_sequence_name in prod_tracker_sequence_name:
                 prod_tracker_sequence_shots.append(prod_tracker_shot)
 
-        self.running.set(True)
-
         #  Synchronize function param with the global function :
-        self._films.sync_films_from_prod_tracker.update_tasks_status.set(self.update_tasks_status.get())
-        self._films.sync_films_from_prod_tracker.update_castings.set(self.update_castings.get())
-        self._films.sync_films_from_prod_tracker.update_montage.set(self.update_montage.get())
-        self._films.sync_films_from_prod_tracker.running.set(self.running.get())
-        #  Using the global function of synchronizing
+        # self._films.sync_films_from_prod_tracker.update_tasks_status.set(self.update_tasks_status.get())
+        # self._films.sync_films_from_prod_tracker.update_castings.set(self.update_castings.get())
+        # self._films.sync_films_from_prod_tracker.update_montage.set(self.update_montage.get())
+        # self._films.sync_films_from_prod_tracker.running.set(self.running.get())
+        # #  Using the global function of synchronizing
         # self._sync_process = threading.Thread(target=self._films.sync_films_from_prod_tracker.synchronize,
-        #                                      args=[prod_tracker_sequence_shots])
-        self._sync_process.start()
+        #                                       args=[prod_tracker_sequence_shots])
+        # self._sync_process.start()
+
+        for shot_dict in prod_tracker_sequence_shots:
+            shot_name = shot_dict['name']
+            if shot_name.startswith('_'):
+                continue
+            try:
+                shot = self._shots.get_mapped(shot_name)
+            except flow.MappedNameError:
+                shot = self._shots.add(shot_name)
+
+            if self.update_montage.get():
+                shot.montage.first.set(shot_dict['data']['frame_in'])
+                shot.montage.last.set(shot_dict['data']['frame_out'])
 
         self.running.set(False)
         self._shots.touch()
@@ -1883,7 +1896,7 @@ class Shots(Tasks):
 
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
-    _sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
+    sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
 
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action

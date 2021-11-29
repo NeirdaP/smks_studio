@@ -270,7 +270,8 @@ class BlastInfos(object):
         'published_version',
         'meta_file',
         'sounds_files',
-        'use_sequencer'
+        'use_sequencer',
+        'display_grid'
     )
 
     @classmethod
@@ -305,7 +306,7 @@ class BlastInfos(object):
     @classmethod
     def create(cls, blast_path, scene_path, type, camera, sounds,
                start, end, width, height, scale, bg_color,
-               supa_distord_compatible, display_types, display_options, hud_options, use_sequencer=False):
+               supa_distord_compatible, display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
         path = blast_path
         timestamp = time.time()
         blast_dir = str(int(timestamp))
@@ -339,6 +340,7 @@ class BlastInfos(object):
         blast.timestamp = timestamp
         blast.hud_options = hud_options
         blast.use_sequencer = use_sequencer
+        blast.display_grid = display_grid
         blast.has_mov = False
         blast.has_seq = False
         blast.seq_disk_range = (-1, -1)
@@ -363,7 +365,7 @@ class BlastInfos(object):
         self.hud_options = {}
         self.published_version = None
         self.seq_disk_range = (-1, -1)
-        self.use_sequencer = self.supa_distord_compatible = self.has_mov = self.has_seq = False
+        self.use_sequencer = self.supa_distord_compatible = self.has_mov = self.has_seq = self.display_grid = False
 
         self.reset()
 
@@ -388,6 +390,7 @@ class BlastInfos(object):
         self.scene_path = ''
         self.sounds_files = None
         self.meta_file = None
+        self.display_grid = False
 
     def info_name(self):
         return 'infos.py'
@@ -588,7 +591,7 @@ class PlayBlastManager(object):
 
     def check_context(self, type, camera, sounds, start, end, width, height,
                       scale, bg_color, supa_distord_compatible,
-                      display_types, display_options, hud_options, use_sequencer=False):
+                      display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
         maya = self._get_maya()
 
         try:
@@ -620,7 +623,7 @@ class PlayBlastManager(object):
         return True, ""
 
     def blast(self, type, camera, sounds, start, end, width, height, scale, bg_color, supa_distord_compatible,
-              display_types, display_options, hud_options, use_sequencer=False):
+              display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
         """
         Make a new blast into the defined local path.
         :param type: Blast type, can be playblast_manager.MOV or playblast_manager.SEQ. the first one make a video blast and
@@ -641,13 +644,14 @@ class PlayBlastManager(object):
         :param hud_options: dict with different parameter defining HUD appearance ('text_background', 'text_color',
         'block_size', ...)
         :param use_sequencer: Use the maya camera sequencer to make the blast
+        :param display_grid: Show the grid inside the blast
         :return: the created blast info (see BlastInfo)
         """
         scene_name = self._assert_current_scene()
         blast = BlastInfos.create(self.local_path, scene_name, type, camera, sounds,
                                   start, end, width, height, scale, bg_color,
                                   supa_distord_compatible, display_types,
-                                  display_options, hud_options, use_sequencer)
+                                  display_options, hud_options, use_sequencer, display_grid=display_grid)
         logging.getLogger('kabaret.organ.playblast').debug('Blast Created: %s', blast.path)
         self._do_blast(type, blast)
         return blast
@@ -771,7 +775,7 @@ class PlayBlastManager(object):
                                  verticalFilmOffset=0)
         return restore_data
 
-    def _apply_display_overrides(self):
+    def _apply_display_overrides(self, display_grid=False):
         maya = self._get_maya()
         restore_data = {}
 
@@ -786,7 +790,7 @@ class PlayBlastManager(object):
                 ('polymeshes', 1),
                 ('lights', 0),
                 ('cameras', 0),
-                ('grid', 0),
+                ('grid', display_grid),
                 ('hulls', 0),
                 ('joints', 0),
                 ('ikHandles', 0),
@@ -1080,7 +1084,7 @@ class PlayBlastManager(object):
 
     @contextlib.contextmanager
     def _blast_context(self, cam, start, end, display_types,
-                       bg_color, supa_distord_compatible, display_options, hud_options):
+                       bg_color, supa_distord_compatible, display_options, hud_options, display_grid):
         maya = self._get_maya()
         is_gui = not maya.cmds.about(batch=True)
         cam = cam or self.default_camera
@@ -1090,7 +1094,7 @@ class PlayBlastManager(object):
         maya.cmds.optionVar(intValue=('playblastOverrideViewport', True))
         self._apply_playblast_display(display_types)
         restore_data.update(self._apply_cam_overrides(supa_distord_compatible))
-        restore_data.update(self._apply_display_overrides())
+        restore_data.update(self._apply_display_overrides(display_grid=display_grid))
 
         if is_gui and hud_options is not None:
             restore_data.update(self._add_playblast_hud(cam, start, end, hud_options))
@@ -1101,7 +1105,7 @@ class PlayBlastManager(object):
 
         restore_data.update(self._apply_background_overrides(bg_color))
         display_options_instances = self._apply_playblast_display_options(display_options)
-        
+
         try:
             yield
         except:
@@ -1222,11 +1226,11 @@ class PlayBlastManager(object):
         return meta_file
 
     def _do_one_blast(self, path, type, camera, sounds, start, end, display_types, bg_color,
-                      supa_distord_compatible, display_options, hud_options, width, height, scale):
+                      supa_distord_compatible, display_options, hud_options, display_grid, width, height, scale):
         maya = self._get_maya()
 
         with self._blast_context(camera, start, end, display_types, bg_color,
-                                 supa_distord_compatible, display_options, hud_options):
+                                 supa_distord_compatible, display_options, hud_options, display_grid):
             dir, filename = os.path.split(path)
             filename = filename.split('.')[0]
             if not os.path.exists(dir):
@@ -1242,9 +1246,6 @@ class PlayBlastManager(object):
                 if not os.path.exists(dir):
                     os.makedirs(dir)
 
-            print("BLAST: %s -> %s" % (start, end))
-            print("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA : ", start)
-            print("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB : ", end)
             maya.cmds.playblast(
                 startTime=start,
                 endTime=end,
@@ -1264,10 +1265,10 @@ class PlayBlastManager(object):
                 h=height,
             )
 
-    def _do_blast(self, type, blast):
+    def _do_blast(self, blast_type, blast):
         '''
-        type must be one of .cmds.MOV / .cmds.SEQ
-        :param (BlastInfos) blast:
+        :param type: must be one of .cmds.MOV / .cmds.SEQ 
+        :param (BlastInfos) blast: object that contain all the UI setting parameters
         '''
         from ..utils import get_all_audios
         maya = self._get_maya()
@@ -1285,10 +1286,10 @@ class PlayBlastManager(object):
                 blast.camera = maya.cmds.shot(shot, q=True, currentCamera=True)
 
                 blasts.append((
-                    path, type, maya.cmds.shot(shot, q=True, currentCamera=True),
+                    path, blast_type, maya.cmds.shot(shot, q=True, currentCamera=True),
                     None, start, end,
                     blast.display_types, blast.bg_color,
-                    blast.supa_distord_compatible, blast.display_options, blast.hud_options,
+                    blast.supa_distord_compatible, blast.display_options, blast.hud_options, blast.display_grid,
                     blast.width, blast.height,
                     cmds.shot(shot, q=True, scale=True)
                 ))
@@ -1296,10 +1297,11 @@ class PlayBlastManager(object):
             if '*' in blast.sounds:
                 blast.sounds = get_all_audios(blast.start, blast.end)
             blasts = [(
-                path, type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
+                path, blast_type, blast.camera, blast.sounds, blast.start, blast.end, blast.display_types,
                 blast.bg_color, blast.supa_distord_compatible, blast.display_options,
-                blast.hud_options, blast.width, blast.height, blast.scale
+                blast.hud_options, blast.display_grid, blast.width, blast.height, blast.scale
             )]
+
         self._make_meta_data_file(blast)
         for blast in blasts:
             self._do_one_blast(*blast)
