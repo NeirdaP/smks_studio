@@ -403,8 +403,7 @@ class OpenCacheLibrary(SmksAction):
         cache_lib = simCacheLib.SimCacheLib()
         errors = []
         for cache in self._layout_group.get_crowd_caches():
-            print("AAAAAAAAAAA")
-            print(cache)
+
             cache_folder_path = cache.get_direct_read_path()
             cache_files = glob.glob(os.path.join(cache_folder_path, "*.gscb"))
             for cache_file in cache_files:
