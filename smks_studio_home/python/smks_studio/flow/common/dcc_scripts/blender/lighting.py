@@ -13,7 +13,7 @@ def create_aov(aov_name, view_layer=None):
     if not view_layer:
         view_layer = bpy.context.scene.view_layers[0]
 
-    aov = view_layer.cycles.aovs.add()
+    aov = view_layer.aovs.add()
     aov.name = aov_name
 
     return aov
