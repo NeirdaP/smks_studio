@@ -221,8 +221,9 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
 
     def _fill_ui(self, ui):
         from smks_studio.flow.burrow.project.shot import LayoutTask
+        from smks_studio.flow.burrow.project.shot.sequence import Sequence
 
-        if isinstance(self._task, LayoutTask):
+        if isinstance(self._task, LayoutTask) and isinstance(self._task._mng.parent._mng.parent, Sequence):
             ui["hidden"] = False
         else:
             ui["hidden"] = True
@@ -533,8 +534,8 @@ class SendToProdTracker(ProdTrackerAction):
         from smks_studio.flow.burrow.project.shot import CompTask
         from smks_studio.flow.burrow.project.shot import LightingTask
         from smks_studio.flow.burrow.project.shot import ConfoAnimTask
-
         from smks_studio.flow.burrow.project.asset import LookdevTask
+
         from smks_studio.flow.burrow.project.asset import Asset
 
         prod_tracker = project.production_tracker_client()
@@ -579,13 +580,16 @@ class SendToProdTracker(ProdTrackerAction):
                 task_name = prod_settings.confo_anim_task_name.get()
 
         # Not a Layout with split option and not an Asset
-        if not (isinstance(self._task, LayoutTask) and self.layout_option.get() == self.SPLITTED_SHOT):
+
+        if not (isinstance(self._task, LayoutTask) and self.layout_option.get() == self.SPLITTED_SHOT) and\
+                not isinstance(self._task._mng.parent._mng.parent, Sequence):
             id = self._task._prod_tracker_id.get()
             # Make sure that the current task is on Kitsu
             if id == 0 or isinstance(self._task, AnimTask):  # The task's id has to be change when it change the task type
                 if task_name == '':
                     logging.getLogger('kabaret.smks_studio.settings').warning(
                         "Any production tracker name has been set for this type of task")
+                    return
                 else:
                     if isinstance(self._shot, Asset):
                         id = self._get_prod_tracker_asset_task_id_by_name(task_name, asset_name)
@@ -596,6 +600,7 @@ class SendToProdTracker(ProdTrackerAction):
             if not id:
                 logging.getLogger('kabaret.smks_studio.settings').warning(
                     "Any task has been found with this name")
+                return
 
             project = self.root().project()
             preset = self.conversion_preset.get_preset()
