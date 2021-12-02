@@ -199,7 +199,11 @@ class FixRefPathsAction(SmksAction):
 
 class ImportStoryboardAction(flow.Action):
 
+    _work = flow.Parent(2)
     _shot = flow.Parent(6)
+
+    def allow_context(self, context):
+        return self._shot.is_sequence()
 
     def needs_dialog(self):
         return False
@@ -227,8 +231,11 @@ class ImportStoryboardAction(flow.Action):
 
 class ImportPrevizAction(SmksAction):
 
-    _asset = flow.Parent(6)
     _work = flow.Parent(2)
+    _shot = flow.Parent(6)
+
+    def allow_context(self, context):
+        return self._shot.is_sequence()
 
     def run(self, button):
         import maya.cmds as cmds
@@ -290,6 +297,21 @@ class SynchronizeCasting(flow.Action):
             self._work.update()
 
 
+class ShowMayaEditShotAction(SmksAction):
+    ICON = 'edit_shot'
+
+    _work = flow.Parent(2)
+    _shot = flow.Parent(6)
+
+    def allow_context(self, context):
+        return self._shot.is_sequence()
+
+    def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
+        editor = create_panel(self._work)
+        editor.show()
+
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
@@ -303,6 +325,7 @@ class BaseMayaContextTools(MayaContext):
     fix_refs_path = flow.Child(FixRefPathsAction)
     import_board = flow.Child(ImportStoryboardAction)
     import_previz = flow.Child(ImportPrevizAction)
+    edit_shot = flow.Child(ShowMayaEditShotAction)
 
 
 class MayaAnimWork(MayaWork):
@@ -505,7 +528,7 @@ class MayaAnimWork(MayaWork):
         if not shot:
             self._shot.load_shot_sounds_in_maya()
         else:
-            shot_in = sequence_in + shot.montage.first.get()
+            shot_in = sequence_in + int(shot.montage.first.get())
             sounds_list = shot.get_all_sounds()
             for sound in sounds_list:
                 try:
@@ -524,20 +547,26 @@ class MayaAnimWork(MayaWork):
 
         messager("Load Camera of Shot %s" % shot.name())
 
-        shot_in = sequence_in + shot.montage.first.get()
-        shot_out = sequence_in + shot.montage.last.get()
+        shot_in = sequence_in + int(shot.montage.first.get()) - 1  # Ex: 1 + 1001 - 1 = 1001
+        shot_out = sequence_in + int(shot.montage.last.get()) - 1
 
         shot_camera_task = shot.get_task_of_type(CameraTask, create=True)
         camera_product = None
 
         for out in shot_camera_task.outputs.mapped_items():
-            input_path = out.get_direct_read_path()
-            if not input_path.endswith('.ma'):
+            camera_path = out.get_direct_read_path()
+            if not camera_path.endswith('.ma'):
                 continue
-            camera_product = out
+            if os.path.isfile(camera_path):
+                camera_product = out
 
-        if not camera_product:
-            camera_product = shot_camera_task.reset_camera(create=True, wait=True)
+        try:
+            camera_name = camera_product._camera_name.get()
+        except AttributeError:
+            camera_name = None
+
+        if not camera_name:
+            camera_product = shot_camera_task.reset_camera(wait=True)
 
         i = 0
         camera_path = ''
@@ -573,22 +602,25 @@ class MayaAnimWork(MayaWork):
 
         camera_smart_path = make_smart_path(camera_path)
         if cmds.namespace(exists=ns):
-            asset_list = [asset for asset in cmds.namespaceInfo(listNamespace=True)]
-            cmds.namespace(set=ns)
-
-            for asset in asset_list:
-                if cmds.referenceQuery(asset, isNodeReferenced=True):
-                    messager('EXISTS AND IS REFERENCED : {0}'.format(ns))
-                    camera_node_list = maya_utils.reload_reference(camera_smart_path, namespace=ns, messager=messager)
-                else:
-                    messager('EXISTS BUT NOT REFERENCED : {0}'.format(ns))
-                    cmds.namespace(set=':')
-                    camera_node_list = maya_utils.add_reference(
-                        camera_smart_path, namespace=ns, parent=camera_parent, messager=messager)
+            ref_node = None
+            try:
+                ref_node = cmds.referenceQuery(camera_smart_path, referenceNode=True)
+            except RuntimeError:  # no corresponding reference
+                pass
+            if ref_node:
+                messager('EXISTS AND IS REFERENCED : {0}'.format(ns))
+                camera_node_list = maya_utils.reload_reference(camera_smart_path, namespace=ns, messager=messager)
+            else:
+                messager('EXISTS BUT NOT REFERENCED : {0}'.format(ns))
+                cmds.namespace(set=':')
+                camera_node_list = maya_utils.add_reference(
+                    camera_smart_path, namespace=ns, parent=camera_parent, messager=messager
+                )
         else:
             messager('The Camera %s is not in the scene' % ns)
             camera_node_list = maya_utils.add_reference(
-                camera_smart_path, namespace=ns, parent=camera_parent, messager=messager)
+                camera_smart_path, namespace=ns, parent=camera_parent, messager=messager
+            )
 
         self.file.dependencies.list.add_item_from(camera_smart_path, camera_product.file)
 
@@ -708,8 +740,8 @@ class MayaAnimWork(MayaWork):
                         maya_utils.ensure_reference(make_smart_path(camera_product.get_direct_read_path()),
                                                     topass[shot.name()])
 
-                    shot_in = sequence_in + shot.montage.first.get()
-                    shot_out = sequence_in + shot.montage.last.get()
+                    shot_in = sequence_in + int(shot.montage.first.get())
+                    shot_out = sequence_in + int(shot.montage.last.get())
                     nodes = cmds.namespaceInfo(topass[shot.name()], listNamespace=True, dagPath=True, recurse=True)
                     cameras = cmds.ls(nodes, type='camera')
                     for cam in cameras:
