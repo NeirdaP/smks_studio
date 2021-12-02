@@ -73,7 +73,7 @@ class Montage(SmksObject):
             last = self.last.get()
         else:
             last = first + self.nb_frames.get() - 1
-        return first, last
+        return int(first), int(last)
 
     def get_range_with_preroll(self):
         first, last = self.get_scene_range()

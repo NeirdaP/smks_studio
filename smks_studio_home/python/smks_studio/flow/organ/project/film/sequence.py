@@ -548,7 +548,7 @@ class SequenceBABPDPlayer(BABPDPlayer):
 class SequenceMontage(Montage):
 
     def get_scene_range(self):
-        return self.first.get(), self.last.get()
+        return int(self.first.get()), int(self.last.get())
 
     def set_scene_range(self, first, last):
         self.first.set(first)
