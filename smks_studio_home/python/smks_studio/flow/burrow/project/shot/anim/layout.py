@@ -33,23 +33,6 @@ class ShowKabaretEditShotAction(SmksAction):
         editor.show()
 
 
-class ShowMayaEditShotAction(SmksAction):
-    ICON = 'edit_shot'
-
-    _work = flow.Parent(2)
-
-    def run(self, button):
-        from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
-        editor = create_panel(self._work)
-        editor.show()
-
-
-class LayoutMayaContextTool(BaseMayaContextTools):
-    ICON = 'maya_tools'
-
-    edit_shot = flow.Child(ShowMayaEditShotAction)
-
-
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
 
