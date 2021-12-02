@@ -292,8 +292,16 @@ class MayaBlastProduct(MayaProduct):
                 worker.message(sounds_files)
 
         # COPY
-        to_copy = [os.path.join(src_path, file) for file in glob.glob1(src_path, src_pattern)
-                   if first <= get_frame_id(file) <= last] + sounds_files
+        to_copy = []
+        for file in glob.glob1(src_path, src_pattern):
+            try:
+                frame_id = get_frame_id(file)
+            except ValueError:
+                frame_id = 0
+            if first <= frame_id <= last:
+                to_copy.append(os.path.join(src_path, file))
+        to_copy += sounds_files
+
         for copy_file in to_copy:
             worker.message('Copying %s -> %s' % (copy_file, dst))
             shutil.copy(copy_file, dst)
