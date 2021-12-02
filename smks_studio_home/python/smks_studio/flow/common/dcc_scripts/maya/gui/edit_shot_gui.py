@@ -96,7 +96,7 @@ def select_visible_assets(maya, frame, layout, shot):
         camera = maya.cmds.modelPanel(model_panel, q=True, camera=True)
 
     objects = visible_assets_in_cameras(shot, maya, camera, frame)
-    maya.cmds.select(maya.cmds.listRelatives(objects, c=True, type="mesh"), replace=True)
+    maya.cmds.select(maya.cmds.listRelatives(objects, c=True, type="mesh", fullPath=True), replace=True)
 
 
 def add_assets_to_shot(layout, shot, objects):
