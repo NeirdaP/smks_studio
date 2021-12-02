@@ -16,34 +16,27 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 
 class RemoveThisSequenceAction(SmksAction):
-    SHOW_IN_PARENT_INLINE = False
-
     _sequence = flow.Parent()
     _sequences = flow.Parent(2)
 
-    confirm = flow.Param('')
+    DEFAULT_MESSAGE = 'Please confirm by entering "CONFIRM" in the confirm field.'
+    OK = "Remove !"
 
-    def allow_context(self, context):
-        return True
-
-    def get_buttons(self):
-        self.confirm.set('')
-        self.message.set('NO UNDO!, please confirm by entering "CONFIRM" in the confirm field.')
-        return ['Ok', 'Cancel']
+    confirm = flow.SessionParam(False).ui(editor="bool")
 
     def run(self, button):
-        if button == 'Cancel':
-            return self.get_result(close=True)
+        if button is self.CANCEL:
+            return
 
-        if self.confirm.get() != 'CONFIRM':
-            self.message.set('Please enter "CONFIRM" in the confirm field!')
-            self.confirm.set('')
+        if not self.confirm.get():
+            self.set_error_message('Please check "Confirm" !')
             return self.get_result(close=False)
 
-        if button == 'Ok':
-            seqs = self._sequences  # store it because the relation will no longer be valid after remove!
-            seqs.remove(self._sequence.name())
-            seqs.touch()
+        seqs = self._sequences  # store it because the relation will no longer be valid after remove!
+        seqs.remove(self._sequence.name())
+        seqs.touch()
+        return self.get_result(goto=seqs._mng.parent.oid())
+
 
 class SyncSequenceFromProdTracker(ActionMirror):
     """
@@ -121,6 +114,9 @@ class Sequence(TasksGroupTask):
 
     explore = flow.Child(ExploreEditAction)
 
+    def is_sequence(self):
+        return True
+
     def get_settings(self):
         return self.film.get_settings()
 
@@ -135,6 +131,89 @@ class Sequence(TasksGroupTask):
         if get_sorted:
             shots = sorted(shots, key=lambda shot: shot.montage.first.get())
         return shots
+
+    def get_casting(self):
+        return self.casting
+
+    def get_casting_info(self, base_casting=None):
+        '''
+        Return a dict of:
+             casted_id -> [bank, asset_type, name, index, namespace, for_anim]
+
+        Used by some clients with client.cmds.Projects.call()
+        '''
+        return self.get_casting().get_casting_info(base_casting)
+
+    def get_shots_info(self, base_casting=None):
+        '''
+        Returns a list of:
+            {'name': str, 'first': int, 'last': int, 'casting': <casting_info>, 'anim_scene':str}
+        where <casting_info> is the same format as returned by self.get_casting_info()
+
+        Used by some clients with client.cmds.Projects.call()
+        '''
+        ret = []
+        for shot in self.get_sequence_shots():
+            ret.append(
+                {
+                    'name': shot.name(),
+                    'first': shot.montage.first.get(),
+                    'last': shot.montage.last.get(),
+                    'casting': shot.get_casting_info(base_casting),
+                    'cameras': shot.get_cameras(),
+                    'anim_scene': shot.path(),
+                }
+            )
+        return ret
+
+    def set_shots_info(self, info):
+        '''
+        Update some Montage objectslib.
+        the 'infos' argument must match the return value of self.get_shots_info()
+        (the anim_scene key is not used and can be missing)
+        '''
+        import logging
+
+        logger = logging.getLogger('kabaret.organ')
+        errors = []
+        assets = self.root().project().assets
+
+        for shot_info in info:
+            shot_name = shot_info.get('name')
+            try:
+                shot = self.shots.get_mapped(shot_name)
+            except flow.MissingChildError:
+                shot = self.shots.add(shot_name)
+            if 'first' in shot_info:
+                shot.montage.first.set(shot_info['first'])
+            if 'last' in shot_info:
+                shot.montage.last.set(shot_info['last'])
+
+            current_casting_namespaces = shot.casting.mapped_names()
+            casted_infos = shot_info.get('casting', [])
+            for namespace, item in casted_infos.items():
+                if namespace not in current_casting_namespaces:
+                    bank_name, asset_type, asset_name, cast_id, namespace, for_anim_scene = item
+                    asset = None
+                    try:
+                        asset = assets.get_mapped(asset_name)
+                    except:
+                        pass
+                    if asset:
+                        try:
+                            shot.casting.add_asset(asset, cast_id)
+                        except ValueError:
+                            pass
+                    else:
+                        errors.append('Error Gettting %s asset %s/%s' % (asset_type, bank_name, asset_name))
+
+            for ns in current_casting_namespaces:
+                if ns not in casted_infos:
+                    shot.casting.remove(ns)
+            shot.casting.touch()
+
+        if errors:
+            logger.error("Following errors occurred:\n - " + '\n - '.join(errors))
 
     def get_cameras(self):
         # TODO: set camera name from CameraTask
@@ -169,7 +248,6 @@ class CreateSequenceAction(SmksAction):
 
         self.message.set('Sequence %r created.' % (seq_name,))
         self._sequences.touch()
-
 
 
 class Sequences(SmksMap, FolderMixin):
