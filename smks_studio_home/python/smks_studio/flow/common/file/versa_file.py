@@ -152,6 +152,8 @@ class VersaSystem(VersioningSystem):
             return result and result > 0
 
     def add_to_versioning(self, file):
+        from subprocess import list2cmdline
+
         try:
             os.makedirs(os.path.dirname(file.path()))
         except OSError:
@@ -161,6 +163,9 @@ class VersaSystem(VersioningSystem):
             self.send_command('add_folder "%s"' % file.path())
         else:
             self.send_command('add_file "%s"' % file.path())
+        data = json.dumps({'author': getpass.getuser(), 'message': "First Version",
+                           'versions': [self.get_valid_version()], 'from_head': not file.is_folder()})
+        self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
 
     def get_locker(self, file):
         file = file.path()

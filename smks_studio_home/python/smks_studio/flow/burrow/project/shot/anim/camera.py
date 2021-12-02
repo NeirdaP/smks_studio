@@ -19,9 +19,16 @@ from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
 
 class CameraMayaProduct(MayaProduct):
 
+    _camera_name = flow.Param()
+
     def _process_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.reap_references(worker.message)
+        for camera in utils.ls(cameras=True):
+            if utils.cmds.listRelatives(camera, parent=True):
+                worker.message("Finding camera {}".format(camera))
+                self._camera_name.set(camera)
+                break
         utils.save_scene(self.file.path())
 
 
@@ -35,7 +42,7 @@ class ResetCamAction(SmksAction):
     _cam = flow.Parent()
 
     def run(self, button):
-        self._cam.reset_camera(create=True)
+        self._cam.reset_camera()
 
 
 class MayaCamWork(MayaAnimWork):
@@ -100,34 +107,34 @@ class CameraTask(BaseAnimTask):
         # if not len(self.inputs):
         #     self.reset_camera()
 
-    def reset_camera(self, create=False, wait=False):
+    def reset_camera(self, wait=False):
         import time
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
         self.inputs.clear()
 
         cam = self.root().project().assets.get_default_cam()
         cam = cam.get_task_of_type(ActorizationTask)
-        if cam:
-            input = self.inputs.add_input_from_product(cam.get_product_of_type(MayaAnimActor, create=True))
-            self.works.clear()
-            self.products.clear()
-            work = self.works.add_work_from(input, MayaCamWork)
-            output = self.products.add_product_from(work, CameraMayaProduct)
-            output.main_source.set(work)
+        if not cam:
+            raise RuntimeError("Cannot make camera for shot, there is no camera asset !")
 
-            if create:
-                job = work.initialize(force=True, do_publish=True, do_validate=True)
-                if wait:
-                    job.wait()
-                    time.sleep(3.5)
-                    output_job = output.make_product_jobs.running_job.get()
-                    if output_job:
-                        output_job.wait()
-                    else:
-                        output.generate(force=True, do_publish=True, do_validate=True).wait()
-                    time.sleep(3.5)
-            return output
-        return None
+        input = self.inputs.add_input_from_product(cam.get_product_of_type(MayaAnimActor, create=True))
+        self.works.clear()
+        self.products.clear()
+        work = self.works.add_work_from(input, MayaCamWork)
+        output = self.products.add_product_from(work, CameraMayaProduct)
+        output.main_source.set(work)
+
+        job = work.initialize(force=True, do_publish=True, do_validate=True)
+        if wait:
+            job.wait()
+            time.sleep(3.5)
+            output_job = output.make_product_jobs.running_job.get()
+            if output_job:
+                output_job.wait()
+            else:
+                output.generate(force=True, do_publish=True, do_validate=True).wait()
+            time.sleep(3.5)
+        return output
 
     def available_product_types(self):
         return [CameraMayaProduct, CameraAnimMayaProduct, CameraBaked, CameraAttributesJsonProduct]

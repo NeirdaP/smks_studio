@@ -282,9 +282,12 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         build_work_jobs = flow.Child(InitWorkJobs)
 
     def __init__(self, parent, name):
+        from smks_studio.flow.common.file.file import File, Folder
+
         super(BaseWork, self).__init__(parent, name)
-        if self.file._basename.get() != self.basename.get():
-            self.file._basename.set(self.basename.get())
+        if isinstance(self.file, (File, Folder)):
+            if self.file._basename.get() != self.basename.get():
+                self.file._basename.set(self.basename.get())
 
     @classmethod
     def type_name(cls):

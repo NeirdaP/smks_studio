@@ -1083,7 +1083,8 @@ def reload_reference(ref_scene_path, namespace, messager=None):
         node = cmds.referenceQuery(ref_scene_path, referenceNode=True)
         cmds.file(ref_scene_path, unloadReference=node)
         cmds.file(ref_scene_path, loadReference=node)
-        return cmds.file(ref_scene_path, selectAll=True)
+        cmds.file(ref_scene_path, selectAll=True)
+        return cmds.ls(sl=True)
 
 
 def reference_path(ref, resolved=False):
