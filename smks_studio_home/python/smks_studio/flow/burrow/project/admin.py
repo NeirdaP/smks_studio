@@ -250,6 +250,7 @@ class ProdTrackerSettings(SmksObject):
     compositing_task_name = flow.Param("Compositing")
     confo_anim_task_name = flow.Param("Confo anim")
     lookdev_task_name = flow.Param("Lookdev")
+    confo_layout_task_name = flow.Param("Layout")
 
 
 class Admin(SmksObject):
