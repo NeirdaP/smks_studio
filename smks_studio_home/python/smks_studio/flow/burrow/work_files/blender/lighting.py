@@ -735,11 +735,22 @@ class RenderSettingJsonExport(flow.Action):
             return
 
 
+class InitSettingsAction(SmksAction):
+
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        import logging
+        self._work.apply_blender_settings()
+        logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
+
+
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
 
     update_inputs = flow.Child(UpdateInputsAction)
+    init_settings = flow.Child(InitSettingsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
@@ -1266,8 +1277,6 @@ class BlenderLightingWork(BlenderWork):
 
         first, last = self._shot.montage.get_scene_range()
 
-
-
         if not scene:
             import bpy
             scene = bpy.context.scene
@@ -1278,10 +1287,9 @@ class BlenderLightingWork(BlenderWork):
         # Set frame to the 1001
         scene.frame_set(1001)
 
-        if not isinstance(self, BlenderConfoAnimWork):
-            project = self.root().project()
-            json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
-            apply_render_settings(json_file.path(), create_comp_tree=False)
+        project = self.root().project()
+        json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
+        apply_render_settings(json_file.path(), create_comp_tree=False)
 
     def is_actor_anim(self, namespace):
         from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
