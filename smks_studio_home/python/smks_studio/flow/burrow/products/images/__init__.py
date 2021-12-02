@@ -578,6 +578,8 @@ class SendToProdTracker(ProdTrackerAction):
                 task_name = prod_settings.lighting_task_name.get()
             elif isinstance(self._task, ConfoAnimTask):
                 task_name = prod_settings.confo_anim_task_name.get()
+            elif isinstance(self._task, LayoutTask):
+                task_name = prod_settings.confo_layout_task_name.get()
 
         # Not a Layout with split option and not an Asset
 
