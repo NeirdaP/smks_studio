@@ -95,7 +95,7 @@ class BakeJob(MayaLocalJob):
                 pass
             else:
                 self._pulled = True
-                anim_scene.force_local.set(LocalModeValue.LOCAL if is_local else LocalModeValue.REMOTE)
+                anim_scene.force_local.set(LocalModeValue.REMOTE)
         else:
             # TODO: use local but ensure if it's the VALID version (To Dig)
             pass
@@ -169,7 +169,6 @@ class BakeJob(MayaLocalJob):
     def final(self):
         if self._pulled:
             # if file has been pulled, restore old state
-
             anim_scene = self._bake_group.bake_task.shot.anim.scene
             if self._original_local_mode is not None:
                 anim_scene.force_local.set(self._original_local_mode)

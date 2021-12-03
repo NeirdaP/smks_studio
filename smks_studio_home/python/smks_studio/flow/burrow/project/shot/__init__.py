@@ -135,12 +135,9 @@ class ShotsFromRelatedSequence(SmksDynamicMap):
         if self._shot.is_sequence():
             ui["hidden"] = True
 
-    def mapped_names(self, page_num=0, page_size=None):
+    def mapped_names(self):
         """
         Display all the shot that are related except the shot himself
-        :param page_num:
-        :param page_size:
-        :return:
         """
         shot_names = []
         if not self._shot.is_sequence():
@@ -180,14 +177,15 @@ class OpenShotProdTracker(OpenProdTracker):
 class UpdateShotFromProdTracker(UpdateFromProdTracker):
     _shot = flow.Parent()
 
-
     def run(self, button):
         _shot.update_shot_from_prod_tracker()
 
 class SetShotTodoAction(SetTodoAction):
     """
-    Override of the run function to work with shot task // WIP
+    Override of SetTodoAction for Burrow
+    Todo: Rework UX usage of status
     """
+
     def run(self, button):
         super(SetTaskStatusAction, self).run(button)
         id = self._task._prod_tracker_id.get()
@@ -203,7 +201,8 @@ class SetShotTodoAction(SetTodoAction):
 
 class SetShotInProgressAction(SetInProgressAction):
     """
-    Override of the run function to work with shot task /// WIP
+    Override of SetInProgressAction for Burrow
+    Todo: Rework UX usage of status
     """
     def run(self, button):
         super(SetTaskStatusAction, self).run(button)
@@ -219,7 +218,8 @@ class SetShotInProgressAction(SetInProgressAction):
 
 class SetShotDoneAction(SetDoneAction):
     """
-    Override of the run function to work with shot task /// WIP
+    Override of SetDoneAction for Burrow
+    Todo: Rework UX usage of status
     """
     def run(self, button):
 
@@ -236,7 +236,8 @@ class SetShotDoneAction(SetDoneAction):
 
 class SetShotCancelledAction(SetCancelledAction):
     """
-    Override of the run function to work with shot task /// WIP
+    Override of SetCancelledAction for Burrow
+    Todo: Rework UX usage of status
     """
     def run(self, button):
         super(SetTaskStatusAction, self).run(button)
@@ -253,9 +254,6 @@ class SetShotCancelledAction(SetCancelledAction):
 class ShotStatus(TaskStatusValue):
 
     with flow.group("Set Status"):
-        """
-        Override of the group "Set Status" for Shot task /// WIP
-        """
         to_do = flow.Child(SetShotTodoAction)
         in_progress = flow.Child(SetShotInProgressAction)
         done = flow.Child(SetShotDoneAction)
@@ -433,14 +431,12 @@ class Shot(TasksGroupTask):
     def update_task_from_prod_tracker(self):
         """
         Update tasks of the current shot
-        :return:
         """
         pass
 
     def update_casting_from_prod_tracker(self):
         """
         Todo: Get the casting from the sequences
-        :return:
         """
         from smks_studio.flow.common.prod_trackers import InvalidIDError
         from smks_studio.flow.common.task import STATUS_CANCELLED
@@ -506,6 +502,7 @@ class Shot(TasksGroupTask):
 
     def update_montage_from_prod_tracker(self):
         """
+        Todo: Make it work again with this base
         self._prod_tracker_id.get_shot()
 
         for i, prod_tracker_shot in enumerate(prod_tracker_shots):
@@ -579,9 +576,6 @@ class Shot(TasksGroupTask):
         return False
 
     def title(self):
-        #if self.is_sequence():
-        #    return "%s - %s" % (self.film.get(), self.sequence.get())
-        #return "%s - %s" % (self.sequence.get(), self.shot.get())
         return self.name()
 
     def files_prefix(self):
@@ -759,8 +753,8 @@ class GoToSettings(flow.Action):
 
 class SyncShotsFromProdTracker(ProdTrackerAction):
     """
-    Will update the shot of the current sequences.
-    Take the list list of dict shots from the prod tracker, filter it to get only the sequence shots.
+    Will update the shots of the current sequence.
+    Take the list of dict shots from the prod tracker, filter it to get only the sequence shots.
     Use the function of synchronize films from prod tracker.
     """
 
@@ -1769,7 +1763,7 @@ class AddShot(AddTask):
 
         for shot_name in shot_names:
             if shots.has_mapped_name(shot_name):
-                self.message.set(self.message.get() + "<div style='text-align=center'> <font color='orange'>%s already exists</font><div/>" % shot_name)
+                self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
                 shot = shots.add(shot_name)

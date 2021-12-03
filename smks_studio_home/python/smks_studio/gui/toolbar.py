@@ -1,5 +1,9 @@
+import logging
 import os
 import getpass
+
+from PySide2.QtGui import QCursor
+from PySide2.QtWidgets import QMenu, QHBoxLayout, QLabel, QPushButton, QApplication
 
 try:
     from importlib import reload
@@ -41,13 +45,19 @@ class SmksSessionToolBar(SessionToolBar):
         self.message_btn = QtWidgets.QPushButton(self)
         self.connect_btn = QtWidgets.QPushButton(self)
 
+        #Licence menu
+        self.licence_btn = QtWidgets.QPushButton(self)
+
+
+        #Volume panel
         self.mute_btn = QtWidgets.QPushButton(self)
         self.volume_slider = SoundSlider(self)
 
         self.buttons = [self.message_btn, self.launcher_btn,
                         self.supa_network_btn, self.supa_newsletter_btn, self.supa_help_btn, self.supa_ticket_support_btn,
                         self.supa_discord_btn,
-                        self.connect_btn]
+                        self.connect_btn,
+                        self.licence_btn]
 
         self.show_color_dialog_action = QtWidgets.QAction(self)
         self.change_profile_action = QtWidgets.QAction(self)
@@ -75,9 +85,10 @@ class SmksSessionToolBar(SessionToolBar):
         self.insertWidget(actions[0], self.icon_lbl)
         self.update_user_picture()
         label = '<h3>%s</h3>' % getpass.getuser()
+        self.user_label.setText(label)
+
 
         # Session information
-        self.user_label.setText(label)
         label = '<h5>%s [%s]</h5>' % (
             self.session.session_name(),
             self.session.cmds.Cluster.get_cluster_name(),
@@ -90,7 +101,6 @@ class SmksSessionToolBar(SessionToolBar):
             self.insertWidget(sep_action, button)
 
         # volume slider
-
         self.insertWidget(actions[4], self.mute_btn)
         self.insertWidget(actions[4], self.volume_slider)
         self.setStyleSheet("QSlider::handle:horizontal {"
@@ -159,6 +169,11 @@ class SmksSessionToolBar(SessionToolBar):
         icon = resources.get_icon(('icons.gui', 'user'))
         self.connect_btn.setIcon(icon)
         self.connect_btn.clicked.connect(self.change_user_dialog)
+
+        icon = resources.get_icon(('icons.gui', 'key_licence'))
+        self.licence_btn.setIcon(icon)
+        self.licence_btn.clicked.connect(self.user_licence_dialog)
+        self.licence_btn.setToolTip("User's licence info")
 
         icon = resources.get_icon(('icons.flow', 'volume'))
         self.mute_btn.setIcon(icon)
@@ -288,6 +303,98 @@ class SmksSessionToolBar(SessionToolBar):
             os.system(cls.SUPA_DISCORD_COMMAND)
             time.sleep(2)
         os.startfile(cls.SUPA_DISCORD)
+
+    def copy_to_clipboard(self, text):
+        """
+        Clear the current clipboard and set the given text inside the clipboard
+        :param (str) text: Text that will be added to clipboard
+        :return: Clipboard QApplication object
+        """
+        clipboard = QApplication.clipboard()
+        clipboard.clear()
+        clipboard.setText(text)
+        return clipboard
+
+
+    def user_licence_dialog(self):
+        """
+        Initialization of user's licence windows that permit to copyclipboard logging licences informations
+        :return:
+        """
+        from qtpy.QtWidgets import QDialog, QGridLayout, QGroupBox
+        from qtpy.QtCore import Qt
+        global_settings = self.session.cmds.Flow.get_global_settings()
+
+        dialog = QDialog(self.parentWidget())
+
+        dialog.setWindowTitle("User's licence")
+        dialog.setFixedSize(370, 140)
+
+        global_layout = QGridLayout()
+
+        maya_group = QGroupBox("Maya")
+        maya_layout = QGridLayout()
+
+        #Login Label
+        login_lbl = QLabel()
+        login_lbl.setText("<b>Login </b>")
+
+        #Password Label
+        password_lbl = QLabel()
+        password_lbl.setText("<b>Password </b>")
+
+        # Maya Account Label
+        lbl_maya_licence = QLabel()
+        maya_login = global_settings.get("maya_license_info")[1]
+        lbl_maya_licence.setText("<i>"+maya_login+"</i>")
+        #   Make it Selectable
+        text_flags = lbl_maya_licence.textInteractionFlags()
+        lbl_maya_licence.setTextInteractionFlags(text_flags | Qt.TextSelectableByMouse)
+
+        # Maya Password Label
+        lbl_maya_password = QLabel()
+        maya_password = global_settings.get("maya_license_info")[3]
+        lbl_maya_password.setText("<i>"+maya_password+"</i>")
+        #   Make it Selectable
+        text_flags = lbl_maya_password.textInteractionFlags()
+        lbl_maya_password.setTextInteractionFlags(text_flags | Qt.TextSelectableByMouse)
+
+        clipboard_icon = resources.get_icon(('icons.gui', 'copy_clipboard'))
+
+        # Copy Clipboard Maya Licence Account Button
+        btn_clipboard_maya_licence_account = QPushButton()
+        btn_clipboard_maya_licence_account.setIcon(clipboard_icon)
+        btn_clipboard_maya_licence_account.setToolTip("Copy to clipboard")
+        btn_clipboard_maya_licence_account.setCursor(QCursor(Qt.PointingHandCursor))
+        btn_clipboard_maya_licence_account.clicked.connect(lambda: self.copy_to_clipboard(maya_login))
+        btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
+
+        # Copy Clipboard Maya Licence Password Button
+        btn_clipboard_maya_password = QPushButton()
+        btn_clipboard_maya_password.setIcon(clipboard_icon)
+        btn_clipboard_maya_password.setToolTip("Copy to clipboard")
+        btn_clipboard_maya_password.setCursor(QCursor(Qt.PointingHandCursor))
+        btn_clipboard_maya_password.clicked.connect(lambda: self.copy_to_clipboard(maya_password))
+        btn_clipboard_maya_licence_account.setMinimumSize(25, 30)
+
+        # Placement in the layout
+
+        # First line from left to right
+        maya_layout.addWidget(login_lbl, 0, 0)
+        maya_layout.addWidget(lbl_maya_licence, 0, 1)
+        maya_layout.addWidget(btn_clipboard_maya_licence_account, 0, 2)
+
+        # Second line from left to right
+        maya_layout.addWidget(password_lbl, 1, 0)
+        maya_layout.addWidget(lbl_maya_password, 1, 1)
+        maya_layout.addWidget(btn_clipboard_maya_password, 1, 2)
+
+        maya_group.setLayout(maya_layout)
+
+        global_layout.addWidget(maya_group)
+        dialog.setLayout(global_layout)
+
+        dialog.exec_()
 
     def change_user_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QMessageBox
@@ -471,7 +578,7 @@ class SmksSessionToolBar(SessionToolBar):
                                                          "CSS Files (*.css)")
         if filename[0]:
             settings.setValue('css_file', filename[0])
-        StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
+            StylesManager.get().get_style(SmksStyle.STYLE_NAME).update()
 
     def change_font(self):
         settings = QtCore.QSettings()

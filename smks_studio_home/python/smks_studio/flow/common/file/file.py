@@ -1127,7 +1127,7 @@ class LocalModeValue(flow.values.ChoiceValue):
         'Only Local': LOCAL
     })
 
-    DEFAULT_VALUE = 0
+    DEFAULT_VALUE = -1
 
     def choices(self):
         return self.CHOICES.keys()
@@ -1153,7 +1153,7 @@ class File(Versionable, FileMixin):
     _user_who_pulled = flow.OrderedStringSetParam()
 
     # historically a boolean but switched to an enum
-    force_local = flow.Param(LocalModeValue.DEFAULT_VALUE, UserValue).ui(editable=False, hidden=True, editor="bool")
+    force_local = flow.Param(LocalModeValue.DEFAULT_VALUE, UserValue).ui(editable=False, hidden=True)
 
     with flow.group("File"):
         explore = flow.Child(ExploreEditAction)
@@ -1171,6 +1171,11 @@ class File(Versionable, FileMixin):
 
     def __init__(self, parent, name):
         super(File, self).__init__(parent, name)
+
+        # historically force_local param was a boolean, if value is still a boolean
+        # remove set value to get LocalModeValue.DEFAULT_VALUE
+        if isinstance(self.force_local.get(), bool):
+            self.force_local.revert_to_default()
         
     def touch(self):
         self.sum_up.touch()
@@ -1179,7 +1184,7 @@ class File(Versionable, FileMixin):
 
     def compute_child_value(self, child_value):
         if child_value is self.filename:
-            self.filename.set(self.path())
+            self.filename.set(self.working_path())
         elif child_value is self.local_file:
             self.local_file.set(self.local_path())
         else:
@@ -1672,7 +1677,6 @@ class File(Versionable, FileMixin):
 
             shutil.move(local_file, trash_dst)
             self._user_who_pulled.remove(self.session_uid())
-        self.force_local.set(False)
 
     def push_to_remote(self, remove_local, progress_visitor=None):
         import shutil
@@ -1697,8 +1701,6 @@ class File(Versionable, FileMixin):
             shutil.copy2(local_path, original_path)
         if remove_local:
             self.trash_local()
-
-        self.force_local.set(False)
 
         self.touch()
         self.filename.touch()
