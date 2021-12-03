@@ -1,3 +1,4 @@
+import logging
 
 import bpy
 import json
@@ -13,7 +14,7 @@ def create_aov(aov_name, view_layer=None):
     if not view_layer:
         view_layer = bpy.context.scene.view_layers[0]
 
-    aov = view_layer.aovs.add()
+    aov = view_layer.cycles.aovs.add()
     aov.name = aov_name
 
     return aov
@@ -73,7 +74,8 @@ def assign_aov(aov_name, objects=None, aov_library_file=None):
         aov_output.name = aov_name
         aov_output.location = (posx, posy + 200)
 
-        node_tree.links.new(aov_node_group.outputs[0], aov_output.inputs[0])
+        if aov_node_group.outputs and aov_output.inputs:
+            node_tree.links.new(aov_node_group.outputs[0], aov_output.inputs[0])
 
 
 def apply_render_settings(json_path, create_comp_tree=True):
