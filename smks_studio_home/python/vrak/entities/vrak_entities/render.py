@@ -528,7 +528,7 @@ class VrayExporter(_Render):
         except:
             export_path = str(self.vrscene_export_folder)
 
-        start_time = print_time("-_-_-_-Start of Export-_-_-_-S")
+        start_time = print_time("-_-_-_-Start of Export-_-_-_-")
 
         self.do_packaging = True
         exec_context.build_all_entities()
