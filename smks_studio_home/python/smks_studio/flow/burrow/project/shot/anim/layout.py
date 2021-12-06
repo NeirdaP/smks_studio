@@ -61,6 +61,10 @@ class LayoutTask(BaseAnimTask):
                 new_product.generate(force=True, do_publish=True, do_validate=True)
         if not self._shot.is_sequence() and isinstance(product, MayaLayoutProduct):
             anim_task = self.get_shot().get_task_of_type(AnimTask, create=True)
+
+            anim_task.inputs.clear()
+            anim_task.copy_actor_inputs_from_task(self)
+
             input = anim_task.inputs.add_input_from_product(product)
             work = anim_task.get_default_work(create=True)
             work.main_source.set(input)

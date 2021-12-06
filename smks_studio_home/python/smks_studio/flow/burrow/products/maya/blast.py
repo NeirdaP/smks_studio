@@ -257,12 +257,14 @@ class MayaBlastProduct(MayaProduct):
         local_path = os.path.join(tempfile.mkdtemp(), os.path.basename(anim_scene.path()).split('.', 1)[0])
         os.makedirs(local_path)
         worker.message("Blast into %s" % local_path)
-        worker.message("Camera: %s, Sounds: %r" % (camera, sounds))
+        worker.message("\tRange: {} {}".format(first, last))
+        worker.message("\tCamera: %s, Sounds: %r" % (camera, sounds))
         self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-2, first+5, width*0.5, height*0.5)
         blast = self._blast(job, worker, camera, sounds, local_path, source.get_direct_read_path(), first-5, last, width, height)
         blast.start = first
         blast.end = last
-        worker.message("Blast path: %s" % blast.path)
+
+        worker.message("Blast path: {}".format(blast.path))
 
         # Create Folder in server + version it
         vs_system = self.root().project().versioning_system()

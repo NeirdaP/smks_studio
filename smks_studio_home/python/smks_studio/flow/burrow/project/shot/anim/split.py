@@ -155,11 +155,12 @@ class SplitJob(MayaLocalJob):
                 shot.load_shot_sounds_in_maya()
                 rigging_anim.split_layout(
                     layout_scene, work.file.path(), shots_start_frame, first, last,
-                    references, original_first, original_last, to_delete=to_delete, messager=worker.message
+                    references, original_first, original_last,
+                    to_delete=to_delete, split_visitor=work.synchronize_casting_from_scene, messager=worker.message
                 )
+
                 worker.message("Publish %s" % work.file.path())
                 work.file.do_publish('Split %s' % layout_scene, True)
-            confo_task.inputs.update_from_casting()
 
             if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')

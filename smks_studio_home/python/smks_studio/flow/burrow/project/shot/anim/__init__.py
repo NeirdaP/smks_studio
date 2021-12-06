@@ -438,7 +438,7 @@ class MayaAnimWork(MayaWork):
         handled = False
         reference = ''
 
-        if not is_update and self._shot.shot.get():
+        if not is_update and not self._shot.is_sequence():
             return
 
         if isinstance(input, ProductRefInput):
@@ -680,10 +680,10 @@ class MayaAnimWork(MayaWork):
 
         maya_utils.set_range(first, last, messager)
 
-        if self._shot.shot.get():  # If Anim Shot
+        if not self._shot.is_sequence():  # If Anim Shot
             self.load_shot_sounds()
 
-        ##  Layout init
+        # Layout init
         if not is_update:
             maya_utils.clean_sequencer()
             maya_utils.clear_sound_files()
@@ -691,7 +691,7 @@ class MayaAnimWork(MayaWork):
             camera_parent = cmds.ls("ASSETS|CM") or maya_utils.make_transforms("ASSETS|CM")
             if isinstance(camera_parent, list):
                 camera_parent = camera_parent[0]
-            if self._shot.shot.get():  # Anim
+            if not self._shot.is_sequence():  # Anim
                 shot_list = [self._shot]
             else:  # Layout
                 shot_list = self._shot.get_sequence_shots()

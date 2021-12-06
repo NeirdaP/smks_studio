@@ -294,12 +294,9 @@ class Shot(TasksGroupTask):
     TYPENAME = 'Shot'
 
     _shots = flow.Parent()
+    _sequence = flow.Parent(2)
     _film = flow.Parent(4)
     status = flow.Child(ShotStatus)
-
-    film = flow.Param("").ui(hidden=True)
-    sequence = flow.Param("").ui(hidden=True)
-    shot = flow.Param("").ui(hidden=True)
 
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
@@ -581,10 +578,10 @@ class Shot(TasksGroupTask):
         return '%s_%s' % (self.SHOT_SHORT_TYPE, self.name()) if self.SHOT_SHORT_TYPE else self.name()
 
     def get_settings(self):
-        return self._shots.settings
+        return self._film.settings
 
     def get_image_settings(self):
-        return self._shots.settings.image
+        return self._film.settings.image
 
     def get_resolution(self):
         settings = self._shots.settings.image
@@ -2559,9 +2556,6 @@ class Shots(Tasks):
         except flow.MappedNameError:
             seq = self.add(name)
 
-        seq.film.set(film)
-        seq.sequence.set(seq_name)
-
         if update_prod_tracker:
             duration = tl.duration()
             timecode = frames_to_timecode(duration.value, duration.rate, milliseconds=False)
@@ -2591,10 +2585,6 @@ class Shots(Tasks):
                         shot = self.get_mapped(name)
                     except flow.MappedNameError:
                         shot = self.add(name)
-
-                    shot.film.set(act_name)
-                    shot.sequence.set(seq_name)
-                    shot.shot.set(shot_name)
 
                     range = tl.range_of_child(item)
                     range = (range.start_time.value, range.end_time_inclusive().value)

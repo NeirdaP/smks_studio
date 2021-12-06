@@ -339,8 +339,7 @@ class BABGroup(Video):
         return path
 
     def _fill_ui(self, ui):
-        if not self._task.allow_bab() or self._sequence.shot.get():
-            ui['hidden'] = True
+        ui['hidden'] = not self._sequence.is_sequence()
 
     def build(self, burn_in_options=None, size_font=15, logo_ratio=0.05, conversion_preset=None, max_threads=5):
         import threading
@@ -580,6 +579,20 @@ class ShotProductTask(ProductTask):
     @classmethod
     def enabled_casting_actor_types(cls):
         return []
+
+    def copy_actor_inputs_from_task(self, other_task):
+        """
+        copy compatible actor inputs from an other task to self.inputs
+        :param ShotProductTask other_task:
+        """
+        enabled_actors = self.enabled_casting_actor_types()
+
+        for input in other_task.inputs.mapped_items():
+            if isinstance(input, AssetActorInput) \
+                    and input.actor.get_actor_type() in enabled_actors:
+                new_input = self.inputs.add_input_from_asset(input.asset.get(), input.cast_id.get())
+                new_input.actor.set(input.actor.get())
+                new_input.version.set(input.version.get())
 
     def allow_bab(self):
         return False
