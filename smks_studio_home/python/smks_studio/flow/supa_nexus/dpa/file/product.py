@@ -311,6 +311,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             job.wait(wait_timeout)
 
     def on_validate(self, file):
+        import logging
         refs = file._mng.refs() + self._mng.refs()
         session = self.root().session()
         to_remove = []
@@ -324,10 +325,14 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
                 try:
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
+                    import traceback
+                    logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", oid, e)
         try:
             self._task.on_validate(self)
         except AttributeError as e:
+            import traceback
+            logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
             print("Cannot update ", self._task.name(), e)
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):

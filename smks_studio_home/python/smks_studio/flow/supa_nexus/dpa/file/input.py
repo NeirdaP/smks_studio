@@ -159,6 +159,7 @@ class ProductRefInput(BaseInput):
             product.file._fill_ui(ui)
 
     def update_from_source(self, source):
+        import logging
         session = self.root().session()
         to_remove = []
         refs = self._mng.refs() + self.product._mng.refs()
@@ -172,6 +173,8 @@ class ProductRefInput(BaseInput):
                 try:
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
                 except Exception as e:
+                    import traceback
+                    logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", oid, e)
 
 

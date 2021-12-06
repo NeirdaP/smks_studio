@@ -414,6 +414,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 try:
                     session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict(wait_timeout=20))
                 except Exception as e:
+                    import traceback
+                    logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", parent_oid, e)
 
     def on_validate(self, file):
@@ -424,6 +426,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         try:
             self._task.on_validate(self)
         except AttributeError as e:
+            import traceback
+            logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
             print("Cannot update ", self._task.name(), e)
 
     def get_scarf_test_types(self):
