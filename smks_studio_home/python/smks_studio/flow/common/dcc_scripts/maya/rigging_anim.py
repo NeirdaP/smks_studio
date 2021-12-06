@@ -194,11 +194,30 @@ def shift_time(start, end, time_shift, messager=None):
 
 def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
                  references, original_first=None, original_last=None,
-                 to_delete=None, messager=None):
+                 to_delete=None, split_visitor=None, messager=None):
+    """
+    Cut a scene according to given range and send it to a new scene.
+    The animations are shifted to bring the given range to the start of the scene
+
+    :param layout_scene: source scene file to split
+    :param anim_scene: destination scene
+    :param shots_start_frame: start frame
+    :param first: start frame to take
+    :param last: last frame to take
+    :param references: dict of reference to keep
+    :param original_first: source scene first frame
+    :param original_last: source scene last frame
+    :param to_delete: additional objects to delete
+    :param split_visitor: additional process to execute before saving new scene
+    :param messager: messager printer
+    :return:
+    """
+
     messager = messager or utils.print_message
 
     messager(
-        'Spliting %s for %r [%s->%s] (start_override: %r)' % (layout_scene, anim_scene, first, last, shots_start_frame))
+        'Spliting %s for %r [%s->%s] (start_override: %r)' % (layout_scene, anim_scene, first, last, shots_start_frame)
+    )
     messager(' references: %r' % references)
 
     utils.open_scene(layout_scene, None, messager)
@@ -227,6 +246,9 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
         utils.set_range(shots_start_frame, shots_start_frame + duration, messager)
     else:
         utils.set_range(first, last, messager)
+
+    if split_visitor:
+        split_visitor()
 
     with utils.tempory_context():
         if to_delete:
