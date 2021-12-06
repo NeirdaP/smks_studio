@@ -441,9 +441,12 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         mw.setFocusPolicy(QtCore.Qt.StrongFocus)
         QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
+        """
+        TODO : Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
         oui = QtMultimedia.QMediaPlayer(parent=app)
         oui.setMedia(QtMultimedia.QMediaContent("E:/system/profiles/rbandet/Desktop/smks_studio/smks_studio_home/python/smks_studio/resources/sounds/kaamelott/error/on_en_a_gros.mp3"))
         oui.play()
+        """
         pr = None
         if self.debug_mode:
             pr = cProfile.Profile()

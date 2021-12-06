@@ -84,13 +84,11 @@ class JobStatusSound(QMediaPlayer):
                 self.setMuted(False)
 
                 self.play()
-
+        """
+        
         if self.mediaStatus() == QMediaPlayer.MediaStatus.EndOfMedia:
-            print("AAAAAAAAAAAA")
             self.deleteLater()
-
-    def __del__(self):
-        print("OOOOOOOOOOOOOO")
+        """
 
     def set_sound(self):
         """

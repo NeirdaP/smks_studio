@@ -55,15 +55,8 @@ class SmksSessionToolBar(SessionToolBar):
         # Licence menu
         self.licence_btn = QtWidgets.QPushButton(self)
 
-        def play_sound():
-            sound = JobStatusSound(parent=QtCore.QCoreApplication.instance(), toolbar=self)
-            sound.play_error()
         # Volume panel
         self.mute_btn = MuteButton(self)
-        self.sound = QPushButton(self)
-        self.sound.clicked.connect(play_sound)
-
-
 
         self.volume_slider = VolumeSlider(self)
         self.sound_themes = SoundThemeComboBox(self)
@@ -121,7 +114,6 @@ class SmksSessionToolBar(SessionToolBar):
         # volume slider
 
         self.insertWidget(actions[4], self.mute_btn)
-        self.insertWidget(actions[4], self.sound)
         self.insertWidget(actions[4], self.volume_slider)
         self.insertWidget(actions[4], QLabel())
 
