@@ -830,7 +830,19 @@ class MayaEnvironment(Environment):
         tools_root = os.environ.get('SUPA_TOOLS_ROOT')
         if tools_root:
             import sys
+            import third_party
+
+            # Force adding smks_core to sys.path, should be done before running maya by MayaEnvironment.setup
+            # but the muster template does not call it
+            # TODO: check this template and why this method is not called
+            smks_core_path = self.smks_core_path.get()
+            if not smks_core_path or not os.path.exists(smks_core_path):
+                smks_core_path = os.path.dirname(third_party.__file__)
+                smks_core_path = os.path.abspath(smks_core_path)
+
             sys.path.append(tools_root)
+            sys.path.append(smks_core_path)
+
             logger.info("Installing Supa Tools")
             if os.path.exists(os.path.join(tools_root, 'supa_tools_install.py')):
                 import supa_tools_install  # @UnresolvedImport

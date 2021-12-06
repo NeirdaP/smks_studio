@@ -130,7 +130,7 @@ class SmksProject(SmksObject, FolderMixin):
         monkey_patch = flow.Child(MonkeyPatch)
         environments = flow.Child(EnvironmentManager)
 
-    def production_tracker_client(self):
+    def production_tracker_client(self, auto_connect=False):
         return None
 
     def versioning_system(self):

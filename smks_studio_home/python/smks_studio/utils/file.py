@@ -146,7 +146,8 @@ def copy_file(source, destination_folder, destination_name='',
 
         with open(destination, 'w'):
             pass
-        if not fnmatch.fnmatch(os.path.basename(source), skip_pattern):
+
+        if not skip_pattern or not fnmatch.fnmatch(os.path.basename(source), skip_pattern):
             shutil.copy2(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
