@@ -130,6 +130,23 @@ class ConfoAnimTask(BaseLightingTask):
         return BlenderConfoAnimWork
 
     def on_validate(self, product):
+        """
+        Function trigger when validating the given product or work:
+            Blender Confo Anim Work:
+            - Create the Actor Attributes JSON if doesn't exists
+                with the product as main source and publish validate it
+            Actor Attributes JSON:
+            - Create the task Fx and Lighting and add itself to the input
+                (or replace if there are already an Actor Attributes JSON)
+            BlenderProduct:
+            - Create task Fx and Lighting, create the work and add itself as the main source
+            FXCacheProduct:
+            - Create task Lighting, create the FXCacheWork and add itself as the main source, and copy all the
+                cache of the FXCacheProduct into FXCacheWork
+        Then it generate Lighting, add keyshot in the input (if it exist), and initialize the work if it's not in WIP or TODO
+        :param product: Product that are validate
+        :return:
+        """
         from .fx import FXTask
 
         super(ConfoAnimTask, self).on_validate(product)
@@ -171,9 +188,9 @@ class ConfoAnimTask(BaseLightingTask):
 
             work.file.do_publish('Copy cache from %s' % product.basename.get(), True)
 
-        if self.lighting_requirements >= 2:
+        if self.lighting_requirements >= 2:  # Need at least the ActorAttributesJSON and a BlenderProduct
 
-            # GENERATE LIGHTING
+            # Generate Lighting
             for task_type in (LightingTask, FXTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 next_task.inputs.update_from_casting()
