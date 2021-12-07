@@ -10,6 +10,7 @@ kabaret.ingrid
 kabaret.script-view
 pywin32; python_version >= '3.6'
 websocket-client<1.2.0
-gazu<0.8.2
+gazu<=0.8.25
 opentimelineio==0.11.0
-requests<2.23; python_version >= '3.6'
+requests<2.27; python_version >= '3.6'
+requests<2.26; python_version < '3.6'
