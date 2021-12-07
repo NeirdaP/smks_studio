@@ -457,6 +457,7 @@ class Tasks(SmksMap, FolderMixin):
 
     def get_task_of_type(self, task_type, create=False, strict=False):
         """
+        Get the first task of the map that match with the given task_type
         :param type task_type:
         :param bool create: create a task of this type if not exists
         :param bool strict: if True, find exactly this type and not a subclass
