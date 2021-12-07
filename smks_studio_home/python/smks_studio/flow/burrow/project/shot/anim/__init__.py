@@ -843,7 +843,7 @@ class AnimTask(BaseAnimTask):
 
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
-        from .shot_task import BABGroup
+        from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
 
         if isinstance(product, BABGroup):
             return
