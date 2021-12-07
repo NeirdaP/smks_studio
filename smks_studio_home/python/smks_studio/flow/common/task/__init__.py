@@ -123,6 +123,9 @@ class TaskStatusValue(flow.values.ChoiceValue):
 
 
 class Planning(SmksObject):
+    """
+    Planning tools restricted to Prod users
+    """
     USER_RESTRICTION = UserType.PROD
 
     start_date = flow.Param(0).ui(editor='date').watched()
@@ -134,6 +137,10 @@ class Planning(SmksObject):
         self._updating = True
         self.duration.set(int((self.end_date.get() - self.start_date.get()) / 86400))
         self._updating = False
+
+    def _fill_ui(self, ui):
+        # Here we hide planning because it's not used anymore maybe later
+        ui['hidden'] = True
 
     def child_value_changed(self, child_value):
         if self._updating:
