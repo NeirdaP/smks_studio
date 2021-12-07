@@ -440,7 +440,7 @@ class SendToProdTracker(ProdTrackerAction):
         :return: tuple (sequence directory, start frame, duration)
         """
         import shutil
-        from smks_studio.utils.file import get_sequence_pattern, get_frame_id
+        from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id
         folder = self._product.folder
 
         product = folder.default_product(force_update=True)
@@ -460,15 +460,16 @@ class SendToProdTracker(ProdTrackerAction):
             except ValueError:
                 pass
             else:
-                ext = os.path.splitext(file)[-1]
-                supa_logo = os.path.splitext(SUPA_LOGO)[0]+ext
-                if supa_logo:  # Todo: Inspect here
-                    while frame > current_frame + 1:
-                        basename = file.split('.')[0]
-                        shutil.copyfile(supa_logo,
-                                        os.path.join(directory, "%s.%s%s" % (basename, current_frame+1, ext)))
-                        current_frame += 1
-                current_frame = frame
+                if is_image(file):  # Avoid audio pattern that can match inside get_frame_id
+                    ext = os.path.splitext(file)[-1]
+                    supa_logo = os.path.splitext(SUPA_LOGO)[0]+ext
+                    if supa_logo:  # Todo: Inspect here
+                        while frame > current_frame + 1:
+                            basename = file.split('.')[0]
+                            shutil.copyfile(supa_logo,
+                                            os.path.join(directory, "%s.%s%s" % (basename, current_frame+1, ext)))
+                            current_frame += 1
+                    current_frame = frame
         return source_path, start, duration
 
     def get_sounds(self):
