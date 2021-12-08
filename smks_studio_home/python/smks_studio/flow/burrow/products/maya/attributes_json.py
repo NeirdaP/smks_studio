@@ -58,6 +58,10 @@ class AttributesJsonProduct(MayaProduct):
 class ActorsAttributesJsonProduct(AttributesJsonProduct):
     FAMILY = 'ActorsAttributes'
 
+    @classmethod
+    def type_name(cls):
+        return "Maya Attributes Json"
+
     def update_from_source(self, source, wait_timeout=0):
         pass
 
@@ -77,12 +81,20 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
 
         exp_attr.execute_in_maya(to_export, product_file)
 
-    def read_and_apply(self):
-        from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender import execute_in_blender
+    def read_and_apply(self, messager=None):
+        from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender \
+            import transfer_data_from_json
+        from smks_studio.flow.common.dcc_scripts.blender.utils import print_message
 
-        json_filepath = self.file.path()
-        if os.path.exists(json_filepath):
-            execute_in_blender(json_filepath)
+        messager = messager or print_message
+
+        json_file_path = self.file.get_direct_read_path()
+
+        messager("Applying attributes from {}".format(json_file_path))
+        with open(json_file_path) as fp:
+            attributes_data = json.load(fp)
+
+        transfer_data_from_json(attributes_data, messager)
 
 
 class CameraAttributesJsonProduct(AttributesJsonProduct):
@@ -94,7 +106,12 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         range = self._asset.get_scene_range()
-        camera = maya_utils.get_camera(self._asset.get_cameras())
+
+        try:
+            camera = maya_utils.get_camera(self._asset.get_cameras())
+        except IndexError:
+            camera = maya_utils.get_user_cameras()[0]
+
         execute_for_camera(camera, product_file, range[0], range[1])
 
     def read_and_apply(self, camera):

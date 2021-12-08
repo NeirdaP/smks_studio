@@ -77,13 +77,17 @@ def get_matching_attribute(asset, attr_name):
     return asset_props[attr_name.lower()]
 
 
-def transfer_data_from_json(jsonData):
+def transfer_data_from_json(jsonData, messager=None):
     """
     parse every mesh in scene and compare them with json[data]. Transfer values when matches
 
     :param jsonData: path to json
     :type jsonData: dict
     """
+    from smks_studio.flow.common.dcc_scripts.blender.utils import print_message
+
+    messager = messager or print_message
+
     for obj in bpy.data.objects:
         if obj.type not in ('MESH', 'EMPTY'):
             continue
@@ -116,9 +120,9 @@ def transfer_data_from_json(jsonData):
             return attributes_matching.get(maya_attr.replace('_', '').lower())
 
         for attr_dict in jsonData[asset_name]:
+            messager("Applying attributes to {}".format(obj))
             for attr_name, fvalue in attr_dict.items():
                 for frame, value in fvalue.items():
-
                     if attr_name == 'visibility':
                         for attr in ["hide_render", "hide_viewport"]:
                             set_value_on_attr(obj, attr, not value, frame=frame)
@@ -133,35 +137,46 @@ def transfer_data_from_json(jsonData):
                                 print(e)
 
 
-def transfer_data_from_confo_anim_json(json_data):
+def transfer_data_from_confo_anim_json(json_data, messager=None):
     """
+    TODO: this function may be optimized, find objects rather than travelling all objects
     parse every mesh in scene and compare them with json[data]. Transfer values when matches
 
     :param json_data: path to json
     :type json_data: dict
     """
+    from .utils import print_message
+
+    messager = messager or print_message
+
+    ATTR_MATCHING = dict(
+        visibility=["hide_render", "hide_viewport"],
+        maya_name=[],
+        initial_name=[],
+        currentUVSet=[],
+    )
+
     for obj in bpy.data.objects:
         if obj.type not in ('MESH', 'EMPTY'):
             continue
 
-        if obj.name not in json_data.keys():
+        if obj.name not in json_data:
             continue
 
         for attr_dict in json_data[obj.name]:
+            messager("Applying attributes to {}".format(obj.name))
             for attr_name, fvalue in attr_dict.items():
                 for frame, value in fvalue.items():
+                    blender_attrs = ATTR_MATCHING.get(attr_name)
+                    if blender_attrs is None:
+                        blender_attrs = [attr_name]
 
-                    if attr_name == 'visibility':
-                        for attr in ["hide_render", "hide_viewport"]:
-                            set_value_on_attr(obj, attr, not value, frame=frame)
-
-                    elif attr_name in ("maya_name", "initial_name", "currentUVSet"):
-                        continue
-                    else:
-                        try:
-                            set_value_on_attr(obj, attr_name, value, frame=frame, is_custom=True)
-                        except Exception as e:
-                            print(e)
+                    for attr in blender_attrs:
+                        set_value_on_attr(obj, attr, not value, frame=frame)
+                        # try:
+                        #     set_value_on_attr(obj, attr_name, value, frame=frame, is_custom=True)
+                        # except Exception as e:
+                        #     print(e)
 
 
 def execute_in_blender(jsonFilePath):
@@ -182,8 +197,7 @@ def execute_in_blender_lighting(jsonFilePath):
     :param jsonFilePath: path to json
     :type jsonFilePath: string
     """
-    json_data = get_json_file(jsonFilePath)
-    transfer_data_from_confo_anim_json(json_data)
+
 
 
 def execute_for_camera(json_path, camera):

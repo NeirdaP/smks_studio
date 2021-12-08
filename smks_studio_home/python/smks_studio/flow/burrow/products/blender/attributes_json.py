@@ -72,12 +72,17 @@ class BlenderActorsAttributesJsonProduct(BlenderAttributesJsonProduct):
 
         exp_attr.execute_in_blender(product_file)
 
-    def read_and_apply(self):
-        from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender import execute_in_blender_lighting
+    def read_and_apply(self, messager=None):
+        from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender \
+            import transfer_data_from_confo_anim_json
+        from smks_studio.flow.common.dcc_scripts.blender.utils import print_message
 
+        messager = messager or print_message
 
-        json_filepath = self.file.path()
-        if os.path.exists(json_filepath):
+        json_file_path = self.file.get_direct_read_path()
 
-            execute_in_blender_lighting(json_filepath)
+        messager("Applying attributes from {}".format(json_file_path))
+        with open(json_file_path) as fp:
+            attributes_data = json.load(fp)
 
+        transfer_data_from_confo_anim_json(attributes_data, messager)
