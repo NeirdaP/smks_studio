@@ -95,12 +95,12 @@ def assign_aov(aov_name, objects=None, aov_library_file=None):
 
 
 def apply_render_settings(json_path, create_comp_tree=True):
-   """
-   use a json file to set render setting, aov, etc.
+    """
+    use a json file to set render setting, aov, etc.
 
-   Args:
+    Args:
        json_path (string): filepath of the json containing all attributes to set
-   """
+    """
 
     with open(json_path) as settings_file:
         data = json.load(settings_file)
