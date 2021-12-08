@@ -189,6 +189,11 @@ class OpenGolaemCharAction(flow.Action):
 
 
 class FetchShaderAttributesJob(MayaLocalJob):
+    """
+    Maya job opening the lookdev (WCase lighting scene) to get some shaders data especially the VrayUserScalar nodes.
+    It stores this result in _result param
+    If the lookdev has not been modified since the last fetch, nothing is done (it keeps the last result)
+    """
     _asset = flow.Parent(5)
     result = flow.Param()
     last_fetch = flow.Param(0)
@@ -199,6 +204,7 @@ class FetchShaderAttributesJob(MayaLocalJob):
     def run_job(self, worker):
         import time
         import logging
+        from smks_studio.utils.file import file_modification_date
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
         from smks_core.utils.maya.surfacing.shading import get_shaders_from_shading_node
 
@@ -215,15 +221,14 @@ class FetchShaderAttributesJob(MayaLocalJob):
         if not lighting_path or not os.path.exists(lighting_path):
             raise RuntimeError("Cannot find lookdev scene of %s" % self._asset.name())
 
-        # if file_modification_date(lighting_path) < self.last_fetch.get():
-        #     worker.message("Skip because lighting has not been modified")
-        #     return
+        if file_modification_date(lighting_path) < self.last_fetch.get():
+            worker.message("Skip because lighting has not been modified")
+            return
 
         maya_module.open_scene(lighting_path, dict(), print_message)
-        print(maya_module.ls("VRay*"))
-        scalars = maya_module.ls(type="VRayUserScalar")
+        scalars = maya_module.cmds.ls(type=('VRayUserScalar', 'VRayUserInteger', 'VRayUserColor'))
         result = dict()
-        print(scalars)
+        worker.message("Vray Attributes found: {}".format(scalars))
         for scalar in scalars:
             attribute = maya_module.cmds.getAttr("%s.userAttribute" % scalar)
             result[attribute] = get_shaders_from_shading_node(scalar)
@@ -231,11 +236,21 @@ class FetchShaderAttributesJob(MayaLocalJob):
         self.last_fetch.set(time.time())
 
     def pop_result(self):
+        """
+        :return: dict which associate shader attributes with their connected materials e.g.:
+        {'SwitchValue': ['Barbarian_LGT_VRaySwitchBELT']}
+        (SwitchValue is a VrayUserScalar and Barbarian_LGT_VRaySwitchBELT is a VraySwitch (Material))
+        :rtype: dict[list[str]]
+        """
         result = self.result.get()
         return result
 
 
-class GetShaderAttributes(flow.Action):
+class CreateShaderAttributesFromLookdev(flow.Action):
+    """
+    Fetch from the lookdev all shader attributes which allow shader variation and create corresponding nodes in
+    the GCHA
+    """
     ICON = "shader_vray"
     _context = flow.Parent()
     _asset = flow.Parent(4)
@@ -245,41 +260,65 @@ class GetShaderAttributes(flow.Action):
     def needs_dialog(self):
         return False
 
-    def run(self, button):
-        import logging
+    def reference_shader_attribute_in_gcha(self, maya_shader, gcha_shading_groups, shader_attribute_index):
+        """
+        Add the shader attribute to the corresponding shader group in the GCHA file using the shader attribute id
+        :param maya_shader: the maya shader which is connected to the shader attribute
+        :param gcha_shading_groups: XML ElementTree which contains shading groups
+        :param shader_attribute_index: id
+        :return: status about the shading group which received the shader attribute, an empty string is returned if
+        no shading group has been found
+        :rtype: str
+        """
         import xml.etree.ElementTree as ET
-        import maya.cmds as cmds
-
         from smks_core.utils.maya.surfacing.shading import get_shading_group_from_shader
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
+
+        maya_shading_group = get_shading_group_from_shader(maya_shader)
+
+        if not maya_shading_group:
+            return ""
+
+        for shading_group in gcha_shading_groups:
+            if shading_group.find('name').attrib['value'] == maya_shading_group:
+                shading_group_attributes = shading_group.find('shaderAttributes')
+                if shading_group_attributes is not None:
+                    index = len(shading_group_attributes)
+                    ET.SubElement(shading_group_attributes, "element",
+                                  dict(index=str(index), value=str(shader_attribute_index)))
+                    return "found %s %s" % (maya_shading_group, index)
+        return ""
+
+    def create_gcha_shader_attributes_nodes(self, gcha_file, maya_shader_attributes):
+        """
+        Fetch shader attributes from the lookdev scene and from this create the corresponding nodes in the GCHA File
+        See :class:`FetchShaderAttributesJob`, :func:`FetchShaderAttributesJob.pop_result`
+
+        :param gcha_file:
+        :param dict[list[str]] maya_shader_attributes: dict which associate shader attributes with their connected materials
+        :return: status about gcha shaders which have been correctly processed
+        :rtype: list[str]
+        """
+        import xml.etree.ElementTree as ET
 
         logger = logging.getLogger('kabaret.smks_studio.maya')
 
-        self._job.submit()
-        self._job.wait()
-        fetch_result = self._job.pop_result()
-        maya_module.ensure_golaem_loaded()
-
-        gcha_file = self.get_gcha_file().path()
-        if gcha_file in (cmds.glmCharacterMaker(openedFiles=True) or []):
-            cmds.glmCharacterMaker(script=True, file=gcha_file, outputFile=gcha_file)
-
+        # GCHA File is an XML including a list of "shadingGroups" and a list of "shaderAttributes"
         tree = ET.parse(gcha_file)
         root = list(tree.getroot())[0]
 
         shading_groups = root.find("shadingGroups")
-        shader_attributes = root.find("shaderAttributes")
-        for element in list(shader_attributes):
-            shader_attributes.remove(element)
-        pointer_id = 2000
-        attribute_index = len(shader_attributes)
+        gcha_shader_attributes = root.find("shaderAttributes")
+        for element in list(gcha_shader_attributes):
+            gcha_shader_attributes.remove(element)
+        pointer_id = 2000  # initialize a pointer id which does not exists yet (2000 seems enough)
+        attribute_index = len(gcha_shader_attributes)
 
         results = []
 
-        for attribute, shaders in fetch_result.items():
-            print(attribute, shaders)
-            element = ET.SubElement(shader_attributes, "element",
-                          dict(pointer_id=str(pointer_id), index=str(attribute_index)))
+        # for all attributes make a new item in the shaderAttributes list
+        for attribute, shaders in maya_shader_attributes.items():
+            element = ET.SubElement(gcha_shader_attributes, "element",
+                                    dict(pointer_id=str(pointer_id), index=str(attribute_index)))
             ET.SubElement(element, "attributeName", dict(value=attribute))
             ET.SubElement(element, "attributeType", dict(value="0"))
             ET.SubElement(element, "minValue", dict(value="0"))
@@ -288,20 +327,9 @@ class GetShaderAttributes(flow.Action):
             ET.SubElement(element, "ppAttr", dict(value=attribute))
 
             for shader in shaders:
-                maya_shading_group = get_shading_group_from_shader(shader)
-                if maya_shading_group:
-                    for shading_group in shading_groups:
-                        print(shading_group.find('name').attrib['value'], maya_shading_group)
-                        if shading_group.find('name').attrib['value'] == maya_shading_group:
-                            shading_group_attributes = shading_group.find('shaderAttributes')
-                            print(shading_group_attributes)
-                            if shading_group_attributes is not None:
-                                index = len(shading_group_attributes)
-                                e = ET.SubElement(shading_group_attributes, "element",
-                                              dict(index=str(index), value=str(attribute_index)))
-                                print(e)
-                                results.append("found %s %s %s" % (maya_shading_group, index, attribute))
-                                break
+                status = self.reference_shader_attribute_in_gcha(shader, shading_groups, attribute_index)
+                if status:
+                    results.append(status + " for attribute {}".format(attribute))
 
             pointer_id += 1
             attribute_index += 1
@@ -309,6 +337,27 @@ class GetShaderAttributes(flow.Action):
             logger.error("Cannot find any shader attributes !")
             return
         tree.write(gcha_file)
+        return results
+
+    def run(self, button):
+        import logging
+        import maya.cmds as cmds
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_module
+
+        logger = logging.getLogger('kabaret.smks_studio.maya')
+
+        self._job.submit()
+        self._job.wait()
+        maya_shader_attributes = self._job.pop_result()
+        maya_module.ensure_golaem_loaded()
+
+        gcha_file = self.get_gcha_file().path()
+        if gcha_file in (cmds.glmCharacterMaker(openedFiles=True) or []):
+            cmds.glmCharacterMaker(script=True, file=gcha_file, outputFile=gcha_file)
+
+        results = self.create_gcha_shader_attributes_nodes(gcha_file, maya_shader_attributes)
+
         logger.info('\n'.join(results))
         logger.info("%s Saved !" % gcha_file)
         if gcha_file in (cmds.glmCharacterMaker(openedFiles=True) or []):
@@ -405,7 +454,7 @@ class CrowdSetupContext(CrowdContext):
     save_gcha = flow.Child(SaveGlmCharAction)
     export_gcg = flow.Child(ExportGlmModAction)
     export_mapping = flow.Child(ExportGolaemMappingAction)
-    get_shader_attributes = flow.Child(GetShaderAttributes)
+    get_shader_attributes = flow.Child(CreateShaderAttributesFromLookdev)
 
 
 class CrowdSettings(SmksObject):
