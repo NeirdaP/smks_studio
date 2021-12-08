@@ -982,6 +982,9 @@ class AddBlenderCache(SmksAction):
 
 
 class BlenderLightingWork(BlenderWork):
+    """
+    TODO: check ingest input of Actor Attributes
+    """
 
     _shot = flow.Parent(4)
     _context = flow.Child(LightingContext)
@@ -1132,7 +1135,6 @@ class BlenderLightingWork(BlenderWork):
                 except Exception as e:
                     errors.append("%s -> %s" % (input, e))
 
-
                 # Checking if this asset object are locked what ever the asset type #
                 namespace = input.namespace.get()
                 root_name = utils.get_root_from_reference(namespace)
@@ -1191,6 +1193,8 @@ class BlenderLightingWork(BlenderWork):
         else:
             return
 
+        worker.message("Ingesting input {} {} {}".format(input, input.namespace.get(), product))
+
         if product is None:
             self._task.inputs.remove(input.name())
 
@@ -1220,7 +1224,7 @@ class BlenderLightingWork(BlenderWork):
 
         elif isinstance(product, ActorsAttributesJsonProduct) or \
                 isinstance(product, BlenderActorsAttributesJsonProduct):
-            product.read_and_apply()
+            product.read_and_apply(messager=worker.message)
 
             # particles set
             for col in bpy.data.collections:
@@ -1414,7 +1418,7 @@ class BlenderLightingWork(BlenderWork):
 
         from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
-            set_active_collection
+            set_active_collection, get_user_cameras
 
         product = input.product.get()
 
@@ -1428,7 +1432,10 @@ class BlenderLightingWork(BlenderWork):
 
         if camera_json:
             product = camera_json.product.get()
-            camera = get_camera(self._shot.get_cameras())
+            try:
+                camera = get_camera(self._shot.get_cameras())
+            except ValueError:
+                camera = get_user_cameras()[0]
             product.read_and_apply(camera)
 
     def ingest_keyshot(self, worker, input=None):
@@ -1644,7 +1651,11 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         scene.render.use_simplify = True
         scene.render.simplify_subdivision = 3
 
-        camera = blender_utils.get_camera(self._shot.get_cameras())
+        try:
+            camera = blender_utils.get_camera(self._shot.get_cameras())
+        except ValueError:
+            camera = blender_utils.get_user_cameras()[0]
+
         if camera:
             blender_utils.set_active_camera(camera)
             camera.data.dof.use_dof = False
