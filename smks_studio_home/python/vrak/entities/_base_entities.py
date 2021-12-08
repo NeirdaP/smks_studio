@@ -706,12 +706,12 @@ class Render(Executable):
 
             use_yeti = render_params.get('USE_YETI', False) or render_params.get('use_yeti', False)
             use_glm = render_params.get('USE_GLM', False) or render_params.get('use_glm', False)
-            clear_parms = render_params.get("clear_vray_script_params", True)
+            clear_params = render_params.get("clear_vray_script_params", True)
 
             if use_glm:
                 use_glm = bool(maya.cmds.ls(type="SimulationCacheProxy"))
 
-            if clear_parms:
+            if clear_params:
                 self.clear_mel_callback(maya, "preRenderLayerMel")
                 self.clear_mel_callback(maya, "postRenderLayerMel")
                 self.clear_mel_callback(maya, "preRenderMel")
@@ -771,7 +771,6 @@ class Render(Executable):
                 'import vrak.scene; vrak.scene.Scene.get().cook(%r)' % (self.eid,),
                 type='string'
             )
-
         if run_render:
             camera = self._get_camera()
             if camera:
