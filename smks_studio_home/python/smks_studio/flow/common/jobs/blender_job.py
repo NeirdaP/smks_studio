@@ -11,11 +11,21 @@ class BlenderJob(LocalJob):
     BACKGROUND = True
 
     _parent = flow.Parent(3)
+    _task = flow.Parent(2)
 
     def get_environment_namespace(self):
-        return "Blender"
+        try:
+            return "Blender", self._task.get_environment_namespace()
+        except AttributeError:
+            return "Blender"
 
     def get_blender_exe(self):
+        env = self.root().project().get_environment(self.get_environment_namespace())
+        try:
+            return env.get_editor()
+        except Exception:
+            import traceback
+            traceback.print_exc()
         return BlenderEdit.get_default_executable('')
 
     def get_blender(self):
