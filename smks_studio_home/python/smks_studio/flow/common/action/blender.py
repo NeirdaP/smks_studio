@@ -25,7 +25,7 @@ class SupaSaveAction(flow.Action):
 
     def get_work_file(self):
         """
-        Try to get the working file with Burrow's nomenclature and try Organ's before
+        Try to get the working file with Burrow's nomenclature
         :return: The working file
         """
         try:
