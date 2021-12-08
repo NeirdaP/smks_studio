@@ -2023,6 +2023,12 @@ def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]
 
 
+def get_user_cameras():
+    cameras = cmds.ls("::*", type="camera")
+    return [camera for camera in cameras
+            if cmds.listRelatives(camera, p=True) not in ('front', 'persp', 'side', 'top')]
+
+
 def remove_cameras():
     """
     Remove all cameras in the scene apart from base cams
