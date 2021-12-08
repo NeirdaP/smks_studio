@@ -22,12 +22,6 @@ class BuildBlenderWorkJob(BlenderJob):
     do_validate = flow.BoolParam()
     publish_message = flow.Param()
 
-    def get_blender_exe(self):
-        try:
-            return self._work.file.blender_edit._get_executable('')
-        except:
-            return super(BuildBlenderWorkJob, self).get_blender_exe()
-
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
         self._work.build(self, worker)
