@@ -315,10 +315,11 @@ class Setup(AssetTask):
             if type(self.asset).__name__.rsplit('.', 1)[-1].upper() == 'CHAR':
                 self.asset.tasks.get_task_of_type(ForAnim).build_actor_group.submit.submit_from_setup()
 
-            self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.submit.set_outputs(anim=False)
-            job = self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.jobs.create_job()
+            outputs = self.asset.tasks.get_task_of_type(Outputs, create=True)
+            outputs.make_outputs_group.submit.set_outputs(anim=False)
+            job = outputs.make_outputs_group.jobs.create_job()
             job.submit()
-            self.asset.tasks.get_task_of_type(Outputs).make_outputs_group.jobs.touch()
+            outputs.make_outputs_group.jobs.touch()
 
     def summary(self):
         summary = self.scene.summary()
