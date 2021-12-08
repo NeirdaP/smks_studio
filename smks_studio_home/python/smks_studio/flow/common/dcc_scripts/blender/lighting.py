@@ -6,6 +6,7 @@ import json
 from smks_studio.flow.common.dcc_scripts.blender.shading import get_nodes, find_material_output_node
 from smks_studio.flow.common.dcc_scripts.blender import utils
 
+
 def create_aov(aov_name, view_layer=None):
     if bpy.context.scene.render.engine != 'CYCLES':
         print("Render engine must be Cycles")
@@ -14,8 +15,9 @@ def create_aov(aov_name, view_layer=None):
     if not view_layer:
         view_layer = bpy.context.scene.view_layers[0]
 
-    aov = view_layer.cycles.aovs.add()
+    aov = view_layer.aovs.add()
     aov.name = aov_name
+    print("Create AOV {}".format(aov.name))
 
     return aov
 
@@ -29,19 +31,28 @@ def assign_aov(aov_name, objects=None, aov_library_file=None):
         objects (list): list of blender objects that need the AOV shader
         aov_library_file (string): the .blend where the AOV shader's node_tree is stocked
     """
+    from . import shading
 
     if bpy.context.scene.render.engine != 'CYCLES':
         print("Render engine must be Cycles")
         bpy.context.scene.render.engine = "CYCLES"
 
     for view_layer in bpy.context.scene.view_layers:
-        if view_layer.cycles.aovs.get(aov_name):
+        if view_layer.aovs.get(aov_name):
             continue
         create_aov(aov_name, view_layer=view_layer)
 
-    if aov_name not in [nd_grp.name for nd_grp in bpy.data.node_groups]:
+    aov_exists = False
+
+    if aov_name in bpy.data.node_groups:
+        if not len(bpy.data.node_groups[aov_name].nodes):
+            bpy.data.node_groups.remove(bpy.data.node_groups[aov_name])
+        else:
+            aov_exists = True
+
+    if not aov_exists:
         with bpy.data.libraries.load(filepath=aov_library_file, link=False) as (data_src, data_dst):
-            data_dst.node_groups = [nd_grp for nd_grp in data_src.node_groups if aov_name in nd_grp]
+            data_dst.node_groups = [aov_name]
 
     if not bpy.data.node_groups.get(aov_name):
         raise ValueError("the custom aov %s does not exists in %s" % (aov_name, aov_library_file))
@@ -69,8 +80,13 @@ def assign_aov(aov_name, objects=None, aov_library_file=None):
         aov_node_group.node_tree = bpy.data.node_groups.get(aov_name)
         aov_node_group.location = (posx - 200, posy + 200)
 
+        aov_output = shading.get_nodes(node_tree, node_type=bpy.types.ShaderNodeOutputAOV,
+                                       attr='name', value=aov_name)
+        if not aov_output:
+            aov_output = node_tree.nodes.new("ShaderNodeOutputAOV")
+        elif isinstance(aov_node_group, list):
+            aov_output = aov_node_group[0]
         # create the output aov node
-        aov_output = node_tree.nodes.new("ShaderNodeOutputAOV")
         aov_output.name = aov_name
         aov_output.location = (posx, posy + 200)
 
@@ -79,7 +95,7 @@ def assign_aov(aov_name, objects=None, aov_library_file=None):
 
 
 def apply_render_settings(json_path, create_comp_tree=True):
-    """
+   """
    use a json file to set render setting, aov, etc.
 
    Args:
