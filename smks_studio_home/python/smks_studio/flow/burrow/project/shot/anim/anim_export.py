@@ -215,7 +215,7 @@ class AssetAnimBakedJob(MayaLocalJob):
                 maya_utils.switch_eval_mode("parallel")
 
             # EXPORT ABC
-            worker.set_progress(1+n, max, 'exporting alembic %s.' % namespace)
+            worker.set_progress(1+n, max, 'exporting alembic {} from {} to {}.'.format(namespace, range[0], range[1]))
             maya_utils.load_reference(namespace)
             try:
                 abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=scale)
