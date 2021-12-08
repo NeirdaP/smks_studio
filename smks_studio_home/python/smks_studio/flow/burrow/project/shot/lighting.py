@@ -131,7 +131,7 @@ class ConfoAnimTask(BaseLightingTask):
 
     def on_validate(self, product):
         """
-        Function trigger when validating the given product or work:
+        Triggered when validating the following products or works:
             Blender Confo Anim Work:
             - Create the Actor Attributes JSON if doesn't exists
                 with the product as main source and publish validate it
@@ -143,7 +143,7 @@ class ConfoAnimTask(BaseLightingTask):
             FXCacheProduct:
             - Create task Lighting, create the FXCacheWork and add itself as the main source, and copy all the
                 cache of the FXCacheProduct into FXCacheWork
-        Then it generate Lighting, add keyshot in the input (if it exist), and initialize the work if it's not in WIP or TODO
+        Then it generate Lighting, add keyshot in the input (if it exist),and initialize the work if it's not in WIP or TODO
         :param product: Product that are validate
         :return:
         """
