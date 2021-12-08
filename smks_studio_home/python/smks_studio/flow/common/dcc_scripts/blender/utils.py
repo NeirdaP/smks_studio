@@ -1036,6 +1036,17 @@ def get_camera(names):
                 camera = obj.data
                 if fnmatch.fnmatch(camera.name, name):
                     return obj
+    raise ValueError("Cannot find camera for names {}".format(names))
+
+
+def get_user_cameras():
+    cameras = []
+
+    for obj in bpy.data.objects:
+        if obj.type == "CAMERA":
+            cameras.append(obj)
+
+    return cameras
 
 
 def set_active_camera(camera):

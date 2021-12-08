@@ -2003,6 +2003,12 @@ def get_camera(name, type="camera"):
     return cmds.ls(name, type=type)[0]
 
 
+def get_user_cameras():
+    cameras = cmds.ls("::*", type="camera")
+    return [camera for camera in cameras
+            if cmds.listRelatives(camera, p=True) not in ('front', 'persp', 'side', 'top')]
+
+
 def bake_hair(namespace, first, last, export_path, name, messager):
     messager('Exporting Hair Cache to %r from %s' % (export_path, namespace))
 
