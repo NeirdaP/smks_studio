@@ -19,6 +19,15 @@ class MakeBlenderProductJob(BlenderJob):
     publish_message = flow.Param("")
     prod_tracker_status = flow.Param("")
 
+    def get_blender_exe(self):
+        """
+        Use BlenderEdit of work file to get the correct Blender
+        """
+        try:
+            return self._product.file.blender_edit._get_executable('')
+        except:
+            return super(MakeBlenderProductJob, self).get_blender_exe()
+
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
         self._product.build(self, worker)
