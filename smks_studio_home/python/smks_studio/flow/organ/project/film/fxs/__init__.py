@@ -112,11 +112,26 @@ class NukeScript(FxFile):
 
 @FxFileChoice.register
 class BlenderScene(FxFile):
+    from smks_studio.flow.common.action.blender import BlenderEdit
+
     ICON = 'blender'
     NAME = 'Blender'
 
+    blender_edit = flow.Child(BlenderEdit).ui(label='Open in Blender')
+
     def path_extension(self):
         return 'blend'
+
+    def get_edit_action(self):
+        return self.blender_edit
+
+    def get_context_node(self):
+        from smks_kabaret.utils import find_attr_in_parents
+        get_context_node = find_attr_in_parents(self, "get_context_node")
+        if get_context_node:
+            return get_context_node()
+        return None
+
 
 
 def run_mayapy(worker, log_filename, maya_settings, script_path):
@@ -419,7 +434,7 @@ class FxScenes(flow.Map, FolderMixin):
         if exists:
             is_reversionned = child.is_versioned()
             if is_reversionned:
-                locker, is_me = child.get_lock_infos()
+                locker, is_me = child.get_lock_info()
                 if locker:
                     if is_me:
                         lock_info = 'Locked by You'
