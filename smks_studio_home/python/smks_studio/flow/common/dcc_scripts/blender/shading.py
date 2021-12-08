@@ -96,28 +96,34 @@ def connect_material_nodes(material, src_node, output_name, dst_node, input_name
     return material.node_tree.links.new(dst_node.inputs[input_name], src_node.outputs[output_name])
 
 
-def get_nodes(node_tree, attr=None, value=None):
+def get_nodes(node_tree, node_type=None, attr=None, value=None):
     """
-    get all nodes you want
+    find nodes from given
 
-    Args:
-        node_tree (blender node tree): the node tree where you want to search for nodes
-        attr (str): the attribute used to search
-        value (str): the value the attribute have to match
-
-    Returns:
-        list or node obj: all nodes found
+    :param bpy.types.NodeTree node_tree: the node tree where you want to search for nodes
+    :param type node_type:
+    :param str attr: attribute to check
+    :param str value: value to
+    :return: list of found nodes or the node if the search give one node
     """
+    result = []
 
-    if not hasattr(node_tree.nodes[0], attr):
-        raise ValueError("this attribute %s does not exist for node object" % attr)
+    for node in node_tree.nodes:
+        if node_type and not isinstance(node, node_type):
+            continue
 
-    all_nodes = [node for node in node_tree.nodes if getattr(node, attr) == value]
+        if attr is not None and value is not None:
+            if not hasattr(node, attr):
+                raise RuntimeError("Cannot find attribute {} for node {}".format(attr, node))
+            print(node, attr, getattr(node, attr))
+            if getattr(node, attr) != value:
+                continue
+        result.append(node)
 
-    if len(all_nodes) == 1:
-        return all_nodes[0]
+    if len(result) == 1:
+        return result[0]
 
-    return all_nodes
+    return result
 
 
 def get_object_materials(object):
@@ -144,3 +150,21 @@ def get_material_textures(material):
         return textures
     else:
         return [tex_slot.texture for tex_slot in material.texture_paint_slots]
+
+
+def clean_materials(materials=None):
+    """
+    Clean materials, for now, it remove ShaderNodeGroup which reference to nothing
+    :param materials:
+    """
+    if not materials:
+        materials = bpy.data.materials
+
+    for material in materials:
+        if not material.use_nodes:
+            continue
+
+        for node in material.node_tree.nodes:
+            if isinstance(node, bpy.types.ShaderNodeGroup):
+                if not node.node_tree:
+                    material.node_tree.nodes.remove(node)
