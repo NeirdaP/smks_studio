@@ -389,7 +389,7 @@ class ExportGolaemMappingAction(flow.Action):
 
     def get_gmm(self):
         """
-        Gets Golaem Motion Mapping of the asset
+        Gets the asset's Golaem Motion Mapping
         :return: Golaem Motion Mapping (smks_studio.flow.common.file.golaem.GolaemMotionMapping)
         """
         return self._context.asset.crowd.get_gmm()
@@ -410,7 +410,7 @@ class CrowdSetupContext(CrowdContext):
 
 class CrowdSettings(SmksObject):
     """
-    Used to set default parameters when itinializing a crowd simulation
+    Parameters used when initializing a crowd simulation
     """
     ICON = "settings"
     crowd_simu_duration = flow.Param(500)
