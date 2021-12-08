@@ -97,7 +97,11 @@ class CameraBaked(MayaAnimBaked):
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         range = self._shot.get_range_with_preroll()
-        camera = maya_utils.get_camera(self._shot.get_cameras())
+
+        try:
+            camera = maya_utils.get_camera(self._shot.get_cameras())
+        except IndexError:
+            camera = maya_utils.get_user_cameras()[0]
 
         worker.set_progress(1, 2, 'Baking Camera %s' % camera)
         export_alembic_camera(camera, product_file, start=range[0], end=range[1])
@@ -156,9 +160,9 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         # reload reference
         maya_utils.load_reference(namespace)
-
-        worker.set_progress(1, 2, 'exporting alembic %s.' % namespace)
         range = self._shot.get_range_with_preroll()
+
+        worker.set_progress(1, 2, 'exporting alembic {} from {} to {}.'.format(namespace, range[0], range[1]))
 
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")

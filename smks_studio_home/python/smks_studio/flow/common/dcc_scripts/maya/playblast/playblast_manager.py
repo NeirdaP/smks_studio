@@ -306,7 +306,8 @@ class BlastInfos(object):
     @classmethod
     def create(cls, blast_path, scene_path, type, camera, sounds,
                start, end, width, height, scale, bg_color,
-               supa_distord_compatible, display_types, display_options, hud_options, use_sequencer=False, display_grid=False):
+               supa_distord_compatible, display_types, display_options, hud_options,
+               use_sequencer=False, display_grid=False):
         path = blast_path
         timestamp = time.time()
         blast_dir = str(int(timestamp))
