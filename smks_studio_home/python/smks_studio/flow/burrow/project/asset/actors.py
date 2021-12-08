@@ -70,6 +70,10 @@ def repair_texture_path(path, low=False, environ=None):
 
 
 class BlenderActor(BlenderProduct):
+    """
+    A blender Actor take the lookdev product and add some stuff to make it renderable
+    especially it takes AOV library to define custom render pass ()
+    """
 
     MATERIALS_OUTPUT_NAMES = ['hi']
     TEXTURES_MAP_QUALITY = 'hi'
@@ -125,6 +129,7 @@ class BlenderActor(BlenderProduct):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.common.dcc_scripts.blender import lighting
+        from smks_studio.flow.common.dcc_scripts.blender import shading
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -139,6 +144,8 @@ class BlenderActor(BlenderProduct):
 
         for aov in ("normal_camera", "position_world", "holo_effect"):
             lighting.assign_aov(aov, aov_library_file=lib_aov.path())
+
+        shading.clean_materials()
 
         # HIDE COLLECTIONS
         for col in bpy.data.collections:
