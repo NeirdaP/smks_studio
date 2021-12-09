@@ -25,9 +25,6 @@ class SubstanceProject(File):
 
 
 class SubstanceCommonProject(SubstanceProject):
-    """
-    Common resources for Substance type files
-    """
     ICON = 'substance'
 
     init_resource = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')

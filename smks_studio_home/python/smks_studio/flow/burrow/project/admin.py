@@ -89,7 +89,6 @@ class InitializeProject(flow.Action):
     def init_common_resources(self):
         """
         init all common resources, using the BASE_RESOURCES from SUPALIB
-        :return:
         """
         project = self.root().project()
         lookdev_render_set = project.common_resources.lookdev_render_set

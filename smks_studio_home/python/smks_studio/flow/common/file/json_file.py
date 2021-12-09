@@ -17,9 +17,6 @@ class JsonFile(File):
 
 
 class JsonCommonResource(JsonFile):
-    """
-    Common Resource of type JsonFile
-    """
     ICON = 'settings'
 
     init_resource = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
