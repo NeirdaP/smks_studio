@@ -2,7 +2,11 @@ import kabaret.flow as flow
 
 
 class InitializeCommonResourceAction(flow.Action):
-
+    """
+    Initialize the common resources using the BASE_RESOURCES path from SUPALIB
+    common resources are copied from BASE_RESOURCES using a shutil copy, added to versioning, published with the
+    'init_version' label and validated.
+    """
     ICON = 'build'
 
     _common_resource_scene = flow.Parent()
@@ -27,17 +31,19 @@ class InitializeCommonResourceAction(flow.Action):
         scene = self._common_resource_scene
         path = scene.path()
         file_name = os.path.basename(path)
-        try:
-            shutil.copy2(
-                r"L:\BASE_RESOURCES\{0}".format(file_name),
-                r"{0}\{1}".format(os.path.dirname(path), file_name)
-            )
-        except FileNotFoundError:
+
+        if not os.path.exists(path):
             os.makedirs(os.path.dirname(path))
-            shutil.copy2(
-                r"L:\BASE_RESOURCES\{0}".format(file_name),
-                r"{0}\{1}".format(os.path.dirname(path), file_name)
+
+        if os.path.exists(r"L:\BASE_RESOURCES\{0}".format(file_name)):
+            raise RuntimeError(
+                "BASE RESOURCE file do not exists : {0}".format(r"L:\BASE_RESOURCES\{0}".format(file_name))
             )
+
+        shutil.copy2(
+            r"L:\BASE_RESOURCES\{0}".format(file_name),
+            r"{0}\{1}".format(os.path.dirname(path), file_name)
+        )
 
         self._common_resource_scene.add_to_versioning()
         self._common_resource_scene.do_publish('init version')
