@@ -38,11 +38,11 @@ class JobStatusSound(QMediaPlayer):
     def _set_status(self, job_status):
         self.job_status = job_status
 
-    def play_valid(self):
+    def play_error(self):
         """
-        Plays valid sound
+        Plays error sound
         """
-        self._set_status(self.VALID)
+        self._set_status(self.ERROR)
         if self.toolbar:
             self.setVolume(self.toolbar.get_volume())
         self.set_sound()
@@ -56,11 +56,11 @@ class JobStatusSound(QMediaPlayer):
             self.setVolume(self.toolbar.get_volume())
         self.set_sound()
 
-    def play_error(self):
+    def play_valid(self):
         """
-        Plays error sound
+        Plays valid sound
         """
-        self._set_status(self.ERROR)
+        self._set_status(self.VALID)
         if self.toolbar:
             self.setVolume(self.toolbar.get_volume())
         self.set_sound()
@@ -92,7 +92,7 @@ class JobStatusSound(QMediaPlayer):
 
     def set_sound(self):
         """
-        Sets a random sound in the actual status folder from the chosen THEME_FOLDER
+        Sets a random sound in the actual status folder from the chosen theme folder (default is kabaret)
         self.job_status needs to be set beforehand (with self._set_status())
         """
 
@@ -119,11 +119,10 @@ class JobStatusSound(QMediaPlayer):
             sound_path = random.choice(status_sounds).replace("\\", "/")
         else:
             print("Warning : Status Folder {} is empty, no sound will be played".format(status_folder))
-        # sound_path = "E:/system/profiles/rbandet/Desktop/smks_studio/smks_studio_home/python/smks_studio/resources/sounds/kaamelott/error/on_en_a_gros.mp3"
 
         """
-        Steeve Ca marche Pô Lô
-        J'essaye de mettre le son en cache avant de le jouer pour éviter les lags à la lecture
+        Steeve Ca marche Po Lo
+        J'essaye de mettre le son en cache avant de le jouer pour eviter les lags a la lecture
         Mais python crash avec une erreur du style "Process finished with exit code -1073741819 (0xC0000005)"
         (self.setMedia(QMediaContent(), buffer))
         
