@@ -749,6 +749,7 @@ class MayaLibraryView(LibraryView):
 class InitMayaSettings(flow.Action):
     ICON = 'settings'
 
+    _task = flow.Parent(4)
     _maya_edit = flow.Parent(2)
 
     def needs_dialog(self):
@@ -760,7 +761,7 @@ class InitMayaSettings(flow.Action):
         def messager(message):
             print(message)
 
-        apply_maya_settings(self.root().project().get_default_maya_settings_dict(), messager)
+        apply_maya_settings(self._task.get_maya_settings(), messager)
 
 
 class OpenLibraryBrowserAction(flow.Action):
