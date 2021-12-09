@@ -28,17 +28,13 @@ class InitializeCommonResourceAction(flow.Action):
         path = scene.path()
         file_name = os.path.basename(path)
 
-        try:
-            shutil.copy2(
-                r"L:\BASE_RESOURCES\{0}".format(file_name),
-                r"{0}\{1}".format(os.path.dirname(path), file_name)
-            )
-        except FileNotFoundError:
+        if not os.path.exists(path):
             os.makedirs(os.path.dirname(path))
-            shutil.copy2(
-                r"L:\BASE_RESOURCES\{0}".format(file_name),
-                r"{0}\{1}".format(os.path.dirname(path), file_name)
-            )
+
+        shutil.copy2(
+            r"L:\BASE_RESOURCES\{0}".format(file_name),
+            r"{0}\{1}".format(os.path.dirname(path), file_name)
+        )
 
         self._common_resource_scene.add_to_versioning()
         self._common_resource_scene.do_publish('init version')
