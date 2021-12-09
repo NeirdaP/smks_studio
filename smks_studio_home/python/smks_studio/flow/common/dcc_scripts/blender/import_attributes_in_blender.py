@@ -92,7 +92,7 @@ def transfer_data_from_json(jsonData, messager=None):
         if obj.type not in ('MESH', 'EMPTY'):
             continue
 
-        # get maya name
+        # get maya name-
         if "initial_name" not in obj.keys():
             continue
         elif 'rigAdd' in obj.name:
@@ -109,6 +109,7 @@ def transfer_data_from_json(jsonData, messager=None):
 
         asset_name = "%s:%s" % (namespace, mayaName)
         if asset_name not in jsonData.keys():
+            messager("Cannot find attributes for {} ({})".format(asset_name, obj.name))
             continue
 
         # dict of short_name -> real blender attr
@@ -120,7 +121,6 @@ def transfer_data_from_json(jsonData, messager=None):
             return attributes_matching.get(maya_attr.replace('_', '').lower())
 
         for attr_dict in jsonData[asset_name]:
-            messager("Applying attributes to {}".format(obj))
             for attr_name, fvalue in attr_dict.items():
                 for frame, value in fvalue.items():
                     if attr_name == 'visibility':

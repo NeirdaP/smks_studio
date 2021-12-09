@@ -370,6 +370,7 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True, inst
             for child in col.children:
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
+                child["reference_id"] = id
 
             # make local object and drived materials + rename by id
             if not link:
@@ -501,6 +502,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             for child in col.children:
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
+                child["reference_id"] = id
 
             # make local object and drived materials + rename by id
             for obj in col.all_objects:

@@ -1335,6 +1335,7 @@ class BlenderLightingWork(BlenderWork):
                               destination=asset_type_col)
 
         asset_col = get_root_from_reference(namespace, get_type="collection")
+        print("Found collection of {} {}".format(namespace, asset_col))
         if is_anim:
             asset_col["reference_id"] = namespace
             asset_col["actor_resolution"] = actor_res
@@ -1346,6 +1347,11 @@ class BlenderLightingWork(BlenderWork):
         elif not asset_col:
             worker.warning("Import of %s failed: cannot find neither root nor collection" % namespace)
             return
+
+        for asset_object in asset_col.objects:
+            if not asset_object.parent:
+                print("{} imported into reference {}".format(asset_object, namespace))
+                asset_object["reference_id"] = namespace
 
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
