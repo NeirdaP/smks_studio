@@ -98,9 +98,12 @@ class BlenderScene(File):
 
 
 class BlenderCommonResource(BlenderScene):
+    """
+    Common resources for Blender type files
+    """
     ICON = 'blender'
 
-    init_setting = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
+    init_resource = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
 
 
 class BlenderBAB(BlenderScene):

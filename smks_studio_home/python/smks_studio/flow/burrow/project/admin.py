@@ -87,6 +87,10 @@ class InitializeProject(flow.Action):
         }
 
     def init_common_resources(self):
+        """
+        init all common resources, using the BASE_RESOURCES from SUPALIB
+        :return:
+        """
         project = self.root().project()
         lookdev_render_set = project.common_resources.lookdev_render_set
         aov_library = project.common_resources.aov_library
@@ -96,7 +100,7 @@ class InitializeProject(flow.Action):
 
         for resource in [lookdev_render_set, aov_library, render_settings, lookdev_render_set_character,
                          surfacing_base_file]:
-            resource.init_setting.run('')
+            resource.init_resource.run('')
 
     def run(self, button):
         if button != self.OK:
@@ -106,7 +110,6 @@ class InitializeProject(flow.Action):
                 os.makedirs(directory)
             except OSError:
                 pass
-            print('directory created   :   ', directory)
 
         self.init_common_resources()
 
