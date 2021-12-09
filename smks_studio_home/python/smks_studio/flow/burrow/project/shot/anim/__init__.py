@@ -333,6 +333,13 @@ class MayaAnimWork(MayaWork):
     _shot = flow.Parent(4)
     _maya_context = flow.Child(BaseMayaContextTools)
 
+    def get_maya_settings(self):
+        settings = self._task.get_settings().maya.as_dict()
+        first, last = self._shot.get_montage().get_scene_range()
+        settings["start"] = first
+        settings["end"] = last
+        return settings
+
     def build(self, job, worker):
         self._task.inputs.update_from_casting()
         super(MayaAnimWork, self).build(job, worker)

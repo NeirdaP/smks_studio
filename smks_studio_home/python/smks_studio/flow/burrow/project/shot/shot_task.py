@@ -576,6 +576,13 @@ class ShotProductTask(ProductTask):
             if product_type:
                 self.outputs.add('', product_type)
 
+    def get_maya_settings(self):
+        settings = self.get_settings().maya.as_dict()
+        first, last = self._shot.get_montage().get_scene_range()
+        settings["start"] = first
+        settings["end"] = last
+        return settings
+
     @classmethod
     def enabled_casting_actor_types(cls):
         return []
