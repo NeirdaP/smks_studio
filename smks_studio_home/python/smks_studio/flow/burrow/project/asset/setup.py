@@ -159,6 +159,12 @@ class ForSetupInput(VersionableInput):
     def get_build_input_job_type(self):
         return BuildMayaWorkJob
 
+    def is_ref_valid(self):
+        if self.source.get():
+            return True
+        else:
+            return False
+
     def get_maya_settings(self):
         return self._task.get_settings().maya.as_dict()
 

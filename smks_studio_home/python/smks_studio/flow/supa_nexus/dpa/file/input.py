@@ -10,6 +10,7 @@ from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.jobs.local_job import OrganLocalJob, LocalJob, SingleRunningJobs
 
+import logging
 
 class SetPriorityAction(SmksAction):
     _input = flow.Parent()
@@ -85,6 +86,9 @@ class BaseInput(SmksObject):
     def get_direct_read_path(self):
         return self.path()
 
+    def is_ref_valid(self):
+        raise NotImplementedError()
+
     def file_path(self):
         return self.path()
 
@@ -116,6 +120,11 @@ class DiskInput(BaseInput):
         super(DiskInput, self)._fill_ui(ui)
         ui['activate_oid'] = self.explore_edit.oid()
 
+    def is_ref_valid(self):
+        if self.file.get():
+            return True
+        else:
+            return False
 
 class ProductRefInput(BaseInput):
 
@@ -132,6 +141,12 @@ class ProductRefInput(BaseInput):
         if actor:
             return actor.file.pull_to_local(pull_dependencies, progress_visitor)
         return ""
+
+    def is_ref_valid(self):
+        if self.product.get():
+            return True
+        else:
+            return False
 
     def path(self):
         product = self.product.get()
@@ -264,6 +279,12 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
         if child_value is self.basename:
             self.file._basename.set(self.basename.get())
 
+    def is_ref_valid(self):
+        if self.file.get():
+            return True
+        else:
+            return False
+
     def path(self):
         return self._inputs.path()
 
@@ -327,6 +348,12 @@ class VersionableRefInput(BaseInput):
                 return path
             return file.path()
         return ''
+
+    def is_ref_valid(self):
+        if self.file.get():
+            return True
+        else:
+            return False
 
     def _fill_ui(self, ui):
         file = self.file.get()
@@ -479,14 +506,30 @@ class ClearInputs(SmksAction):
 
     _inputs = flow.Parent()
 
-    DEFAULT_MESSAGE = "Are you sure to clear all inputs"
-    OK = "Clear"
+    DEFAULT_MESSAGE = "Are you sure to clear all inputs ? You can remove only None and inputs that are duplicates"
+    CLEAR_ALL = "Clear all"
+    CLEAR_NONE_DUPLICATES = "Remove only None and duplicates"
+
+    def _fill_ui(self, ui):
+        self.message.set(self.DEFAULT_MESSAGE)
+
+    def get_buttons(self):
+        return [self.CANCEL, self.CLEAR_ALL, self.CLEAR_NONE_DUPLICATES]
 
     def run(self, button):
         if button is self.CANCEL:
             return
-        self._inputs.clear()
-        self._inputs.touch()
+        if button is self.CLEAR_ALL:
+            self._inputs.clear()
+            self._inputs.touch()
+        if button is self.CLEAR_NONE_DUPLICATES:
+            for input in self._inputs.mapped_items():  # Clear None ref
+                if not input.is_ref_valid():
+                    self._inputs.remove(input.name())
+            self._inputs.touch()
+
+
+
 
 
 class Inputs(SmksMap, FolderMixin):
