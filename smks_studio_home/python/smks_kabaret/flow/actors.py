@@ -155,6 +155,7 @@ class Run_Action(Cmd):
     """
     Flow command to invoke action behavior, it takes two arguments: action oid and selected button
     session.cmds.Flow.run_action(action_oid, button)
+    Update: This action store analytics to give information about how much an action is used and in which context
     """
 
     ANALYTICS_DATA = None
