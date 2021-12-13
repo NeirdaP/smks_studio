@@ -576,11 +576,36 @@ class Inputs(SmksMap, FolderMixin):
             input.priority.set(priority)
         return input
 
+    def find_product(self, input_name, product):
+        """
+        find an input from a given product and the formatted input_name
+        :param input_name: formatted input name, it is used to optimize the search, we may use an other function
+        if only product parameter is available
+        :param product: product to search among inputs
+        :return: the corresponding product
+        """
+        for existing_name in self.mapped_names():
+            if input_name in existing_name:
+                existing_input = self.get_mapped(existing_name)
+                if isinstance(existing_input, ProductRefInput):
+                    existing_product = existing_input.product.get()
+                    if existing_product and existing_product.oid() == product.oid():
+                        return existing_input
+        return None
+
     def add_input_from_product(self, product):
-        for input in self.mapped_items():
-            if isinstance(input, ProductRefInput) and input.product.get() == product:
-                return input
+        """
+        Create a ProductRefInput with the given product and add it to this map
+        It create a input with a formatted name. If a similar input exists, it does not create
+        a new input and returns directly the existing one
+        :param BaseProduct product:
+        :return: the created input or the existing input
+        """
         input_name = os.path.basename(product.basename.get()).replace('-', '_').replace(' ', '_').split('.', 1)[0]
+
+        existing_input = self.find_product(input_name, product)
+        if existing_input:
+            return existing_input
 
         n = 1
         input = None
