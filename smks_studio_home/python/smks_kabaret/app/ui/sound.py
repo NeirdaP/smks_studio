@@ -207,12 +207,11 @@ class MuteButton(QtWidgets.QPushButton):
         super(MuteButton, self).__init__(parent)
         self.parent = parent
         self.settings = QtCore.QSettings()
-        self.is_sound_muted = False
-        if not self.settings.value("is_sound_muted"):
+
+        if self.settings.value("is_sound_muted") is None:
             self.settings.setValue("is_sound_muted", 0)
 
-        if self.settings.value("is_sound_muted"):
-            self.is_sound_muted = True
+        self.is_sound_muted = bool(self.settings.value("is_sound_muted"))
 
         self.update_icon()
 
