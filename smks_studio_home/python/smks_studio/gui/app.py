@@ -383,15 +383,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
             formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
             smks_logger.setLevel(logging.DEBUG)
-            #
-            # default_log_handler = logging.StreamHandler(sys.stdout)
-            # default_log_handler.setFormatter(formatter)
-            # smks_logger.addHandler(default_log_handler)
-            #
-            # handler = DebugStreamLog()
-            # handler.setLevel(logging.WARN)
-            # handler.setFormatter(formatter)
-            # k_logger.addHandler(handler)
 
         k_logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
 
@@ -405,6 +396,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         return SmksWindowManager.create_window(self)
 
     def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
+        from smks_kabaret.flow.actors import Run_Action
         import logging
 
         # Init GUI
@@ -458,6 +450,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
                 logging.getLogger('kabaret.smks_studio').critical(repr(e))
             else:
                 break
+
+        Run_Action.save_analytics()
+
         if self.debug_mode:
             pr.disable()
             try:
