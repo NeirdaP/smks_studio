@@ -1,4 +1,5 @@
 import getpass
+import json
 import logging
 import os
 
@@ -155,16 +156,51 @@ class Run_Action(Cmd):
     Runs the action 'oid' with button 'button'.
     '''
 
+    COLLECT_DATA = None
+    COLLECT_DATA_FILE = None
+    COLLECT_FOLDER = r"P:\SYSTEM\K_Analytics"
+
+    @classmethod
+    def init_analytics(cls):
+        from datetime import datetime
+
+        now = datetime.now()
+        cls.COLLECT_DATA_FILE = os.path.join(cls.COLLECT_FOLDER, now.strftime("%Y-%m-%d.json"))
+        if os.path.isfile(cls.COLLECT_DATA_FILE):
+            with open(cls.COLLECT_DATA_FILE, 'r') as fp:
+                cls.COLLECT_DATA = json.load(fp)
+        else:
+            cls.COLLECT_DATA = dict()
+
+    @classmethod
+    def save_analytics(cls):
+        with open(cls.COLLECT_DATA_FILE, 'w') as fp:
+            json.dump(cls.COLLECT_DATA, fp=fp)
+
     def _decode(self, oid, button):
         self.oid = oid
         self.button = button
 
+        if not self.COLLECT_DATA:
+            self.init_analytics()
+
     def _execute(self):
+        import getpass
+        import traceback
         o = self.actor().get_object(self.oid)
+        is_button = 'on_button' in '\n'.join(traceback.format_stack()[-4:-2])
+
+        if o.__class__.__name__ not in self.COLLECT_DATA:
+            self.COLLECT_DATA[o.__class__.__name__] = dict(count=0, usages=[])
+
+        self.COLLECT_DATA[o.__class__.__name__]["count"] += 1
+        self.COLLECT_DATA[o.__class__.__name__]["usages"].append(
+            [o.oid(), getpass.getuser(), 'button' if is_button else 'script', 'No error']
+        )
+
         try:
             return o.run(self.button)
         except Exception as e:
-            import traceback
             import logging
             import sys
 
@@ -174,8 +210,9 @@ class Run_Action(Cmd):
             logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
                                                            (self.oid, e.__class__.__name__,
                                                             unicode(' '.join(exception_content))),
-                                                           extra=d)
+                                                            extra=d)
             traceback.print_exc()
+            self.COLLECT_DATA[o.__class__.__name__]["usages"][-1][-1] = "ERROR (%s)" % e.__class__.__name__
 
 
 @SmksFlowCmds.cmd
@@ -846,3 +883,5 @@ class MessageHandlerActor(Actor):
     def die(self):
         if self.touch_unsubscribe is not None:
             self.touch_unsubscribe()
+
+
