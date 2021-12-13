@@ -317,16 +317,21 @@ class SoundThemeComboBox(QtWidgets.QComboBox):
         Initializes the combo box choices with all the sound theme folders found
         """
         for folder in os.listdir(SOUND_FOLDER):
-            if folder not in IGNORE_FOLDER:
-                folder_path = os.path.join(SOUND_FOLDER, folder)
-                if os.path.isdir(folder_path):
-                    icon = self._get_icon(folder_path)
-                    self.themes[folder] = folder_path
+            if folder in IGNORE_FOLDER:
+                continue
 
-                    if icon:
-                        self.addItem(icon, folder)
-                    else:
-                        self.addItem(folder)
+            folder_path = os.path.join(SOUND_FOLDER, folder)
+
+            if not os.path.isdir(folder_path):
+                continue
+
+            icon = self._get_icon(folder_path)
+            self.themes[folder] = folder_path
+
+            if icon:
+                self.addItem(icon, folder)
+            else:
+                self.addItem(folder)
 
     def get_theme_folder_path(self):
         return self.themes[self.currentText()]
@@ -348,12 +353,14 @@ class SoundThemeComboBox(QtWidgets.QComboBox):
 
         for f in os.listdir(folder_path):
             file_path = os.path.join(folder_path, f)
-            if os.path.isfile(file_path):
-                file_name, ext = os.path.splitext(f)
-                if ext in self.ICON_EXTENSIONS and file_name == folder_name:
-                    icon = QtGui.QIcon(file_path)
+            if not os.path.isfile(file_path):
+                continue
 
-                    return icon
+            file_name, ext = os.path.splitext(f)
+            if ext in self.ICON_EXTENSIONS and file_name == folder_name:
+                icon = QtGui.QIcon(file_path)
+
+                return icon
         return None
 
 
