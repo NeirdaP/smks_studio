@@ -152,36 +152,43 @@ class Find_User(Cmd):
 
 @SmksFlowCmds.cmd
 class Run_Action(Cmd):
-    '''
-    Runs the action 'oid' with button 'button'.
-    '''
+    """
+    Flow command to invoke action behavior, it takes two arguments: action oid and selected button
+    session.cmds.Flow.run_action(action_oid, button)
+    """
 
-    COLLECT_DATA = None
-    COLLECT_DATA_FILE = None
-    COLLECT_FOLDER = r"P:\SYSTEM\K_Analytics"
+    ANALYTICS_DATA = None
+    ANALYTICS_DATA_FILE = None
+    ANALYTICS_FOLDER = r"P:\SYSTEM\K_Analytics"
 
     @classmethod
     def init_analytics(cls):
+        """
+        read analytics data to initialize the data collect
+        """
         from datetime import datetime
 
         now = datetime.now()
-        cls.COLLECT_DATA_FILE = os.path.join(cls.COLLECT_FOLDER, now.strftime("%Y-%m-%d.json"))
-        if os.path.isfile(cls.COLLECT_DATA_FILE):
-            with open(cls.COLLECT_DATA_FILE, 'r') as fp:
-                cls.COLLECT_DATA = json.load(fp)
+        cls.ANALYTICS_DATA_FILE = os.path.join(cls.ANALYTICS_FOLDER, now.strftime("%Y-%m-%d.json"))
+        if os.path.isfile(cls.ANALYTICS_DATA_FILE):
+            with open(cls.ANALYTICS_DATA_FILE, 'r') as fp:
+                cls.ANALYTICS_DATA = json.load(fp)
         else:
-            cls.COLLECT_DATA = dict()
+            cls.ANALYTICS_DATA = dict()
 
     @classmethod
     def save_analytics(cls):
-        with open(cls.COLLECT_DATA_FILE, 'w') as fp:
-            json.dump(cls.COLLECT_DATA, fp=fp)
+        """
+        save analytics data to store the data collect
+        """
+        with open(cls.ANALYTICS_DATA_FILE, 'w') as fp:
+            json.dump(cls.ANALYTICS_DATA, fp=fp)
 
     def _decode(self, oid, button):
         self.oid = oid
         self.button = button
 
-        if not self.COLLECT_DATA:
+        if not self.ANALYTICS_DATA:
             self.init_analytics()
 
     def _execute(self):
@@ -190,11 +197,11 @@ class Run_Action(Cmd):
         o = self.actor().get_object(self.oid)
         is_button = 'on_button' in '\n'.join(traceback.format_stack()[-4:-2])
 
-        if o.__class__.__name__ not in self.COLLECT_DATA:
-            self.COLLECT_DATA[o.__class__.__name__] = dict(count=0, usages=[])
+        if o.__class__.__name__ not in self.ANALYTICS_DATA:
+            self.ANALYTICS_DATA[o.__class__.__name__] = dict(count=0, usages=[])
 
-        self.COLLECT_DATA[o.__class__.__name__]["count"] += 1
-        self.COLLECT_DATA[o.__class__.__name__]["usages"].append(
+        self.ANALYTICS_DATA[o.__class__.__name__]["count"] += 1
+        self.ANALYTICS_DATA[o.__class__.__name__]["usages"].append(
             [o.oid(), getpass.getuser(), 'button' if is_button else 'script', 'No error']
         )
 
@@ -212,7 +219,7 @@ class Run_Action(Cmd):
                                                             unicode(' '.join(exception_content))),
                                                             extra=d)
             traceback.print_exc()
-            self.COLLECT_DATA[o.__class__.__name__]["usages"][-1][-1] = "ERROR (%s)" % e.__class__.__name__
+            self.ANALYTICS_DATA[o.__class__.__name__]["usages"][-1][-1] = "ERROR (%s)" % e.__class__.__name__
 
 
 @SmksFlowCmds.cmd
