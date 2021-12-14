@@ -516,6 +516,33 @@ class ClearInputs(SmksAction):
     def get_buttons(self):
         return [self.CANCEL, self.CLEAR_ALL, self.CLEAR_NONE_DUPLICATES]
 
+    def clear_none_inputs(self, inputs):
+        """
+        Clear the invalid inputs of a given inputs map
+        :param inputs: flow map of inputs
+        :return:
+        """
+        for input in inputs.mapped_items():  # Clear None ref
+            if not input.is_ref_valid():
+                inputs.remove(input.name())
+
+    def clear_duplicate_inputs(self, inputs):
+        """
+        Clear the duplicate ProductRedInput inputs
+        :param inputs: flow map of inputs
+        :return:
+        """
+        remove_inputs = []
+        existing_inputs = []
+        for input in inputs.mapped_items():
+            if isinstance(input, ProductRefInput):
+                if input.product.get().name() in existing_inputs:
+                    remove_inputs.append(input)
+                else:
+                    existing_inputs.append(input.product.get().name())
+        for input in remove_inputs:
+            inputs.remove(input.name())
+
     def run(self, button):
         if button is self.CANCEL:
             return
@@ -523,13 +550,11 @@ class ClearInputs(SmksAction):
             self._inputs.clear()
             self._inputs.touch()
         if button is self.CLEAR_NONE_DUPLICATES:
-            for input in self._inputs.mapped_items():  # Clear None ref
-                if not input.is_ref_valid():
-                    self._inputs.remove(input.name())
+
+            self.clear_none_inputs(self._inputs)
+            self.clear_duplicate_inputs(self._inputs)
+
             self._inputs.touch()
-
-
-
 
 
 class Inputs(SmksMap, FolderMixin):
