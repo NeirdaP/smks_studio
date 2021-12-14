@@ -310,8 +310,6 @@ class UsersRoot(Root):
             self.users.reset_current_user()
         return self.users.current_user
 
-
-
     def find_user(self, login='', email='', full_name=''):
         if login:
             try:
