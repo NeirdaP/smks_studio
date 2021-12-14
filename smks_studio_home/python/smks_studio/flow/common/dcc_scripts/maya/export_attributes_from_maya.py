@@ -22,7 +22,6 @@ def get_rig_add_in_scene(namespace=None):
         return ''
 
 
-
 def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
 
     for attrib in list_asset_attr_to_save(asset):
@@ -41,7 +40,6 @@ def parse_additive_rig_attributes(jsonPath, asset='c_rigAdd'):
                 data[asset] = [attribDict]
 
             write_json(data, jsonPath)
-
         else:
             keyframeListValues = get_all_keyframes_from_attribute(asset, attrib)
             parse_attributes_for_json(asset, attrib, keyframeListValues, jsonPath)

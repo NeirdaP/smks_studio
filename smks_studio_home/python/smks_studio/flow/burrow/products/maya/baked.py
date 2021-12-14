@@ -170,9 +170,11 @@ class MayaActorAnimBaked(MayaAnimBaked):
             maya_utils.switch_eval_mode("dg")
 
         try:
-            abc.double_alembic_export(maya_name, product_file, start=range[0], end=range[1], scale=0.1)
+            abc.double_alembic_export(maya_name, product_file, start=range[0], end=range[1],
+                                      scale=0.1, messager=worker.message)
         except:
-            abc.double_alembic_export_by_geocache(maya_name, product_file, start=range[0], end=range[1], scale=0.1)
+            abc.double_alembic_export_by_geocache(maya_name, product_file, start=range[0], end=range[1],
+                                                  scale=0.1, messager=worker.message)
 
         worker.set_progress(1, 2, 'Publishing Bake.')
         if job.do_publish.get():
