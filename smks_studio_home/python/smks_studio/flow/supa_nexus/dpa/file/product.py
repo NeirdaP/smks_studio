@@ -305,8 +305,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         message = "Update from %s" % os.path.basename(source)
         if versions:
             message = "Update from %s:[%s]" % (os.path.basename(source), ", ".join(versions))
-        job = self.generate(force=True, do_publish=True, publish_message=message,
-                      do_validate=True)
+        job = self.generate(force=True, do_publish=True, publish_message=message, do_validate=True)
         if wait_timeout != 0:
             job.wait(wait_timeout)
 

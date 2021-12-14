@@ -36,6 +36,7 @@ class ActorAnimChoices(SmksMultiChoice):
 
 
 class ExportAnimData(SmksAction):
+
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
 
