@@ -1845,8 +1845,7 @@ def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timel
 
 
 def import_mcx_cacheList(geo_list, cache_path, cache_file_list=[]):
-    import os
-    '''
+    """
     Import and connect geometry cache files from a specified path to the input geometry list
     :return geo: List of geometry to load cache onto
     :rtype geo: list
@@ -1854,7 +1853,9 @@ def import_mcx_cacheList(geo_list, cache_path, cache_file_list=[]):
     :rtype cache_path: str
     :return cache_file_list: List of cache_files to load. If empty, use geometry shape names (Optional)
     :rtype cache_file_list: list
-    '''
+    """
+    import os
+
     # Check source directory path
     if not os.path.isdir(os.path.dirname(cache_path)):
         raise Exception('Cache path "{0}" does not exist!'.format(cache_path))
