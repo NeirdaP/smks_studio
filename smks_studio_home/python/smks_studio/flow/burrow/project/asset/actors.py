@@ -85,7 +85,7 @@ class BlenderActor(BlenderProduct):
         from . import SetTask
         if isinstance(self._asset, SetTask):
             return
-        super(BlenderActor, self).update_from_source(source)
+        super(BlenderActor, self).update_from_source(source, wait_timeout)
 
     def pre_make_product(self):
         try:
