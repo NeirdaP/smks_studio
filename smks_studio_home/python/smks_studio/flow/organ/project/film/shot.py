@@ -492,7 +492,7 @@ class CreateShotAction(SmksAction):
     shot_name = flow.Param('P001')
 
     OK = 'Create'
-    DEFAULT_MESSAGE = "Create a new Shot"
+    DEFAULT_MESSAGE = "Create a new Shot. Don't use special characters it can cause some problems"
 
     def get_buttons(self):
         from smks_studio.flow.common.user import UserType
@@ -578,7 +578,8 @@ class CreateManyShots(flow.Action):
         self.shot_names.set(names)
 
     def get_buttons(self):
-        self.message.set('BE-FUCKING-WARE, I WONT CLEAN UP YOUR MESS!!!')
+        self.message.set("BE-FUCKING-WARE, I WONT CLEAN UP YOUR MESS!!! "
+                         "Don't use special characters in shot names it can cause some problems")
         self.update_shot_names()
         return ['Create Shots']
     
