@@ -158,7 +158,7 @@ class ProductRefInput(BaseInput):
             ui['icon'] = product.ICON
             product.file._fill_ui(ui)
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         import logging
         session = self.root().session()
         to_remove = []

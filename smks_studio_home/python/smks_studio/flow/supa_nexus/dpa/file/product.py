@@ -287,11 +287,15 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     def update_from_source(self, source, wait_timeout=0):
         """
+        Update the product with the given source
+        It is mainly called after validating a Work
+        See :py:func:`smks_studio.flow.supa_nexus.dpa.file.work_file.BaseWork.on_validate`
+        > session.cmds.Flow.call(referenced_oid, "update_from_source", [self], dict())
+
         :param source: can be a BaseProduct or work_file.BaseWork, it will be used as
         the main source of this product
         :param wait_timeout: if different to 0, wait for the job for the given time in seconds,
         if wait_timeout is negative, it will wait until the job end
-        :return:
         """
         from .input import ProductRefInput
         versions = None

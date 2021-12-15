@@ -45,6 +45,10 @@ class GenerateMultiResolutions(SmksAction):
 
 
 class TexturesFolder(ReviewableFolder):
+    """
+    This ReviewableFolder duplicates textures when publishing to get a Work version which keeps
+    current textures
+    """
 
     def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
         """
@@ -190,6 +194,7 @@ class TexturesFolderProduct(FolderProduct):
                                   512, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50+progress * 50)))
         logger.info("Multi resolution textures created\nprogress:100")
 
+
 class AnimChoiceOption(flow.values.ChoiceValue):
     """
     Anim option for sending blast or files to prod tracker
@@ -209,6 +214,7 @@ class AnimChoiceOption(flow.values.ChoiceValue):
         else:
             ui["hidden"] = True
 
+
 class LayoutChoiceOption(flow.values.ChoiceValue):
     """
     Layout option for sending blast or files to prod tracker
@@ -227,6 +233,7 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
             ui["hidden"] = False
         else:
             ui["hidden"] = True
+
 
 class SendToProdTracker(ProdTrackerAction):
 
