@@ -295,7 +295,8 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         if self.submit.job_settings.check_frames_job.get():
             project_name = str(self.root().project().name())
             job_folder_path = ['__Priority', project_name]
-            frames = muster.format_frames_value_from_list((first, int((last + first) / 2), last))
+
+            frames = muster.format_frames_value_from_list((int(first), int((int(last) + int(first)) / 2), int(last)))
 
             muster.submit_blender_render_job(
                 template_id, dept, self._asset.name(),
