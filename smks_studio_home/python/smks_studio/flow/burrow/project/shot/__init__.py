@@ -686,7 +686,6 @@ class Shot(TasksGroupTask):
         prod_tracker = project.production_tracker_client()
         prod_id = self._prod_tracker_id.get()
 
-
         if not prod_id:
             logging.getLogger('smks.kabaret.initialize').warning("%s is not connected to Prod Tracker, we act like this shot isn't a master shot" % self.name())
             return False
@@ -700,40 +699,77 @@ class Shot(TasksGroupTask):
         return master_shot
 
     def get_key_shot_task_product(self, task):
-        key_shot = self.get_key_shot()
-        if not key_shot:
+        """
+        Get the keyshot product of the shot.
+        It will return nothing if the shot is a keyshot himself (except if it is override).
+        :param task: 
+        :return: Default product of the key shot of the product task
+        """
+        key_shot = self.get_key_shot_from_prod_tracker()
+        if not key_shot or key_shot is self:
             return None
         try:
             key_task = key_shot.get_task(task.name())
         except Exception:
             key_task = key_shot.get_task_of_type(type(task))
+            logger = logging.getLogger("kabaret.smks_studio.kitsu")
+            logger.warning("Cannot get {} task of Keyshot {} {} {}".format(task.name(),
+                                                                             key_shot._film.name(),
+                                                                             key_shot._sequence.name(),
+                                                                             key_shot.name()))
+            return None
         return key_task.default_product()
 
-    def get_key_shot(self):
+    def get_key_shot_from_prod_tracker(self):
+        """
+        Get the first keyshot in the current sequence of the shot
+        or get the explicit keyshot that are given by the prodtracker
+        :return: Shot of the keyshot
+        :rtype: `Shot`
+        """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
+        logger = logging.getLogger("kabaret.smks_studio.kitsu")
         prod_id = self._prod_tracker_id.get()
 
         if not prod_id:
-            logging.getLogger("kabaret.smks_studio.shot").warning("%s is not connected to Prod Tracker" % self.name())
-            return None
+            prod_id = prod_tracker.find_shot_id(sequence_name=self._sequence.name(),
+                                      shot_name=self.name(),
+                                      episode_name=self._film.name())
+            self._prod_tracker_id.set(prod_id)
 
         shot = prod_tracker.get_shot(prod_id)
-
-        key_shot = None
         try:
-            key_shot = shot["data"].get("zzz-keyshot-parent")
+            is_keyshot = shot["data"].get("keyshot")
+            key_shot_override_param = shot["data"].get("keyshot_override")
         except KeyError:
-            pass
+            logger.warning("They are no meta data for Keyshot in Kitsu")
 
-        if not key_shot:
-            return None
+        # Search for keyshot in the sequence, it will take the first one
+        if not is_keyshot == "Yes" and not key_shot_override_param:
+            key_shot_id = prod_tracker.find_sequence_key_shot(sequence_name=self._sequence.name(),
+                                                           episode_name=self._film.name())
+            keyshot_name = prod_tracker.get_shot(key_shot_id)['name']
+            try:
+                key_shot = self._shots.get_mapped(keyshot_name)
+            except flow.MappedNameError:
+                logger.warning("Cannot find Keyshot %s in the asset manager" % keyshot_name)
+            else:
+                return key_shot
 
-        try:
-            key_shot = project.shots.get_mapped(key_shot)
-        except flow.MappedNameError:
-            raise RuntimeError("Cannot find Keyshot %s" % key_shot)
-        return key_shot
+        elif key_shot_override_param:  # Search for the override keyshot
+            # Todo: Split the name to get shot_name, sequence_name, episode name if it's indicates
+            # Exemple : "EPISODE:SEQUENCE:SHOT"
+            try:
+                key_shot = self._shots.get_mapped(key_shot_override_param)
+            except flow.MappedNameError:
+                logger.warning("Cannot find Keyshot %s in the asset manager" % key_shot_override_param)
+            else:
+                return key_shot
+
+        elif is_keyshot == "Yes":  # Given shot is a keyshot and has not override
+            return self
+
 
 
 class GoToSettings(flow.Action):
