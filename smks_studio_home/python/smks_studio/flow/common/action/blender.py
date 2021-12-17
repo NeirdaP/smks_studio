@@ -29,11 +29,10 @@ class SupaSaveAction(flow.Action):
         :return: The working file
         """
         try:
-            work_file = self._mng.parent._mng.file
+            work_file = self._mng.parent._mng.parent.file
         except AttributeError:
             logger = logging.getLogger('kabaret.smks_studio.blender')
-            logger.info("No work file has been founded, are you out of the pipeline ?")
-            # Todo: Test with organ and try to get the working file correctly
+            logger.info("No work file has been founded in {}, are you out of the pipeline ?", self._mng.parent._mng.parent)
         else:
             return work_file
 
