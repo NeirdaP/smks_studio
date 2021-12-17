@@ -617,7 +617,7 @@ class SendToProdTracker(ProdTrackerAction):
             else:
                 source_path = self._product.get_direct_read_path()
                 directory = os.path.dirname(source_path)
-                logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sended to prod tracker !" %
+                logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sent to prod tracker !" %
                                                                     (self._task.name(),
                                                                      directory))
         else:  # It's a sequence layout with split option
