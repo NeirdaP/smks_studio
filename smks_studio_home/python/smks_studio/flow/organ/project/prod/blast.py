@@ -532,7 +532,7 @@ class SendToProdTrackerAction(SmksAction):
                 # Then upload it with right status and check if it works with layer maybe add a parameter for it
                 try:
                     self.send_to_prod_tracker(project, id, force=self.force.get(), preset=preset)
-                    logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sended to prod tracker !" %
+                    logging.getLogger("kabaret.smks_studio.image").info("%s:%s has been sent to prod tracker !" %
                                                                         (self._task.name(),
                                                                          image_folder))
                 except Exception as e:
