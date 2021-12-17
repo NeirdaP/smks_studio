@@ -819,10 +819,16 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
                 shot = self._shots.add(shot_name)
 
             if self.update_montage.get():
-                shot.montage.first.set(shot_dict['data']['frame_in'])
-                shot.montage.last.set(shot_dict['data']['frame_out'])
+                start_frame = int(shot.get_settings().global_settings.shots_start_frame.get())
+                frame_out = int(shot_dict['data']['frame_out'])
+                frame_in = int(shot_dict['data']['frame_in'])
+                duration = frame_out - frame_in + 1
+                shot.montage.first.set(start_frame)
+                shot.montage.last.set(start_frame + duration)
 
         self.running.set(False)
+        logging.getLogger('kabaret.smks_studio.organ').info("Shots list frame range has been"
+                                                            " updated from production tracker")
         self._shots.touch()
 
     def _fill_ui(self, ui):
