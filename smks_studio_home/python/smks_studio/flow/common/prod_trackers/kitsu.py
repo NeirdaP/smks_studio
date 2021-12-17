@@ -174,9 +174,54 @@ class KitsuClient(ProdTrackerClient):
     def find_asset_id(self, name):
         return gazu.asset.get_asset_by_name(self.project, name)["id"]
 
-    def find_shot_id(self, sequence_name, shot_name):
-        sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
-        return gazu.shot.get_shot_by_name(sequence, shot_name)["id"]
+    def find_shot_id(self, sequence_name, shot_name, episode_name=None):
+        """
+        Find the shot id with shot name, sequence name and optionally episode name
+        :param (str) sequence_name: sequence name
+        :param (str) shot_name: shot name
+        :param (str) episode_name: episode name
+        :return: Id of the shot
+        :rtype: (str)
+        """
+        if episode_name:
+            episode = gazu.shot.get_episode_by_name(self.project, episode_name=episode_name)
+            sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode)
+        else:
+            sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
+        if not sequence:
+            logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find sequence {}".format(sequence_name))
+            return
+        shot = gazu.shot.get_shot_by_name(sequence, shot_name)
+        if not shot:
+            logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find shot {} in {}".format(shot_name, sequence_name))
+            return
+        return shot["id"]
+
+    def find_sequence_key_shot(self, sequence_name, episode_name=None):
+        """
+        Find the first keyshot of a given sequence
+        :param (str) sequence_name: Sequence name
+        :param (str) episode_name: Optional episode name
+        :return:
+        """
+        if episode_name:
+            episode = gazu.shot.get_episode_by_name(self.project, episode_name=episode_name)
+            sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode)
+        else:
+            sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
+
+        shots = gazu.shot.all_shots_for_sequence(sequence)
+        for shot in shots:
+            try:
+                meta_data = shot['data']
+            except KeyError:
+                logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find meta data for keyshot")
+            else:
+                if not meta_data:
+                    continue
+                if meta_data.get("keyshot") == "Yes":
+                    return shot['id']
+        return None
 
     def get_assets(self):
         assets = []
