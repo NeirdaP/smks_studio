@@ -41,6 +41,8 @@ class GetKeyLights(SmksAction):
             input = self._task.inputs.add_input_from_product(key_shot_product)
             input.namespace.set("keyshot")
 
+    def allow_context(self, context):
+        return True
 
 class BaseLightingTask(ShotProductTask):
 
@@ -233,6 +235,14 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def on_validate(self, product):
+        """
+        Triggered when validating the given product or work of Lighting :
+            BlenderProduct or RenderProduct :
+                - Create Compositing task and add itself as an input. Create the work of compositing if it doesn't
+                exists and don't initialize it if the status is already in Toodo or WTS
+        :param product: Product that are validate
+        :return:
+        """
         import time
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
@@ -244,9 +254,10 @@ class LightingTask(BaseLightingTask):
             comp_task.inputs.add_input_from_product(render)
         super(LightingTask, self).on_validate(product)
 
+        # Todo : TODIG, Don't understand why it's not in the same condition
         if isinstance(product, BlenderProduct) or isinstance(product, RenderProduct):
             time.sleep(3)
-            work = comp_task.get_default_work(create=True)
+            work = comp_task.get_default_work(create=True)  # Todo: Todig why we didn't put the product as main_source ?
             # comp_task.status.update_from_prod_tracker()
             if not os.path.isfile(work.file_path()) or comp_task.status.get() in ("TODO", "WTS"):
                 work.initialize(force=True, do_publish=True, do_validate=False)
