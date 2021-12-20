@@ -501,7 +501,7 @@ class VrayExporter(_Render):
         self._configure_maya_export_vrscene(True, exec_context)
         super(VrayExporter, self).render(exec_context)
 
-    def create_json_metadata_process(self, time, folder):
+    def create_process_metadata_json(self, time, folder):
         """
         Write process info into a JSON ,we can possibly add more info.
         :param (str) time: time of the process
@@ -544,7 +544,7 @@ class VrayExporter(_Render):
         end_time = print_time("-_-_-_-End of Export-_-_-_-")
         delta_time = end_time - start_time
         time_str = time.strftime("%Hh %Mmin %Ssec", time.gmtime(delta_time))
-        self.create_json_metadata_process(time_str, export_path)
+        self.create_process_metadata_json(time_str, export_path)
 
         # # Clean maya after export
         # print("RECONFIG")
