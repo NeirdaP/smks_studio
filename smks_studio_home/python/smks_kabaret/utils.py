@@ -18,10 +18,9 @@ def print_time(message=''):
     :return: Return current time (from datetime module)
     """
     import time
-    from datetime import datetime
     local_time = time.asctime(time.localtime(time.time()))
     print("Local time -{}- : ".format(message), local_time)
-    return datetime.now()
+    return time.time()
 
 def find_attr_in_parents(start_object, attribute_name, level=-1):
     """

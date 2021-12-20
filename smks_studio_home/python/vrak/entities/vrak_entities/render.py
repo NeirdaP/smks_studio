@@ -501,19 +501,16 @@ class VrayExporter(_Render):
         self._configure_maya_export_vrscene(True, exec_context)
         super(VrayExporter, self).render(exec_context)
 
-    def create_json_time_process(self, time, folder):
+    def create_json_metadata_process(self, time, folder):
         """
-        Write process info into a JSON
+        Write process info into a JSON ,we can possibly add more info.
         :param (str) time: time of the process
         :param folder: where the .JSON is done
-        :return:
         """
         import json
         info_process = {"Time": time}
-        json_string = json.dumps(info_process)
-        json_file = open(os.path.join(folder, "process_time.json"), "w")
-        json_file.write(json_string)
-        json_file.close()
+        with open(os.path.join(folder, "process_time.json"), 'w') as file:
+            json.dump(info_process, file)
 
     @_Render.exec_name
     def export(self, exec_context):
@@ -522,6 +519,7 @@ class VrayExporter(_Render):
         process in the vrscene_export_folder folder
         '''
         from smks_kabaret.utils import print_time
+        import time
 
         try:
             export_path = self.vrscene_export_folder.get()
@@ -545,10 +543,8 @@ class VrayExporter(_Render):
 
         end_time = print_time("-_-_-_-End of Export-_-_-_-")
         delta_time = end_time - start_time
-        hours, remainder = divmod(delta_time.seconds, 3600)
-        minutes, seconds = divmod(remainder, 60)
-        time_str = "".join((str(hours), "h ", str(minutes), "min ", str(seconds), "s "))
-        self.create_json_time_process(time_str, export_path)
+        time_str = time.strftime("%Hh %Mmin %Ssec", time.gmtime(delta_time))
+        self.create_json_metadata_process(time_str, export_path)
 
         # # Clean maya after export
         # print("RECONFIG")
