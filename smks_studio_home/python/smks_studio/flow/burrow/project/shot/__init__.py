@@ -821,7 +821,7 @@ class SyncShotsFromProdTracker(ProdTrackerAction):
                 frame_in = int(shot_dict['data']['frame_in'])
                 duration = frame_out - frame_in + 1
                 shot.montage.first.set(start_frame)
-                shot.montage.last.set(start_frame + duration)
+                shot.montage.last.set(start_frame + duration - 1)
 
         self.running.set(False)
         logging.getLogger('kabaret.smks_studio.organ').info("Shots list frame range has been"
