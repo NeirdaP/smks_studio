@@ -10,12 +10,14 @@ try:
 except ImportError:
     from imp import reload
 
+from kabaret import flow
+from smks_kabaret.app.ui.sound import JobStatusSound
 from kabaret.app import resources
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
-
 from qtpy import QtWidgets, QtGui, QtCore
-from smks_kabaret.app.ui.sound import SoundSlider
+from smks_kabaret.app.ui.sound import VolumeSlider, MuteButton, SoundThemeComboBox
+
 
 from .style import SmksStyle, StyleDialog
 import json
@@ -34,7 +36,12 @@ class SmksSessionToolBar(SessionToolBar):
         super(SmksSessionToolBar, self).__init__(session, view_id, hidden, area)
         self.user = None
         self.user_pix = None
-
+        self.setStyleSheet("QSlider::handle:horizontal {"
+                           "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #e02b2b, stop:1 #8f8f8f);"
+                           "}"
+                           "QPushButton {"
+                           "   border-bottom: none;"
+                           "}")
         self.launcher_dialog = None  # lazy init
         self.supa_network_btn = QtWidgets.QPushButton(self)
         self.supa_newsletter_btn = QtWidgets.QPushButton(self)
@@ -45,16 +52,21 @@ class SmksSessionToolBar(SessionToolBar):
         self.message_btn = QtWidgets.QPushButton(self)
         self.connect_btn = QtWidgets.QPushButton(self)
 
-        #Licence menu
+        # Licence menu
         self.licence_btn = QtWidgets.QPushButton(self)
 
+        # Volume panel
+        self.mute_btn = MuteButton(self)
 
-        #Volume panel
-        self.mute_btn = QtWidgets.QPushButton(self)
-        self.volume_slider = SoundSlider(self)
+        self.volume_slider = VolumeSlider(self)
+        self.sound_themes = SoundThemeComboBox(self)
 
-        self.buttons = [self.message_btn, self.launcher_btn,
-                        self.supa_network_btn, self.supa_newsletter_btn, self.supa_help_btn, self.supa_ticket_support_btn,
+        self.buttons = [self.message_btn,
+                        self.launcher_btn,
+                        self.supa_network_btn,
+                        self.supa_newsletter_btn,
+                        self.supa_help_btn,
+                        self.supa_ticket_support_btn,
                         self.supa_discord_btn,
                         self.connect_btn,
                         self.licence_btn]
@@ -87,7 +99,6 @@ class SmksSessionToolBar(SessionToolBar):
         label = '<h3>%s</h3>' % getpass.getuser()
         self.user_label.setText(label)
 
-
         # Session information
         label = '<h5>%s [%s]</h5>' % (
             self.session.session_name(),
@@ -101,19 +112,18 @@ class SmksSessionToolBar(SessionToolBar):
             self.insertWidget(sep_action, button)
 
         # volume slider
+
         self.insertWidget(actions[4], self.mute_btn)
         self.insertWidget(actions[4], self.volume_slider)
-        self.setStyleSheet("QSlider::handle:horizontal {"
-                           "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #e02b2b, stop:1 #8f8f8f);"
-                           "}")
-        self.volume_slider.setMaximumWidth(200)
-        self.volume_slider.setMinimum(0)
-        self.volume_slider.setMaximum(100)
+        self.insertWidget(actions[4], QLabel())
+
+        self.insertWidget(self.insertSeparator(actions[4]), self.sound_themes)
+
         self.setMinimumHeight(30)
         message_handler_actor = self.session.get_actor("MessageHandlerActor")
         if message_handler_actor:
-            self.volume_slider.setValue(message_handler_actor.get_volume())
-            self.volume_slider.valueChanged.connect(self.set_volume)
+            message_handler_actor.set_volume(self.volume_slider.value())
+            message_handler_actor.set_mute_value(self.mute_btn.is_sound_muted)
 
     def resizeEvent(self, event):
         size = event.size().height() * 0.8
@@ -137,8 +147,6 @@ class SmksSessionToolBar(SessionToolBar):
         from smks_studio.flow.common.user import UserType
 
         size = self.height() * 0.8
-
-
 
         icon = resources.get_icon(('icons.gui', 'supa_network'))
         self.supa_network_btn.setIcon(icon)
@@ -176,8 +184,6 @@ class SmksSessionToolBar(SessionToolBar):
         self.licence_btn.setToolTip("User's licence info")
 
         icon = resources.get_icon(('icons.flow', 'volume'))
-        self.mute_btn.setIcon(icon)
-        self.mute_btn.clicked.connect(self.mute_btn_pressed)
 
         try:
             current_user = self.session.cmds.Flow.current_user()
@@ -315,7 +321,6 @@ class SmksSessionToolBar(SessionToolBar):
         clipboard.setText(text)
         return clipboard
 
-
     def user_licence_dialog(self):
         """
         Initialization of user's licence windows that permit to copyclipboard logging licences informations
@@ -445,24 +450,29 @@ class SmksSessionToolBar(SessionToolBar):
         os.environ["USERNAME"] = username_line_edit.text()
         self.session.cmds.Flow.current_user()
 
-    def mute_btn_pressed(self):
+    def mute_sound(self):
         message_handler_actor = self.session.get_actor("MessageHandlerActor")
 
         if message_handler_actor:
-            if message_handler_actor.get_is_sound_muted():
-                icon = resources.get_icon(('icons.flow', 'volume'))
-                self.mute_btn.setIcon(icon)
-                message_handler_actor.unmute_sound()
+            message_handler_actor.mute_sound()
 
-            else:
-                icon = resources.get_icon(('icons.flow', 'mute'))
-                self.mute_btn.setIcon(icon)
-                message_handler_actor.mute_sound()
+    def unmute_sound(self):
+        message_handler_actor = self.session.get_actor("MessageHandlerActor")
+
+        if message_handler_actor:
+            message_handler_actor.unmute_sound()
 
     def set_volume(self):
         message_handler_actor = self.session.get_actor("MessageHandlerActor")
         if message_handler_actor:
             message_handler_actor.set_volume(self.volume_slider.value())
+            self.volume_slider.save_settings()
+
+    def get_volume(self):
+        return self.volume_slider.get_volume()
+
+    def get_theme_folder_path(self):
+        return self.sound_themes.get_theme_folder_path()
 
     def open_message_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit
