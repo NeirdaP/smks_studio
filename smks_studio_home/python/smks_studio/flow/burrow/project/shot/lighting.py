@@ -246,18 +246,15 @@ class LightingTask(BaseLightingTask):
         import time
         from smks_studio.flow.burrow.project.shot.comp import CompTask
 
+        super(LightingTask, self).on_validate(product)
         comp_task = None
-        if isinstance(product, BlenderProduct) or isinstance(product, RenderProduct):
+
+        if isinstance(product, RenderProduct):
             # when validate blender product send render product to comp
             comp_task = self.get_shot().get_task_of_type(CompTask, create=True)
-            render = self.get_product_of_type(RenderProduct)
-            comp_task.inputs.add_input_from_product(render)
-        super(LightingTask, self).on_validate(product)
+            comp_task.inputs.add_input_from_product(product)
 
-        # Todo : TODIG, Don't understand why it's not in the same condition
-        if isinstance(product, BlenderProduct) or isinstance(product, RenderProduct):
-            time.sleep(3)
-            work = comp_task.get_default_work(create=True)  # Todo: Todig why we didn't put the product as main_source ?
+            work = comp_task.get_default_work(create=True)
             # comp_task.status.update_from_prod_tracker()
             if not os.path.isfile(work.file_path()) or comp_task.status.get() in ("TODO", "WTS"):
                 work.initialize(force=True, do_publish=True, do_validate=False)
