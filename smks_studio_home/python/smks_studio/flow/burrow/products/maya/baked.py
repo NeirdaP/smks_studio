@@ -155,7 +155,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
         if not root:
             worker.message("%s is not found in maya" % namespace)
 
-        #worker.set_progress(1, 3, 'reaping references.')
+        #worker.set_progress(1, 3, 'reaping _references.')
         #maya_utils.reap_references(worker.message)
 
         # reload reference
