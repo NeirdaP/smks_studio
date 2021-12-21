@@ -501,12 +501,33 @@ class VrayExporter(_Render):
         self._configure_maya_export_vrscene(True, exec_context)
         super(VrayExporter, self).render(exec_context)
 
+    def create_process_metadata_json(self, time, folder):
+        """
+        Write process info into a JSON ,we can possibly add more info.
+        :param (str) time: time of the process
+        :param folder: where the .JSON is done
+        """
+        import json
+        info_process = {"Time": time}
+        with open(os.path.join(folder, "process_time.json"), 'w') as file:
+            json.dump(info_process, file)
+
     @_Render.exec_name
     def export(self, exec_context):
         '''
-        Right click option to export this render entity to vrscene
+        Right click option to export this render entity to vrscene. And write into a JSON the time of the
+        process in the vrscene_export_folder folder
         '''
-        print("EXPORT")
+        from smks_kabaret.utils import print_time
+        import time
+
+        try:
+            export_path = self.vrscene_export_folder.get()
+        except:
+            export_path = str(self.vrscene_export_folder)
+
+        start_time = print_time("-_-_-_-Start of Export-_-_-_-")
+
         self.do_packaging = True
         exec_context.build_all_entities()
 
@@ -519,7 +540,12 @@ class VrayExporter(_Render):
         # Launch render using VRAK entities
         print("RENDER")
         self._configure_and_launch_maya_render(exec_context)
-        #
+
+        end_time = print_time("-_-_-_-End of Export-_-_-_-")
+        delta_time = end_time - start_time
+        time_str = time.strftime("%Hh %Mmin %Ssec", time.gmtime(delta_time))
+        self.create_process_metadata_json(time_str, export_path)
+
         # # Clean maya after export
         # print("RECONFIG")
         # self._clean_config_vrscene(exec_context)
