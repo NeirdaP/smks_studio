@@ -2059,16 +2059,16 @@ class Shots(Tasks):
         references.inputs.add_input_from_file(shot_preview2, input_name=shot.name(), copy=True)
 
         try:
-            references.references
+            references._references
         except AttributeError:
             logging.getLogger("kabaret.smks_studio.ingest").debug("Cannot update %s" % references.oid())
             return
 
-        # references.references.clear_references(True)
-        references.references.add_references_from_file([shot_preview], True,
-                                                       True, status="Supervisor review")
-        references.references.add_references_from_file([shot_preview2], True,
-                                                       True, status="Supervisor review")
+        # _references._references.clear_references(True)
+        references._references.add_references_from_file([shot_preview], True,
+                                                        True, status="Supervisor review")
+        references._references.add_references_from_file([shot_preview2], True,
+                                                        True, status="Supervisor review")
 
     def ingest_previz(self, file_path, basename, sequences, jobs):
         sequence = self.get_sequence_from_filename(sequences, basename)
