@@ -703,9 +703,10 @@ class Shot(TasksGroupTask):
         Get the keyshot product of the shot.
         It will return nothing if the shot is a keyshot himself (except if it is override).
         :param task: 
-        :return: Default product of the key shot of the product task
+        :return: Keyshot product of asked task
         """
-        key_shot = self.get_key_shot_from_prod_tracker()
+
+        key_shot = self.get_key_shot()
         if not key_shot or key_shot is self:
             return None
         try:
@@ -720,7 +721,7 @@ class Shot(TasksGroupTask):
             return None
         return key_task.default_product()
 
-    def get_key_shot_from_prod_tracker(self):
+    def get_key_shot(self):
         """
         Get the first keyshot in the current sequence of the shot
         or get the explicit keyshot that are given by the prodtracker
@@ -731,7 +732,7 @@ class Shot(TasksGroupTask):
         prod_tracker = project.production_tracker_client()
         logger = logging.getLogger("kabaret.smks_studio.kitsu")
         prod_id = self._prod_tracker_id.get()
-
+        ##
         if not prod_id:
             prod_id = prod_tracker.find_shot_id(sequence_name=self._sequence.name(),
                                       shot_name=self.name(),
@@ -749,7 +750,7 @@ class Shot(TasksGroupTask):
         if not is_keyshot == "Yes" and not key_shot_override_param:
             key_shot_id = prod_tracker.find_sequence_key_shot(sequence_name=self._sequence.name(),
                                                            episode_name=self._film.name())
-            keyshot_name = prod_tracker.get_shot(key_shot_id)['name']
+            keyshot_name = prod_tracker.get_shot(key_shot_id)['name']  ### Refacto
             try:
                 key_shot = self._shots.get_mapped(keyshot_name)
             except flow.MappedNameError:

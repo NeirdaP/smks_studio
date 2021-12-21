@@ -1271,7 +1271,7 @@ class BlenderLightingWork(BlenderWork):
         job.set_progress(0, 100, "Copy Confo")
         bpy.ops.wm.open_mainfile(filepath=source_path)
 
-        self.remove_environment()
+        self.remove_confo_environment()
 
         job.set_progress(30, 100, "Ingest keyShot")
         self.ingest_keyshot(worker)
@@ -1477,7 +1477,7 @@ class BlenderLightingWork(BlenderWork):
 
         for col_name in ("MT", "LT"):  # Matte Painting and Lighting collection
             if blender_utils.find_collection(col_name):
-                worker.message("Skip adding {} collection from keyshot. (Collection already found in previous task".format(col_name))
+                worker.message("Skip adding {} collection from keyshot. (Collection already exists)".format(col_name))
                 continue
 
             root_col = blender_utils.create_collection(self.default_collection_name(), suffix=False)
@@ -1568,7 +1568,7 @@ class BlenderLightingWork(BlenderWork):
                 if view_layer.name == "Glass" and layer_col.name in to_affect_col:
                     set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
 
-    def remove_environment(self):
+    def remove_confo_environment(self):
         """
         Remove "MT" collection if there are no Actor Anim asset inside it. And remove all worlds created.
         :return:

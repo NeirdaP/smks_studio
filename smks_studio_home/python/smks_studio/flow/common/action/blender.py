@@ -13,6 +13,7 @@ class SupaSaveAction(flow.Action):
     Action that save the blender scene and publish the scene (and validate if the param is True)
     """
     _task = flow.Parent(4)
+    _work = flow.Parent(2)
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
@@ -29,7 +30,7 @@ class SupaSaveAction(flow.Action):
         :return: The working file
         """
         try:
-            work_file = self._mng.parent._mng.parent.file
+            work_file = self._work.file
         except AttributeError:
             logger = logging.getLogger('kabaret.smks_studio.blender')
             logger.info("No work file has been founded in {}, are you out of the pipeline ?", self._mng.parent._mng.parent)
