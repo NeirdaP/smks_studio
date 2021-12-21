@@ -393,6 +393,11 @@ class ProductTask(Task):
         return self.outputs.mapped_items()
 
     def on_validate(self, product):
+        """
+        Usless now
+        :param product:
+        :return:
+        """
         try:
             file = product.file
         except AttributeError:
