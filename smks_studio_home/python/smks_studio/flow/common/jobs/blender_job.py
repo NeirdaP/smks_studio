@@ -33,7 +33,7 @@ class BlenderJob(LocalJob):
 
         blender_dir = os.path.join(os.path.dirname(executable))
         for element in os.listdir(blender_dir):
-            if element.startswith("2."):
+            if element.startswith("2.") or element.startswith("3."):
                 blender_dir = os.path.join(blender_dir, element)
                 break
         return executable, blender_dir
