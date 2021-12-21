@@ -1257,6 +1257,15 @@ class BlenderLightingWork(BlenderWork):
         """
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
+        """
+        Copy the confo anim work, remove the actual environment and ingest keyshot.
+        :param job:
+        :param worker:
+        :param source_path:
+        :param work_path:
+        :param is_update:
+        :return:
+        """
         import bpy
 
         job.set_progress(0, 100, "Copy Confo")
@@ -1466,8 +1475,9 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("KeyShot not found in inputs")
             return
 
-        for col_name in ("MT", "LT"):
+        for col_name in ("MT", "LT"):  # Matte Painting and Lighting collection
             if blender_utils.find_collection(col_name):
+                worker.message("Skip adding {} collection from keyshot. (Collection already found in previous task".format(col_name))
                 continue
 
             root_col = blender_utils.create_collection(self.default_collection_name(), suffix=False)
@@ -1559,18 +1569,22 @@ class BlenderLightingWork(BlenderWork):
                     set_layer_collection_visibility(layer_col, "indirect_only", view_layer=view_layer)
 
     def remove_environment(self):
+        """
+        Remove "MT" collection if there are no Actor Anim asset inside it. And remove all worlds created.
+        :return:
+        """
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender.utils import remove_all_in_collection
 
         for world in bpy.data.worlds:
             bpy.data.worlds.remove(world)
 
-        # remove MT collection if is not actor anim
+        # Remove MT collection if is not actor anim
         mt_col = bpy.data.collections.get("MT")
         if mt_col:
             keep = False
             for child in mt_col.children:
-                namespace = child.get("reference_id")
+                namespace = child.get("reference_id")  # Check the root of each Asset
                 if self.is_actor_anim(namespace):
                     keep = True
                 else:
