@@ -176,12 +176,12 @@ class KitsuClient(ProdTrackerClient):
 
     def find_shot_id(self, sequence_name, shot_name, episode_name=None):
         """
-        Find the shot id with shot name, sequence name and optionally episode name
+        Find the shot id with shot name, sequence name and optionally episode name. Return None if it's not found
         :param (str) sequence_name: sequence name
         :param (str) shot_name: shot name
         :param (str) episode_name: episode name
         :return: Id of the shot
-        :rtype: (str)
+        :rtype: (str) or None
         """
         if episode_name:
             episode = gazu.shot.get_episode_by_name(self.project, episode_name=episode_name)
@@ -190,11 +190,11 @@ class KitsuClient(ProdTrackerClient):
             sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
         if not sequence:
             logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find sequence {}".format(sequence_name))
-            return
+            return None
         shot = gazu.shot.get_shot_by_name(sequence, shot_name)
         if not shot:
             logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find shot {} in {}".format(shot_name, sequence_name))
-            return
+            return None
         return shot["id"]
 
     def find_sequence_key_shot(self, sequence_name, episode_name=None):
