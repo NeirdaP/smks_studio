@@ -80,7 +80,7 @@ class ExportAnimData(SmksAction):
 
         anim_input = camera_task.inputs.add_input_from_product(product)
         cam_work.main_source.set(anim_input)
-        cam_work.initialize(do_publish=True, do_validate=True, is_anim=True).wait()
+        cam_work.initialize(force=True, do_publish=True, do_validate=True, is_anim=True).wait()
 
     def generate_actor_anim_baked(self):
         job = self._task.actors_anim_to_bake.jobs.create_job()
@@ -529,7 +529,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
             maya_utils.switch_eval_mode("dg")
         maya_utils.bake_constrained_ctrls()
 
-        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True, create=True)
+        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
 
         maya_utils.save_scene(anim_product.file.path(), worker.message)
         if job.do_publish.get():

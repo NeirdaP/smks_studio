@@ -821,6 +821,7 @@ class AnimTask(BaseAnimTask):
         if anim_baked:
             self.products.remove(anim_baked.name())
 
+        # remove AnimProduct connections since it's the PreBake which generate it
         anim_product = self.get_product_of_type(MayaAnimProduct, strict=True)
         if anim_product:
             anim_product.main_source.set(None)
@@ -842,12 +843,27 @@ class AnimTask(BaseAnimTask):
             return product
         return super(AnimTask, self).default_images_product()
 
+    def ensure_camera_product(self, product):
+        from .camera import CameraTask, MayaAnimCamWork
+
+        camera_task = self.get_shot().get_task_of_type(CameraTask, create=True)
+        file_name = "%s-CameraAnim" % self._shot.name()
+        cam_work = [work for work in camera_task.works.mapped_items() if work.basename.get().startswith(file_name)]
+        if not cam_work:
+            cam_work = camera_task.add_work_file(file_name, MayaAnimCamWork)
+        else:
+            cam_work = cam_work[0]
+
+        anim_input = camera_task.inputs.add_input_from_product(product)
+        if cam_work.main_source.get() != anim_input:
+            cam_work.main_source.set(anim_input)
+            cam_work.initialize(force=True, do_publish=True, do_validate=True, is_anim=True).wait()
+
     def on_validate(self, product):
         """
         Process run when task is validate
         :param  product: object on which you process validation (work or product)
         """
-
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
@@ -858,21 +874,15 @@ class AnimTask(BaseAnimTask):
         super(AnimTask, self).on_validate(product)
 
         if isinstance(product, MayaAnimWork):
-            if not self.get_product_of_type(MayaPreBakeProduct, strict=True):
-                new_product = self.get_product_of_type(MayaPreBakeProduct, strict=True, create=True)
-                new_product.main_source.set(product)
-                new_product.generate(force=True, do_publish=True, do_validate=True)
-            elif self.get_product_of_type(MayaAnimProduct, strict=True):
-                self.export_anim_data.generate_camera_alembic(product)
+            # MayaPreBakeProduct create both anim product and pre bake
+            # TODO: Make a clean Job to generate these two product
+            print("CREATE MAYA ANIM PRODUCT + PRE BAKE")
+            self.ensure_product_from_work(product, MayaPreBakeProduct)
+            self.ensure_camera_product(product)
 
-        # TODO: Check if this is a piece of shit
-        elif not isinstance(product, MayaBlastProduct) \
-                or not isinstance(product, (MayaAnimProduct, ActorsAttributesJsonProduct)) \
-                or not type(product) not in self.available_product_types():
             self.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
 
     def send_product_to_task(self, product, task_types=None):
-
         for task_type in task_types:
             task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
             task.inputs.update_from_casting()

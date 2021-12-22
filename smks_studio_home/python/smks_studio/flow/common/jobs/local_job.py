@@ -243,6 +243,10 @@ class LocalJob(SmksObject):
         return log_path
 
     def get_script(self):
+        """
+        Historically implemented to send code to a WorkerSession
+        you should rather implement run_job to define the Job behavior
+        """
         try:
             return self._build_script()
         except Exception as err:
@@ -261,6 +265,10 @@ class LocalJob(SmksObject):
         )
 
     def _build_script(self):
+        """
+        Historically implemented to send code to a WorkerSession
+        you should rather implement run_job to define the Job behavior
+        """
         return "worker.job.run_job(worker);"
 
     def run_job(self, worker):

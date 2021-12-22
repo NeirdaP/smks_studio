@@ -315,6 +315,14 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     def on_validate(self, file):
         import logging
+
+        try:
+            self._mng.cleanup_refs()
+        except AttributeError:  # retro compatibility
+            print("PRODUCT: CANNOT CLEANUP REF")
+        else:
+            file._mng.cleanup_refs()
+
         refs = file._mng.refs() + self._mng.refs()
         session = self.root().session()
         to_remove = []
@@ -369,9 +377,10 @@ class Product(BaseProduct):
         super(Product, self).__init__(parent, name)
 
     def pre_make_product(self):
-        work = self._task.default_work()
-        if work:
-            self.main_source.set(work)
+        if not self.main_source.get():
+            work = self._task.default_work()
+            if work:
+                self.main_source.set(work)
 
     def _injection_provider(self, slot_name, default_type):
         if default_type == Versionable:
@@ -550,10 +559,12 @@ class Products(SmksMap, FolderMixin):
 
     def get_product_of_type(self, product_type, create=False, strict=False):
         for item in self.mapped_items():
-            if not strict and isinstance(item, product_type):
-                return item
-            elif type(item) is product_type:
-                return item
+            if strict:
+                if type(item) is product_type:
+                    return item
+            else:
+                if isinstance(item, product_type):
+                    return item
         if create:
             return self.add('', product_type)
         return None
