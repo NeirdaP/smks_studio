@@ -88,7 +88,7 @@ class BaseInput(SmksObject):
 
     def is_ref_valid(self):
         """
-        Check if the reference is valid
+        Check if the reference is valid. e.g : For a ProductInput it will check if the product is not None
         :return: True or False
         """
         raise NotImplementedError()
@@ -523,7 +523,6 @@ class CleanDirtyInputs(SmksAction):
         """
         Clear the invalid inputs of a given inputs map
         :param inputs: flow map of inputs
-        :return:
         """
         for input in inputs.mapped_items():  # Clear None ref
             if not input.is_ref_valid():
@@ -533,7 +532,6 @@ class CleanDirtyInputs(SmksAction):
         """
         Clear the duplicate ProductRedInput inputs
         :param inputs: flow map of inputs
-        :return:
         """
         remove_inputs = []
         existing_inputs = []
