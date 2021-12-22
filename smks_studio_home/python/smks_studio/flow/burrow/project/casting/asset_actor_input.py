@@ -115,6 +115,12 @@ class AssetActorInput(BaseInput):
             return actor.INGEST_PRIORITY, self.priority.get()
         return super(AssetActorInput, self).get_priority()
 
+    def is_ref_valid(self):
+        if self.asset.get():
+            return True
+        else:
+            return False
+
     def pull_to_local(self, pull_dependencies=True, progress_visitor=None):
         if not self.asset.get():
             return ""
