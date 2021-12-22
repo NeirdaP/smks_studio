@@ -536,6 +536,18 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
 
 def append_blender_objects(blender_path, id=None, collection_pattern='*', suffix=True, destination=None, messager=None):
+    """
+    Append blender collection from a given blender file
+    # Todo: Maybe add option skip_exists
+    :param blender_path: Blender file path
+    :param id:
+    :param collection_pattern: Collection pattern search in the blender file
+    :param suffix:
+    :param destination: Collection destination of the append collection
+    :param messager:
+    :return: List of imported objects
+    :rtype: list[str]
+    """
     import fnmatch
     import shutil
     import tempfile
@@ -908,6 +920,7 @@ def reset_transforms():
 
 
 def remove_all():
+    # Todo: Check if we also clean all orphan data etc.
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
     for collection in list(bpy.data.collections):
@@ -1115,6 +1128,10 @@ def hide_collection(collection):
 
 
 def remove_all_in_collection(collection):
+    """
+    Remove the given collection and all its children
+    :param collection: Collection to delete
+    """
     for obj in collection.all_objects:
         bpy.data.objects.remove(obj)
     for child in collection.children:

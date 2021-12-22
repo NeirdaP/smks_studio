@@ -374,6 +374,15 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         pass
 
     def initialize(self, force=False, **kwargs):
+        """
+        Init function called by InitializeAction
+        :param force:
+        :param kwargs: values which configure the job flow.Parameters. For instance,
+        we can call it like work.initiliaze(do_publish=True, do_validate=True) and it
+        will set these two values into the corresponding parameters of the job because it is good,
+        and i put more words for Anys because he like it
+        :return: The creating job
+        """
         self.pre_build_work()
         return self.run_build_work_job(force=force, **kwargs)
 

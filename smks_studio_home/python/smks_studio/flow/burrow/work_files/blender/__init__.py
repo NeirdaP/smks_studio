@@ -246,6 +246,12 @@ class BlenderWork(Work):
             return "%s:MAIN" % self._asset.name()
 
     def build(self, job, worker):
+        """
+        Generic build of a blender work
+        :param job:
+        :param worker:
+        :return:
+        """
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
 
