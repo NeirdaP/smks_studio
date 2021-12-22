@@ -197,11 +197,6 @@ class ConfoAnimTask(BaseLightingTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 next_task.inputs.update_from_casting()
 
-                if task_type is LightingTask:
-                    key_shot_product = self._shot.get_key_shot_task_product(next_task)
-                    if key_shot_product:
-                        next_task.inputs.add_input_from_product(key_shot_product)
-
                 # next_task.status.update_from_prod_tracker()
                 work = next_task.get_default_work(create=True)
                 if not os.path.isfile(work.file_path()) or next_task.status.get() in ("TODO", "WTS"):
