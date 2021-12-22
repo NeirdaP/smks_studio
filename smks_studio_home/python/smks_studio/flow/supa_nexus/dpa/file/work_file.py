@@ -396,11 +396,20 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def _update_refs(self, file):
         import time
+
+        try:
+            self._mng.cleanup_refs()
+        except AttributeError:  # retro compatibility
+            print("WORK: CANNOT CLEANUP REF")
+        else:
+            file._mng.cleanup_refs()
+
         refs = file._mng.refs()
         refs += self._mng.refs()
         session = self.root().session()
         to_remove = []
         for oid in refs:
+
             print("WORK: ON VALIDATE UPDATE REF", oid)
             try:
                 parent_oid = session.cmds.Flow.get_parent_oid(oid)
