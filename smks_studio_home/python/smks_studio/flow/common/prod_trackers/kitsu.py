@@ -174,9 +174,81 @@ class KitsuClient(ProdTrackerClient):
     def find_asset_id(self, name):
         return gazu.asset.get_asset_by_name(self.project, name)["id"]
 
-    def find_shot_id(self, sequence_name, shot_name):
-        sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
-        return gazu.shot.get_shot_by_name(sequence, shot_name)["id"]
+    def find_shot_id(self, sequence_name, shot_name, episode_name=None):
+        """
+        Find the shot id from shot name, sequence name and optionally episode name. Return None if it's not found
+        :param (str) sequence_name: sequence name
+        :param (str) shot_name: shot name
+        :param (str) episode_name: episode name
+        :return: Id of the shot
+        :rtype: (str) or None
+        """
+        if episode_name:
+            episode = gazu.shot.get_episode_by_name(self.project, episode_name=episode_name)
+            sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode)
+        else:
+            sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
+        if not sequence:
+            logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find sequence {}".format(sequence_name))
+            return None
+        shot = gazu.shot.get_shot_by_name(sequence, shot_name)
+        if not shot:
+            logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find shot {} in {}".format(shot_name, sequence_name))
+            return None
+        return shot["id"]
+
+    def find_shot_keyshot(self, shot_id):
+        """
+        Find the first keyshot of the given shot sequence or the override keyshot
+        :param shot_id: Id of the shot
+        :return: Keyshot name
+        :rtype: str or None
+        """
+        shot = self.get_shot(shot_id)
+        try:
+            is_keyshot = shot["data"].get("keyshot")
+            keyshot_override_param = shot["data"].get("keyshot_override")
+        except KeyError:
+            logging.getLogger("kabaret.smks_studio.kitsu").warning("They are no meta data for Keyshot in Kitsu")
+
+        # Search for keyshot in the sequence, it will take the first one
+        if not is_keyshot == "Yes" and not keyshot_override_param:
+            keyshot_id = self.find_sequence_keyshot(sequence_name=shot['sequence_name'],
+                                                     episode_name=shot['episode_name'])
+            keyshot_name = self.get_shot(keyshot_id)['name']
+            return keyshot_name
+        elif keyshot_override_param:
+            return keyshot_override_param
+        else:
+            return None
+
+    def find_sequence_keyshot(self, sequence_name, episode_name=None):
+        """
+        Find the first keyshot of the given sequence.
+        This  method isn't the most optimized but it's easier for users. 
+        :param (str) sequence_name: Sequence name
+        :param (str) episode_name: Optional episode name
+        :return: Keyshot id or None
+        :rtype: (str) or None
+        """
+        if episode_name:
+            episode = gazu.shot.get_episode_by_name(self.project, episode_name=episode_name)
+            sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode)
+        else:
+            sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
+
+        shots = gazu.shot.all_shots_for_sequence(sequence)
+        for shot in shots:
+            try:
+                meta_data = shot['data']
+            except KeyError:
+                logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find meta data for keyshot")
+            else:
+                if not meta_data:
+                    continue
+                if meta_data.get("keyshot") == "Yes":
+                    return shot['id']
+        return None
 
     def get_assets(self):
         assets = []
