@@ -689,7 +689,6 @@ class Shot(TasksGroupTask):
         prod_tracker = project.production_tracker_client()
         prod_id = self._prod_tracker_id.get()
 
-
         if not prod_id:
             logging.getLogger('smks.kabaret.initialize').warning("%s is not connected to Prod Tracker, we act like this shot isn't a master shot" % self.name())
             return False
@@ -703,40 +702,61 @@ class Shot(TasksGroupTask):
         return master_shot
 
     def get_key_shot_task_product(self, task):
+        """
+        Get the keyshot product of the shot.
+        It will return nothing if the shot is a keyshot himself (except if it is override) or no information
+        is found.
+        :param task: 
+        :return: Keyshot product of asked task
+        """
+
         key_shot = self.get_key_shot()
-        if not key_shot:
+        if not key_shot or key_shot is self:
             return None
         try:
             key_task = key_shot.get_task(task.name())
         except Exception:
-            key_task = key_shot.get_task_of_type(type(task))
+            logger = logging.getLogger("kabaret.smks_studio.shot")
+            logger.warning("Cannot get {} task of Keyshot {} {} {}".format(task.name(),
+                                                                             key_shot._film.name(),
+                                                                             key_shot._sequence.name(),
+                                                                             key_shot.name()))
+            return None
         return key_task.default_product()
 
     def get_key_shot(self):
+        """
+        Get the first keyshot in the current sequence of the shot
+        or get the explicit keyshot that are given by the prodtracker
+        :return: Shot of the keyshot
+        :rtype: `Shot`
+        """
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
+        logger = logging.getLogger("kabaret.smks_studio.kitsu")
         prod_id = self._prod_tracker_id.get()
 
         if not prod_id:
-            logging.getLogger("kabaret.smks_studio.shot").warning("%s is not connected to Prod Tracker" % self.name())
-            return None
+            prod_id = prod_tracker.find_shot_id(sequence_name=self._sequence.name(),
+                                      shot_name=self.name(),
+                                      episode_name=self._film.name())
+            self._prod_tracker_id.set(prod_id)
 
-        shot = prod_tracker.get_shot(prod_id)
+        keyshot_name = prod_tracker.find_shot_keyshot(prod_id)
+        if keyshot_name is None:  # If no information has been found or the shot is a Keyshot
+            return self
 
-        key_shot = None
-        try:
-            key_shot = shot["data"].get("zzz-keyshot-parent")
-        except KeyError:
+        if len(keyshot_name.split(":")) > 1:
+            # Todo: Split the name to get shot_name, sequence_name, episode_name
             pass
+        else:
+            try:
+                key_shot = self._shots.get_mapped(keyshot_name)
+            except flow.MappedNameError:
+                logger.warning("Cannot find Keyshot %s in the asset manager" % keyshot_name)
+            else:
+                return key_shot
 
-        if not key_shot:
-            return None
-
-        try:
-            key_shot = project.shots.get_mapped(key_shot)
-        except flow.MappedNameError:
-            raise RuntimeError("Cannot find Keyshot %s" % key_shot)
-        return key_shot
 
 
 class GoToSettings(flow.Action):
@@ -2032,16 +2052,16 @@ class Shots(Tasks):
         references.inputs.add_input_from_file(shot_preview2, input_name=shot.name(), copy=True)
 
         try:
-            references.references
+            references._references
         except AttributeError:
             logging.getLogger("kabaret.smks_studio.ingest").debug("Cannot update %s" % references.oid())
             return
 
-        # references.references.clear_references(True)
-        references.references.add_references_from_file([shot_preview], True,
-                                                       True, status="Supervisor review")
-        references.references.add_references_from_file([shot_preview2], True,
-                                                       True, status="Supervisor review")
+        # _references._references.clear_references(True)
+        references._references.add_references_from_file([shot_preview], True,
+                                                        True, status="Supervisor review")
+        references._references.add_references_from_file([shot_preview2], True,
+                                                        True, status="Supervisor review")
 
     def ingest_previz(self, file_path, basename, sequences, jobs):
         sequence = self.get_sequence_from_filename(sequences, basename)

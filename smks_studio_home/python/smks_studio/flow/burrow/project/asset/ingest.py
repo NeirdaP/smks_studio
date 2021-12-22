@@ -117,7 +117,7 @@ class IngestTask(AssetProductTask):
                     except ValueError:
                         handled[file_path] = []
             if references:
-                sent = reference_task.references.add_references_from_file(references, True,
+                sent = reference_task._references.add_references_from_file(references, True,
                                                                           True, status="Supervisor review")
                 for path in sent:
                     handled[path] = ["Update Kitsu"]

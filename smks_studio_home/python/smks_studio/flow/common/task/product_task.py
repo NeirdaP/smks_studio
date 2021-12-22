@@ -268,7 +268,7 @@ class ProductTask(Task):
 
     _tasks = flow.Parent()
     _group = flow.Parent(2)
-    references = flow.Child(References).ui(inline_view=True, expanded=True)
+    _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
 
     inputs = flow.Child(Inputs).ui(expanded=False)
     works = flow.Child(Works).ui(expanded=True)
@@ -378,10 +378,10 @@ class ProductTask(Task):
             return self._group.name()
 
     def get_thumbnail_path(self):
-        names = self.references.mapped_names()
+        names = self._references.mapped_names()
         if not len(names):
             return ""
-        return self.references.get_mapped(names[0]).get_path()
+        return self._references.get_mapped(names[0]).get_path()
 
     def get_inputs(self):
         return self.inputs.mapped_items()
@@ -393,6 +393,11 @@ class ProductTask(Task):
         return self.outputs.mapped_items()
 
     def on_validate(self, product):
+        """
+        Usless now
+        :param product:
+        :return:
+        """
         try:
             file = product.file
         except AttributeError:
