@@ -18,6 +18,8 @@ MATCHING = {
     "farClipPlane": "data.clip_end"
 }
 
+UNWANTED_ATTRS = ["cycles", "cycles_visibility", "_RNA_UI"]
+
 
 def get_json_data(json_file):
     """
@@ -258,36 +260,26 @@ def get_visibility_keyframes(obj):
 
 
 def export_blender_attributes(json_filepath):
-
-    all_objects = bpy.data.objects
+    """
+    Get objects attributes, especially visibility and custom attributes for c_rigAdd controllers
+    :param json_filepath:
+    """
     data = dict()
 
-    for obj in all_objects:
+    for obj in bpy.data.objects:
 
         if obj.type not in ('MESH', 'EMPTY'):
             continue
 
         prop_data = dict()
-        unwanted_properties = ["cycles", "cycles_visibility", "_RNA_UI"]
 
         if "rigAdd" in obj.name:
-            for prop in obj.keys():
-                if prop not in unwanted_properties:
-                    prop_data[prop] = get_all_keyframes_from_attribute(obj, prop)
+            for attr in obj.keys():
+                if attr not in UNWANTED_ATTRS:
+                    prop_data[attr] = get_all_keyframes_from_attribute(obj, attr)
 
         else:
-
             prop_data["visibility"] = get_visibility_keyframes(obj)
 
         data[obj.name] = [prop_data]
     json_tools.write_file(data, json_filepath)
-
-
-
-
-
-
-
-
-
-
