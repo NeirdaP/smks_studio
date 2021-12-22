@@ -1570,8 +1570,7 @@ class BlenderLightingWork(BlenderWork):
 
     def remove_confo_environment(self):
         """
-        Remove "MT" collection if there are no Actor Anim asset inside it. And remove all worlds created.
-        :return:
+        Remove "MT" collection if there are no Actor Anim asset inside it. And remove all worlds
         """
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender.utils import remove_all_in_collection

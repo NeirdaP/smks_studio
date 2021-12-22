@@ -33,7 +33,7 @@ class SupaSaveAction(flow.Action):
             work_file = self._work.file
         except AttributeError:
             logger = logging.getLogger('kabaret.smks_studio.blender')
-            logger.info("No work file has been founded in {}, are you out of the pipeline ?", self._mng.parent._mng.parent)
+            logger.info("No work file has been founded in {}, are you out of the pipeline ?", self._work)
         else:
             return work_file
 

@@ -176,7 +176,7 @@ class KitsuClient(ProdTrackerClient):
 
     def find_shot_id(self, sequence_name, shot_name, episode_name=None):
         """
-        Find the shot id with shot name, sequence name and optionally episode name. Return None if it's not found
+        Find the shot id from shot name, sequence name and optionally episode name. Return None if it's not found
         :param (str) sequence_name: sequence name
         :param (str) shot_name: shot name
         :param (str) episode_name: episode name
@@ -197,7 +197,7 @@ class KitsuClient(ProdTrackerClient):
             return None
         return shot["id"]
 
-    def find_keyshot(self, shot_id):
+    def find_shot_keyshot(self, shot_id):
         """
         Find the first keyshot of the given shot sequence or the override keyshot
         :param shot_id: Id of the shot
@@ -207,27 +207,29 @@ class KitsuClient(ProdTrackerClient):
         shot = self.get_shot(shot_id)
         try:
             is_keyshot = shot["data"].get("keyshot")
-            key_shot_override_param = shot["data"].get("keyshot_override")
+            keyshot_override_param = shot["data"].get("keyshot_override")
         except KeyError:
             logging.getLogger("kabaret.smks_studio.kitsu").warning("They are no meta data for Keyshot in Kitsu")
 
         # Search for keyshot in the sequence, it will take the first one
-        if not is_keyshot == "Yes" and not key_shot_override_param:
-            key_shot_id = self.find_sequence_key_shot(sequence_name=shot['sequence_name'],
-                                                              episode_name=shot['episode_name'])
-            keyshot_name = self.get_shot(key_shot_id)['name']
+        if not is_keyshot == "Yes" and not keyshot_override_param:
+            keyshot_id = self.find_sequence_keyshot(sequence_name=shot['sequence_name'],
+                                                     episode_name=shot['episode_name'])
+            keyshot_name = self.get_shot(keyshot_id)['name']
             return keyshot_name
-        elif key_shot_override_param:
-            return key_shot_override_param
+        elif keyshot_override_param:
+            return keyshot_override_param
         else:
             return None
 
-    def find_sequence_key_shot(self, sequence_name, episode_name=None):
+    def find_sequence_keyshot(self, sequence_name, episode_name=None):
         """
-        Find the first keyshot of a given sequence
+        Find the first keyshot of the given sequence.
+        This  method isn't the most optimized but it's easier for users. 
         :param (str) sequence_name: Sequence name
         :param (str) episode_name: Optional episode name
-        :return:
+        :return: Keyshot id or None
+        :rtype: (str) or None
         """
         if episode_name:
             episode = gazu.shot.get_episode_by_name(self.project, episode_name=episode_name)
