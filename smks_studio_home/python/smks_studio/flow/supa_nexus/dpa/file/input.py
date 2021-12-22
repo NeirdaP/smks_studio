@@ -519,7 +519,8 @@ class CleanDirtyInputs(SmksAction):
     def get_buttons(self):
         return [self.CLEAR_NONE_DUPLICATES, self.CANCEL]
 
-    def clear_none_inputs(self, inputs):
+    @classmethod
+    def clear_none_inputs(cls, inputs):
         """
         Clear the invalid inputs of a given inputs map
         :param inputs: flow map of inputs
@@ -528,27 +529,26 @@ class CleanDirtyInputs(SmksAction):
             if not input.is_ref_valid():
                 inputs.remove(input.name())
 
-    def clear_duplicate_inputs(self, inputs):
+    @classmethod
+    def clear_duplicate_inputs(cls, inputs):
         """
         Clear the duplicate ProductRedInput inputs
         :param inputs: flow map of inputs
         """
         remove_inputs = []
-        existing_inputs = []
+        existing_inputs = set()
         for input in inputs.mapped_items():
             if isinstance(input, ProductRefInput):
                 if input.product.get().name() in existing_inputs:
                     remove_inputs.append(input)
                 else:
-                    existing_inputs.append(input.product.get().name())
+                    existing_inputs.add(input.product.get().name())
         for input in remove_inputs:
             inputs.remove(input.name())
 
     def run(self, button):
-
         if button is self.CANCEL:
             return
-
         if button is self.CLEAR_NONE_DUPLICATES:
             self.clear_none_inputs(self._inputs)
             self.clear_duplicate_inputs(self._inputs)
