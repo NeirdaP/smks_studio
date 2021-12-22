@@ -3,7 +3,10 @@ import json
 import os
 import re
 
+from smks_core.utils.python import json_tools
+
 from smks_studio.flow.common.dcc_scripts.blender import utils
+
 
 MATCHING = {
     "shutterAngle": "",
@@ -16,19 +19,15 @@ MATCHING = {
 }
 
 
-def get_json_file(jsonFilePath):
+def get_json_data(json_file):
     """
-    search for the json file
-
-    :param jsonFilePath: path to the json file
-    :type jsonFilePath: string
+    :param str json_file: path to the json file
     :return: json data content
     :rtype: dict
     """
-    if os.path.exists(jsonFilePath):
-        with open(jsonFilePath) as f:
-            data = json.load(f)
-            return data
+    with open(json_file) as f:
+        data = json.load(f)
+    return data
 
 
 def insert_keyframe(asset, attribute, extraAttribute=False):
@@ -77,38 +76,41 @@ def get_matching_attribute(asset, attr_name):
     return asset_props[attr_name.lower()]
 
 
-def transfer_data_from_json(jsonData, messager=None):
+def transfer_data_from_json(json_file_path, messager=None):
     """
     parse every mesh in scene and compare them with json[data]. Transfer values when matches
 
-    :param jsonData: path to json
-    :type jsonData: dict
+    :param str json_file_path: path to json
     """
     from smks_studio.flow.common.dcc_scripts.blender.utils import print_message
 
     messager = messager or print_message
+
+    json_data = get_json_data(json_file_path)
 
     for obj in bpy.data.objects:
         if obj.type not in ('MESH', 'EMPTY'):
             continue
 
         # get maya name-
-        if "initial_name" not in obj.keys():
+        if "initial_name" not in obj:  # check if object has the right attributes
             continue
         elif 'rigAdd' in obj.name:
-            mayaName = 'c_rigAdd'
+            maya_name = 'c_rigAdd'
         else:
-            mayaName = obj["initial_name"]
+            maya_name = obj["initial_name"]
 
         # get reference id
         root = utils.get_root_object(root=obj)
-        if "reference_id" not in root.keys():
+        if "reference_id" not in root:
+            messager("Cannot find reference id of {}".format(obj.name))
             continue
-        else:
-            namespace = root["reference_id"]
 
-        asset_name = "%s:%s" % (namespace, mayaName)
-        if asset_name not in jsonData.keys():
+        namespace = root["reference_id"]
+
+        asset_name = "%s:%s" % (namespace, maya_name)
+        asset_attributes = json_data.get(asset_name)
+        if not asset_attributes:
             messager("Cannot find attributes for {} ({})".format(asset_name, obj.name))
             continue
 
@@ -120,92 +122,31 @@ def transfer_data_from_json(jsonData, messager=None):
         def find_blender_attr(maya_attr):
             return attributes_matching.get(maya_attr.replace('_', '').lower())
 
-        for attr_dict in jsonData[asset_name]:
-            for attr_name, fvalue in attr_dict.items():
-                for frame, value in fvalue.items():
-                    if attr_name == 'visibility':
-                        for attr in ["hide_render", "hide_viewport"]:
-                            set_value_on_attr(obj, attr, not value, frame=frame)
-                    elif attr_name in ("maya_name", "initial_name", "currentUVSet"):
-                        continue
-                    else:
-                        b_attr = find_blender_attr(attr_name)
-                        if b_attr:
-                            try:
-                                set_value_on_attr(obj, b_attr, value, frame=frame, is_custom=True)
-                            except Exception as e:
-                                print(e)
+        for attr_name, fvalue in asset_attributes.items():
+            if not isinstance(fvalue, dict):  # not animated value
+                fvalue = dict({None: fvalue})
 
+            for frame, value in fvalue.items():
+                if attr_name in ("maya_name", "initial_name", "currentUVSet"):
+                    continue
 
-def transfer_data_from_confo_anim_json(json_data, messager=None):
-    """
-    TODO: this function may be optimized, find objects rather than travelling all objects
-    parse every mesh in scene and compare them with json[data]. Transfer values when matches
-
-    :param json_data: path to json
-    :type json_data: dict
-    """
-    from .utils import print_message
-
-    messager = messager or print_message
-
-    ATTR_MATCHING = dict(
-        visibility=["hide_render", "hide_viewport"],
-        maya_name=[],
-        initial_name=[],
-        currentUVSet=[],
-    )
-
-    for obj in bpy.data.objects:
-        if obj.type not in ('MESH', 'EMPTY'):
-            continue
-
-        if obj.name not in json_data:
-            continue
-
-        for attr_dict in json_data[obj.name]:
-            messager("Applying attributes to {}".format(obj.name))
-            for attr_name, fvalue in attr_dict.items():
-                for frame, value in fvalue.items():
-                    blender_attrs = ATTR_MATCHING.get(attr_name)
-                    if blender_attrs is None:
-                        blender_attrs = [attr_name]
-
-                    for attr in blender_attrs:
+                if attr_name == 'visibility':
+                    for attr in ["hide_render", "hide_viewport"]:
                         set_value_on_attr(obj, attr, not value, frame=frame)
-                        # try:
-                        #     set_value_on_attr(obj, attr_name, value, frame=frame, is_custom=True)
-                        # except Exception as e:
-                        #     print(e)
-
-
-def execute_in_blender(jsonFilePath):
-    """
-    function to execute
-
-    :param jsonFilePath: path to json
-    :type jsonFilePath: string
-    """
-    jsonData = get_json_file(jsonFilePath)
-    transfer_data_from_json(jsonData)
-
-
-def execute_in_blender_lighting(jsonFilePath):
-    """
-    function to execute
-
-    :param jsonFilePath: path to json
-    :type jsonFilePath: string
-    """
-
+                else:
+                    b_attr = find_blender_attr(attr_name)
+                    if b_attr:
+                        try:
+                            set_value_on_attr(obj, b_attr, value, frame=frame, is_custom=True)
+                        except Exception as e:
+                            messager("Cannot set {} to {}: {}".format(b_attr, obj, e))
 
 
 def execute_for_camera(json_path, camera):
-
     if not camera:
         raise ValueError("Invalid camera")
 
-    data = get_json_file(json_path)
+    data = get_json_data(json_path)
 
     for m_attr, anim_dict in data.items():
 
@@ -252,9 +193,101 @@ def set_value_on_attr(root, attr, value, frame=None, is_custom=False):
         root.keyframe_insert(data_path=attr, frame=int(frame))
 
 
-if __name__ == '__main__':
-    """
-    only there for tests
-    """
-    jsonPath = r'E:\dev_workspace\TEST\test_json.json'
-    execute_in_blender(jsonPath)
+def get_all_keyframes_from_attribute(obj, prop_name):
+    data = dict()
+    start_frame = bpy.context.scene.frame_start
+
+    if obj.animation_data:
+        if obj.animation_data.action:
+            fcurves = [fc for fc in obj.animation_data.action.fcurves if fc.data_path == prop_name]
+
+            if not fcurves:
+                data[start_frame] = obj.get(prop_name)
+
+            for fc in fcurves:
+                keyframe_points = fc.keyframe_points
+                for keyframe in keyframe_points:
+                    frame = keyframe.co[0]
+                    value = bool(keyframe.co[1])
+                    data[frame] = value
+
+    if not data:
+        data[start_frame] = obj.get(prop_name)
+
+    for key in list(data.keys()):
+        if isinstance(data[key], object):
+            del data[key]
+
+    return data
+
+
+def get_visibility_keyframes(obj):
+
+    data = dict()
+    start_frame = bpy.context.scene.frame_start
+    end_frame = bpy.context.scene.frame_end
+
+    if not obj.animation_data:
+        data[start_frame] = obj.visible_get()
+
+    elif not obj.animation_data.action:
+        data[start_frame] = obj.visible_get()
+
+    else:
+        fcurves = [fc for fc in obj.animation_data.action.fcurves if fc.data_path == "hide_viewport"]
+
+        for fc in fcurves:
+
+            keyframe_points = fc.keyframe_points
+
+            for keyframe in keyframe_points:
+
+                frame = int(keyframe.co[0])
+                value = bool(keyframe.co[1])
+
+                if frame < start_frame or frame > end_frame:
+                    continue
+
+                else:
+                    data[frame] = not value
+
+            if not data.keys():
+                data[start_frame] = obj.visible_get()
+
+    return data
+
+
+def export_blender_attributes(json_filepath):
+
+    all_objects = bpy.data.objects
+    data = dict()
+
+    for obj in all_objects:
+
+        if obj.type not in ('MESH', 'EMPTY'):
+            continue
+
+        prop_data = dict()
+        unwanted_properties = ["cycles", "cycles_visibility", "_RNA_UI"]
+
+        if "rigAdd" in obj.name:
+            for prop in obj.keys():
+                if prop not in unwanted_properties:
+                    prop_data[prop] = get_all_keyframes_from_attribute(obj, prop)
+
+        else:
+
+            prop_data["visibility"] = get_visibility_keyframes(obj)
+
+        data[obj.name] = [prop_data]
+    json_tools.write_file(data, json_filepath)
+
+
+
+
+
+
+
+
+
+

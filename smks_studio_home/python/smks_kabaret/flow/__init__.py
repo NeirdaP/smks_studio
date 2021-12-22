@@ -838,6 +838,7 @@ def _smks_ref(ref_type):
                 if self._ref_type is not None and not isinstance(source_object, self._ref_type):
                     raise flow.RefSourceTypeError('This is not a %s' % self._ref_type.__name__)
             return source_object
+
     return SmksRef
 
 
