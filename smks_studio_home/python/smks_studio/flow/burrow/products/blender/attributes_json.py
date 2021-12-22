@@ -11,10 +11,10 @@ from smks_studio.flow.common.file.json_file import JsonFile
 
 def transfer_data_from_confo_anim_json(json_file_path, messager=None):
     """
-    TODO: this function may be optimized, find objects rather than travelling all objects
     parse every mesh in scene and compare them with json[data]. Transfer values when matches
-
     :param str json_file_path: path to json
+
+    TODO: this function may be optimized, find objects rather than travelling all objects
     """
     from smks_studio.flow.common.dcc_scripts.blender.attributes_io \
         import set_value_on_attr, get_json_data
@@ -51,6 +51,11 @@ def transfer_data_from_confo_anim_json(json_file_path, messager=None):
 
 
 class BlenderAttributesJsonProduct(BlenderProduct):
+    """
+    Json product which contains blender objects attributes
+    Especially visibility which are not exported with in the cache alembics and custom attributes which
+    is useful for the c_rig_add controller
+    """
     INGEST_PRIORITY = 150
     FAMILY = 'Attributes'
 
@@ -78,10 +83,16 @@ class BlenderAttributesJsonProduct(BlenderProduct):
             self.file.do_publish(job.publish_message.get() or "Json Generation", job.do_validate.get())
 
     def export(self, product_file, worker):
+        """
+        Override this method to change the json export
+        """
         from smks_studio.flow.common.dcc_scripts.blender.attributes_io import export_blender_attributes
         export_blender_attributes(product_file)
 
     def get_value(self, key):
+        import traceback
+        traceback.print_stack()
+        print("WARNING: Is this function really used ?")
         data = {}
 
         json_filepath = self.file.path()
