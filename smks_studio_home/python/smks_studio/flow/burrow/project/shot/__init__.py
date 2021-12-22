@@ -709,7 +709,6 @@ class Shot(TasksGroupTask):
         :param task: 
         :return: Keyshot product of asked task
         """
-
         key_shot = self.get_key_shot()
         if not key_shot or key_shot is self:
             return None
