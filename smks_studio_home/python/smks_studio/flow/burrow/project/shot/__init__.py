@@ -70,7 +70,10 @@ class Montage(SmksObject):
         return int(self.first.get()), int(self.last.get())
 
     def get_scene_range(self):
-        first = self._shot.get_settings().global_settings.shots_start_frame.get()
+        try:
+            first = int(self._shot.get_settings().global_settings.shots_start_frame.get())
+        except (ValueError, TypeError):
+            first = None
         if first is None:
             first = self.first.get()
             last = self.last.get()
