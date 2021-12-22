@@ -713,8 +713,7 @@ class Shot(TasksGroupTask):
         try:
             key_task = key_shot.get_task(task.name())
         except Exception:
-            key_task = key_shot.get_task_of_type(type(task))
-            logger = logging.getLogger("kabaret.smks_studio.kitsu")
+            logger = logging.getLogger("kabaret.smks_studio.shot")
             logger.warning("Cannot get {} task of Keyshot {} {} {}".format(task.name(),
                                                                              key_shot._film.name(),
                                                                              key_shot._sequence.name(),
