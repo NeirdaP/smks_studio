@@ -117,6 +117,9 @@ class Sequence(TasksGroupTask):
     def is_sequence(self):
         return True
 
+    def get_montage(self):
+        return self.montage
+
     def get_settings(self):
         return self.film.get_settings()
 

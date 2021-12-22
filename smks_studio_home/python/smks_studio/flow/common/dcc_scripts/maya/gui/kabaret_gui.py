@@ -82,6 +82,9 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
         self.show(dockable=True, area='left', floating=False, width=250)
 
         if int(cmds.about(version=True)) > 2015:
+            # TODO: optimize this function to reduce the cmds.workspaceControl calls, maybe we can find directly
+            # the good workspace
+
             self.workspace_control = self.objectName() + "WorkspaceControl"
             workspaces = cmds.lsUI(type='workspaceControl')
             sibling_workspace = ''

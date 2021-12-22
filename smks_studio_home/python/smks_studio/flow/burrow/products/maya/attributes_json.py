@@ -76,25 +76,22 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
             if input.enabled.get() and isinstance(input, AssetActorInput):
                 namespace = input.namespace.get()
                 asset = input.asset.get().name()
+
+                worker.message("Checking attributes of {}".format(namespace))
                 to_export.append(exp_attr.get_rig_add_in_scene(namespace=namespace))
                 to_export += maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)), relatives=False)
 
         exp_attr.execute_in_maya(to_export, product_file)
 
     def read_and_apply(self, messager=None):
-        from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender \
+        from smks_studio.flow.common.dcc_scripts.blender.attributes_io \
             import transfer_data_from_json
         from smks_studio.flow.common.dcc_scripts.blender.utils import print_message
 
         messager = messager or print_message
 
         json_file_path = self.file.get_direct_read_path()
-
-        messager("Applying attributes from {}".format(json_file_path))
-        with open(json_file_path) as fp:
-            attributes_data = json.load(fp)
-
-        transfer_data_from_json(attributes_data, messager)
+        transfer_data_from_json(json_file_path, messager)
 
 
 class CameraAttributesJsonProduct(AttributesJsonProduct):
@@ -115,7 +112,7 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
         execute_for_camera(camera, product_file, range[0], range[1])
 
     def read_and_apply(self, camera):
-        from smks_studio.flow.common.dcc_scripts.blender.import_attributes_in_blender import execute_for_camera
+        from smks_studio.flow.common.dcc_scripts.blender.attributes_io import execute_for_camera
 
         json_filepath = self.file.path()
         if os.path.exists(json_filepath):

@@ -705,7 +705,7 @@ class BlenderLookdevWork(BlenderWork):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import createLookdev
-        from smks_studio.flow.common.dcc_scripts.blender import import_attributes_in_blender
+        from smks_studio.flow.common.dcc_scripts.blender import attributes_io
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 
@@ -747,14 +747,13 @@ class BlenderLookdevWork(BlenderWork):
 
         elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):
-                import_attributes_in_blender.execute_in_blender(input_path)
+                attributes_io.transfer_data_from_json(input.get_direct_read_path())
                 handled = True
         if not handled:
             if ext == ".abc":
-                if not is_update:
-                    objects = blender_utils.import_alembic(input_path)
-                    createLookdev.rename_root(asset_type, asset_name)
-                    createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
+                objects = blender_utils.import_alembic(input_path)
+                createLookdev.rename_root(asset_type, asset_name)
+                createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
             else:
                 super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 

@@ -108,6 +108,7 @@ class MayaProduct(Product):
         synchro_casting = flow.Child(SynchroCastingAction)
 
     def pre_make_product(self):
+        super(MayaProduct, self).pre_make_product()
         self.file.trash_local()
 
     def _injection_provider(self, slot_name, default_type):
