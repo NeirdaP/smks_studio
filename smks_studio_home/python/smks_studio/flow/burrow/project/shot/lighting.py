@@ -241,7 +241,6 @@ class LightingTask(BaseLightingTask):
                 - Create Compositing task and add itself as an input. Create the work of compositing if it doesn't
                 exists and don't initialize it if the status is already in Toodo or WTS
         :param product: Product that are validate
-        :return:
         """
         import time
         from smks_studio.flow.burrow.project.shot.comp import CompTask

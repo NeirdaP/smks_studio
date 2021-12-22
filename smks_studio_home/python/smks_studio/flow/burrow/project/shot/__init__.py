@@ -739,7 +739,7 @@ class Shot(TasksGroupTask):
                                       episode_name=self._film.name())
             self._prod_tracker_id.set(prod_id)
 
-        keyshot_name = prod_tracker.find_keyshot(prod_id)
+        keyshot_name = prod_tracker.find_shot_keyshot(prod_id)
         if keyshot_name is None:  # If no information has been found or the shot is a Keyshot
             return self
 
