@@ -704,7 +704,8 @@ class Shot(TasksGroupTask):
     def get_key_shot_task_product(self, task):
         """
         Get the keyshot product of the shot.
-        It will return nothing if the shot is a keyshot himself (except if it is override).
+        It will return nothing if the shot is a keyshot himself (except if it is override) or no information
+        is found.
         :param task: 
         :return: Keyshot product of asked task
         """
@@ -743,8 +744,7 @@ class Shot(TasksGroupTask):
             self._prod_tracker_id.set(prod_id)
 
         keyshot_name = prod_tracker.find_keyshot(prod_id)
-
-        if keyshot_name is None:
+        if keyshot_name is None:  # If no information has been found or the shot is a Keyshot
             return self
 
         if len(keyshot_name.split(":")) > 1:
