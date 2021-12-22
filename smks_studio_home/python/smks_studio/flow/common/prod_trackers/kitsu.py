@@ -197,6 +197,31 @@ class KitsuClient(ProdTrackerClient):
             return None
         return shot["id"]
 
+    def find_keyshot(self, shot_id):
+        """
+        Find the first keyshot of the given shot sequence or the override keyshot
+        :param shot_id: Id of the shot
+        :return: Keyshot name
+        :rtype: str or None
+        """
+        shot = self.get_shot(shot_id)
+        try:
+            is_keyshot = shot["data"].get("keyshot")
+            key_shot_override_param = shot["data"].get("keyshot_override")
+        except KeyError:
+            logging.getLogger("kabaret.smks_studio.kitsu").warning("They are no meta data for Keyshot in Kitsu")
+
+        # Search for keyshot in the sequence, it will take the first one
+        if not is_keyshot == "Yes" and not key_shot_override_param:
+            key_shot_id = self.find_sequence_key_shot(sequence_name=shot['sequence_name'],
+                                                              episode_name=shot['episode_name'])
+            keyshot_name = self.get_shot(key_shot_id)['name']
+            return keyshot_name
+        elif key_shot_override_param:
+            return key_shot_override_param
+        else:
+            return None
+
     def find_sequence_key_shot(self, sequence_name, episode_name=None):
         """
         Find the first keyshot of a given sequence

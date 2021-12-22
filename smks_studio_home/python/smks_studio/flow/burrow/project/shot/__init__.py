@@ -735,44 +735,28 @@ class Shot(TasksGroupTask):
         prod_tracker = project.production_tracker_client()
         logger = logging.getLogger("kabaret.smks_studio.kitsu")
         prod_id = self._prod_tracker_id.get()
-        ##
+
         if not prod_id:
             prod_id = prod_tracker.find_shot_id(sequence_name=self._sequence.name(),
                                       shot_name=self.name(),
                                       episode_name=self._film.name())
             self._prod_tracker_id.set(prod_id)
 
-        shot = prod_tracker.get_shot(prod_id)
-        try:
-            is_keyshot = shot["data"].get("keyshot")
-            key_shot_override_param = shot["data"].get("keyshot_override")
-        except KeyError:
-            logger.warning("They are no meta data for Keyshot in Kitsu")
+        keyshot_name = prod_tracker.find_keyshot(prod_id)
 
-        # Search for keyshot in the sequence, it will take the first one
-        if not is_keyshot == "Yes" and not key_shot_override_param:
-            key_shot_id = prod_tracker.find_sequence_key_shot(sequence_name=self._sequence.name(),
-                                                           episode_name=self._film.name())
-            keyshot_name = prod_tracker.get_shot(key_shot_id)['name']  ### Refacto
+        if keyshot_name is None:
+            return self
+
+        if len(keyshot_name.split(":")) > 1:
+            # Todo: Split the name to get shot_name, sequence_name, episode_name
+            pass
+        else:
             try:
                 key_shot = self._shots.get_mapped(keyshot_name)
             except flow.MappedNameError:
                 logger.warning("Cannot find Keyshot %s in the asset manager" % keyshot_name)
             else:
                 return key_shot
-
-        elif key_shot_override_param:  # Search for the override keyshot
-            # Todo: Split the name to get shot_name, sequence_name, episode name if it's indicates
-            # Exemple : "EPISODE:SEQUENCE:SHOT"
-            try:
-                key_shot = self._shots.get_mapped(key_shot_override_param)
-            except flow.MappedNameError:
-                logger.warning("Cannot find Keyshot %s in the asset manager" % key_shot_override_param)
-            else:
-                return key_shot
-
-        elif is_keyshot == "Yes":  # Given shot is a keyshot and has not override
-            return self
 
 
 
