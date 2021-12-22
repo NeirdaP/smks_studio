@@ -87,6 +87,10 @@ class BaseInput(SmksObject):
         return self.path()
 
     def is_ref_valid(self):
+        """
+        Check if the reference is valid
+        :return: True or False
+        """
         raise NotImplementedError()
 
     def file_path(self):
@@ -501,20 +505,19 @@ class AddTaskConnectAction(flow.ConnectAction):
                 logging.getLogger("kabaret.smks_studio").error("Cannot use %s as Input" % task.name())
         self._inputs.touch()
 
-
-class ClearInputs(SmksAction):
+class CleanDirtyInputs(SmksAction):
 
     _inputs = flow.Parent()
 
-    DEFAULT_MESSAGE = "Are you sure to clear all inputs ? You can remove only None and inputs that are duplicates"
-    CLEAR_ALL = "Clear all"
-    CLEAR_NONE_DUPLICATES = "Remove only None and duplicates"
+    DEFAULT_MESSAGE = "You are about to remove none and duplicates inputs"
+
+    CLEAR_NONE_DUPLICATES = "Do it"
 
     def _fill_ui(self, ui):
         self.message.set(self.DEFAULT_MESSAGE)
 
     def get_buttons(self):
-        return [self.CANCEL, self.CLEAR_ALL, self.CLEAR_NONE_DUPLICATES]
+        return [self.CLEAR_NONE_DUPLICATES, self.CANCEL]
 
     def clear_none_inputs(self, inputs):
         """
@@ -544,16 +547,33 @@ class ClearInputs(SmksAction):
             inputs.remove(input.name())
 
     def run(self, button):
+
+        if button is self.CANCEL:
+            return
+
+        if button is self.CLEAR_NONE_DUPLICATES:
+            self.clear_none_inputs(self._inputs)
+            self.clear_duplicate_inputs(self._inputs)
+            self._inputs.touch()
+
+class ClearInputs(SmksAction):
+
+    _inputs = flow.Parent()
+
+    DEFAULT_MESSAGE = "Are you sure to clear all inputs ? You can remove only None and inputs that are duplicates"
+    CLEAR_ALL = "Clear all"
+
+    def _fill_ui(self, ui):
+        self.message.set(self.DEFAULT_MESSAGE)
+
+    def get_buttons(self):
+        return [self.CANCEL, self.CLEAR_ALL]
+
+    def run(self, button):
         if button is self.CANCEL:
             return
         if button is self.CLEAR_ALL:
             self._inputs.clear()
-            self._inputs.touch()
-        if button is self.CLEAR_NONE_DUPLICATES:
-
-            self.clear_none_inputs(self._inputs)
-            self.clear_duplicate_inputs(self._inputs)
-
             self._inputs.touch()
 
 
@@ -564,6 +584,7 @@ class Inputs(SmksMap, FolderMixin):
     add_files_as_input = flow.Child(AddFileAsInputsAction)
     import_directory = flow.Child(ImportDirectory)
     clear_inputs = flow.Child(ClearInputs)
+    clean_dirty_inputs = flow.Child(CleanDirtyInputs)
     # import_products = flow.Child(ImportProductsAction)
 
     _add_file_connect_action = flow.Child(AddFileConnectAction)
