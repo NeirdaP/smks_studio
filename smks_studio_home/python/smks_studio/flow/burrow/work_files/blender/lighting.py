@@ -1518,8 +1518,10 @@ class BlenderLightingWork(BlenderWork):
 
                     # do not evaluated object in viewLayers or in lighting_col
                     hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
-                    if any(col_name in [col.name for col in hierarchy_collections] for col_name in lighting_col_names) or \
-                            any(col_name in [col.name for col in hierarchy_collections] for col_name in [v.name for v in view_layers]):
+                    hierarchy_collections_name = set(col.name for col in hierarchy_collections)
+                    view_layers_name = [v.name for v in view_layers]
+                    if any(col_name in hierarchy_collections_name for col_name in lighting_col_names) or \
+                            any(col_name in hierarchy_collections_name for col_name in view_layers_name):
                         continue
 
                     for used_col in obj.users_collection:
