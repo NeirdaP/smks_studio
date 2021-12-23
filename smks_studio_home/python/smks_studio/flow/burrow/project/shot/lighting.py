@@ -145,7 +145,7 @@ class ConfoAnimTask(BaseLightingTask):
             FXCacheProduct:
             - Create task Lighting, create the FXCacheWork and add itself as the main source, and copy all the
                 cache of the FXCacheProduct into FXCacheWork
-        Then it generate Lighting, add keyshot in the input (if it exist),and initialize the work if it's not in WIP or TODO
+        Then it generate Lighting, and initialize the work if it's not in WIP or TODO
         :param product: Product that are validate
         :return:
         """
