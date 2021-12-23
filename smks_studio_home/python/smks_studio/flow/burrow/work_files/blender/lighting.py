@@ -1276,7 +1276,7 @@ class BlenderLightingWork(BlenderWork):
     def configure_scene(self, job, worker, source_path):
         job.set_progress(60, 100, "Configure scene")
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
-        self.create_view_layers()  # Maybe missname
+        self.create_view_layers()  # Maybe wrong name for this function
 
     def post_configure_scene(self, job, worker):
         return
@@ -1285,7 +1285,6 @@ class BlenderLightingWork(BlenderWork):
         """
         SetAdd renter settings from Common Resources
         :param scene:
-        :return:
         """
         from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
         super(BlenderLightingWork, self).apply_blender_settings()
@@ -1500,6 +1499,7 @@ class BlenderLightingWork(BlenderWork):
         protected_col_names = root_col_names + lighting_col_names
 
         view_layers = bpy.context.scene.view_layers
+        view_layers_name = set(v.name for v in view_layers)
         main_view_layer = view_layers.get("All")
 
         for view_layer in view_layers:
@@ -1519,7 +1519,7 @@ class BlenderLightingWork(BlenderWork):
                     # do not evaluated object in viewLayers or in lighting_col
                     hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
                     hierarchy_collections_name = set(col.name for col in hierarchy_collections)
-                    view_layers_name = [v.name for v in view_layers]
+
                     if any(col_name in hierarchy_collections_name for col_name in lighting_col_names) or \
                             any(col_name in hierarchy_collections_name for col_name in view_layers_name):
                         continue
