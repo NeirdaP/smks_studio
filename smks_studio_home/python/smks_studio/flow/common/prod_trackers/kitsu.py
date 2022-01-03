@@ -204,7 +204,11 @@ class KitsuClient(ProdTrackerClient):
         :return: Keyshot name
         :rtype: str or None
         """
-        shot = self.get_shot(shot_id)
+        try:
+            shot = self.get_shot(shot_id)
+        except (AttributeError, KeyError):
+            logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find shot in Kitsu")
+            return None
         try:
             is_keyshot = shot["data"].get("keyshot")
             keyshot_override_param = shot["data"].get("keyshot_override")
