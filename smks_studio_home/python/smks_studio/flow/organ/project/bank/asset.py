@@ -659,7 +659,7 @@ class FXSetup(SmksObject, FolderMixin):
 class Crowd(SmksObject, FolderMixin):
 
     """
-    Crowd Object
+    Crowd Object for assets
     Contains:
     - Crowd Setup (smks_studio.flow.organ.project.bank.crowd_setup.CrowdSetup)
     - Crowd Anims (smks_studio.flow.organ.project.bank.crowd_anim.CrowdAnims)

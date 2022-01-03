@@ -330,6 +330,14 @@ class OpenPolishMirrorAction(ActionMirror):
 
 
 class Crowd(SmksObject, FolderMixin):
+    """
+    Crowd Object for shots
+    Contains:
+    - Crowd Simulations (smks_studio.flow.organ.project.bank.crowd_shot_sim.CrowdShotSimMap)
+    - Crowd Polish (smks_studio.flow.organ.project.bank.crowd_polish.CrowdPolish)
+    - Crowd For Lighting (smks_studio.flow.organ.project.bank.crowd_for_lighting.CrowdForLighting)
+    """
+
     ICON = 'golaem'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd"
 

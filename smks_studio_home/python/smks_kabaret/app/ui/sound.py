@@ -2,22 +2,28 @@
 Sound module
 """
 import os
+import logging
+from collections import defaultdict
 
 from qtpy.QtMultimedia import QMediaPlayer, QMediaContent, QSound
 from qtpy import QtWidgets, QtGui, QtCore
 
 from smks_studio.resources import sounds
+from smks_studio.utils import file
 from kabaret.app import resources
+
 import random
 
 SOUND_FOLDER = os.path.dirname(sounds.__file__)
 IGNORE_FOLDER = ["__pycache__"]
-KAAMELOTT_FOLDER = "{}/kaamelott".format(SOUND_FOLDER)
-THEME_FOLDER = KAAMELOTT_FOLDER
 FORMATS = (".mp3", ".wav")
 
 
-class JobStatusSound(QMediaPlayer):
+class JobStatusSoundPlayer(QMediaPlayer):
+    """
+    Used to play a sound when a job has ended
+    use play_error(), play_warning, or play valid methods depending on the job status
+    """
     job_status = None
 
     # status constants
@@ -30,10 +36,19 @@ class JobStatusSound(QMediaPlayer):
         :param parent: Application instance
         :param toolbar: Toolbar
         """
-        super(JobStatusSound, self).__init__(parent)
+        super(JobStatusSoundPlayer, self).__init__(parent)
         self.toolbar = toolbar
-        self.ready = False
         self.mediaStatusChanged[QMediaPlayer.MediaStatus].connect(self.play_sound)
+        self.status_sounds = self._get_sounds()
+
+    def initialize_sound(self):
+        """
+        Initialises Qt sound system
+        Plays a muted sound at startup, to avoid hiccups on first played sound
+        NOTE: not very clean but it works and I did not find any other way, so screw it
+        """
+        self.setMuted(True)
+        self.play_valid()
 
     def _set_status(self, job_status):
         self.job_status = job_status
@@ -68,79 +83,57 @@ class JobStatusSound(QMediaPlayer):
     def play_sound(self):
         """
         Called when MediaStatus changes
-        First buffers the sound to avoid latency, then plays it.
         """
-        # Buffer sound before play
-        if self.mediaStatus() == QMediaPlayer.MediaStatus.LoadedMedia:
-            if not self.ready:
-                self.setMuted(True)
-                self.play()
-
         # Play sound
-        if self.mediaStatus() == QMediaPlayer.MediaStatus.BufferedMedia:
-            if not self.ready:
-                self.ready = True
-                self.stop()
-                self.setMuted(False)
+        if self.mediaStatus() == QMediaPlayer.MediaStatus.LoadedMedia:
+            self.play()
 
-                self.play()
+    def _get_sounds(self):
         """
-        
-        if self.mediaStatus() == QMediaPlayer.MediaStatus.EndOfMedia:
-            self.deleteLater()
+        Gets all status sounds of the current theme
+        returns a dict, with a list of sound paths for each status
+        :return: dict("valid": [sound_paths],
+                    "warning": [sound_paths],
+                    "error": [sound_paths])
         """
+        status_sounds = defaultdict(list)
+        theme_folder = self.toolbar.get_theme_folder_path()
+        logger = logging.getLogger("kabaret.smks_studio")
+
+        for status in (self.VALID, self.WARNING, self.ERROR):
+
+            status_folder = os.path.join(theme_folder, status)
+
+            if not os.path.exists(status_folder):
+                logger.debug("Warning : Folder {} does not exists, no sound will be played".format(status_folder))
+                return
+
+            for f in os.listdir(status_folder):
+                filepath = os.path.join(status_folder, f)
+                if os.path.isfile(filepath):
+                    if os.path.splitext(filepath)[-1] in FORMATS:
+                        status_sounds[status].append(filepath)
+
+        return status_sounds
 
     def set_sound(self):
         """
-        Sets a random sound in the actual status folder from the chosen theme folder (default is kabaret)
+        Sets a random sound out of the actual status folder from the chosen theme folder (default is kabaret)
         self.job_status needs to be set beforehand (with self._set_status())
         """
 
+        logger = logging.getLogger("kabaret.smks_studio")
         if not self.job_status:
-            print("No status given to JobStatusSound, cant get a sound, skipping")
+            logger.debug("No status given to JobStatusSound, cant get a sound, skipping")
             return
-
-        status_sounds = []
-        theme_folder = self.toolbar.get_theme_folder_path()
-        status_folder = "{}/{}".format(theme_folder, self.job_status)
-
-        if not os.path.exists(status_folder):
-            print("Warning : Folder {} does not exists, no sound will be played".format(status_folder))
-            return
-
-        for f in os.listdir(status_folder):
-            filepath = os.path.join(status_folder, f)
-            if os.path.isfile(filepath):
-                if os.path.splitext(filepath)[-1] in FORMATS:
-                    status_sounds.append(filepath)
 
         sound_path = None
-        if status_sounds:
-            sound_path = random.choice(status_sounds).replace("\\", "/")
+        if self.status_sounds.get(self.job_status):
+            sound_path = random.choice(self.status_sounds.get(self.job_status)).replace("\\", "/")
         else:
-            print("Warning : Status Folder {} is empty, no sound will be played".format(status_folder))
-
-        """
-        Steeve Ca marche Po Lo
-        J'essaye de mettre le son en cache avant de le jouer pour eviter les lags a la lecture
-        Mais python crash avec une erreur du style "Process finished with exit code -1073741819 (0xC0000005)"
-        (self.setMedia(QMediaContent(), buffer))
-        
-        print("sound_path", sound_path)
-        # Buffer sound
-        sound_file = QtCore.QFile(sound_path)
-        print("sound_file", sound_file)
-        sound_file.open(QtCore.QIODevice.ReadOnly)
-        print("sound_file_open", sound_file)
-        array = QtCore.QByteArray(sound_file.readAll())
-        print("array", array)
-        buffer = QtCore.QBuffer()
-        buffer.setData(array)
-        print("buffer", buffer)
-        buffer.open(QtCore.QIODevice.ReadOnly)
-        print("SETTING MEDIAAAA")
-        """
-
+            theme = self.toolbar.get_theme()
+            logger.debug("Warning : No {} sound found for {} theme, no sound will be played".format(self.job_status,
+                                                                                                    theme))
         self.setMedia(QMediaContent(sound_path))
 
 
@@ -158,9 +151,9 @@ class VolumeSlider(QtWidgets.QSlider):
                            "background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #e02b2b, stop:1 #8f8f8f);"
                            "}")
         self.settings = QtCore.QSettings()
-        if self.settings.value("volume") is None:
-            self.settings.setValue("volume", self.DEFAULT_VOLUME)
-        self.setValue(self.settings.value("volume"))
+        if self.settings.value("status_sound/volume") is None:
+            self.settings.setValue("status_sound/volume", self.DEFAULT_VOLUME)
+        self.setValue(self.settings.value("status_sound/volume"))
         if parent:
             self.valueChanged.connect(parent.set_volume)
 
@@ -191,7 +184,7 @@ class VolumeSlider(QtWidgets.QSlider):
         painter.drawRect(rect)
 
     def save_settings(self):
-        self.settings.setValue("volume", self.value())
+        self.settings.setValue("status_sound/volume", self.value())
 
     def set_volume(self, volume):
         self.setValue(volume)
@@ -224,7 +217,7 @@ class MuteButton(QtWidgets.QPushButton):
             self.mute()
 
     def mute(self):
-        self.is_sound_muted = True
+        self.is_sound_muted = 1
         self.settings.setValue("is_sound_muted", 1)
         self.update_icon()
 
@@ -232,8 +225,8 @@ class MuteButton(QtWidgets.QPushButton):
             self.parent.mute_sound()
 
     def unmute(self):
-        self.is_sound_muted = False
-        self.settings.setValue("is_sound_muted", False)
+        self.is_sound_muted = 0
+        self.settings.setValue("is_sound_muted", 0)
         self.update_icon()
 
         if self.parent:
@@ -283,8 +276,9 @@ class SoundThemeComboBox(QtWidgets.QComboBox):
     ICON_EXTENSIONS = [".jpg", ".jpeg", ".png", ".svg", ".ico"]
 
     def __init__(self, parent):
-        self.themes = dict()
         super(SoundThemeComboBox, self).__init__(parent)
+
+        self.themes = dict()
         self.settings = QtCore.QSettings()
         self._init_theme_choices()
 
@@ -338,6 +332,9 @@ class SoundThemeComboBox(QtWidgets.QComboBox):
     def get_theme_folder_path(self):
         return self.themes[self.currentText()]
 
+    def get_theme(self):
+        return self.currentText()
+
     def save_settings(self):
         """
         Saves settings with current sound theme
@@ -355,11 +352,11 @@ class SoundThemeComboBox(QtWidgets.QComboBox):
 
         for f in os.listdir(folder_path):
             file_path = os.path.join(folder_path, f)
-            if not os.path.isfile(file_path):
-                continue
-
             file_name, ext = os.path.splitext(f)
-            if ext in self.ICON_EXTENSIONS and file_name == folder_name:
+            print(f)
+            print(file.is_image(file_path))
+            print(file_name == folder_name)
+            if file.is_image(file_path) and file_name == folder_name:
                 icon = QtGui.QIcon(file_path)
 
                 return icon
