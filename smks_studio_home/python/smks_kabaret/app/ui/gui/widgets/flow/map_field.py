@@ -257,7 +257,9 @@ class SmksMapFieldInline(QtWidgets.QScrollArea):
 
     def itemAt(self, pos):
         for item in self._items.values():
-            if item.geometry().contains(pos):
+            # Add the scroll to the position get the proper item
+            slider_x_position = self.horizontalScrollBar().sliderPosition()
+            if item.geometry().contains(pos.x()+slider_x_position, pos.y()):
                 return item
         return None
 
