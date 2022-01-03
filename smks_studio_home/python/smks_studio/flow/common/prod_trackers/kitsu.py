@@ -215,6 +215,8 @@ class KitsuClient(ProdTrackerClient):
         if not is_keyshot == "Yes" and not keyshot_override_param:
             keyshot_id = self.find_sequence_keyshot(sequence_name=shot['sequence_name'],
                                                      episode_name=shot['episode_name'])
+            if not keyshot_id:
+                return None
             keyshot_name = self.get_shot(keyshot_id)['name']
             return keyshot_name
         elif keyshot_override_param:
