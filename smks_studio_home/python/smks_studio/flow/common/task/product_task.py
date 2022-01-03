@@ -9,7 +9,7 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
-
+from smks_kabaret import flow as smks_flow
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works
@@ -256,6 +256,7 @@ class References(flow.Map, FolderMixin):
         return []
 
 
+
 class ProductTask(Task):
     """
     Base class describing a task producing Products using Works intialised from Inputs
@@ -274,6 +275,8 @@ class ProductTask(Task):
     works = flow.Child(Works).ui(expanded=True)
     outputs = flow.Child(Products).ui(expanded=False)
 
+    open_work = smks_flow.SmksRelative(default_type=flow.Action)
+
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
         self.products = self.outputs
@@ -286,6 +289,21 @@ class ProductTask(Task):
     @classmethod
     def register_product_file_class(cls, product_file_class):
         cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
+
+    def get_child_relative_oid(self, relation):
+
+        if relation is ProductTask.open_work:
+            relative = None
+            try:
+                if self.default_work():
+                    relative = self.default_work().edit
+                else:
+                    pass
+                    # Todo :Add work
+            except AttributeError:
+                pass
+            return relative.oid() if relative else None
+        return None
 
     def default_product(self):
         default_product_type = self.get_default_product_type()
