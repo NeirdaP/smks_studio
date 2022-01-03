@@ -1035,11 +1035,12 @@ class BlenderLightingWork(BlenderWork):
 
         self._task.inputs.update_from_casting()
 
-        # Add Keyshot to the inputs
-        key_shot_product = self._shot.get_key_shot_task_product(self._task)
-        if key_shot_product:
-            self._task.inputs.add_input_from_product(key_shot_product)
-            self._task.inputs.touch()
+        if self is BlenderLightingWork:
+            # Add Keyshot to the inputs
+            key_shot_product = self._shot.get_key_shot_task_product(self._task)
+            if key_shot_product:
+                self._task.inputs.add_input_from_product(key_shot_product)
+                self._task.inputs.touch()
 
         is_update = job.update.get()
         self.file.add_to_versioning()
