@@ -1030,7 +1030,6 @@ class BlenderLightingWork(BlenderWork):
         set_back_alembic_to_valid(self.list_changed_elements)
 
     def build(self, job, worker):
-        import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
         self._task.inputs.update_from_casting()
@@ -1057,8 +1056,6 @@ class BlenderLightingWork(BlenderWork):
             self.configure_scene(job, worker, source_path)
 
         job.set_progress(80, 100, "Saving")
-        # par defaut, blender met les paths en relatives. On retire cette option dans les preferences
-
         blender_utils.save_scene(work_path)
 
         # self.post_configure_scene(job, worker)
@@ -1286,12 +1283,16 @@ class BlenderLightingWork(BlenderWork):
     def configure_scene(self, job, worker, source_path):
         job.set_progress(60, 100, "Configure scene")
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
-        self.create_view_layers()
+        self.create_view_layers()  # Maybe wrong name for this function
 
     def post_configure_scene(self, job, worker):
         return
 
     def apply_blender_settings(self, scene=None):
+        """
+        Set renter settings from Common Resources
+        :param scene:
+        """
         from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
         super(BlenderLightingWork, self).apply_blender_settings()
 
@@ -1304,8 +1305,8 @@ class BlenderLightingWork(BlenderWork):
         scene.view_layers[0].name = "All"
         scene.frame_start = first
         scene.frame_end = last
-        # Set frame to the 1001
-        scene.frame_set(1001)
+
+        scene.frame_set(first)
 
         project = self.root().project()
         json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
@@ -1504,6 +1505,7 @@ class BlenderLightingWork(BlenderWork):
         protected_col_names = root_col_names + lighting_col_names
 
         view_layers = bpy.context.scene.view_layers
+        view_layers_name = set(v.name for v in view_layers)
         main_view_layer = view_layers.get("All")
 
         for view_layer in view_layers:
@@ -1524,11 +1526,12 @@ class BlenderLightingWork(BlenderWork):
                         # get only meshes and instances
                         if obj.type != "MESH" and not (obj.type == 'EMPTY' and obj.is_instancer):
                             continue
-
                         # do not evaluated object in viewLayers or in lighting_col
                         hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
-                        if any(col_name in [col.name for col in hierarchy_collections] for col_name in lighting_col_names) or \
-                                any(col_name in [col.name for col in hierarchy_collections] for col_name in [v.name for v in view_layers]):
+                        hierarchy_collections_name = set(col.name for col in hierarchy_collections)
+
+                        if any(col_name in hierarchy_collections_name for col_name in lighting_col_names) or \
+                                any(col_name in hierarchy_collections_name for col_name in view_layers_name):
                             continue
 
                         for used_col in obj.users_collection:
