@@ -1526,15 +1526,21 @@ class BlenderLightingWork(BlenderWork):
                         # get only meshes and instances
                         if obj.type != "MESH" and not (obj.type == 'EMPTY' and obj.is_instancer):
                             continue
-                    # do not evaluated object in viewLayers or in lighting_col
-                    hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
-                    hierarchy_collections_name = set(col.name for col in hierarchy_collections)
+                        # do not evaluated object in viewLayers or in lighting_col
+                        hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
+                        hierarchy_collections_name = set(col.name for col in hierarchy_collections)
 
-                    if any(col_name in hierarchy_collections_name for col_name in lighting_col_names) or \
-                            any(col_name in hierarchy_collections_name for col_name in view_layers_name):
-                        continue
+                        if any(col_name in hierarchy_collections_name for col_name in lighting_col_names) or \
+                                any(col_name in hierarchy_collections_name for col_name in view_layers_name):
+                            continue
 
-                            pass
+                        for used_col in obj.users_collection:
+                            try:
+                                if not blender_utils.find_layer_collection(used_col.name,
+                                                                           view_layer=main_view_layer).exclude:
+                                    master_col.objects.link(obj)
+                            except:
+                                pass
 
             elif view_layer.name == "Glass":
                 glass_col = new_col
