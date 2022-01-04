@@ -29,7 +29,7 @@ from smks_kabaret.flow.actors import SmksFlow
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
-from smks_kabaret.app.ui.sound import JobStatusSound
+from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
 
 from smks_studio.resources import gui as _  # Import resources, Do not remove
 from smks_studio.resources import flow as _
@@ -255,7 +255,7 @@ class MessageHandlerActor(Actor):
         # Sound
         if not self.get_is_sound_muted():
             if data.get('user') == current_user.get('name'):
-                media = JobStatusSound(parent=QCoreApplication.instance(), toolbar=self.session().tool_bar)
+                media = JobStatusSoundPlayer(parent=QCoreApplication.instance(), toolbar=self.session().tool_bar)
                 if data.get('type', 'info').lower() == 'error':
                     media.play_error()
 
@@ -433,12 +433,12 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         mw.setFocusPolicy(QtCore.Qt.StrongFocus)
         QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
-        """
-        TODO : Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
-        oui = QtMultimedia.QMediaPlayer(parent=app)
-        oui.setMedia(QtMultimedia.QMediaContent("E:/system/profiles/rbandet/Desktop/smks_studio/smks_studio_home/python/smks_studio/resources/sounds/kaamelott/error/on_en_a_gros.mp3"))
-        oui.play()
-        """
+
+        # Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
+
+        startup_sound = JobStatusSoundPlayer(parent=app, toolbar=self.tool_bar)
+        startup_sound.initialize_sound()
+
         pr = None
         if self.debug_mode:
             pr = cProfile.Profile()

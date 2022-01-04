@@ -11,7 +11,7 @@ except ImportError:
     from imp import reload
 
 from kabaret import flow
-from smks_kabaret.app.ui.sound import JobStatusSound
+from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
 from kabaret.app import resources
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
@@ -473,6 +473,9 @@ class SmksSessionToolBar(SessionToolBar):
 
     def get_theme_folder_path(self):
         return self.sound_themes.get_theme_folder_path()
+
+    def get_theme(self):
+        self.sound_themes.get_theme()
 
     def open_message_dialog(self):
         from qtpy.QtWidgets import QDialog, QVBoxLayout, QFormLayout, QDialogButtonBox, QLineEdit, QTextEdit
