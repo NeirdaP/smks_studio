@@ -39,12 +39,14 @@ class GlobalSettings(SmksObject):
         self.shots_start_frame.set(None)
         self.bake_start_frame.set(None)
         self.simulation_preroll.set(101)
+        self.simulation_preroll.set(None)
 
     def as_dict(self):
         ret = dict(
             shots_start_frame=self.shots_start_frame.get(),
             bake_start_frame=self.bake_start_frame.get(),
             simulation_preroll=self.simulation_preroll.get(),
+            bake_samples=self.bake_samples.get()
         )
         return ret
 
@@ -52,6 +54,8 @@ class GlobalSettings(SmksObject):
         self.shots_start_frame.set(settings.shots_start_frame.get())
         self.bake_start_frame.set(settings.bake_start_frame.get())
         self.simulation_preroll.set(settings.simulation_preroll.get())
+        self.bake_samples.set(settings.bake_samples.get())
+
 
 
 class SyncFilmsFromProdTracker(ProdTrackerAction):
@@ -280,6 +284,7 @@ class CreateFilmAction(SmksAction):
         if button == self.OK:
             film_name = self.film_name.get()
             film = self._films.add(film_name, self.film_type.get_type())
+            film.settings.global_settings.set_settings(self.global_settings)
             self.message.set('Film %r created.' % film_name)
             self._films.touch()
 
