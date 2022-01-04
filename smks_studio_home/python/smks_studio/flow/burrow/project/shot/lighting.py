@@ -145,7 +145,7 @@ class ConfoAnimTask(BaseLightingTask):
             FXCacheProduct:
             - Create task Lighting, create the FXCacheWork and add itself as the main source, and copy all the
                 cache of the FXCacheProduct into FXCacheWork
-        Then it generate Lighting, add keyshot in the input (if it exist),and initialize the work if it's not in WIP or TODO
+        Then it generate Lighting, and initialize the work if it's not in WIP or TODO
         :param product: Product that are validate
         :return:
         """
@@ -196,6 +196,11 @@ class ConfoAnimTask(BaseLightingTask):
             for task_type in (LightingTask, FXTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 next_task.inputs.update_from_casting()
+
+                if task_type is LightingTask:
+                    key_shot_product = self._shot.get_key_shot_task_product(next_task)
+                    if key_shot_product:
+                        next_task.inputs.add_input_from_product(key_shot_product)
 
                 # next_task.status.update_from_prod_tracker()
                 work = next_task.get_default_work(create=True)
