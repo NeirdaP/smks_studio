@@ -1283,7 +1283,7 @@ class BlenderLightingWork(BlenderWork):
 
     def apply_blender_settings(self, scene=None):
         """
-        SetAdd renter settings from Common Resources
+        Set renter settings from Common Resources
         :param scene:
         """
         from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
