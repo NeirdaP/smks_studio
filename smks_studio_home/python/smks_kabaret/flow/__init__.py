@@ -856,13 +856,15 @@ class SmksRelative(flow.Relative):
     should return the oid of the referenced object (this oid can be relative to itself)
     """
 
-    def __init__(self, cached=True):
+    def __init__(self, cached=True, default_type=flow.Object):
         """
         :param cached: if True, store once the relative oid and will not recompute the
         get_child_relative_oid from parent
         """
         super(SmksRelative, self).__init__(None)
         self._cached = cached
+        if default_type:
+            self.related_type = default_type
 
     def get_relative_oid(self, owner):
         if self._relative_oid and self._cached:
@@ -876,3 +878,8 @@ class SmksRelative(flow.Relative):
             raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str".format(owner))
         return self._relative_oid
+
+    def get_related(self, of):
+        object = super(SmksRelative, self).get_related(of)
+        self.related_type = type(object)
+        return object

@@ -11,6 +11,16 @@ def copy_child(relation, override_type=None):
     clone.index = relation.index
     return clone
 
+def print_time(message=''):
+    """
+    Print the current time
+    :param message: Optional string message
+    :return: Return current time (from datetime module)
+    """
+    import time
+    local_time = time.asctime(time.localtime(time.time()))
+    print("Local time -{}- : ".format(message), local_time)
+    return time.time()
 
 def find_attr_in_parents(start_object, attribute_name, level=-1):
     """

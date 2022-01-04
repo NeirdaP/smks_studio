@@ -1029,7 +1029,7 @@ class PublishWorkAction(VersioningAction):
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
-    on_validate_options = smks_flow.SmksRelative(cached=True)
+    on_validate_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
 
     _PUBLISH_BUTTON = 'Publish'
     _CANCEL_BUTTON = 'Cancel'
@@ -1140,7 +1140,7 @@ class ValidateLastVersionAction(VersioningAction):
 
 class PublishFilesAction(flow.Action):
     publish_message = flow.Param('__ Publish All __')
-    on_validate_options = smks_flow.SmksRelative(cached=True)
+    on_validate_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
 
     CANCEL, OK = "Cancel", "Publish"
 
@@ -1406,6 +1406,11 @@ class Versionable(smks_flow.SmksObject):
         return vs_system.can_publish(self)
 
     def do_publish(self, publish_message, also_validate=False):
+        """
+        Publish the work (make a public version)
+        :return: an action result which define what to do after publishing
+        :rtype: dict
+        """
         vs_system = self.root().project().versioning_system()
 
         if not vs_system.is_versioned(self):

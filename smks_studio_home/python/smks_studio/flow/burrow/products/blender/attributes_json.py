@@ -121,6 +121,12 @@ class BlenderActorsAttributesJsonProduct(BlenderAttributesJsonProduct):
         export_blender_attributes(product_file)
 
     def read_and_apply(self, messager=None):
+        """
+        Read the json product and apply the stored attributes in corresponding assets
+
+        TODO: Should be a classmethod, this method should be used according to the DCC in which we are. e.g
+        MayaActorsAttributesJson.read_and_apply(product_generated_by_blender)
+        """
         from smks_studio.flow.common.dcc_scripts.blender.utils import print_message
 
         messager = messager or print_message

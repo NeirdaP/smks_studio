@@ -516,8 +516,9 @@ class Tasks(SmksMap, FolderMixin):
         return columns
 
     def _fill_row_cells(self, row, task):
+        from smks_studio.utils.python.string import titlelized
         row.update(dict(
-            Title=task.title(),
+            Title=titlelized(task.name()),
             Type=task.TYPENAME,
             Status=task.status.get(),
         ))

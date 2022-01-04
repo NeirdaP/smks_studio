@@ -303,7 +303,7 @@ class CorrectSmokeAction(flow.Action):
                 frame_start_emission_min = bpy.context.scene.frame_start
                 frame_end_emission_max = bpy.context.scene.frame_end
 
-            print("Bake the animation from " ,str(int(frame_start_emission_min)), " to ", str(int(frame_end_emission_max)) )
+            print("Bake the animation from ", str(int(frame_start_emission_min)), " to ", str(int(frame_end_emission_max)) )
             bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max, visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
 
 
@@ -907,7 +907,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
                             space.region_3d.view_perspective = 'CAMERA'
                             space.camera = camera
 
-                        override = {'window': window, 'screen': screen, 'area': area, 'camera': camera}
+                        override = {'window': window, 'scontcreen': screen, 'area': area, 'camera': camera}
                         bpy.ops.render.opengl(override, 'INVOKE_DEFAULT', animation=True, view_context=True)
                         break
             threading.Thread(target=self.watch_render, args=[tmp_destination, render_movie]).start()
@@ -1154,7 +1154,6 @@ class BlenderLightingWork(BlenderWork):
                         continue
                 except:
                     pass
-
 
                 if kwargs.get("alembic"):
                     namespace = input.namespace.get()

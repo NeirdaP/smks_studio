@@ -329,7 +329,7 @@ class CharTask(Asset):
 class SetTask(Asset):
     ICON = "set"
 
-    ASSET_TYPE = 'Background'
+    ASSET_TYPE = 'Set'
     ASSET_SHORT_TYPE = 'BG'
     FOLDER = 'BGS'
     LONG_TYPE = 'sets'

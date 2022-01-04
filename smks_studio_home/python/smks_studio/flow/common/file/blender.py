@@ -100,7 +100,7 @@ class BlenderScene(File):
 class BlenderCommonResource(BlenderScene):
     ICON = 'blender'
 
-    init_lookdev = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
+    init_resource = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
 
 
 class BlenderBAB(BlenderScene):

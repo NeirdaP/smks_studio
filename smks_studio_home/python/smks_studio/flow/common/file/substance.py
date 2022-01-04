@@ -27,4 +27,4 @@ class SubstanceProject(File):
 class SubstanceCommonProject(SubstanceProject):
     ICON = 'substance'
 
-    init_lookdev = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
+    init_resource = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')

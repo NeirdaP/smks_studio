@@ -463,9 +463,12 @@ class ForAnim(AssetTask):
         from .anim import Anim
         if rvs_file == self.scene:
             self.log.add_entry('Validate For Anim Scene', 'Well done Jolly Jumper !')
-            job = self.asset.tasks.get_task_of_type(Anim).init_with_for_anim_jobs.create_job()
-            job.submit()
-            self.asset.tasks.get_task_of_type(Anim).init_with_for_anim_jobs.touch()
+            anim = self.asset.tasks.get_task_of_type(Anim, create=True)
+
+            if not anim.scene.is_versioned():
+                job = anim.init_with_for_anim_jobs.create_job()
+                job.submit()
+                self.asset.tasks.get_task_of_type(Anim).init_with_for_anim_jobs.touch()
 
     def summary(self):
         summary = self.scene.summary()

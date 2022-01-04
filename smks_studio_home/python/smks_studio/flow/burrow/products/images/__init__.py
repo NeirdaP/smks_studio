@@ -57,50 +57,57 @@ class TexturesFolder(ReviewableFolder):
         from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS
 
         vs_system = self.root().project().versioning_system()
-        head_version = vs_system.get_head_version()
-        current_version_path = ''
+        logger = logging.getLogger("kabaret.smks_studio.dev")
+        old_work_version = ''
 
+        # if inherit_previous_version is True, super().create_new_version will already copy previous valid textures,
+        # skip copy if this parameters is set to True
         if not inherit_previous_version:
-            # inherit_previous_version already copy previous valid textures, skip copy if this parameters is set to True
-            current_version_path = vs_system.get_path(self, version="WORK", in_repo=True)
+            old_work_version = vs_system.get_path(self, version="WORK", in_repo=True)
+            old_work_version = old_work_version if os.path.isdir(old_work_version) else ""
 
-        super(TexturesFolder, self).create_new_version(version, also_validate, in_repo, inherit_previous_version, message)
-
+        # make a new work
+        super(TexturesFolder, self).create_new_version(version, also_validate,
+                                                       in_repo, inherit_previous_version, message)
+        # publish it, is it necessary ?
         vs_system.publish(self, message or "New Version", also_validate)
 
-        if not inherit_previous_version:
-            head_version_path = vs_system.get_path(self, version="WORK", in_repo=True)
+        # otherwise force copy to keep textures
+        if old_work_version:
+            new_work_path = vs_system.get_path(self, version="WORK", in_repo=True)
 
-            if os.path.isdir(current_version_path):
-                # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
-                copy_folder(current_version_path, head_version_path,
-                            logger=logging.getLogger("kabaret.smks_studio.files").info,
-                            if_exists_behavior=REPLACE_IF_EXISTS)
-                logging.getLogger("kabaret.smks_studio.dev"). \
-                    debug('Copied folder : {} to {}'.format(current_version_path, head_version_path))
+            # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
+            copy_folder(old_work_version, new_work_path,
+                        logger=logging.getLogger("kabaret.smks_studio.files").info,
+                        if_exists_behavior=REPLACE_IF_EXISTS)
+            logger.debug('Copied folder : {} to {}'.format(old_work_version, new_work_path))
 
     def do_publish(self, publish_message, also_validate=False):
+        """
+        Publish and get the current textures into the new work folder
+        :return: an action result which define what to do after publishing
+        :rtype: dict
+        """
         from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS
         vs_system = self.root().project().versioning_system()
         work_rev = vs_system.get_version_revision(self, "WORK")
+        logger = logging.getLogger("kabaret.smks_studio.files")
 
-        current_version_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
+        old_work_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
         else:
             vs_system.publish(self, publish_message, also_validate)
 
-        work_rev = vs_system.get_version_revision(self, "WORK")
-        new_version_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
+        if os.path.isdir(old_work_path):
+            work_rev = vs_system.get_version_revision(self, "WORK")
+            new_work_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
 
-        if os.path.isdir(current_version_path):
             # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
-            copy_folder(current_version_path, new_version_path,
-                        logger=logging.getLogger("kabaret.smks_studio.files").info,
-                        if_exists_behavior=REPLACE_IF_EXISTS)
-            logging.getLogger("kabaret.smks_studio.dev"). \
-                debug('Copied folder : {} to {}'.format(current_version_path, new_version_path))
+            copy_folder(old_work_path, new_work_path, logger=logger.info, if_exists_behavior=REPLACE_IF_EXISTS,
+                        skip_pattern='.*')
+            logger.debug('Copied folder : {} to {}'.format(old_work_path, new_work_path))
 
         if also_validate:
             return self.trigger_on_validate()
@@ -119,6 +126,9 @@ class TexturesFolderProduct(FolderProduct):
     files_list = flow.HashParam().ui(hidden=True)
 
     def _injection_provider(self, slot_name, default_type):
+        """
+        method used by kabaret to override a child type
+        """
         if default_type == Versionable:
             return TexturesFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
@@ -570,24 +580,26 @@ class SendToProdTracker(ProdTrackerAction):
             sequence_name = self._sequence.name()
             shot_name = self._shot.name()
 
-            # Here we get the task name
-            if isinstance(self._task, AnimTask):
-                if self.anim_type.get() == self.SPLINE:
-                    task_name = prod_settings.anim_spline_task_name.get()
-                elif self.anim_type.get() == self.POLISH:
-                    task_name = prod_settings.anim_polish_task_name.get()
-                elif self.anim_type.get() == self.BLOCKING:
-                    task_name = prod_settings.anim_blocking_task_name.get()
-                elif self.anim_type.get() == self.NORMAL_ANIM:
-                    task_name = prod_settings.anim_task_name.get()
-            elif isinstance(self._task, CompTask):
-                task_name = prod_settings.compositing_task_name.get()
-            elif isinstance(self._task, LightingTask):
-                task_name = prod_settings.lighting_task_name.get()
-            elif isinstance(self._task, ConfoAnimTask):
-                task_name = prod_settings.confo_anim_task_name.get()
-            elif isinstance(self._task, LayoutTask):
-                task_name = prod_settings.confo_layout_task_name.get()
+            anim_tasks = dict({
+                AnimChoiceOption.SPLINE: prod_settings.anim_spline_task_name.get(),
+                AnimChoiceOption.POLISH: prod_settings.anim_polish_task_name.get(),
+                AnimChoiceOption.BLOCKING: prod_settings.anim_blocking_task_name.get(),
+                AnimChoiceOption.NORMAL_ANIM: prod_settings.anim_task_name.get(),
+            })
+
+            tasks = dict({
+                AnimTask: lambda: anim_tasks[self.anim_type.get()],
+                CompTask: lambda: prod_settings.compositing_task_name.get(),
+                LightingTask: lambda: prod_settings.lighting_task_name.get(),
+                ConfoAnimTask: lambda: prod_settings.confo_anim_task_name.get(),
+                LayoutTask: lambda: prod_settings.confo_layout_task_name.get()
+            })
+
+            task_name = ''
+            for task_type, name_getter in tasks.items():
+                if isinstance(self._task, task_type):
+                    task_name = name_getter()
+                    break
 
         # Not a Layout with split option and not an Asset
 
