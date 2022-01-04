@@ -22,7 +22,7 @@ FORMATS = (".mp3", ".wav")
 class JobStatusSoundPlayer(QMediaPlayer):
     """
     Used to play a sound when a job has ended
-    use play_error(), play_warning, or play valid methods depending on the job status
+    use play_error, play_warning, or play_valid methods depending on the job status
     """
     job_status = None
 
@@ -353,9 +353,7 @@ class SoundThemeComboBox(QtWidgets.QComboBox):
         for f in os.listdir(folder_path):
             file_path = os.path.join(folder_path, f)
             file_name, ext = os.path.splitext(f)
-            print(f)
-            print(file.is_image(file_path))
-            print(file_name == folder_name)
+
             if file.is_image(file_path) and file_name == folder_name:
                 icon = QtGui.QIcon(file_path)
 

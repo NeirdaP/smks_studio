@@ -656,7 +656,7 @@ class FXSetup(SmksObject, FolderMixin):
     cfx_setup = flow.Child(CFXSetup)
 
 
-class Crowd(SmksObject, FolderMixin):
+class CrowdAsset(SmksObject, FolderMixin):
 
     """
     Crowd Object for assets
@@ -778,7 +778,7 @@ class Asset(SmksObject, FolderMixin):
     mod = flow.Child(Mod)
     setup = flow.Child(Setup)
     fx_setup = flow.Child(FXSetup)
-    crowd = flow.Child(Crowd)
+    crowd = flow.Child(CrowdAsset).ui(label="Crowd")
 
     # Maybe create an "Open scene group" by using with flow.group
     open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
