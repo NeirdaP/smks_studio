@@ -1164,7 +1164,6 @@ class LightingRenderFolders(RenderFolders):
 
     def update_products(self, render_layer_folder):
         render_layer_folder.update_products_list()
-        self.lighting.shot.sequence.update_bab()
 
     def on_validate(self, render_layer_folder):
         import threading
