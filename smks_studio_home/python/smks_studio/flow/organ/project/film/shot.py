@@ -329,7 +329,15 @@ class OpenPolishMirrorAction(ActionMirror):
         self.set_mirrored_action(self._shot.polish.open_polish)
 
 
-class Crowd(SmksObject, FolderMixin):
+class CrowdShot(SmksObject, FolderMixin):
+    """
+    Crowd Object for shots
+    Contains:
+    - Crowd Simulations (smks_studio.flow.organ.project.bank.crowd_shot_sim.CrowdShotSimMap)
+    - Crowd Polish (smks_studio.flow.organ.project.bank.crowd_polish.CrowdPolish)
+    - Crowd For Lighting (smks_studio.flow.organ.project.bank.crowd_for_lighting.CrowdForLighting)
+    """
+
     ICON = 'golaem'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd"
 
@@ -339,7 +347,7 @@ class Crowd(SmksObject, FolderMixin):
     crowd_for_lighting = flow.Child(CrowdForLighting)
 
     def __init__(self, parent, name):
-        super(Crowd, self).__init__(parent, name)
+        super(CrowdShot, self).__init__(parent, name)
         self.scene = self.crowd_polish
 
     def get_shot(self):
@@ -380,7 +388,7 @@ class Shot(GenericShot):
     anim = flow.Child(Anim)
     bake = flow.Child(AnimBake)
     fx = flow.Child(Fxs)
-    crowd = flow.Child(Crowd)
+    crowd = flow.Child(CrowdShot).ui(label="Crowd")
     lighting = flow.Child(Lighting)
     comp = flow.Child(Comp)
     polish = flow.Child(Polish)
