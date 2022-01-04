@@ -1034,6 +1034,13 @@ class BlenderLightingWork(BlenderWork):
 
         self._task.inputs.update_from_casting()
 
+        if self is BlenderLightingWork:
+            # Add Keyshot to the inputs
+            key_shot_product = self._shot.get_key_shot_task_product(self._task)
+            if key_shot_product:
+                self._task.inputs.add_input_from_product(key_shot_product)
+                self._task.inputs.touch()
+
         is_update = job.update.get()
         self.file.add_to_versioning()
 
@@ -1461,13 +1468,12 @@ class BlenderLightingWork(BlenderWork):
 
         if not input:
             for input in self._task.inputs.mapped_items():
-
                 if isinstance(input, ProductRefInput):
                     if input.product.get() is None:
                         self._task.inputs.remove(input.name())
 
                     elif os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
-                            and not self._shot.name() in input.product.get().get_direct_read_path():
+                            and not self._shot.name() in input.product.get().get_direct_read_path():  # Could be better
                         product = input.product.get()
         else:
             product = input.product.get()
@@ -1510,12 +1516,16 @@ class BlenderLightingWork(BlenderWork):
 
             if view_layer.name == "Master":
                 master_col = new_col
-                for obj in blender_utils.find_collection(self.default_collection_name()).all_objects:
 
-                    # get only meshes and instances
-                    if obj.type != "MESH" and not (obj.type == 'EMPTY' and obj.is_instancer):
-                        continue
-
+                try:
+                    all_objects = blender_utils.find_collection(self.default_collection_name()).all_objects
+                except AttributeError:
+                    pass
+                else:
+                    for obj in all_objects:
+                        # get only meshes and instances
+                        if obj.type != "MESH" and not (obj.type == 'EMPTY' and obj.is_instancer):
+                            continue
                     # do not evaluated object in viewLayers or in lighting_col
                     hierarchy_collections = blender_utils.get_collections_hierarchy(obj)
                     hierarchy_collections_name = set(col.name for col in hierarchy_collections)
@@ -1524,12 +1534,6 @@ class BlenderLightingWork(BlenderWork):
                             any(col_name in hierarchy_collections_name for col_name in view_layers_name):
                         continue
 
-                    for used_col in obj.users_collection:
-                        try:
-                            if not blender_utils.find_layer_collection(used_col.name,
-                                                                       view_layer=main_view_layer).exclude:
-                                master_col.objects.link(obj)
-                        except:
                             pass
 
             elif view_layer.name == "Glass":

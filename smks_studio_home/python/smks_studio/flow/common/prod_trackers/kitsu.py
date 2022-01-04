@@ -204,7 +204,11 @@ class KitsuClient(ProdTrackerClient):
         :return: Keyshot name
         :rtype: str or None
         """
-        shot = self.get_shot(shot_id)
+        try:
+            shot = self.get_shot(shot_id)
+        except (AttributeError, KeyError):
+            logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find shot in Kitsu")
+            return None
         try:
             is_keyshot = shot["data"].get("keyshot")
             keyshot_override_param = shot["data"].get("keyshot_override")
@@ -215,6 +219,8 @@ class KitsuClient(ProdTrackerClient):
         if not is_keyshot == "Yes" and not keyshot_override_param:
             keyshot_id = self.find_sequence_keyshot(sequence_name=shot['sequence_name'],
                                                      episode_name=shot['episode_name'])
+            if not keyshot_id:
+                return None
             keyshot_name = self.get_shot(keyshot_id)['name']
             return keyshot_name
         elif keyshot_override_param:

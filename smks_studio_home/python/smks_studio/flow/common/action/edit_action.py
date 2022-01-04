@@ -177,8 +177,13 @@ class EditAction(SmksAction):
                 try:
                     self._mng.parent.initialize
                 except AttributeError:
-                    logging.getLogger("kabaret.smks_studio").debug("There is no initialize button for this task")
-                    return [self.CANCEL]
+                    try:
+                        self._mng.parent._mng.parent.initialize
+                    except AttributeError:
+                        logging.getLogger("kabaret.smks_studio").debug("There is no initialize button for this task")
+                        return [self.CANCEL]
+                    else:
+                        return [self.INITIALIZE, self.CANCEL]
                 else:
                     return [self.INITIALIZE, self.CANCEL]
 
@@ -259,7 +264,10 @@ class EditAction(SmksAction):
             try:
                 return self.get_result(next_action=self._mng.parent.initialize.oid())
             except(AttributeError, NotImplementedError) as e:
-                logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
+                try:
+                    return self.get_result(next_action=self._mng.parent._mng.parent.initialize_action.oid())
+                except(AttributeError, NotImplementedError) as e:
+                    logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
             return
 
         if self.ACCEPT_PULL:
