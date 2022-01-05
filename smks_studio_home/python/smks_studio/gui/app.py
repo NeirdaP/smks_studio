@@ -15,7 +15,7 @@ import io
 
 from six import text_type
 
-from qtpy import QtCore, QtWidgets
+from qtpy import QtCore, QtWidgets, QtMultimedia
 
 
 from kabaret.app.actors.flow.actor import Actor
@@ -29,7 +29,7 @@ from smks_kabaret.flow.actors import SmksFlow
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
-from smks_kabaret.app.ui.sound import StatusSound
+from smks_kabaret.app.ui.sound import JobStatusSound
 
 from smks_studio.resources import gui as _  # Import resources, Do not remove
 from smks_studio.resources import flow as _
@@ -245,31 +245,25 @@ class MessageHandlerActor(Actor):
         log = logger.info
         current_user = self.session().cmds.Flow.current_user()
 
+        # Logs
         if data.get('type', 'info').lower() == 'error':
             log = logger.critical
-            if data.get('user') == current_user.get('name'):
-                if not self.get_is_sound_muted():
-                    media = StatusSound(parent=QCoreApplication.instance())
-                    media.set_error()
-                    media.setVolume(self.get_volume())
-                    media.play()
 
         elif data.get('type', 'info').startswith('warn'):
             log = logger.warning
-            if data.get('user') == current_user.get('name'):
-                if not self.get_is_sound_muted():
-                    media = StatusSound(parent=QCoreApplication.instance())
-                    media.set_warning()
-                    media.setVolume(self.get_volume())
-                    media.play()
 
-        elif 'Job Finished without error' in data.get('content'):
+        # Sound
+        if not self.get_is_sound_muted():
             if data.get('user') == current_user.get('name'):
-                if not self.get_is_sound_muted():
-                    media = StatusSound(parent=QCoreApplication.instance())
-                    media.set_valid()
-                    media.setVolume(self.get_volume())
-                    media.play()
+                media = JobStatusSound(parent=QCoreApplication.instance(), toolbar=self.session().tool_bar)
+                if data.get('type', 'info').lower() == 'error':
+                    media.play_error()
+
+                elif data.get('type', 'info').startswith('warn'):
+                    media.play_warning()
+
+                elif 'Job Finished without error' in data.get('content'):
+                    media.play_valid()
 
         for dst in user.split(';'):
             if current_user and ':' in dst:
@@ -280,11 +274,9 @@ class MessageHandlerActor(Actor):
                 log(data['content'])
 
     def mute_sound(self):
-        print("sound muted")
         self.is_sound_muted = True
 
     def unmute_sound(self):
-        print("sound unmuted")
         self.is_sound_muted = False
 
     def get_is_sound_muted(self):
@@ -295,6 +287,9 @@ class MessageHandlerActor(Actor):
 
     def set_volume(self, volume):
         self.sound_volume = volume
+
+    def set_mute_value(self, bool_value):
+        self.is_sound_muted = bool_value
 
     def on_session_connected(self):
         self.log('Subcribing to flow_touched messages.')
@@ -388,15 +383,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
             formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s')
             smks_logger.setLevel(logging.DEBUG)
-            #
-            # default_log_handler = logging.StreamHandler(sys.stdout)
-            # default_log_handler.setFormatter(formatter)
-            # smks_logger.addHandler(default_log_handler)
-            #
-            # handler = DebugStreamLog()
-            # handler.setLevel(logging.WARN)
-            # handler.setFormatter(formatter)
-            # k_logger.addHandler(handler)
 
         k_logger.info("LOGGING START -> %s" % os.path.abspath(self.LOG_PATH))
 
@@ -410,6 +396,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         return SmksWindowManager.create_window(self)
 
     def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
+        from smks_kabaret.flow.actors import Run_Action
         import logging
 
         # Init GUI
@@ -446,7 +433,12 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         mw.setFocusPolicy(QtCore.Qt.StrongFocus)
         QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
-
+        """
+        TODO : Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
+        oui = QtMultimedia.QMediaPlayer(parent=app)
+        oui.setMedia(QtMultimedia.QMediaContent("E:/system/profiles/rbandet/Desktop/smks_studio/smks_studio_home/python/smks_studio/resources/sounds/kaamelott/error/on_en_a_gros.mp3"))
+        oui.play()
+        """
         pr = None
         if self.debug_mode:
             pr = cProfile.Profile()
@@ -458,6 +450,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
                 logging.getLogger('kabaret.smks_studio').critical(repr(e))
             else:
                 break
+
+        Run_Action.save_analytics()
+
         if self.debug_mode:
             pr.disable()
             try:

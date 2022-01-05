@@ -8,8 +8,10 @@ import logging
 
 from kabaret import flow
 
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret import flow as smks_flow
+
+
 from smks_studio.flow.supa_nexus.dpa.file.product import Products
 from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Works

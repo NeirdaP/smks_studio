@@ -8,6 +8,7 @@ import logging
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
+from kabaret import flow as flow
 from smks_studio.flow.common.file.versioning import PublishFilesAction
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.browsing.browser import Browser
@@ -23,6 +24,9 @@ from .anim import Anim, RumbaAnim
 from .anim_bake import AnimBake, RumbaBake
 from .lighting import Lighting
 from .fxs import Fxs
+from .crowd_shot_sim import CrowdShotSimMap
+from .crowd_polish import CrowdPolish
+from .crowd_for_lighting import CrowdForLighting
 from .comp import Comp
 from .print_compo import PrintComp
 from .polish import Polish
@@ -298,6 +302,7 @@ class OpenAnimMirrorAction(ActionMirror):
         super(OpenAnimMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._shot.anim.open_anim)
 
+
 class OpenLightingMirrorAction(ActionMirror):
 
     _shot = flow.Parent()
@@ -305,6 +310,7 @@ class OpenLightingMirrorAction(ActionMirror):
     def __init__(self, parent, name):
         super(OpenLightingMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._shot.lighting.open_lighting)
+
 
 class OpenCompMirrorAction(ActionMirror):
     _shot = flow.Parent()
@@ -323,6 +329,47 @@ class OpenPolishMirrorAction(ActionMirror):
         self.set_mirrored_action(self._shot.polish.open_polish)
 
 
+class Crowd(SmksObject, FolderMixin):
+    ICON = 'golaem'
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd"
+
+    _shot = flow.Parent()
+    crowd_simulations = flow.Child(CrowdShotSimMap).ui(expanded=True)
+    crowd_polish = flow.Child(CrowdPolish)
+    crowd_for_lighting = flow.Child(CrowdForLighting)
+
+    def __init__(self, parent, name):
+        super(Crowd, self).__init__(parent, name)
+        self.scene = self.crowd_polish
+
+    def get_shot(self):
+        return self._shot
+
+    def get_crowd_caches_infos(self):
+        """
+        Gets the crowd caches infos of the shot
+        returns a list, with a dict for each caches found
+        :return: list(
+                    dict(
+                    "namespace": str, name of the shot where the cache is coming from
+                    "cache": GolaemCacheFolder,
+                    "layout": GolaemLayout))
+        """
+        caches = []
+        for sim in self.crowd_simulations.mapped_items():
+            caches.append({"namespace": self.get_shot().name(),
+                           "cache": sim.crowd_cache,
+                           "layout": sim.crowd_layout
+                           })
+        return caches
+
+    def env_namespace(self):
+        return "Crowd"
+
+    def get_settings(self):
+        return self._shot.get_settings()
+
+
 class Shot(GenericShot):
     """
     Default Shot Object for Organ Project
@@ -333,6 +380,7 @@ class Shot(GenericShot):
     anim = flow.Child(Anim)
     bake = flow.Child(AnimBake)
     fx = flow.Child(Fxs)
+    crowd = flow.Child(Crowd)
     lighting = flow.Child(Lighting)
     comp = flow.Child(Comp)
     polish = flow.Child(Polish)
@@ -347,8 +395,6 @@ class Shot(GenericShot):
     src = flow.Child(ImageSourceFolder).ui(label='Sources Images')
     grab_from_shot = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
-
-
 
     def _sync_with_disk(self, logger, recursive=False):
         self.casting._sync_with_disk(logger, self.anim.scene.path())
@@ -444,7 +490,7 @@ class CreateShotAction(SmksAction):
     shot_name = flow.Param('P001')
 
     OK = 'Create'
-    DEFAULT_MESSAGE = "Create a new Shot"
+    DEFAULT_MESSAGE = "Create a new Shot. Don't use special characters it can cause some problems"
 
     def get_buttons(self):
         from smks_studio.flow.common.user import UserType
@@ -530,7 +576,8 @@ class CreateManyShots(flow.Action):
         self.shot_names.set(names)
 
     def get_buttons(self):
-        self.message.set('BE-FUCKING-WARE, I WONT CLEAN UP YOUR MESS!!!')
+        self.message.set("BE-FUCKING-WARE, I WONT CLEAN UP YOUR MESS!!! "
+                         "Don't use special characters in shot names it can cause some problems")
         self.update_shot_names()
         return ['Create Shots']
     

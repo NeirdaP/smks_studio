@@ -106,7 +106,7 @@ class StopJobAction(flow.Action):
 
 class LocalJob(SmksObject):
     '''
-    Subclass this and implement the get_log_filename() and _build_script() methods.
+    Subclass this and implement the get_log_filename() and run_job() methods.
     (and _get_worker_client_executable too)
     '''
 

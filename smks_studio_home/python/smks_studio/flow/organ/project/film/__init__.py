@@ -19,14 +19,15 @@ from smks_studio.flow.common.action.video import QuickTime
 from smks_studio.flow.common.action.images import BABImageType
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 
-from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings, MayaUnits
+from ..settings import ImageSettings, LightingRenderSettings, CompoRenderSettings, Settings
 
 from ..bank import FilmBank
 
 from .shared_vrak import SharedVraks
 from .sequence import Sequences, PrintSequences, RumbaSequences
-from smks_studio.flow.organ.project.bank.crowd_asset_fx import CrowdAssetFX
-from ..bank.crowd_asset_fx_map import AddCrowdFXAction
+from smks_studio.flow.organ.project.bank.crowd_asset_sim import CrowdAssetSim
+from ..bank.crowd_asset_sim_map import AddCrowdSimAction
+from ..shared.crowd import CrowdSettings
 
 
 class CreateEditCutAction(flow.Action):
@@ -175,18 +176,12 @@ class GlobalSettings(SmksObject):
         self.simulation_preroll.set(settings.simulation_preroll.get())
 
 
-class FXsSettings(SmksObject):
-
-    crowd_simu_duration = flow.Param(500)
-    crowd_units = flow.Param(MayaUnits.DEFAULT, MayaUnits)
-
-
 class FilmSettings(Settings):
 
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
     lighting_render = flow.Child(LightingRenderSettings)
     compo_render = flow.Child(CompoRenderSettings)
-    fxs = flow.Child(FXsSettings)
+    crowd = flow.Child(CrowdSettings)
 
     def set_settings(self, settings):
         super(FilmSettings, self).set_settings(settings)
@@ -230,7 +225,7 @@ class RemoveFilmAction(SmksAction):
         films.touch()
 
 
-class FilmCrowdFX(CrowdAssetFX):
+class FilmCrowdFX(CrowdAssetSim):
     _sequence = flow.Parent(2)
 
     def get_shot(self):
@@ -241,7 +236,7 @@ class FilmCrowdFXs(SmksMap, FolderMixin):
 
     ICON = 'golaem'
 
-    add_crowd = flow.Child(AddCrowdFXAction)
+    add_simulation = flow.Child(AddCrowdSimAction)
 
     @classmethod
     def mapped_type(cls):
@@ -259,9 +254,6 @@ class Film(SmksObject, FolderMixin):
     bank = flow.Child(FilmBank)
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
     settings = flow.Child(FilmSettings)
-
-    with flow.group("FXs"):
-        crowd_simus = flow.Child(FilmCrowdFXs)
 
     with flow.group("Extra Files"):
         shared_vrak = flow.Child(SharedVraks)

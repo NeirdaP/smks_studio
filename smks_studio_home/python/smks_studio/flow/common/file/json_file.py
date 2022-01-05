@@ -15,7 +15,8 @@ class JsonFile(File):
     def path_extension(self):
         return "json"
 
+
 class JsonCommonResource(JsonFile):
     ICON = 'settings'
 
-    init_settings = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')
+    init_resource = flow.Child(InitializeCommonResourceAction).ui(label='Initialize from base')

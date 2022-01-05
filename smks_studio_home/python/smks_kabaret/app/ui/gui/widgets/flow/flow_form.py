@@ -216,6 +216,8 @@ class SmksFlowForm(FlowForm):
 
         if self.NO_GROUP in grouped_relations:
             for child_oid, name, type, is_action, is_map, ui in grouped_relations[self.NO_GROUP]:
+                if name == "on_validate_options":
+                    print("yolo")
                 self.create_field(parent_item, child_oid, name, type, is_action, is_map, ui)
                 yield
 

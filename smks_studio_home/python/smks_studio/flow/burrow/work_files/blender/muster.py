@@ -230,10 +230,10 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         return self.submit
 
     def get_shot_settings(self):
-        return self.root().project().get_settings()
+        return self._asset.get_settings()
 
     def get_image_settings(self):
-        return self.root().project().get_settings().image
+        return self._asset.get_settings().image
 
     def get_settings_summary(self, settings_dict):
         if not settings_dict.get('render.cam_names'):

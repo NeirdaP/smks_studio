@@ -501,12 +501,33 @@ class VrayExporter(_Render):
         self._configure_maya_export_vrscene(True, exec_context)
         super(VrayExporter, self).render(exec_context)
 
+    def create_process_metadata_json(self, time, folder):
+        """
+        Write process info into a JSON ,we can possibly add more info.
+        :param (str) time: time of the process
+        :param folder: where the .JSON is done
+        """
+        import json
+        info_process = {"Time": time}
+        with open(os.path.join(folder, "process_time.json"), 'w') as file:
+            json.dump(info_process, file)
+
     @_Render.exec_name
     def export(self, exec_context):
         '''
-        Right click option to export this render entity to vrscene
+        Right click option to export this render entity to vrscene. And write into a JSON the time of the
+        process in the vrscene_export_folder folder
         '''
-        print("EXPORT")
+        from smks_kabaret.utils import print_time
+        import time
+
+        try:
+            export_path = self.vrscene_export_folder.get()
+        except:
+            export_path = str(self.vrscene_export_folder)
+
+        start_time = print_time("-_-_-_-Start of Export-_-_-_-")
+
         self.do_packaging = True
         exec_context.build_all_entities()
 
@@ -519,7 +540,12 @@ class VrayExporter(_Render):
         # Launch render using VRAK entities
         print("RENDER")
         self._configure_and_launch_maya_render(exec_context)
-        #
+
+        end_time = print_time("-_-_-_-End of Export-_-_-_-")
+        delta_time = end_time - start_time
+        time_str = time.strftime("%Hh %Mmin %Ssec", time.gmtime(delta_time))
+        self.create_process_metadata_json(time_str, export_path)
+
         # # Clean maya after export
         # print("RECONFIG")
         # self._clean_config_vrscene(exec_context)
@@ -556,33 +582,40 @@ class VrayExporter(_Render):
                 for param in object.params(onlyExisting=True):
                     self.find_materials(node, object.get(param))
 
-    def find_textures(self, node, object):
+    def find_textures(self, node, vray_object):
+        """
+        Finds all textures recursively from a vray object
+        It fills the "textures" attribute
+        You may call it like this self.find_texture(vray_node, this_node's_material)
+        :param node: First vray.Node we start searching from
+        :param vray_object: Current Vray object being checked
+        """
         import vray
         import vray.utils
         import vray.transform
 
-        if isinstance(object, vray.utils.PluginOutput):
-            object = object.plugin
-        if isinstance(object, vray.utils.Plugin):
-            if object.type() == "TexBitmap":
-                self.find_textures(node, object.get("bitmap"))
-            elif object.type() == "BitmapBuffer":
+        if isinstance(vray_object, vray.utils.PluginOutput):
+            vray_object = vray_object.plugin
+        if isinstance(vray_object, vray.utils.Plugin):
+            if vray_object.type() == "TexBitmap":
+                self.find_textures(node, vray_object.get("bitmap"))
+            elif vray_object.type() == "BitmapBuffer":
                 if node.name() not in self.textures:
                     self.textures[node.name()] = set()
-                self.textures[node.name()].add(object.name())
-            elif object.type() == "TexLayered":
-                for texture in object.get("textures"):
+                self.textures[node.name()].add(vray_object.name())
+            elif vray_object.type() == "TexLayered":
+                for texture in vray_object.get("textures"):
                     self.find_textures(node, texture)
-            elif object.type() == "BRDFVRayMtl":
-                for param in object.params():
-                    self.find_textures(node, object.get(param))
+            elif vray_object.type() == "BRDFVRayMtl":
+                for param in vray_object.params():
+                    self.find_textures(node, vray_object.get(param))
             else:
-                for param in object.params(onlyExisting=True):
+                for param in vray_object.params(onlyExisting=True):
                     l_param = param.lower()
                     if any(key in l_param for key in ('color', 'diffuse', 'reflect', 'texture', '_tex', 'input')):
-                        self.find_textures(node, object.get(param))
-        elif isinstance(object, list):
-            for child in object:
+                        self.find_textures(node, vray_object.get(param))
+        elif isinstance(vray_object, list):
+            for child in vray_object:
                 self.find_textures(node, child)
 
     def package(self, destination_dir, cook_context):

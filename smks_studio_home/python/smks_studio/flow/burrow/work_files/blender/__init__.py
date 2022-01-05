@@ -247,10 +247,11 @@ class BlenderWork(Work):
 
     def build(self, job, worker):
         """
-        Generic build of a blender work
-        :param job:
-        :param worker:
-        :return:
+        One of the main methods, it is used in the initialisation process/job to build the file.
+        Use worker to notify the progression of your build
+        It's run in a blender (without GUI) process so you can use bpy
+        :param LocalJob job: the Job object describing and running the initialisation process
+        :param worker.WorkerSession worker: Kabaret session which host the job
         """
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy

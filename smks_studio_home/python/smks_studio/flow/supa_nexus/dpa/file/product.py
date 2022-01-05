@@ -1,12 +1,11 @@
 import os
+import logging
 
 from six import string_types as basestring
 
 from kabaret import flow
 
-from smks_kabaret.flow import VirtualChild
 from smks_kabaret.flow import SmksAction, SmksConnection, SmksMap, SmksObject
-
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -228,7 +227,11 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         return self.file.path()
 
     def _injection_provider(self, slot_name, default_type):
-        return None
+        """
+        method used by kabaret to override a child type, override it to make a product specific to a DCC
+        """
+        logging.getLogger('kabaret.smks_studio.dev').debug("WARNING: you should override this method")
+        return File
 
     def child_value_changed(self, child_value):
         if child_value is self.basename:
@@ -245,6 +248,12 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         raise NotImplementedError()
 
     def build(self, job, worker):
+        """
+        One of the main methods, it is used in the initialisation process/job to build the file.
+        Use worker to notify the progression of your build
+        :param LocalJob job: the Job object describing and running the initialisation process
+        :param worker.WorkerSession worker: Kabaret session which host the job
+        """
         try:
             os.makedirs(os.path.dirname(self.file.working_path()))
         except OSError:
@@ -409,6 +418,9 @@ class FolderProduct(BaseProduct):
         self.folder = self.file
 
     def _injection_provider(self, slot_name, default_type):
+        """
+        method used by kabaret to override a child type
+        """
         if default_type == Versionable:
             return ReviewableFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)

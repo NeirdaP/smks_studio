@@ -1882,7 +1882,8 @@ class Folder(Versionable, FolderMixin):
         if not version:
             version = self.compute_new_version()
 
-        return self.create_new_versions([version], also_validate, in_repo, inherit_previous_version=inherit_previous_version, message=message)
+        return self.create_new_versions([version], also_validate, in_repo,
+                                        inherit_previous_version=inherit_previous_version, message=message)
 
     def ensure_version_exists(self, version, in_repo=False, inherit_previous_version=False):
         vs_system = self.root().project().versioning_system()

@@ -171,6 +171,13 @@ class MayaProduct(Product):
                     worker.warning(r)
 
     def build(self, job, worker):
+        """
+        One of the main methods, it is used in the initialisation process/job to build the file.
+        Use worker to notify the progression of your build
+        It's run in a mayapy process so you can use maya.cmds
+        :param LocalJob job: the Job object describing and running the initialisation process
+        :param worker.WorkerSession worker: Kabaret session which host the job
+        """
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
         
         super(MayaProduct, self).build(job, worker)

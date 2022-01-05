@@ -20,17 +20,15 @@ class ProdTrackerAction(SmksAction):
     _task = flow.Parent()
 
     def allow_context(self, context):
-        try:
-            self.root().project().production_tracker_client().ICON
-        except:
-            return bool(self._task._prod_tracker_id.get())
-        return super(ProdTrackerAction, self).allow_context(context)
+        if self.root().project().production_tracker_client():
+            return True
 
     def _fill_ui(self, ui):
         super(ProdTrackerAction, self)._fill_ui(ui)
         prod_tracker = self.root().project().production_tracker_client(False)
-        prod_tracker._fill_ui(ui)
-        ui['icon'] = prod_tracker.ICON
+        if prod_tracker:
+            prod_tracker._fill_ui(ui)
+            ui['icon'] = prod_tracker.ICON
 
 
 
