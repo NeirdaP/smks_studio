@@ -126,6 +126,7 @@ class OpenAssetProdTracker(OpenProdTracker):
 
         os.startfile(prod_tracker.get_asset_link(id))
 
+
 class Asset(TasksGroupTask):
     ICON = "asset"
 
@@ -268,7 +269,10 @@ class Asset(TasksGroupTask):
                 item.import_sub_casting(only_missing=True)
 
     def get_maya_settings_dict(self):
-        return self._assets.get_settings().get_maya_settings_dict()
+        return self.get_settings().get_maya_settings_dict()
+
+    def get_setting(self):
+        return self._assets.get_settings()
 
 
 class LibraryTask(Asset):
