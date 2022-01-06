@@ -264,7 +264,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     basename = flow.Param("").ui(hidden=True).watched()
 
     edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
-    QA = flow.Child(QAGroup)
+    QA = flow.Child(QAGroup).ui(hidden=True)  # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
     publish = flow.Child(PublishAll)
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
 
