@@ -213,7 +213,10 @@ class MayaActorLayoutBaked(MayaAnimBaked):
 
         worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
         ctrls_fly = ["%s:c_FLY" % namespace for namespace in namespaces]
-        export_transforms(ctrls_fly, product_file, messager=worker.warning, scale=0.1)
+        try:
+            export_transforms(ctrls_fly, product_file, messager=worker.warning, scale=0.1)
+        except ValueError as e:
+            worker.message(e)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():

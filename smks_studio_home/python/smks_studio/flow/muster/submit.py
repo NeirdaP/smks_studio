@@ -184,7 +184,12 @@ class ColorSpaceValue(flow.values.ChoiceValue):
         return self.get_image_setting(self.get_image_settings())
 
     def get_image_setting(self, image_settings):
-        return image_settings.color_space.rendering_space.get()
+        """
+        Get the active rendering_space
+        :param image_settings: Image
+        :return: Return the rendering color space of the image_settings settings if the color_space is active
+        """
+        return image_settings.color_space.rendering_space.get() if image_settings.color_space.active.get() else ''
 
 
 class WidthValue(ImageSettingsValue):

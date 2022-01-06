@@ -204,7 +204,7 @@ class ConfoAnimTask(BaseLightingTask):
 
                 # next_task.status.update_from_prod_tracker()
                 work = next_task.get_default_work(create=True)
-                if not os.path.isfile(work.file_path()) or next_task.status.get() in ("TODO", "WTS"):
+                if not os.path.isfile(work.file_path()):
                     work.initialize(force=True, do_publish=True, do_validate=False)
 
 
