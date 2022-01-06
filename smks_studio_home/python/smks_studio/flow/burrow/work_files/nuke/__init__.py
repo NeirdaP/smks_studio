@@ -7,6 +7,7 @@ import contextlib
 from kabaret import flow
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.utils import copy_child
+from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 
 from smks_studio.flow.common.jobs.local_job import NukeLocalJob
 from smks_studio.flow.common.file.nuke import NukeScript
@@ -392,13 +393,11 @@ class TemplatesChoices(SmksMultiChoice):
         self.update_choices()
         return [self._choices[template] for template in self.get()]
 
-    def _fill_ui(self, ui):
-        ui["hidden"] = not self._action.get_shot().is_master_shot()
-
 
 class InitializeNukeAction(InitializeAction):
     _task = flow.Parent(3)
-    templates = flow.Param([], TemplatesChoices)
+
+    templates = flow.Param([], TemplatesChoices).ui(hidden=True)  # Maybe we need to implement it in another way
 
     def run(self, button):
         if button is self.CANCEL:
@@ -424,8 +423,10 @@ class NukeWork(Work):
     with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitCompRenderMirror)
 
-    with flow.group("Settings"):
-        use_keyshot = flow.BoolParam(True)
+    tools = flow.Child(NukeContextTools).ui(hidden=True)
+
+    def get_nuke_context(self):
+        return self.tools
 
     def __init__(self, parent, name):
         super(NukeWork, self).__init__(parent, name)
@@ -441,19 +442,16 @@ class NukeWork(Work):
 
         super(NukeWork, self).pre_build_work()
         # TODO: should be in a subclass of NukeWork (ShotNukeWork)
-        if self.use_keyshot.get():
-            try:
-                keyshot = self._asset.get_key_shot()
-            except RuntimeError as e:
-                pass
-            else:
-                if keyshot:
-                    keyshot_comp = keyshot.get_task_of_type(CompTask)
-                    keyshot_comp = keyshot_comp.default_work()
-                    if keyshot_comp:
-                        self.main_source.set(keyshot_comp)
+        try:
+            keyshot = self._asset.get_key_shot()
+        except RuntimeError as e:
+            pass
         else:
-            self.main_source.set(None)
+            if keyshot:
+                keyshot_comp = keyshot.get_task_of_type(CompTask)
+                keyshot_comp = keyshot_comp.default_work()
+                if keyshot_comp:
+                    self.main_source.set(keyshot_comp)
 
     def _injection_provider(self, slot_name, default_type):
         return NukeScript
@@ -491,6 +489,9 @@ class NukeWork(Work):
         backdrop['bdheight'].setValue(h + margins[1] * 2 + font_size)
         y = backdrop.ypos() + backdrop['bdheight'].getValue() + margins[1]
         return x, y
+
+    def on_nuke_load(self):
+        pass
 
     def get_image_settings(self):
         return self._asset.get_settings().image.as_dict()
