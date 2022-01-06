@@ -316,7 +316,7 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
         return self._task
 
     def get_default_extension(self):
-        return self.root().project().get_settings().compositing.format.get()
+        return self._task.get_settings().compositing.format.get()
 
     def get_environment(self, scene_object):
         return scene_object.nuke_edit.get_environment()
