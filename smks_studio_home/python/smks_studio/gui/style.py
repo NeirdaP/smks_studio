@@ -25,7 +25,6 @@ class SmksStyle(Style):
 
     def apply(self, widget=None):
         widget = widget or QtWidgets.QApplication.instance()
-
         settings = QtCore.QSettings()
 
         QtGui.QFontDatabase.addApplicationFont(resources.get('font', 'cooper-hewitt'))
