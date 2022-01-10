@@ -145,8 +145,12 @@ class BlenderWork(Work):
             scene.cycles.samples = settings.get("render_samples", 1024)
             scene.cycles.preview_samples = 32
 
-            scene.render.tile_x = settings.get("render_tiles_size", 32)
-            scene.render.tile_y = settings.get("render_tiles_size", 32)
+            try:
+                scene.render.tile_x = settings.get("render_tiles_size", 32)
+                scene.render.tile_y = settings.get("render_tiles_size", 32)
+            except AttributeError:  # Blender 3.0 does not use tiles anymore
+                pass
+
             scene.cycles.caustics_refractive = False
             scene.cycles.caustics_reflective = False
             scene.cycles.volume_bounces = 0
@@ -208,6 +212,11 @@ class BlenderWork(Work):
                     return
             blender_utils.import_alembic(input_path, namespace)
         elif ext == '.blend':
+            if namespace and is_update:
+                print("SKIP IMPORT of {}:{}".format(namespace, input))
+                collection = blender_utils.find_collection(namespace)
+                if collection and len(collection.all_objects):
+                    return
             blender_utils.reference_external_scene(input_path, id=namespace,
                                                    library_override=True,
                                                    messager=worker.message)

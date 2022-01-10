@@ -140,8 +140,12 @@ class DefaultBlenderContext(BlenderContext):
             scene.cycles.samples = settings.get("render_samples", 1024)
             scene.cycles.preview_samples = 32
 
-            scene.render.tile_x = settings.get("render_tiles_size", 32)
-            scene.render.tile_y = settings.get("render_tiles_size", 32)
+            try:
+                scene.render.tile_x = settings.get("render_tiles_size", 32)
+                scene.render.tile_y = settings.get("render_tiles_size", 32)
+            except AttributeError:  # Blender 3.0 does not use tiles anymore
+                pass
+
             scene.cycles.caustics_refractive = False
             scene.cycles.caustics_reflective = False
             scene.cycles.volume_bounces = 0

@@ -94,10 +94,13 @@ def set_render_settings(gpu=True, cpu=False, tile_size=256):
     cycles_preferences.compute_device_type = "CUDA"
 
     for scene in bpy.data.scenes:
-        scene.render.tile_x = tile_size
-        scene.render.tile_y = tile_size
+        try:
+            scene.render.tile_x = tile_size
+            scene.render.tile_y = tile_size
+            scene.cycles.tile_order = 'CENTER'
+        except AttributeError:  # Blender 3.0 does not use tiles anymore
+            pass
         scene.render.engine = 'CYCLES'
-        scene.cycles.tile_order = 'CENTER'
         scene.cycles.device = 'GPU'
     return activated
 
