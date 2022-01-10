@@ -21,6 +21,7 @@ class BlenderContext(SmksObject):
         import bpy
         # Temporary fix to set the CPU for rendering
         bpy.ops.preferences.addons["cycles"].preferences.compute_device_type = "CUDA"
+        print("Preference set to CUDA")
         for devices in bpy.ops.preferences.addons["cycles"].preferences.get_devices():
             for device in devices:
                 if device.type == "CPU":
