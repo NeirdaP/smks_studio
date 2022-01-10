@@ -28,6 +28,7 @@ from ..casting import Casting
 
 from .asset_task import AssetProductTask
 from .ingest import IngestTask
+from .mod import ModTask
 from .setup import SetupTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .surfacing import SurfacingTask
@@ -133,10 +134,20 @@ class Asset(TasksGroupTask):
     TASK_TYPES = {
         "Ingest": IngestTask,
         "Setup": SetupTask,
+        "Mod": ModTask,
         "Rig_body": SetupTask,
         "Surfacing": SurfacingTask,
         "Lookdev": LookdevTask,
         "Actorize": ActorizationTask,
+    }
+
+    TASKS_ORDER = {
+        IngestTask: 1,
+        SetupTask: 50,
+        ModTask: 20,
+        SurfacingTask: 40,
+        LookdevTask: 45,
+        ActorizationTask: 100,
     }
 
     PREDEFINED_TASKS = ["Actors"]
@@ -187,6 +198,9 @@ class Asset(TasksGroupTask):
 
     def available_task_types(self):
         return dict((task.TYPENAME, task) for task in self.TASK_TYPES.values())
+
+    def get_task_type_priority(self):
+        pass
 
     def files_prefix(self):
         return '%s_%s' % (self.ASSET_SHORT_TYPE, self.name())
@@ -333,10 +347,10 @@ class CharTask(Asset):
 class SetTask(Asset):
     ICON = "set"
 
-    ASSET_TYPE = 'Background'
-    ASSET_SHORT_TYPE = 'BG'
-    FOLDER = 'BGS'
-    LONG_TYPE = 'sets'
+    ASSET_TYPE = 'Set'
+    ASSET_SHORT_TYPE = 'ST'
+    FOLDER = 'SETS'
+    LONG_TYPE = 'Sets'
 
     TYPENAME = ASSET_TYPE
 
@@ -777,7 +791,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
     def __init__(self, parent, name):
-        super(MakeUbiDelivery, self).__init__(parent, name)
+        super().__init__(parent, name)
 
     def get_different_texture_levels(self, texture_path, list_path):
         """
