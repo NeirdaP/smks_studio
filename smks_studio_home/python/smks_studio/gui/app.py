@@ -399,9 +399,12 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def create_window_manager(self):
         return SmksWindowManager.create_window(self)
 
-    def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
-        from smks_kabaret.flow.actors import Run_Action
+    def start(self, window_width_ratio=0.4, window_height_ratio=0.75, head_color=None):
+        import hashlib
         import logging
+
+        from qtpy import QtGui
+        from smks_kabaret.flow.actors import Run_Action
 
         # Init GUI
         app = QtWidgets.QApplication(sys.argv)
@@ -415,12 +418,12 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         StylesManager.get().apply_style(SmksStyle.STYLE_NAME)
         style.apply(mw)
         self.main_window_manager.install()
-        mw.setWindowTitle("Smks Studio")
+        mw.setWindowTitle("Smks Studio [{}]".format(self.session_name()))
 
         desktop_geometry = app.desktop().availableGeometry()
 
         # Main window size
-        mw.resize(desktop_geometry.width()*window_width_ratio*0.612, desktop_geometry.height()*window_height_ratio)
+        mw.resize(desktop_geometry.width()*window_width_ratio, desktop_geometry.height()*window_height_ratio)
         mw.setGeometry(
             QtWidgets.QStyle.alignedRect(
                 QtCore.Qt.LeftToRight,
@@ -434,6 +437,26 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         timer = QtCore.QTimer(self.main_window_manager.main_window)
         timer.timeout.connect(self.tick)
         timer.start(self.tick_every_ms)
+
+        palette = app.palette()
+        head_q_color = None
+
+        if head_color:
+            try:
+                head_q_color = QtGui.QColor(head_color)
+            except ValueError:
+                pass
+
+        if not head_q_color:
+            head_q_color = QtGui.QColor(int(hashlib.sha1(self.session_name().encode()).hexdigest(), 16) % 0xfffffff)
+            head_q_color.setRed(max(int(head_q_color.red()*0.75), 50))
+            head_q_color.setGreen(max(int(head_q_color.green()*0.2), 25))
+            head_q_color.setBlue(max(int(head_q_color.blue()*0.75), 25))
+
+        palette.setColor(QtGui.QPalette.Midlight, head_q_color)
+        palette.setColor(QtGui.QPalette.Highlight, head_q_color.lighter())
+        style.apply_palette(palette)
+        style.update()
 
         mw.setFocusPolicy(QtCore.Qt.StrongFocus)
         QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
@@ -625,10 +648,10 @@ def configuration_from_preset(preset_name):
 
 
 def run_session(session_name, host, port, cluster_name, db, password, debug,
-                window_width_ratio=0.7, window_height_ratio=0.75):
+                window_width_ratio=0.4270838, window_height_ratio=0.75, head_color=None):
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
-    session.start(window_width_ratio, window_height_ratio)
+    session.start(window_width_ratio, window_height_ratio, head_color=head_color)
 
 
 if __name__ == '__main__':
