@@ -250,5 +250,5 @@ class LightingTask(BaseLightingTask):
 
             work = comp_task.get_default_work(create=True)
             # comp_task.status.update_from_prod_tracker()
-            if not os.path.isfile(work.file_path()) or comp_task.status.get() in ("TODO", "WTS"):
+            if not os.path.isfile(work.file_path()):
                 work.initialize(force=True, do_publish=True, do_validate=False)
