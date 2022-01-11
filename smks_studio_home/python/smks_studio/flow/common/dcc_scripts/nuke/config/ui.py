@@ -310,7 +310,7 @@ def install_kabaret():
         session.start()
     except:
         import traceback
-        logging.getLogger('kabaret.organ.nuke').error(traceback.format_exc())
+        logging.getLogger('kabaret.context.nuke').error(traceback.format_exc())
         raise
 
 
