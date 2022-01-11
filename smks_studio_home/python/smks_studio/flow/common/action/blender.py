@@ -18,16 +18,6 @@ class BlenderContext(SmksObject):
         """
         function called when blender is kabaret session is loaded
         """
-        import bpy
-        # Temporary fix to set the CPU for rendering
-        bpy.ops.preferences.addons["cycles"].preferences.compute_device_type = "CUDA"
-        print("Preference set to CUDA")
-        for devices in bpy.ops.preferences.addons["cycles"].preferences.get_devices():
-            for device in devices:
-                if device.type == "CPU":
-                    device.use = True
-                    print(device, "CPU")
-                    break
         # if not self._blender_edit.is_batch_mode(''):
         #     session = self.root().session()
         #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
