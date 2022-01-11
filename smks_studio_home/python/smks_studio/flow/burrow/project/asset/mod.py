@@ -27,6 +27,7 @@ from ...work_files.maya import MayaWork
 
 class MayaModAlembic(MayaAlembicBaked):
     FAMILY = 'MeshExport'
+    SCALE = 0.1
 
 
 class ModProduct(MayaProduct):

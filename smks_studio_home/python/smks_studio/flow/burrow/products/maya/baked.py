@@ -44,6 +44,7 @@ class MayaAlembicGPUCache(MayaProduct):
 class MayaAlembicBaked(MayaProduct):
 
     FAMILY = 'Bake'
+    SCALE = 1.0
 
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive
@@ -64,7 +65,11 @@ class MayaAlembicBaked(MayaProduct):
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
-        generate_alembic.generateAlembic(self._asset.name(), get_bksn_name(self._asset.name()), product_file)
+
+        bksn_name = get_bksn_name(self._asset.name())
+        objects = maya_utils.get_shapes(maya_utils.ls(maya_utils.list_set_content(bksn_name)))
+
+        generate_alembic.export_alembic(product_file, objects_list=objects, start=1, end=1, scale=self.SCALE)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
