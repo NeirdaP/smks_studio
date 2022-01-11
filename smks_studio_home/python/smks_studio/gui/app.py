@@ -417,8 +417,29 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         style = SmksStyle()
         StylesManager.get().apply_style(SmksStyle.STYLE_NAME)
         style.apply(mw)
+
+        palette = app.palette()
+        head_q_color = None
+
+        if head_color:
+            try:
+                head_q_color = QtGui.QColor(head_color)
+            except ValueError:
+                pass
+
+        if not head_q_color:
+            head_q_color = QtGui.QColor(int(hashlib.sha1(self.session_name().encode()).hexdigest(), 16) % 0xfffffff)
+            head_q_color.setRed(max(int(head_q_color.red()*0.75), 50))
+            head_q_color.setGreen(max(int(head_q_color.green()*0.2), 25))
+            head_q_color.setBlue(max(int(head_q_color.blue()*0.75), 25))
+
+        # head_q_color = QtGui.QColor(255, 0, 0)
+        palette.setColor(QtGui.QPalette.Midlight, head_q_color)
+        palette.setColor(QtGui.QPalette.Highlight, head_q_color.lighter())
+
         self.main_window_manager.install()
         mw.setWindowTitle("Smks Studio [{}]".format(self.session_name()))
+        style.apply_temporary_palette(palette)
 
         desktop_geometry = app.desktop().availableGeometry()
 
@@ -437,26 +458,6 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         timer = QtCore.QTimer(self.main_window_manager.main_window)
         timer.timeout.connect(self.tick)
         timer.start(self.tick_every_ms)
-
-        palette = app.palette()
-        head_q_color = None
-
-        if head_color:
-            try:
-                head_q_color = QtGui.QColor(head_color)
-            except ValueError:
-                pass
-
-        if not head_q_color:
-            head_q_color = QtGui.QColor(int(hashlib.sha1(self.session_name().encode()).hexdigest(), 16) % 0xfffffff)
-            head_q_color.setRed(max(int(head_q_color.red()*0.75), 50))
-            head_q_color.setGreen(max(int(head_q_color.green()*0.2), 25))
-            head_q_color.setBlue(max(int(head_q_color.blue()*0.75), 25))
-
-        palette.setColor(QtGui.QPalette.Midlight, head_q_color)
-        palette.setColor(QtGui.QPalette.Highlight, head_q_color.lighter())
-        style.apply_palette(palette)
-        style.update()
 
         mw.setFocusPolicy(QtCore.Qt.StrongFocus)
         QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
