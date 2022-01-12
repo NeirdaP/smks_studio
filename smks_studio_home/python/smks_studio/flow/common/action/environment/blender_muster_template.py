@@ -104,7 +104,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                 else:
                     job_name = "Server"
                 now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-                log_folder = r'E:\system\MUSTER\%s\%s' % (job_name.strip().replace(':', ''), platform.node())
+                log_folder = r'C:\system\MUSTER\%s\%s' % (job_name.strip().replace(':', ''), platform.node())
                 try:
                     os.makedirs(log_folder)
                 except OSError as e:
@@ -138,8 +138,8 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         self.WorkerSession = WorkerSession
         self.session = None
-        self.setID(44445)
-        self.setName("SMKS Blender Test")
+        self.setID(2045)
+        self.setName("SMKS Blender")
         self.setIconFilename("blender.png")
         self.setDescription("Blender render")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
