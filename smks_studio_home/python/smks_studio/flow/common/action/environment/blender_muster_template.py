@@ -97,7 +97,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                 else:
                     job_name = "Server"
                 now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-                log_folder = r'E:\system\profiles\fluce\Documents\DEV\MUSTER\%s\%s' % (job_name.strip().replace(':',''), platform.node())
+                log_folder = r'E:\system\MUSTER\%s\%s' % (job_name.strip().replace(':', ''), platform.node())
                 try:
                     os.makedirs(log_folder)
                 except OSError as e:
@@ -131,7 +131,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         self.WorkerSession = WorkerSession
         self.session = None
-        self.setID(4098)
+        self.setID(44445)
         self.setName("SMKS Blender Test")
         self.setIconFilename("blender.png")
         self.setDescription("Blender render")
@@ -171,13 +171,17 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         self.addMapping("BLENDEROUTPUT", "output_folder")
 
         ''' Additional flags '''
-        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS","Custom flags","Specify additional flags to concatenate to the command line","",1,0,0)
-        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
-        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
+        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS", "Custom flags",
+                                                       "Specify additional flags to concatenate to the command line",
+                                                       "", 1, 0, 0)
+        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH", "smks_studio path",
+                                                     "Specify smks_studio module path", SMKS_PYTHON_PATH, 1, 0, 0)
+        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid",
+                                                        "0", 1, 0, 0)
         cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
                                                              "Specify the arguments to send to cluster", "0", 1, 0, 0)
 
-        self.addSubmissionAdditionalItem("Custom flags",customFlags)
+        self.addSubmissionAdditionalItem("Custom flags", customFlags)
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
@@ -238,9 +242,18 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
             fp.write('\n')
 
     def onGetApplicationPath(self, job, chunk, clientTemplatePreferences, pathOut):
+        import subprocess
+
         if not self.session:
             self.session = self.WorkerSession(job)
         pathOut.setString(self.session.get_executable(job))
+
+        # Set Blender Settings to CUDA to optimize perf
+        if "blender" in self.session.get_executable(job):
+            blender_exe = self.session.get_executable(job)
+            script_path = r"L:\__TEMP__\jdubacq\automation\set-device-pref.py"
+            subprocess.call([blender_exe, "-b", "--python", script_path], shell=True)
+
         return MTemplateAPI.MTemplateError()
 
     def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
@@ -267,6 +280,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         return environment
 
     ''' virtual functions overrides '''
+
     def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
         if not self.session:
             self.session = self.WorkerSession(job)
