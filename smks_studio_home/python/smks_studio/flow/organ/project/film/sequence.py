@@ -631,8 +631,9 @@ class Sequence(SmksObject, FolderMixin):
         logging.getLogger('kabaret.smks_studio.sequence').info("CSV exported at %r" % path)
 
     def update_bab(self):
-        self.blender_bab.make_bab.images.set(BABImageType.ALL)
-        self.blender_bab.make_bab.run_without_confirm()
+        return  # disable it for now, it is not used
+        # self.blender_bab.make_bab.images.set(BABImageType.ALL)
+        # self.blender_bab.make_bab.run_without_confirm()
 
     def get_settings(self):
         return self.film.get_settings()
