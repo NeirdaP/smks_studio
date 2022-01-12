@@ -230,11 +230,19 @@ def install_kabaret_client():
             view.show(**kwargs)
 
         def _on_cluster_connected(self):
+            """
+            Connection to redis and the network and init of the kabaret context oid
+            :return:
+            """
             super(SmksBlenderSession, self)._on_cluster_connected()
             self.dispatch_event(
                 'cluster_connection',
                 cluter_name=self._cluster_actor.get_cluster_name()
             )
+
+            context_oid = os.environ.get('KABARET_CONTEXT_OID')
+            if context_oid:
+                self.kabaret_context = self.get_actor('Flow').get_object(context_oid)
 
         def log(self, context, *words):
             if 'cluster' in context.lower():
