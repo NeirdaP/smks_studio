@@ -15,15 +15,23 @@ SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
 
 
+SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
+DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
+
+
 def install_python_environment(job=None):
     import os
     import sys
 
-    system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON_DIR)
+    system_python_dir = r"C:\software\PythonMuster" if os.path.isdir(r"C:\software\PythonMuster") else DEFAULT_PYTHON_DIR
     virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
         virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
+
+    if not os.path.isfile(activate_this):
+        print("Cannot find %s !" % activate_this)
+        return ""
     exec(open(activate_this).read(), {'__file__': activate_this})
 
     smks_path = SMKS_PYTHON_PATH
@@ -35,7 +43,6 @@ def install_python_environment(job=None):
                 sys.path.remove(path)
         sys.path.append(smks_path)
     return smks_path
-
 
 ''' Define a new class derived from MTemplateAPI.MTemplate base class , override required methods '''
 
