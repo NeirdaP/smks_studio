@@ -770,46 +770,42 @@ class ImportLightingKeyshot(SmksAction):
         :return: `Shot` Keyshot
         """
         keyshot_name = self.keyshot_name.get()
-
-        if len(keyshot_name.split(":")) == 1:  # Search in the current sequence
+        keyshot_split_name = keyshot_name.split(":")
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+        if len(keyshot_split_name) == 1:  # Search in the current sequence
             try:
                 keyshot = self._sequence.shots.get_mapped(keyshot_name)
             except MappedNameError:
-                logging.getLogger('kabaret.smks_studio').info(
+                logger.info(
                     "{} not found in sequence {}".format(keyshot_name, self._sequence.name()))
                 return
 
-        elif len(keyshot_name.split(":")) == 2:  # Search in the current film (e.g: SEQUENCE:SHOT)
+        elif len(keyshot_split_name) == 2:  # Search in the current film (e.g: SEQUENCE:SHOT)
             try:
-                keyshot_sequence = self._film.sequences.get_mapped(keyshot_name.split(":")[0])
+                keyshot_sequence = self._film.sequences.get_mapped(keyshot_split_name[0])
             except MappedNameError:
-                logging.getLogger('kabaret.smks_studio').info(
-                    "{} sequence not found in film {}".format(keyshot_name.split(":")[0], self._film.name()))
+                logger.info("{} sequence not found in film {}".format(keyshot_split_name[0], self._film.name()))
                 return
             try:
                 keyshot = keyshot_sequence.shots.get_mapped(keyshot_name.split(":")[1])
             except MappedNameError:
-                logging.getLogger('kabaret.smks_studio.blender').info(
-                    "{} not found in sequence {}".format(keyshot_name.split(":")[1], keyshot_sequence.name()))
+                logger.info("{} not found in sequence {}".format(keyshot_split_name[1], keyshot_sequence.name()))
                 return
-        elif len(keyshot_name.split(":")) == 3:  # Search in the current film (e.g: FILM:SEQUENCE:SHOT)
+        elif len(keyshot_split_name) == 3:  # Search in the current film (e.g: FILM:SEQUENCE:SHOT)
             try:
-                keyshot_film = self.root().project().films.get_mapped(keyshot_name.split(":")[0])
+                keyshot_film = self.root().project().films.get_mapped(keyshot_split_name[0])
             except MappedNameError:
-                logging.getLogger('kabaret.smks_studio.blender').info(
-                    "{} film not found in project {}".format(keyshot_name.split(":")[0], self.root().project().name()))
+                logger.info("{} film not found in project {}".format(keyshot_split_name[0], self.root().project().name()))
                 return
             try:
-                keyshot_sequence = keyshot_film.sequences.get_mapped(keyshot_name.split(":")[1])
+                keyshot_sequence = keyshot_film.sequences.get_mapped(keyshot_split_name[1])
             except MappedNameError:
-                logging.getLogger('kabaret.smks_studio.blender').info(
-                    "{} sequence not found in film {}".format(keyshot_name.split(":")[1], self._film.name()))
+                logger.info("{} sequence not found in film {}".format(keyshot_split_name[1], self._film.name()))
                 return
             try:
-                keyshot = keyshot_sequence.shots.get_mapped(keyshot_name.split(":")[2])
+                keyshot = keyshot_sequence.shots.get_mapped(keyshot_split_name[2])
             except MappedNameError:
-                logging.getLogger('kabaret.smks_studio.blender').info(
-                    "{} not found in sequence {}".format(keyshot_name.split(":")[2], keyshot_sequence.name()))
+                logger.info("{} not found in sequence {}".format(keyshot_split_name[2], keyshot_sequence.name()))
                 return
 
         return keyshot
