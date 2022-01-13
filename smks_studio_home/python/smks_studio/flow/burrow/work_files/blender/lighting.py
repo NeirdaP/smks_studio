@@ -304,7 +304,7 @@ class CorrectSmokeAction(flow.Action):
                 frame_start_emission_min = bpy.context.scene.frame_start
                 frame_end_emission_max = bpy.context.scene.frame_end
 
-            print("Bake the animation from " ,str(int(frame_start_emission_min)), " to ", str(int(frame_end_emission_max)) )
+            print("Bake the animation from ", str(int(frame_start_emission_min)), " to ", str(int(frame_end_emission_max)) )
             bpy.ops.nla.bake(frame_start=frame_start_emission_min, frame_end=frame_end_emission_max, visual_keying=True, clear_constraints=True, clear_parents=True, bake_types={'OBJECT'})
 
 
@@ -750,6 +750,7 @@ class ImportLightingKeyshot(SmksAction):
     """
     Action that get the lighting from the Keyshot (that can be specify manually) 
     """
+
     _film = flow.Parent(10)
     _sequence = flow.Parent(8)
     _shot = flow.Parent(6)
@@ -1006,7 +1007,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
                             space.region_3d.view_perspective = 'CAMERA'
                             space.camera = camera
 
-                        override = {'window': window, 'screen': screen, 'area': area, 'camera': camera}
+                        override = {'window': window, 'scontcreen': screen, 'area': area, 'camera': camera}
                         bpy.ops.render.opengl(override, 'INVOKE_DEFAULT', animation=True, view_context=True)
                         break
             threading.Thread(target=self.watch_render, args=[tmp_destination, render_movie]).start()
@@ -1257,7 +1258,6 @@ class BlenderLightingWork(BlenderWork):
                         continue
                 except:
                     pass
-
 
                 if kwargs.get("alembic"):
                     namespace = input.namespace.get()
@@ -1538,7 +1538,7 @@ class BlenderLightingWork(BlenderWork):
     def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
 
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic, SKIP_IF_EXISTS
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
             set_active_collection, get_user_cameras
 
@@ -1547,7 +1547,7 @@ class BlenderLightingWork(BlenderWork):
         root_col = create_collection(self.default_collection_name(), suffix=False)
         cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
-        import_alembic(product.get_direct_read_path(), "", SKIP_IF_EXISTS, scale=0.1, set_frame_range=False)
+        import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
