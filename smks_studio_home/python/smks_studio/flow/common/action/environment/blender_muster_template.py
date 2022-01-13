@@ -15,10 +15,6 @@ SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
 
 
-SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
-DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
-
-
 def install_python_environment(job=None):
     import os
     import sys
@@ -43,6 +39,7 @@ def install_python_environment(job=None):
                 sys.path.remove(path)
         sys.path.append(smks_path)
     return smks_path
+
 
 ''' Define a new class derived from MTemplateAPI.MTemplate base class , override required methods '''
 
@@ -167,10 +164,13 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         blenderFrames = MTemplateAPI.MTemplateItemFramesRange("BLENDERFRAMES", "Frames",
                                                               "Specifies the frames ranges for the rendering job in the 1-10x1s1n1,... form",
                                                               "1-10", 0, 0, 1)
-
+        blenderOutputFile = MTemplateAPI.MTemplateItemString("BLENDEROUTPUTFILE", "Output file basename",
+                                                         "Specifies the Blender output file to render", "rendered.####.png",
+                                                             0, 1, 1)
         self.addSubmissionItem(blenderFile)
         self.addSubmissionItem(blenderFrames)
         self.addSubmissionItem(blenderOutput)
+        self.addSubmissionItem(blenderOutputFile)
 
         ''' items mapping to Muster default tags '''
         self.addMapping("BLENDERFRAMES", "frames_range")
@@ -178,17 +178,13 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         self.addMapping("BLENDEROUTPUT", "output_folder")
 
         ''' Additional flags '''
-        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS", "Custom flags",
-                                                       "Specify additional flags to concatenate to the command line",
-                                                       "", 1, 0, 0)
-        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH", "smks_studio path",
-                                                     "Specify smks_studio module path", SMKS_PYTHON_PATH, 1, 0, 0)
-        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid",
-                                                        "0", 1, 0, 0)
+        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS","Custom flags","Specify additional flags to concatenate to the command line","",1,0,0)
+        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
+        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
         cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
                                                              "Specify the arguments to send to cluster", "0", 1, 0, 0)
 
-        self.addSubmissionAdditionalItem("Custom flags", customFlags)
+        self.addSubmissionAdditionalItem("Custom flags",customFlags)
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
@@ -287,7 +283,6 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         return environment
 
     ''' virtual functions overrides '''
-
     def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
         if not self.session:
             self.session = self.WorkerSession(job)
@@ -296,6 +291,10 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         renderCmd = "-b \"" + blenderFile + "\""
 
         renderOutpath = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUT"))
+        renderOutFilename = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUTFILE"))
+        if renderOutFilename:
+            renderOutpath = os.path.join(renderOutpath, renderOutFilename)
+
         if renderOutpath.find("#") == -1:
             sceneFile = os.path.basename(blenderFile)
             renderOutpath = os.path.join(renderOutpath, os.path.splitext(sceneFile)[0] + "####")
