@@ -58,6 +58,7 @@ class SupaSaveAction(flow.Action):
         else:
             utils.save_scene(filepath=work_file_path)
             work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
+            self._work.touch()
 
 
 class BlenderContext(SmksObject):
