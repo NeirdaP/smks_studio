@@ -764,20 +764,7 @@ def assert_selection_set_exists(selection_set_name, messager=None):
 
     try:
         content = cmds.sets(selection_set_name, q=True)
-        if not content:
-            raise RuntimeError("%r is empty" % selection_set_name)
-    except ValueError:
-        raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
-
-def ensure_selection_set_exists(selection_set_name, messager):
-    messager('Ensuring the selection set %r exists' % (selection_set_name,))
-
-    try:
-        cmds.select(selection_set_name)
-        selection = cmds.sets(selection_set_name, q=True)
-        if not selection:
-            raise Exception('There is no element in %r' % selection_set_name)
     except ValueError:
         raise Exception('Could not select the %r selection set.' % (selection_set_name,))
 
@@ -1291,9 +1278,11 @@ def add_selection_to_set(name, messager=None):
     selected = cmds.ls(sl=True) or []
     messager('Populate %s set with %s.' % (name, selected))
     try:
+        print("AAAAAAAAAA")
         assert_selection_set_exists(name, messager)
         cmds.sets(selected, addElement=name)
     except:
+        print("OOOOOOOOOOOO")
         cmds.sets(name=name)
 
 

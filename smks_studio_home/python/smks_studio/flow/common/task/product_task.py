@@ -256,7 +256,6 @@ class References(flow.Map, FolderMixin):
         return []
 
 
-
 class ProductTask(Task):
     """
     Base class describing a task producing Products using Works intialised from Inputs

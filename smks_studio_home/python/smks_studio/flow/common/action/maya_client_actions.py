@@ -957,7 +957,7 @@ class RemoveFromBKSNAction(flow.Action):
         return self.get_result(close=True)
 
     def get_bksn_set_name(self):
-        return self._scene.asset.asset_config.get_bksn_set_name()
+        return self._scene.asset.get_bksn_set_name()
 
 
 class AddToStaticBKSNAction(flow.Action):

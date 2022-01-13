@@ -182,6 +182,7 @@ class MayaWork(Work):
         return MayaScene
 
     def get_context_node(self):
+
         return self._maya_context
 
     def get_build_work_job_type(self):

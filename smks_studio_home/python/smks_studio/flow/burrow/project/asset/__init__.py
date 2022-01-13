@@ -129,6 +129,8 @@ class OpenAssetProdTracker(OpenProdTracker):
 
 
 class Asset(TasksGroupTask):
+
+
     ICON = "asset"
 
     TASK_TYPES = {
@@ -181,6 +183,10 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
             self.get_task_of_type(ActorizationTask, create=True)
+
+    def get_bksn_set_name(self):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
+        return get_bksn_name(self.name())
 
     def casting_modified(self, items, type):
         """
