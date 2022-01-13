@@ -12,6 +12,9 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
+from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction
+from smks_studio.flow.common.action.maya_client_actions import AddToBKSNAction, RemoveFromBKSNAction
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
@@ -268,12 +271,29 @@ class ModInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForModInput)
 
 
+class ModMayaContext(MayaContext):
+
+    supa_save = flow.Child(SupaSaveClientAction)
+    add_to_BKSN = flow.Child(AddToBKSNAction)
+    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
+
+
+class ModMayaWork(MayaWork):
+
+    _maya_context = flow.Child(ModMayaContext)
+    asset = flow.Parent(4).ui(hidden=True)
+
+    def get_context_node(self):
+        return self._maya_context
+
+
 class ModTask(AssetProductTask):
     USE_ASSET_CASTING = True
     TYPENAME = 'Mod'
     ICON = 'mod'
 
     _asset = flow.Parent()
+
     inputs = copy_child(AssetProductTask.inputs, ModInputs)
 
     @classmethod
@@ -289,10 +309,10 @@ class ModTask(AssetProductTask):
         return "Mod"
 
     def available_work_types(self):
-        return [MayaWork]
+        return [ModMayaWork]
 
     def get_default_work_type(self, for_basename=''):
-        return MayaWork
+        return ModMayaWork
 
     def available_product_types(self):
         return [ModProduct, MayaModAlembic]
