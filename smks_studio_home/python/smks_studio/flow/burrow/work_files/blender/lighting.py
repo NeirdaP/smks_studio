@@ -6,6 +6,7 @@ import os
 import logging
 
 from kabaret import flow
+from kabaret.flow import MappedNameError
 from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -745,6 +746,101 @@ class InitSettingsAction(SmksAction):
         logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
 
 
+class ImportLightingKeyshot(SmksAction):
+
+    _film = flow.Parent(10)
+    _sequence = flow.Parent(8)
+    _shot = flow.Parent(6)
+    _task = flow.Parent(4)
+
+    with flow.group("Option"):
+        info_un = flow.Param("Search keyshot with the nomenclature").ui(editor="label")
+        info_deux = flow.Param("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(editor="label")
+        keyshot_name = flow.Param("")
+
+    def needs_dialog(self):
+        return True
+
+    def find_keyshot(self):
+        """
+        Search keyshot with the given global param keyshot_name.
+        It use the nomenclature FILM:SEQUENCE:SHOT or SEQUENCE:SHOT or SHOT
+        :return: `Shot` Keyshot
+        """
+        keyshot_name = self.keyshot_name.get()
+
+        if len(keyshot_name.split(":")) == 1:  # Search in the current sequence
+            try:
+                keyshot = self._sequence.shots.get_mapped(keyshot_name)
+            except MappedNameError:
+                logging.getLogger('kabaret.smks_studio').info(
+                    "{} not found in sequence {}".format(keyshot_name, self._sequence.name()))
+                return
+
+        elif len(keyshot_name.split(":")) == 2:  # Search in the current film (e.g: SEQUENCE:SHOT)
+            try:
+                keyshot_sequence = self._film.sequences.get_mapped(keyshot_name.split(":")[0])
+            except MappedNameError:
+                logging.getLogger('kabaret.smks_studio').info(
+                    "{} sequence not found in film {}".format(keyshot_name.split(":")[0], self._film.name()))
+                return
+            try:
+                keyshot = keyshot_sequence.shots.get_mapped(keyshot_name.split(":")[1])
+            except MappedNameError:
+                logging.getLogger('kabaret.smks_studio.blender').info(
+                    "{} not found in sequence {}".format(keyshot_name.split(":")[1], keyshot_sequence.name()))
+                return
+        elif len(keyshot_name.split(":")) == 3:  # Search in the current film (e.g: FILM:SEQUENCE:SHOT)
+            try:
+                keyshot_film = self.root().project().films.get_mapped(keyshot_name.split(":")[0])
+            except MappedNameError:
+                logging.getLogger('kabaret.smks_studio.blender').info(
+                    "{} film not found in project {}".format(keyshot_name.split(":")[0], self.root().project().name()))
+                return
+            try:
+                keyshot_sequence = keyshot_film.sequences.get_mapped(keyshot_name.split(":")[1])
+            except MappedNameError:
+                logging.getLogger('kabaret.smks_studio.blender').info(
+                    "{} sequence not found in film {}".format(keyshot_name.split(":")[1], self._film.name()))
+                return
+            try:
+                keyshot = keyshot_sequence.shots.get_mapped(keyshot_name.split(":")[2])
+            except MappedNameError:
+                logging.getLogger('kabaret.smks_studio.blender').info(
+                    "{} not found in sequence {}".format(keyshot_name.split(":")[2], keyshot_sequence.name()))
+                return
+
+        return keyshot
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+
+        # Clean orphan to try get correct name even if old objects was named similarly
+        bpy.ops.outliner.orphans_purge()
+        keyshot_name = self.keyshot_name.get()
+        if not keyshot_name:
+            keyshot = self._shot.get_keyshot()
+        else:
+            keyshot = self.find_keyshot()
+            if keyshot is None:
+                return
+        keyshot_task = keyshot.get_task(self._task.name())  # Or hardcode "Lighting"
+        work = keyshot_task.default_work()
+        work_file = work.get_direct_read_path()
+
+        if blender_utils.find_collection("LT"):
+            logging.getLogger('kabaret.smks_studio.blender').info("Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(keyshot.name()))
+        else:
+            blender_utils.append_blender_objects(work_file,
+                                                 collection_pattern="LT",
+                                                 suffix=False)
+
+
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
@@ -754,6 +850,7 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
+    import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
     
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
@@ -1036,9 +1133,9 @@ class BlenderLightingWork(BlenderWork):
 
         if self is BlenderLightingWork:
             # Add Keyshot to the inputs
-            key_shot_product = self._shot.get_key_shot_task_product(self._task)
-            if key_shot_product:
-                self._task.inputs.add_input_from_product(key_shot_product)
+            keyshot_product = self._shot.get_keyshot_task_product(self._task)
+            if keyshot_product:
+                self._task.inputs.add_input_from_product(keyshot_product)
                 self._task.inputs.touch()
 
         is_update = job.update.get()
