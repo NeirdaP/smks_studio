@@ -747,7 +747,9 @@ class InitSettingsAction(SmksAction):
 
 
 class ImportLightingKeyshot(SmksAction):
-
+    """
+    Action that get the lighting from the Keyshot (that can be specify manually) 
+    """
     _film = flow.Parent(10)
     _sequence = flow.Parent(8)
     _shot = flow.Parent(6)
