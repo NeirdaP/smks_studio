@@ -726,8 +726,8 @@ class Shot(TasksGroupTask):
     def get_keyshot(self):
         """
         Get the first keyshot in the current sequence of the shot
-        or get the explicit keyshot that are given by the prodtracker
-        :return: Shot of the keyshot
+        or get the explicit keyshot that are given by the prodtracker.
+        :return: Shot of the keyshot or itself if it has no keyshot
         :rtype: `Shot`
         """
         project = self.root().project()
