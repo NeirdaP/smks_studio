@@ -751,65 +751,72 @@ class ImportLightingKeyshot(SmksAction):
     Action that get the lighting from the Keyshot (that can be specify manually) 
     """
 
-    _film = flow.Parent(10)
-    _sequence = flow.Parent(8)
     _shot = flow.Parent(6)
     _task = flow.Parent(4)
 
     with flow.group("Option"):
         info_un = flow.Param("Search keyshot with the nomenclature").ui(editor="label")
-        info_deux = flow.Param("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(editor="label")
+        info_deux = flow.Param("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(editor="label")  # See with Lam if it's correct
         keyshot_name = flow.Param("")
 
     def needs_dialog(self):
         return True
 
-    def find_keyshot(self):
+    def find_keyshot_from_shot(self):
+        return self.find_relative_shot(self._shot, self.keyshot_name.get())
+
+    @classmethod
+    def find_relative_shot(cls, shot, relative_shot_name):
         """
-        Search keyshot with the given global param keyshot_name.
-        It use the nomenclature FILM:SEQUENCE:SHOT or SEQUENCE:SHOT or SHOT
-        :return: `Shot` Keyshot
+        Search for a shot relatively to a given one using the nomenclature "SHOT_NAME" or "SEQUENCE_NAME:SHOT_NAME" or
+        "FILM_NAME:SEQUENCE_NAME:SHOT_NAME".
+        e.g: For an original shot in the project RR, in a film called Mission
+        :param shot:  Original shot object
+        :type shot: smks_studio.flow.burrow.project.shot.Shot
+        :param str relative_shot_name:  Relative shot name with the nomenclature above
+        :return: The relative shot
+        :rtype: `smks_studio.flow.burrow.project.shot.Shot`
         """
-        keyshot_name = self.keyshot_name.get()
-        keyshot_split_name = keyshot_name.split(":")
+        relative_shot_split_name = relative_shot_name.split(":")
         logger = logging.getLogger('kabaret.smks_studio.blender')
-        if len(keyshot_split_name) == 1:  # Search in the current sequence
+        if len(relative_shot_split_name) == 1:  # Search in the current sequence
             try:
-                keyshot = self._sequence.shots.get_mapped(keyshot_name)
+                relative_shot = shot._sequence.shots.get_mapped(relative_shot_name)
             except MappedNameError:
-                logger.info(
-                    "{} not found in sequence {}".format(keyshot_name, self._sequence.name()))
+                logger.info("{} not found in sequence {}".format(relative_shot_name, shot._sequence.name()))
                 return
 
-        elif len(keyshot_split_name) == 2:  # Search in the current film (e.g: SEQUENCE:SHOT)
+        elif len(relative_shot_split_name) == 2:  # Search in the current film (e.g: SEQUENCE:SHOT)
             try:
-                keyshot_sequence = self._film.sequences.get_mapped(keyshot_split_name[0])
+                keyshot_sequence = shot._film.sequences.get_mapped(relative_shot_split_name[0])
             except MappedNameError:
-                logger.info("{} sequence not found in film {}".format(keyshot_split_name[0], self._film.name()))
+                logger.info("{} sequence not found in film {}".format(relative_shot_split_name[0], shot._film.name()))
                 return
             try:
-                keyshot = keyshot_sequence.shots.get_mapped(keyshot_name.split(":")[1])
+                relative_shot = keyshot_sequence.shots.get_mapped(relative_shot_name.split(":")[1])
             except MappedNameError:
-                logger.info("{} not found in sequence {}".format(keyshot_split_name[1], keyshot_sequence.name()))
+                logger.info("{} not found in sequence {}".format(relative_shot_split_name[1], keyshot_sequence.name()))
                 return
-        elif len(keyshot_split_name) == 3:  # Search in the current film (e.g: FILM:SEQUENCE:SHOT)
+            
+        elif len(relative_shot_split_name) == 3:  # Search in the current film (e.g: FILM:SEQUENCE:SHOT)
             try:
-                keyshot_film = self.root().project().films.get_mapped(keyshot_split_name[0])
+                relative_shot_film = shot.root().project().films.get_mapped(relative_shot_split_name[0])
             except MappedNameError:
-                logger.info("{} film not found in project {}".format(keyshot_split_name[0], self.root().project().name()))
-                return
-            try:
-                keyshot_sequence = keyshot_film.sequences.get_mapped(keyshot_split_name[1])
-            except MappedNameError:
-                logger.info("{} sequence not found in film {}".format(keyshot_split_name[1], self._film.name()))
+                logger.info("{} film not found in project {}".format(relative_shot_split_name[0], shot.root().project().name()))
                 return
             try:
-                keyshot = keyshot_sequence.shots.get_mapped(keyshot_split_name[2])
+                relative_shot_sequence = relative_shot_film.sequences.get_mapped(relative_shot_split_name[1])
             except MappedNameError:
-                logger.info("{} not found in sequence {}".format(keyshot_split_name[2], keyshot_sequence.name()))
+                logger.info("{} sequence not found in film {}".format(relative_shot_split_name[1], relative_shot_film.name()))
+                return
+            try:
+                relative_shot = relative_shot_sequence.shots.get_mapped(relative_shot_split_name[2])
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_split_name[2], relative_shot_sequence.name()))
                 return
 
-        return keyshot
+        return relative_shot
+
 
     def run(self, button):
 
@@ -825,7 +832,7 @@ class ImportLightingKeyshot(SmksAction):
         if not keyshot_name:
             keyshot = self._shot.get_keyshot()
         else:
-            keyshot = self.find_keyshot()
+            keyshot = self.find_keyshot_from_shot()
             if keyshot is None:
                 return
         keyshot_task = keyshot.get_task(self._task.name())  # Or hardcode "Lighting"
