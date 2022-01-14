@@ -754,9 +754,13 @@ class ImportLightingKeyshot(SmksAction):
     _shot = flow.Parent(6)
     _task = flow.Parent(4)
 
-    with flow.group("Option"):
-        info_un = flow.Param("Search keyshot with the nomenclature").ui(editor="label")
-        info_deux = flow.Param("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(editor="label")  # See with Lam if it's correct
+    OK = "Import collection LT from Keyshot"
+
+    main_info = flow.StringParam("Import the collection 'LT' (Lighting) from keyshot").ui(editor="label")
+
+    with flow.group("Search option"):
+        info_one = flow.StringParam("Search keyshot with the nomenclature bellow :").ui(editor="label")
+        info_two = flow.StringParam("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(editor="label")  # See with Lam if it's correct
         keyshot_name = flow.Param("")
 
     def needs_dialog(self):
@@ -797,7 +801,7 @@ class ImportLightingKeyshot(SmksAction):
             except MappedNameError:
                 logger.info("{} not found in sequence {}".format(relative_shot_split_name[1], keyshot_sequence.name()))
                 return
-            
+
         elif len(relative_shot_split_name) == 3:  # Search in the current film (e.g: FILM:SEQUENCE:SHOT)
             try:
                 relative_shot_film = shot.root().project().films.get_mapped(relative_shot_split_name[0])
@@ -825,22 +829,30 @@ class ImportLightingKeyshot(SmksAction):
 
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-
+        logger= logging.getLogger('kabaret.smks_studio.blender')
         # Clean orphan to try get correct name even if old objects was named similarly
         bpy.ops.outliner.orphans_purge()
         keyshot_name = self.keyshot_name.get()
         if not keyshot_name:
             keyshot = self._shot.get_keyshot()
+            if keyshot is self._shot:
+                logger.info("Please specify a shot name, this shot has no master except himself")
         else:
             keyshot = self.find_keyshot_from_shot()
             if keyshot is None:
                 return
-        keyshot_task = keyshot.get_task(self._task.name())  # Or hardcode "Lighting"
+        try:
+            keyshot_task = keyshot.get_task(self._task.name())  # Or hardcode "Lighting"
+        except MappedNameError:
+            logger.info("{} task not find in keyshot {}-{}-{}".format(
+                self._task.name(), keyshot._film.name(), keyshot._sequence.name(), keyshot.name()))
+            return
+
         work = keyshot_task.default_work()
         work_file = work.get_direct_read_path()
 
         if blender_utils.find_collection("LT"):
-            logging.getLogger('kabaret.smks_studio.blender').info("Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(keyshot.name()))
+            logger.info("Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(keyshot.name()))
         else:
             blender_utils.append_blender_objects(work_file,
                                                  collection_pattern="LT",
