@@ -367,6 +367,7 @@ class BlenderQARun(flow.Action):
 
 class OpenSelectedAssetAction(SmksAction):
 
+    _context = flow.Parent()
     _task = flow.Parent(4)
 
     def run(self, button):
@@ -377,27 +378,54 @@ class OpenSelectedAssetAction(SmksAction):
             logger.info("Nothing selected")
             return
 
-        reference_id = bpy.context.selected_objects[0].get("reference_id")
+        obj = selected_objects[0]
+        reference_id = obj.get("reference_id")
         if reference_id is None:
             logger.info("Asset selected as no reference ID")
             return
 
         for input in self._task.get_inputs():
             if reference_id == input.name():
-                lookdev_task = input.asset.source_object.get_task("Lookdev")
+                asset = input.asset.source_object
+                lookdev_task = asset.get_task("Lookdev")
                 asset_work = lookdev_task.default_work()
                 asset_work.edit.run(asset_work.edit.OK)
+
+                # Add to open assets for being reload when we need the scene to be update
+                self._context._open_asset_list.append(asset.name())
+                break
+
+
+class ReloadOpenedAsset(SmksAction):
+    """
+    This function will reload all the asset that has been loaded from the current scene.
+    Warning: It will be reload even if the blender file has been closed.
+    """
+    _context = flow.Parent()
+
+    def run(self, button):
+        import bpy
+        open_asset_list = self._context._open_asset_list
+        for library in bpy.data.libraries:
+            for open_asset_name in open_asset_list:
+                if open_asset_name in library.name:
+                    library.reload()
+        if open_asset_list:
+            logging.getLogger('kabaret.smks_studio.blender').info("Open assets has been updated")
+
 
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
     _asset = flow.Parent(5)
 
+    _open_asset_list = []
 
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
     open_selected_asset = flow.Child(OpenSelectedAssetAction)
+    reload_opened_asset = flow.Child(ReloadOpenedAsset)
     with flow.group("Muster"):
         muster = flow.Child(LookdevContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
