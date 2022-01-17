@@ -131,6 +131,9 @@ class OpenAssetProdTracker(OpenProdTracker):
 
 class AssetSourcesFolder(Browser):
 
+    """
+    Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
+    """
     asset = flow.Parent()
 
     def get_root_path(self):
