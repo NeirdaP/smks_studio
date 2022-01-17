@@ -1807,12 +1807,11 @@ class Folder(Versionable, FolderMixin):
         return super(Folder, self).add_to_versioning()
 
     @classmethod
-    def ensure_folder_usable(cls, path):
+    def ensure_folder_usable(cls, path, max_time=5.0):
         import time
         import datetime
 
         sleep_time = 0
-        max_time = 5
         error = None
 
         check_file = os.path.join(path, '.' + os.path.basename(path))
@@ -1888,7 +1887,7 @@ class Folder(Versionable, FolderMixin):
         vs_system = self.root().project().versioning_system()
         try:
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
-            self.ensure_folder_usable(versioned_path)
+            self.ensure_folder_usable(versioned_path, max_time=0.75)
         except:
             return self.create_new_version(version, False, in_repo, inherit_previous_version=inherit_previous_version)
         else:
