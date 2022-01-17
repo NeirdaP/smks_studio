@@ -623,8 +623,7 @@ class Sequence(SmksObject, FolderMixin):
 
         path = base + '_shots_casting' + ext
         with open(path, 'wb') as csvfile:
-            csv_writer = csv.writer(csvfile, delimiter=';',
-                                    quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_writer = csv.writer(csvfile, delimiter=';', quotechar='|', quoting=csv.QUOTE_MINIMAL)
             csv_writer.writerow(['Shots', 'Casting'])
             for shot in self.shots.mapped_items():
                 csv_writer.writerow([shot.name()] + shot.casting.mapped_names())
