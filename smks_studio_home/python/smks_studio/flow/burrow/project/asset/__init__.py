@@ -16,7 +16,7 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.settings.project_settings import Settings
-
+from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE
@@ -117,6 +117,7 @@ class AssetAssignedUser(AssignedUser):
             else:
                 self.set(user)
 
+
 class OpenAssetProdTracker(OpenProdTracker):
 
     def run(self, button):
@@ -128,8 +129,15 @@ class OpenAssetProdTracker(OpenProdTracker):
         os.startfile(prod_tracker.get_asset_link(id))
 
 
-class Asset(TasksGroupTask):
+class AssetSourcesFolder(Browser):
 
+    asset = flow.Parent()
+
+    def get_root_path(self):
+        return self.asset.path()+'/'+self.name()
+
+
+class Asset(TasksGroupTask):
 
     ICON = "asset"
 
@@ -166,6 +174,7 @@ class Asset(TasksGroupTask):
     status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
 
+    sources = flow.Child(AssetSourcesFolder)
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
