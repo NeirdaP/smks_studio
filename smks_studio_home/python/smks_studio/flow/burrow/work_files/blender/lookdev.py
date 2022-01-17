@@ -5,8 +5,6 @@ import os
 import re
 import logging
 
-from smks_kabaret.flow import SmksAction
-
 try:
     from sqarf import QATest
 except ImportError:
@@ -365,28 +363,6 @@ class BlenderQARun(flow.Action):
 
         return self.get_result(close=False)
 
-class OpenSelectedAssetAction(SmksAction):
-
-    _task = flow.Parent(4)
-
-    def run(self, button):
-        import bpy
-        logger = logging.getLogger('kabaret.smks_studio.blender')
-        selected_objects = bpy.context.selected_objects
-        if selected_objects == []:
-            logger.info("Nothing selected")
-            return
-
-        reference_id = bpy.context.selected_objects[0].get("reference_id")
-        if reference_id is None:
-            logger.info("Asset selected as no reference ID")
-            return
-
-        for input in self._task.get_inputs():
-            if reference_id == input.name():
-                lookdev_task = input.asset.source_object.get_task("Lookdev")
-                asset_work = lookdev_task.default_work()
-                asset_work.edit.run(asset_work.edit.OK)
 
 class LookdevContext(BlenderContext):
 
@@ -397,7 +373,6 @@ class LookdevContext(BlenderContext):
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
-    open_selected_asset = flow.Child(OpenSelectedAssetAction)
     with flow.group("Muster"):
         muster = flow.Child(LookdevContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
