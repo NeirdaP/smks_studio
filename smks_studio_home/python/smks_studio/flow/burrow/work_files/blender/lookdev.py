@@ -367,6 +367,7 @@ class BlenderQARun(flow.Action):
 
 class OpenSelectedAssetAction(SmksAction):
 
+    _context = flow.Parent()
     _task = flow.Parent(4)
 
     def run(self, button):
@@ -377,28 +378,54 @@ class OpenSelectedAssetAction(SmksAction):
             logger.info("Nothing selected")
             return
 
-        reference_id = bpy.context.selected_objects[0].get("reference_id")
+        obj = selected_objects[0]
+        reference_id = obj.get("reference_id")
         if reference_id is None:
             logger.info("Asset selected as no reference ID")
             return
 
         for input in self._task.get_inputs():
             if reference_id == input.name():
-                lookdev_task = input.asset.source_object.get_task("Lookdev")
+                asset = input.asset.source_object
+                lookdev_task = asset.get_task("Lookdev")
                 asset_work = lookdev_task.default_work()
                 asset_work.edit.run(asset_work.edit.OK)
+
+                # Add to open assets for being reload when we need the scene to be update
+                self._context._open_asset_list.append(asset.name())
+                break
+
+
+class ReloadOpenedAsset(SmksAction):
+    """
+    This function will reload all the asset that has been loaded from the current scene.
+    Warning: It will be reload even if the blender file has been closed.
+    """
+    _context = flow.Parent()
+
+    def run(self, button):
+        import bpy
+        open_asset_list = self._context._open_asset_list
+        for library in bpy.data.libraries:
+            for open_asset_name in open_asset_list:
+                if open_asset_name in library.name:
+                    library.reload()
+        if open_asset_list:
+            logging.getLogger('kabaret.smks_studio.blender').info("Open assets has been updated")
+
 
 class LookdevContext(BlenderContext):
 
     _work = flow.Parent()
     _asset = flow.Parent(5)
 
-    label = flow.Label("Yolo")
+    _open_asset_list = []
 
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
     open_selected_asset = flow.Child(OpenSelectedAssetAction)
+    reload_opened_asset = flow.Child(ReloadOpenedAsset)
     with flow.group("Muster"):
         muster = flow.Child(LookdevContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
@@ -730,9 +757,8 @@ class BlenderLookdevWork(BlenderWork):
         import logging
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        from smks_studio.flow.common.dcc_scripts.blender import (
-            createLookdev, attributes_io, alembic, shading
-        )
+        from smks_studio.flow.common.dcc_scripts.blender import createLookdev
+        from smks_studio.flow.common.dcc_scripts.blender import attributes_io
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 
@@ -778,18 +804,20 @@ class BlenderLookdevWork(BlenderWork):
                 handled = True
         if not handled:
             if ext == ".abc":
-                print("Import Alembic {}".format(input_path))
-                existing_objects = list(asset_collection.all_objects)
-                new_objects = alembic.import_alembic(input_path)
+                objects = blender_utils.import_alembic(input_path)
                 createLookdev.rename_root(asset_type, asset_name)
-                shading.copy_mesh_properties(existing_objects, new_objects)
-                blender_utils.remove(existing_objects)
-                createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
+                createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
             else:
                 super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import adjust_camera_frame
+
         super(BlenderLookdevWork, self).configure_scene(worker, source_path)
+        # if self._asset.ASSET_TYPE != "Background":
+        #     collection = bpy.data.collections[self.default_collection_name()+".001"]
+        #     adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
 
     def load(self):
         import bpy
