@@ -250,7 +250,6 @@ class BlenderEdit(EditAction):
         if self.root().session().debug_mode:
             args += ["--debug-python", "--start-console", "--log-level", "-1", "--debug"]
 
-
         edited_path = self._get_edited_path(button)
         if edited_path:
             args.append(edited_path)
