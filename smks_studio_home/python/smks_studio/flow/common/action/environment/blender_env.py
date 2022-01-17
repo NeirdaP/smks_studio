@@ -297,8 +297,7 @@ class BlenderEnvironment(Environment):
             smks_core_path = os.path.dirname(third_party.__file__)
             smks_core_path = os.path.abspath(smks_core_path)
 
-        for path in smks_core_path.split(';'):
-            PYTHONPATH.append(os.path.abspath(path))
+        PYTHONPATH.append(os.path.abspath(smks_core_path))
 
         additionnal_path = self.additionnal_python_path.get()
         if not isinstance(additionnal_path, list):
