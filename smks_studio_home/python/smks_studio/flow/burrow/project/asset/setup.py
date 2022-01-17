@@ -150,6 +150,7 @@ class SetupProduct(MayaProduct):
 
         return obj_list
 
+
 class ForSetupInput(VersionableInput):
 
     source = flow.Connection(Product)
@@ -227,34 +228,58 @@ class ForSetupInput(VersionableInput):
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
 
+class TaskChoice(flow.values.ChoiceValue):
+
+    _tasks = flow.Parent(4)
+    _task = flow.Parent(3)
+    _inputs = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(TaskChoice, self).__init__(parent, name)
+        self._tasks_dict = {}
+
+    def choices(self):
+        if not self._tasks_dict:
+            self._compute_tasks()
+        return self._tasks_dict.keys()
+
+    def _compute_tasks(self):
+        for task in self._tasks.mapped_items():
+            self._tasks_dict[task.name()] = task
+            if task.name() == "Lookdev":
+                self.set_default_value(task.name())
+        return self._tasks_dict
+
+    def get_task(self):
+        try:
+            return self._tasks_dict[self.get()]
+        except KeyError:
+            return next(iter(self._tasks_dict.values()))
+
+
 class AddForSetupInput(SmksAction):
 
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
-    source = flow.Connection(Product)
+    source_task = flow.Param('', TaskChoice)
 
     DEFAULT_MESSAGE = "Add ForSetup Input:"
     OK = "Add"
 
-    def allow_context(self, context):
-        from .lookdev import LookdevTask
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-        lookdev = self._tasks.get_task_of_type(LookdevTask)
-        if lookdev:
-            fbx = lookdev.get_product_of_type(BlenderModellingFBX)
-            if fbx:
-                self.source.set(fbx)
-        return super(AddForSetupInput, self).allow_context(context)
-
     def run(self, button):
+        from ...products.cross_dcc.modelling import ModAlembic
+        from ...products.blender.modelling import BlenderModellingFBX
+
         if button is self.CANCEL:
             return
-        if not self.source.get():
-            self.set_error_message("Please set a valid source !")
-            return
+
         input = self._inputs.add("ForSetup", ForSetupInput)
-        input.source.set(self.source.get())
+        source_task = self.source_task.get_task()
+
+        for product in source_task.products.mapped_items():
+            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+                input.source.set(product)
         input.initialize(do_publish=True, do_validate=True)
         self._inputs.touch()
 
@@ -268,7 +293,6 @@ class SetupTask(AssetProductTask):
     TYPENAME = 'Setup'
     ICON = 'setup'
 
-    _asset = flow.Parent()
     inputs = copy_child(AssetProductTask.inputs, SetupInputs)
 
     def __init__(self, parent, name):
@@ -317,3 +341,44 @@ class SetupTask(AssetProductTask):
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
             actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
+
+
+class MayaFacialWork(MayaSetupWork):
+    FAMILY = 'Facial'
+    pass
+
+
+class FacialTask(AssetProductTask):
+    USE_ASSET_CASTING = True
+    TYPENAME = 'Mod'
+    ICON = 'mod'
+
+    @classmethod
+    def enabled_casting_actor_types(cls):
+        from .actors import (
+            MayaGPUActor, MayaGeoActor, MayaLayoutActor, MayaAnimActor
+        )
+        return [
+            MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
+        ]
+
+    def env_namespace(self):
+        return "Mod"
+
+    def available_work_types(self):
+        return [MayaFacialWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaFacialWork
+
+    def available_product_types(self):
+        return [SetupProduct]
+
+    def get_default_product_type(self):
+        return SetupProduct
+
+    def on_validate(self, product):
+        super(FacialTask, self).on_validate(product)
+
+        if isinstance(product, MayaSetupWork):
+            self.ensure_product_from_work(product, MayaProduct)

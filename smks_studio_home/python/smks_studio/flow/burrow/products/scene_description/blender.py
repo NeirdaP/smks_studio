@@ -7,7 +7,7 @@ from ..blender import MakeBlenderProductJob
 
 class BlenderSceneDescription(SceneDescriptionJson):
 
-    def get_make_product_job_type(self):
+    def get_make_product_job_type(self, for_source):
         return MakeBlenderProductJob
 
     def open_scene(self):

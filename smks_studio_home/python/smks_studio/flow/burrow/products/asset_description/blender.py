@@ -8,7 +8,7 @@ from ..blender import MakeBlenderProductJob
 class BlenderAssetDescription(AssetDescriptionJson):
     FAMILY = 'BlenderAssetDescription'
 
-    def get_make_product_job_type(self):
+    def get_make_product_job_type(self, for_source):
         return MakeBlenderProductJob
 
     def open_scene(self):

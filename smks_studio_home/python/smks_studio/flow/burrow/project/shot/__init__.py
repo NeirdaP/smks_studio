@@ -528,7 +528,6 @@ class Shot(TasksGroupTask):
         """
         pass
 
-
     def update_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
 

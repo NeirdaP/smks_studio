@@ -168,3 +168,64 @@ def clean_materials(materials=None):
             if isinstance(node, bpy.types.ShaderNodeGroup):
                 if not node.node_tree:
                     material.node_tree.nodes.remove(node)
+
+
+def copy_mesh_properties(src_objects, dst_objects):
+    """
+    :param list[bpy.types.Object] src_objects:
+    :param list[bpy.types.Object] dst_objects:
+    """
+    src_data_dict = dict()
+
+    for src_object in src_objects:
+        if src_object.type != "MESH":
+            continue
+
+        src_name = src_object.name.rsplit('.', 1)[0]
+        src_data_dict[src_name] = dict(object=src_object, materials=list())
+        for slot in src_object.material_slots:
+            if not slot or not slot.material:
+                continue
+            src_data_dict[src_name]['materials'].append(slot.material)
+
+        modifiers = list()
+        for modifier in src_object.modifiers.values():
+            attrs = dict()
+            for attr in dir(modifier):
+                if attr == 'type':
+                    continue
+                if not attr.startswith('_') and type(getattr(modifier, attr)) in (bool, str, int, float,):
+                    attrs[attr] = getattr(modifier, attr)
+            modifiers.append(dict(
+                name=modifier.name,
+                type=modifier.type,
+                attrs=attrs
+            ))
+        src_data_dict[src_name]['modifiers'] = modifiers
+
+    for dst_object in dst_objects:
+        if dst_object.type != "MESH":
+            continue
+
+        dst_name = dst_object.name.rsplit('.', 1)[0]
+
+        src_data = src_data_dict.get(dst_name)
+        src_object = src_data['object']
+
+        if src_data:
+            dst_object.data.materials.clear()
+            for i, material in enumerate(src_data["materials"]):
+                dst_object.data.materials.append(material)
+
+            if len(dst_object.material_slots) > 1:
+                for shaded_polygon, baked_polygon in zip(src_object.data.polygons, dst_object.data.polygons):
+                    material_index = shaded_polygon.material_index
+                    baked_polygon.material_index = material_index
+
+        for existing in src_data['modifiers']:
+            modifier = dst_object.modifiers.new(name=existing["name"], type=existing["type"])
+            for key, value in existing["attrs"].items():
+                try:
+                    setattr(modifier, key, value)
+                except Exception as e:
+                    print(e)

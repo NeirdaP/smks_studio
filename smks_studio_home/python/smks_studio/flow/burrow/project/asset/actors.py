@@ -823,7 +823,7 @@ class SceneDescriptionActor(SceneDescriptionJson):
     def type_name(cls):
         return "Scene Description Actor"
 
-    def get_make_product_job_type(self):
+    def get_make_product_job_type(self, for_source):
         from smks_studio.flow.supa_nexus.dpa.file.product import MakeProductJob
         return MakeProductJob
 
@@ -832,7 +832,8 @@ class SceneDescriptionActor(SceneDescriptionJson):
         from .setup import SetupTask
         from .lookdev import LookdevTask
 
-        product_l = self._asset.get_task_of_type(LookdevTask).get_product_of_type(SceneDescriptionJson)
+        lookdev_task = self._asset.get_task_of_type(LookdevTask)
+        product_l = lookdev_task.get_product_of_type(SceneDescriptionJson) if lookdev_task else None
         setup_task = self._asset.get_task_of_type(SetupTask)
         product_s = setup_task.get_product_of_type(SceneDescriptionJson) if setup_task else None
 

@@ -1,12 +1,22 @@
 import os
 import bpy
-import fnmatch
+
+
+REPLACE_IF_EXISTS = 1
+UPDATE_IF_EXISTS = 2
+RENAME_IF_EXISTS = 3
+SKIP_IF_EXISTS = 4
 
 
 def get_cache_file(filepath):
+    """
+    :rtype: bpy.types.CacheFile
+    """
+    filepath = os.path.abspath(filepath)
     for cache_file in bpy.data.cache_files:
-        if cache_file.filepath == filepath:
+        if os.path.abspath(cache_file.filepath) == filepath:
             return cache_file
+    return None
 
 
 def create_cache_file(filepath):
@@ -17,23 +27,20 @@ def create_cache_file(filepath):
     :return file_cache object: the created cache file
     """
 
-    if os.path.splitext(filepath)[-1] != ".abc":
-        print("filepath is not an alembic")
-        return
-
     # check if exists
-    for cache_file in bpy.data.cache_files:
-        if bpy.path.abspath(cache_file.filepath) == filepath:
-            return cache_file
-
-    bpy.ops.cachefile.open(filepath=filepath)
-    basename = os.path.basename(filepath)
     cache_file = get_cache_file(filepath)
+    if cache_file:
+        return cache_file
+
+    bpy.ops.cachefile.open(filepath="00.abc")  # use first "00.abc" to find it quickly
+    cache_file = get_cache_file("00.abc")
+    cache_file.filepath = filepath
+    cache_file.name = os.path.basename(filepath)
 
     # Init cache file for listing objects path
-    obj = bpy.data.objects.get('abc')
+    obj = bpy.data.objects.get('__abc__')
     if not obj:
-        obj = bpy.data.objects.new('abc', None)
+        obj = bpy.data.objects.new('__abc__', None)
     c = obj.constraints.new('TRANSFORM_CACHE')
     c.cache_file = cache_file
     bpy.context.view_layer.update()
@@ -145,9 +152,6 @@ def load_new_filecache(objects, new_abc_filepath=None):
     return changed
 
 
-def import_alembic(alembic_filepath, **kwargs):
-    bpy.ops.wm.alembic_import(filepath=alembic_filepath, **kwargs)
-
 def forced_update_alembic(object):
     """
     Change the alembic's version from the VALID to HEAD
@@ -246,6 +250,7 @@ def set_back_alembic_to_valid(list_changed_elements):
         # Update timeline and permit blender to fix problem of cache files
         bpy.context.scene.frame_set(bpy.context.scene.frame_current)
 
+
 def have_alembic(objects):
     try:
         iter(objects)
@@ -258,6 +263,7 @@ def have_alembic(objects):
                 return True
 
     return False
+
 
 def remove_abc(objects):
 
@@ -272,3 +278,25 @@ def remove_abc(objects):
         for stack in obj.constraints.values():
             if stack.type == 'TRANSFORM_CACHE':
                 obj.constraints.remove(stack)
+
+
+def import_alembic(alembic_path, namespace="", if_exists_behavior=UPDATE_IF_EXISTS, **kwargs):
+    """
+    TODO: handle if_exists_behavior parameter
+    :param alembic_path:
+    :param namespace:
+    :param if_exists_behavior:
+    :param kwargs: bpy.ops.wm.alembic_import additional parameters
+    :return: imported objects
+    """
+    from .utils import create_collection, set_active_collection
+
+    cache_file = create_cache_file(alembic_path)
+
+    if namespace:
+        collection = create_collection(namespace)
+    else:
+        collection = bpy.context.collection
+    set_active_collection(collection.name)
+    bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False, **kwargs)
+    return bpy.context.selected_objects
