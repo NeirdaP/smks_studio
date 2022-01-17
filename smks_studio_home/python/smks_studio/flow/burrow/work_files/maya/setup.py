@@ -6,10 +6,10 @@ import json
 import logging
 from kabaret import flow
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-from smks_studio.flow.burrow.project.asset.mod import ModMayaContext
+from smks_studio.flow.burrow.project.asset.mod import MayaModContext
 
 
-class MayaSetupContext(ModMayaContext):
+class MayaSetupContext(MayaModContext):
     pass
 
 

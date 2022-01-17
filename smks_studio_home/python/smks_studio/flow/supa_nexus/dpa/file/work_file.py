@@ -12,13 +12,14 @@ except ImportError:
     QATest = object
     RunQATestsAction = flow.Action
 
-from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation, SmksObject
+from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.jobs.local_job import OrganLocalJob, LocalJob, SingleRunningJobs
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
+
 
 from smks_studio.flow.common.file.file import Versionable
 
@@ -251,6 +252,26 @@ class NoQATest(QATest):
         )
 
 
+class ChangeWorkTypesChoices(AvailableWorkType):
+    _task = flow.Parent(4)
+
+
+class ChangeWorkTypeAction(flow.Action):
+    ICON = "disguise"
+    types = flow.Param([], ChangeWorkTypesChoices)
+    _work = flow.Parent()
+    _map = flow.Parent(2)
+
+    def get_buttons(self):
+        self.message.set("Choose a type to change your work to")
+        return ["Change"]
+
+    def run(self, button):
+
+        self._map.change_type(self._work.name(), self.types.get_type())
+        self._map.touch()
+
+
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     INGEST_PRIORITY = 100
 
@@ -276,6 +297,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         reset_main_source = flow.Child(ResetMainSourceAction)
         sanity_checks = flow.Child(SanityCheckerAction)
         copy_write_path = flow.Child(CopyWritePath)
+        change_work_type = flow.Child(ChangeWorkTypeAction)
         remove = flow.Child(RemoveWorkAction)
 
     with flow.group("Pipe Stuff"):
@@ -498,7 +520,7 @@ class CopyInputsIntoWorks(SmksAction):
         self._works.touch()
 
 
-class Works(flow.Map, FolderMixin):
+class Works(SmksMap, FolderMixin):
 
     ICON = 'work'
 
