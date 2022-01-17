@@ -798,6 +798,9 @@ class Asset(SmksObject, FolderMixin):
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
+    def get_bksn_set_name():
+        asset_config
+
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
             self.thumbnail.set(self._get_thumbnail_path())
@@ -994,7 +997,7 @@ class BakableAssetConfig(AssetConfig):
 
     def _update_bksn_static_set_name(self):
         self.bksn_static_set_name.set(
-            '%s_BKSN_STATIC' % (self.asset.name(),)
+            '%s_BKSN_STATIC' % self.asset.name()
         )
 
     def get_bksn_set_name(self):

@@ -4,6 +4,7 @@
 import os
 import logging
 
+import smks_studio.flow.common.dcc_scripts.blender.alembic
 from kabaret import flow
 
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
@@ -210,7 +211,7 @@ class BlenderWork(Work):
                 collection = blender_utils.find_collection(namespace)
                 if collection and len(collection.all_objects):
                     return
-            blender_utils.import_alembic(input_path, namespace)
+            smks_studio.flow.common.dcc_scripts.blender.alembic.import_alembic(input_path, namespace)
         elif ext == '.blend':
             if namespace and is_update:
                 print("SKIP IMPORT of {}:{}".format(namespace, input))
@@ -292,6 +293,8 @@ class BlenderWork(Work):
 
         if not is_update:
             self.configure_scene(worker, source_path)
+
+        blender_utils.set_active_collection(default_collection.name)
 
         job.set_progress(75, 100, "Saving")
         blender_utils.save_scene(work_path)

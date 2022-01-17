@@ -15,19 +15,12 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
-from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
-from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
+from ...products.cross_dcc.modelling import ModAlembic
 
-from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
+from smks_studio.flow.burrow.work_files.maya import MayaWork, BuildMayaWorkJob
+from smks_studio.flow.burrow.work_files.blender import BlenderWork
 
 from .asset_task import AssetProductTask, AssetInputs
-from ...products.maya.attributes_json import AttributesJsonProduct
-from ...work_files.maya import MayaWork
-
-
-class MayaModAlembic(MayaAlembicBaked):
-    FAMILY = 'MeshExport'
-    SCALE = 0.1
 
 
 class ModProduct(MayaProduct):
@@ -273,7 +266,6 @@ class ModTask(AssetProductTask):
     TYPENAME = 'Mod'
     ICON = 'mod'
 
-    _asset = flow.Parent()
     inputs = copy_child(AssetProductTask.inputs, ModInputs)
 
     @classmethod
@@ -289,19 +281,20 @@ class ModTask(AssetProductTask):
         return "Mod"
 
     def available_work_types(self):
-        return [MayaWork]
+        return [MayaWork, BlenderWork]
 
     def get_default_work_type(self, for_basename=''):
         return MayaWork
 
     def available_product_types(self):
-        return [ModProduct, MayaModAlembic]
+        return [ModProduct, ModAlembic]
 
     def get_default_product_type(self):
-        return MayaModAlembic
+        return ModAlembic
 
     def on_validate(self, product):
         super(ModTask, self).on_validate(product)
 
-        if isinstance(product, MayaWork):
-            self.ensure_product_from_work(product, MayaModAlembic)
+        if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
+            self.ensure_product_from_work(product, ModAlembic)
+            self.products.get_product_of_type(ModAlembic).scale.set(1.0 if isinstance(product, BlenderWork) else 0.1)

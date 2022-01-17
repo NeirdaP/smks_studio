@@ -47,7 +47,7 @@ class BlenderMessageBoxLogger(logging.Handler):
         logging.NOTSET: "NONE",
         logging.DEBUG: "DEBUG",
         logging.INFO: "INFO",
-        logging.WARN: "QUESTION",
+        logging.WARN: "HELP",
         logging.ERROR: "ERROR",
         logging.CRITICAL: "ERROR",
     }
@@ -74,8 +74,16 @@ class BlenderMessageBoxLogger(logging.Handler):
         else:
             context['window'] = window
             context['screen'] = window.screen
-        bpy.ops.smks.report(context, icon=cls.LEVEL_TO_ICON[info_level], message=message)
-        bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
+
+        try:
+            bpy.ops.smks.report(context, icon=cls.LEVEL_TO_ICON[info_level], message=message)
+        except ValueError:
+            bpy.ops.smks.report(context, icon="INFO", message=message)
+        try:
+            bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
+        except ValueError:
+            bpy.context.window_manager.popup_menu(draw, title=title, icon="INFO")
+
 
     def emit(self, record):
         """
@@ -176,7 +184,6 @@ def install_kabaret_client():
             for panel in self.panels:
                 bpy.utils.unregister_class(panel)
             super(SmksFlowView, self).delete_view()
-
 
     class SmksBlenderSession(BlenderEmbeddedSession):
 

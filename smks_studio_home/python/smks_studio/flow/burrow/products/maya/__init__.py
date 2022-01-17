@@ -114,15 +114,11 @@ class MayaProduct(Product):
     def _injection_provider(self, slot_name, default_type):
         return MayaScene
 
-    def get_make_product_job_type(self):
+    def get_make_product_job_type(self, for_source):
         return MakeMayaProductJob
 
     def _process_scene(self, job, worker):
         pass
-
-    def _apply_hooks(self, job, worker):
-        for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
-            hook.apply(self)
 
     def force_switch_actor(self, input, actor_type, condition,  messager=None):
         from maya import cmds

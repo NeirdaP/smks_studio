@@ -5,6 +5,8 @@ import os
 import re
 import logging
 
+import smks_studio.flow.common.dcc_scripts.blender.alembic
+
 try:
     from sqarf import QATest
 except ImportError:
@@ -369,6 +371,7 @@ class LookdevContext(BlenderContext):
     _work = flow.Parent()
     _asset = flow.Parent(5)
 
+    label = flow.Label("Yolo")
 
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
@@ -704,8 +707,9 @@ class BlenderLookdevWork(BlenderWork):
         import logging
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        from smks_studio.flow.common.dcc_scripts.blender import createLookdev
-        from smks_studio.flow.common.dcc_scripts.blender import attributes_io
+        from smks_studio.flow.common.dcc_scripts.blender import (
+            createLookdev, attributes_io, alembic, shading
+        )
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 
@@ -751,20 +755,18 @@ class BlenderLookdevWork(BlenderWork):
                 handled = True
         if not handled:
             if ext == ".abc":
-                objects = blender_utils.import_alembic(input_path)
+                print("Import Alembic {}".format(input_path))
+                existing_objects = list(asset_collection.all_objects)
+                new_objects = alembic.import_alembic(input_path)
                 createLookdev.rename_root(asset_type, asset_name)
-                createLookdev.clean_n_configure_meshes(objects, asset_type, asset_name)
+                shading.copy_mesh_properties(existing_objects, new_objects)
+                blender_utils.remove(existing_objects)
+                createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
             else:
                 super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import adjust_camera_frame
-
         super(BlenderLookdevWork, self).configure_scene(worker, source_path)
-        # if self._asset.ASSET_TYPE != "Background":
-        #     collection = bpy.data.collections[self.default_collection_name()+".001"]
-        #     adjust_camera_frame.adjust_turn_camera_to_meshes(collection.all_objects)
 
     def load(self):
         import bpy

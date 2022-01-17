@@ -551,19 +551,21 @@ class Works(flow.Map, FolderMixin):
         current_works = self.mapped_items()
 
         if not object_type:
-            return self._task.get_default_work_type(for_basename=basename)
+            object_type = self._task.get_default_work_type(for_basename=basename)
 
+        id = 1
+        for work in current_works:
+            if work.basename.get() == basename:
+                id = id + 1
+
+        mapped_name = basename.replace(' ', '').replace('.', '_').replace('-', '_') + '%02d' % id
         try:
-            new_entry = super(Works, self).add(basename, object_type)
+            new_entry = super(Works, self).add(mapped_name, object_type)
         except (ValueError, TypeError):
             new_entry = super(Works, self).add(self.new_entry_name(), object_type)
-        new_entry.basename.set(basename)
-        basename, ext = os.path.splitext(basename)
-        i = 1
-        for work in current_works:
-            if work.file.path() == new_entry.file.path():
-                i = i + 1
-                new_entry.basename.set('%s%02d%s' % (basename, i, ext))
+
+        root, ext = os.path.splitext(basename)
+        new_entry.basename.set('%s%02d%s' % (root, id, ext) if id > 1 else basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
 

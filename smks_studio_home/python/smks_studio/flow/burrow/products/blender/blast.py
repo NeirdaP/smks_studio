@@ -102,7 +102,7 @@ class BlenderBlastProduct(BlenderProduct):
     def get_main_exr_layer(self):
         return ""
 
-    def get_make_product_job_type(self):
+    def get_make_product_job_type(self, for_source):
         return MakeBlastProductJob
 
     def _injection_provider(self, slot_name, default_type):
