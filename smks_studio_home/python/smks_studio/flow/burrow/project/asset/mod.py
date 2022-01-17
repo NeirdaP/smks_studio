@@ -271,16 +271,16 @@ class ModInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForModInput)
 
 
-class ModMayaContext(MayaContext):
+class MayaModContext(MayaContext):
 
     supa_save = flow.Child(SupaSaveClientAction)
     add_to_BKSN = flow.Child(AddToBKSNAction)
     remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
 
 
-class ModMayaWork(MayaWork):
+class MayaModWork(MayaWork):
 
-    _maya_context = flow.Child(ModMayaContext)
+    _maya_context = flow.Child(MayaModContext)
     asset = flow.Parent(4).ui(hidden=True)
 
     def get_context_node(self):
@@ -309,10 +309,10 @@ class ModTask(AssetProductTask):
         return "Mod"
 
     def available_work_types(self):
-        return [ModMayaWork]
+        return [MayaModWork]
 
     def get_default_work_type(self, for_basename=''):
-        return ModMayaWork
+        return MayaModWork
 
     def available_product_types(self):
         return [ModProduct, MayaModAlembic]
