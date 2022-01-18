@@ -6,6 +6,7 @@ import os
 import logging
 
 from kabaret import flow
+from kabaret.flow import MappedNameError
 from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -744,47 +745,15 @@ class InitSettingsAction(SmksAction):
         self._work.apply_blender_settings()
         logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
 
-
 class UseFxLocallyAction(SmksAction):
-    """
-    Function to use FX locally. The action will pull all the FX locally and change the path of each of them.
-    If the users save the scene, the path will switch to server and switch again locally. 
-    """
 
     main_info = flow.Param("").ui(editable=False)
 
-    _context = flow.Parent()
     _work = flow.Parent(2)
-    _sequence = flow.Parent(8)
-
-    def changed_fx_to_server_path(self, scene, variables):
-        """
-        Change all fx stored in fx_changed_list in server mode
-        :param scene: *We need two parameter to make it works*
-        :param variables: *We need two parameter to make it works*
-        """
-
-        for key, value in self._context._fx_changed_list.items():
-            if not value[3]:  # Fx already in server mode
-                continue
-            value[0].filepath = value[1]
-            value[3] = False
-
-    def changed_fx_to_local_path(self, scene, variables):
-        """
-        Change all fx stored in fx_changed_list in local mode
-        :param scene: *We need two parameter to make it works*
-        :param variables: *We need two parameter to make it works*
-        """
-        for key, value in self._context._fx_changed_list.items():
-            if value[3]:  # Fx already in local mode
-                continue
-            value[0].filepath = value[2]
-            value[3] = True
 
     def run(self, button):
         import bpy
-        from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
+        from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
 
         try:
             fx_col = bpy.data.collections['FX']
@@ -792,66 +761,134 @@ class UseFxLocallyAction(SmksAction):
             print("There is no FX collection")
             return
 
-        original_server_path = os.path.normpath(r"\\windfs.supamonks.local\Racine-DFS\Dossier-VDB")
-        server_transfer_path = os.path.normpath(r'\\Servervdb\VBS')
-        destination_path = os.path.normpath(r'C:\\Kabaret\\Local_FX\{}'.format(self._sequence.name()))
-
-        for vdb in bpy.data.volumes:  # Pull all the vdb locally and switch the path
+        for vdb in bpy.data.volumes:
+            original_server_path = r'\\windfs.supamonks.local\Racine-DFS\Dossier-VDB'
+            server_transfert_path = r'\\Servervdb\VBS'
+            destination_path = r'C:\\Local_FX\{}'.format(self._work.name())
 
             vdb_folder = os.path.dirname(vdb.filepath)
             vdb_destination_folder = vdb_folder.replace(original_server_path, destination_path)
-            vdb_source_folder = vdb_folder.replace(original_server_path, server_transfer_path)
-            original_vdb_path = vdb.filepath
+            vdb_source_folder = vdb_folder.replace(original_server_path, server_transfert_path)
 
+            vdb.filepath = vdb.filepath.replace(original_server_path, destination_path)
             copy_folder(vdb_source_folder, vdb_destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
 
+
+        for obj in fx_col:
+            # Todo find Mesh Sequence Cache et/ou Transform Modifier
+            # repath entre le nom original et celui du serveur
+            pass
+
+
+
+class ImportLightingKeyshot(SmksAction):
+    """
+    Action which get the Keyshot lighting (that can be specify manually)
+    """
+
+    _shot = flow.Parent(6)
+    _task = flow.Parent(4)
+
+    OK = "Import collection LT from Keyshot"
+
+    main_info = flow.StringParam("Import the collection 'LT' (Lighting) from keyshot").ui(editor="label")
+
+    with flow.group("Search option"):
+        info_one = flow.StringParam("Search keyshot with the nomenclature bellow :").ui(editor="label")
+        info_two = flow.StringParam("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(editor="label")  # See with Lam if it's correct
+        keyshot_name = flow.Param("")
+
+    def needs_dialog(self):
+        return True
+
+    @classmethod
+    def find_relative_shot(cls, shot, relative_shot_name):
+        """
+        Search for a shot relatively to a given one using the nomenclature "SHOT_NAME" or "SEQUENCE_NAME:SHOT_NAME" or
+        "FILM_NAME:SEQUENCE_NAME:SHOT_NAME".
+        e.g: For an original shot in the project RR, in a film called Mission
+        :param shot:  Original shot object
+        :type shot: smks_studio.flow.burrow.project.shot.Shot
+        :param str relative_shot_name:  Relative shot name with the nomenclature above
+        :return: The relative shot
+        :rtype: `smks_studio.flow.burrow.project.shot.Shot`
+        """
+        relative_shot_split_name = relative_shot_name.split(":")
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+        if len(relative_shot_split_name) == 1:  # Search in the current sequence
             try:
-                is_local = self._context._fx_changed_list[vdb.name][3]
-            except KeyError:
-                vdb.filepath = original_vdb_path.replace(original_server_path, destination_path)
-                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+                relative_shot = shot._sequence.shots.get_mapped(relative_shot_name)
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_name, shot._sequence.name()))
+                return
 
-            else:
-                if is_local:
-                    continue
-                vdb.filepath = original_vdb_path.replace(original_server_path, destination_path)
-                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
-
-
-        for obj in fx_col.all_objects:
+        elif len(relative_shot_split_name) == 2:  # Search in the current film (e.g: SEQUENCE:SHOT)
             try:
-                fx_cache = obj.modifiers["MeshSequenceCache"].cache_file
-            except KeyError:  # Probably a VDB, maybe check it to warn a problem
-                pass
-            else:
-                original_abc_path = os.path.normpath(fx_cache.filepath)
-                destination_abc_path = original_abc_path.replace(original_server_path, destination_path)
-                destination_folder = os.path.dirname(destination_abc_path)
-                source_transfer_path = original_abc_path.replace(original_server_path, server_transfer_path)
+                keyshot_sequence = shot._film.sequences.get_mapped(relative_shot_split_name[0])
+            except MappedNameError:
+                logger.info("{} sequence not found in film {}".format(relative_shot_split_name[0], shot._film.name()))
+                return
+            try:
+                relative_shot = keyshot_sequence.shots.get_mapped(relative_shot_name.split(":")[1])
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_split_name[1], keyshot_sequence.name()))
+                return
 
-                try:
-                    os.makedirs(destination_folder)
-                except OSError:
-                    pass
+        elif len(relative_shot_split_name) == 3:  # Search in the current film (e.g: FILM:SEQUENCE:SHOT)
+            try:
+                relative_shot_film = shot.root().project().films.get_mapped(relative_shot_split_name[0])
+            except MappedNameError:
+                logger.info("{} film not found in project {}".format(relative_shot_split_name[0], shot.root().project().name()))
+                return
+            try:
+                relative_shot_sequence = relative_shot_film.sequences.get_mapped(relative_shot_split_name[1])
+            except MappedNameError:
+                logger.info("{} sequence not found in film {}".format(relative_shot_split_name[1], relative_shot_film.name()))
+                return
+            try:
+                relative_shot = relative_shot_sequence.shots.get_mapped(relative_shot_split_name[2])
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_split_name[2], relative_shot_sequence.name()))
+                return
 
-                copy_file(source_transfer_path, destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
+        return relative_shot
 
-                try:
-                    is_local = self._context._fx_changed_list[obj.name][3]
-                except KeyError:
-                    fx_cache.filepath = destination_abc_path
-                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
-                else:
-                    if is_local:
-                        continue
-                    fx_cache.filepath = destination_abc_path
-                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
 
-        if self.changed_fx_to_server_path not in bpy.app.handlers.save_pre:
-            bpy.app.handlers.save_pre.append(self.changed_fx_to_server_path)
+    def run(self, button):
 
-        if self.changed_fx_to_local_path not in bpy.app.handlers.save_post:
-            bpy.app.handlers.save_post.append(self.changed_fx_to_local_path)
+        if button == self.CANCEL:
+            return
+
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+        if blender_utils.find_collection("LT"):
+            logger.info("Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(keyshot.name()))
+            return
+
+        # If old objects was named similarly, we need to clean orphan for avoiding automatic name increment
+        bpy.ops.outliner.orphans_purge()
+        keyshot_name = self.keyshot_name.get()
+        if not keyshot_name:
+            keyshot = self._shot.get_keyshot()
+            if keyshot is self._shot:
+                logger.info("Please specify a shot name, this shot has no master except himself")
+        else:
+            keyshot = self.find_relative_shot(self._shot, keyshot_name)
+            if keyshot is None:
+                return
+        try:
+            keyshot_task = keyshot.get_task(self._task.name())  # Or hardcode "Lighting"
+        except MappedNameError:
+            logger.info("{} task not find in keyshot {}-{}-{}".format(
+                self._task.name(), keyshot._film.name(), keyshot._sequence.name(), keyshot.name()))
+            return
+
+        work = keyshot_task.default_work()
+        work_file = work.get_direct_read_path()
+
+        blender_utils.append_blender_objects(work_file, collection_pattern="LT", suffix=False)
 
 
 class LightingContext(BlenderContext):
@@ -863,10 +900,9 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
-
     use_fx_locally = flow.Child(UseFxLocallyAction)
-    _fx_changed_list = dict()
-
+    import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
+    
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
@@ -1148,9 +1184,9 @@ class BlenderLightingWork(BlenderWork):
 
         if self is BlenderLightingWork:
             # Add Keyshot to the inputs
-            key_shot_product = self._shot.get_key_shot_task_product(self._task)
-            if key_shot_product:
-                self._task.inputs.add_input_from_product(key_shot_product)
+            keyshot_product = self._shot.get_keyshot_task_product(self._task)
+            if keyshot_product:
+                self._task.inputs.add_input_from_product(keyshot_product)
                 self._task.inputs.touch()
 
         is_update = job.update.get()
@@ -1550,7 +1586,7 @@ class BlenderLightingWork(BlenderWork):
     def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
 
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic, SKIP_IF_EXISTS
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
             set_active_collection, get_user_cameras
 
@@ -1559,7 +1595,7 @@ class BlenderLightingWork(BlenderWork):
         root_col = create_collection(self.default_collection_name(), suffix=False)
         cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
-        import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
+        import_alembic(product.get_direct_read_path(), "", SKIP_IF_EXISTS, scale=0.1, set_frame_range=False)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
