@@ -748,7 +748,7 @@ class InitSettingsAction(SmksAction):
 
 class ImportLightingKeyshot(SmksAction):
     """
-    Action that get the lighting from the Keyshot (that can be specify manually) 
+    Action which get the Keyshot lighting (that can be specify manually)
     """
 
     _shot = flow.Parent(6)
@@ -829,8 +829,13 @@ class ImportLightingKeyshot(SmksAction):
 
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        logger= logging.getLogger('kabaret.smks_studio.blender')
-        # Clean orphan to try get correct name even if old objects was named similarly
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+        if blender_utils.find_collection("LT"):
+            logger.info("Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(keyshot.name()))
+            return
+
+        # If old objects was named similarly, we need to clean orphan for avoiding automatic name increment
         bpy.ops.outliner.orphans_purge()
         keyshot_name = self.keyshot_name.get()
         if not keyshot_name:
@@ -851,12 +856,7 @@ class ImportLightingKeyshot(SmksAction):
         work = keyshot_task.default_work()
         work_file = work.get_direct_read_path()
 
-        if blender_utils.find_collection("LT"):
-            logger.info("Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(keyshot.name()))
-        else:
-            blender_utils.append_blender_objects(work_file,
-                                                 collection_pattern="LT",
-                                                 suffix=False)
+        blender_utils.append_blender_objects(work_file, collection_pattern="LT", suffix=False)
 
 
 class LightingContext(BlenderContext):
