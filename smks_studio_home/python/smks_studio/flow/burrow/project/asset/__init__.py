@@ -29,7 +29,7 @@ from ..casting import Casting
 from .asset_task import AssetProductTask
 from .ingest import IngestTask
 from .mod import ModTask
-from .setup import SetupTask
+from .setup import SetupTask, FacialTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .surfacing import SurfacingTask
 from .lookdev import LookdevTask
@@ -148,7 +148,7 @@ class Asset(TasksGroupTask):
         "Ingest": IngestTask,
         "Setup": SetupTask,
         "Mod": ModTask,
-        "Rig_body": SetupTask,
+        "Facial": FacialTask,
         "Surfacing": SurfacingTask,
         "Lookdev": LookdevTask,
         "Actorize": ActorizationTask,
@@ -157,6 +157,7 @@ class Asset(TasksGroupTask):
     TASKS_ORDER = {
         IngestTask: 1,
         SetupTask: 50,
+        FacialTask: 51,
         ModTask: 20,
         SurfacingTask: 40,
         LookdevTask: 45,
