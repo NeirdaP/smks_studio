@@ -764,10 +764,11 @@ class Jobs(flow.Map):
         '''
         raise NotImplementedError()
 
-    def create_job(self, show_console=False, force=False):
+    def create_job(self, show_console=False, force=False, job_type=None):
         """
-        :type show_console: bool
-        :type force: bool
+        :param bool show_console:
+        :param bool force:
+        :param type job_type: the type of the new job, should be a class inheriting from LocalJob
         :rtype: smks_studio.flow.common.jobs.local_job.LocalJob
         """
         import time
@@ -779,7 +780,7 @@ class Jobs(flow.Map):
         user = getpass.getuser()
         job_name = '%s_%s_%s' % (self._task_job.name(), time_str, user)
 
-        job = self.add(job_name)
+        job = self.add(job_name, object_type=job_type)
         job.user.set(user)
         job.timestamp.set(timestamp)
         job.show_console.set(show_console)
@@ -929,7 +930,13 @@ class SingleRunningJobs(Jobs):
     running_job = flow.relations.Connection(LocalJob).ui(editable=False)
     stop_current_job = flow.Child(StopCurrentJobAction)
 
-    def create_job(self, show_console=False, force=False):
+    def create_job(self, show_console=False, force=False, job_type=None):
+        """
+        :param bool show_console:
+        :param bool force:
+        :param type job_type: the type of the new job, should be a class inheriting from LocalJob
+        :rtype: smks_studio.flow.common.jobs.local_job.LocalJob
+        """
         if not self.ALLOW_MULTIPLE_RUNNING and not force and self.running_job.get()\
                 and self.running_job.get().is_running():
             raise RuntimeError("Cannot run a new Job when another is currently running")

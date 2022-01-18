@@ -82,6 +82,9 @@ class OpenEmptyRumbaAction(RumbaEdit):
 
 class OpenEmptyMaxAction(MaxEdit):
 
+    def _get_edited_path(self, button):
+        return None
+
     def _get_command_args(self, button):
         '''Overridden to not use any filename'''
         executable = self._get_executable(button)

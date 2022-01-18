@@ -67,6 +67,9 @@ class AssetTask(Task):
     
     asset = flow.Parent().ui(hidden=True)
 
+    def get_asset(self):
+        return self.asset
+
     def get_settings(self):
         return self.asset.get_settings()
     

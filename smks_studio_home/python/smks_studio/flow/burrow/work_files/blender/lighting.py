@@ -6,6 +6,7 @@ import os
 import logging
 
 from kabaret import flow
+from kabaret.flow import MappedNameError
 from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -745,6 +746,116 @@ class InitSettingsAction(SmksAction):
         logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
 
 
+class ImportLightingKeyshot(SmksAction):
+    """
+    Action which get the Keyshot lighting (that can be specify manually)
+    """
+
+    _shot = flow.Parent(6)
+    _task = flow.Parent(4)
+
+    OK = "Import collection LT from Keyshot"
+
+    main_info = flow.StringParam("Import the collection 'LT' (Lighting) from keyshot").ui(editor="label")
+
+    with flow.group("Search option"):
+        info_one = flow.StringParam("Search keyshot with the nomenclature bellow :").ui(editor="label")
+        info_two = flow.StringParam("SHOT or SEQ:SHOT or FILM:SEQ:SHOT").ui(editor="label")  # See with Lam if it's correct
+        keyshot_name = flow.Param("")
+
+    def needs_dialog(self):
+        return True
+
+    @classmethod
+    def find_relative_shot(cls, shot, relative_shot_name):
+        """
+        Search for a shot relatively to a given one using the nomenclature "SHOT_NAME" or "SEQUENCE_NAME:SHOT_NAME" or
+        "FILM_NAME:SEQUENCE_NAME:SHOT_NAME".
+        e.g: For an original shot in the project RR, in a film called Mission
+        :param shot:  Original shot object
+        :type shot: smks_studio.flow.burrow.project.shot.Shot
+        :param str relative_shot_name:  Relative shot name with the nomenclature above
+        :return: The relative shot
+        :rtype: `smks_studio.flow.burrow.project.shot.Shot`
+        """
+        relative_shot_split_name = relative_shot_name.split(":")
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+        if len(relative_shot_split_name) == 1:  # Search in the current sequence
+            try:
+                relative_shot = shot._sequence.shots.get_mapped(relative_shot_name)
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_name, shot._sequence.name()))
+                return
+
+        elif len(relative_shot_split_name) == 2:  # Search in the current film (e.g: SEQUENCE:SHOT)
+            try:
+                keyshot_sequence = shot._film.sequences.get_mapped(relative_shot_split_name[0])
+            except MappedNameError:
+                logger.info("{} sequence not found in film {}".format(relative_shot_split_name[0], shot._film.name()))
+                return
+            try:
+                relative_shot = keyshot_sequence.shots.get_mapped(relative_shot_name.split(":")[1])
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_split_name[1], keyshot_sequence.name()))
+                return
+
+        elif len(relative_shot_split_name) == 3:  # Search in the current film (e.g: FILM:SEQUENCE:SHOT)
+            try:
+                relative_shot_film = shot.root().project().films.get_mapped(relative_shot_split_name[0])
+            except MappedNameError:
+                logger.info("{} film not found in project {}".format(relative_shot_split_name[0], shot.root().project().name()))
+                return
+            try:
+                relative_shot_sequence = relative_shot_film.sequences.get_mapped(relative_shot_split_name[1])
+            except MappedNameError:
+                logger.info("{} sequence not found in film {}".format(relative_shot_split_name[1], relative_shot_film.name()))
+                return
+            try:
+                relative_shot = relative_shot_sequence.shots.get_mapped(relative_shot_split_name[2])
+            except MappedNameError:
+                logger.info("{} not found in sequence {}".format(relative_shot_split_name[2], relative_shot_sequence.name()))
+                return
+
+        return relative_shot
+
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+        if blender_utils.find_collection("LT"):
+            logger.info("Collection LT already exists in your scene. Skip adding LT collection from keyshot {}. ".format(keyshot.name()))
+            return
+
+        # If old objects was named similarly, we need to clean orphan for avoiding automatic name increment
+        bpy.ops.outliner.orphans_purge()
+        keyshot_name = self.keyshot_name.get()
+        if not keyshot_name:
+            keyshot = self._shot.get_keyshot()
+            if keyshot is self._shot:
+                logger.info("Please specify a shot name, this shot has no master except himself")
+        else:
+            keyshot = self.find_relative_shot(self._shot, keyshot_name)
+            if keyshot is None:
+                return
+        try:
+            keyshot_task = keyshot.get_task(self._task.name())  # Or hardcode "Lighting"
+        except MappedNameError:
+            logger.info("{} task not find in keyshot {}-{}-{}".format(
+                self._task.name(), keyshot._film.name(), keyshot._sequence.name(), keyshot.name()))
+            return
+
+        work = keyshot_task.default_work()
+        work_file = work.get_direct_read_path()
+
+        blender_utils.append_blender_objects(work_file, collection_pattern="LT", suffix=False)
+
+
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
@@ -754,6 +865,7 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
+    import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
     
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
@@ -1036,9 +1148,9 @@ class BlenderLightingWork(BlenderWork):
 
         if self is BlenderLightingWork:
             # Add Keyshot to the inputs
-            key_shot_product = self._shot.get_key_shot_task_product(self._task)
-            if key_shot_product:
-                self._task.inputs.add_input_from_product(key_shot_product)
+            keyshot_product = self._shot.get_keyshot_task_product(self._task)
+            if keyshot_product:
+                self._task.inputs.add_input_from_product(keyshot_product)
                 self._task.inputs.touch()
 
         is_update = job.update.get()
@@ -1438,7 +1550,7 @@ class BlenderLightingWork(BlenderWork):
     def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
 
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic, SKIP_IF_EXISTS
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
             set_active_collection, get_user_cameras
 
@@ -1447,7 +1559,7 @@ class BlenderLightingWork(BlenderWork):
         root_col = create_collection(self.default_collection_name(), suffix=False)
         cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
-        import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
+        import_alembic(product.get_direct_read_path(), "", SKIP_IF_EXISTS, scale=0.1, set_frame_range=False)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))

@@ -192,6 +192,7 @@ class BlenderWork(Work):
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import assignment
+        from smks_studio.flow.common.dcc_scripts.blender import alembic
 
         input_path = input.file_path()
         ext = os.path.splitext(input_path)[1]
@@ -210,7 +211,7 @@ class BlenderWork(Work):
                 collection = blender_utils.find_collection(namespace)
                 if collection and len(collection.all_objects):
                     return
-            blender_utils.import_alembic(input_path, namespace)
+            alembic.import_alembic(input_path, namespace)
         elif ext == '.blend':
             if namespace and is_update:
                 print("SKIP IMPORT of {}:{}".format(namespace, input))
@@ -293,6 +294,8 @@ class BlenderWork(Work):
 
         if not is_update:
             self.configure_scene(worker, source_path)
+
+        blender_utils.set_active_collection(default_collection.name)
 
         job.set_progress(75, 100, "Saving")
         blender_utils.save_scene(work_path)

@@ -58,6 +58,7 @@ class SupaSaveAction(flow.Action):
         else:
             utils.save_scene(filepath=work_file_path)
             work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
+            self._work.touch()
 
 
 class BlenderContext(SmksObject):
@@ -249,7 +250,6 @@ class BlenderEdit(EditAction):
 
         if self.root().session().debug_mode:
             args += ["--debug-python", "--start-console", "--log-level", "-1", "--debug"]
-
 
         edited_path = self._get_edited_path(button)
         if edited_path:
