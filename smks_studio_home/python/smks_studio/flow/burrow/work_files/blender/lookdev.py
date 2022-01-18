@@ -5,8 +5,6 @@ import os
 import re
 import logging
 
-import smks_studio.flow.common.dcc_scripts.blender.alembic
-
 try:
     from sqarf import QATest
 except ImportError:
