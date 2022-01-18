@@ -753,12 +753,14 @@ class OpenModMirrorAction(ActionMirror):
         super(OpenModMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._asset.mod.open_mod)
 
+
 class OpenSetupMirrorAction(ActionMirror):
     _asset = flow.Parent()
 
     def __init__(self, parent, name):
         super(OpenSetupMirrorAction, self).__init__(parent, name)
         self.set_mirrored_action(self._asset.setup.open_setup)
+
 
 class Asset(SmksObject, FolderMixin):
     """
@@ -784,7 +786,6 @@ class Asset(SmksObject, FolderMixin):
     open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
     open_setup = flow.Child(OpenSetupMirrorAction).ui(hidden=True, label="Open Setup")
 
-
     with flow.group("Actors"):
         shad_anim = flow.Child(ShadAnim)
         shad_render = flow.Child(ShadRender)
@@ -798,8 +799,8 @@ class Asset(SmksObject, FolderMixin):
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
     remove_asset = flow.Child(RemoveAssetAction).ui(hidden=True)
 
-    def get_bksn_set_name():
-        asset_config
+    def get_bksn_set_name(self):
+        return self.asset_config.get_bksn_set_name()
 
     def compute_child_value(self, child_value):
         if child_value == self.thumbnail:
