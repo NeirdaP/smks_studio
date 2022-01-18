@@ -766,9 +766,6 @@ class ImportLightingKeyshot(SmksAction):
     def needs_dialog(self):
         return True
 
-    def find_keyshot_from_shot(self):
-        return self.find_relative_shot(self._shot, self.keyshot_name.get())
-
     @classmethod
     def find_relative_shot(cls, shot, relative_shot_name):
         """
@@ -843,7 +840,7 @@ class ImportLightingKeyshot(SmksAction):
             if keyshot is self._shot:
                 logger.info("Please specify a shot name, this shot has no master except himself")
         else:
-            keyshot = self.find_keyshot_from_shot()
+            keyshot = self.find_relative_shot(self._shot, self.keyshot_name.get())
             if keyshot is None:
                 return
         try:
