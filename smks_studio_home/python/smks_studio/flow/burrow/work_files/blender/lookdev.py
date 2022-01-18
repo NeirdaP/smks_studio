@@ -369,6 +369,7 @@ class OpenSelectedAssetAction(SmksAction):
 
     _context = flow.Parent()
     _task = flow.Parent(4)
+    _shot = flow.Parent(6)
 
     def run(self, button):
         import bpy
@@ -384,16 +385,13 @@ class OpenSelectedAssetAction(SmksAction):
             logger.info("Asset selected as no reference ID")
             return
 
-        for input in self._task.get_inputs():
-            if reference_id == input.name():
-                asset = input.asset.source_object
-                lookdev_task = asset.get_task("Lookdev")
-                asset_work = lookdev_task.default_work()
-                asset_work.edit.run(asset_work.edit.OK)
+        asset = self._shot.casting.get_mapped(reference_id).casted.get()
+        lookdev_task = asset.get_task("Lookdev")
+        asset_work = lookdev_task.default_work()
+        asset_work.edit.run(asset_work.edit.OK)
 
-                # Add to open assets for being reload when we need the scene to be update
-                self._context._open_asset_list.append(asset.name())
-                break
+        # Add to open assets for being reload when we need the scene to be update
+        self._context._open_asset_list.append(asset.name())
 
 
 class ReloadOpenedAsset(SmksAction):
