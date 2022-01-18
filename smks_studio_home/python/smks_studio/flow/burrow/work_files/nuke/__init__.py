@@ -443,7 +443,7 @@ class NukeWork(Work):
         super(NukeWork, self).pre_build_work()
         # TODO: should be in a subclass of NukeWork (ShotNukeWork)
         try:
-            keyshot = self._asset.get_key_shot()
+            keyshot = self._asset.get_keyshot()
         except RuntimeError as e:
             pass
         else:
