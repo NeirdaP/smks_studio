@@ -744,6 +744,41 @@ class InitSettingsAction(SmksAction):
         self._work.apply_blender_settings()
         logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
 
+class UseFxLocallyAction(SmksAction):
+
+    main_info = flow.Param("").ui(editable=False)
+
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        import bpy
+        from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
+
+        try:
+            fx_col = bpy.data.collections['FX']
+        except KeyError:
+            print("There is no FX collection")
+            return
+
+        for vdb in bpy.data.volumes:
+            original_server_path = r'\\windfs.supamonks.local\Racine-DFS\Dossier-VDB'
+            server_transfert_path = r'\\Servervdb\VBS'
+            destination_path = r'C:\\Local_FX\{}'.format(self._work.name())
+
+            vdb_folder = os.path.dirname(vdb.filepath)
+            vdb_destination_folder = vdb_folder.replace(original_server_path, destination_path)
+            vdb_source_folder = vdb_folder.replace(original_server_path, server_transfert_path)
+
+            vdb.filepath = vdb.filepath.replace(original_server_path, destination_path)
+            copy_folder(vdb_source_folder, vdb_destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
+
+
+        for obj in fx_col:
+            # Todo find Mesh Sequence Cache et/ou Transform Modifier
+            # repath entre le nom original et celui du serveur
+            pass
+
+
 
 class LightingContext(BlenderContext):
 
@@ -754,6 +789,7 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
+    use_fx_locally = flow.Child(UseFxLocallyAction)
     
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
