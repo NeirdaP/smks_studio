@@ -840,7 +840,7 @@ class ImportLightingKeyshot(SmksAction):
             if keyshot is self._shot:
                 logger.info("Please specify a shot name, this shot has no master except himself")
         else:
-            keyshot = self.find_relative_shot(self._shot, self.keyshot_name.get())
+            keyshot = self.find_relative_shot(self._shot, keyshot_name)
             if keyshot is None:
                 return
         try:
