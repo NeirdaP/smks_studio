@@ -350,8 +350,8 @@ class MayaFacialWork(MayaSetupWork):
 
 class FacialTask(AssetProductTask):
     USE_ASSET_CASTING = True
-    TYPENAME = 'Mod'
-    ICON = 'mod'
+    TYPENAME = 'Facial'
+    ICON = 'facial'
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -363,7 +363,7 @@ class FacialTask(AssetProductTask):
         ]
 
     def env_namespace(self):
-        return "Mod"
+        return "Anim"
 
     def available_work_types(self):
         return [MayaFacialWork]
