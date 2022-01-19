@@ -711,7 +711,7 @@ class Shot(TasksGroupTask):
             pass
         return master_shot
 
-    def get_key_shot_task_product(self, task):
+    def get_keyshot_task_product(self, task):
         """
         Get the keyshot product of the shot.
         It will return nothing if the shot is a keyshot himself (except if it is override) or no information
@@ -719,25 +719,25 @@ class Shot(TasksGroupTask):
         :param task: 
         :return: Keyshot product of asked task
         """
-        key_shot = self.get_key_shot()
-        if not key_shot or key_shot is self:
+        keyshot = self.get_keyshot()
+        if not keyshot or keyshot is self:
             return None
         try:
-            key_task = key_shot.get_task(task.name())
+            key_task = keyshot.get_task(task.name())
         except Exception:
             logger = logging.getLogger("kabaret.smks_studio.shot")
             logger.warning("Cannot get {} task of Keyshot {} {} {}".format(task.name(),
-                                                                             key_shot._film.name(),
-                                                                             key_shot._sequence.name(),
-                                                                             key_shot.name()))
+                                                                             keyshot._film.name(),
+                                                                             keyshot._sequence.name(),
+                                                                             keyshot.name()))
             return None
         return key_task.default_product()
 
-    def get_key_shot(self):
+    def get_keyshot(self):
         """
         Get the first keyshot in the current sequence of the shot
-        or get the explicit keyshot that are given by the prodtracker
-        :return: Shot of the keyshot
+        or get the explicit keyshot that are given by the prodtracker.
+        :return: Shot of the keyshot or itself if it has no keyshot
         :rtype: `Shot`
         """
         project = self.root().project()
@@ -760,11 +760,11 @@ class Shot(TasksGroupTask):
             pass
         else:
             try:
-                key_shot = self._shots.get_mapped(keyshot_name)
+                keyshot = self._shots.get_mapped(keyshot_name)
             except flow.MappedNameError:
                 logger.warning("Cannot find Keyshot %s in the asset manager" % keyshot_name)
             else:
-                return key_shot
+                return keyshot
 
 
 
