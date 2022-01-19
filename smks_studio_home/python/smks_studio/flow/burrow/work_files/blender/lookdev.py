@@ -6,6 +6,7 @@ import re
 import logging
 
 from smks_kabaret.flow import SmksAction
+from smks_studio.flow.burrow.work_files.blender import BlenderWork
 
 try:
     from sqarf import QATest
@@ -18,8 +19,8 @@ from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LookdevContextMusterGroup, LookdevMusterGroup
+from smks_studio.flow.common.action.blender import SupaSaveAction
 
-from . import BlenderWork
 
 
 def repath_broken_textures(job, messager=None):
@@ -369,7 +370,7 @@ class OpenSelectedAssetAction(SmksAction):
 
     _context = flow.Parent()
     _task = flow.Parent(4)
-    _shot = flow.Parent(6)
+    _main_asset = flow.Parent(6)
 
     def run(self, button):
         import bpy
@@ -379,16 +380,19 @@ class OpenSelectedAssetAction(SmksAction):
             logger.info("Nothing selected")
             return
 
-        obj = selected_objects[0]
+        obj = selected_objects[0]  # Maybe in the future permit to open multiple asset simultaneously
         reference_id = obj.get("reference_id")
         if reference_id is None:
             logger.info("Asset selected as no reference ID")
             return
 
-        asset = self._shot.casting.get_mapped(reference_id).casted.get()
+        asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
         lookdev_task = asset.get_task("Lookdev")
         asset_work = lookdev_task.default_work()
         asset_work.edit.run(asset_work.edit.OK)
+
+        #Switching asset to the Work to get modification without publishing
+        obj.instance_collection.library.filepath = asset_work.get_work_file().path()
 
         # Add to open assets for being reload when we need the scene to be update
         self._context._open_asset_list.append(asset.name())
@@ -406,10 +410,85 @@ class ReloadOpenedAsset(SmksAction):
         open_asset_list = self._context._open_asset_list
         for library in bpy.data.libraries:
             for open_asset_name in open_asset_list:
-                if open_asset_name in library.name:
+                if open_asset_name in library.name:  # Maybe too permissif (it will reload similar assets)
                     library.reload()
         if open_asset_list:
             logging.getLogger('kabaret.smks_studio.blender').info("Open assets has been updated")
+
+class LightingSupaSave(SupaSaveAction):
+    """
+    Override of classic SupaSave, switch to valid files all the libraries that point into the working file.
+    Then publish and reswitch again. Notice that there will be a warning for each asset that has been open
+    """
+    _context = flow.Parent()
+
+    @classmethod
+    def extract_asset_name_from_file(cls, file_name):
+        """
+        Extract the asset name from the name file
+        e.g : CH_asset_name-ActorRenderHI.blend will return asset_name
+        :param (str) file_name: The asset file name
+        :return: The asset name
+        """
+        return "_".join(file_name.split("-")[0].split("_")[1:])
+
+    def run(self, button):
+        from smks_studio.utils.file import file_modification_date
+        import bpy
+
+        work_lib = dict()
+
+        for library in bpy.data.libraries:
+            lib_path = os.path.normpath(library.filepath)
+            if lib_path.split(os.sep)[-2] == "WORKS":
+                asset_name = self.extract_asset_name_from_file(os.path.basename(lib_path))
+                asset = self.root().project().assets.get_mapped(asset_name)
+                task = asset.get_task('Lookdev')
+                work_file = task.get_default_work().get_work_file()
+                valid_work_file = work_file.get_direct_read_path()
+
+                work_lib[asset_name] = [library, work_file.path()]
+
+                library.filepath = valid_work_file
+
+                if file_modification_date(valid_work_file) < file_modification_date(work_file.path()):
+                    logging.getLogger('kabaret.smks_studio.blender').info(
+                        "Problem with {}, please publish the asset the has been opened".format(asset_name))
+
+        super(LightingSupaSave, self).run(button)
+
+        # Then we switch again to the work file for the asset that has been changed
+        for asset, value in work_lib.items():
+            lib = value[0]
+            work_path = value[1]
+            lib.filepath = work_path
+
+class PublishSelectedAssetsAction(SmksAction):
+
+    _context = flow.Parent()
+    _main_asset = flow.Parent(6)
+
+    def run(self, button):
+        import bpy
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+        selected_objects = bpy.context.selected_objects
+        if selected_objects == []:
+            logger.info("Nothing selected")
+            return
+        for obj in selected_objects:
+            reference_id = obj.get("reference_id")
+            if reference_id is None:
+                logger.info("Asset selected as no reference ID")
+                return
+
+            asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
+            lookdev_task = asset.get_task("Lookdev")
+            asset_work = lookdev_task.default_work()
+
+            asset_work.publish.publish_message.set("Save with Publish Selected Tools")
+            asset_work.publish.validate.set(True)
+            asset_work.publish.run(asset_work.publish._PUBLISH_BUTTON)
+            logger.info("Asset {} as been publish".format(asset.name()))
 
 
 class LookdevContext(BlenderContext):
@@ -418,12 +497,13 @@ class LookdevContext(BlenderContext):
     _asset = flow.Parent(5)
 
     _open_asset_list = []
-
+    supa_save = flow.Child(LightingSupaSave)
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
     open_selected_asset = flow.Child(OpenSelectedAssetAction)
     reload_opened_asset = flow.Child(ReloadOpenedAsset)
+    publish_selected_asset = flow.Child(PublishSelectedAssetsAction)
     with flow.group("Muster"):
         muster = flow.Child(LookdevContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
