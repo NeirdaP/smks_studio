@@ -4,11 +4,11 @@ import os
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from smks_kabaret.flow import SmksObject
+from smks_kabaret.flow import SmksObject, SmksAction
 
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
-class SupaSaveAction(flow.Action):
+class SupaSaveAction(SmksAction):
     """
     Action that save the blender scene and publish the scene (and validate if the param is True)
     """
