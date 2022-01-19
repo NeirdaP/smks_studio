@@ -460,9 +460,12 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         original_name = col.name
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
+        # Todo: Steeve have to correct it
+        """ 
         if collection_name in bpy.data.collections:
             messager("Collection {} already exists".format(collection_name))
             continue
+        """
 
         col.name = collection_name
 
