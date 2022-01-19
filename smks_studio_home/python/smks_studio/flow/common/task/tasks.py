@@ -1,3 +1,4 @@
+import logging
 import os
 import csv
 import contextlib
@@ -19,6 +20,7 @@ from ..jobs.local_job import RunJobAction
 
 class TaskTypes(flow.values.ChoiceValue):
 
+    _tasks = flow.Parent(2)
     _add_action = flow.Parent()
 
     def __init__(self, parent, name):
@@ -38,6 +40,29 @@ class TaskTypes(flow.values.ChoiceValue):
     def get_task_type(self):
         return self.types[self.get()]
 
+    def _fill_ui(self, ui):
+        from smks_studio.utils.python.string import titlelized
+
+        super(TaskTypes, self)._fill_ui(ui)
+        label = self._tasks.name()
+        if label.endswith('s'):
+            label = label[:-1]
+        ui['label'] = titlelized(label) + ' Type'
+
+
+class TaskName(flow.values.Value):
+
+    _tasks = flow.Parent(2)
+
+    def _fill_ui(self, ui):
+        from smks_studio.utils.python.string import titlelized
+
+        super(TaskName, self)._fill_ui(ui)
+        label = self._tasks.name()
+        if label.endswith('s'):
+            label = label[:-1]
+        ui['label'] = titlelized(label) + ' Name'
+
 
 class AddTask(SmksAction):
     ICON = 'add'
@@ -46,7 +71,7 @@ class AddTask(SmksAction):
     CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add and Open It", "Add and Keep Going"
 
     task_type = flow.Param("", TaskTypes)
-    task_name = flow.Param("")
+    task_name = flow.Param("", TaskName)
 
     def needs_dialog(self):
         return True
@@ -551,6 +576,31 @@ class Tasks(SmksMap, FolderMixin):
             return get_settings()
         return dict()
 
+    def mapped_items(self, page_num=0, page_size=None):
+        items = super(Tasks, self).mapped_items(page_num, page_size)
+        try:
+            self._parent.get_task_order
+        except AttributeError as e:
+            logging.getLogger('kabaret.smks_studio.burrow').debug(str(e))
+        else:
+            for item in items:
+                order = self._parent.get_task_order(item)
+                self.set_mapped_score(item.name(), order)
+        return items
+
+    def reset_task_order(self):
+        items = super(Tasks, self).mapped_items()
+        try:
+            self._parent.get_task_order
+        except AttributeError as e:
+            logging.getLogger('kabaret.smks_studio.burrow').debug(str(e))
+            for item in items:
+                self.set_mapped_score(item.name(), 0)
+        else:
+            for item in items:
+                order = self._parent.get_task_order(item)
+                self.set_mapped_score(item.name(), order)
+
     def object_from_path(self, path):
         from kabaret import flow
 
@@ -574,6 +624,14 @@ class Tasks(SmksMap, FolderMixin):
                     if result:
                         return result
         return None
+
+    def add(self, name, object_type=None):
+        item = super(Tasks, self).add(name, object_type)
+        try:
+            self.set_mapped_score(name, self._parent.get_task_order(item))
+        except AttributeError as e:
+            logging.getLogger('kabaret.smks_studio.burrow').debug(str(e))
+        return item
 
 
 class TasksGroupTask(Task):

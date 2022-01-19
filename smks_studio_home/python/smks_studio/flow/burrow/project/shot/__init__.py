@@ -284,11 +284,20 @@ class Shot(TasksGroupTask):
         "Confo_Layout": LayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
-        "Confo_anim": ConfoAnimTask,
         "Confo_Anim": ConfoAnimTask,
         "Lighting": LightingTask,
         "Compositing": CompTask,
         "FX": FXTask
+    }
+
+    TASKS_ORDER = {
+        LayoutTask: 20,
+        CameraTask: 1,
+        AnimTask: 40,
+        ConfoAnimTask: 50,
+        LightingTask: 60,
+        CompTask: 70,
+        FXTask: 65
     }
 
     SHOT_TYPE = 'Shot'
@@ -309,7 +318,6 @@ class Shot(TasksGroupTask):
     extra_resources = flow.Child(ExtraResources)
     explore = flow.Child(ExploreEditAction)
 
-
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenShotProdTracker).ui(tooltip="Open the shot in the current production tracker")
         _sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker).ui(tooltip="Update tasks status, montage, and casting of the shot from production tracker")
@@ -317,6 +325,9 @@ class Shot(TasksGroupTask):
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
         self.reset_tasks_types()
+
+    def get_task_order(self, task):
+        return self.TASKS_ORDER.get(task.__class, 50) + 1 if 'confo' in task.name().lower() else 0
 
     def sd_id_matching(self, for_asset_parent=None):
         """
