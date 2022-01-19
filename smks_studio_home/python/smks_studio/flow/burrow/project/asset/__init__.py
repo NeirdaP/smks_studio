@@ -58,6 +58,8 @@ class IngestAction(ActionMirror):
 
 class AssetTasks(Tasks):
 
+    _asset = flow.Parent()
+
     def columns(self):
         return ["Title"]
 
@@ -196,6 +198,9 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
             self.get_task_of_type(ActorizationTask, create=True)
+
+    def get_task_order(self, task):
+        return self.TASKS_ORDER.get(task.__class__, 50)
 
     def get_bksn_set_name(self):
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
