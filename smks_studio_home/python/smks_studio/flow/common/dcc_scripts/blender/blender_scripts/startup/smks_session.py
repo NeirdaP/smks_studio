@@ -32,9 +32,20 @@ class SMKS_OT_Report(bpy.types.Operator):
     message: bpy.props.StringProperty()
     icon: bpy.props.StringProperty()
 
+    LEVEL_TO_ICON = {
+        "NONE": "NONE",
+        "DEBUG": "DEBUG",
+        "INFO": "INFO",
+        "HELP": "WARNING",
+        "ERROR": "ERROR",
+    }
+
     def execute(self, context):
         print(self.message)
-        self.report({self.icon}, self.message)
+        try:
+            self.report({self.LEVEL_TO_ICON.get(self.icon, "INFO")}, self.message)
+        except ValueError:
+            self.report({"INFO"}, self.message)
         return {"FINISHED"}
 
     def invoke(self, context, event):

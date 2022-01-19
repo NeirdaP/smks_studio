@@ -648,12 +648,9 @@ def load_external_scene_markers(blender_path, destination_scene=None):
 def create_collection(collectionName, parent=None, objects=None, suffix=True):
     """
     Create a collection if doesn't exists
-
-    Args:
-        collectionName (str): the collection name to create.
-        parent (blender object): a collection to link inside
-    Returns:
-        blender object: the collection
+    :param str collectionName: the collection name to create.
+    :param bpy.types.Object parent: a collection to link inside
+    :rtype: bpy.types.Collection
     """
     if suffix and not collectionName.rsplit('.', 1)[-1].startswith('0'):
         collectionName += '.001'
@@ -1358,12 +1355,10 @@ def exclude_from_view_layers(view_layers):
         for obj in selection:
             try:
                 bpy.data.collections[exclude_col_name].objects.link(obj)
-
             except:
                 continue
             try:
                 bpy.data.collections[view_layer].objects.unlink(obj)
-
             except:
                 continue
 
@@ -1372,9 +1367,21 @@ def exclude_from_view_layers(view_layers):
         exclude_lc.exclude = True
 
 
-def remove(to_delete):
+def remove(to_delete, trash=True):
     if not isinstance(to_delete, (list, set)):
         to_delete = [to_delete]
 
-    for obj in to_delete:
-        bpy.data.objects.remove(obj)
+    if trash:
+        trash_collection = create_collection("_TRASH.001")
+        for object in to_delete:
+            for object_collection in list(object.users_collection):
+                object_collection.objects.unlink(object)
+            trash_collection.objects.link(object)
+        for layer in bpy.context.scene.view_layers:
+            try:
+                layer.layer_collection.children['_TRASH.001'].exclude = True
+            except KeyError:
+                pass
+    else:
+        for obj in to_delete:
+            bpy.data.objects.remove(obj)
