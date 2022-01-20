@@ -395,7 +395,7 @@ class OpenSelectedAssetAction(SmksAction):
         obj.instance_collection.library.filepath = asset_work.get_work_file().path()
 
         # Add to open assets for being reload when we need the scene to be update
-        self._context._open_asset_list.append(asset.name())
+        self._context._opened_asset_list.append(asset.name())
 
 
 class ReloadOpenedAsset(SmksAction):
@@ -407,7 +407,7 @@ class ReloadOpenedAsset(SmksAction):
 
     def run(self, button):
         import bpy
-        open_asset_list = self._context._open_asset_list
+        open_asset_list = self._context._opened_asset_list
         for library in bpy.data.libraries:
             for open_asset_name in open_asset_list:
                 if open_asset_name in library.name:  # Maybe too permissif (it will reload similar assets)
@@ -467,30 +467,55 @@ class PublishSelectedAssetsAction(SmksAction):
 
     _context = flow.Parent()
     _main_asset = flow.Parent(6)
+    OK = "Publish and validate"
+    publish_all_opened_asset = flow.BoolParam(False)
+    publish_message = flow.Param("Save with Publish Selected Tools")
+    bl_description = "Blablablabloublou"
 
-    # Todo:  Add option to publish all opened assets
+    def needs_dialog(self):
+        return True
+
+    def publish_asset_lookdev(self, asset, logger):
+        """
+        Publish and validate the lookdev of the asset
+        :param asset:
+        :param logger:
+        :return:
+        """
+        lookdev_task = asset.get_task("Lookdev")
+        asset_work = lookdev_task.default_work()
+
+        asset_work.publish.publish_message.set(self.publish_message.get())
+        asset_work.publish.validate.set(True)
+        asset_work.publish.run(asset_work.publish._PUBLISH_BUTTON)
+        logger.info("Asset {} as been publish".format(asset.name()))
+
 
     def run(self, button):
         import bpy
         logger = logging.getLogger('kabaret.smks_studio.blender')
-        selected_objects = bpy.context.selected_objects
-        if selected_objects == []:
-            logger.info("Nothing selected")
+        if button == self.CANCEL:
             return
-        for obj in selected_objects:
-            reference_id = obj.get("reference_id")
-            if reference_id is None:
-                logger.info("Asset selected as no reference ID")
+
+        if not self.publish_all_opened_asset.get():
+            selected_objects = bpy.context.selected_objects
+            if selected_objects == []:
+                logger.info("Nothing selected")
                 return
+            for obj in selected_objects:
+                reference_id = obj.get("reference_id")
+                if reference_id is None:
+                    logger.info("Asset selected as no reference ID")
+                    return
 
-            asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
-            lookdev_task = asset.get_task("Lookdev")
-            asset_work = lookdev_task.default_work()
+                asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
+                self.publish_asset_lookdev(asset, logger)
+        else:
+            for asset_name in self._context._opened_asset_list:
+                asset = self.root().project().assets.get_mapped(asset_name)
+                self.publish_asset_lookdev(asset, logger)
+            logger.info("All opened assets has been publish")
 
-            asset_work.publish.publish_message.set("Save with Publish Selected Tools")
-            asset_work.publish.validate.set(True)
-            asset_work.publish.run(asset_work.publish._PUBLISH_BUTTON)
-            logger.info("Asset {} as been publish".format(asset.name()))
 
 
 class LookdevContext(BlenderContext):
@@ -498,7 +523,7 @@ class LookdevContext(BlenderContext):
     _work = flow.Parent()
     _asset = flow.Parent(5)
 
-    _open_asset_list = []
+    _opened_asset_list = []
     supa_save = flow.Child(LightingSupaSave)
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
