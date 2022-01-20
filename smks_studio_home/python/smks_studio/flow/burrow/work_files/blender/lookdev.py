@@ -415,7 +415,7 @@ class ReloadOpenedAsset(SmksAction):
         if open_asset_list:
             logging.getLogger('kabaret.smks_studio.blender').info("Open assets has been updated")
 
-class LightingSupaSave(SupaSaveAction):
+class LookdevSupaSaveAction(SupaSaveAction):
     """
     Override of classic SupaSave, switch to valid files all the libraries that point into the working file.
     Then publish and reswitch again. Notice that there will be a warning for each asset that has been open
@@ -426,7 +426,7 @@ class LightingSupaSave(SupaSaveAction):
     def extract_asset_name_from_file(cls, file_name):
         """
         Extract the asset name from the name file
-        e.g : CH_asset_name-ActorRenderHI.blend will return asset_name
+        e.g. : CH_asset_name-ActorRenderHI.blend will return asset_name
         :param (str) file_name: The asset file name
         :return: The asset name
         """
@@ -455,7 +455,7 @@ class LightingSupaSave(SupaSaveAction):
                     logging.getLogger('kabaret.smks_studio.blender').info(
                         "Problem with {}, please publish the asset the has been opened".format(asset_name))
 
-        super(LightingSupaSave, self).run(button)
+        super(LookdevSupaSaveAction, self).run(button)
 
         # Then we switch again to the work file for the asset that has been changed
         for asset, value in work_lib.items():
@@ -467,10 +467,11 @@ class PublishSelectedAssetsAction(SmksAction):
 
     _context = flow.Parent()
     _main_asset = flow.Parent(6)
-    OK = "Publish and validate"
-    publish_all_opened_asset = flow.BoolParam(False)
+
     publish_message = flow.Param("Save with Publish Selected Tools")
-    bl_description = "Blablablabloublou"
+    publish_all_opened_asset = flow.BoolParam(False)
+
+    OK = "Publish and validate"
 
     def needs_dialog(self):
         return True
@@ -478,16 +479,12 @@ class PublishSelectedAssetsAction(SmksAction):
     def publish_asset_lookdev(self, asset, logger):
         """
         Publish and validate the lookdev of the asset
-        :param asset:
+        :param asset: Asset we want to publish
         :param logger:
-        :return:
         """
         lookdev_task = asset.get_task("Lookdev")
-        asset_work = lookdev_task.default_work()
-
-        asset_work.publish.publish_message.set(self.publish_message.get())
-        asset_work.publish.validate.set(True)
-        asset_work.publish.run(asset_work.publish._PUBLISH_BUTTON)
+        asset_work = lookdev_task.default_work().file
+        asset_work.do_publish(publish_message=self.publish_message.get(), also_validate=True)
         logger.info("Asset {} as been publish".format(asset.name()))
 
 
@@ -499,19 +496,23 @@ class PublishSelectedAssetsAction(SmksAction):
 
         if not self.publish_all_opened_asset.get():
             selected_objects = bpy.context.selected_objects
-            if selected_objects == []:
+            if not selected_objects:
                 logger.info("Nothing selected")
                 return
             for obj in selected_objects:
                 reference_id = obj.get("reference_id")
                 if reference_id is None:
                     logger.info("Asset selected as no reference ID")
-                    return
+                    continue
 
                 asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
                 self.publish_asset_lookdev(asset, logger)
         else:
-            for asset_name in self._context._opened_asset_list:
+            opened_asset = self._context._opened_asset_list
+            if not opened_asset:
+                logger.info("Any asset has been open")
+                return
+            for asset_name in opened_asset:
                 asset = self.root().project().assets.get_mapped(asset_name)
                 self.publish_asset_lookdev(asset, logger)
             logger.info("All opened assets has been publish")
@@ -524,7 +525,7 @@ class LookdevContext(BlenderContext):
     _asset = flow.Parent(5)
 
     _opened_asset_list = []
-    supa_save = flow.Child(LightingSupaSave)
+    supa_save = flow.Child(LookdevSupaSaveAction)
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
