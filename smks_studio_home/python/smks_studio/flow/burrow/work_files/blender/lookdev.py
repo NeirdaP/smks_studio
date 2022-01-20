@@ -468,6 +468,8 @@ class PublishSelectedAssetsAction(SmksAction):
     _context = flow.Parent()
     _main_asset = flow.Parent(6)
 
+    # Todo:  Add option to publish all opened assets
+
     def run(self, button):
         import bpy
         logger = logging.getLogger('kabaret.smks_studio.blender')
