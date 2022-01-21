@@ -610,6 +610,9 @@ class Shot(TasksGroupTask):
     def get_scene_range(self):
         return self.montage.get_scene_range()
 
+    def set_scene_range(self, first, last):
+        self.montage.set_scene_rage(first, last)
+
     def get_range_with_preroll(self):
         return self.montage.get_range_with_preroll()
 
