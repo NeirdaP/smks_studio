@@ -215,8 +215,10 @@ class BlenderEdit(EditAction):
         env = super(BlenderEdit, self).get_environment_dict(button, for_rendering)
         python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__))).lower()
 
+        python_path = set(sys.path + env.get("PYTHONPATH", "").split(';'))
+
         PYTHONPATH = [
-            os.path.abspath(path) for path in sys.path
+            os.path.abspath(path) for path in python_path
             if python_dir not in os.path.realpath(path).lower()
         ]
         env["PYTHONPATH"] = ';'.join(PYTHONPATH)
