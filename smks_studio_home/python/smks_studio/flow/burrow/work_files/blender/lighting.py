@@ -748,11 +748,31 @@ class UseFxLocallyAction(SmksAction):
 
     main_info = flow.Param("").ui(editable=False)
 
+    _context = flow.Parent()
     _work = flow.Parent(2)
+    _sequence = flow.Parent(8)
+
+    def changed_fx_to_original_path(self, scene, variables):
+        # We need two parameter to make it works
+        for key, value in self._context._fx_changed_list.items():
+            print("Changed {} to original path {}".format(value[0].filepath, value[1]))
+            value[0].filepath = value[1]
+            """
+            LightingContext <_context>
+{'p50_vdb.0099': [<bpy_struct, Volume invalid>, '\\\\192.168.1.159\\ServerVDB_DFS\\VDBhoudini\\hi\\hi_houdini.0001.vdb', 'C:\\Local_FX\\SEQ0001\\VDBhoudini\\hi\\hi_houdini.0001.vdb'], 'WatefFall': [<bpy_struct, CacheFile invalid>, '\\\\192.168.1.159\\ServerVDB_DFS\\Main_Core_Mesh\\Waterfall_Main_Core_MESH.abc', 'C:\\Local_FX\\SEQ0001\\Main_Core_Mesh\\Waterfall_Main_Core_MESH.abc'], 'Ocean': [<bpy_struct, CacheFile invalid>, '\\\\192.168.1.159\\ServerVDB_DFS\\Water_Arena\\Water.abc', 'C:\\Local_FX\\SEQ0001\\Water_Arena\\Water.abc']}
+            """
+
+
+    def changed_fx_to_local_path(self, scene, variables):
+        # We need two parameter to make it works
+        for key, value in self._context._fx_changed_list.items():
+            print("Changed {} to local path again {}".format(value[0].filepath, value[2]))
+            value[0].filepath = value[2]
+
 
     def run(self, button):
         import bpy
-        from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
+        from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
 
         try:
             fx_col = bpy.data.collections['FX']
@@ -760,23 +780,54 @@ class UseFxLocallyAction(SmksAction):
             print("There is no FX collection")
             return
 
-        for vdb in bpy.data.volumes:
-            original_server_path = r'\\windfs.supamonks.local\Racine-DFS\Dossier-VDB'
-            server_transfert_path = r'\\Servervdb\VBS'
-            destination_path = r'C:\\Local_FX\{}'.format(self._work.name())
+        original_server_path = os.path.normpath(r"\\192.168.1.159\ServerVDB_DFS")
+        original_server_path2 = os.path.normpath(r'\\windfs.supamonks.local\Racine-DFS\Dossier-VDB')
+        server_transfer_path = os.path.normpath(r'\\Servervdb\VBS')
+        destination_path = os.path.normpath(r'C:\\Local_FX\{}'.format(self._sequence.name()))
+
+        for vdb in bpy.data.volumes:    # Switch all the VDB of the scene to local path and pull it
 
             vdb_folder = os.path.dirname(vdb.filepath)
             vdb_destination_folder = vdb_folder.replace(original_server_path, destination_path)
-            vdb_source_folder = vdb_folder.replace(original_server_path, server_transfert_path)
+            vdb_source_folder = vdb_folder.replace(original_server_path, server_transfer_path)
+            original_vdb_path = vdb.filepath
 
-            vdb.filepath = vdb.filepath.replace(original_server_path, destination_path)
             copy_folder(vdb_source_folder, vdb_destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
+            vdb.filepath = original_vdb_path.replace(original_server_path, destination_path)
+
+            self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath]
+
+        for obj in fx_col.all_objects:
+            try:
+                fx_cache = obj.modifiers["MeshSequenceCache"].cache_file
+            except KeyError:  # Probably a VDB
+                pass
+            else:
+                original_abc_path = os.path.normpath(fx_cache.filepath)
+                destination_abc_path = original_abc_path.replace(original_server_path, destination_path)
+                destination_folder = os.path.dirname(destination_abc_path)
+                source_transfer_path = original_abc_path.replace(original_server_path, server_transfer_path)
+                print(original_abc_path, "Original abc path")
+                print(destination_folder, "Destination abc path")
+                print(source_transfer_path, "Source abc path")
+
+                try:
+                    os.makedirs(destination_folder)
+                except OSError:
+                    pass
+
+                copy_file(source_transfer_path, destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
+
+                fx_cache.filepath = destination_abc_path
+                self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path]
 
 
-        for obj in fx_col:
-            # Todo find Mesh Sequence Cache et/ou Transform Modifier
-            # repath entre le nom original et celui du serveur
-            pass
+        if self.changed_fx_to_original_path not in bpy.app.handlers.save_pre:
+            bpy.app.handlers.save_pre.append(self.changed_fx_to_original_path)
+
+        if self.changed_fx_to_local_path not in bpy.app.handlers.save_post:
+            bpy.app.handlers.save_pre.append(self.changed_fx_to_local_path)
+
 
 
 
@@ -790,7 +841,9 @@ class LightingContext(BlenderContext):
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
     use_fx_locally = flow.Child(UseFxLocallyAction)
-    
+
+    _fx_changed_list = dict()
+
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
