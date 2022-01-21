@@ -30,6 +30,9 @@ class ModAlembic(Product):
             return MakeBlenderProductJob
         raise ValueError("Cannot process file source {}".format(source_path))
 
+    def get_maya_settings(self):
+        return self._task.get_settings().maya.as_dict()
+
     def build_from_maya(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
@@ -65,6 +68,7 @@ class ModAlembic(Product):
         utils.export_alembic(self.file.working_path(), meshes)
 
     def build(self, job, worker):
+
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
             pass
@@ -77,3 +81,4 @@ class ModAlembic(Product):
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
             self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
+            self.touch()
