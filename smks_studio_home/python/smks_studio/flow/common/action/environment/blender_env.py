@@ -337,23 +337,7 @@ class BlenderEnvironment(Environment):
             logger.info("Install plugin: %s" % plugin.name())
 
     def empty_file_content(self, filename):
-        import datetime
-        file_content = \
-            "//Blender ASCII %(version)s scene\n" \
-            "//Name: %(name)s\n" \
-            "//Last modified: %(date)s\n" \
-            "//Codeset: 1252\n" \
-            "requires blender \"%(version)s\";\n" \
-            "currentUnit -l centimeter -a degree -t pal;\n"\
-            "fileInfo \"application\" \"blender\";\n"\
-            "fileInfo \"product\" \"Blender %(version)s\";\n"\
-            "fileInfo \"version\" \"%(version)s\";\n"
-        file_content = file_content % dict(
-            version=self.get_value(self.version),
-            name=filename,
-            date=datetime.datetime.now().isoformat().replace('T', ' '),
-        )
-        return file_content
+        return ""
 
     def add_plugin(self, name, type):
         return self.plugins.add(name, type)

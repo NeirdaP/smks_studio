@@ -158,7 +158,7 @@ class Run_Action(Cmd):
     Update: This action store analytics to give information about how much an action is used and in which context
     """
 
-    ANALYTICS_DATA = None
+    ANALYTICS_DATA = dict()
     ANALYTICS_DATA_FILE = None
     ANALYTICS_FOLDER = r"P:\SYSTEM\K_Analytics"
 
@@ -173,7 +173,7 @@ class Run_Action(Cmd):
         cls.ANALYTICS_DATA_FILE = os.path.join(cls.ANALYTICS_FOLDER, now.strftime("%Y-%m-%d.json"))
         if os.path.isfile(cls.ANALYTICS_DATA_FILE):
             with open(cls.ANALYTICS_DATA_FILE, 'r') as fp:
-                cls.ANALYTICS_DATA = json.load(fp)
+                cls.ANALYTICS_DATA = json.load(fp) or dict()
         else:
             cls.ANALYTICS_DATA = dict()
 

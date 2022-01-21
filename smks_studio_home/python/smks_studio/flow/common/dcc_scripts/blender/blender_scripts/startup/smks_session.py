@@ -123,6 +123,7 @@ def install_kabaret_client():
     import sys
 
     third_party.activate_kabaret_blender_session()
+    third_party.install_smks_core()
 
     from blender_session.session import BlenderEmbeddedSession
     from blender_session.session.flow_view import FlowView, KABARET_PT_flow_page
