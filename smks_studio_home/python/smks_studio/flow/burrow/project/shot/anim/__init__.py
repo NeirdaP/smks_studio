@@ -312,12 +312,6 @@ class ShowMayaEditShotAction(SmksAction):
         editor.show()
 
 
-def _do_update_range(first, last):
-    import sys
-    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
-    maya_assets_module.set_range(first, last, lambda x: sys.stderr.write('%s\n' % (x,)))
-
-
 class UpdateRangeClientAction(flow.Action):
     _anim = flow.Parent(2)
 
