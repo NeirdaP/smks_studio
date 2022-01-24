@@ -327,7 +327,10 @@ class UpdateRangeClientAction(flow.Action):
 
     def run(self, button):
         if button == 'Confirm':
-            _do_update_range(*self._anim.get_scene_range())
+            import sys
+            from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
+            first, last = self._anim.get_scene_range()
+            maya_assets_module.set_range(first, last, lambda x: sys.stderr.write('%s\n' % (x,)))
             return self.get_result(close=True)
 
 
