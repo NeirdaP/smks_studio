@@ -312,9 +312,47 @@ class ShowMayaEditShotAction(SmksAction):
         editor.show()
 
 
+class UpdateRangeClientAction(flow.Action):
+    _anim = flow.Parent(2)
+
+    def get_buttons(self):
+        self.message.set('This will conform the scene playback range to the Montage range.')
+        return ['Confirm', 'Cancel']
+
+    def run(self, button):
+        if button == 'Confirm':
+            import sys
+            from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
+            first, last = self._anim.get_scene_range()
+            maya_assets_module.set_range(first, last, lambda x: sys.stderr.write('%s\n' % (x,)))
+            return self.get_result(close=True)
+
+
+class SaveRangeClientAction(flow.Action):
+    _OK_BUTT = 'Save Ranges to Montage'
+
+    _anim = flow.Parent(2)
+
+    def get_buttons(self):
+        self.message.set('This will update the Montage range to match the scene playback range.')
+        return [self._OK_BUTT, 'Cancel']
+
+    def run(self, button):
+        if button != self._OK_BUTT:
+            return
+        from smks_studio.flow.common.dcc_scripts.maya.utils import get_range
+
+        montage = self._anim.get_montage()
+        first, last = get_range()
+        montage.set_scene_range(first, last)
+        return self.get_result(close=True)
+
+
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
+    pull_range = flow.Child(UpdateRangeClientAction)
+    push_range = flow.Child(SaveRangeClientAction)
     create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
     update_inputs = flow.Child(UpdateInputsAction)
@@ -779,6 +817,12 @@ class MayaAnimWork(MayaWork):
 
     def update_is_available(self):
         return True
+
+    def get_scene_range(self):
+        return self._shot.get_scene_range()
+
+    def set_scene_range(self, first, last):
+        self._shot.set_scene_range(first, last)
 
 
 class BaseAnimTask(ShotProductTask):
