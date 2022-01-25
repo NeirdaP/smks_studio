@@ -36,6 +36,8 @@ class CameraAnimMayaProduct(CameraMayaProduct):
 
     FAMILY = "CameraAnim"
 
+    auto_update = True
+
 
 class ResetCamAction(SmksAction):
 
