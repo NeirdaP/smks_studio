@@ -266,6 +266,9 @@ class AddForModInput(SmksAction):
         input.initialize(do_publish=True, do_validate=True)
         self._inputs.touch()
 
+    def update_from_source(self, source, wait_timeout=0):
+        pass
+
 
 class ModInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForModInput)
