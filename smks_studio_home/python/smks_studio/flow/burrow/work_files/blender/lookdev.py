@@ -915,7 +915,8 @@ class BlenderLookdevWork(BlenderWork):
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(input_path)
                 createLookdev.rename_root(asset_type, asset_name)
-                shading.copy_mesh_properties(existing_objects, new_objects)
+                if is_update:
+                    shading.copy_mesh_properties(existing_objects, new_objects)
                 blender_utils.remove(existing_objects)
                 createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
             else:
