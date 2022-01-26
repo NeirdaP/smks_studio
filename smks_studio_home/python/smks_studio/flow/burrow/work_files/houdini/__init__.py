@@ -1,0 +1,202 @@
+import os
+import shutil
+from distutils import dir_util
+from kabaret import flow
+from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+from smks_studio.flow.common.file.houdini import HoudiniScene
+from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
+from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_kabaret.flow import SmksAction
+from smks_studio.flow.common.file.file import Folder
+from smks_studio.flow.common.action.edit_action import ExploreEditAction
+from smks_studio.utils.flow_utils import ActionMirror
+
+
+class PullCacheChoices(flow.values.MultiChoiceValue):
+    folder = flow.Parent(2).ui(hidden=True)
+
+    def choices(self):
+        files = list()
+        if not os.path.exists(self.folder.get_server_path()):
+            return []
+
+        for file in os.listdir(self.folder.get_server_path()):
+            files.append(file)
+
+        return files
+
+
+class PullCacheChoicesMirror(flow.values.MultiChoiceValue):
+    _work = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(PullCacheChoicesMirror, self).__init__(parent, name)
+        self._mirrored = self._work.cache.pull_cache.files
+        self.set(self._work.cache.pull_cache.files.get())
+
+    def choices(self):
+        return self._mirrored.choices()
+
+
+class PushCacheChoices(flow.values.MultiChoiceValue):
+    folder = flow.Parent(2).ui(hidden=True)
+
+    def choices(self):
+
+        files = list()
+        if not os.path.exists(self.folder.get_local_path()):
+            return []
+
+        for file in os.listdir(self.folder.get_local_path()):
+            files.append(file)
+
+        return files
+
+
+class PushCacheChoicesMirror(flow.values.MultiChoiceValue):
+    _work = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(PushCacheChoicesMirror, self).__init__(parent, name)
+        self._mirrored = self._work.cache.push_cache.files
+        self.set(self._work.cache.push_cache.files.get())
+
+    def choices(self):
+        return self._mirrored.choices()
+
+
+class PullCacheAction(SmksAction):
+    ICON = "pull"
+    _folder = flow.Parent()
+    files = flow.Param([], PullCacheChoices)
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == "Run":
+            for file in self.files.get():
+                local_path = os.path.join(self._folder.local_path.get(), file)
+                server_path = os.path.join(self._folder.get_server_path(), file)
+                if os.path.isfile(local_path):
+                    if not os.path.exists(self._folder.path()):
+                        os.makedirs(self._folder.path())
+                    shutil.copy2(server_path, local_path)
+                else:
+                    dir_util.copy_tree(server_path, local_path)
+
+    def action_brief(self):
+        return "Pulls the cache folder from the server to your local files"
+
+
+class PushCacheAction(SmksAction):
+    ICON = "push"
+    _folder = flow.Parent()
+    files = flow.Param([], PushCacheChoices)
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        if button == "Run":
+            for file in self.files.get():
+                local_path = os.path.join(self._folder.local_path.get(), file)
+                server_path = os.path.join(self._folder.get_server_path(), file)
+                if os.path.isfile(local_path):
+                    if not os.path.exists(self._folder.get_server_path()):
+                        os.makedirs(self._folder.get_server_path())
+                    shutil.copy2(local_path, server_path)
+                else:
+                    dir_util.copy_tree(local_path, server_path)
+
+    def action_brief(self):
+        return "Pushes the cache folder from your local files to the server"
+
+
+class ExploreLocalFolderEditAction(ExploreEditAction):
+    _folder = flow.Parent()
+
+    def _get_edited_path(self, button):
+        path = self._folder.local_path.get()
+        if not os.path.exists(path):
+            path = os.path.dirname(path)
+        return path.replace('/', '\\')
+
+
+class ExploreLocalFolderEditActionMirror(ActionMirror):
+    _work = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(ExploreLocalFolderEditActionMirror, self).__init__(parent, name)
+        self.set_mirrored_action(self._work.cache.explore_local_cache)
+
+
+class ExploreServerFolderEditActionMirror(ActionMirror):
+
+    _work = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(ExploreServerFolderEditActionMirror, self).__init__(parent, name)
+        self.set_mirrored_action(self._work.cache.explore)
+
+
+class PullCacheActionMirror(ActionMirror):
+    _work = flow.Parent()
+    files = flow.Param([], PullCacheChoicesMirror)
+    def __init__(self, parent, name):
+        super(PullCacheActionMirror, self).__init__(parent, name)
+        self.set_mirrored_action(self._work.cache.pull_cache)
+
+
+class PushCacheActionMirror(ActionMirror):
+    _work = flow.Parent()
+    files = flow.Param([], PushCacheChoicesMirror)
+
+    def __init__(self, parent, name):
+        super(PushCacheActionMirror, self).__init__(parent, name)
+        self.set_mirrored_action(self._work.cache.push_cache)
+
+
+class HoudiniFxCache(Folder):
+    _work = flow.Parent()
+    local_path = flow.Computed()
+    pull_cache = flow.Child(PullCacheAction)
+    push_cache = flow.Child(PushCacheAction)
+    explore_local_cache = flow.Child(ExploreLocalFolderEditAction)
+    explore = flow.Child(ExploreEditAction).ui(label="Explore Server Cache")
+
+    def compute_child_value(self, child_value):
+        if child_value is self.local_path:
+            self.local_path.set(self.get_local_path())
+        else:
+            super(HoudiniFxCache, self).compute_child_value(child_value)
+
+    def get_relative_path(self):
+        return os.path.splitdrive(os.path.join(self._work.path(), self.path_basename()))[1]
+
+    def get_server_path(self):
+        return os.path.join("//Servervdb/VBS", self.get_relative_path())
+
+    def get_local_path(self):
+        user_path = os.environ['USERPROFILE']
+        return user_path + self.get_relative_path()
+
+    def path(self):
+        return self.get_server_path()
+
+    def path_basename(self):
+        return os.path.splitext(self._work.get_work_file().path_basename())[0]
+
+
+class HoudiniWork(Work):
+    cache = flow.Child(HoudiniFxCache)
+    pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
+    push_cache = flow.Child(PushCacheActionMirror).ui(hidden=True)
+    explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror).ui(hidden=True)
+    explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror).ui(hidden=True)
+
+    def _injection_provider(self, slot_name, default_type):
+
+        return HoudiniScene
+
+
