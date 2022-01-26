@@ -744,6 +744,7 @@ class InitSettingsAction(SmksAction):
         self._work.apply_blender_settings()
         logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
 
+
 class UseFxLocallyAction(SmksAction):
     """
     Function to use FX locally. The action will pull all the FX locally and change the path of each of them.
@@ -862,8 +863,8 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
-    use_fx_locally = flow.Child(UseFxLocallyAction)
 
+    use_fx_locally = flow.Child(UseFxLocallyAction)
     _fx_changed_list = dict()
 
     with flow.group("Muster"):
