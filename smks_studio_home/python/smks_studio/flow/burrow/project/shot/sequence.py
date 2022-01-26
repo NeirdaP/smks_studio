@@ -135,9 +135,6 @@ class Sequence(TasksGroupTask):
             shots = sorted(shots, key=lambda shot: shot.montage.first.get())
         return shots
 
-    def get_scene_range(self):
-        return self.montage.get_scene_range()
-
     def get_casting(self):
         return self.casting
 

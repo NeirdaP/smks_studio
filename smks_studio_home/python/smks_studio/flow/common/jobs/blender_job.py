@@ -19,21 +19,6 @@ class BlenderJob(LocalJob):
         except AttributeError:
             return "Blender"
 
-    def get_environment_dict(self):
-        from .worker import worker
-
-        env = self.root().project().get_environment(self.get_environment_namespace())
-        env_dict = os.environ.copy()
-        if env:
-            env_dict = env.get_env(self, base_environment=env_dict)
-
-        python_path = [
-            os.path.dirname(worker.__file__)
-        ]
-
-        env_dict["PYTHONPATH"] = ';'.join(python_path)
-        return env_dict
-
     def get_blender_exe(self):
         env = self.root().project().get_environment(self.get_environment_namespace())
         try:
@@ -75,8 +60,7 @@ class BlenderJob(LocalJob):
         command_args.append("--debug-python")
         if template:
             command_args += ["--app-template", template]
-        command_args = command_args + ["--python-use-system-env", "--python",
-                                       blender_worker.__file__.replace(".pyc", ".py"), "--",  self.oid()]
+        command_args = command_args + ["--python", blender_worker.__file__.replace(".pyc", ".py"), "--",  self.oid()]
         return self._create_process(command_args)
 
 

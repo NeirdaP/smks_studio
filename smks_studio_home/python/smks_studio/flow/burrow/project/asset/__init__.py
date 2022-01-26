@@ -16,7 +16,7 @@ from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.settings.project_settings import Settings
-from smks_studio.flow.common.browsing.browser import Browser
+
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 
 from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE
@@ -29,7 +29,7 @@ from ..casting import Casting
 from .asset_task import AssetProductTask
 from .ingest import IngestTask
 from .mod import ModTask
-from .setup import SetupTask, FacialTask
+from .setup import SetupTask
 from .camera import MakeCameraJobs, SubmitMakeCameraJob
 from .surfacing import SurfacingTask
 from .lookdev import LookdevTask
@@ -57,8 +57,6 @@ class IngestAction(ActionMirror):
 
 
 class AssetTasks(Tasks):
-
-    _asset = flow.Parent()
 
     def columns(self):
         return ["Title"]
@@ -119,7 +117,6 @@ class AssetAssignedUser(AssignedUser):
             else:
                 self.set(user)
 
-
 class OpenAssetProdTracker(OpenProdTracker):
 
     def run(self, button):
@@ -131,18 +128,8 @@ class OpenAssetProdTracker(OpenProdTracker):
         os.startfile(prod_tracker.get_asset_link(id))
 
 
-class AssetSourcesFolder(Browser):
-
-    """
-    Copied from smks_studio.flow.organ.project.bank.asset.AssetSourcesFolder
-    """
-    asset = flow.Parent()
-
-    def get_root_path(self):
-        return self.asset.path()+'/'+self.name()
-
-
 class Asset(TasksGroupTask):
+
 
     ICON = "asset"
 
@@ -150,7 +137,7 @@ class Asset(TasksGroupTask):
         "Ingest": IngestTask,
         "Setup": SetupTask,
         "Mod": ModTask,
-        "Facial": FacialTask,
+        "Rig_body": SetupTask,
         "Surfacing": SurfacingTask,
         "Lookdev": LookdevTask,
         "Actorize": ActorizationTask,
@@ -159,7 +146,6 @@ class Asset(TasksGroupTask):
     TASKS_ORDER = {
         IngestTask: 1,
         SetupTask: 50,
-        FacialTask: 51,
         ModTask: 20,
         SurfacingTask: 40,
         LookdevTask: 45,
@@ -180,7 +166,6 @@ class Asset(TasksGroupTask):
     status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
 
-    sources = flow.Child(AssetSourcesFolder)
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
@@ -198,9 +183,6 @@ class Asset(TasksGroupTask):
             self.tasks.remove("Product_Creation")
         if not self.tasks.has_mapped_name(ActorizationTask.TYPENAME):
             self.get_task_of_type(ActorizationTask, create=True)
-
-    def get_task_order(self, task):
-        return self.TASKS_ORDER.get(task.__class__, 50)
 
     def get_bksn_set_name(self):
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name

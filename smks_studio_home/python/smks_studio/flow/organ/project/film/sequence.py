@@ -623,16 +623,16 @@ class Sequence(SmksObject, FolderMixin):
 
         path = base + '_shots_casting' + ext
         with open(path, 'wb') as csvfile:
-            csv_writer = csv.writer(csvfile, delimiter=';', quotechar='|', quoting=csv.QUOTE_MINIMAL)
+            csv_writer = csv.writer(csvfile, delimiter=';',
+                                    quotechar='|', quoting=csv.QUOTE_MINIMAL)
             csv_writer.writerow(['Shots', 'Casting'])
             for shot in self.shots.mapped_items():
                 csv_writer.writerow([shot.name()] + shot.casting.mapped_names())
         logging.getLogger('kabaret.smks_studio.sequence').info("CSV exported at %r" % path)
 
     def update_bab(self):
-        return  # disable it for now, it is not used
-        # self.blender_bab.make_bab.images.set(BABImageType.ALL)
-        # self.blender_bab.make_bab.run_without_confirm()
+        self.blender_bab.make_bab.images.set(BABImageType.ALL)
+        self.blender_bab.make_bab.run_without_confirm()
 
     def get_settings(self):
         return self.film.get_settings()

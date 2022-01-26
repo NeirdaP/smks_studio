@@ -12,7 +12,7 @@ from ..maya import MakeMayaProductJob
 class MayaAssetDescription(AssetDescriptionJson):
     FAMILY = 'MayaAssetDescription'
 
-    def get_make_product_job_type(self, for_source):
+    def get_make_product_job_type(self):
         return MakeMayaProductJob
 
     def open_scene(self):

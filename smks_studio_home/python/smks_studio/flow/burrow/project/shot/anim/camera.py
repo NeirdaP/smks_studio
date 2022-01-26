@@ -36,8 +36,6 @@ class CameraAnimMayaProduct(CameraMayaProduct):
 
     FAMILY = "CameraAnim"
 
-    auto_update = flow.BoolParam(True)
-
 
 class ResetCamAction(SmksAction):
 

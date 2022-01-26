@@ -745,6 +745,114 @@ class InitSettingsAction(SmksAction):
         self._work.apply_blender_settings()
         logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
 
+class UseFxLocallyAction(SmksAction):
+    """
+    Function to use FX locally. The action will pull all the FX locally and change the path of each of them.
+    If the users save the scene, the path will switch to server and switch again locally. 
+    """
+
+    main_info = flow.Param("").ui(editable=False)
+
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+    _sequence = flow.Parent(8)
+
+    def changed_fx_to_server_path(self, scene, variables):
+        """
+        Change all fx stored in fx_changed_list in server mode
+        :param scene: *We need two parameter to make it works*
+        :param variables: *We need two parameter to make it works*
+        """
+
+        for key, value in self._context._fx_changed_list.items():
+            if not value[3]:  # Fx already in server mode
+                continue
+            value[0].filepath = value[1]
+            value[3] = False
+
+    def changed_fx_to_local_path(self, scene, variables):
+        """
+        Change all fx stored in fx_changed_list in local mode
+        :param scene: *We need two parameter to make it works*
+        :param variables: *We need two parameter to make it works*
+        """
+        for key, value in self._context._fx_changed_list.items():
+            if value[3]:  # Fx already in local mode
+                continue
+            value[0].filepath = value[2]
+            value[3] = True
+
+    def run(self, button):
+        import bpy
+        from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
+
+        try:
+            fx_col = bpy.data.collections['FX']
+        except KeyError:
+            print("There is no FX collection")
+            return
+
+        original_server_path = os.path.normpath(r"\\windfs.supamonks.local\Racine-DFS\Dossier-VDB")
+        server_transfer_path = os.path.normpath(r'\\Servervdb\VBS')
+        destination_path = os.path.normpath(r'C:\\Kabaret\\Local_FX\{}'.format(self._sequence.name()))
+
+        for vdb in bpy.data.volumes:  # Pull all the vdb locally and switch the path
+
+            vdb_folder = os.path.dirname(vdb.filepath)
+            vdb_destination_folder = vdb_folder.replace(original_server_path, destination_path)
+            vdb_source_folder = vdb_folder.replace(original_server_path, server_transfer_path)
+            original_vdb_path = vdb.filepath
+
+            copy_folder(vdb_source_folder, vdb_destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
+
+            try:
+                is_local = self._context._fx_changed_list[vdb.name][3]
+            except KeyError:
+                vdb.filepath = original_vdb_path.replace(original_server_path, destination_path)
+                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+
+            else:
+                if is_local:
+                    continue
+                vdb.filepath = original_vdb_path.replace(original_server_path, destination_path)
+                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+
+
+        for obj in fx_col.all_objects:
+            try:
+                fx_cache = obj.modifiers["MeshSequenceCache"].cache_file
+            except KeyError:  # Probably a VDB, maybe check it to warn a problem
+                pass
+            else:
+                original_abc_path = os.path.normpath(fx_cache.filepath)
+                destination_abc_path = original_abc_path.replace(original_server_path, destination_path)
+                destination_folder = os.path.dirname(destination_abc_path)
+                source_transfer_path = original_abc_path.replace(original_server_path, server_transfer_path)
+
+                try:
+                    os.makedirs(destination_folder)
+                except OSError:
+                    pass
+
+                copy_file(source_transfer_path, destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
+
+                try:
+                    is_local = self._context._fx_changed_list[obj.name][3]
+                except KeyError:
+                    fx_cache.filepath = destination_abc_path
+                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
+                else:
+                    if is_local:
+                        continue
+                    fx_cache.filepath = destination_abc_path
+                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
+
+        if self.changed_fx_to_server_path not in bpy.app.handlers.save_pre:
+            bpy.app.handlers.save_pre.append(self.changed_fx_to_server_path)
+
+        if self.changed_fx_to_local_path not in bpy.app.handlers.save_post:
+            bpy.app.handlers.save_post.append(self.changed_fx_to_local_path)
+
 
 class ImportLightingKeyshot(SmksAction):
     """
@@ -865,6 +973,10 @@ class LightingContext(BlenderContext):
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
+    use_fx_locally = flow.Child(UseFxLocallyAction)
+
+    _fx_changed_list = dict()
+
     import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
     
     with flow.group("Muster"):

@@ -4,11 +4,11 @@ import os
 import kabaret.flow as flow
 
 # smks_studio.flow.organ imports
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksObject
 
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
-class SupaSaveAction(SmksAction):
+class SupaSaveAction(flow.Action):
     """
     Action that save the blender scene and publish the scene (and validate if the param is True)
     """
@@ -58,7 +58,6 @@ class SupaSaveAction(SmksAction):
         else:
             utils.save_scene(filepath=work_file_path)
             work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
-            self._work.touch()
 
 
 class BlenderContext(SmksObject):
@@ -215,10 +214,8 @@ class BlenderEdit(EditAction):
         env = super(BlenderEdit, self).get_environment_dict(button, for_rendering)
         python_dir = os.path.realpath(os.path.dirname(os.path.dirname(socket.__file__))).lower()
 
-        python_path = set(sys.path + env.get("PYTHONPATH", "").split(';'))
-
         PYTHONPATH = [
-            os.path.abspath(path) for path in python_path
+            os.path.abspath(path) for path in sys.path
             if python_dir not in os.path.realpath(path).lower()
         ]
         env["PYTHONPATH"] = ';'.join(PYTHONPATH)
@@ -252,6 +249,7 @@ class BlenderEdit(EditAction):
 
         if self.root().session().debug_mode:
             args += ["--debug-python", "--start-console", "--log-level", "-1", "--debug"]
+
 
         edited_path = self._get_edited_path(button)
         if edited_path:

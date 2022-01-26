@@ -12,7 +12,7 @@ from ..maya import MakeMayaProductJob
 
 class MayaSceneDescription(SceneDescriptionJson):
 
-    def get_make_product_job_type(self, for_source):
+    def get_make_product_job_type(self):
         return MakeMayaProductJob
 
     def open_scene(self):

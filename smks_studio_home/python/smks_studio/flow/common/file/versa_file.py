@@ -154,9 +154,6 @@ class VersaSystem(VersioningSystem):
     def add_to_versioning(self, file):
         from subprocess import list2cmdline
 
-        if self.is_versioned(file):
-            return
-
         try:
             os.makedirs(os.path.dirname(file.path()))
         except OSError:

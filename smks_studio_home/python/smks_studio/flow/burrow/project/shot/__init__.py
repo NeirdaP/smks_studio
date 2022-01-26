@@ -284,20 +284,11 @@ class Shot(TasksGroupTask):
         "Confo_Layout": LayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
+        "Confo_anim": ConfoAnimTask,
         "Confo_Anim": ConfoAnimTask,
         "Lighting": LightingTask,
         "Compositing": CompTask,
         "FX": FXTask
-    }
-
-    TASKS_ORDER = {
-        LayoutTask: 20,
-        CameraTask: 1,
-        AnimTask: 40,
-        ConfoAnimTask: 50,
-        LightingTask: 60,
-        CompTask: 70,
-        FXTask: 65
     }
 
     SHOT_TYPE = 'Shot'
@@ -318,6 +309,7 @@ class Shot(TasksGroupTask):
     extra_resources = flow.Child(ExtraResources)
     explore = flow.Child(ExploreEditAction)
 
+
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenShotProdTracker).ui(tooltip="Open the shot in the current production tracker")
         _sync_from_prod_tracker = flow.Child(UpdateShotFromProdTracker).ui(tooltip="Update tasks status, montage, and casting of the shot from production tracker")
@@ -325,9 +317,6 @@ class Shot(TasksGroupTask):
     def __init__(self, parent, name):
         super(Shot, self).__init__(parent, name)
         self.reset_tasks_types()
-
-    def get_task_order(self, task):
-        return self.TASKS_ORDER.get(task.__class, 50) + 1 if 'confo' in task.name().lower() else 0
 
     def sd_id_matching(self, for_asset_parent=None):
         """
@@ -539,6 +528,7 @@ class Shot(TasksGroupTask):
         """
         pass
 
+
     def update_from_prod_tracker(self):
         from smks_studio.flow.common.prod_trackers import InvalidIDError
 
@@ -609,9 +599,6 @@ class Shot(TasksGroupTask):
 
     def get_scene_range(self):
         return self.montage.get_scene_range()
-
-    def set_scene_range(self, first, last):
-        self.montage.set_scene_rage(first, last)
 
     def get_range_with_preroll(self):
         return self.montage.get_range_with_preroll()
@@ -714,7 +701,7 @@ class Shot(TasksGroupTask):
             pass
         return master_shot
 
-    def get_keyshot_task_product(self, task):
+    def get_key_shot_task_product(self, task):
         """
         Get the keyshot product of the shot.
         It will return nothing if the shot is a keyshot himself (except if it is override) or no information
@@ -722,25 +709,25 @@ class Shot(TasksGroupTask):
         :param task: 
         :return: Keyshot product of asked task
         """
-        keyshot = self.get_keyshot()
-        if not keyshot or keyshot is self:
+        key_shot = self.get_key_shot()
+        if not key_shot or key_shot is self:
             return None
         try:
-            key_task = keyshot.get_task(task.name())
+            key_task = key_shot.get_task(task.name())
         except Exception:
             logger = logging.getLogger("kabaret.smks_studio.shot")
             logger.warning("Cannot get {} task of Keyshot {} {} {}".format(task.name(),
-                                                                             keyshot._film.name(),
-                                                                             keyshot._sequence.name(),
-                                                                             keyshot.name()))
+                                                                             key_shot._film.name(),
+                                                                             key_shot._sequence.name(),
+                                                                             key_shot.name()))
             return None
         return key_task.default_product()
 
-    def get_keyshot(self):
+    def get_key_shot(self):
         """
         Get the first keyshot in the current sequence of the shot
-        or get the explicit keyshot that are given by the prodtracker.
-        :return: Shot of the keyshot or itself if it has no keyshot
+        or get the explicit keyshot that are given by the prodtracker
+        :return: Shot of the keyshot
         :rtype: `Shot`
         """
         project = self.root().project()
@@ -763,11 +750,11 @@ class Shot(TasksGroupTask):
             pass
         else:
             try:
-                keyshot = self._shots.get_mapped(keyshot_name)
+                key_shot = self._shots.get_mapped(keyshot_name)
             except flow.MappedNameError:
                 logger.warning("Cannot find Keyshot %s in the asset manager" % keyshot_name)
             else:
-                return keyshot
+                return key_shot
 
 
 

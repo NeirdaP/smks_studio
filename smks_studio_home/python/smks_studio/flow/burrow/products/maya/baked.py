@@ -44,10 +44,7 @@ class MayaAlembicGPUCache(MayaProduct):
 class MayaAlembicBaked(MayaProduct):
 
     FAMILY = 'Bake'
-
-    # scale maya scene to transform dm into meter,
-    # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
-    SCALE = 0.1
+    SCALE = 1.0
 
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive

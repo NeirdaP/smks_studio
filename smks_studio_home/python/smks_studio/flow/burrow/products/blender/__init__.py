@@ -31,7 +31,7 @@ class BlenderProduct(Product):
     def _injection_provider(self, slot_name, default_type):
         return BlenderScene
 
-    def get_make_product_job_type(self, for_source):
+    def get_make_product_job_type(self):
         return MakeBlenderProductJob
 
     def build(self, job, worker):

@@ -4,6 +4,7 @@ import os
 import sys
 import time
 import logging
+import signal
 import threading
 
 from six import text_type as unicode
@@ -61,13 +62,6 @@ class JobWarningHandler(logging.Handler):
 class WorkerSession(KabaretSession):
 
     def __init__(self, job_oid, name):
-        try:
-            import signal
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            signal = None
-
         super(WorkerSession, self).__init__(name, debug=False)
         self.debug_mode = True
         self.cmds.Cluster.connect_from_env()
@@ -94,9 +88,8 @@ class WorkerSession(KabaretSession):
         default_log_handler.setFormatter(self.log_formatter)
         self.logger.addHandler(default_log_handler)
 
-        if signal:
-            for sig in (signal.SIGABRT, signal.SIGTERM):
-                signal.signal(sig, self.cancel)
+        for sig in (signal.SIGABRT, signal.SIGTERM):
+            signal.signal(sig, self.cancel)
 
     def cancel(self):
         self.job.stop()

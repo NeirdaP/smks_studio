@@ -60,7 +60,7 @@ class MakeProductJobs(SingleRunningJobs):
     def add(self, name, object_type=None):
         if not object_type:
             try:
-                object_type = self._product.get_make_product_job_type(self._product.main_source.get())
+                object_type = self._product.get_make_product_job_type()
             except (NotImplementedError, AttributeError):
                 object_type = MakeProductJob
         return super(MakeProductJobs, self).add(name, object_type)
@@ -244,7 +244,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
             except AttributeError:
                 pass
 
-    def get_make_product_job_type(self, for_source):
+    def get_make_product_job_type(self):
         raise NotImplementedError()
 
     def build(self, job, worker):
@@ -283,8 +283,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         if not self.main_source.get():
             self._update_main_source()
 
-        job_type = self.get_make_product_job_type(self.main_source.get())
-        job = self.make_product_jobs.create_job(force=force, job_type=job_type)
+        job = self.make_product_jobs.create_job(force=force)
         self.configure_product_job(job, **kwargs)
         job.submit()
         self.make_product_jobs.touch()
@@ -396,10 +395,6 @@ class Product(BaseProduct):
         if default_type == Versionable:
             return File
         return super(Product, self)._injection_provider(slot_name, default_type)
-
-    def _apply_hooks(self, job, worker):
-        for hook in self.root().project().common_resources.hook_scripts.get_hooks(self):
-            hook.apply(self)
 
 
 class ExploreProductAction(ExploreEditAction):

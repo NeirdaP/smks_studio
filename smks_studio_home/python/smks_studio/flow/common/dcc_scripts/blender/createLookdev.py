@@ -64,8 +64,6 @@ def rename_object(obj, asset_type, asset_name):
                 )
         except AttributeError as e:
             print(e)
-    elif '.001' not in obj.name:
-        obj.name = obj.name.split('.', 1)[0] + '.001'
 
     return obj.name
 
@@ -86,7 +84,7 @@ def add_initial_name_attribute(obj):
 def clean_n_configure_meshes(meshes, asset_type, asset_name):
     for mesh in meshes:
         utils.set_object_as_current(mesh)
-        utils.freeze_transforms()
+        utils.reset_transforms()
         add_initial_name_attribute(mesh)
         rename_object(mesh, asset_type, asset_name)
 

@@ -1271,9 +1271,11 @@ def add_selection_to_set(name, messager=None):
     selected = cmds.ls(sl=True) or []
     messager('Populate %s set with %s.' % (name, selected))
     try:
+        print("AAAAAAAAAA")
         assert_selection_set_exists(name, messager)
         cmds.sets(selected, addElement=name)
     except:
+        print("OOOOOOOOOOOO")
         cmds.sets(name=name)
 
 

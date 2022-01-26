@@ -229,15 +229,15 @@ class ReversionSystem(VersioningSystem):
                 err_msg, ok = rvs.grab_empty()
                 if not ok:
                     raise Exception('Error while Grabbing empty:\n%s' % err_msg)
-                time.sleep(0.75)
+                time.sleep(1.0)
             msg, ok = rvs.publish(message)
             if not ok:
                 raise Exception(msg)
 
-        time.sleep(0.75)  # server acknowledgement
+        time.sleep(1.5)  # server acknowledgement
         if also_validate:
             return rvs.validate_version('HEAD')
-        time.sleep(0.75)
+        time.sleep(1)
         return None
 
     def revision_is_valid(self, file, rev_id):

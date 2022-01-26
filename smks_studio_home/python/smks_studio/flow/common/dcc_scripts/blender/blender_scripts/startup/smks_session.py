@@ -32,20 +32,9 @@ class SMKS_OT_Report(bpy.types.Operator):
     message: bpy.props.StringProperty()
     icon: bpy.props.StringProperty()
 
-    LEVEL_TO_ICON = {
-        "NONE": "NONE",
-        "DEBUG": "DEBUG",
-        "INFO": "INFO",
-        "HELP": "WARNING",
-        "ERROR": "ERROR",
-    }
-
     def execute(self, context):
         print(self.message)
-        try:
-            self.report({self.LEVEL_TO_ICON.get(self.icon, "INFO")}, self.message)
-        except ValueError:
-            self.report({"INFO"}, self.message)
+        self.report({self.icon}, self.message)
         return {"FINISHED"}
 
     def invoke(self, context, event):
@@ -58,7 +47,7 @@ class BlenderMessageBoxLogger(logging.Handler):
         logging.NOTSET: "NONE",
         logging.DEBUG: "DEBUG",
         logging.INFO: "INFO",
-        logging.WARN: "HELP",
+        logging.WARN: "QUESTION",
         logging.ERROR: "ERROR",
         logging.CRITICAL: "ERROR",
     }
@@ -85,16 +74,8 @@ class BlenderMessageBoxLogger(logging.Handler):
         else:
             context['window'] = window
             context['screen'] = window.screen
-
-        try:
-            bpy.ops.smks.report(context, icon=cls.LEVEL_TO_ICON[info_level], message=message)
-        except ValueError:
-            bpy.ops.smks.report(context, icon="INFO", message=message)
-        try:
-            bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
-        except ValueError:
-            bpy.context.window_manager.popup_menu(draw, title=title, icon="INFO")
-
+        bpy.ops.smks.report(context, icon=cls.LEVEL_TO_ICON[info_level], message=message)
+        bpy.context.window_manager.popup_menu(draw, title=title, icon=cls.LEVEL_TO_ICON[info_level])
 
     def emit(self, record):
         """
@@ -123,7 +104,6 @@ def install_kabaret_client():
     import sys
 
     third_party.activate_kabaret_blender_session()
-    third_party.install_smks_core()
 
     from blender_session.session import BlenderEmbeddedSession
     from blender_session.session.flow_view import FlowView, KABARET_PT_flow_page
@@ -196,6 +176,7 @@ def install_kabaret_client():
             for panel in self.panels:
                 bpy.utils.unregister_class(panel)
             super(SmksFlowView, self).delete_view()
+
 
     class SmksBlenderSession(BlenderEmbeddedSession):
 

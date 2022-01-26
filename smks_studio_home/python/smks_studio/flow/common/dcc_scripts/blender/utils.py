@@ -21,12 +21,6 @@ IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 blender_id_suffix_regex = re.compile(r"\.(\d{3})$")
 
 
-REPLACE_IF_EXISTS = 1
-UPDATE_IF_EXISTS = 2
-RENAME_IF_EXISTS = 3
-SKIP_IF_EXISTS = 4
-
-
 def get_pattern_from_sequence_directory(source_path):
     pattern = ''
     start_number, end_number = -1, -1
@@ -457,42 +451,27 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         if not id:
             id = col.name
         int_id = get_id(id)
-        original_name = col.name
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
-        # Todo: Steeve have to correct it
-        """ 
-        if collection_name in bpy.data.collections:
-            messager("Collection {} already exists".format(collection_name))
-            continue
-        """
+        print("Search for %s" % collection_name)
+        try:
+            instance = bpy.data.objects[collection_name]
+        except KeyError:
+            pass
 
-        col.name = collection_name
+        if not instance:
+            for object in bpy.data.objects:
+                if object.instance_type != "COLLECTION":
+                    continue
+                try:
+                    if object["reference_id"] == id:
+                        instance = object
+                except KeyError:
+                    pass
 
         if instanciate:
-            print("Search for %s" % collection_name)
-            try:
-                instance = bpy.data.objects[collection_name]
-            except KeyError:
-                pass
 
-            if not instance:
-                for object in bpy.data.objects:
-                    if object.instance_type != "COLLECTION":
-                        continue
-                    try:
-                        if object["reference_id"] == id:
-                            instance = object
-                            print("FOUND2 {}".format(instance))
-                            break
-                    except KeyError:
-                        pass
-            else:
-                print("FOUND {}".format(instance))
-
-            print("INSTANTIATE {}".format(collection_name))
             if not instance or instance.instance_type != "COLLECTION":
-                print("MAKE Collection {}".format(collection_name))
                 instance = bpy.data.objects.new(collection_name, None)
                 instance.instance_type = "COLLECTION"
 
@@ -508,7 +487,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
                         instance.rotation_quaternion = root[0].rotation_quaternion
 
             instance.instance_collection = col
-            instance["original_name"] = original_name
             instance["reference_id"] = id
 
             try:
@@ -519,7 +497,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             cols.add(instance)
 
         else:
-            print("LINK Collection {}".format(col))
             destination.children.link(col)
 
             col.make_local()
@@ -539,6 +516,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             for obj in col.all_objects:
                 from .lighting import switch_material_slot
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
+                # for slot in obj.material_slots:
+                #     mat = slot.material
+                #     if has_driver(mat):
+                #         switch_material_slot(obj, mat, make_local=True)
+                #         mat.name = re.sub(r"\.\d+$", ".%03d" % int_id, mat.name)
 
             cols.add(col)
 
@@ -648,12 +630,26 @@ def load_external_scene_markers(blender_path, destination_scene=None):
                     print(e)
 
 
+def import_alembic(alembic_path, namespace=""):
+    if namespace:
+        collection = create_collection(namespace)
+        set_active_collection(collection.name)
+        bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
+    else:
+        collection = bpy.context.collection
+    bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False)
+    return collection.all_objects
+
+
 def create_collection(collectionName, parent=None, objects=None, suffix=True):
     """
     Create a collection if doesn't exists
-    :param str collectionName: the collection name to create.
-    :param bpy.types.Object parent: a collection to link inside
-    :rtype: bpy.types.Collection
+
+    Args:
+        collectionName (str): the collection name to create.
+        parent (blender object): a collection to link inside
+    Returns:
+        blender object: the collection
     """
     if suffix and not collectionName.rsplit('.', 1)[-1].startswith('0'):
         collectionName += '.001'
@@ -915,10 +911,6 @@ def clean_transforms(objects):
         object.location = (0, 0, 0)
         object.rotation_euler = (0, 0, 0)
         object.scale = (1, 1, 1)
-
-
-def freeze_transforms(location=True, rotation=True, scale=True):
-    bpy.ops.object.transform_apply(location=location, rotation=rotation, scale=scale)
 
 
 def reset_transforms():
@@ -1358,10 +1350,12 @@ def exclude_from_view_layers(view_layers):
         for obj in selection:
             try:
                 bpy.data.collections[exclude_col_name].objects.link(obj)
+
             except:
                 continue
             try:
                 bpy.data.collections[view_layer].objects.unlink(obj)
+
             except:
                 continue
 
@@ -1370,21 +1364,4 @@ def exclude_from_view_layers(view_layers):
         exclude_lc.exclude = True
 
 
-def remove(to_delete, trash=True):
-    if not isinstance(to_delete, (list, set)):
-        to_delete = [to_delete]
 
-    if trash:
-        trash_collection = create_collection("_TRASH.001")
-        for object in to_delete:
-            for object_collection in list(object.users_collection):
-                object_collection.objects.unlink(object)
-            trash_collection.objects.link(object)
-        for layer in bpy.context.scene.view_layers:
-            try:
-                layer.layer_collection.children['_TRASH.001'].exclude = True
-            except KeyError:
-                pass
-    else:
-        for obj in to_delete:
-            bpy.data.objects.remove(obj)
