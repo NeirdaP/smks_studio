@@ -141,7 +141,7 @@ class AssetSourcesFolder(Browser):
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
 
-class ChangeAssetTaskAction(ChangeTaskTypeAction):
+class ChangeAssetTypeAction(ChangeTaskTypeAction):
     from smks_studio.flow.common.user import UserType
 
     USER_RESTRICTION = UserType.SUP
