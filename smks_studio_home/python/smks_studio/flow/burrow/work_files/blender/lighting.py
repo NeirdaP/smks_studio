@@ -857,7 +857,7 @@ class ImportLightingKeyshot(SmksAction):
 
 class UseFxLocallyAction(SmksAction):
     """
-    Function to use FX locally. The action will pull all the FX locally and change the path of each of them.
+    Action that permit to use FX locally. It will pull all the FX locally and change the path of each of them.
     If the users save the scene, the path will switch to server and switch again locally.
     """
 
@@ -895,16 +895,17 @@ class UseFxLocallyAction(SmksAction):
     def run(self, button):
         import bpy
         from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
+        logger = logging.getLogger('kabaret.smks_studio.blender')
 
         try:
             fx_col = bpy.data.collections['FX']
         except KeyError:
-            print("There is no FX collection")
+            logger.info("There is no 'FX' collection")
             return
 
-        original_server_path = os.path.normpath(r"\\windfs.supamonks.local\Racine-DFS\Dossier-VDB")
-        server_transfer_path = os.path.normpath(r'\\Servervdb\VBS')
-        destination_path = os.path.normpath(r'C:\\Kabaret\\Local_FX\{}'.format(self._sequence.name()))
+        original_server_path = os.path.normpath(r"\windfs.supamonks.local\Racine-DFS\Dossier-VDB")
+        server_transfer_path = os.path.normpath(r'\Servervdb\VBS')
+        destination_path = os.path.normpath(r'C:\Kabaret\Local_FX\{}'.format(self._sequence.name()))
 
         for vdb in bpy.data.volumes:  # Pull all the vdb locally and switch the path
 
