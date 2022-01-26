@@ -193,7 +193,7 @@ class Asset(TasksGroupTask):
         _sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
 
     with flow.group("Tech"):
-        change_type = flow.Child(ChangeAssetTaskAction)
+        change_type = flow.Child(ChangeAssetTypeAction)
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
