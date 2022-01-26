@@ -272,8 +272,8 @@ class ProductTask(Task):
     _group = flow.Parent(2)
     _references = flow.Child(References).ui(inline_view=True, expanded=True)  # Maybe useless so we hide it for now
 
-    inputs = flow.Child(Inputs).ui(expanded=False)
     works = flow.Child(Works).ui(expanded=True)
+    inputs = flow.Child(Inputs).ui(expanded=False)
     outputs = flow.Child(Products).ui(expanded=False)
 
     open_work = smks_flow.SmksRelative(default_type=flow.Action)
