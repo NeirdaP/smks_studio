@@ -19,7 +19,7 @@ from smks_studio.flow.common.settings.project_settings import Settings
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 
-from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE
+from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_DONE, ChangeTaskTypeAction
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
@@ -141,6 +141,10 @@ class AssetSourcesFolder(Browser):
     def get_root_path(self):
         return self.asset.path()+'/'+self.name()
 
+class ChangeAssetTaskAction(ChangeTaskTypeAction):
+    from smks_studio.flow.common.user import UserType
+
+    USER_RESTRICTION = UserType.SUP
 
 class Asset(TasksGroupTask):
 
@@ -187,6 +191,9 @@ class Asset(TasksGroupTask):
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenAssetProdTracker)
         _sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
+
+    with flow.group("Tech"):
+        change_type = flow.Child(ChangeAssetTaskAction)
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
