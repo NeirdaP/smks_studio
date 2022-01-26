@@ -503,80 +503,6 @@ class SwitchToActorProxy(SwitchActorAction):
         return BlenderActorRenderProxy.type_name()
 
 
-class ImportFxAction(SmksAction):
-    """
-    This action imports all found FX (only .vdb within sub-directories/ .abc within the root) in the valid cache folder
-    of the 'read-only' server.
-    """
-
-    _shot = flow.Parent(6)
-
-    def needs_dialog(self):
-        return True
-
-    def import_all_fx(self):
-
-        from smks_studio.flow.burrow.project.shot.fx import FXTask
-        from smks_studio.flow.common.dcc_scripts.blender.utils import find_collection, select_collection
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import create_cache_file
-        import bpy
-
-        fx_task = self._shot.get_task_of_type(FXTask)
-        fx_work = fx_task.get_default_work()
-        root = fx_work.cache.get_valid_read_path()
-
-        bpy.ops.outliner.orphans_purge()
-
-        # Create collection FX
-        if not find_collection("FX"):
-            fx_collection = bpy.data.collections.new("FX")
-            bpy.context.scene.collection.children.link(fx_collection)
-
-        # Select FX collection
-        select_collection("FX")
-
-        for object in os.listdir(root):
-            object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
-            if os.path.isdir(object_path):
-                for file in os.listdir(object_path):
-                    # Import the first vdb found
-                    if not os.path.splitext(file)[1] == ".vdb":
-                        continue
-                    filepath = os.path.join(object_path, file)
-
-                    bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
-                                                 relative_path=False, align='WORLD', location=(0, 0, 0),
-                                                 scale=(1, 1, 1))
-                    bpy.context.selected_objects[0].data.is_sequence = True
-                    bpy.context.selected_objects[0].data.frame_duration = len(
-                        os.listdir(object_path))  # Not important if there are too much frame
-                    break
-
-            else:
-                extension = os.path.splitext(object_path)[1]
-                if not extension == ".abc":
-                    logging.getLogger("kabaret.smks_studio.blender").info(
-                        "{} object not imported because '{}' not supported".format(object_path, extension))
-                    continue
-                cache_file = create_cache_file(object_path)
-                bpy.ops.mesh.primitive_cube_add()
-                split_name = os.path.splitext(object)
-                bpy.context.object.name = split_name[0]
-                bpy.context.object.data.name = split_name[0]
-                bpy.ops.object.modifier_add(type='MESH_SEQUENCE_CACHE')
-                modifier = bpy.context.object.modifiers['MeshSequenceCache']
-                modifier.cache_file = cache_file
-                modifier.object_path = cache_file.object_paths[0].path
-
-    def run(self, button):
-        import threading
-
-        if button == self.CANCEL:
-            return
-
-        threading.Thread(target=self.import_all_fx()).start()
-
-
 class ShowActorsManager(flow.Object):
 
     _asset = flow.Parent(6)
@@ -931,7 +857,7 @@ class ImportLightingKeyshot(SmksAction):
 
 class UseFxLocallyAction(SmksAction):
     """
-    Action that permit to use FX locally. It will pull all the FX locally and change the path of each of them.
+    Function to use FX locally. The action will pull all the FX locally and change the path of each of them.
     If the users save the scene, the path will switch to server and switch again locally.
     """
 
@@ -940,7 +866,6 @@ class UseFxLocallyAction(SmksAction):
     _context = flow.Parent()
     _work = flow.Parent(2)
     _sequence = flow.Parent(8)
-    _shot = flow.Parent(6)
 
     def changed_fx_to_server_path(self, scene, variables):
         """
@@ -967,58 +892,39 @@ class UseFxLocallyAction(SmksAction):
             value[0].filepath = value[2]
             value[3] = True
 
-    def needs_dialog(self):
-        # check if folder is update
-        # switch , switch and update
-        return True
-
     def run(self, button):
         import bpy
-        import subprocess
-        import sys
-        import smks_studio.utils.python.copy_tree_process as copy_tree_process
-        from smks_studio.flow.burrow.project.shot.fx import FXTask
-        logger = logging.getLogger('kabaret.smks_studio.blender')
-
+        from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
 
         try:
             fx_col = bpy.data.collections['FX']
         except KeyError:
-            logger.info("There is no 'FX' collection")
+            print("There is no FX collection")
             return
 
-        # Pull FX locally with a subprocess to have a progress bar using QT
-        fx_task = self._shot.get_task_of_type(FXTask)
-        fx_work = fx_task.get_default_work()
-        fx_read_server_path = fx_work.cache.get_valid_read_path()
-        fx_write_server_path = fx_work.cache.get_valid_write_path()
-        fx_destination_path = os.path.normpath(r'C:\Local_FX_Lighting\{}\{}\{}'.format(self._shot._film.name(),
-                                                                                       self._sequence.name(),
-                                                                                       self._shot.name()))
-        qt_env = os.environ.copy()
-        print(os.getenv("PYTHONDIR"), "python dir")
-        python_path = os.path.join(os.getenv("PYTHONDIR"), "python")
+        original_server_path = os.path.normpath(r"\\windfs.supamonks.local\Racine-DFS\Dossier-VDB")
+        server_transfer_path = os.path.normpath(r'\\Servervdb\VBS')
+        destination_path = os.path.normpath(r'C:\\Kabaret\\Local_FX\{}'.format(self._sequence.name()))
 
-        process = subprocess.Popen([python_path, copy_tree_process.__file__, fx_write_server_path, fx_destination_path],
-                                   env=qt_env,
-                                   stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE)
-        # out, err = process.communicate()  Useful for debug the copy_tree_process
-        process.wait()
+        for vdb in bpy.data.volumes:  # Pull all the vdb locally and switch the path
 
-        # Switching all path of vdb volumes and abc to local
-        for vdb in bpy.data.volumes:
+            vdb_folder = os.path.dirname(vdb.filepath)
+            vdb_destination_folder = vdb_folder.replace(original_server_path, destination_path)
+            vdb_source_folder = vdb_folder.replace(original_server_path, server_transfer_path)
             original_vdb_path = vdb.filepath
+
+            copy_folder(vdb_source_folder, vdb_destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
 
             try:
                 is_local = self._context._fx_changed_list[vdb.name][3]
             except KeyError:
-                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
+                vdb.filepath = original_vdb_path.replace(original_server_path, destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+
             else:
                 if is_local:
                     continue
-                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
+                vdb.filepath = original_vdb_path.replace(original_server_path, destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
 
 
@@ -1029,7 +935,16 @@ class UseFxLocallyAction(SmksAction):
                 pass
             else:
                 original_abc_path = os.path.normpath(fx_cache.filepath)
-                destination_abc_path = original_abc_path.replace(fx_read_server_path, fx_destination_path)
+                destination_abc_path = original_abc_path.replace(original_server_path, destination_path)
+                destination_folder = os.path.dirname(destination_abc_path)
+                source_transfer_path = original_abc_path.replace(original_server_path, server_transfer_path)
+
+                try:
+                    os.makedirs(destination_folder)
+                except OSError:
+                    pass
+
+                copy_file(source_transfer_path, destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
 
                 try:
                     is_local = self._context._fx_changed_list[obj.name][3]
@@ -1042,22 +957,17 @@ class UseFxLocallyAction(SmksAction):
                     fx_cache.filepath = destination_abc_path
                     self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
 
-        # For switch to server path before saving
         if self.changed_fx_to_server_path not in bpy.app.handlers.save_pre:
             bpy.app.handlers.save_pre.append(self.changed_fx_to_server_path)
 
-        # For switching again to local path after saving
         if self.changed_fx_to_local_path not in bpy.app.handlers.save_post:
             bpy.app.handlers.save_post.append(self.changed_fx_to_local_path)
-
 
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
-    _shot = flow.Parent(2)
 
     update_inputs = flow.Child(UpdateInputsAction)
-    import_fx = flow.Child(ImportFxAction)
     init_settings = flow.Child(InitSettingsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
@@ -1751,7 +1661,7 @@ class BlenderLightingWork(BlenderWork):
     def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
 
-        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic, SKIP_IF_EXISTS
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
             set_active_collection, get_user_cameras
 
@@ -1760,7 +1670,7 @@ class BlenderLightingWork(BlenderWork):
         root_col = create_collection(self.default_collection_name(), suffix=False)
         cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
-        import_alembic(product.get_direct_read_path(), scale=0.1, set_frame_range=False)
+        import_alembic(product.get_direct_read_path(), "", SKIP_IF_EXISTS, scale=0.1, set_frame_range=False)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
