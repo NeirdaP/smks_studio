@@ -8,6 +8,7 @@ from smks_studio.flow.common.file.file import Versionable
 
 import shutil
 
+
 class FXCacheWork(FolderWork):
     FAMILY = 'Lighting'
 
@@ -25,3 +26,7 @@ class FXCacheWork(FolderWork):
         from smks_studio.flow.common.file.file import Folder
         if isinstance(file, Folder):
             shutil.copytree(file.get_direct_read_path(), file.path(), dirs_exist_ok=True)
+
+    def build(self, job, worker):
+        self.file.add_to_versioning()
+
