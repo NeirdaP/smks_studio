@@ -289,7 +289,7 @@ class ClothFX(FXTask):
     def get_context_node(self):
         return self.maya_tools
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return 'CFX'
 
     def get_shot(self):

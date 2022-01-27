@@ -129,7 +129,7 @@ class Task(_Task):
 
     def compute_child_value(self, child_value):
         if child_value is self.environment_namespace:
-            child_value.set(self.env_namespace())
+            child_value.set(self.get_environment_namespace())
         else:
             super(Task, self).compute_child_value(child_value)
 

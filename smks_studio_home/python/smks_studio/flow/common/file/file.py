@@ -1199,7 +1199,7 @@ class File(Versionable, FileMixin):
 
     def get_environment_namespace(self):
         try:
-            return self._parent.env_namespace()
+            return self._parent.get_environment_namespace()
         except AttributeError:
             return None
 

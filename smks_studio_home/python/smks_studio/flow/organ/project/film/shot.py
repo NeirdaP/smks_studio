@@ -371,7 +371,7 @@ class CrowdShot(SmksObject, FolderMixin):
                            })
         return caches
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Crowd"
 
     def get_settings(self):
