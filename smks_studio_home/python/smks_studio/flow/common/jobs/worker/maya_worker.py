@@ -25,6 +25,13 @@ if __name__ == '__main__':
     logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_maya_python_environment()
 
+    print("UNLOAD plugins")
+    for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
+        if any(name in plugin for name in ('Bifrost', 'hairPhysical', 'MASH', 'game', 'Arnold', 'sceneAssembly')):
+            print("UNLOAD {}".format(plugin))
+            maya.cmds.pluginInfo(plugin, e=True, autoload=False)
+            maya.cmds.unloadPlugin(plugin, force=True)
+
     from worker import execute_job
 
     args = sys.argv[1:]
