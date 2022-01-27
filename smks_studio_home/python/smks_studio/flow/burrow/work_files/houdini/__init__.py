@@ -21,7 +21,7 @@ class PullCacheChoices(flow.values.MultiChoiceValue):
 
         for file in os.listdir(self.folder.get_server_path()):
             files.append(file)
-        print(files)
+
         return files
 
     def get(self):
@@ -108,13 +108,17 @@ class PullCacheAction(SmksAction):
         logger = logging.getLogger("kabaret.smks_studio.file")
 
         if button == "Run":
+            print(self.files.get())
             for file in self.files.get():
+                print(file)
                 local_path = os.path.join(self._folder.local_path.get(), file)
                 server_path = os.path.join(self._folder.get_server_path(), file)
-                if os.path.isfile(local_path):
+                if os.path.isfile(server_path):
+                    print("copy_file")
                     threading.Thread(target=copy_file, args=[server_path, self._folder.local_path.get()],
                                      kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
                 else:
+                    print("copy_folder")
                     threading.Thread(target=copy_folder, args=[server_path, local_path],
                                      kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
 
@@ -169,14 +173,23 @@ class ExploreLocalFolderEditAction(ExploreEditAction):
             path = os.path.dirname(path)
         return path.replace('/', '\\')
 
+
 class ExploreServerValidFolderAction(ExploreEditAction):
     _folder = flow.Parent()
 
     def _get_edited_path(self, button):
-        path = self._folder.local_path.get()
+        path = self._folder.valid_path.get()
         if not os.path.exists(path):
             path = os.path.dirname(path)
         return path.replace('/', '\\')
+
+
+class ExploreServerValidFolderActionMirror(ActionMirror):
+    _work = flow.Parent()
+
+    def __init__(self, parent, name):
+        super(ExploreServerValidFolderActionMirror, self).__init__(parent, name)
+        self.set_mirrored_action(self._work.cache.explore_valid_cache)
 
 
 class ExploreLocalFolderEditActionMirror(ActionMirror):
