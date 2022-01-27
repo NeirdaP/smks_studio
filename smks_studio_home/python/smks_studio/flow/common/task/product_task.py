@@ -291,6 +291,9 @@ class ProductTask(Task):
     def register_product_file_class(cls, product_file_class):
         cls.AVAILABLE_PRODUCT_TYPES.add(product_file_class)
 
+    def get_environment_namespace(self):
+        return self.TYPENAME
+
     def get_child_relative_oid(self, relation):
 
         if relation is ProductTask.open_work:
