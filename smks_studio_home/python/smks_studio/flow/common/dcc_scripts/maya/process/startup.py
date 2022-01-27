@@ -57,6 +57,17 @@ def clean_maya_covid():
                 fp.writelines(user_content)
 
 
+def unload_useless_plugins():
+    import maya.cmds
+
+    print("UNLOAD plugins")
+    for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
+        if any(name in plugin for name in ('Bifrost', 'hairPhysical', 'MASH', 'game', 'Arnold', 'sceneAssembly')):
+            print("UNLOAD {}".format(plugin))
+            maya.cmds.pluginInfo(plugin, e=True, autoload=False)
+            maya.cmds.unloadPlugin(plugin, force=True)
+
+
 def install_kabaret_ui_client():
     import maya.utils
 
@@ -285,6 +296,7 @@ def install_kabaret_ui_client():
         def start(self):
             from qtpy import QtCore
             clean_maya_covid()
+            unload_useless_plugins()
 
             if not self.main_window_manager:
                 self.main_window_manager = MayaWindowManager(self)
@@ -396,6 +408,8 @@ def generic_init():
     from smks_studio.utils.python.install_env import install_maya_python_environment
 
     install_maya_python_environment()
+
+    unload_useless_plugins()
 
     if not maya.cmds.about(batch=True):
         for plugin in ['AbcImport', 'AbcExport', 'cgfxShader']:

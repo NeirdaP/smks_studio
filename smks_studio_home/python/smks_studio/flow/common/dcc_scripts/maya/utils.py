@@ -1580,11 +1580,11 @@ def organize_sequencer(shot_cam, sequence_in, sequence_out, messager=None):
         shot_cam,
         shotName=shot_cam.split(':')[0],
         currentCamera=shot_cam,
-        startTime = sequence_in,
-        endTime = sequence_out,
-        sequenceStartTime = sequence_in,
-        sequenceEndTime = sequence_out
-        )
+        startTime=sequence_in,
+        endTime=sequence_out,
+        sequenceStartTime=sequence_in,
+        sequenceEndTime=sequence_out
+    )
 
 
 def add_sound(sound_path, sound_name, shot_in, messager=None):
