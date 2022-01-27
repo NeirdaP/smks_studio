@@ -218,6 +218,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def get_direct_read_path(self):
         return self.file.get_direct_read_path()
 
+    def do_publish(self, message, also_validate=False):
+        self.file.do_publish(message, also_validate)
+
     def get_version_path(self, version, in_repo=True):
         return self.file.get_version_path(version, in_repo=in_repo)
 

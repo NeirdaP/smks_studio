@@ -1169,9 +1169,9 @@ class PlayBlastManager(object):
         for shot in (maya.cmds.sequenceManager(listShots=True) or []):
             start = int(maya.cmds.shot(shot, q=True, sequenceStartTime=True))
             end = int(maya.cmds.shot(shot, q=True, sequenceEndTime=True))
+            camera = maya.cmds.ls(maya.cmds.shot(shot, q=True, currentCamera=True), camera=True)
 
             for frame in range(start, end+1):
-                camera = maya.cmds.shot(shot, q=True, currentCamera=True)
                 if camera and frame in frame_data:
                     frame_data[frame]['camera'] = camera
                     frame_data[frame]['camera_focal'] = self.eval_camera_focal(camera, frame)
