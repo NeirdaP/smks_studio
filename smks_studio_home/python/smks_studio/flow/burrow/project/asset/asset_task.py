@@ -185,9 +185,6 @@ class AssetProductTask(ProductTask):
     def get_asset(self):
         return self._asset
 
-    def env_namespace(self):
-        return 'Default'
-
     def get_default_work_type(self, for_basename=''):
         from smks_studio.flow.burrow.work_files.maya import MayaWork, MayaBinaryWork
         if for_basename.endswith('ma'):
