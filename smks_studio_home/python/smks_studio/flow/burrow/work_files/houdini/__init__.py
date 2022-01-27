@@ -169,6 +169,15 @@ class ExploreLocalFolderEditAction(ExploreEditAction):
             path = os.path.dirname(path)
         return path.replace('/', '\\')
 
+class ExploreServerValidFolderAction(ExploreEditAction):
+    _folder = flow.Parent()
+
+    def _get_edited_path(self, button):
+        path = self._folder.local_path.get()
+        if not os.path.exists(path):
+            path = os.path.dirname(path)
+        return path.replace('/', '\\')
+
 
 class ExploreLocalFolderEditActionMirror(ActionMirror):
     _work = flow.Parent()
@@ -206,24 +215,33 @@ class PushCacheActionMirror(ActionMirror):
 
 
 class HoudiniFxCache(Folder):
+    SERVER_PATH = "//Servervdb/VBS"
     _work = flow.Parent()
     local_path = flow.Computed()
+    valid_path = flow.Computed()
     pull_cache = flow.Child(PullCacheAction)
     push_cache = flow.Child(PushCacheAction)
     explore_local_cache = flow.Child(ExploreLocalFolderEditAction)
     explore = flow.Child(ExploreEditAction).ui(label="Explore Server Cache")
+    explore_valid_cache = flow.Child(ExploreServerValidFolderAction)
 
     def compute_child_value(self, child_value):
         if child_value is self.local_path:
             self.local_path.set(self.get_local_path())
+        elif child_value is self.valid_path:
+            self.valid_path.set(self.get_server_valid_path())
         else:
             super(HoudiniFxCache, self).compute_child_value(child_value)
+
 
     def get_relative_path(self):
         return os.path.splitdrive(os.path.join(self._work.path(), self.path_basename()))[1]
 
     def get_server_path(self):
-        return os.path.join("//Servervdb/VBS", self.get_relative_path())
+        return os.path.join(self.SERVER_PATH, self.get_relative_path())
+
+    def get_server_valid_path(self):
+        return os.path.join(self.SERVER_PATH, "VALID", self.get_relative_path())
 
     def get_local_path(self):
         user_path = os.environ['USERPROFILE']
@@ -235,9 +253,6 @@ class HoudiniFxCache(Folder):
     def path_basename(self):
         return os.path.splitext(self._work.get_work_file().path_basename())[0]
 
-class ValidFolderCache(HoudiniFxCache):
-    def path(self):
-        return self.
 
 class PublishHoudiniCacheAction(SmksAction):
     ICON = "rvs_publish"
@@ -248,7 +263,6 @@ class PublishHoudiniCacheAction(SmksAction):
 
     def run(self, button):
         print(self.cache.get())
-
 
 class HoudiniWork(Work):
     cache = flow.Child(HoudiniFxCache)
