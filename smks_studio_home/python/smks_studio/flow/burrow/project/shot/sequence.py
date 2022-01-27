@@ -7,11 +7,12 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 
-from smks_studio.flow.burrow.project.shot import Shots, ShotCasting, ShotTasks, ShotStatus, LayoutTask, CameraTask, \
+from smks_studio.flow.burrow.project.shot import Shots, Shot, ShotCasting, ShotTasks, ShotStatus, LayoutTask, CameraTask, \
     AnimTask, ConfoAnimTask, LightingTask, CompTask
 from smks_studio.flow.burrow.project.shot import Montage
-from smks_studio.flow.common.task import OpenProdTracker, UpdateFromProdTracker
-from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask
+from smks_studio.flow.common.task import OpenProdTracker
+from smks_studio.flow.common.task.tasks import TasksGroupTask
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.utils.flow_utils import ActionMirror
 
 
@@ -73,6 +74,82 @@ class SyncSequenceFromProdTracker(ActionMirror):
         return super(SyncSequenceFromProdTracker, self).run(button)
 
 
+class MakeMayaCamerasJob(MayaLocalJob):
+    _sequence = flow.Parent(2)
+    _jobs = flow.Parent()
+
+    version = flow.Param().ui(editable=False)
+
+    def get_environment_namespace(self):
+        return "Maya", "Anim"
+
+    def run_job(self, worker):
+        from smks_studio.utils.file import file_modification_date
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from ..asset.actors import MayaAnimActor
+        from ..shot.anim.camera import CameraMayaProduct
+
+        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+
+        maya_settings = self.get_maya_settings()
+        cam = self.root().project().assets.get_default_cam()
+
+        cam_actor = cam.get_task_of_type(ActorizationTask)
+        cam_product = cam_actor.get_product_of_type(MayaAnimActor, create=True)
+        source_path = cam_product.get_direct_read_path()
+
+        utils.open_new_scene("camera.ma", maya_settings, worker.message)
+
+        camera_parent = utils.make_transforms("CM_Main")
+        utils.import_file(source_path, parent=camera_parent, messager=worker.message)
+        utils.reap_references(True, worker.message)
+
+        for shot in self._sequence.shots.mapped_items():
+            shot_camera_task = shot.get_task_of_type(CameraTask, create=True)
+
+            existing_product = shot_camera_task.get_product_of_type(CameraMayaProduct)
+            if existing_product:
+                if file_modification_date(existing_product.get_direct_read_path()) > file_modification_date(source_path):
+                    worker.message("SKIP {}, it is up-to-date".format(shot))
+                    continue
+
+            shot_camera_task.inputs.clear()
+            shot_camera_task.works.clear()
+            shot_camera_task.products.clear()
+
+            shot_camera_task.inputs.add_input_from_product(cam_product)
+            # work = shot_camera_task.works.add_work_from(input, MayaCamWork)  # skip work step
+            output = shot_camera_task.products.add_product_from(None, CameraMayaProduct)
+
+            worker.message("Creating Shot Camera {}".format(output))
+            utils.save_scene(output.file_path(), worker.message)
+
+            worker.message("Publish {}".format(output))
+            output.do_publish("Shot Cam Init", True)
+        return None
+
+    def get_maya_settings(self):
+        return self._sequence.get_settings().get_maya_settings_dict()
+
+
+class SubmitMayaCamerasJob(RunJobAction):
+
+    def _configure_job(self, job, button):
+        pass
+
+    def _get_jobs(self, button):
+        return self._mng.parent
+
+
+class MakeMayaCamerasJobs(SingleRunningJobs):
+
+    submit = flow.Child(SubmitMayaCamerasJob)
+
+    @classmethod
+    def mapped_type(cls):
+        return MakeMayaCamerasJob
+
+
 class Sequence(TasksGroupTask):
 
     TYPENAME = "Sequence"
@@ -97,22 +174,28 @@ class Sequence(TasksGroupTask):
     sequence = flow.Param("").ui(hidden=True)
     shot = flow.Param("").ui(hidden=True)
 
+    index = flow.Param(0).ui(hidden=True)
+    montage = flow.Child(Montage)
+    status = flow.Child(ShotStatus)
+
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
 
+    explore = flow.Child(ExploreEditAction)
+
     with flow.group("Seq Actions"):
         remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
-
-    index = flow.Param(0).ui(hidden=True)
-    montage = flow.Child(Montage)
-    status = flow.Child(ShotStatus)
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)
         sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
 
-    explore = flow.Child(ExploreEditAction)
+    with flow.group("Pipe Stuff"):
+        make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
+
+    def get_task_order(self, task):
+        return Shot.TASKS_ORDER.get(task.__class, 50) + 1 if 'confo' in task.name().lower() else 0
 
     def is_sequence(self):
         return True
