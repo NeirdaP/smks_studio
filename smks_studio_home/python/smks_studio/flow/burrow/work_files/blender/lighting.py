@@ -502,6 +502,12 @@ class SwitchToActorProxy(SwitchActorAction):
     def get_actor_resolution(self):
         return BlenderActorRenderProxy.type_name()
 
+class ImportFxAction(SmksAction):
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
 
 class ShowActorsManager(flow.Object):
 
@@ -861,6 +867,7 @@ class LightingContext(BlenderContext):
     _work = flow.Parent()
 
     update_inputs = flow.Child(UpdateInputsAction)
+    import_fx = flow.Child(ImportFxAction)
     init_settings = flow.Child(InitSettingsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
