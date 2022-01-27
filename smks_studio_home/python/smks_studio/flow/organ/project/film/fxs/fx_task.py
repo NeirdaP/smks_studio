@@ -66,7 +66,7 @@ class FXTask(Task):
     def get_image_settings(self):
         return self.get_settings().image
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return 'FX'
 
     def get_montage(self):

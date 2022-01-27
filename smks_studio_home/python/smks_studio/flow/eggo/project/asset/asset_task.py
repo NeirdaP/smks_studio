@@ -65,7 +65,7 @@ class AssetTask(Task):
     
     asset = flow.Parent(2).ui(hidden=True)
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return self.name().title()
 
     def get_library(self):

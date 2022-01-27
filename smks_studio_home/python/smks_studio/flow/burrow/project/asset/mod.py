@@ -297,7 +297,7 @@ class ModTask(AssetProductTask):
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Mod"
 
     def available_work_types(self):
