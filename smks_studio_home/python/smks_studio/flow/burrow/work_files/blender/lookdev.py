@@ -556,9 +556,10 @@ class LookdevContext(BlenderContext):
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
-    open_selected_asset = flow.Child(OpenSelectedAssetAction)
-    reload_opened_asset = flow.Child(ReloadOpenedAsset)
-    publish_selected_asset = flow.Child(PublishSelectedAssetsAction)
+    with flow.group("Sets Tools"):
+        open_selected_asset = flow.Child(OpenSelectedAssetAction)
+        reload_opened_asset = flow.Child(ReloadOpenedAsset)
+        publish_selected_asset = flow.Child(PublishSelectedAssetsAction)
 
     with flow.group("Muster"):
         muster = flow.Child(LookdevContextMusterGroup)
