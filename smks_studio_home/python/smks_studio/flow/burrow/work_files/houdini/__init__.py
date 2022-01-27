@@ -21,8 +21,18 @@ class PullCacheChoices(flow.values.MultiChoiceValue):
 
         for file in os.listdir(self.folder.get_server_path()):
             files.append(file)
-
+        print(files)
         return files
+
+    def get(self):
+        checked_list = super(PullCacheChoices, self).get()
+        get_list = []
+
+        for checked in checked_list:
+            if checked in self.choices():
+                get_list.append(checked)
+
+        return get_list
 
 
 class PullCacheChoicesMirror(flow.values.MultiChoiceValue):
@@ -51,6 +61,16 @@ class PushCacheChoices(flow.values.MultiChoiceValue):
 
         return files
 
+    def get(self):
+        checked_list = super(PushCacheChoices, self).get()
+        get_list = []
+
+        for checked in checked_list:
+            if checked in self.choices():
+                get_list.append(checked)
+
+        return get_list
+
 
 class PushCacheChoicesMirror(flow.values.MultiChoiceValue):
     _work = flow.Parent(2)
@@ -67,7 +87,7 @@ class PushCacheChoicesMirror(flow.values.MultiChoiceValue):
 class PullCacheAction(SmksAction):
     ICON = "pull"
     _folder = flow.Parent()
-    files = flow.Param([""], PullCacheChoices)
+    files = flow.Param([], PullCacheChoices)
 
     def needs_dialog(self):
         return True
@@ -83,7 +103,7 @@ class PullCacheAction(SmksAction):
 
     def run(self, button):
         import threading
-        from smks_studio.utils.file import copy_folder, copy_file
+        from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
 
         logger = logging.getLogger("kabaret.smks_studio.file")
 
@@ -93,10 +113,10 @@ class PullCacheAction(SmksAction):
                 server_path = os.path.join(self._folder.get_server_path(), file)
                 if os.path.isfile(local_path):
                     threading.Thread(target=copy_file, args=[server_path, self._folder.local_path.get()],
-                                     kwargs={"logger": logger.info}).start()
+                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
                 else:
                     threading.Thread(target=copy_folder, args=[server_path, local_path],
-                                     kwargs={"logger": logger.info}).start()
+                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
 
     def action_brief(self):
         return "Pulls the cache folder from the server to your local files"
@@ -121,7 +141,7 @@ class PushCacheAction(SmksAction):
 
     def run(self, button):
         import threading
-        from smks_studio.utils.file import copy_folder, copy_file
+        from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
 
         logger = logging.getLogger("kabaret.smks_studio.file")
 
@@ -131,10 +151,10 @@ class PushCacheAction(SmksAction):
                 server_path = os.path.join(self._folder.get_server_path(), file)
                 if os.path.isfile(local_path):
                     threading.Thread(target=copy_file, args=[local_path, self._folder.get_server_path()],
-                                     kwargs={"logger": logger.info}).start()
+                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
                 else:
                     threading.Thread(target=copy_folder, args=[local_path, server_path],
-                                     kwargs={"logger": logger.info}).start()
+                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
 
     def action_brief(self):
         return "Pushes the cache folder from your local files to the server"
@@ -215,9 +235,24 @@ class HoudiniFxCache(Folder):
     def path_basename(self):
         return os.path.splitext(self._work.get_work_file().path_basename())[0]
 
+class ValidFolderCache(HoudiniFxCache):
+    def path(self):
+        return self.
+
+class PublishHoudiniCacheAction(SmksAction):
+    ICON = "rvs_publish"
+    cache = flow.Param([], PullCacheChoicesMirror)
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        print(self.cache.get())
+
 
 class HoudiniWork(Work):
     cache = flow.Child(HoudiniFxCache)
+    publish_cache = flow.Child(PublishHoudiniCacheAction)
     pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
     push_cache = flow.Child(PushCacheActionMirror).ui(hidden=True)
     explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror).ui(hidden=True)
