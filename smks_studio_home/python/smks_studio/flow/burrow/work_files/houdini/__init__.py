@@ -1,11 +1,8 @@
 import os
-import shutil
-from distutils import dir_util
+import logging
 from kabaret import flow
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 from smks_studio.flow.common.file.houdini import HoudiniScene
-from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
@@ -16,8 +13,10 @@ class PullCacheChoices(flow.values.MultiChoiceValue):
     folder = flow.Parent(2).ui(hidden=True)
 
     def choices(self):
-        files = list()
-        if not os.path.exists(self.folder.get_server_path()):
+
+        files = []
+
+        if not os.path.exists(self.folder.get_server_path()) or not os.listdir(self.folder.get_server_path()):
             return []
 
         for file in os.listdir(self.folder.get_server_path()):
@@ -68,22 +67,36 @@ class PushCacheChoicesMirror(flow.values.MultiChoiceValue):
 class PullCacheAction(SmksAction):
     ICON = "pull"
     _folder = flow.Parent()
-    files = flow.Param([], PullCacheChoices)
+    files = flow.Param([""], PullCacheChoices)
 
     def needs_dialog(self):
         return True
 
+    def get_buttons(self):
+        if self.files.get():
+            self.message.set("Choose files to pull from server to your local files")
+
+            return ["Cancel", "Run"]
+        else:
+            self.message.set("There is nothing to pull")
+            return ["Cancel"]
+
     def run(self, button):
+        import threading
+        from smks_studio.utils.file import copy_folder, copy_file
+
+        logger = logging.getLogger("kabaret.smks_studio.file")
+
         if button == "Run":
             for file in self.files.get():
                 local_path = os.path.join(self._folder.local_path.get(), file)
                 server_path = os.path.join(self._folder.get_server_path(), file)
                 if os.path.isfile(local_path):
-                    if not os.path.exists(self._folder.path()):
-                        os.makedirs(self._folder.path())
-                    shutil.copy2(server_path, local_path)
+                    threading.Thread(target=copy_file, args=[server_path, self._folder.local_path.get()],
+                                     kwargs={"logger": logger.info}).start()
                 else:
-                    dir_util.copy_tree(server_path, local_path)
+                    threading.Thread(target=copy_folder, args=[server_path, local_path],
+                                     kwargs={"logger": logger.info}).start()
 
     def action_brief(self):
         return "Pulls the cache folder from the server to your local files"
@@ -97,17 +110,31 @@ class PushCacheAction(SmksAction):
     def needs_dialog(self):
         return True
 
+    def get_buttons(self):
+        if self.files.get():
+            self.message.set("Choose files to push to server")
+
+            return ["Cancel", "Run"]
+        else:
+            self.message.set("There is nothing to push")
+            return ["Cancel"]
+
     def run(self, button):
+        import threading
+        from smks_studio.utils.file import copy_folder, copy_file
+
+        logger = logging.getLogger("kabaret.smks_studio.file")
+
         if button == "Run":
             for file in self.files.get():
                 local_path = os.path.join(self._folder.local_path.get(), file)
                 server_path = os.path.join(self._folder.get_server_path(), file)
                 if os.path.isfile(local_path):
-                    if not os.path.exists(self._folder.get_server_path()):
-                        os.makedirs(self._folder.get_server_path())
-                    shutil.copy2(local_path, server_path)
+                    threading.Thread(target=copy_file, args=[local_path, self._folder.get_server_path()],
+                                     kwargs={"logger": logger.info}).start()
                 else:
-                    dir_util.copy_tree(local_path, server_path)
+                    threading.Thread(target=copy_folder, args=[local_path, server_path],
+                                     kwargs={"logger": logger.info}).start()
 
     def action_brief(self):
         return "Pushes the cache folder from your local files to the server"
@@ -143,6 +170,7 @@ class ExploreServerFolderEditActionMirror(ActionMirror):
 class PullCacheActionMirror(ActionMirror):
     _work = flow.Parent()
     files = flow.Param([], PullCacheChoicesMirror)
+
     def __init__(self, parent, name):
         super(PullCacheActionMirror, self).__init__(parent, name)
         self.set_mirrored_action(self._work.cache.pull_cache)
