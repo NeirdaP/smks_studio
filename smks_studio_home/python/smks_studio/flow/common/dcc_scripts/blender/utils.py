@@ -460,12 +460,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         original_name = col.name
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
-        # Todo: Steeve have to correct it
-        """ 
+        print("GET Collection {}".format(collection_name))
+
         if collection_name in bpy.data.collections:
             messager("Collection {} already exists".format(collection_name))
             continue
-        """
 
         col.name = collection_name
 
@@ -1377,6 +1376,7 @@ def remove(to_delete, trash=True):
     if trash:
         trash_collection = create_collection("_TRASH.001")
         for object in to_delete:
+            object.name = "_" + object.name
             for object_collection in list(object.users_collection):
                 object_collection.objects.unlink(object)
             trash_collection.objects.link(object)
