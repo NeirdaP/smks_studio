@@ -75,6 +75,10 @@ class SyncSequenceFromProdTracker(ActionMirror):
 
 
 class MakeMayaCamerasJob(MayaLocalJob):
+    """
+    Initialize/Reset all shots cameras, get the project default camera and make a scene with this for each shot
+    It will create a CameraTask and a CameraMayaProduct in each shot
+    """
     _sequence = flow.Parent(2)
     _jobs = flow.Parent()
 
@@ -93,10 +97,13 @@ class MakeMayaCamerasJob(MayaLocalJob):
 
         maya_settings = self.get_maya_settings()
         cam = self.root().project().assets.get_default_cam()
+        shots = self._sequence.shots.mapped_items()
 
         cam_actor = cam.get_task_of_type(ActorizationTask)
         cam_product = cam_actor.get_product_of_type(MayaAnimActor, create=True)
         source_path = cam_product.get_direct_read_path()
+
+        worker.set_progress(1, 2+len(shots), "Init Camera Scene")
 
         utils.open_new_scene("camera.ma", maya_settings, worker.message)
 
@@ -104,7 +111,8 @@ class MakeMayaCamerasJob(MayaLocalJob):
         utils.import_file(source_path, parent=camera_parent, messager=worker.message)
         utils.reap_references(True, worker.message)
 
-        for shot in self._sequence.shots.mapped_items():
+        for i, shot in enumerate(shots):
+            worker.set_progress(2+i, 1 + len(shots), "Add camera to shot {}".format(shot))
             shot_camera_task = shot.get_task_of_type(CameraTask, create=True)
 
             existing_product = shot_camera_task.get_product_of_type(CameraMayaProduct)
