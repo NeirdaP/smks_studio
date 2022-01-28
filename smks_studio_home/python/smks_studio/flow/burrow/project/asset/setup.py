@@ -189,7 +189,7 @@ class ForSetupInput(VersionableInput):
     def _ingest_input(self, worker, main_source_path, input):
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput, VersionableInput
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
-        from  smks_studio.flow.common.dcc_scripts.maya import shading
+        from smks_studio.flow.common.dcc_scripts.maya import shading
 
         input_path = input.get_direct_read_path()
 

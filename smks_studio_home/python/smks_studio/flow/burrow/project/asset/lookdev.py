@@ -66,6 +66,8 @@ class LookdevTask(AssetProductTask):
 
     def __init__(self, parent, name):
         from . import SetTask
+        from smks_studio.flow.burrow.project.asset import CharTask
+
         super(LookdevTask, self).__init__(parent, name)
 
         if not len(self.works.mapped_names()):
@@ -78,7 +80,11 @@ class LookdevTask(AssetProductTask):
                 lookdev_set = self.inputs.get_mapped(self.LOOKDEV_INPUT)
             except flow.MappedNameError:
                 project = self.root().project()
-                lookdev_set = self.inputs.add_input_from_file(project.common_resources.lookdev_render_set,
+                if isinstance(self._asset, CharTask):
+                    render_settings = project.common_resources.lookdev_render_set_character
+                else:
+                    render_settings = project.common_resources.lookdev_render_set
+                lookdev_set = self.inputs.add_input_from_file(render_settings,
                                                               self.LOOKDEV_INPUT)
             lookdev_set.namespace.set("Lookdev Set")
             if len(self.outputs.mapped_names()) < 2:
