@@ -12,6 +12,8 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 class ModAlembic(Product):
     FAMILY = 'MeshExport'
 
+    auto_update = flow.BoolParam(True)
+
     scale = flow.Param(1.0)
 
     def _injection_provider(self, slot_name, default_type):

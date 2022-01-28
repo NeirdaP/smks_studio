@@ -266,7 +266,6 @@ class BakeAssetAnimGroup(SmksObject):
     jobs = flow.Child(AssetAnimBakedJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
-
 class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
 
     ICON = 'muster'
