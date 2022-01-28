@@ -229,7 +229,7 @@ class ValidateHoudiniCacheAction(AbstractCopyFolderAction):
         return self._folder.get_server_path()
 
     def destination_folder_path(self):
-        return self._folder.get_valid_path()
+        return self._folder.get_valid_write_path()
 
     def run(self, button):
         super(ValidateHoudiniCacheAction, self).run(button)
@@ -245,7 +245,9 @@ class ValidateHoudiniCacheActionMirror(ActionMirror):
 
 
 class HoudiniFxCache(Folder):
-    SERVER_PATH = "//Servervdb/VBS"
+    WRITE_SERVER_PATH = "//Servervdb/VBS"
+    READ_SERVER_PATH = "//windfs.supamonks.local/Racine-DFS/Dossier-VDB"
+    VALID_FOLDER_NAME = "VALID"
     _work = flow.Parent()
     local_path = flow.Computed()
     valid_path = flow.Computed()
@@ -260,7 +262,7 @@ class HoudiniFxCache(Folder):
         if child_value is self.local_path:
             self.local_path.set(self.get_local_path())
         elif child_value is self.valid_path:
-            self.valid_path.set(self.get_valid_path())
+            self.valid_path.set(self.get_valid_write_path())
         else:
             super(HoudiniFxCache, self).compute_child_value(child_value)
 
@@ -268,10 +270,13 @@ class HoudiniFxCache(Folder):
         return os.path.splitdrive(os.path.join(self._work.path(), self.path_basename()))[1][1:]
 
     def get_server_path(self):
-        return os.path.join(self.SERVER_PATH, self.get_relative_path())
+        return os.path.join(self.WRITE_SERVER_PATH, self.get_relative_path())
 
-    def get_valid_path(self):
-        return os.path.join(self.SERVER_PATH, "VALID", self.get_relative_path())
+    def get_valid_write_path(self):
+        return os.path.join(self.WRITE_SERVER_PATH, self.VALID_FOLDER_NAME, self.get_relative_path())
+
+    def get_valid_read_path(self):
+        return os.path.join(self.READ_SERVER_PATH, self.VALID_FOLDER_NAME, self.get_relative_path())
 
     def get_local_path(self):
         user_path = os.environ['USERPROFILE']
