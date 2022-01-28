@@ -115,10 +115,10 @@ class PullCacheAction(AbstractCopyFolderAction):
     files = flow.Param([], PullCacheChoices)
 
     def source_folder_path(self):
-        return self._folder.get_local_path()
+        return self._folder.get_server_path()
 
     def destination_folder_path(self):
-        return self._folder.get_server_path()
+        return self._folder.get_local_path()
 
     def get_buttons(self):
         if self.files.get():
@@ -139,10 +139,10 @@ class PushCacheAction(AbstractCopyFolderAction):
     files = flow.Param([], PushCacheChoices)
 
     def source_folder_path(self):
-        return self._folder.get_server_path()
+        return self._folder.get_local_path()
 
     def destination_folder_path(self):
-        return self._folder.get_local_path()
+        return self._folder.get_server_path()
 
     def get_buttons(self):
         if self.files.get():
