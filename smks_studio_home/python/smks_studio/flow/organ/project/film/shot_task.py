@@ -70,7 +70,7 @@ class MayaShotTaskScene(MayaScene):
         return self.shot_basename() + task_name+ext
 
     def get_environment_namespace(self):
-        return self._shot_task.env_namespace()
+        return self._shot_task.get_environment_namespace()
     
     def local_dependencies_path(self):
         dirname = os.path.dirname(self.local_file.get())
@@ -125,7 +125,7 @@ class ShotTask(Task):
     def get_image_settings(self):
         return self.get_settings().image
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return self.name().title()
 
     def get_montage(self):

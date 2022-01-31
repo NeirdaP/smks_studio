@@ -154,13 +154,16 @@ class VersaSystem(VersioningSystem):
     def add_to_versioning(self, file):
         from subprocess import list2cmdline
 
-        if self.is_versioned(file):
-            return
-
+        file_path = file.path()
         try:
-            os.makedirs(os.path.dirname(file.path()))
+            os.makedirs(os.path.dirname(file_path))
         except OSError:
             pass
+
+        if self.is_versioned(file):
+            if not os.path.isfile(file_path):
+                open(file_path, 'w').close()
+            return
 
         if file.is_folder():
             self.send_command('add_folder "%s"' % file.path())
