@@ -319,8 +319,8 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_direct_read_path(self):
         return self.file.get_direct_read_path()
 
-    def env_namespace(self):
-        return self._task.env_namespace()
+    def get_environment_namespace(self):
+        return self._task.get_environment_namespace()
 
     def child_value_changed(self, child_value):
         if child_value is self.basename:

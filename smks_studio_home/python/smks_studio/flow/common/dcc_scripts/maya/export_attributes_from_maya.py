@@ -274,11 +274,17 @@ def export_camera_attributes(camera, json_path, start, end):
     data = {}
     for attr in cmds.listAttr(camera):
         cam_attr = "{}.{}".format(camera, attr)
-        key_values = cmds.keyframe(cam_attr, q=True, vc=True)
+
+        try:
+            key_values = cmds.keyframe(cam_attr, q=True, vc=True)
+        except ValueError:
+            continue
+
+        if attr not in data:
+            data[attr] = dict()
 
         if key_values:
             cmds.bakeResults(cam_attr, t=(start, end))
-            data[attr] = {}
             for frame, value in enumerate(key_values):
                 data[attr][int(start + frame)] = value
         else:

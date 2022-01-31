@@ -214,9 +214,9 @@ class BlenderWork(Work):
             alembic.import_alembic(input_path, namespace)
         elif ext == '.blend':
             if namespace and is_update:
-                print("SKIP IMPORT of {}:{}".format(namespace, input))
                 collection = blender_utils.find_collection(namespace)
                 if collection and len(collection.all_objects):
+                    print("SKIP IMPORT of {}:{}".format(namespace, input))
                     return
             blender_utils.reference_external_scene(input_path, id=namespace,
                                                    library_override=True,

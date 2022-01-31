@@ -352,7 +352,7 @@ class Task(SmksObject, FolderMixin):
         else:
             return super(Task, self).compute_child_value(child_value)
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return 'Default'
 
     def available_users(self):

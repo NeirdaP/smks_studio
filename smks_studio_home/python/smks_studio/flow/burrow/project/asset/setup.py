@@ -311,7 +311,7 @@ class SetupTask(AssetProductTask):
             MayaLayoutActor, MayaGPUActor
         ]
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Anim"
 
     def available_work_types(self):
@@ -362,7 +362,7 @@ class FacialTask(AssetProductTask):
             MayaAnimActor, MayaGeoActor, MayaLayoutActor, MayaGPUActor
         ]
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Anim"
 
     def available_work_types(self):
