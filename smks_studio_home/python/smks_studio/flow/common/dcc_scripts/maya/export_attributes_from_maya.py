@@ -267,37 +267,34 @@ def execute_in_maya(mesh_list, json_path, messager=None):
     write_json(data, json_path)
 
 
-def execute_for_camera(camera, json_path, start, end):
-    delete_json(json_path)
-
+def export_camera_attributes(camera, json_path, start, end):
     if not camera or not cmds.objExists(camera):
-        raise ValueError("Invalid camera")
+        raise ValueError("Invalid camera {}\nAvailable Cameras:{}".format(camera, cmds.ls(cameras=True)))
 
     data = {}
-    for short_attr in cmds.listAttr(camera):
-        attr = "%s.%s" % (camera, short_attr)
+    for attr in cmds.listAttr(camera):
+        cam_attr = "{}.{}".format(camera, attr)
 
-        if not cmds.objExists(attr):
+        try:
+            key_values = cmds.keyframe(cam_attr, q=True, vc=True)
+        except ValueError:
             continue
 
-        data[short_attr] = {}
-        cmds.bakeResults(attr, t=(start, end))
-        key_values = cmds.keyframe(attr, q=True, vc=True)
+        if attr not in data:
+            data[attr] = dict()
 
-        for frame, value in enumerate(key_values or []):
-            if frame == 0:
-                data[short_attr][int(start + frame)] = value
-                continue
-            data[short_attr][int(start + frame)] = value
-
-        if not key_values:
+        if key_values:
+            cmds.bakeResults(cam_attr, t=(start, end))
+            for frame, value in enumerate(key_values):
+                data[attr][int(start + frame)] = value
+        else:
             try:
-                data[short_attr][int(start)] = cmds.getAttr(attr)
+                data[attr][int(start)] = cmds.getAttr(cam_attr)
             except RuntimeError:
                 continue
 
     with open(json_path, "w") as file:
-        json.dump(data, file, indent=4)
+        json.dump(data, file)
 
 
 if __name__ == '__main__':
