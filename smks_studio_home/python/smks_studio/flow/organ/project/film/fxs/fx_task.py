@@ -7,6 +7,7 @@ from ..shot_task import MayaShotTaskScene
 
 
 class FXTask(Task):
+
     shot = flow.Parent(4).ui(hidden=True)
 
     active = flow.Param(False).ui(editor='bool')
@@ -42,6 +43,7 @@ class FXTask(Task):
 
     def on_maya_load(self):
         print("Nothing to do")
+
 
     def get_duration(self):
         return int(self.get_shot().montage.last.get() - self.get_shot().montage.first.get())
