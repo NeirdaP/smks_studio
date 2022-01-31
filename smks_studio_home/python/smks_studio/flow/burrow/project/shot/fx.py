@@ -7,7 +7,8 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
-from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
+from smks_studio.flow.burrow.work_files.houdini import HoudiniFxCache, HoudiniWork
+
 
 class InitRenderAction(flow.Action):
     _product = flow.Parent()
@@ -30,6 +31,10 @@ class FXRenderProduct(RenderProduct):
         return "FX Render"
 
 
+class HoudiniFXWork(HoudiniWork):
+    pass
+
+
 class FXTask(LightingTask):
     TYPENAME = 'FX'
     ICON = 'fxs'
@@ -44,6 +49,12 @@ class FXTask(LightingTask):
 
     def make_folder_key(self, name):
         return name.replace('.', '').replace('-', '_')
+
+    def get_default_work_type(self):
+        return HoudiniFXWork
+
+    def available_work_types(self):
+        return [HoudiniFXWork, HoudiniFxCache]
 
     def get_folder(self, basename, create=True):
         """
