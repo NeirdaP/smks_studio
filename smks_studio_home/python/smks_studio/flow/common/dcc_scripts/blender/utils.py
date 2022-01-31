@@ -996,9 +996,18 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale
 
 
 def select_collection(collection_name):
+    """
+    Different than set_active_collection function.
+    This function will select nothing if the collection doesn't exist.
+    :param (str) collection_name: Collection that will be select.
+    :return: True if it has found the collection, and false if not.
+    """
     for collection in bpy.context.view_layer.layer_collection.children:
         if collection.name == collection_name:
             bpy.context.view_layer.active_layer_collection = collection
+            return True
+    return False
+
 
 def list_controllers(collection_pattern='*', get_hierarchy=False):
     """
