@@ -161,7 +161,7 @@ class VersaSystem(VersioningSystem):
             pass
 
         if self.is_versioned(file):
-            if not os.path.isfile(file_path):
+            if not os.path.exists(file_path):
                 open(file_path, 'w').close()
             return
 
