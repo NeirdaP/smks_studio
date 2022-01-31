@@ -97,12 +97,12 @@ def file_size(path):
         return stat.st_size
 
 
-def copy_file(source, destination_folder, destination_name='',
+def copy_file(source, destination, destination_name='',
               if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False, skip_pattern=None):
     """
     Copy a source file into a folder
     :param (str) source: Source path
-    :param (str) destination_folder: Destination folder path
+    :param (str) destination: Destination folder/file path
     :param (str) destination_name: Optional destination file name (otherwise it will take the source file name)
     :param (int) if_exists_behavior: REPLACE_IF_EXISTS, UPDATE_IF_EXISTS, RENAME_IF_EXISTS : Behavior if the folder already exists
     :param logger: Function that permit to treat messages
@@ -116,10 +116,14 @@ def copy_file(source, destination_folder, destination_name='',
     if logger is None:
         logger = _void_logger
 
-    if not destination_name:
-        destination_name = os.path.basename(source)
+    if os.path.isdir(destination):
+        if not destination_name:
+            destination_name = os.path.basename(source)
+        destination_folder = destination
+        destination = os.path.join(destination, destination_name)
+    else:
+        destination_folder = os.path.dirname(destination)
 
-    destination = os.path.join(destination_folder, destination_name)
     do_it = False
     if os.path.exists(destination):
         if if_exists_behavior == REPLACE_IF_EXISTS:
