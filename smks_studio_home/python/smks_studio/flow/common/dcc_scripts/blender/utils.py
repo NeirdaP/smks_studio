@@ -995,6 +995,11 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale
                              bake_anim=False)
 
 
+def select_collection(collection_name):
+    for collection in bpy.context.view_layer.layer_collection.children:
+        if collection.name == collection_name:
+            bpy.context.view_layer.active_layer_collection = collection
+
 def list_controllers(collection_pattern='*', get_hierarchy=False):
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene
