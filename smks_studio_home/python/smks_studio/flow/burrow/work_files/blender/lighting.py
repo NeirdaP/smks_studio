@@ -511,8 +511,7 @@ class ImportFxAction(SmksAction):
 
     _shot = flow.Parent(6)
 
-    def needs_dialog(self):
-        return True
+    DEFAULT_MESSAGE = "Import .vdb and .abc from valid cache folder"
 
     def import_all_fx(self):
 
