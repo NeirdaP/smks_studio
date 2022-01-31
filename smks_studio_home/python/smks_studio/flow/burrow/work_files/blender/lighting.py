@@ -514,14 +514,12 @@ class ImportFxAction(SmksAction):
     def needs_dialog(self):
         return True
 
-    def run(self, button):
+    def import_all_fx(self):
+
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.common.dcc_scripts.blender.utils import find_collection, select_collection
         from smks_studio.flow.common.dcc_scripts.blender.alembic import create_cache_file
         import bpy
-
-        if button == self.CANCEL:
-            return
 
         fx_task = self._shot.get_task_of_type(FXTask)
         fx_work = fx_task.get_default_work()
@@ -550,13 +548,15 @@ class ImportFxAction(SmksAction):
                                                  relative_path=False, align='WORLD', location=(0, 0, 0),
                                                  scale=(1, 1, 1))
                     bpy.context.selected_objects[0].data.is_sequence = True
-                    bpy.context.selected_objects[0].data.frame_duration = len(os.listdir(object_path))  # Not important if there are too much frame
+                    bpy.context.selected_objects[0].data.frame_duration = len(
+                        os.listdir(object_path))  # Not important if there are too much frame
                     break
 
             else:
                 extension = os.path.splitext(object_path)[1]
                 if not extension == ".abc":
-                    logging.getLogger("kabaret.smks_studio.blender").info("{} object not imported because '{}' not supported".format(object_path, extension))
+                    logging.getLogger("kabaret.smks_studio.blender").info(
+                        "{} object not imported because '{}' not supported".format(object_path, extension))
                     continue
                 cache_file = create_cache_file(object_path)
                 bpy.ops.mesh.primitive_cube_add()
@@ -567,6 +567,14 @@ class ImportFxAction(SmksAction):
                 modifier = bpy.context.object.modifiers['MeshSequenceCache']
                 modifier.cache_file = cache_file
                 modifier.object_path = cache_file.object_paths[0].path
+
+    def run(self, button):
+        import threading
+
+        if button == self.CANCEL:
+            return
+
+        threading.Thread(target=self.import_all_fx()).start()
 
 
 class ShowActorsManager(flow.Object):
