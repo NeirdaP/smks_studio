@@ -87,73 +87,93 @@ class MakeMayaCamerasJob(MayaLocalJob):
     def get_environment_namespace(self):
         return "Maya", "Anim"
 
-    def run_job(self, worker):
-        import tempfile
-        from smks_studio.utils.file import file_modification_date, copy_file
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.common.dcc_scripts.maya import bake
+    def make_shot_camera(self, worker, shot, cameras, cam_actor, camera_actor_date, bake_path):
+        """
+        Reset cam task of the given shot and save current maya scene into shot camera
+        if cam_actor_date is older than camera shot, then it will skip the export
+        """
+        from ..shot.anim.camera import CameraMayaProduct
         from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 
-        from ..asset.actors import MayaAnimActor
-        from ..shot.anim.camera import CameraMayaProduct
+        from smks_studio.utils.file import file_modification_date, copy_file
+        from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+        shot_camera_task = shot.get_task_of_type(CameraTask, create=True)
+        shot_camera_task.scene_cameras.set(cameras + utils.cmds.listRelatives(cameras, parent=True))
+
+        existing_product = shot_camera_task.get_product_of_type(CameraMayaProduct)
+        if not self.force.get() and \
+                file_modification_date(existing_product.get_direct_read_path()) > camera_actor_date:
+            worker.message("SKIP {}, it is up-to-date".format(shot))
+            return
+
+        shot_camera_task.inputs.clear()
+        shot_camera_task.works.clear()
+        shot_camera_task.products.clear()
+
+        shot_camera_task.inputs.add_input_from_product(cam_actor)
+        # work = shot_camera_task.works.add_work_from(input, MayaCamWork)  # skip work step
+        output = shot_camera_task.products.add_product_from(None, CameraMayaProduct)
+
+        worker.message("Creating Shot Camera {}".format(output))
+        utils.save_scene(output.file_path(), worker.message)
+
+        worker.message("Publish {}".format(output))
+        output.do_publish("Shot Cam Init", True)
+
+        output = shot_camera_task.products.add_product_from(None, CameraBaked)
+        copy_file(bake_path, output.file_path())
+        worker.message("Publish {}".format(output))
+        output.do_publish("Shot Cam Bake", True)
+
+    def make_camera_scene(self, worker, cam_actor_path, bake_path):
+        """
+        import camera actor in the scene and parent to a transform "CM_Main" and bake it to bake_path
+        :return: found cameras
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import bake
 
         maya_settings = self.get_maya_settings_dict()
-        cam = self.root().project().assets.get_default_cam()
-        shots = self._sequence.shots.mapped_items()
-
-        cam_actor = cam.get_task_of_type(ActorizationTask)
-        cam_product = cam_actor.get_product_of_type(MayaAnimActor, create=True)
-        source_path = cam_product.get_direct_read_path()
-
-        worker.set_progress(1, 2+len(shots), "Init Camera Scene")
 
         utils.open_new_scene("camera.ma", maya_settings, worker.message)
 
         camera_parent = utils.make_transforms("CM_Main")
-        utils.import_file(source_path, parent=camera_parent, messager=worker.message)
+        utils.import_file(cam_actor_path, parent=camera_parent, messager=worker.message)
         utils.reap_references(True, worker.message)
 
         cameras = utils.cmds.listRelatives(camera_parent, allDescendents=True, type="camera")
         if not cameras:
             raise RuntimeError("No camera found !")
 
-        bake_path = tempfile.NamedTemporaryFile(suffix="camera_bake.abc", delete=False).name
         bake.export_alembic_cache(bake_path, cameras, with_cams=True)
+        return cameras
 
-        source_date = file_modification_date(source_path)
+    def run_job(self, worker):
+        import tempfile
+
+        from smks_studio.utils.file import file_modification_date
+
+        from ..asset.actors import MayaAnimActor
+        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+
+        cam = self.root().project().assets.get_default_cam()
+        shots = self._sequence.shots.mapped_items()
+
+        cam_actor_task = cam.get_task_of_type(ActorizationTask)
+
+        cam_actor = cam_actor_task.get_product_of_type(MayaAnimActor, create=True)
+        cam_actor_path = cam_actor.get_direct_read_path()
+        cam_actor_date = file_modification_date(cam_actor_path)
+
+        bake_path = tempfile.NamedTemporaryFile(suffix="camera_bake.abc", delete=False).name
+
+        worker.set_progress(1, 2+len(shots), "Init Camera Scene")
+        cameras = self.make_camera_scene(worker, cam_actor_path, bake_path)
 
         for i, shot in enumerate(shots):
-            worker.set_progress(2+i, 1 + len(shots), "Add camera to shot {}".format(shot))
-            shot_camera_task = shot.get_task_of_type(CameraTask, create=True)
-            shot_camera_task.scene_cameras.set(cameras + utils.cmds.listRelatives(cameras, parent=True))
-
-            existing_product = shot_camera_task.get_product_of_type(CameraMayaProduct)
-            if not self.force.get() and \
-                    file_modification_date(existing_product.get_direct_read_path()) > source_date:
-                worker.message("SKIP {}, it is up-to-date".format(shot))
-                continue
-
-            shot_camera_task.inputs.clear()
-            shot_camera_task.works.clear()
-            shot_camera_task.products.clear()
-
-            shot_camera_task.inputs.add_input_from_product(cam_product)
-            # work = shot_camera_task.works.add_work_from(input, MayaCamWork)  # skip work step
-            output = shot_camera_task.products.add_product_from(None, CameraMayaProduct)
-
-            worker.message("Creating Shot Camera {}".format(output))
-            utils.save_scene(output.file_path(), worker.message)
-
-            worker.message("Publish {}".format(output))
-            output.do_publish("Shot Cam Init", True)
-
-            output = shot_camera_task.products.add_product_from(None, CameraBaked)
-            copy_file(bake_path, output.file_path())
-            worker.message("Publish {}".format(output))
-            output.do_publish("Shot Cam Bake", True)
-        return None
+            worker.set_progress(2 + i, 1 + len(shots), "Add camera to shot {}".format(shot))
+            self.make_shot_camera(worker, shot, cameras, cam_actor, cam_actor_date, bake_path)
 
     def get_maya_settings_dict(self):
         return self._sequence.get_maya_settings_dict()
