@@ -211,6 +211,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
 
+    def get_environment_namespace(self):
+        return self._task.get_environment_namespace()
+
     def path(self):
         return self._products.path()
 

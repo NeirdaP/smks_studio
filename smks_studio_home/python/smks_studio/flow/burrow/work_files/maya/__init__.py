@@ -105,7 +105,11 @@ class BuildMayaWorkJob(MayaLocalJob):
     publish_message = flow.Param()
 
     def get_environment_namespace(self):
-        return self._work.get_environment_namespace()
+        try:
+            return "Maya", self._work.get_environment_namespace()
+        except Exception as e:
+            logging.getLogger("kabaret.smks_studio.job").debug(str(e))
+            return "Maya"
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())

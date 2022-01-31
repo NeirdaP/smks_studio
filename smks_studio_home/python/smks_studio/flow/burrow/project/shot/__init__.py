@@ -327,7 +327,7 @@ class Shot(TasksGroupTask):
         self.reset_tasks_types()
 
     def get_task_order(self, task):
-        return self.TASKS_ORDER.get(task.__class, 50) + 1 if 'confo' in task.name().lower() else 0
+        return self.TASKS_ORDER.get(task.__class__, 50) + 1 if 'confo' in task.name().lower() else 0
 
     def sd_id_matching(self, for_asset_parent=None):
         """
@@ -561,10 +561,12 @@ class Shot(TasksGroupTask):
         self.reset_tasks_types()
 
     def get_cameras(self):
-        # TODO: set camera name from CameraTask
         camera_task = self.get_task_of_type(CameraTask)
-        return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name(),
-                "*%s*:camera*" % self.name(), "CM_{}:camera*".format(self.name())]
+        return [
+            "*%s*:CM*" % self.name(),
+            "*%s*:*:CM*" % self.name(),
+            "*%s*:supa_cam*" % self.name(),
+        ] + ["*%s*:%s" % (self.name(), camera) for camera in camera_task.scene_cameras.get()]
 
     def reset_tasks_types(self):
         """

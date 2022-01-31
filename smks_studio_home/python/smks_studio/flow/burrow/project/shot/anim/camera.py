@@ -19,15 +19,14 @@ from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
 
 class CameraMayaProduct(MayaProduct):
 
-    _camera_name = flow.Param()
-
     def _process_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.reap_references(worker.message)
         for camera in utils.ls(cameras=True):
-            if utils.cmds.listRelatives(camera, parent=True):
+            cam_parents = utils.cmds.listRelatives(camera, parent=True)
+            if cam_parents:
                 worker.message("Finding camera {}".format(camera))
-                self._camera_name.set(camera)
+                self._task.scene_cameras.set([camera] + cam_parents)
                 break
         utils.save_scene(self.file.path())
 
@@ -102,6 +101,7 @@ class MayaAnimCamWork(MayaCamWork):
 class CameraTask(BaseAnimTask):
     TYPENAME = 'Camera'
 
+    scene_cameras = flow.Param().ui(editable=False)
     reset_camera_action = flow.Child(ResetCamAction).ui(label="Reset Camera")
 
     def __init__(self, parent, name):
@@ -149,6 +149,8 @@ class CameraTask(BaseAnimTask):
         return []
 
     def on_validate(self, product):
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         if isinstance(product, MayaCamWork):
             if isinstance(product, MayaAnimCamWork):
@@ -159,8 +161,6 @@ class CameraTask(BaseAnimTask):
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
         if isinstance(product, CameraAnimMayaProduct):
-            from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
-            from smks_studio.flow.burrow.project.shot.fx import FXTask
 
             # generate cameraBaked and Json products
             for product_type in (CameraBaked, CameraAttributesJsonProduct):
@@ -175,3 +175,8 @@ class CameraTask(BaseAnimTask):
 
                 new_product.generate(force=True, do_publish=True, do_validate=True)
 
+        if isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
+            for task_type in (ConfoAnimTask, LightingTask, FXTask):
+                task = self.get_shot().get_task_of_type(task_type, strict=True)
+                if task and not product.name() in task.inputs.mapped_items():
+                    task.inputs.add_input_from_product(product)
