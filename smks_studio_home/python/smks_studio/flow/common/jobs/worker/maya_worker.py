@@ -19,20 +19,15 @@ if __name__ == '__main__':
         print(sys.executable, "\n".join("%s=%s" % (key, value) for key, value in os.environ.items()))
         raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
 
-    import pymel.core  # init pymel
     from smks_studio.utils.python.install_env import install_maya_python_environment
 
     logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
     install_maya_python_environment()
 
-    print("UNLOAD plugins")
-    for plugin in maya.cmds.pluginInfo(listPluginsPath=True, q=True):
-        if any(name in plugin for name in ('Bifrost', 'hairPhysical', 'MASH', 'game', 'Arnold', 'sceneAssembly')):
-            print("UNLOAD {}".format(plugin))
-            maya.cmds.pluginInfo(plugin, e=True, autoload=False)
-            maya.cmds.unloadPlugin(plugin, force=True)
-
+    from smks_studio.flow.common.dcc_scripts.maya.process.startup import unload_useless_plugins
     from worker import execute_job
+
+    unload_useless_plugins()
 
     args = sys.argv[1:]
     client_action_oid = args[0]
