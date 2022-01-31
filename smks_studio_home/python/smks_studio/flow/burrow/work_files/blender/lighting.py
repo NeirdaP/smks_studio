@@ -502,16 +502,10 @@ class SwitchToActorProxy(SwitchActorAction):
     def get_actor_resolution(self):
         return BlenderActorRenderProxy.type_name()
 
-class ImportFxAction(SmksAction):
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
 
 class ImportFxAction(SmksAction):
     """
-    This action import all the FX founded (only VDB in directory and ABC in the root) in the cache valid folder
+    This action import all the found FX (only VDB in directory and ABC in the root) in the cache valid folder
     of the 'read-only' server.
     """
 
@@ -562,7 +556,7 @@ class ImportFxAction(SmksAction):
             else:
                 extension = os.path.splitext(object_path)[1]
                 if not extension == ".abc":
-                    print("{} object not imported because '{}' not supported".format(object_path, extension))
+                    logging.getLogger("kabaret.smks_studio.blender").info("{} object not imported because '{}' not supported".format(object_path, extension))
                     continue
                 cache_file = create_cache_file(object_path)
                 bpy.ops.mesh.primitive_cube_add()
