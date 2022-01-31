@@ -502,16 +502,10 @@ class SwitchToActorProxy(SwitchActorAction):
     def get_actor_resolution(self):
         return BlenderActorRenderProxy.type_name()
 
-class ImportFxAction(SmksAction):
-
-    def run(self, button):
-        if button == self.CANCEL:
-            return
-
 
 class ImportFxAction(SmksAction):
     """
-    This action import all the FX founded (only VDB in directory and ABC in the root) in the cache valid folder
+    This action import all the found FX (only VDB in directory and ABC in the root) in the cache valid folder
     of the 'read-only' server.
     """
 
