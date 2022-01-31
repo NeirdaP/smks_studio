@@ -435,6 +435,7 @@ class LookdevSupaSaveAction(SupaSaveAction):
     """
     _context = flow.Parent()
 
+
     @classmethod
     def extract_asset_name_from_file(cls, file_name):
         """
@@ -452,9 +453,7 @@ class LookdevSupaSaveAction(SupaSaveAction):
 
         work_lib = dict()
 
-        _main_asset = flow.Parent(6)
-
-        if not isinstance(self._main_asset, SetTask):
+        if not isinstance(self._context._asset, SetTask):
             super(LookdevSupaSaveAction, self).run(button)
             return
 
