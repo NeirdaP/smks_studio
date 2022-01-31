@@ -12,6 +12,8 @@ RENAME_IF_EXISTS = 3
 SKIP_IF_EXISTS = 4
 ENV_VAR_MATCHER = None
 
+FX_WRITE_SERVER_PATH = "//Servervdb/VBS"
+FX_READ_SERVER_PATH = "//windfs.supamonks.local/Racine-DFS/Dossier-VDB"
 
 def is_image(file):
     return any(file[-6:].lower().endswith(ext) for ext in IMG_EXTS)
