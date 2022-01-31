@@ -502,6 +502,12 @@ class SwitchToActorProxy(SwitchActorAction):
     def get_actor_resolution(self):
         return BlenderActorRenderProxy.type_name()
 
+class ImportFxAction(SmksAction):
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+
 
 class ImportFxAction(SmksAction):
     """
