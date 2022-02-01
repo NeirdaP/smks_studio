@@ -86,6 +86,42 @@ def unlock_transforms(object):
         pass
 
 
+@contextlib.contextmanager
+def unlock_transforms_context(object):
+    unlocked = []
+    for attr in AXES_TRANSFORM_ATTRS:
+        if not cmds.attributeQuery(attr, node=object, exists=True):
+            continue
+        object_attr = "%s.%s" % (object, attr)
+        if cmds.getAttr(object_attr, lock=True):
+            cmds.setAttr(object_attr, lock=False)
+            unlocked.append(object_attr)
+
+    for attr in TRANSFORM_ATTRS:
+        if not cmds.attributeQuery(attr, node=object, exists=True):
+            continue
+
+        object_attr = "%s.%s" % (object, attr)
+        if cmds.getAttr(object_attr, lock=True):
+            cmds.setAttr(object_attr, lock=False)
+            unlocked.append(object_attr)
+
+    object_attr = "%s.inheritsTransform" % object
+    if cmds.getAttr(object_attr, lock=True):
+        try:
+            cmds.setAttr("%s.inheritsTransform" % object, lock=False)
+            cmds.setAttr("%s.inheritsTransform" % object, True)
+        except Exception:
+            pass
+        else:
+            unlocked.append(object_attr)
+
+    yield
+
+    for to_lock in unlocked:
+        cmds.setAttr(to_lock, lock=True)
+
+
 def lock_transforms(object):
     for attr in AXES_TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
@@ -103,12 +139,17 @@ def lock_transforms(object):
 
 def clean_transforms(objects):
     for object in objects:
+        for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
+            unlock_transforms(child)
         unlock_transforms(object)
-        cmds.makeIdentity(
-            object, apply=True,
-            translate=True, rotate=True, scale=True,
-            normal=True, preserveNormals=True
-        )
+        try:
+            cmds.makeIdentity(
+                object, apply=True,
+                translate=True, rotate=True, scale=True,
+                normal=True, preserveNormals=True
+            )
+        except RuntimeError as e:
+            print(e)
 
 
 def ls(filter='', **kwargs):
