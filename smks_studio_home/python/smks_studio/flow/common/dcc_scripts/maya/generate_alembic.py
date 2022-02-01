@@ -48,17 +48,17 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             cmds.setAttr("%s.scaleZ" % root, scale)
             utils.clean_transforms(cmds.ls(sl=True))
         else:
-            all = cmds.ls("|*|")
-
             locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
 
-            for ob in all:
-                if ob not in objects_list:
-                    cmds.parent(ob, locator)
+            for ob in set(cmds.listRelatives(objects_list, parent=True)):
+                cmds.parent(ob, locator)
 
             cmds.setAttr("%s.scaleX" % locator, scale)
             cmds.setAttr("%s.scaleY" % locator, scale)
             cmds.setAttr("%s.scaleZ" % locator, scale)
+
+            utils.clean_transforms(objects_list)
+            utils.clean_transforms([locator])
 
     cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (alembic_filepath, start, end)
 
