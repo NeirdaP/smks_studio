@@ -1173,8 +1173,8 @@ class PlayBlastManager(object):
 
             for frame in range(start, end+1):
                 if camera and frame in frame_data:
-                    frame_data[frame]['camera'] = camera
-                    frame_data[frame]['camera_focal'] = self.eval_camera_focal(camera, frame)
+                    frame_data[frame]['camera'] = camera[0]
+                    frame_data[frame]['camera_focal'] = self.eval_camera_focal(camera[0], frame)
 
         meta_data = {
             "frame_rate": get_maya_frame_rate(unit),
