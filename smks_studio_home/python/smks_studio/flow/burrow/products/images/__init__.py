@@ -359,7 +359,8 @@ class SendToProdTracker(ProdTrackerAction):
 
             status_name = self.task_status.get()
 
-            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
+            # Remove sequence_image_folder=directory because it wasn't relevant for CoC
+            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, comment_path=False)
 
     def send_to_prod_tracker(self, project, prod_tracker_id, force_conversion=False, preset=None, status=None):
         import glob
@@ -449,8 +450,9 @@ class SendToProdTracker(ProdTrackerAction):
             task_status = self.task_status.get()
 
             prod_tracker.add_preview(prod_tracker_id, movie_path,
-                                 task_status=task_status,
-                                 sequence_image_folder=directory)
+                                     task_status=task_status,
+                                     sequence_image_folder=directory,
+                                     comment_path=False)
 
     def get_product_images_info(self):
         """
