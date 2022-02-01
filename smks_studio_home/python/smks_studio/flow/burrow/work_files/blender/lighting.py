@@ -990,10 +990,11 @@ class UseFxLocallyAction(SmksAction):
 
             # Todo : process_path = copy_tree_process.__file__
             # subprocess.run(['python3', '-m', process_path])
-            #  Todo : Subprocess python qui execute un module -m a côté de files
+            # Todo : Subprocess python qui execute un module -m a côté de files
             # Todo : module lance une appli QT avec une QProgressBar avec un Thread qui fait la copy
             # Todo: wait la fin du copy_folder
 
+            # Todo : Before doing it : check if folder is out dated
             copy_folder(vdb_source_folder, vdb_destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
 
             try:
