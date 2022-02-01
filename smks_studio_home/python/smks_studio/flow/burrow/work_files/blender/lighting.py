@@ -968,9 +968,20 @@ class UseFxLocallyAction(SmksAction):
     def run(self, button):
         import bpy
         import subprocess
+        import sys
         import smks_studio.utils.python.copy_tree_process as copy_tree_process
         from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
         logger = logging.getLogger('kabaret.smks_studio.blender')
+
+        qt_env = os.environ.copy()
+        qt_env["PYTHONPATH"] = ';'.join(sys.path)
+
+        process = subprocess.Popen(['python3', copy_tree_process.__file__, "Boonnnnnjoouuuur"], env=qt_env,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        out, err = process.communicate()
+        print(out, err)
+
 
         try:
             fx_col = bpy.data.collections['FX']
@@ -995,6 +1006,8 @@ class UseFxLocallyAction(SmksAction):
             # Todo: wait la fin du copy_folder
 
             # Todo : Before doing it : check if folder is out dated
+
+
             copy_folder(vdb_source_folder, vdb_destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
 
             try:
