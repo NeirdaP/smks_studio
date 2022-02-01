@@ -19,6 +19,9 @@ if __name__ == '__main__':
         print(sys.executable, "\n".join("%s=%s" % (key, value) for key, value in os.environ.items()))
         raise Exception('Error Initializing Maya. Did you use mayapy.exe?!?')
 
+    # init pymel, DO NOT REMOVE THIS SHIT because it reset the scene if you import during the process
+    import pymel.core
+
     from smks_studio.utils.python.install_env import install_maya_python_environment
 
     logger.debug("-" * 6 + " SMKS INITIALISATION " + "-" * 6)
