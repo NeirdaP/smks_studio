@@ -25,7 +25,7 @@ def install_python_environment(job=None):
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
     exec(open(activate_this).read(), {'__file__': activate_this})
 
-    smks_path =  r"P:\DEV\dev\smks_studio\smks_studio_home\python"
+    smks_path = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
         smks_python_path = job.attributeGetString("SMKS_PYTHON_PATH")
         if smks_python_path and os.path.isdir(smks_python_path):
@@ -38,6 +38,8 @@ def install_python_environment(job=None):
 
 
 ''' Define a new class derived from MTemplateAPI.MTemplate base class , override required methods '''
+
+
 class NukeSmksTemplate(MTemplateAPI.MTemplate):
 
     def __init__(self):
