@@ -544,7 +544,6 @@ class KitsuClient(ProdTrackerClient):
         :return: return the preview_file
         """
 
-
         if not isinstance(task, dict):
             task = gazu.task.get_task(task)
         if not task_status:

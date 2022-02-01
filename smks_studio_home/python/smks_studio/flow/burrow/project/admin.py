@@ -253,6 +253,18 @@ class ProdTrackerSettings(SmksObject):
     confo_layout_task_name = flow.Param("Layout")
 
 
+class ServerSettings(SmksObject):
+
+    WRITE_SERVER_PATH = flow.Param("//Servervdb/VBS")
+    READ_SERVER_PATH = flow.Param("//windfs.supamonks.local/Racine-DFS/Dossier-VDB")
+
+    def get_write_server_path(self):
+        return self.WRITE_SERVER_PATH.get()
+
+    def get_read_server_path(self):
+        return self.READ_SERVER_PATH.get()
+
+
 class Admin(SmksObject):
 
     ICON = 'settings'
@@ -262,6 +274,7 @@ class Admin(SmksObject):
     home_settings = flow.Child(HomeSettings)
     initialize_project = flow.Child(InitializeProject)
     versioning_system = flow.Child(VersioningSettings)
+    server_settings = flow.Child(ServerSettings)
     production_tracker = flow.Child(ProdTrackerSettings)
 
     def _fill_ui(self, ui):
