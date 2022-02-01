@@ -894,6 +894,8 @@ class UseFxLocallyAction(SmksAction):
 
     def run(self, button):
         import bpy
+        import subprocess
+        import smks_studio.utils.python.copy_tree_process as copy_tree_process
         from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
         logger = logging.getLogger('kabaret.smks_studio.blender')
 
@@ -903,29 +905,34 @@ class UseFxLocallyAction(SmksAction):
             logger.info("There is no 'FX' collection")
             return
 
-        original_server_path = os.path.normpath(r"\windfs.supamonks.local\Racine-DFS\Dossier-VDB")
-        server_transfer_path = os.path.normpath(r'\Servervdb\VBS')
+        read_server_path = os.path.normpath(self.root().project().admin.server_settings.get_read_server_path())
+        write_server_path = os.path.normpath(self.root().project().admin.server_settings.get_write_server_path())
         destination_path = os.path.normpath(r'C:\Kabaret\Local_FX\{}'.format(self._sequence.name()))
 
         for vdb in bpy.data.volumes:  # Pull all the vdb locally and switch the path
-
             vdb_folder = os.path.dirname(vdb.filepath)
-            vdb_destination_folder = vdb_folder.replace(original_server_path, destination_path)
-            vdb_source_folder = vdb_folder.replace(original_server_path, server_transfer_path)
+            vdb_destination_folder = vdb_folder.replace(read_server_path, destination_path)
+            vdb_source_folder = vdb_folder.replace(read_server_path, write_server_path)
             original_vdb_path = vdb.filepath
+
+            # Todo : process_path = copy_tree_process.__file__
+            # subprocess.run(['python3', '-m', process_path])
+            #  Todo : Subprocess python qui execute un module -m a côté de files
+            # Todo : module lance une appli QT avec une QProgressBar avec un Thread qui fait la copy
+            # Todo: wait la fin du copy_folder
 
             copy_folder(vdb_source_folder, vdb_destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
 
             try:
                 is_local = self._context._fx_changed_list[vdb.name][3]
             except KeyError:
-                vdb.filepath = original_vdb_path.replace(original_server_path, destination_path)
+                vdb.filepath = original_vdb_path.replace(read_server_path, destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
 
             else:
                 if is_local:
                     continue
-                vdb.filepath = original_vdb_path.replace(original_server_path, destination_path)
+                vdb.filepath = original_vdb_path.replace(read_server_path, destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
 
 
@@ -936,9 +943,9 @@ class UseFxLocallyAction(SmksAction):
                 pass
             else:
                 original_abc_path = os.path.normpath(fx_cache.filepath)
-                destination_abc_path = original_abc_path.replace(original_server_path, destination_path)
+                destination_abc_path = original_abc_path.replace(read_server_path, destination_path)
                 destination_folder = os.path.dirname(destination_abc_path)
-                source_transfer_path = original_abc_path.replace(original_server_path, server_transfer_path)
+                source_transfer_path = original_abc_path.replace(read_server_path, write_server_path)
 
                 try:
                     os.makedirs(destination_folder)
