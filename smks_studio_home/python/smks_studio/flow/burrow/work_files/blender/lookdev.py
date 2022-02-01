@@ -372,6 +372,12 @@ class OpenSelectedAssetAction(SmksAction):
     _task = flow.Parent(4)
     _main_asset = flow.Parent(6)
 
+    def allow_context(self, context):
+        from smks_studio.flow.burrow.project.asset import SetTask
+        if not isinstance(self._main_asset, SetTask):
+            return False
+        return True
+
     def run(self, button):
         import bpy
         logger = logging.getLogger('kabaret.smks_studio.blender')
@@ -404,6 +410,13 @@ class ReloadOpenedAsset(SmksAction):
     Warning: It will be reload even if the blender file has been closed.
     """
     _context = flow.Parent()
+    _main_asset = flow.Parent(6)
+
+    def allow_context(self, context):
+        from smks_studio.flow.burrow.project.asset import SetTask
+        if not isinstance(self._main_asset, SetTask):
+            return False
+        return True
 
     def run(self, button):
         import bpy
@@ -422,6 +435,7 @@ class LookdevSupaSaveAction(SupaSaveAction):
     """
     _context = flow.Parent()
 
+
     @classmethod
     def extract_asset_name_from_file(cls, file_name):
         """
@@ -434,10 +448,16 @@ class LookdevSupaSaveAction(SupaSaveAction):
 
     def run(self, button):
         from smks_studio.utils.file import file_modification_date
+        from smks_studio.flow.burrow.project.asset import SetTask
         import bpy
 
         work_lib = dict()
 
+        if not isinstance(self._context._asset, SetTask):
+            super(LookdevSupaSaveAction, self).run(button)
+            return
+
+        # Feature only for Sets : switching all assets that has been opened to the valid file before saving and reswitch after
         for library in bpy.data.libraries:
             lib_path = os.path.normpath(library.filepath)
             if lib_path.split(os.sep)[-2] == "WORKS":
@@ -453,7 +473,7 @@ class LookdevSupaSaveAction(SupaSaveAction):
 
                 if file_modification_date(valid_work_file) < file_modification_date(work_file.path()):
                     logging.getLogger('kabaret.smks_studio.blender').info(
-                        "Problem with {}, please publish the asset the has been opened".format(asset_name))
+                        "Problem with {}, please publish the asset that has been opened".format(asset_name))
 
         super(LookdevSupaSaveAction, self).run(button)
 
@@ -472,6 +492,12 @@ class PublishSelectedAssetsAction(SmksAction):
     publish_all_opened_asset = flow.BoolParam(False)
 
     OK = "Publish and validate"
+
+    def allow_context(self, context):
+        from smks_studio.flow.burrow.project.asset import SetTask
+        if not isinstance(self._main_asset, SetTask):
+            return False
+        return True
 
     def needs_dialog(self):
         return True
@@ -529,9 +555,11 @@ class LookdevContext(BlenderContext):
     update_inputs = flow.Child(UpdateInputsAction)
     synchronize_casting = flow.Child(SynchronizeCasting)
     open_substance = flow.Child(OpenSubstanceAction)
-    open_selected_asset = flow.Child(OpenSelectedAssetAction)
-    reload_opened_asset = flow.Child(ReloadOpenedAsset)
-    publish_selected_asset = flow.Child(PublishSelectedAssetsAction)
+    with flow.group("Sets Tools"):
+        open_selected_asset = flow.Child(OpenSelectedAssetAction)
+        reload_opened_asset = flow.Child(ReloadOpenedAsset)
+        publish_selected_asset = flow.Child(PublishSelectedAssetsAction)
+
     with flow.group("Muster"):
         muster = flow.Child(LookdevContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)

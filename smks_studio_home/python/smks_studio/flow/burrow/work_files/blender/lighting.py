@@ -503,6 +503,79 @@ class SwitchToActorProxy(SwitchActorAction):
         return BlenderActorRenderProxy.type_name()
 
 
+class ImportFxAction(SmksAction):
+    """
+    This action imports all found FX (only .vdb within sub-directories/ .abc within the root) in the valid cache folder
+    of the 'read-only' server.
+    """
+
+    _shot = flow.Parent(6)
+
+    DEFAULT_MESSAGE = "Import .vdb and .abc from valid cache folder"
+
+    def import_all_fx(self):
+
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
+        from smks_studio.flow.common.dcc_scripts.blender.utils import find_collection, select_collection
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import create_cache_file
+        import bpy
+
+        fx_task = self._shot.get_task_of_type(FXTask)
+        fx_work = fx_task.get_default_work()
+        root = fx_work.cache.get_valid_read_path()
+
+        bpy.ops.outliner.orphans_purge()
+
+        # Create collection FX
+        if not find_collection("FX"):
+            fx_collection = bpy.data.collections.new("FX")
+            bpy.context.scene.collection.children.link(fx_collection)
+
+        # Select FX collection
+        select_collection("FX")
+
+        for object in os.listdir(root):
+            object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
+            if os.path.isdir(object_path):
+                for file in os.listdir(object_path):
+                    # Import the first vdb found
+                    if not os.path.splitext(file)[1] == ".vdb":
+                        continue
+                    filepath = os.path.join(object_path, file)
+
+                    bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
+                                                 relative_path=False, align='WORLD', location=(0, 0, 0),
+                                                 scale=(1, 1, 1))
+                    bpy.context.selected_objects[0].data.is_sequence = True
+                    bpy.context.selected_objects[0].data.frame_duration = len(
+                        os.listdir(object_path))  # Not important if there are too much frame
+                    break
+
+            else:
+                extension = os.path.splitext(object_path)[1]
+                if not extension == ".abc":
+                    logging.getLogger("kabaret.smks_studio.blender").info(
+                        "{} object not imported because '{}' not supported".format(object_path, extension))
+                    continue
+                cache_file = create_cache_file(object_path)
+                bpy.ops.mesh.primitive_cube_add()
+                split_name = os.path.splitext(object)
+                bpy.context.object.name = split_name[0]
+                bpy.context.object.data.name = split_name[0]
+                bpy.ops.object.modifier_add(type='MESH_SEQUENCE_CACHE')
+                modifier = bpy.context.object.modifiers['MeshSequenceCache']
+                modifier.cache_file = cache_file
+                modifier.object_path = cache_file.object_paths[0].path
+
+    def run(self, button):
+        import threading
+
+        if button == self.CANCEL:
+            return
+
+        threading.Thread(target=self.import_all_fx()).start()
+
+
 class ShowActorsManager(flow.Object):
 
     _asset = flow.Parent(6)
@@ -967,8 +1040,10 @@ class UseFxLocallyAction(SmksAction):
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
+    _shot = flow.Parent(2)
 
     update_inputs = flow.Child(UpdateInputsAction)
+    import_fx = flow.Child(ImportFxAction)
     init_settings = flow.Child(InitSettingsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)

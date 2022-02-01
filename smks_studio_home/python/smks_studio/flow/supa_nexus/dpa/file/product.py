@@ -211,11 +211,17 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
 
+    def get_environment_namespace(self):
+        return self._task.get_environment_namespace()
+
     def path(self):
         return self._products.path()
 
     def get_direct_read_path(self):
         return self.file.get_direct_read_path()
+
+    def do_publish(self, message, also_validate=False):
+        self.file.do_publish(message, also_validate)
 
     def get_version_path(self, version, in_repo=True):
         return self.file.get_version_path(version, in_repo=in_repo)

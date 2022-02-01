@@ -309,7 +309,7 @@ class ShadRender(AssetTask):
         logger.debug(self.goto_work_case.message.get())
         self.root().session().cmds.Flow.call(result["goto"]+'/lighting', 'unit_test', [], {})
 
-    def env_namespace(self):
+    def get_environment_namespace(self):
         return "Lighting"
 
     def summary(self):

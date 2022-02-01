@@ -681,7 +681,8 @@ class MayaLocalJob(LocalJob):
     def get_environment_namespace(self):
         try:
             return "Maya", self._task.get_environment_namespace()
-        except:
+        except Exception as e:
+            logging.getLogger("kabaret.smks_studio.job").debug(str(e))
             return "Maya"
 
     def submit(self):

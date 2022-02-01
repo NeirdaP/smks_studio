@@ -460,12 +460,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         original_name = col.name
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
-        # Todo: Steeve have to correct it
-        """ 
+        print("GET Collection {}".format(collection_name))
+
         if collection_name in bpy.data.collections:
             messager("Collection {} already exists".format(collection_name))
             continue
-        """
 
         col.name = collection_name
 
@@ -995,6 +994,20 @@ def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale
                              bake_anim=False)
 
 
+def select_collection(collection_name):
+    """
+    Different than set_active_collection function.
+    This function will select nothing if the collection doesn't exist.
+    :param (str) collection_name: Collection that will be select.
+    :return: True if it has found the collection, and false if not.
+    """
+    for collection in bpy.context.view_layer.layer_collection.children:
+        if collection.name == collection_name:
+            bpy.context.view_layer.active_layer_collection = collection
+            return True
+    return False
+
+
 def list_controllers(collection_pattern='*', get_hierarchy=False):
     """
     List all meshes in scene to meshList, except the ones from the lookdev base scene
@@ -1377,6 +1390,7 @@ def remove(to_delete, trash=True):
     if trash:
         trash_collection = create_collection("_TRASH.001")
         for object in to_delete:
+            object.name = "_" + object.name
             for object_collection in list(object.users_collection):
                 object_collection.objects.unlink(object)
             trash_collection.objects.link(object)

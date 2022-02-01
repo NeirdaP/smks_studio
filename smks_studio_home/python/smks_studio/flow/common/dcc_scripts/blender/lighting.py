@@ -101,7 +101,6 @@ def apply_render_settings(json_path, create_comp_tree=True):
     Args:
        json_path (string): filepath of the json containing all attributes to set
     """
-
     with open(json_path) as settings_file:
         data = json.load(settings_file)
 
@@ -164,6 +163,7 @@ def set_attr(root, data):
         root (object instance): the blender instance to start
         data (dict): a dict as {'attr': 'value'}
     """
+    logger = logging.getLogger("kabaret.smks_studio.blender")
 
     for attr, value in data.items():
 
@@ -172,14 +172,21 @@ def set_attr(root, data):
 
         elif "." in attr:
             attr_splitted = attr.split(".")
+            sub_attr = None
+
             for n in range(len(attr_splitted) - 1):
                 sub_attr = getattr(root, attr_splitted[n])
 
             attr = attr_splitted[-1]
-            setattr(sub_attr, attr, value)
-
+            try:
+                setattr(sub_attr, attr, value)
+            except TypeError as e:
+                logger.warning("Cannot set attribute {}.{}={}: {}".format(sub_attr, attr, value, e))
         else:
-            setattr(root, attr, value)
+            try:
+                setattr(root, attr, value)
+            except TypeError as e:
+                logger.warning("Cannot set attribute {}.{}={}: {}".format(root, attr, value, e))
 
 
 def make_driven_textures_nodes_local(material):
