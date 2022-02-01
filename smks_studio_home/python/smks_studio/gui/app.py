@@ -14,9 +14,7 @@ import pstats
 import io
 
 from six import text_type
-
 from qtpy import QtCore, QtWidgets, QtMultimedia
-
 
 from kabaret.app.actors.flow.actor import Actor
 from kabaret.app.ui.gui.styles import StylesManager
