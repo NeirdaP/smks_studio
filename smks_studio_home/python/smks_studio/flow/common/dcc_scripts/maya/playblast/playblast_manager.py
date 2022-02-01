@@ -1169,7 +1169,7 @@ class PlayBlastManager(object):
         for shot in (maya.cmds.sequenceManager(listShots=True) or []):
             start = int(maya.cmds.shot(shot, q=True, sequenceStartTime=True))
             end = int(maya.cmds.shot(shot, q=True, sequenceEndTime=True))
-            camera = maya.cmds.ls(maya.cmds.shot(shot, q=True, currentCamera=True), camera=True)
+            camera = maya.cmds.ls(maya.cmds.shot(shot, q=True, currentCamera=True), cameras=True)
 
             for frame in range(start, end+1):
                 if camera and frame in frame_data:
