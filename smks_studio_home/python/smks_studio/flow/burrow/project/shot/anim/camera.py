@@ -90,7 +90,10 @@ class MayaAnimCamWork(MayaCamWork):
         maya_utils.open_scene(source_path, self.get_maya_settings(), worker.message)
 
         shot_range = self._shot.get_scene_range()
-        camera = maya_utils.get_camera(self._shot.get_cameras())
+        try:
+            camera = maya_utils.get_camera(self._shot.get_cameras())
+        except IndexError:
+            camera = maya_utils.get_user_cameras()[0]
         maya_utils.export_scene(work_file, objects=[camera], messager=worker.message)
 
         maya_utils.open_scene(work_file, self.get_maya_settings(), worker.message)
@@ -101,7 +104,7 @@ class MayaAnimCamWork(MayaCamWork):
 class CameraTask(BaseAnimTask):
     TYPENAME = 'Camera'
 
-    scene_cameras = flow.Param().ui(editable=False)
+    scene_cameras = flow.Param([]).ui(editable=False)
     reset_camera_action = flow.Child(ResetCamAction).ui(label="Reset Camera")
 
     def __init__(self, parent, name):

@@ -111,6 +111,8 @@ class CameraBaked(MayaAnimBaked):
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
 
+        self._task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
+
         worker.set_progress(1, 2, 'Baking Camera %s' % camera)
         export_alembic_camera(camera, product_file, start=range[0], end=range[1])
 

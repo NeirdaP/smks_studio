@@ -562,11 +562,12 @@ class Shot(TasksGroupTask):
 
     def get_cameras(self):
         camera_task = self.get_task_of_type(CameraTask)
-        return [
+        cameras = [
             "*%s*:CM*" % self.name(),
             "*%s*:*:CM*" % self.name(),
             "*%s*:supa_cam*" % self.name(),
         ] + ["*%s*:%s" % (self.name(), camera) for camera in camera_task.scene_cameras.get()]
+        return cameras
 
     def reset_tasks_types(self):
         """
