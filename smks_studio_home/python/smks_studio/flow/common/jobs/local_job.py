@@ -712,6 +712,27 @@ class NukeLocalJob(LocalJob):
         return self._create_process(command_args)
 
 
+class HoudiniLocalJob(LocalJob):
+    """
+    Houdini Job
+    """
+
+    _parent = flow.Parent(3)
+    _task = flow.Parent(2)
+
+    def get_environment_namespace(self):
+        try:
+            return "Houdini", self._task.get_environment_namespace()
+        except:
+            return "Houdini"
+
+    def submit(self):
+        import smks_studio.flow.common.jobs.worker.houdini_worker as worker
+        env = self.root().project().get_environment(self.get_environment_namespace())
+        command_args = [env.get_hython(), "-m", worker.__name__, self.oid()]
+        return self._create_process(command_args)
+
+
 class ClearJobsAction(flow.Action):
 
     _CONFIRM_MSG = 'Confirm? (NO UNDO!)'
