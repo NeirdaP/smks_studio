@@ -215,12 +215,15 @@ class Run_Action(Cmd):
 
             exc_type, exc_value, exc_traceback = sys.exc_info()
             d = {'traceback': ''.join(traceback.format_exception(exc_type, exc_value, exc_traceback))}
-            exception_content = [str(arg) for arg in e.args]
-            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
-                                                           (self.oid, e.__class__.__name__,
-                                                            unicode(' '.join(exception_content))),
-                                                            extra=d)
+            exception_content = ' '.join([str(arg) for arg in e.args])
             traceback.print_exc()
+            try:
+                exception_content = unicode(exception_content)
+            except UnicodeError:
+                exception_content = exception_content.encode('UTF-8')
+            logging.getLogger('kabaret.smks_studio').error("Error when running %s:\n%s - %s" %
+                                                           (self.oid, e.__class__.__name__, exception_content),
+                                                            extra=d)
             self.ANALYTICS_DATA[o.__class__.__name__]["usages"][-1][-1] = "ERROR (%s)" % e.__class__.__name__
 
 

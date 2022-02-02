@@ -89,7 +89,7 @@ class SetupProduct(MayaProduct):
         from smks_studio.utils.file import compute_smart_path, make_smart_path
         utils.reap_references(worker.message)
 
-
+        worker.message("Process Shaders")
         textures_path_cache = dict()
         for texture_attr, path in shading.textures_path():
             path = compute_smart_path(path)
@@ -98,14 +98,13 @@ class SetupProduct(MayaProduct):
                 cmds.delete(texture_attr.split('.', 1)[0])
                 continue
             if not os.path.exists(path):
+                worker.message("Repath {}".format(path))
                 path = self.find_texture_path(path, textures_path_cache, worker.message) or path
             cmds.setAttr(texture_attr, make_smart_path(path), type="string")
 
         # self.delete_non_deformer_history(worker)
         self.set_bksn()
-        utils.fix_broken_shader()
-        utils.reap_references(worker.message)
-        utils.save_scene(self.file.path())
+        utils.fix_broken_shader(worker.message)
 
     def set_bksn(self):
 
@@ -118,7 +117,6 @@ class SetupProduct(MayaProduct):
 
         if not cmds.objExists(bksn_name):
             bksn_objects = self._get_all_bksn_objects([geo_group])
-
             maya_utils.add_objects_to_set(bksn_objects, bksn_name)
 
     def _get_all_bksn_objects(self, grps):
