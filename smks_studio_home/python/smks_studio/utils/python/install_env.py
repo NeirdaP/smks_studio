@@ -62,4 +62,3 @@ def install_blender_environment():
     print("=" * 20 + "\n\n\tINFO: Installation of Python environment: %r\n\n" % activate_this + "=" * 20)
     exec(open(activate_this).read(), {'__file__': activate_this})
 
-    os.environ["PYTHONPATH"] = ";".join(sys.path)
