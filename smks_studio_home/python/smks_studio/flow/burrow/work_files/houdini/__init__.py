@@ -23,47 +23,6 @@ class InitializeHoudiniSceneJob(HoudiniLocalJob):
         self._work.build(self, worker)
 
 
-class InitializeHoudiniSceneJobs(SingleRunningJobs):
-    """
-    Initialize Houdini Scene Jobs
-    """
-    @classmethod
-    def mapped_type(cls):
-        return InitializeHoudiniSceneJob
-
-
-class InitializeHoudiniSceneAction(RunJobAction):
-    """
-    Initialize Houdini Scene Action, submits InitializeHoudiniSceneJob
-    """
-    ICON = "build"
-    _work = flow.Parent()
-    publish = flow.BoolParam(True)
-    validate = flow.BoolParam(False)
-    OK, FORCE = 'Initialize', 'Override'
-    
-    def _get_jobs(self, button):
-        return self._work.init_jobs
-
-    def get_buttons(self):
-        path = self._work.file.path()
-        if os.path.isfile(path):
-            self.set_warning_message("The file {} already exists".format(path), "Override it ?")
-            return [self.CANCEL, self.FORCE]
-        self.message.set("Initialize {!r}".format(path))
-        return [self.CANCEL, self.OK]
-
-    def _configure_job(self, job, button):
-        job.publish.set(self.publish.get())
-        job.validate.set(self.validate.get())
-    
-    def run(self, button):
-
-        super(InitializeHoudiniSceneAction, self).run(button)
-        if button is self.CANCEL:
-            return
-
-
 class CopyFolderChoices(flow.values.MultiChoiceValue):
 
     """
@@ -365,8 +324,6 @@ class HoudiniFxCache(Folder):
 
 class HoudiniWork(Work):
     cache = flow.Child(HoudiniFxCache)
-    init_jobs = flow.Child(InitializeHoudiniSceneJobs).ui(hidden=True)
-    initialize_action = flow.Child(InitializeHoudiniSceneAction).ui(label="Initialize")
     pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
     push_cache = flow.Child(PushCacheActionMirror).ui(hidden=True)
     validate_cache = flow.Child(ValidateHoudiniCacheActionMirror).ui(hidden=True)
