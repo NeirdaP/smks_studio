@@ -1988,15 +1988,20 @@ def generate_alembic_for_asset(filepath="", root="", start=1, end=100, one_frame
 
 def fix_broken_shader(messager=None):
     import maya.cmds as cmds
+
     from smks_core.utils.maya.surfacing import shading
-    import smks_core.utils.maya.shaders as shaders
 
     if not messager:
         messager = print_message
-    if cmds.ls('lambert1', materials=True):
-        material = cmds.ls('lambert1', materials=True)[0]
+
+    lamberts = cmds.ls('lambert1', materials=True)
+
+    if lamberts:
+        material = lamberts[0]
     else:
+        messager("Making new lambert")
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
+
     for my_referenced_object in cmds.ls(type='mesh'):
         shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
         if not shadingGrps:
@@ -2048,7 +2053,7 @@ def get_camera(name, type="camera"):
 def get_user_cameras():
     cameras = cmds.ls("::*", type="camera")
     return [camera for camera in cameras
-            if cmds.listRelatives(camera, p=True) not in ('front', 'persp', 'side', 'top')]
+            if cmds.listRelatives(camera, p=True)[0] not in ('front', 'persp', 'side', 'top')]
 
 
 def remove_cameras():
