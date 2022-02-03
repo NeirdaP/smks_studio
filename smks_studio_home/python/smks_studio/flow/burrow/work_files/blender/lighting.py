@@ -939,6 +939,7 @@ class UseFxLocallyAction(SmksAction):
     _context = flow.Parent()
     _work = flow.Parent(2)
     _sequence = flow.Parent(8)
+    _shot = flow.Parent(6)
 
     def changed_fx_to_server_path(self, scene, variables):
         """
@@ -965,22 +966,18 @@ class UseFxLocallyAction(SmksAction):
             value[0].filepath = value[2]
             value[3] = True
 
+    def needs_dialog(self):
+        # check if folder is update
+        # switch , switch and update
+        return True
+
     def run(self, button):
         import bpy
         import subprocess
         import sys
         import smks_studio.utils.python.copy_tree_process as copy_tree_process
-        from smks_studio.utils.file import copy_folder, copy_file, UPDATE_IF_EXISTS
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
         logger = logging.getLogger('kabaret.smks_studio.blender')
-
-        qt_env = os.environ.copy()
-        qt_env["PYTHONPATH"] = ';'.join(sys.path)
-
-        process = subprocess.Popen(['python3', copy_tree_process.__file__, "Boonnnnnjoouuuur"], env=qt_env,
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-
-        out, err = process.communicate()
-        print(out, err)
 
 
         try:
@@ -989,37 +986,40 @@ class UseFxLocallyAction(SmksAction):
             logger.info("There is no 'FX' collection")
             return
 
-        read_server_path = os.path.normpath(self.root().project().admin.server_settings.get_read_server_path())
-        write_server_path = os.path.normpath(self.root().project().admin.server_settings.get_write_server_path())
-        destination_path = os.path.normpath(r'C:\Kabaret\Local_FX\{}'.format(self._sequence.name()))
+        fx_task = self._shot.get_task_of_type(FXTask)
+        fx_work = fx_task.get_default_work()
+
+        fx_read_server_path = os.path.normpath(fx_work.cache.get_valid_read_path())
+        fx_write_server_path = os.path.normpath(fx_work.cache.get_valid_write_path())
+        fx_destination_path = os.path.normpath(r'C:\Local_FX_Lighting\{}\{}\{}'.format(self._shot._film.name(),
+                                                                                       self._sequence.name(),
+                                                                                       self._shot.name()))
+        qt_env = os.environ.copy()
+        print(os.getenv("PYTHONDIR"), "python dir")
+        python_path = os.path.join(os.getenv("PYTHONDIR"), "python")
+
+        process = subprocess.Popen([python_path, copy_tree_process.__file__, fx_write_server_path, fx_destination_path],
+                                   env=qt_env,
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE)
+        out, err = process.communicate()
+        # Switching all path of vdb volumes and abc to local
 
         for vdb in bpy.data.volumes:  # Pull all the vdb locally and switch the path
             vdb_folder = os.path.dirname(vdb.filepath)
-            vdb_destination_folder = vdb_folder.replace(read_server_path, destination_path)
-            vdb_source_folder = vdb_folder.replace(read_server_path, write_server_path)
+            # vdb_destination_folder = vdb_folder.replace(read_server_path, destination_path)
+            # vdb_source_folder = vdb_folder.replace(read_server_path, write_server_path)
             original_vdb_path = vdb.filepath
-
-            # Todo : process_path = copy_tree_process.__file__
-            # subprocess.run(['python3', '-m', process_path])
-            # Todo : Subprocess python qui execute un module -m a côté de files
-            # Todo : module lance une appli QT avec une QProgressBar avec un Thread qui fait la copy
-            # Todo: wait la fin du copy_folder
-
-            # Todo : Before doing it : check if folder is out dated
-
-
-            copy_folder(vdb_source_folder, vdb_destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
 
             try:
                 is_local = self._context._fx_changed_list[vdb.name][3]
             except KeyError:
-                vdb.filepath = original_vdb_path.replace(read_server_path, destination_path)
+                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
-
             else:
                 if is_local:
                     continue
-                vdb.filepath = original_vdb_path.replace(read_server_path, destination_path)
+                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
 
 
@@ -1030,16 +1030,16 @@ class UseFxLocallyAction(SmksAction):
                 pass
             else:
                 original_abc_path = os.path.normpath(fx_cache.filepath)
-                destination_abc_path = original_abc_path.replace(read_server_path, destination_path)
+                destination_abc_path = original_abc_path.replace(fx_read_server_path, fx_destination_path)
                 destination_folder = os.path.dirname(destination_abc_path)
-                source_transfer_path = original_abc_path.replace(read_server_path, write_server_path)
+                # source_transfer_path = original_abc_path.replace(read_server_path, write_server_path)
 
                 try:
                     os.makedirs(destination_folder)
                 except OSError:
                     pass
 
-                copy_file(source_transfer_path, destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
+                # copy_file(source_transfer_path, destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
 
                 try:
                     is_local = self._context._fx_changed_list[obj.name][3]
