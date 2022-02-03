@@ -20,18 +20,7 @@ class InitializeHoudiniSceneJob(HoudiniLocalJob):
     validate = flow.Param()
 
     def run_job(self, worker):
-        from smks_studio.flow.common.dcc_scripts.houdini import utils
-
-        file = self._work.get_work_file()
-        file_path = file.path()
-
-        input_paths = [ipt.path() for ipt in self._task.inputs.mapped_items()]
-        utils.import_files(input_paths)
-
-        utils.save_file(file_path)
-
-        if self.publish.get():
-            file.do_publish("Initialized", self.validate.get())
+        self._work.build(self, worker)
 
 
 class InitializeHoudiniSceneJobs(SingleRunningJobs):
@@ -97,7 +86,6 @@ class CopyFolderChoices(flow.values.MultiChoiceValue):
         for file in os.listdir(self.source_folder_path()):
             files.append(file)
 
-        print(files)
         return files
 
     def get(self):
@@ -390,4 +378,29 @@ class HoudiniWork(Work):
 
         return HoudiniScene
 
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+
+        file = self.get_work_file()
+        file_path = file.path()
+
+        worker.set_log_filename(job.get_log_filename())
+
+        input_paths = [ipt.path() for ipt in self._task.inputs.mapped_items()]
+
+        additional_steps = 1
+
+        nodes = utils.import_files(input_paths, worker, additional_steps=additional_steps)
+
+        steps = len(nodes)
+        total_steps = steps + additional_steps
+
+        utils.save_file(file_path)
+
+        worker.set_progress(total_steps-1, total_steps, "Saving scene")
+
+        if job.publish.get():
+            file.do_publish("Initialized", job.validate.get())
+
+        worker.set_progress(total_steps, total_steps, "")
 
