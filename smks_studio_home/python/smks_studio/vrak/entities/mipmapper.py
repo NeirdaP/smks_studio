@@ -18,7 +18,7 @@ class GuardedError(ValueError):
 
 @SmksVrakEntityFactory.register
 class MipMapper(Util):
-    MIPMAP_STORE = 'E:/LOCAL_MIPMAP_STORE'
+    MIPMAP_STORE = 'C:/LOCAL_MIPMAP_STORE'
     MIPMAP_SUFFIX = '_MIPMAP.exr'
     IMG2TILEDEXR = None
     

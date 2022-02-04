@@ -24,7 +24,7 @@ class Localize(Util):
             cook_context.debug_log('Special recipes for Omar that killer : %r' % os.environ['COMPUTERNAME'])
             local_dir = 'C:/TPS/'
         else:
-            local_dir = 'E:/TPS/'
+            local_dir = 'C:/TPS/'
         cook_context.debug_log('Found local dir : %r' % local_dir)
 
         if hashpath is None:
@@ -92,15 +92,15 @@ class Localize(Util):
         }
         allowed = set(name for name, value in allowed.items() if value)
 
-        dirstock = 'E:/'
+        dirstock = 'C:/'
         stockdata = []
-        stockfile = 'E:/stock_tmp'
+        stockfile = 'C:/stock_tmp'
 
         local_dir = 'C:/TPS/'
         if os.path.exists(local_dir):
             shutil.rmtree(local_dir)
 
-        local_dir = 'E:/TPS/'
+        local_dir = 'C:/TPS/'
         if os.path.exists(local_dir):
             shutil.rmtree(local_dir)
 

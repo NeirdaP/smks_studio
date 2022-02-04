@@ -21,7 +21,7 @@ class Grabber(Util):
             cook_context.debug_log('Special recipes for Omar that killer : %r' % os.environ['COMPUTERNAME'])
             local_dir = 'C:/TPS/'
         else:
-            local_dir = 'E:/TPS/'
+            local_dir = 'C:/TPS/'
         cook_context.debug_log('Found local dir : %r' % local_dir)
 
         if hashpath is None:
@@ -67,7 +67,7 @@ class Grabber(Util):
         return local_value
 
     def post_cook(self, cook_context):
-        dirstock = 'E:/'
+        dirstock = 'C:/'
         stockdata = []
         plugins = cook_context.get_vray().utils.findByName('*')
         stockfile = ''

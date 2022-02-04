@@ -17,7 +17,7 @@ class TD_Render(Render):
     camera = Param()
     first = Param()
     last = Param()
-    export_path = FileParam('E:/TPS')
+    export_path = FileParam('C:/TPS')
     separate_files = BoolParam(True)
 
     def _create_bat_file(self, file_path, frame_range):

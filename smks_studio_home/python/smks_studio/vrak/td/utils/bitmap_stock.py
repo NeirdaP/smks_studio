@@ -16,7 +16,7 @@ from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
 
 
 class BitmapStock(Geom):
-    path = Param('E:/')
+    path = Param('C:/')
 
     def get_report(self, app):
         report = super(BitmapStock, self).get_report(app)

@@ -235,7 +235,7 @@ class Render(_Render):
 class VRSceneInspect(_Render):
     _DATA = {}
     
-    _LAST_REPORT_SAVE_PATH = 'E:/temp/vrscene_inpect.txt'
+    _LAST_REPORT_SAVE_PATH = 'C:/temp/vrscene_inpect.txt'
     
     inspect_after_cook = Param(None)
     list_names = Param(True)

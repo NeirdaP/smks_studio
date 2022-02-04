@@ -158,7 +158,7 @@ class SettingsOutput(_VraySettingEntity):
     img_height = Param(80)
     img_pixelAspect = Param(1)
     img_file = Param("_tmp_vrak_render.png")
-    img_dir = Param("E:/images/")
+    img_dir = Param("C:/images/")
     img_file_needFrameNumber = Param(0)
     img_separateAlpha = Param(0)
     img_noAlpha = Param(0)
