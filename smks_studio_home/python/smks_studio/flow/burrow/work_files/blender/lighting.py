@@ -987,11 +987,11 @@ class UseFxLocallyAction(SmksAction):
             logger.info("There is no 'FX' collection")
             return
 
+        # Pull FX locally with a subprocess to have a progress bar using QT
         fx_task = self._shot.get_task_of_type(FXTask)
         fx_work = fx_task.get_default_work()
-
-        fx_read_server_path = os.path.normpath(fx_work.cache.get_valid_read_path())
-        fx_write_server_path = os.path.normpath(fx_work.cache.get_valid_write_path())
+        fx_read_server_path = fx_work.cache.get_valid_read_path()
+        fx_write_server_path = fx_work.cache.get_valid_write_path()
         fx_destination_path = os.path.normpath(r'C:\Local_FX_Lighting\{}\{}\{}'.format(self._shot._film.name(),
                                                                                        self._sequence.name(),
                                                                                        self._shot.name()))
@@ -1003,13 +1003,11 @@ class UseFxLocallyAction(SmksAction):
                                    env=qt_env,
                                    stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE)
-        out, err = process.communicate()
-        # Switching all path of vdb volumes and abc to local
+        # out, err = process.communicate()  Useful for debug the copy_tree_process
+        process.wait()
 
-        for vdb in bpy.data.volumes:  # Pull all the vdb locally and switch the path
-            vdb_folder = os.path.dirname(vdb.filepath)
-            # vdb_destination_folder = vdb_folder.replace(read_server_path, destination_path)
-            # vdb_source_folder = vdb_folder.replace(read_server_path, write_server_path)
+        # Switching all path of vdb volumes and abc to local
+        for vdb in bpy.data.volumes:
             original_vdb_path = vdb.filepath
 
             try:
@@ -1032,15 +1030,6 @@ class UseFxLocallyAction(SmksAction):
             else:
                 original_abc_path = os.path.normpath(fx_cache.filepath)
                 destination_abc_path = original_abc_path.replace(fx_read_server_path, fx_destination_path)
-                destination_folder = os.path.dirname(destination_abc_path)
-                # source_transfer_path = original_abc_path.replace(read_server_path, write_server_path)
-
-                try:
-                    os.makedirs(destination_folder)
-                except OSError:
-                    pass
-
-                # copy_file(source_transfer_path, destination_folder, if_exists_behavior=UPDATE_IF_EXISTS)
 
                 try:
                     is_local = self._context._fx_changed_list[obj.name][3]
@@ -1053,11 +1042,14 @@ class UseFxLocallyAction(SmksAction):
                     fx_cache.filepath = destination_abc_path
                     self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
 
+        # For switch to server path before saving
         if self.changed_fx_to_server_path not in bpy.app.handlers.save_pre:
             bpy.app.handlers.save_pre.append(self.changed_fx_to_server_path)
 
+        # For switching again to local path after saving
         if self.changed_fx_to_local_path not in bpy.app.handlers.save_post:
             bpy.app.handlers.save_post.append(self.changed_fx_to_local_path)
+
 
 class LightingContext(BlenderContext):
 
