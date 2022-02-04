@@ -44,8 +44,6 @@ if __name__ == '__main__':
         if not message == copy_info_message:
             copy_info_message = str(message)
             is_updated = False
-        else:
-            is_updated = True
 
     def do_action():
         copy_folder(source=sys.argv[1],
@@ -62,7 +60,7 @@ if __name__ == '__main__':
                 progress_bar.setValue(int(float(copy_info_message.split("progress:")[1])))
             else:
                 progress_bar.setValue(50)
-            is_updated = False
+            is_updated = True
 
     app = QtWidgets.QApplication(sys.argv)
     windows = QtWidgets.QWidget()
