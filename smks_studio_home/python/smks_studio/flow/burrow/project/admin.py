@@ -259,10 +259,10 @@ class ServerSettings(SmksObject):
     READ_SERVER_PATH = flow.Param("//windfs.supamonks.local/Racine-DFS/Dossier-VDB")
 
     def get_write_server_path(self):
-        return self.WRITE_SERVER_PATH.get()
+        return os.path.normpath(self.WRITE_SERVER_PATH.get())
 
     def get_read_server_path(self):
-        return self.READ_SERVER_PATH.get()
+        return os.path.normpath(self.READ_SERVER_PATH.get())
 
 
 class Admin(SmksObject):
