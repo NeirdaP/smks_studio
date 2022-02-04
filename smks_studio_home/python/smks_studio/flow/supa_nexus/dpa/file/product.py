@@ -184,7 +184,6 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     basename = flow.Param("").ui(hidden=True).watched()
     main_source = SmksConnection(flow.Object)
-    auto_update = flow.BoolParam(False)
     file = flow.Child(Versionable).injectable(inherit_default=False).ui(expanded=True)
     validate_last_version = flow.Child(ValidateLastVersionMirror)
     update_action = flow.Child(UpdateProductAction).ui(label="Update...")
