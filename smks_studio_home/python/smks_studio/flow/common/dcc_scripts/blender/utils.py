@@ -1038,6 +1038,7 @@ def list_controllers(collection_pattern='*', get_hierarchy=False):
 def set_maya_name_attribute(meshes):
     from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
     for mesh in meshes:
+        # ForSetup:CTRL_BBKing_Arm.01 -> c_BBKing_Arm
         maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
         mesh["initial_name"] = maya_name.rsplit('.', 1)[0]
         mesh["maya_name"] = mesh["initial_name"]
