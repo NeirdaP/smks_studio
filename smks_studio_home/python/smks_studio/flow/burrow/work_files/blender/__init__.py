@@ -249,11 +249,14 @@ class BlenderWork(Work):
     def configure_scene(self, worker, source_path):
         self.apply_blender_settings()
 
-    def default_collection_name(self):
+    def default_namespace(self):
         try:
-            return "%s_%s:MODEL" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+            return "%s_%s:" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
         except AttributeError:
-            return "%s:MAIN" % self._asset.name()
+            return "%s:" % self._asset.name()
+
+    def default_collection_name(self):
+        return self.default_namespace() + "MODEL"
 
     def build(self, job, worker):
         """

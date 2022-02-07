@@ -31,18 +31,23 @@ class LookdevBlenderProduct(BlenderProduct):
         utils.remove_all()
 
         if main_source:
-            utils.append_blender_objects(main_source.get_direct_read_path(),
+            imported = utils.append_blender_objects(main_source.get_direct_read_path(),
                                          collection_pattern="*%s*:MODEL*" % self._asset.name(),
                                          messager=worker.message)
-        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
+        default_namespace = self.default_namespace()
+
         for object in bpy.data.objects:
             if ("%s:ROOT" % self._asset.name()) in object.name:
                 object["Lookdev_Version"] = version
                 utils.set_maya_name_attribute([object])
+            if ":" not in object.name:
+                object.name = default_namespace + object.name
 
+
+        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
         job.set_progress(80, 100, "Publishing Product")
         try:
             message = job.publish_message.get()

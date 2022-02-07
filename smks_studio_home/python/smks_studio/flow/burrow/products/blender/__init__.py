@@ -34,6 +34,12 @@ class BlenderProduct(Product):
     def get_make_product_job_type(self, for_source):
         return MakeBlenderProductJob
 
+    def default_namespace(self):
+        try:
+            return "%s_%s:" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
+        except AttributeError:
+            return "%s:" % self._asset.name()
+
     def build(self, job, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
