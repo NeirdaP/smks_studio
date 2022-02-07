@@ -425,6 +425,8 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     if not messager:
         messager = print_message
 
+    bpy.data.orphans_purge()
+
     messager("Reference %s" % blender_path)
     if not os.path.isfile(blender_path):
         messager("ERROR: Wrong filepath %s" % blender_path)
@@ -432,6 +434,8 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
     cols = set()
     imported = []
+
+    existing_collections = set(col.name for col in bpy.data.collections if not col.library)
 
     if not destination:
         destination = bpy.context.scene.collection
@@ -485,7 +489,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
                     try:
                         if object["reference_id"] == id:
                             instance = object
-                            print("FOUND2 {}".format(instance))
                             break
                     except KeyError:
                         pass
@@ -494,7 +497,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
             print("INSTANTIATE {}".format(collection_name))
             if not instance or instance.instance_type != "COLLECTION":
-                print("MAKE Collection {}".format(collection_name))
                 instance = bpy.data.objects.new(collection_name, None)
                 instance.instance_type = "COLLECTION"
 
@@ -1037,7 +1039,7 @@ def set_maya_name_attribute(meshes):
     from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
     for mesh in meshes:
         maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
-        mesh["initial_name"] = maya_name
+        mesh["initial_name"] = maya_name.rsplit('.', 1)[0]
         mesh["maya_name"] = mesh["initial_name"]
 
 
