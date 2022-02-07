@@ -250,6 +250,10 @@ class BlenderWork(Work):
         self.apply_blender_settings()
 
     def default_namespace(self):
+        """
+        Prefix to use for blender object, e.g. CH_Yolo:left_arm, it allow to
+        get unique name when more than one asset are referenced/imported
+        """
         try:
             return "%s_%s:" % (self._asset.ASSET_SHORT_TYPE, self._asset.name())
         except AttributeError:
