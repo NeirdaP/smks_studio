@@ -122,19 +122,23 @@ def unlock_transforms_context(object):
         cmds.setAttr(to_lock, lock=True)
 
 
-def lock_transforms(object):
-    for attr in AXES_TRANSFORM_ATTRS:
-        if not cmds.attributeQuery(attr, node=object, exists=True):
-            continue
-        cmds.setAttr("%s.%s" % (object, attr), lock=True)
-    for attr in TRANSFORM_ATTRS:
-        if not cmds.attributeQuery(attr, node=object, exists=True):
-            continue
-        cmds.setAttr("%s.%s" % (object, attr), lock=True)
-    try:
-        cmds.setAttr("%s.inheritsTransform" % object, lock=True)
-    except Exception:
-        pass
+def lock_transforms(objects):
+    if not isinstance(objects, list):
+        objects = [objects]
+
+    for object in objects:
+        for attr in AXES_TRANSFORM_ATTRS:
+            if not cmds.attributeQuery(attr, node=object, exists=True):
+                continue
+            cmds.setAttr("%s.%s" % (object, attr), lock=True)
+        for attr in TRANSFORM_ATTRS:
+            if not cmds.attributeQuery(attr, node=object, exists=True):
+                continue
+            cmds.setAttr("%s.%s" % (object, attr), lock=True)
+        try:
+            cmds.setAttr("%s.inheritsTransform" % object, lock=True)
+        except Exception:
+            pass
 
 
 def clean_transforms(objects):
@@ -613,7 +617,7 @@ def get_shapes(objects, messager=None):
     to_export = set(cmds.ls(objects, shapes=True, geometry=True) or [])
     if messager:
         messager('  get %r shape(s).' % (len(to_export)))
-    return to_export
+    return list(to_export)
 
 
 def get_shape_parent(shape):
@@ -2021,6 +2025,7 @@ def fix_broken_shader(messager=None):
 
 def clean_renders_nodes():
     cmds.unloadPlugin('mtoa', force=True)
+    cmds.unloadPlugin('arnold', force=True)
 
 
 def repath_all_with_smart_paths():

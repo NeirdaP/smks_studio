@@ -479,94 +479,130 @@ class MayaActor(MayaProduct):
 class MayaLayoutActor(MayaActor):
     FAMILY = 'ActorLayout'
 
-    def pre_configure_scene(self, job, worker):
+    def process_actor_dimension(self, meshes, worker):
         import maya.cmds as cmds
-        from smks_core.rigging.naming import DEFAULT_NAMING_CONVENTION
+        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+
+        dimension = [1, 1, 1]
+        for shape in cmds.ls(meshes, shapes=True, long=True):
+            parent_node = shape[1:].split('|')[0]
+            parent_node = ('|' + parent_node) if parent_node else shape
+            try:
+                dimension = get_node_dimensions(parent_node)
+            except Exception as e:
+                worker.message("Cannot process dimension of %s (%s): %r" % (parent_node, shape, e))
+            else:
+                worker.message("Dimension of {}: {}".format(parent_node, dimension))
+                break
+        return dimension
+
+    def setup_meshes(self, meshes, worker):
+        import maya.cmds as cmds
+
         from smks_core.rigging.actor import actorize
+        from smks_core.rigging.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name, get_shapes_to_export
-        from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import unlockChildrenOf, unlock_assets_from_list
 
-        super(MayaLayoutActor, self).pre_configure_scene(job, worker)
-
-        meshes = utils.list_set_content(get_bksn_name(self._asset.name())) or cmds.ls(geometry=True, l=True)
-        meshes = [mesh for mesh in meshes if 'c_rigadd' not in mesh.lower()]
-        if not meshes:
-            raise RuntimeError("Cannot find any meshes in %s" % get_bksn_name(self._asset.name()))
-
-        unlock_assets_from_list(meshes)
-        unlockChildrenOf("ALL", ["msh_specu"])
-
-        if len(cmds.ls("WORLD", l=True)) > 1:
-            raise RuntimeError("Many 'WORLD' detected !")
+        worker.message("Setup {}".format(meshes))
 
         world_ctrl = []
 
-        core_controllers = DEFAULT_NAMING_CONVENTION.special_core_names
-
-        for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
+        # TODO: Use a projet parameters to define naming convention
+        for ctrl in get_convention("Supamonks").get_core_controllers().values():
             world_ctrl += cmds.ls(ctrl, l=True)
 
-        to_keep = set()
-
-        parents = utils.get_shapes_transforms(meshes)
         if world_ctrl:
             for ctrl in world_ctrl:
-                if not cmds.objExists(ctrl):
-                    world_ctrl.remove(ctrl)
-                    continue
-                utils.unlock_transforms(ctrl)
                 try:
                     cmds.setAttr("%s.visibility" % ctrl, 1)
-                except:
+                except RuntimeError:
                     pass
-                to_delete = []
-
-                for child in cmds.ls("%s|*" % ctrl, transforms=True, l=True):
-                    if child not in world_ctrl:
-                        sub_children = cmds.listRelatives(child, allDescendents=True)
-                        if not sub_children or not any(sub_child not in parents for sub_child in sub_children):
-                            to_delete.append(child)
-
-                worker.message("DELETE", to_delete)
-                cmds.delete(to_delete)
-            if parents:
-                parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
-                for mesh_parent in parents:
-
-                    if not cmds.objExists(mesh_parent):
-                        continue
-                    worker.message("Move %s" % mesh_parent)
-                    utils.unlock_transforms(mesh_parent)
-                    try:
-                        new_parent = cmds.parent(mesh_parent, parent)
-                    except Exception:
-                        pass
-                    else:
-                        to_keep.update(new_parent)
-
-            else:
-                to_keep.update(meshes)
-            worker.message(to_keep)
-            to_keep.update(world_ctrl)
+            parent = world_ctrl[-1]
+            new_meshes = []
+            for mesh in meshes:
+                try:
+                    new_meshes.append(cmds.parent(mesh, parent)[0])
+                except RuntimeError as e:
+                    worker.message(str(e))
+                    new_meshes.append(mesh)
+            utils.lock_transforms(new_meshes)
         else:
-            if parents:
-                ctrls = actorize(list(parents), add_anim_grp=False, add_root_grp=True, add_vray_attr=False,
-                                 add_bksn=False, add_fly=True)
-            else:
-                ctrls = actorize(meshes, add_anim_grp=False, add_root_grp=True, add_vray_attr=False, add_bksn=False,
-                                 add_fly=True)
-            to_keep.update(get_shapes_to_export(ctrls, worker.message))
-        to_keep.update(cmds.ls("*c_rigAdd", l=True))
+            dimension = self.process_actor_dimension(meshes, worker)
+            world_ctrl = actorize(meshes, size=max(dimension[0], dimension[2]),
+                                  add_anim_grp=False, add_root_grp=True,
+                                  add_vray_attr=False, add_bksn=False, add_fly=True)
+            world_ctrl = [str(ctrl) for ctrl in world_ctrl]
+            new_meshes = cmds.listRelatives(world_ctrl, allDesendents=True)
+        return world_ctrl, new_meshes
 
-        for o in list(to_keep):
-            if cmds.objExists(o):
-                to_keep.update(utils.get_relatives(o))
-            else:
-                to_keep.remove(o)
+    def delete_others(self, to_keep, meshes):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        utils.delete_all_leaves(to_keep=to_keep)
+        to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True) +
+                      cmds.listRelatives(meshes, allDescendents=True, f=True))
+
+        for existing in cmds.ls("::*", l=True, geometry=True, transforms=True):
+            if all(existing not in tk for tk in to_keep):
+                try:
+                    cmds.delete(existing)
+                except ValueError:
+                    pass
+
+        cmds.delete(cmds.ls(type='tweak'))
+        cmds.delete(cmds.ls(type='blendShape'))
+
+        # utils.delete_all_leaves(to_keep)
         utils.clean_unsed_transforms(to_keep=to_keep)
+
+    def build(self, job, worker):
+        import maya.cmds as cmds
+
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_studio.flow.common.dcc_scripts.maya import bake
+
+        super(MayaProduct, self).build(job, worker)
+
+        main_source = self.main_source.get()
+        source_path = main_source.get_direct_read_path()
+        export_path = self.file.path()
+        asset_name = self._asset.name()
+
+        worker.set_progress(1, 10, "Init scene")
+        if source_path and os.path.exists(source_path):
+            utils.open_scene(source_path, self.get_maya_settings(), worker.message)
+        else:
+            utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
+
+        bksn_content = utils.list_set_content(bake.get_bksn_name(asset_name))
+        meshes = utils.get_shapes_transforms(utils.get_shapes(bksn_content))
+
+        worker.set_progress(7, 10, "Setup Cache")
+        world_ctrls, meshes = self.setup_meshes(meshes, worker)
+        worker.set_progress(8, 10, "Cleanup")
+        self.delete_others(world_ctrls + cmds.ls("::c_rigAdd*"), meshes)
+
+        self.post_configure_scene(job, worker)
+
+        worker.set_progress(9, 10, "Saving")
+
+        utils.export_scene(str(self.file_path()), objects=world_ctrls+meshes,
+                           messager=worker.message)
+
+        if job.do_publish.get():
+            worker.message("Publish")
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                main_source = self.main_source.get()
+                message = "Initialize Product From {}:{}".format(
+                    main_source, main_source.get_valid_versions()
+                )
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
+
 
 
 class MayaAnimActor(MayaActor):
@@ -594,14 +630,75 @@ class MayaGPUActor(MayaActor):
             input = self._task.inputs.add_input_from_product(product)
             self.main_source.set(input)
 
+    def process_actor_dimension(self, source_path, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
+
+        alembic_nodes = utils.import_file(source_path)
+        dimension = [1, 1, 1]
+        for shape in cmds.ls(alembic_nodes, shapes=True, long=True):
+            parent_node = shape[1:].split('|')[0]
+            parent_node = ('|' + parent_node) if parent_node else shape
+            try:
+                dimension = get_node_dimensions(parent_node)
+            except Exception as e:
+                worker.message("Cannot process dimension of %s (%s): %r" % (parent_node, shape, e))
+            else:
+                worker.message("Dimension of {}: {}".format(parent_node, dimension))
+                break
+        cmds.delete(alembic_nodes)
+        return dimension
+
+    def setup_cache(self, source_path, cache_node, worker):
+        import maya.cmds as cmds
+
+        from smks_core.rigging.actor import actorize
+        from smks_core.rigging.naming import get_convention
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        world_ctrl = []
+
+        # TODO: Use a projet parameters to define naming convention
+        for ctrl in get_convention("Supamonks").get_core_controllers().values():
+            world_ctrl += cmds.ls(ctrl, l=True)
+
+        if world_ctrl:
+            for ctrl in world_ctrl:
+                try:
+                    cmds.setAttr("%s.visibility" % ctrl, 1)
+                except RuntimeError:
+                    pass
+            parent = world_ctrl[-1]
+            cmds.parent(cache_node, parent)
+        else:
+            dimension = self.process_actor_dimension(source_path, worker)
+            world_ctrl = actorize([cache_node], size=max(dimension[0], dimension[2]),
+                                  add_anim_grp=False, add_root_grp=True,
+                                  add_vray_attr=False, add_bksn=False, add_fly=True)
+            world_ctrl = [str(ctrl) for ctrl in world_ctrl]
+        utils.lock_transforms(cache_node)
+        return world_ctrl
+
+    def delete_others(self, to_keep, cache_node):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True)+
+                      cmds.listRelatives(cache_node, allDescendents=True, f=True))
+
+        for existing in cmds.ls("::*", l=True):
+            if all(existing not in tk for tk in to_keep):
+                try:
+                    cmds.delete(existing)
+                except ValueError:
+                    pass
+
     def build(self, job, worker):
         import maya.cmds as cmds
 
         from smks_studio.flow.common.dcc_scripts.maya import utils
-        from smks_core.rigging.actor import actorize
-        from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
         from smks_studio.flow.common.dcc_scripts.maya import bake
-        from smks_core.utils.maya.bounding_boxes import get_node_dimensions
 
         super(MayaProduct, self).build(job, worker)
         main_source = self.main_source.get()
@@ -611,66 +708,26 @@ class MayaGPUActor(MayaActor):
 
         setup_input = self.get_setup_input()
 
+        worker.set_progress(1, 10, "Init scene")
         if setup_input and os.path.exists(setup_input.get_direct_read_path()):
             utils.open_scene(setup_input.get_direct_read_path(), self.get_maya_settings(), worker.message)
         else:
             utils.open_new_scene(export_path, self.get_maya_settings(), worker.message)
 
-        alembic_nodes = utils.import_file(source_path)
-        dimension = [1, 1, 1]
-        for shape in cmds.ls(alembic_nodes, shapes=True, long=True):
-            parent_node = shape[0][1:].split('|')[0] or shape[0]
-            try:
-                dimension = get_node_dimensions(parent_node)
-            except Exception as e:
-                worker.message("Cannot process dimension of %s: %r" % (parent_node, e))
-
+        worker.set_progress(3, 10, "Import Cache")
         node = bake.import_gpu_cache(source_path, "%sCache" % self._asset.name(), messager=worker.message)
         cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
-        world_ctrl = []
-        for ctrl in ("Offset_w*", "Offset_fly", "WORLD", "*WALK", "*FLY"):
-            world_ctrl += cmds.ls(ctrl, l=True)
-
-        if world_ctrl:
-            for ctrl in world_ctrl:
-                try:
-                    cmds.setAttr("%s.visibility" % ctrl, 1)
-                except RuntimeError:
-                    pass
-            to_keep = set(world_ctrl)
-            to_keep.update(utils.all_parents(world_ctrl))
-            to_keep.update(utils.get_relatives(node) + cmds.ls(node, l=True))
-            worker.message(sorted(to_keep, key=lambda x: len(x)))
-            for object in cmds.ls("*", transforms=True, l=True):
-                if not cmds.objExists(object) or object in to_keep:
-                    continue
-                worker.message("Delete %s" % object)
-                worker.message("Delete %s" % object)
-                cmds.delete(object)
-            parent = cmds.ls("c_FLY", l=True, v=True) or cmds.ls("c_WALK", l=True, v=True) or world_ctrl[-1]
-            cmds.parent(node, parent)
-        else:
-            actorize([node], size=max(dimension[0], dimension[2]), add_anim_grp=False, add_root_grp=True,
-                     add_vray_attr=False, add_bksn=False, add_fly=True)
-            cmds.delete(alembic_nodes)
-        utils.lock_transforms(node)
+        worker.set_progress(7, 10, "Setup Cache")
+        world_ctrls = self.setup_cache(source_path, node, worker)
+        worker.set_progress(8, 10, "Cleanup")
+        self.delete_others(world_ctrls, node)
 
         self.post_configure_scene(job, worker)
 
-        utils.save_scene(str(export_path), worker.message)
-
-        if job.do_publish.get():
-            worker.message("Publish")
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product From %s:%s" % (main_source, main_source.get_valid_versions())
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
+        worker.set_progress(9, 10, "Saving")
+        self.save_and_publish(worker, job)
 
 
 class MayaGPUCacheActor(MayaActor):
@@ -805,16 +862,7 @@ class MayaAssemblyActor(MayaActor):
                 cmds.assembly(assembly, edit=True, repLabel=product.name(),
                               newRepLabel='GPU')
 
-        utils.save_scene(self.file.path())
-        if job.do_publish.get():
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                message = "Initialize Product"
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
+        self.save_and_publish(worker, job)
 
 
 class SceneDescriptionActor(SceneDescriptionJson):
@@ -918,6 +966,10 @@ class AddActorsAction(SmksAction):
 
 
 class ExistingActorsChoices(flow.values.MultiChoiceValue):
+    """
+    Actor types choices, use the existing outputs as list of choices
+    Set a default value to None to get all actors as default
+    """
 
     STRICT_CHOICES = False
     _task = flow.Parent(2)
@@ -928,9 +980,12 @@ class ExistingActorsChoices(flow.values.MultiChoiceValue):
     def choices(self):
         choices = self._task.outputs.mapped_names()
         self.set_default_value(choices)
-        if choices and not self.get():
+        if choices and super(ExistingActorsChoices, self).get() is None:
             self.set(choices)
         return choices
+
+    def get(self):
+        return super(ExistingActorsChoices, self).get() or []
 
     def get_actors(self):
         return [self._task.outputs.get_mapped(name) for name in self.get()]
@@ -941,7 +996,7 @@ class BuildActorsAction(SmksAction):
 
     _task = flow.Parent()
 
-    actors = flow.Param([], ExistingActorsChoices)
+    actors = flow.Param(None, ExistingActorsChoices)
 
     DEFAULT_MESSAGE = "Build Actors:"
     OK = "Build"

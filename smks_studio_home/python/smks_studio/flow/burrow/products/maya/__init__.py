@@ -120,6 +120,26 @@ class MayaProduct(Product):
     def _process_scene(self, job, worker):
         pass
 
+    def save_and_publish(self, worker, job, default_message=None):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        maya_utils.save_scene(str(self.file_path()), worker.message)
+
+        if job.do_publish.get():
+            worker.message("Publish")
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                main_source = self.main_source.get()
+                message = default_message or "Initialize Product From {}:{}".format(
+                    main_source, main_source.get_valid_versions()
+                )
+            self.file.do_publish(message, job.do_validate.get())
+            self.file.touch()
+
+
     def force_switch_actor(self, input, actor_type, condition,  messager=None):
         from maya import cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
