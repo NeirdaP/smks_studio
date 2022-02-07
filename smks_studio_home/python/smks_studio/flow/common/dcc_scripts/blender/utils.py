@@ -1403,3 +1403,18 @@ def remove(to_delete, trash=True):
     else:
         for obj in to_delete:
             bpy.data.objects.remove(obj)
+
+
+def get_asset_transforms(blender_asset):
+    import math
+
+    radian_to_degrees = 180.0/math.pi
+    btranslation = list(blender_asset.matrix_world.to_translation())
+    brotation = [r*radian_to_degrees for r in list(blender_asset.matrix_world.to_euler('XZY'))]
+    bscale = list(blender_asset.matrix_world.to_scale())
+
+    return {
+        'translation': [btranslation[0], btranslation[1], btranslation[2]],
+        'rotation': [brotation[0], brotation[1], brotation[2]],
+        'scale': [bscale[0], bscale[1], bscale[2]],
+    }

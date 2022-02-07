@@ -45,6 +45,8 @@ class LookdevBlenderProduct(BlenderProduct):
                 utils.set_maya_name_attribute([object])
             if ":" not in object.name:
                 object.name = default_namespace + object.name
+            if '.' not in object.name:
+                object.name = object.name + '.001'
 
 
         utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
@@ -125,7 +127,6 @@ class LookdevTask(AssetProductTask):
                 LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
     def _create_lookdev_outputs(self, from_work):
-        self.ensure_product_from_work(from_work, BlenderAssetDescription, wait_timeout=5)
         self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
 
@@ -152,5 +153,6 @@ class LookdevTask(AssetProductTask):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
             elif isinstance(validated, LookdevBlenderProduct):
+                self.ensure_product_from_work(validated, BlenderAssetDescription)
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])

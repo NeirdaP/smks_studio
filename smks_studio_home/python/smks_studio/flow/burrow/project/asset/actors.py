@@ -125,11 +125,12 @@ class BlenderActor(BlenderProduct):
             else:
                 image.filepath = new_path
 
-    def configure_actor(self):
+    def configure_actor(self, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
         from smks_studio.flow.common.dcc_scripts.blender import lighting
         from smks_studio.flow.common.dcc_scripts.blender import shading
+        from smks_studio.utils.math_utils import transform_is_identity
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
@@ -146,6 +147,13 @@ class BlenderActor(BlenderProduct):
             lighting.assign_aov(aov, aov_library_file=lib_aov.path())
 
         shading.clean_materials()
+
+        for root in utils.find_objects("*:ROOT.*"):
+            transforms = utils.get_asset_transforms(root)
+            if not transform_is_identity((transforms["translation"], transforms["rotation"],
+                                          transforms["scale"])):
+                worker.warning("Please freeze Blender ROOT %s" % root.name)
+                utils.clean_transforms([root])
 
         # HIDE COLLECTIONS
         for col in bpy.data.collections:
@@ -168,7 +176,7 @@ class BlenderActor(BlenderProduct):
             raise RuntimeError("Cannot make Actor: there is no main source !")
 
         self.switch_material_quality()
-        self.configure_actor()
+        self.configure_actor(worker)
 
         utils.save_scene(self.file.working_path())
         if job.do_publish.get():
@@ -1266,8 +1274,9 @@ class ActorizationTask(AssetProductTask):
             root_id = root.get('id', 1)
             transforms = root.get('transforms')
             if transforms:
-                if not transform_is_identity((transforms["translation"], transforms["rotation"], transforms["scale"])):
-                    warnings.append("Blender ROOT %s has non null transforms" % root_name)
+                if not transform_is_identity((transforms["translation"], transforms["rotation"],
+                                              transforms["scale"])):
+                    warnings.append("Please freeze Blender ROOT %s" % root_name)
             for name, mesh in lookdev_description['meshes'].items():
                 id = name.rsplit('.', 1)[-1]
                 try:
