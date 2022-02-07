@@ -203,6 +203,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_transforms
+        from smks_core.rigging.naming import get_convention, get_convention_names
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
@@ -222,9 +223,25 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         self.assets_linked.set(", ".join(namespaces))
 
         worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
-        ctrls_fly = ["%s:c_FLY" % namespace for namespace in namespaces]
+
+        world_ctrl = []
+        for name in get_convention_names():
+            world_ctrl.extend(get_convention(name).get_core_controllers().values())
+
+        to_export = []
+        for ctrl in reversed(world_ctrl):
+            print(["{}:{}".format(namespace, ctrl) for namespace in namespaces])
+            to_export = maya_utils.ls(["{}:{}".format(namespace, ctrl) for namespace in namespaces])
+            if to_export:
+                break
+
+        if not to_export:
+            raise RuntimeError("There is no Layout controller ! "
+                               "Looking for {}".format(world_ctrl))
+
+
         try:
-            export_transforms(ctrls_fly, product_file, messager=worker.warning, scale=0.1)
+            export_transforms(to_export, product_file, messager=worker.warning, scale=0.1)
         except ValueError as e:
             worker.message(e)
 
