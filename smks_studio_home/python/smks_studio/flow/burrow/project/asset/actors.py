@@ -500,9 +500,9 @@ class MayaLayoutActor(MayaActor):
                 break
         return dimension
 
-    def setup_meshes(self, meshes, worker):
+    def actorize_meshes(self, meshes, worker):
         """
-        move meshes into main controllers, if main controllers cannot be found, it use
+        Move meshes into main controllers, if main controllers cannot be found, it use
         rigging.actor.actorize to create them
         """
         import maya.cmds as cmds
@@ -588,8 +588,8 @@ class MayaLayoutActor(MayaActor):
         bksn_content = utils.list_set_content(bake.get_bksn_name(asset_name))
         meshes = utils.get_shapes_transforms(utils.get_shapes(bksn_content))
 
-        worker.set_progress(7, 10, "Setup Cache")
-        world_ctrls, meshes = self.setup_meshes(meshes, worker)
+        worker.set_progress(7, 10, "Actorize Meshes")
+        world_ctrls, meshes = self.actorize_meshes(meshes, worker)
         worker.set_progress(8, 10, "Cleanup")
         self.delete_others(world_ctrls + cmds.ls("::c_rigAdd*"), meshes)
 
@@ -664,7 +664,7 @@ class MayaGPUActor(MayaActor):
         cmds.delete(alembic_nodes)
         return dimension
 
-    def setup_cache(self, source_path, cache_node, worker):
+    def actorize_cache(self, source_path, cache_node, worker):
         import maya.cmds as cmds
 
         from smks_core.rigging.actor import actorize
@@ -731,8 +731,8 @@ class MayaGPUActor(MayaActor):
         cmds.setAttr("%s.overrideEnabled" % node, False)
         cmds.setAttr("%s.overrideDisplayType" % node, 2)
 
-        worker.set_progress(7, 10, "Setup Cache")
-        world_ctrls = self.setup_cache(source_path, node, worker)
+        worker.set_progress(7, 10, "Actorize Cache")
+        world_ctrls = self.actorize_cache(source_path, node, worker)
         worker.set_progress(8, 10, "Cleanup")
         self.delete_others(world_ctrls, node)
 
@@ -928,7 +928,7 @@ class SceneDescriptionActor(SceneDescriptionJson):
             if not message:
                 message = "Initialize Product From %s:%s" % (main_source, main_source.get_valid_versions())
             self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
+            self.touch()
 
 
 class ActorsChoices(flow.values.MultiChoiceValue):
