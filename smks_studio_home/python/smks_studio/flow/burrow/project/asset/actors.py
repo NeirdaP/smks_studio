@@ -477,6 +477,10 @@ class MayaActor(MayaProduct):
 
 
 class MayaLayoutActor(MayaActor):
+    """
+    Maya actor which import SetupProduct but clean it to get the less controllers and rig stuff
+    It use NamingConvention.get_core_controllers() to get main controllers to keep
+    """
     FAMILY = 'ActorLayout'
 
     def process_actor_dimension(self, meshes, worker):
@@ -497,6 +501,10 @@ class MayaLayoutActor(MayaActor):
         return dimension
 
     def setup_meshes(self, meshes, worker):
+        """
+        move meshes into main controllers, if main controllers cannot be found, it use
+        rigging.actor.actorize to create them
+        """
         import maya.cmds as cmds
 
         from smks_core.rigging.actor import actorize
@@ -536,6 +544,9 @@ class MayaLayoutActor(MayaActor):
         return world_ctrl, new_meshes
 
     def delete_others(self, to_keep, meshes):
+        """
+        Clean extra rig stuff
+        """
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -610,6 +621,9 @@ class MayaAnimActor(MayaActor):
 
 
 class MayaGPUActor(MayaActor):
+    """
+    Maya Actor which contains GPU Cache and setup it with main controllers WORLD, WALK, FLY
+    """
     FAMILY = 'ActorGPU'
     products = flow.Parent()
 
@@ -682,8 +696,6 @@ class MayaGPUActor(MayaActor):
 
     def delete_others(self, to_keep, cache_node):
         import maya.cmds as cmds
-        from smks_studio.flow.common.dcc_scripts.maya import utils
-
         to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True)+
                       cmds.listRelatives(cache_node, allDescendents=True, f=True))
 
@@ -731,6 +743,9 @@ class MayaGPUActor(MayaActor):
 
 
 class MayaGPUCacheActor(MayaActor):
+    """
+    Alembic export
+    """
     FAMILY = 'ActorGPUCache'
 
     @classmethod
