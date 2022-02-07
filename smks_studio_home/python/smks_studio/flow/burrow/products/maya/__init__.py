@@ -137,7 +137,7 @@ class MayaProduct(Product):
                     main_source, main_source.get_valid_versions()
                 )
             self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
+            self.touch()
 
 
     def force_switch_actor(self, input, actor_type, condition,  messager=None):
