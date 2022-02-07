@@ -75,10 +75,10 @@ def add_initial_name_attribute(obj):
     Add all extra attributes needed on [selected] obj
     attribute list = [attribute_list]
     """
-    obj["initial_name"] = obj.name
+    obj["initial_name"] = obj.name.rsplit('.', 1)[0]
 
     try:
-        obj.data["initial_name"] = obj.data.name
+        obj.data["initial_name"] = obj.data.name.rsplit('.', 1)[0]
     except AttributeError:
         pass
 
