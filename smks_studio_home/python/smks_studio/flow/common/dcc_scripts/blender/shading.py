@@ -115,7 +115,6 @@ def get_nodes(node_tree, node_type=None, attr=None, value=None):
         if attr is not None and value is not None:
             if not hasattr(node, attr):
                 raise RuntimeError("Cannot find attribute {} for node {}".format(attr, node))
-            print(node, attr, getattr(node, attr))
             if getattr(node, attr) != value:
                 continue
         result.append(node)
