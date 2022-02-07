@@ -152,6 +152,7 @@ class AssetAnimBakedJob(MayaLocalJob):
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
+        from smks_studio.flow.common.dcc_scripts.maya import bake
 
         scale = 0.1
         if not self.rescale.get():
@@ -218,12 +219,16 @@ class AssetAnimBakedJob(MayaLocalJob):
             # EXPORT ABC
             worker.set_progress(1+n, max, 'exporting alembic {} from {} to {}.'.format(namespace, range[0], range[1]))
             maya_utils.load_reference(namespace)
+
+            meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
+            meshes = maya_utils.get_shapes(meshes, worker.message)
+
             try:
-                abc.double_alembic_export(maya_name, filepath, start=range[0], end=range[1], scale=scale)
+                abc.double_alembic_export(meshes, filepath, start=range[0], end=range[1], scale=scale)
             except Exception as error:
                 worker.message("%s : cannot export normal abc because %s" % (namespace, error))
                 try:
-                    abc.double_alembic_export_by_geocache(maya_name, filepath, start=range[0], end=range[1], scale=scale)
+                    abc.double_alembic_export_by_geocache(meshes, filepath, start=range[0], end=range[1], scale=scale)
                 except Exception as error:
                     worker.warning("%s : cannot export geocache because %s" % (namespace, error))
 
