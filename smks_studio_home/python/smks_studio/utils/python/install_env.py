@@ -15,7 +15,9 @@ def install_python_environment():
         system_python_dir = DEFAULT_PYTHON3_DIR
     virtual_env_path = os.path.join(system_python_dir, "smks_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
-        print("=" * 20 + "\n\n\tWARNING: Cannot find any python environment\n\n" + "=" * 20)
+        print("=" * 20 +
+              "\n\n\tWARNING: Cannot find any python environment in {}\n\n".format(virtual_env_path)
+              + "=" * 20)
         return
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
     print("=" * 20 + "\n\n\tINFO: Installation of Python environment: %r\n\n" % activate_this + "=" * 20)

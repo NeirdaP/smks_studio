@@ -125,6 +125,17 @@ class BlenderActor(BlenderProduct):
             else:
                 image.filepath = new_path
 
+    def ensure_objects_are_freezed(self, worker):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        from smks_studio.utils.math_utils import transform_is_identity
+
+        for root in utils.find_objects("*:ROOT.*"):
+            transforms = utils.get_asset_transforms(root)
+            if not transform_is_identity((transforms["translation"], transforms["rotation"],
+                                          transforms["scale"])):
+                worker.warning("Please freeze Blender ROOT %s" % root.name)
+                utils.clean_transforms([root])
+
     def configure_actor(self, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
@@ -147,13 +158,7 @@ class BlenderActor(BlenderProduct):
             lighting.assign_aov(aov, aov_library_file=lib_aov.path())
 
         shading.clean_materials()
-
-        for root in utils.find_objects("*:ROOT.*"):
-            transforms = utils.get_asset_transforms(root)
-            if not transform_is_identity((transforms["translation"], transforms["rotation"],
-                                          transforms["scale"])):
-                worker.warning("Please freeze Blender ROOT %s" % root.name)
-                utils.clean_transforms([root])
+        self.ensure_objects_are_freezed(worker)
 
         # HIDE COLLECTIONS
         for col in bpy.data.collections:
@@ -225,11 +230,9 @@ class BlenderActorRenderLO(BlenderActor):
     def type_name(cls):
         return "Actor Render LO"
 
-    def configure_actor(self):
+    def configure_actor(self, worker):
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
-        super(BlenderActorRenderLO, self).configure_actor()
+        super(BlenderActorRenderLO, self).configure_actor(worker)
 
         for object in bpy.data.objects:
             if object.type == "MESH":
@@ -251,11 +254,11 @@ class BlenderActorRenderProxy(BlenderActor):
     def type_name(cls):
         return "Actor Render Proxy"
 
-    def configure_actor(self):
+    def configure_actor(self, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
-        super(BlenderActorRenderProxy, self).configure_actor()
+        super(BlenderActorRenderProxy, self).configure_actor(worker)
 
         for object in bpy.data.objects:
             if object.type == "MESH":
@@ -607,21 +610,7 @@ class MayaLayoutActor(MayaActor):
 
         utils.export_scene(str(self.file_path()), objects=world_ctrls+meshes,
                            messager=worker.message)
-
-        if job.do_publish.get():
-            worker.message("Publish")
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                main_source = self.main_source.get()
-                message = "Initialize Product From {}:{}".format(
-                    main_source, main_source.get_valid_versions()
-                )
-            self.file.do_publish(message, job.do_validate.get())
-            self.file.touch()
-
+        self._publish_from_job(worker, job)
 
 
 class MayaAnimActor(MayaActor):
