@@ -613,8 +613,8 @@ def copy_attrs(src, dst, messager=None, to_skip=None):
 
 
 def get_shapes(objects, messager=None):
-    objects = objects + (cmds.listRelatives(objects, allDescendents=True, fullPath=True) or [])
-    to_export = set(cmds.ls(objects, shapes=True, geometry=True) or [])
+    objects = cmds.listRelatives(objects, allDescendents=True, fullPath=True) or []
+    to_export = set(cmds.ls(objects, shapes=True, l=True) or [])
     if messager:
         messager('  get %r shape(s).' % (len(to_export)))
     return list(to_export)
@@ -1791,13 +1791,16 @@ def get_all_audios(start, end):
 
 def delete_history(asset_list, remove_connections=False, **kwargs):
     for asset in asset_list:
-        cmds.delete(asset, constructionHistory=True, **kwargs)
-
-        if remove_connections:
-            for attr in AXES_TRANSFORM_ATTRS:
-                if not cmds.attributeQuery(attr, node=asset, exists=True):
-                    continue
-                cmds.delete(cmds.listConnections("%s.%s" % (asset, attr)))
+        try:
+            cmds.delete(asset, constructionHistory=True, **kwargs)
+        except ValueError as e:
+            print(e)
+        else:
+            if remove_connections:
+                for attr in AXES_TRANSFORM_ATTRS:
+                    if not cmds.attributeQuery(attr, node=asset, exists=True):
+                        continue
+                    cmds.delete(cmds.listConnections("%s.%s" % (asset, attr)))
 
 
 def get_all_actors_by_type(actor_type):
