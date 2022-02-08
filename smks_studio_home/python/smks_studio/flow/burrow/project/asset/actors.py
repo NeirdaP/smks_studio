@@ -134,7 +134,7 @@ class BlenderActor(BlenderProduct):
             if not transform_is_identity((transforms["translation"], transforms["rotation"],
                                           transforms["scale"])):
                 worker.warning("Please freeze Blender ROOT %s" % root.name)
-                utils.clean_transforms([root])
+                utils.freeze_transforms([root])
 
     def configure_actor(self, worker):
         import bpy
