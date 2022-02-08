@@ -290,8 +290,6 @@ def kill_instances():
     bpy.ops.object.make_single_user(type='SELECTED_OBJECTS', object=True, obdata=True)
 
 
-
-
 def get_library(filepath):
     all_lib = list(filter(lambda lib: lib.filepath == filepath, bpy.data.libraries))
     if all_lib:
@@ -920,7 +918,8 @@ def clean_transforms(objects):
         object.scale = (1, 1, 1)
 
 
-def freeze_transforms(location=True, rotation=True, scale=True):
+def freeze_transforms(objects, location=True, rotation=True, scale=True):
+    select(objects, replace=True)
     bpy.ops.object.transform_apply(location=location, rotation=rotation, scale=scale)
 
 
