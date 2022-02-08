@@ -869,8 +869,8 @@ class UseFxLocallyAction(SmksAction):
     def changed_fx_to_server_path(self, scene, variables):
         """
         Change all fx stored in fx_changed_list in server mode
-        :param scene: *We need two parameter to make it works*
-        :param variables: *We need two parameter to make it works*
+        :param scene: *We needed for save_pre and save_post blender API function*
+        :param variables: *We needed for save_pre and save_post blender API function*
         """
 
         for key, value in self._context._fx_changed_list.items():
@@ -882,8 +882,8 @@ class UseFxLocallyAction(SmksAction):
     def changed_fx_to_local_path(self, scene, variables):
         """
         Change all fx stored in fx_changed_list in local mode
-        :param scene: *We need two parameter to make it works*
-        :param variables: *We need two parameter to make it works*
+        :param scene: *We needed for save_pre and save_post blender API function*
+        :param variables: *We needed for save_pre and save_post blender API function*
         """
         for key, value in self._context._fx_changed_list.items():
             if value[3]:  # Fx already in local mode
@@ -895,11 +895,22 @@ class UseFxLocallyAction(SmksAction):
         # Todo verify update
         return False
 
+    def launch_fx_copy_process(self, fx_write_server_path, fx_destination_path):
+        import subprocess
+        import smks_studio.utils.python.copy_tree_process as copy_tree_process
+
+        qt_env = os.environ.copy()
+        python_path = os.path.join(os.getenv("PYTHONDIR"), "python")
+
+        process = subprocess.Popen([python_path, copy_tree_process.__file__, fx_write_server_path, fx_destination_path],
+                                   env=qt_env,
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE)
+        # out, err = process.communicate() # Useful for debug the copy_tree_process
+        process.wait()
+
     def run(self, button):
         import bpy
-        import subprocess
-        import sys
-        import smks_studio.utils.python.copy_tree_process as copy_tree_process
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         logger = logging.getLogger('kabaret.smks_studio.blender')
 
@@ -910,23 +921,15 @@ class UseFxLocallyAction(SmksAction):
             logger.info("There is no 'FX' collection")
             return
 
-        # Pull FX locally with a subprocess to have a progress bar using QT
         fx_task = self._shot.get_task_of_type(FXTask)
         fx_work = fx_task.get_default_work()
-        fx_read_server_path = fx_work.cache.get_valid_read_path()
         fx_write_server_path = fx_work.cache.get_valid_write_path()
+        fx_read_server_path = fx_work.cache.get_valid_read_path()
         fx_destination_path = os.path.normpath(r'C:\Local_FX_Lighting\{}\{}\{}'.format(self._shot._film.name(),
                                                                                        self._sequence.name(),
                                                                                        self._shot.name()))
-        qt_env = os.environ.copy()
-        python_path = os.path.join(os.getenv("PYTHONDIR"), "python")
 
-        process = subprocess.Popen([python_path, copy_tree_process.__file__, fx_write_server_path, fx_destination_path],
-                                   env=qt_env,
-                                   stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE)
-        # out, err = process.communicate()  Useful for debug the copy_tree_process
-        process.wait()
+        self.launch_fx_copy_process(fx_write_server_path, fx_read_server_path)
 
         # Switching all path of vdb volumes and abc to local
         for vdb in bpy.data.volumes:
@@ -942,7 +945,6 @@ class UseFxLocallyAction(SmksAction):
                     continue
                 vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
-
 
         for obj in fx_col.all_objects:
             try:
