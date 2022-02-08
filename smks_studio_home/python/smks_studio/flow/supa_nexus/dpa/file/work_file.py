@@ -361,6 +361,11 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
                 pass
 
     def get_build_work_job_type(self):
+        """
+        Implement this by returning the BuildJob type which builds the work
+        The job type should have the same parameters than the init action
+        By default it takes "do_publish" and "do_validate" parameters
+        """
         raise NotImplementedError()
 
     def build(self, job, worker):
