@@ -10,16 +10,17 @@ from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.jobs.local_job import HoudiniLocalJob, RunJobAction, SingleRunningJobs
 
 
-class InitializeHoudiniSceneJob(HoudiniLocalJob):
+class BuildHoudiniSceneJob(HoudiniLocalJob):
     """
-    Initializes Houdini scene by importing all inputs of the task inside Houdini
+    Builds Houdini scene by importing all inputs of the task inside Houdini
     """
     _task = flow.Parent(4)
     _work = flow.Parent(2)
-    publish = flow.Param()
-    validate = flow.Param()
+    do_publish = flow.Param()
+    do_validate = flow.Param()
 
     def run_job(self, worker):
+        self._work.get_work_file().add_to_versioning()
         self._work.build(self, worker)
 
 
@@ -137,8 +138,9 @@ class PullCacheAction(AbstractCopyFolderAction):
     def get_buttons(self):
 
         # can't use self.files.get() in condition cause it's evaluated after get_buttons()
-        if os.path.isdir(self.source_folder_path()) and \
-                os.listdir(self.source_folder_path()):
+        source_folder_path = self.source_folder_path()
+        if os.path.isdir(source_folder_path) and \
+                os.listdir(source_folder_path):
             self.message.set("Choose files to pull from server to your local files")
 
             return ["Cancel", "Run"]
@@ -161,9 +163,10 @@ class PushCacheAction(AbstractCopyFolderAction):
         return self._folder.get_server_path()
 
     def get_buttons(self):
-        # can't use self.files.get() in condition cause it's evaluated after get_buttons()
-        if os.path.isdir(self.source_folder_path()) and \
-                os.listdir(self.source_folder_path()):
+        # can't use self.files.get() in condition cause it's evaluated after get_buttons
+        source_folder_path = self.source_folder_path()
+        if os.path.isdir(source_folder_path) and \
+                os.listdir(source_folder_path):
             self.message.set("Choose files to push to server")
 
             return ["Cancel", "Run"]
@@ -247,8 +250,9 @@ class ValidateHoudiniCacheAction(AbstractCopyFolderAction):
 
     def get_buttons(self):
         # can't use self.files.get() in condition cause it's evaluated after get_buttons()
-        if os.path.isdir(self.source_folder_path()) and \
-                os.listdir(self.source_folder_path()):
+        source_folder_path = self.source_folder_path()
+        if os.path.isdir(source_folder_path) and \
+                os.listdir(source_folder_path):
             self.message.set("Choose files to validate to server")
             return ["Cancel", "Run"]
         else:
@@ -356,8 +360,12 @@ class HoudiniWork(Work):
 
         worker.set_progress(total_steps-1, total_steps, "Saving scene")
 
-        if job.publish.get():
-            file.do_publish("Initialized", job.validate.get())
+        if job.do_publish.get():
+            file.do_publish("Initialized", job.do_validate.get())
 
         worker.set_progress(total_steps, total_steps, "")
+
+    def get_build_work_job_type(self):
+        return BuildHoudiniSceneJob
+
 
