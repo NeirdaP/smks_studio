@@ -49,12 +49,13 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             utils.clean_transforms(cmds.ls(sl=True))
         else:
             locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
-            objects_roots = utils.get_shapes_transforms(cmds.listRelatives(objects_list, p=True))
+            objects_roots = utils.get_shapes_transforms(cmds.listRelatives(objects_list, p=True, f=True))
+            utils.delete_history(objects_roots, True)
 
             new_roots = []
             for object_root in objects_roots:
                 new_roots += cmds.parent(object_root, locator)
-            objects_list = cmds.ls(cmds.listRelatives(new_roots, allDescendents=True), shapes=True)
+            objects_list = cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True), shapes=True, l=True)
 
             cmds.setAttr("%s.scaleX" % locator, scale)
             cmds.setAttr("%s.scaleY" % locator, scale)
