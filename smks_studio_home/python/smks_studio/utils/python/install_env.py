@@ -65,7 +65,6 @@ def install_blender_environment():
     exec(open(activate_this).read(), {'__file__': activate_this})
 
 
-
 def install_houdini_python_environment():
     import os
     import sys

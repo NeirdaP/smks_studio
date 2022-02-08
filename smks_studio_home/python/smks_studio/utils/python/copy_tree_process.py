@@ -46,6 +46,8 @@ if __name__ == '__main__':
             is_updated = False
 
     def do_action():
+        # Todo : Use the show event of the windows
+        time.sleep(0.1)  # Needed otherwise it will close to fast if there are nothing to pull
         copy_folder(source=sys.argv[1],
                     destination_folder=sys.argv[2],
                     logger=logger_progress,
