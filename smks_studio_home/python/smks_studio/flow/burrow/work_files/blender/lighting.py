@@ -928,6 +928,125 @@ class ImportLightingKeyshot(SmksAction):
 
         blender_utils.append_blender_objects(work_file, collection_pattern="LT", suffix=False)
 
+class UseFxLocallyAction(SmksAction):
+    """
+    Action that permit to use FX locally. It will pull all the FX locally and change the path of each of them.
+    If the users save the scene, the path will switch to server and switch again locally.
+    """
+
+    _context = flow.Parent()
+    _work = flow.Parent(2)
+    _sequence = flow.Parent(8)
+    _shot = flow.Parent(6)
+
+    def changed_fx_to_server_path(self, scene, variables):
+        """
+        Change all fx stored in fx_changed_list in server mode
+        :param scene: *We needed for save_pre and save_post blender API function*
+        :param variables: *We needed for save_pre and save_post blender API function*
+        """
+
+        for key, value in self._context._fx_changed_list.items():
+            if not value[3]:  # Fx already in server mode
+                continue
+            value[0].filepath = value[1]
+            value[3] = False
+
+    def changed_fx_to_local_path(self, scene, variables):
+        """
+        Change all fx stored in fx_changed_list in local mode
+        :param scene: *We needed for save_pre and save_post blender API function*
+        :param variables: *We needed for save_pre and save_post blender API function*
+        """
+        for key, value in self._context._fx_changed_list.items():
+            if value[3]:  # Fx already in local mode
+                continue
+            value[0].filepath = value[2]
+            value[3] = True
+
+    def needs_dialog(self):
+        # Todo verify update
+        return False
+
+    def launch_fx_copy_process(self, fx_write_server_path, fx_destination_path):
+        import subprocess
+        import smks_studio.utils.python.copy_tree_process as copy_tree_process
+
+        qt_env = os.environ.copy()
+        python_path = os.path.join(os.getenv("PYTHONDIR"), "python")
+
+        process = subprocess.Popen([python_path, copy_tree_process.__file__, fx_write_server_path, fx_destination_path],
+                                   env=qt_env,
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE)
+        # out, err = process.communicate() # Useful for debug the copy_tree_process
+        process.wait()
+
+    def run(self, button):
+        import bpy
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+
+        try:
+            fx_col = bpy.data.collections['FX']
+        except KeyError:
+            logger.info("There is no 'FX' collection")
+            return
+
+        fx_task = self._shot.get_task_of_type(FXTask)
+        fx_work = fx_task.get_default_work()
+        fx_write_server_path = fx_work.cache.get_valid_write_path()
+        fx_read_server_path = fx_work.cache.get_valid_read_path()
+        fx_destination_path = os.path.normpath(r'C:\Local_FX_Lighting\{}\{}\{}'.format(self._shot._film.name(),
+                                                                                       self._sequence.name(),
+                                                                                       self._shot.name()))
+
+        self.launch_fx_copy_process(fx_write_server_path, fx_read_server_path)
+
+        # Switching all path of vdb volumes and abc to local
+        for vdb in bpy.data.volumes:
+            original_vdb_path = vdb.filepath
+
+            try:
+                is_local = self._context._fx_changed_list[vdb.name][3]
+            except KeyError:
+                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
+                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+            else:
+                if is_local:
+                    continue
+                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
+                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+
+        for obj in fx_col.all_objects:
+            try:
+                fx_cache = obj.modifiers["MeshSequenceCache"].cache_file
+            except KeyError:  # Probably a VDB, maybe check it to warn a problem
+                pass
+            else:
+                original_abc_path = os.path.normpath(fx_cache.filepath)
+                destination_abc_path = original_abc_path.replace(fx_read_server_path, fx_destination_path)
+
+                try:
+                    is_local = self._context._fx_changed_list[obj.name][3]
+                except KeyError:
+                    fx_cache.filepath = destination_abc_path
+                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
+                else:
+                    if is_local:
+                        continue
+                    fx_cache.filepath = destination_abc_path
+                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
+
+        # For switch to server path before saving
+        if self.changed_fx_to_server_path not in bpy.app.handlers.save_pre:
+            bpy.app.handlers.save_pre.append(self.changed_fx_to_server_path)
+
+        # For switching again to local path after saving
+        if self.changed_fx_to_local_path not in bpy.app.handlers.save_post:
+            bpy.app.handlers.save_post.append(self.changed_fx_to_local_path)
+
 
 class LightingContext(BlenderContext):
 
@@ -941,7 +1060,11 @@ class LightingContext(BlenderContext):
     switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
     import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
-    
+
+    use_fx_locally = flow.Child(UseFxLocallyAction)
+
+    _fx_changed_list = dict()
+
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
