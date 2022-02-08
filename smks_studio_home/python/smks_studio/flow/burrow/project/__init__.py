@@ -1,3 +1,4 @@
+import getpass
 import os
 import logging
 import shutil
@@ -489,7 +490,7 @@ class BurrowProject(SmksProject):
         return self.settings
 
     def get_user_away_path(self):
-        return os.path.join(self.get_away_path(), 'Users', os.environ['USERNAME'])
+        return os.path.join(self.path(), 'Users', getpass.getuser())
 
     def get_settings(self):
         return self.settings
