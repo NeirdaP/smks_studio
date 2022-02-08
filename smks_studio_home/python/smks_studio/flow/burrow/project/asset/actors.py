@@ -551,7 +551,7 @@ class MayaLayoutActor(MayaActor):
                                   add_anim_grp=False, add_root_grp=True,
                                   add_vray_attr=False, add_bksn=False, add_fly=True)
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
-            new_meshes = cmds.listRelatives(world_ctrl, allDesendents=True)
+            new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True)
         return world_ctrl, new_meshes
 
     def delete_others(self, to_keep, meshes):
