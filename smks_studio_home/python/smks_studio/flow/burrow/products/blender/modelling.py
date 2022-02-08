@@ -35,6 +35,7 @@ class BlenderModellingFBX(BlenderProduct):
         job.set_progress(25, 100, "Export")
 
         utils.kill_instances()
+        utils.freeze_transforms()
 
         meshes = utils.list_meshes("*%s*:MODEL*" % self._asset.name(), get_hierarchy=True)
         if not meshes:
@@ -44,8 +45,8 @@ class BlenderModellingFBX(BlenderProduct):
         worker.message("Exporting %d meshes" % len(meshes))
         utils.set_maya_name_attribute(meshes)
         utils.remove_all_modifiers(meshes)
-
         utils.reset_normals(meshes)
+
         utils.export_fbx(self.file.working_path(), meshes, scale=0.1)
 
         job.set_progress(90, 100, "Publish")

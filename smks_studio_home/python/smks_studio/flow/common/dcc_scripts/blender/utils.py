@@ -273,6 +273,10 @@ def get_id(id):
 
 
 def kill_instances():
+    """
+    Make all collection/objects local ,select it and then make real instance
+    Todo: check this function and document it properly
+    """
     for col in bpy.data.collections:
         col.make_local()
         select(col.objects)
