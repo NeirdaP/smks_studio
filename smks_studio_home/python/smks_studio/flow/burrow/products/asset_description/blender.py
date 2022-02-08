@@ -16,21 +16,6 @@ class BlenderAssetDescription(AssetDescriptionJson):
         source = self.main_source.get()
         bpy.ops.wm.open_mainfile(filepath=source.file_path())
 
-    def get_asset_transforms(self, asset_obj):
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-        import math
-
-        radian_to_degrees = 180.0/math.pi
-        btranslation = list(asset_obj.matrix_world.to_translation())
-        brotation = [r*radian_to_degrees for r in list(asset_obj.matrix_world.to_euler('XZY'))]
-        bscale = list(asset_obj.matrix_world.to_scale())
-
-        return {
-            'translation': [btranslation[0], btranslation[1], btranslation[2]],
-            'rotation': [brotation[0], brotation[1], brotation[2]],
-            'scale': [bscale[0], bscale[1], bscale[2]],
-        }
-
     def get_asset_meshes(self):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import shading
@@ -50,7 +35,7 @@ class BlenderAssetDescription(AssetDescriptionJson):
                     properties['parent'] = mesh.parent.name if mesh.parent else ''
                     mesh_materials = shading.get_object_materials(mesh)
                     properties['materials'] = [material.name for material in mesh_materials]
-                    properties['transforms'] = self.get_asset_transforms(mesh)
+                    properties['transforms'] = blender_utils.get_asset_transforms(mesh)
                     meshes[mesh.name] = properties
         return meshes
 
@@ -119,7 +104,7 @@ class BlenderAssetDescription(AssetDescriptionJson):
                     user_attributes[key] = value
             properties['user_attributes'] = user_attributes
             properties['parent'] = root.parent.name if root.parent else ''
-            properties['transforms'] = self.get_asset_transforms(root)
+            properties['transforms'] = utils.get_asset_transforms(root)
 
             id = root.name.rsplit('.', 1)[-1]
             try:
