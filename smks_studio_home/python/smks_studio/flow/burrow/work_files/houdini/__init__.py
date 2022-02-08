@@ -45,7 +45,6 @@ class CopyFolderChoices(flow.values.MultiChoiceValue):
         for file in os.listdir(self.source_folder_path()):
             files.append(file)
 
-        print(files)
         return files
 
     def get(self):
@@ -325,8 +324,6 @@ class HoudiniFxCache(Folder):
 
 class HoudiniWork(Work):
     cache = flow.Child(HoudiniFxCache)
-    init_jobs = flow.Child(InitializeHoudiniSceneJobs).ui(hidden=True)
-    initialize_action = flow.Child(InitializeHoudiniSceneAction).ui(label="Initialize")
     pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
     push_cache = flow.Child(PushCacheActionMirror).ui(hidden=True)
     validate_cache = flow.Child(ValidateHoudiniCacheActionMirror).ui(hidden=True)
