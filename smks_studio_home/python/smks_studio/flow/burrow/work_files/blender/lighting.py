@@ -919,7 +919,6 @@ class UseFxLocallyAction(SmksAction):
                                                                                        self._sequence.name(),
                                                                                        self._shot.name()))
         qt_env = os.environ.copy()
-        print(os.getenv("PYTHONDIR"), "python dir")
         python_path = os.path.join(os.getenv("PYTHONDIR"), "python")
 
         process = subprocess.Popen([python_path, copy_tree_process.__file__, fx_write_server_path, fx_destination_path],
