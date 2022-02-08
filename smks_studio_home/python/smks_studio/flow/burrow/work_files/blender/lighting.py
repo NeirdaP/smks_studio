@@ -934,8 +934,6 @@ class UseFxLocallyAction(SmksAction):
     If the users save the scene, the path will switch to server and switch again locally.
     """
 
-    main_info = flow.Param("").ui(editable=False)
-
     _context = flow.Parent()
     _work = flow.Parent(2)
     _sequence = flow.Parent(8)
@@ -967,9 +965,8 @@ class UseFxLocallyAction(SmksAction):
             value[3] = True
 
     def needs_dialog(self):
-        # check if folder is update
-        # switch , switch and update
-        return True
+        # Todo verify update
+        return False
 
     def run(self, button):
         import bpy
