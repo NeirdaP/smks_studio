@@ -120,11 +120,7 @@ class MayaProduct(Product):
     def _process_scene(self, job, worker):
         pass
 
-    def save_and_publish(self, worker, job, default_message=None):
-        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-
-        maya_utils.save_scene(str(self.file_path()), worker.message)
-
+    def _publish_from_job(self, worker, job, default_message=None):
         if job.do_publish.get():
             worker.message("Publish")
             try:
@@ -138,6 +134,11 @@ class MayaProduct(Product):
                 )
             self.file.do_publish(message, job.do_validate.get())
             self.touch()
+
+    def save_and_publish(self, worker, job, default_message=None):
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        maya_utils.save_scene(str(self.file_path()), worker.message)
+        self._publish_from_job(worker, job, default_message)
 
 
     def force_switch_actor(self, input, actor_type, condition,  messager=None):

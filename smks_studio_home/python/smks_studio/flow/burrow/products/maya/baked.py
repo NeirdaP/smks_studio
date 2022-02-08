@@ -229,8 +229,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
             world_ctrl.extend(get_convention(name).get_core_controllers().values())
 
         to_export = []
-        for ctrl in reversed(world_ctrl):
-            print(["{}:{}".format(namespace, ctrl) for namespace in namespaces])
+        for ctrl in reversed(world_ctrl):  # get first deepest controller (FLY)
             to_export = maya_utils.ls(["{}:{}".format(namespace, ctrl) for namespace in namespaces])
             if to_export:
                 break

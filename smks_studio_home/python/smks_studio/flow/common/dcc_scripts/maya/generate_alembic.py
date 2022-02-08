@@ -438,9 +438,7 @@ def generateAlembic(asset_name, objects, path):
     # unlock_assets_from_list(meshList)
     move_geo(meshList, assetGroup)
 
-    print(assetGroup)
     for mesh in get_group_children(assetGroup, allDescendents=False):
-        print(mesh)
         if 'specu' in str(mesh):
             delete_history(mesh)
             utils.clean_transforms(mesh)
