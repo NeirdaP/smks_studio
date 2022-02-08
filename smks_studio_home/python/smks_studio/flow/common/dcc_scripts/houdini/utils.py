@@ -26,7 +26,8 @@ def import_alembic(alembic_path, geo_node=None):
     Imports given alembic in Houdini
     :param str alembic_path: alembic path
     :param hou.ObjNode geo_node: geo node that will contain the alembic
-    :return hou.SopNode: created alembic node
+    :return: created alembic node
+    :rtype: hou.SopNode
     """
 
     file_name = os.path.splitext(os.path.basename(alembic_path))[0]
