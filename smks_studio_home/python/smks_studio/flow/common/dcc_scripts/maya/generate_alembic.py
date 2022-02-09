@@ -41,34 +41,22 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     if int(scale) != 1:
         if root:
             messager("Rescale of {} with scale value {}".format(root, scale))
-            cmds.select(root, hi=True)
             cmds.setAttr("%s.scaleX" % root, scale)
             cmds.setAttr("%s.scaleY" % root, scale)
             cmds.setAttr("%s.scaleZ" % root, scale)
-
-            objects_list = cmds.listRelatives(root, allDescendents=True, f=True)
-
-            utils.delete_history([root]+objects_list, True)
-            utils.clean_transforms(objects_list)
             utils.clean_transforms([root])
         else:
             objects_roots = utils.get_shapes_transforms(cmds.listRelatives(objects_list, p=True, f=True))
-            utils.delete_history(objects_roots, True)
 
             locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
             new_roots = []
             for object_root in objects_roots:
                 new_roots += cmds.parent(object_root, locator)
-            objects_list = cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
-                                   shapes=True, l=True)
 
             cmds.setAttr("%s.scaleX" % locator, scale)
             cmds.setAttr("%s.scaleY" % locator, scale)
             cmds.setAttr("%s.scaleZ" % locator, scale)
 
-            utils.clean_transforms(objects_list)
-            utils.clean_transforms([locator])
-            new_roots = cmds.parent(new_roots, world=True)
             objects_list = new_roots + cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
                                                shapes=True, l=True)
 
@@ -82,6 +70,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         cmds.select(objects_list, replace=True)
         cmd += " -selection"
 
+    messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
 
 
@@ -208,8 +197,9 @@ def double_alembic_export_by_geocache(objects_list, alembic_path, start=1, end=1
 
     messager("Exporting Geo caches of {} meshes".format(len(objects_list)))
     temp_file = utils.export_mcx_cache(objects_list, start_frame=start, end_frame=end)
+    messager("Exported to {}".format(temp_file))
 
-    root_loc = cmds.spaceLocator(name='_ROOT_', absolute=True, position=[0, 0, 0])[0]
+    root_loc = utils.get_shapes_transforms(objects_list)
 
     asset_list = []
     for mesh in objects_list:

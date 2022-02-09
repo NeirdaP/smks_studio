@@ -147,14 +147,11 @@ def clean_transforms(objects):
             unlock_transforms(child)
         unlock_transforms(object)
 
-        try:
-            cmds.makeIdentity(
-                object, apply=True,
-                translate=True, rotate=True, scale=True,
-                normal=True, preserveNormals=True
-            )
-        except RuntimeError as e:
-            print(e)
+        cmds.makeIdentity(
+            object, apply=True,
+            translate=True, rotate=True, scale=True,
+            normal=True, preserveNormals=True
+        )
 
 
 def ls(filter='', **kwargs):
@@ -1819,7 +1816,9 @@ def get_all_actors_by_type(actor_type):
     return all_actors
 
 
-def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timeline=False, file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True):
+def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timeline=False,
+                     file_per_frame=False, cache_per_geo=False, force_export=True, is_temp=True,
+                     messager=None):
     '''
     :return geo: List of geometry to cache
     :rtype geo: list
@@ -1840,6 +1839,10 @@ def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timel
     '''
     from maya import mel
     import tempfile
+
+    messager = messager if messager is not None else print_message
+
+    geo = cmds.ls(geo, type="mesh")
 
     if is_temp:
         temp_filepath = os.path.join(tempfile.gettempdir(),
@@ -1887,9 +1890,14 @@ def export_mcx_cache(geo, cache_file='', start_frame=1, end_frame=100, use_timel
     # Export cache
     cmds.select(geo)
 
-    mel_cmd = 'doCreateGeometryCache %s {"3", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "%s", "1", "1", "0", "1", "mcx", "1"};' % (
-            version, start_frame, end_frame, cache_dist, refresh, cache_dir, int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export))
+    mel_cmd = 'doCreateGeometryCache %s {"3", "%s", "%s", "%s", "%s", "%s", "%s", "%s", ' \
+              '"%s", "%s", "%s", "1", "1", "0", "1", "mcx", "1"' \
+              '};' % (
+            version, start_frame, end_frame, cache_dist, refresh, cache_dir,
+            int(cache_per_geo), base_name, use_prefix, cache_action, int(force_export)
+    )
 
+    messager("Execute Geo Export: {}".format(mel_cmd))
     mel.eval(mel_cmd)
 
     return cache_file
