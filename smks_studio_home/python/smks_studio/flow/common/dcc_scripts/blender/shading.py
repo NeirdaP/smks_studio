@@ -181,6 +181,7 @@ def copy_mesh_properties(src_objects, dst_objects):
             continue
 
         src_name = src_object.name.rsplit('.', 1)[0]
+
         src_data_dict[src_name] = dict(object=src_object, materials=list())
         for slot in src_object.material_slots:
             if not slot or not slot.material:
@@ -201,6 +202,10 @@ def copy_mesh_properties(src_objects, dst_objects):
                 attrs=attrs
             ))
         src_data_dict[src_name]['modifiers'] = modifiers
+        try:
+            src_data_dict[src_object["initial_name"]] = src_data_dict[src_name]
+        except KeyError:
+            pass
 
     for dst_object in dst_objects:
         if dst_object.type != "MESH":
@@ -209,6 +214,8 @@ def copy_mesh_properties(src_objects, dst_objects):
         dst_name = dst_object.name.rsplit('.', 1)[0]
 
         src_data = src_data_dict.get(dst_name)
+        if not src_data:
+            continue
         src_object = src_data['object']
 
         if src_data:
