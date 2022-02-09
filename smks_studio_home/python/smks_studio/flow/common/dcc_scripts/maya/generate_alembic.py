@@ -42,20 +42,25 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         if root:
             messager("Rescale of {} with scale value {}".format(root, scale))
             cmds.select(root, hi=True)
-            utils.clean_transforms(cmds.ls(sl=True))
             cmds.setAttr("%s.scaleX" % root, scale)
             cmds.setAttr("%s.scaleY" % root, scale)
             cmds.setAttr("%s.scaleZ" % root, scale)
-            utils.clean_transforms(cmds.ls(sl=True))
+
+            objects_list = cmds.listRelatives(root, allDescendents=True, f=True)
+
+            utils.delete_history([root]+objects_list, True)
+            utils.clean_transforms(objects_list)
+            utils.clean_transforms([root])
         else:
-            locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
             objects_roots = utils.get_shapes_transforms(cmds.listRelatives(objects_list, p=True, f=True))
             utils.delete_history(objects_roots, True)
 
+            locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
             new_roots = []
             for object_root in objects_roots:
                 new_roots += cmds.parent(object_root, locator)
-            objects_list = cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True), shapes=True, l=True)
+            objects_list = cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
+                                   shapes=True, l=True)
 
             cmds.setAttr("%s.scaleX" % locator, scale)
             cmds.setAttr("%s.scaleY" % locator, scale)
@@ -63,7 +68,9 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
 
             utils.clean_transforms(objects_list)
             utils.clean_transforms([locator])
-            objects_list += new_roots
+            new_roots = cmds.parent(new_roots, world=True)
+            objects_list = new_roots + cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
+                                               shapes=True, l=True)
 
     cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (alembic_filepath, start, end)
 
@@ -72,7 +79,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         cmd += " -root %s" % root
     else:
         messager("Bake of {} objects from {} to {}".format(len(objects_list), start, end))
-        cmds.select(objects_list)
+        cmds.select(objects_list, replace=True)
         cmd += " -selection"
 
     cmds.AbcExport(j=cmd)

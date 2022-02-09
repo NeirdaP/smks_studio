@@ -779,11 +779,14 @@ class MayaGPUCacheActor(MayaActor):
         worker.set_progress(1, 2, 'Baking Scene.')
 
         asset_name = self._asset.name()
+
+        meshes = maya_utils.list_set_content("::{}".format(bake.get_bksn_name(asset_name)))
+        meshes = maya_utils.get_shapes(meshes, worker.message)
+
         if ActorizationTask.alembic_from_double_export is True:
-            generate_alembic.double_alembic_export_by_geocache(asset_name, self.file.working_path())
+            generate_alembic.double_alembic_export_by_geocache(meshes, self.file.working_path())
         else:
-            generate_alembic.generateAlembic(asset_name, get_bksn_name(asset_name),
-                                             self.file.working_path())
+            generate_alembic.generateAlembic(asset_name, meshes, self.file.working_path())
 
         bake.export_gpu_cache(self.file.working_path(),
                               objects=utils.list_set_content(bake.get_bksn_name(asset_name)),
