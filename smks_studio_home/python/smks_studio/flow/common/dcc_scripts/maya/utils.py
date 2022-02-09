@@ -146,6 +146,7 @@ def clean_transforms(objects):
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
             unlock_transforms(child)
         unlock_transforms(object)
+
         try:
             cmds.makeIdentity(
                 object, apply=True,
@@ -1793,7 +1794,9 @@ def delete_history(asset_list, remove_connections=False, **kwargs):
                 for attr in AXES_TRANSFORM_ATTRS:
                     if not cmds.attributeQuery(attr, node=asset, exists=True):
                         continue
-                    cmds.delete(cmds.listConnections("%s.%s" % (asset, attr)))
+                    connections = cmds.listConnections("%s.%s" % (asset, attr))
+                    if connections:
+                        cmds.delete(connections)
 
 
 def get_all_actors_by_type(actor_type):

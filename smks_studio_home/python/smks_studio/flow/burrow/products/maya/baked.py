@@ -70,9 +70,10 @@ class MayaAlembicBaked(MayaProduct):
         worker.set_progress(1, 2, 'Baking Scene.')
 
         bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.get_shapes(maya_utils.ls(maya_utils.list_set_content(bksn_name)))
+        objects = maya_utils.get_shapes(maya_utils.list_set_content(bksn_name))
 
-        generate_alembic.export_alembic(product_file, objects_list=objects, start=1, end=1, scale=self.SCALE)
+        generate_alembic.export_alembic(product_file, objects_list=objects,
+                                        start=1, end=1, scale=self.SCALE)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
@@ -142,6 +143,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
+        from smks_studio.flow.common.dcc_scripts.maya import bake
 
         import maya.cmds as cmds
 
@@ -156,7 +158,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         namespace = self.namespace.get()
         asset_name = self.asset_from.get().name()
-        maya_name = "%s:%s" %(namespace, asset_name)
+        maya_name = "%s:%s" % (namespace, asset_name)
 
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
@@ -179,11 +181,14 @@ class MayaActorAnimBaked(MayaAnimBaked):
         else:
             maya_utils.switch_eval_mode("dg")
 
+        meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
+        meshes = maya_utils.get_shapes(meshes, worker.message)
+
         try:
-            abc.double_alembic_export(maya_name, product_file, start=range[0], end=range[1],
+            abc.double_alembic_export(meshes, product_file, start=range[0], end=range[1],
                                       scale=0.1, messager=worker.message)
         except:
-            abc.double_alembic_export_by_geocache(maya_name, product_file, start=range[0], end=range[1],
+            abc.double_alembic_export_by_geocache(meshes, product_file, start=range[0], end=range[1],
                                                   scale=0.1, messager=worker.message)
 
         worker.set_progress(1, 2, 'Publishing Bake.')
