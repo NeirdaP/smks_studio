@@ -273,6 +273,10 @@ def get_id(id):
 
 
 def kill_instances():
+    """
+    Make all collection/objects local ,select it and then make real instance
+    Todo: check this function and document it properly
+    """
     for col in bpy.data.collections:
         col.make_local()
         select(col.objects)
@@ -284,8 +288,6 @@ def kill_instances():
     bpy.ops.object.duplicates_make_real(use_base_parent=True, use_hierarchy=True)
     select(bpy.data.objects)
     bpy.ops.object.make_single_user(type='SELECTED_OBJECTS', object=True, obdata=True)
-
-
 
 
 def get_library(filepath):
@@ -421,6 +423,8 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
     if not messager:
         messager = print_message
 
+    bpy.data.orphans_purge()
+
     messager("Reference %s" % blender_path)
     if not os.path.isfile(blender_path):
         messager("ERROR: Wrong filepath %s" % blender_path)
@@ -428,6 +432,8 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
     cols = set()
     imported = []
+
+    existing_collections = set(col.name for col in bpy.data.collections if not col.library)
 
     if not destination:
         destination = bpy.context.scene.collection
@@ -460,9 +466,7 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
         original_name = col.name
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
-        print("GET Collection {}".format(collection_name))
-
-        if collection_name in bpy.data.collections:
+        if collection_name in existing_collections:
             messager("Collection {} already exists".format(collection_name))
             continue
 
@@ -482,7 +486,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
                     try:
                         if object["reference_id"] == id:
                             instance = object
-                            print("FOUND2 {}".format(instance))
                             break
                     except KeyError:
                         pass
@@ -491,7 +494,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
 
             print("INSTANTIATE {}".format(collection_name))
             if not instance or instance.instance_type != "COLLECTION":
-                print("MAKE Collection {}".format(collection_name))
                 instance = bpy.data.objects.new(collection_name, None)
                 instance.instance_type = "COLLECTION"
 
@@ -916,7 +918,8 @@ def clean_transforms(objects):
         object.scale = (1, 1, 1)
 
 
-def freeze_transforms(location=True, rotation=True, scale=True):
+def freeze_transforms(objects, location=True, rotation=True, scale=True):
+    select(objects, replace=True)
     bpy.ops.object.transform_apply(location=location, rotation=rotation, scale=scale)
 
 
@@ -1033,8 +1036,9 @@ def list_controllers(collection_pattern='*', get_hierarchy=False):
 def set_maya_name_attribute(meshes):
     from smks_studio.flow.common.dcc_scripts.maya.naming import conform_object_name
     for mesh in meshes:
+        # ForSetup:CTRL_BBKing_Arm.01 -> c_BBKing_Arm
         maya_name = conform_object_name(mesh.name.rsplit(':', 1)[-1].split('.', 1)[0])
-        mesh["initial_name"] = maya_name
+        mesh["initial_name"] = maya_name.rsplit('.', 1)[0]
         mesh["maya_name"] = mesh["initial_name"]
 
 
@@ -1402,3 +1406,18 @@ def remove(to_delete, trash=True):
     else:
         for obj in to_delete:
             bpy.data.objects.remove(obj)
+
+
+def get_asset_transforms(blender_asset):
+    import math
+
+    radian_to_degrees = 180.0/math.pi
+    btranslation = list(blender_asset.matrix_world.to_translation())
+    brotation = [r*radian_to_degrees for r in list(blender_asset.matrix_world.to_euler('XZY'))]
+    bscale = list(blender_asset.matrix_world.to_scale())
+
+    return {
+        'translation': [btranslation[0], btranslation[1], btranslation[2]],
+        'rotation': [brotation[0], brotation[1], brotation[2]],
+        'scale': [bscale[0], bscale[1], bscale[2]],
+    }

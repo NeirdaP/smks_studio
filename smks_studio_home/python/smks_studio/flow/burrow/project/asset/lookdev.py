@@ -31,18 +31,25 @@ class LookdevBlenderProduct(BlenderProduct):
         utils.remove_all()
 
         if main_source:
-            utils.append_blender_objects(main_source.get_direct_read_path(),
+            imported = utils.append_blender_objects(main_source.get_direct_read_path(),
                                          collection_pattern="*%s*:MODEL*" % self._asset.name(),
                                          messager=worker.message)
-        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
 
         vs_system = self.root().project().versioning_system()
         version = vs_system.get_next_version(self.file)
+        default_namespace = self.default_namespace()
+
         for object in bpy.data.objects:
             if ("%s:ROOT" % self._asset.name()) in object.name:
                 object["Lookdev_Version"] = version
                 utils.set_maya_name_attribute([object])
+            if ":" not in object.name:
+                object.name = default_namespace + object.name
+            if '.' not in object.name:
+                object.name = object.name + '.001'
 
+
+        utils.save_scene(filepath=self.file.working_path(), messager=worker.message)
         job.set_progress(80, 100, "Publishing Product")
         try:
             message = job.publish_message.get()
@@ -120,7 +127,6 @@ class LookdevTask(AssetProductTask):
                 LookdevBlenderProduct, BlenderSceneDescription, BlenderAttributesJsonProduct]
 
     def _create_lookdev_outputs(self, from_work):
-        self.ensure_product_from_work(from_work, BlenderAssetDescription, wait_timeout=5)
         self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
 
@@ -147,5 +153,6 @@ class LookdevTask(AssetProductTask):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
             elif isinstance(validated, LookdevBlenderProduct):
+                self.ensure_product_from_work(validated, BlenderAssetDescription)
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])

@@ -5,6 +5,9 @@ from smks_studio.flow.common.action.environment import Environment
 
 
 class HoudiniEnvironment(Environment):
+    """
+    Houdini Environment
+    """
     _environments = flow.Parent(2)
 
     DEFAULT_VERSION = "17.5.460"
@@ -32,6 +35,9 @@ class HoudiniEnvironment(Environment):
 
     def executable_name(self):
         return 'houdinifx.exe'
+
+    def get_hython(self):
+        return os.path.abspath(os.path.join(self.install_path.get(), "bin", "hython2.7.exe"))
 
 
 class HoudiniEnvironments(EditorEnvironments):

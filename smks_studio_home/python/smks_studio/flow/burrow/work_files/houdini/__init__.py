@@ -7,14 +7,34 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.common.jobs.local_job import HoudiniLocalJob, RunJobAction, SingleRunningJobs
 
 
-class AbstractCopyFolderChoices(flow.values.MultiChoiceValue):
+class BuildHoudiniSceneJob(HoudiniLocalJob):
+    """
+    Builds Houdini scene by importing all inputs of the task inside Houdini
+    """
+    _task = flow.Parent(4)
+    _work = flow.Parent(2)
+    do_publish = flow.Param()
+    do_validate = flow.Param()
 
-    folder = flow.Parent(2).ui(hidden=True)
+    def run_job(self, worker):
+        self._work.get_work_file().add_to_versioning()
+        self._work.build(self, worker)
+
+
+class CopyFolderChoices(flow.values.MultiChoiceValue):
+
+    """
+    Choices based on files inside a folder
+    Implement source_folder_path method in the parent action
+    by returning the path of the folder you want to be the source for the choices
+    """
+    _action = flow.Parent()
 
     def source_folder_path(self):
-        raise NotImplementedError()
+        return self._action.source_folder_path()
 
     def choices(self):
 
@@ -29,7 +49,7 @@ class AbstractCopyFolderChoices(flow.values.MultiChoiceValue):
         return files
 
     def get(self):
-        checked_list = super(AbstractCopyFolderChoices, self).get()
+        checked_list = super(CopyFolderChoices, self).get()
         get_list = []
 
         for checked in checked_list:
@@ -40,16 +60,26 @@ class AbstractCopyFolderChoices(flow.values.MultiChoiceValue):
 
 
 class AbstractCopyFolderAction(SmksAction):
+    """
+    Copies files selected in CopyFolderChoices from the source folder to the destination folder
+    Implement source_folder_path destination_folder_path methods
+    """
     ICON = "copy"
-    files = flow.Param([], AbstractCopyFolderChoices)
+    files = flow.Param([], CopyFolderChoices)
 
     def needs_dialog(self):
         return True
 
     def source_folder_path(self):
+        """
+        Implement this by returning the folder path to copy the files from
+        """
         raise NotImplementedError()
 
     def destination_folder_path(self):
+        """
+        Implement this by returning the folder path to paste the files to
+        """
         raise NotImplementedError()
 
     def run(self, button):
@@ -71,13 +101,6 @@ class AbstractCopyFolderAction(SmksAction):
                                      kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
 
 
-class PullCacheChoices(AbstractCopyFolderChoices):
-    folder = flow.Parent(2).ui(hidden=True)
-
-    def source_folder_path(self):
-        return self.folder.get_server_path()
-
-
 class PullCacheChoicesMirror(flow.values.MultiChoiceValue):
     _work = flow.Parent(2)
 
@@ -88,13 +111,6 @@ class PullCacheChoicesMirror(flow.values.MultiChoiceValue):
 
     def choices(self):
         return self._mirrored.choices()
-
-
-class PushCacheChoices(AbstractCopyFolderChoices):
-    folder = flow.Parent(2).ui(hidden=True)
-
-    def source_folder_path(self):
-        return self.folder.get_local_path()
 
 
 class PushCacheChoicesMirror(flow.values.MultiChoiceValue):
@@ -112,7 +128,6 @@ class PushCacheChoicesMirror(flow.values.MultiChoiceValue):
 class PullCacheAction(AbstractCopyFolderAction):
     ICON = "pull"
     _folder = flow.Parent()
-    files = flow.Param([], PullCacheChoices)
 
     def source_folder_path(self):
         return self._folder.get_server_path()
@@ -121,7 +136,11 @@ class PullCacheAction(AbstractCopyFolderAction):
         return self._folder.get_local_path()
 
     def get_buttons(self):
-        if self.files.get():
+
+        # can't use self.files.get() in condition cause it's evaluated after get_buttons()
+        source_folder_path = self.source_folder_path()
+        if os.path.isdir(source_folder_path) and \
+                os.listdir(source_folder_path):
             self.message.set("Choose files to pull from server to your local files")
 
             return ["Cancel", "Run"]
@@ -136,7 +155,6 @@ class PullCacheAction(AbstractCopyFolderAction):
 class PushCacheAction(AbstractCopyFolderAction):
     ICON = "push"
     _folder = flow.Parent()
-    files = flow.Param([], PushCacheChoices)
 
     def source_folder_path(self):
         return self._folder.get_local_path()
@@ -145,7 +163,10 @@ class PushCacheAction(AbstractCopyFolderAction):
         return self._folder.get_server_path()
 
     def get_buttons(self):
-        if self.files.get():
+        # can't use self.files.get() in condition cause it's evaluated after get_buttons
+        source_folder_path = self.source_folder_path()
+        if os.path.isdir(source_folder_path) and \
+                os.listdir(source_folder_path):
             self.message.set("Choose files to push to server")
 
             return ["Cancel", "Run"]
@@ -223,16 +244,30 @@ class PushCacheActionMirror(ActionMirror):
 class ValidateHoudiniCacheAction(AbstractCopyFolderAction):
     ICON = "validate"
     _folder = flow.Parent()
-    files = flow.Param([], PullCacheChoices)
 
     def source_folder_path(self):
         return self._folder.get_server_path()
+
+    def get_buttons(self):
+        # can't use self.files.get() in condition cause it's evaluated after get_buttons()
+        source_folder_path = self.source_folder_path()
+        if os.path.isdir(source_folder_path) and \
+                os.listdir(source_folder_path):
+            self.message.set("Choose files to validate to server")
+            return ["Cancel", "Run"]
+        else:
+            self.message.set("There is nothing to validate on server.\n"
+                             "Push your files first if you want to validate them.")
+            return ["Cancel"]
 
     def destination_folder_path(self):
         return self._folder.get_valid_write_path()
 
     def run(self, button):
         super(ValidateHoudiniCacheAction, self).run(button)
+
+    def action_brief(self):
+        return "Validate files from server"
 
 
 class ValidateHoudiniCacheActionMirror(ActionMirror):
@@ -245,8 +280,7 @@ class ValidateHoudiniCacheActionMirror(ActionMirror):
 
 
 class HoudiniFxCache(Folder):
-    WRITE_SERVER_PATH = "//Servervdb/VBS"
-    READ_SERVER_PATH = "//windfs.supamonks.local/Racine-DFS/Dossier-VDB"
+
     VALID_FOLDER_NAME = "VALID"
     _work = flow.Parent()
     local_path = flow.Computed()
@@ -270,13 +304,16 @@ class HoudiniFxCache(Folder):
         return os.path.splitdrive(os.path.join(self._work.path(), self.path_basename()))[1][1:]
 
     def get_server_path(self):
-        return os.path.join(self.WRITE_SERVER_PATH, self.get_relative_path())
+        write_server_path = self.root().project().admin.server_settings.get_write_server_path()
+        return os.path.join(write_server_path, self.get_relative_path())
 
     def get_valid_write_path(self):
-        return os.path.join(self.WRITE_SERVER_PATH, self.VALID_FOLDER_NAME, self.get_relative_path())
+        write_server_path = self.root().project().admin.server_settings.get_write_server_path()
+        return os.path.join(write_server_path, self.VALID_FOLDER_NAME, self.get_relative_path())
 
     def get_valid_read_path(self):
-        return os.path.join(self.READ_SERVER_PATH, self.VALID_FOLDER_NAME, self.get_relative_path())
+        read_server_path = self.root().project().admin.server_settings.get_read_server_path()
+        return os.path.join(read_server_path, self.VALID_FOLDER_NAME, self.get_relative_path())
 
     def get_local_path(self):
         user_path = os.environ['USERPROFILE']
@@ -301,5 +338,34 @@ class HoudiniWork(Work):
     def _injection_provider(self, slot_name, default_type):
 
         return HoudiniScene
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+
+        file = self.get_work_file()
+        file_path = file.path()
+
+        worker.set_log_filename(job.get_log_filename())
+
+        input_paths = [ipt.path() for ipt in self._task.inputs.mapped_items()]
+
+        additional_steps = 1
+
+        nodes = utils.import_files(input_paths, worker, additional_steps=additional_steps)
+
+        steps = len(nodes)
+        total_steps = steps + additional_steps
+
+        utils.save_file(file_path)
+
+        worker.set_progress(total_steps-1, total_steps, "Saving scene")
+
+        if job.do_publish.get():
+            file.do_publish("Initialized", job.do_validate.get())
+
+        worker.set_progress(total_steps, total_steps, "")
+
+    def get_build_work_job_type(self):
+        return BuildHoudiniSceneJob
 
 

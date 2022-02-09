@@ -122,19 +122,23 @@ def unlock_transforms_context(object):
         cmds.setAttr(to_lock, lock=True)
 
 
-def lock_transforms(object):
-    for attr in AXES_TRANSFORM_ATTRS:
-        if not cmds.attributeQuery(attr, node=object, exists=True):
-            continue
-        cmds.setAttr("%s.%s" % (object, attr), lock=True)
-    for attr in TRANSFORM_ATTRS:
-        if not cmds.attributeQuery(attr, node=object, exists=True):
-            continue
-        cmds.setAttr("%s.%s" % (object, attr), lock=True)
-    try:
-        cmds.setAttr("%s.inheritsTransform" % object, lock=True)
-    except Exception:
-        pass
+def lock_transforms(objects):
+    if not isinstance(objects, list):
+        objects = [objects]
+
+    for object in objects:
+        for attr in AXES_TRANSFORM_ATTRS:
+            if not cmds.attributeQuery(attr, node=object, exists=True):
+                continue
+            cmds.setAttr("%s.%s" % (object, attr), lock=True)
+        for attr in TRANSFORM_ATTRS:
+            if not cmds.attributeQuery(attr, node=object, exists=True):
+                continue
+            cmds.setAttr("%s.%s" % (object, attr), lock=True)
+        try:
+            cmds.setAttr("%s.inheritsTransform" % object, lock=True)
+        except Exception:
+            pass
 
 
 def clean_transforms(objects):
@@ -142,6 +146,7 @@ def clean_transforms(objects):
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
             unlock_transforms(child)
         unlock_transforms(object)
+
         try:
             cmds.makeIdentity(
                 object, apply=True,
@@ -602,11 +607,11 @@ def copy_attrs(src, dst, messager=None, to_skip=None):
 
 
 def get_shapes(objects, messager=None):
-    objects = objects + (cmds.listRelatives(objects, allDescendents=True, fullPath=True) or [])
-    to_export = set(cmds.ls(objects, shapes=True, geometry=True) or [])
+    objects = cmds.listRelatives(objects, allDescendents=True, fullPath=True) or []
+    to_export = set(cmds.ls(objects, shapes=True, l=True) or [])
     if messager:
         messager('  get %r shape(s).' % (len(to_export)))
-    return to_export
+    return list(to_export)
 
 
 def get_shape_parent(shape):
@@ -1780,13 +1785,18 @@ def get_all_audios(start, end):
 
 def delete_history(asset_list, remove_connections=False, **kwargs):
     for asset in asset_list:
-        cmds.delete(asset, constructionHistory=True, **kwargs)
-
-        if remove_connections:
-            for attr in AXES_TRANSFORM_ATTRS:
-                if not cmds.attributeQuery(attr, node=asset, exists=True):
-                    continue
-                cmds.delete(cmds.listConnections("%s.%s" % (asset, attr)))
+        try:
+            cmds.delete(asset, constructionHistory=True, **kwargs)
+        except ValueError as e:
+            print(e)
+        else:
+            if remove_connections:
+                for attr in AXES_TRANSFORM_ATTRS:
+                    if not cmds.attributeQuery(attr, node=asset, exists=True):
+                        continue
+                    connections = cmds.listConnections("%s.%s" % (asset, attr))
+                    if connections:
+                        cmds.delete(connections)
 
 
 def get_all_actors_by_type(actor_type):
@@ -2014,6 +2024,7 @@ def fix_broken_shader(messager=None):
 
 def clean_renders_nodes():
     cmds.unloadPlugin('mtoa', force=True)
+    cmds.unloadPlugin('arnold', force=True)
 
 
 def repath_all_with_smart_paths():

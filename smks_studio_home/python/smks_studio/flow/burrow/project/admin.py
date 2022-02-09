@@ -255,14 +255,14 @@ class ProdTrackerSettings(SmksObject):
 
 class ServerSettings(SmksObject):
 
-    WRITE_SERVER_PATH = flow.Param("//Servervdb/VBS")
-    READ_SERVER_PATH = flow.Param("//windfs.supamonks.local/Racine-DFS/Dossier-VDB")
+    write_server_path = flow.Param("//Servervdb/VBS")
+    read_server_path = flow.Param("//windfs.supamonks.local/Racine-DFS/Dossier-VDB")
 
     def get_write_server_path(self):
-        return self.WRITE_SERVER_PATH.get()
+        return os.path.normpath(self.write_server_path.get())
 
     def get_read_server_path(self):
-        return self.READ_SERVER_PATH.get()
+        return os.path.normpath(self.read_server_path.get())
 
 
 class Admin(SmksObject):

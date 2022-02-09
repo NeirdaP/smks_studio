@@ -49,39 +49,6 @@ def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
     return list(all_export)
 
 
-def bake_sets_to_shape_transforms(set_names, values_to_store, attr_name, messager):
-    from .utils import assert_selection_set_exists
-    messager('Baking set content to shape transforms: %r' % (set_names,))
-
-    POLYGON = 12
-    tr_to_values = {}
-    to_bake = []
-    for set_name, value_to_store in zip(set_names, values_to_store):
-        messager(' -> %s' % (set_name,))
-        try:
-            assert_selection_set_exists(set_name, messager)
-        except:
-            messager('  !!! Set %r not found, skipped !!!' % (set_name,))
-            continue
-        geometries = get_shapes_to_export(cmds.sets(set_name, q=True), messager)
-        transforms = cmds.listRelatives(geometries, p=True, path=True, f=True)
-        for tr in transforms or []:
-            try:
-                values = tr_to_values[tr]
-            except KeyError:
-                values = set()
-                tr_to_values[tr] = values
-            values.add(str(value_to_store))
-        to_bake += geometries
-
-    for tr, values in tr_to_values.items():
-        if not cmds.attributeQuery(attr_name, node=tr, exists=True):
-            cmds.addAttr(tr, ln=attr_name, dt="string")
-            cmds.setAttr(tr + '.' + attr_name, e=True, channelBox=True)
-        cmds.setAttr(tr + '.' + attr_name, repr(sorted(values)), type="string")
-    return to_bake
-
-
 def get_bake_range(messager, start=-1, end=-1):
     '''
     Returns the start, end, step and nb frames that would be baked.
@@ -337,6 +304,7 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
     cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=static_cache)
 
     messager('Static Bake done in %s' % (static_cache,))
+
 
 def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
     """ Bake all stuff that are in BKSN and BKSN STATIC

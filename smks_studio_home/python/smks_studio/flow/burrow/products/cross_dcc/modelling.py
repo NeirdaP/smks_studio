@@ -12,7 +12,6 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 class ModAlembic(Product):
     FAMILY = 'MeshExport'
 
-    auto_update = flow.BoolParam(True)
 
     scale = flow.Param(1.0)
 
@@ -49,9 +48,10 @@ class ModAlembic(Product):
         worker.set_progress(1, 2, 'Baking Scene.')
 
         bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.get_shapes(maya_utils.ls(maya_utils.list_set_content(bksn_name)))
+        objects = maya_utils.get_shapes(maya_utils.list_set_content(bksn_name))
 
-        generate_alembic.export_alembic(product_file, objects_list=objects, start=1, end=1, scale=self.scale.get())
+        generate_alembic.export_alembic(product_file, objects_list=objects,
+                                        start=1, end=1, scale=self.scale.get())
 
     def build_from_blender(self, job, worker):
         import bpy

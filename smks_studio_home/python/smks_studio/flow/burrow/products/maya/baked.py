@@ -70,9 +70,10 @@ class MayaAlembicBaked(MayaProduct):
         worker.set_progress(1, 2, 'Baking Scene.')
 
         bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.get_shapes(maya_utils.ls(maya_utils.list_set_content(bksn_name)))
+        objects = maya_utils.get_shapes(maya_utils.list_set_content(bksn_name))
 
-        generate_alembic.export_alembic(product_file, objects_list=objects, start=1, end=1, scale=self.SCALE)
+        generate_alembic.export_alembic(product_file, objects_list=objects,
+                                        start=1, end=1, scale=self.SCALE)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():
@@ -142,6 +143,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import generate_alembic as abc
+        from smks_studio.flow.common.dcc_scripts.maya import bake
 
         import maya.cmds as cmds
 
@@ -156,7 +158,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
 
         namespace = self.namespace.get()
         asset_name = self.asset_from.get().name()
-        maya_name = "%s:%s" %(namespace, asset_name)
+        maya_name = "%s:%s" % (namespace, asset_name)
 
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
@@ -179,11 +181,14 @@ class MayaActorAnimBaked(MayaAnimBaked):
         else:
             maya_utils.switch_eval_mode("dg")
 
+        meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
+        meshes = maya_utils.get_shapes(meshes, worker.message)
+
         try:
-            abc.double_alembic_export(maya_name, product_file, start=range[0], end=range[1],
+            abc.double_alembic_export(meshes, product_file, start=range[0], end=range[1],
                                       scale=0.1, messager=worker.message)
         except:
-            abc.double_alembic_export_by_geocache(maya_name, product_file, start=range[0], end=range[1],
+            abc.double_alembic_export_by_geocache(meshes, product_file, start=range[0], end=range[1],
                                                   scale=0.1, messager=worker.message)
 
         worker.set_progress(1, 2, 'Publishing Bake.')
@@ -203,6 +208,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_transforms
+        from smks_core.rigging.naming import get_convention, get_convention_names
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
@@ -222,9 +228,24 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         self.assets_linked.set(", ".join(namespaces))
 
         worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
-        ctrls_fly = ["%s:c_FLY" % namespace for namespace in namespaces]
+
+        world_ctrl = []
+        for name in get_convention_names():
+            world_ctrl.extend(get_convention(name).get_core_controllers().values())
+
+        to_export = []
+        for ctrl in reversed(world_ctrl):  # get first deepest controller (FLY)
+            to_export = maya_utils.ls(["{}:{}".format(namespace, ctrl) for namespace in namespaces])
+            if to_export:
+                break
+
+        if not to_export:
+            raise RuntimeError("There is no Layout controller ! "
+                               "Looking for {}".format(world_ctrl))
+
+
         try:
-            export_transforms(ctrls_fly, product_file, messager=worker.warning, scale=0.1)
+            export_transforms(to_export, product_file, messager=worker.warning, scale=0.1)
         except ValueError as e:
             worker.message(e)
 
