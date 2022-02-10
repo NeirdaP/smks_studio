@@ -203,12 +203,11 @@ class MayaProduct(Product):
         else:
             maya_assets_module.open_new_scene(product_file, self.get_maya_settings(), worker.message)
 
-        worker.set_progress(1, STEPS, 'Apply Hooks.')
-        self._apply_hooks(job, worker)
-
         worker.set_progress(2, STEPS, 'Processing Scene.')
         self._process_scene(job, worker)
 
+        worker.set_progress(1, STEPS, 'Apply Hooks.')
+        self._apply_hooks(job, worker)
         worker.set_progress(3, STEPS, 'Publishing Scene.')
         maya_assets_module.save_scene(product_file, worker.message)
         if job.do_publish.get():
