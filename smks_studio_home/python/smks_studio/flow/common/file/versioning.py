@@ -441,7 +441,7 @@ class VersioningSystem(smks_flow.SmksObject):
         :param file: smks_studio.flow.common.file.file.File object
         :param ensure_exists: if True, should create the file before returning the path
         """
-        if not os.path.exists(file):
+        if not os.path.exists(file.path()):
             return file.path()
         version = self.get_work_version()
         if revision_path:
