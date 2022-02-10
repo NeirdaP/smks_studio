@@ -213,7 +213,6 @@ class VersioningUnitTest(smks_flow.SmksAction):
         )
 
 
-
 class VersioningSystem(smks_flow.SmksObject):
     unit_test = flow.Child(VersioningUnitTest)
 
@@ -442,6 +441,8 @@ class VersioningSystem(smks_flow.SmksObject):
         :param file: smks_studio.flow.common.file.file.File object
         :param ensure_exists: if True, should create the file before returning the path
         """
+        if not os.path.exists(file):
+            return file.path()
         version = self.get_work_version()
         if revision_path:
             return self.get_path(file, revision=self.get_version_revision(file, version), in_repo=in_repo)
@@ -1312,6 +1313,9 @@ class Versionable(smks_flow.SmksObject):
         publish = flow.Child(PublishWorkAction)
         validate_last_version = flow.Child(ValidateLastVersionAction)
 
+    with flow.group('Meta-Data'):
+        last_modification = flow.Param(0)
+
     def __init__(self, parent, name):
         super(Versionable, self).__init__(parent, name)
 
@@ -1411,6 +1415,9 @@ class Versionable(smks_flow.SmksObject):
         :return: an action result which define what to do after publishing
         :rtype: dict
         """
+        from smks_studio.utils.file import file_modification_date
+        self.last_modification.set(file_modification_date(self.path()))
+
         vs_system = self.root().project().versioning_system()
 
         if not vs_system.is_versioned(self):
@@ -1423,6 +1430,8 @@ class Versionable(smks_flow.SmksObject):
         return dict()
 
     def lock(self):
+        from smks_studio.utils.file import file_modification_date
+        self.last_modification.set(file_modification_date(self.path()))
         return self.root().project().versioning_system().lock(self)
 
     def do_validate_version(self, version):
@@ -1453,6 +1462,9 @@ class Versionable(smks_flow.SmksObject):
         return self.trigger_on_validate()
 
     def trigger_on_validate(self):
+        from smks_studio.utils.file import file_modification_date
+        self.last_modification.set(file_modification_date(self.path()))
+
         refs = self._mng.refs()
         session = self.root().session()
         to_remove = []
