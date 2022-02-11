@@ -18,7 +18,6 @@ class HoudiniEnvironment(Environment):
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     smks_core_path = CustomizableParam(None)
     houdini_project_path = flow.Computed()
-    script_root_path = CustomizableParam(r"P:\DEV\dev\maya_tools")
     project_tools_path = OverridableComputed()
     user_away_path = flow.Computed()
 
@@ -48,15 +47,17 @@ class HoudiniEnvironment(Environment):
     def setup_editor_variable(self, for_rendering):
         """
         Here we don't use %HOME%/houdini.X.Y/houdini.env but directly env path that point in dcc_script.houdini
-        to get the python2.7libs/pythonrc.py
+        to get the python2.7libs/pythonrc.py and python3.7libs/pythonrc.py
         :param context:
         :param for_rendering:
         :return:
         """
-        from smks_studio.flow.common.dcc_scripts.houdini import process
-
+        from smks_studio.flow.common.dcc_scripts.houdini import process, python_panels
         startup_script_path = os.path.dirname(process.__file__)
-        self._env["HSITE"] = self._env.get("HSITE", "") + ";" + startup_script_path
+        python_panel_path = os.path.dirname(python_panels.__file__)
+        self._env["HOUDINI_PATH"] = self._env.get("HOUDINI_PATH", "&") + ";" + startup_script_path
+        self._env["HOUDINI_PYTHON_PANEL_PATH"] = self._env.get("HOUDINI_PYTHON_PANEL_PATH", "&") + ";" \
+            + python_panel_path
 
     def get_hython(self):
         return os.path.abspath(os.path.join(self.install_path.get(), "bin", "hython.exe"))
@@ -71,10 +72,10 @@ class HoudiniEnvironment(Environment):
             if python_dir not in os.path.realpath(path)
         ]
 
-        # This will let maya exec the userSetup.py in smks_sutdio\organ\maya\startup\
-        import smks_studio.flow.common.dcc_scripts.maya.process.startup as maya_startup
-        userSetup_path = os.path.dirname(maya_startup.__file__)
-        PYTHONPATH.append(os.path.abspath(userSetup_path))
+        # This will let houdini exec the pythonrc.py in smks_studio.flow.common.dcc_scripts.houdini.process
+        from smks_studio.flow.common.dcc_scripts.houdini import process
+        pythonrc_path = os.path.dirname(process.__file__)
+        PYTHONPATH.append(os.path.abspath(pythonrc_path))
 
         smks_core_path = self.smks_core_path.get()
         if not smks_core_path or not os.path.exists(smks_core_path):
@@ -97,8 +98,8 @@ class HoudiniEnvironment(Environment):
         if bank:
             self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(create=True)
 
-        # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.maya.startup.generic_init())
-        self._env['SUPA_TOOLS_ROOT'] = self.get_value(self.script_root_path)
+        # This is to let the TD install their shit.
+        # (see smks_studio.flow.common.dcc_scripts.houdini.startup.generic_init())
         super(HoudiniEnvironment, self).setup(context, for_rendering)
 
     def install(self):

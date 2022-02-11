@@ -68,9 +68,11 @@ def install_blender_environment():
 def install_houdini_python_environment():
     import os
     import sys
+    python_version = sys.version
 
-    system_python_dir = os.getenv("PYTHONDIR")
-    if not system_python_dir or '3' in os.path.basename(system_python_dir):
+    if "3" == python_version[0]:
+        system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON3_DIR)
+    else:
         system_python_dir = os.getenv("PYTHON2DIR", DEFAULT_PYTHON_DIR)
 
     virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")

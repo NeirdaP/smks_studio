@@ -11,9 +11,10 @@ except ImportError as e:
     hou = None
 
 
-def save_file(file_path, save_to_recent_files=False):
+def save_file(file_path=None, save_to_recent_files=False):
+
     """
-    Saves the Houdini scene tp the given path
+    Saves the Houdini scene to the given path, if file_path is None, saves to the current path
     :param str file_path: Location where to save the path
     :param bool save_to_recent_files: if set to True, will add the file to the open recent menu in Houdini
     """
@@ -21,23 +22,46 @@ def save_file(file_path, save_to_recent_files=False):
     hou.hipFile.save(file_path, save_to_recent_files)
 
 
-def import_alembic(alembic_path, geo_node=None):
+def import_alembic(alembic_path, obj_node=None):
     """
     Imports given alembic in Houdini
+    This will be a single mesh, if you want to have the whole hierarchy with all the meshes, use import_alembic_archive
+    Camera alembics are not supported by this method, use import_alembic_archive instead
     :param str alembic_path: alembic path
-    :param hou.ObjNode geo_node: geo node that will contain the alembic
+    :param hou.ObjNode obj_node: object node that will contain the alembic
     :return: created alembic node
     :rtype: hou.SopNode
     """
 
     file_name = os.path.splitext(os.path.basename(alembic_path))[0]
-    if not geo_node:
-        geo_node = create_geo_node(file_name)
+    if not obj_node:
+        obj_node = create_obj_node(file_name)
 
-    abc_node = geo_node.createNode("alembic", file_name)
+    abc_node = obj_node.createNode("alembic", file_name)
     abc_node.parm("fileName").set(alembic_path)
 
     return abc_node
+
+
+def import_alembic_archive(alembic_path, name=None):
+    """
+    Imports given alembic in Houdini as an alembic archive
+    This will import all the hierarchy of meshes
+    :param str alembic_path: alembic path
+    :param str name: name of the alembic archive
+    :return: created alembic archive node
+    :rtype: hou.ObjNode
+    """
+
+    file_name = os.path.splitext(os.path.basename(alembic_path))[0]
+
+    if not name:
+        name = os.path.basename(alembic_path)
+    alembic_archive = hou.node("/obj").createNode('alembicarchive', name)
+    parameter = alembic_archive.parm('fileName')
+    parameter.set('cameraPath')
+    alembic_archive.parm('buildHierarchy').pressButton()
+    return alembic_archive
 
 
 def import_fbx(fbx_path, name=None):
@@ -55,131 +79,64 @@ def import_fbx(fbx_path, name=None):
     if not fbx_node:
         logger.warning("fbx {} is empty, skipping fbx import".format(fbx_path))
         return
-    if name:
-        fbx_node.setName(name)
+    if not name:
+        name = os.path.basename(fbx_path)
+    fbx_node.setName(name)
     # arrange nodes so they are not all on top of each other
     fbx_node.layoutChildren()
 
     return fbx_node
 
 
-def import_fbxs(fbxs_paths, worker=None, start_step=0, total_steps=None):
+def create_obj_node(name, color=(1, 1, 1)):
     """
-    Imports given fbxs paths list in Houdini
-    :param list[str] fbxs_paths: paths of fbxs to import in Houdini
-    :param WorkerSession worker: worker session
-    :param int start_step: start step for worker's progress bar
-    :param int total_steps: total steps for worker's progress bar
-    :return: list of created fbx nodes
-    :rtype: list[hou.SopNode]
-    """
-
-    if not total_steps:
-        total_steps = len(fbxs_paths)
-    fbx_nodes = []
-    for i, path in enumerate(fbxs_paths):
-        if worker:
-            worker.set_progress(start_step + i, total_steps, "Importing {}".format(os.path.basename(path)))
-        name = os.path.splitext(os.path.basename(path))[0]
-        fbx_node = import_fbx(path, name)
-        fbx_nodes.append(fbx_node)
-
-    return fbx_nodes
-
-
-def import_alembics(alembics_paths, worker=None, start_step=0, total_steps=None):
-    """
-    Imports alembicsin houdini, if given path is not an alembic, skips it
-    :param alembics_paths: list, alembics paths
-    :param WorkerSession worker: worker session
-    :param start_step: int, start step for worker's progress bar
-    :param  total_steps: int, total steps for worker's progress bar
-    :return: list(hou.SopNode), list of created alembic nodes
-    """
-    geo_node = create_geo_node("Imported_alembics")
-    alembic_nodes = []
-
-    if not total_steps:
-        total_steps = len(alembics_paths)
-
-    for i, path in enumerate(alembics_paths):
-
-        if worker:
-
-            worker.set_progress(start_step + i, total_steps,
-                                "Importing {}".format(os.path.basename(path)))
-
-        alembic_node = import_alembic(path, geo_node)
-        alembic_nodes.append(alembic_node)
-
-    # arrange nodes so they are not all on top of each other
-    geo_node.layoutChildren()
-
-    return alembic_nodes
-
-
-def create_geo_node(name):
-    """
-    Creates a geo node with the given name
+    Creates a geo node with the given name and color
     :param str name: name of the created node
+    :param tuple(float, float, float) color: color of the created node
     :return: created geo node
     :rtype: hou.ObjNode
     """
 
-    geo_node = hou.node("/obj/").createNode("geo", name)
-    geo_node.setColor(hou.Color(0, 0, 0))
-    geo_node.setDisplayFlag(True)
-    geo_node.setSelectableInViewport(False)
-    return geo_node
+    obj_node = hou.node("/obj/").createNode("geo", name)
+    obj_node.setColor(hou.Color(color))
+    obj_node.setDisplayFlag(True)
+
+    return obj_node
 
 
-def import_files(files_paths, worker=None, start_step=0, additional_steps=0):
+def create_subnet_node(name=None, color=(1, 1, 1)):
     """
-    Imports the given file list in Houdini
-    Supported file types :
-    - abc
-    - fbx
-    :param list[str] files_paths: files paths to import in Houdini
-    :param  WorkerSession worker: worker session
-    :param int start_step: starting step of worker's progress bar
-    :param int additional_steps: steps to add to worker's progress bar total steps,
-    total step is the length of total supported files
-    :return: imported files nodes
-    :rtype: list[hou.SopNode]
+    Creates a subnet node with the given name and color
+    :param str name: name of the created node
+    :param color: color of the created node
+    :return: created subnet node
+    :rtype: hou.ObjNode
     """
 
-    logger = logging.getLogger("kabaret.smks_studio.houdini")
-    abc_path_list = []
-    fbx_path_list = []
-    abc_nodes = []
-    fbx_nodes = []
-
-    for fp in files_paths:
-        ext = os.path.splitext(fp)[-1]
-
-        if ext == ".abc":
-            abc_path_list.append(fp)
-
-        elif ext == ".fbx":
-            fbx_path_list.append(fp)
-
-        else:
-            logger.warning("file type not supported for '{}', skipping".format(fp))
-
-    total_steps = len(abc_path_list) + len(fbx_path_list) + additional_steps
-    if abc_path_list:
-        abc_nodes = import_alembics(abc_path_list, worker, start_step, total_steps)
-
-    if fbx_path_list:
-        fbx_nodes = import_fbxs(fbx_path_list, worker, len(abc_path_list) + start_step, total_steps)
-
-    # arrange geo nodes so they are not on top of each other
-
-    hou.node("/obj").layoutChildren()
-
-    return abc_nodes + fbx_nodes
+    subnet_node = hou.node("/obj").createNode("subnet", name)
+    return subnet_node
 
 
+def arrange_layout(node=None):
+    """
+    Arrange layout inside the given node
+    :param hou.ObjNode node: node to arrange layout
+    """
+    if not node:
+        node = hou.node("/obj")
+
+    node.layoutChildren()
+
+
+def parent(nodes, destination_node):
+    """
+    Parents nodes to the given parent node
+    Beware, certain node types are not compatible with each other for parenting
+    :param list[hou.Node] nodes: list of nodes to be parented
+    :param hou.Node destination_node: parent node
+    """
+
+    hou.moveNodesTo(nodes, destination_node)
 
 
 
