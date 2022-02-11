@@ -38,7 +38,7 @@ class HoudiniEdit(AbstractEditor):
         return extension in ('hip', 'hic')
 
     def get_executable(self):
-        return HoudiniEnvironment("17.5.173").get_editor()
+        return HoudiniEnvironment("").get_editor()
 
 
 @ExtensionBasedEditAction.add_editor
