@@ -59,7 +59,7 @@ def import_alembic_archive(alembic_path, name=None):
         name = os.path.basename(alembic_path)
     alembic_archive = hou.node("/obj").createNode('alembicarchive', name)
     parameter = alembic_archive.parm('fileName')
-    parameter.set(alembic_path)
+    parameter.set('cameraPath')
     alembic_archive.parm('buildHierarchy').pressButton()
     return alembic_archive
 
