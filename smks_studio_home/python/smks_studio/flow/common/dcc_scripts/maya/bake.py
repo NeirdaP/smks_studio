@@ -174,22 +174,25 @@ def export_gpu_cache(alembic_path, objects=None, set_names=None, start=-1, end=-
 
     if not objects:
         messager("Export All")
-        objects = cmds.listRelatives(cmds.ls(["*::*", "*"], geometry=True), p=True, fullPath=True) or []
-    messager("Export %s objects" % len(objects))
+        objects = cmds.listRelatives(cmds.ls("::*", geometry=True), p=True, fullPath=True) or []
     try:
         os.makedirs(os.path.dirname(alembic_path))
     except OSError:
         pass
 
-    objects += cmds.listRelatives(objects, shapes=True, fullPath=True) or []
+    objects += cmds.listRelatives(objects, allDescendents=True, fullPath=True) or []
 
     if alembic_path.endswith(".abc"):
         alembic_path = alembic_path[:-4]
 
-    cmds.gpuCache(objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=True,
-                  optimizationThreshold=40000, writeUVs=True, writeMaterials=True, dataFormat="ogawa",
-                  directory=os.path.dirname(alembic_path),
-                  fileName=os.path.basename(alembic_path))
+    messager("Export %s objects" % len(objects))
+    cmds.select(objects)
+    cmds.gpuCache(
+        objects, startTime=start, endTime=end, saveMultipleFiles=False, optimize=True,
+        optimizationThreshold=40000, writeUVs=True, writeMaterials=True, dataFormat="ogawa",
+        directory=os.path.dirname(alembic_path),
+        fileName=os.path.basename(alembic_path)
+    )
 
 
 def import_alembic_cache(cache_path, cache_namespace, root_path, messager=None):

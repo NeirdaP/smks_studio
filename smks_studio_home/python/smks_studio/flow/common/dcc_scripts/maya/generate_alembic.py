@@ -60,7 +60,8 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             objects_list = new_roots + cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
                                                shapes=True, l=True)
 
-    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (alembic_filepath, start, end)
+    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (alembic_filepath,
+                                                                                start, end)
 
     if root:
         messager("Bake of {} from {} to {}".format(root, start, end))
@@ -69,6 +70,54 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         messager("Bake of {} objects from {} to {}".format(len(objects_list), start, end))
         cmds.select(objects_list, replace=True)
         cmd += " -selection"
+
+    messager("Execute {}".format(cmd))
+    cmds.AbcExport(j=cmd)
+
+
+def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=None):
+    """
+    Export an alembic
+
+    :param alembic_filepath: alembic output filepath
+    :param objects_list: all shapes to export
+    :param scale: scale to apply before to export
+    :param messager: visitor function to handle messages of this export
+    """
+    from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
+
+    messager = messager if messager else utils.print_message
+
+    ensure_alembic_loaded(messager)
+
+    if not os.path.exists(os.path.dirname(alembic_filepath)):
+        os.makedirs(os.path.dirname(alembic_filepath))
+
+    objects_roots = utils.get_shapes_transforms(cmds.listRelatives(objects_list, p=True, f=True))
+
+    utils.delete_history(objects_roots, True)
+    utils.delete_history(cmds.ls(cmds.listRelatives(objects_roots, allDescendents=True, f=True), True))
+
+    locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+    new_roots = []
+    for object_root in objects_roots:
+        new_roots += cmds.parent(object_root, locator)
+
+    cmds.setAttr("%s.scaleX" % locator, scale)
+    cmds.setAttr("%s.scaleY" % locator, scale)
+    cmds.setAttr("%s.scaleZ" % locator, scale)
+
+    utils.clean_transforms([locator])
+    new_roots = cmds.parent(new_roots, world=True)
+
+    objects_list = new_roots + cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
+                           shapes=True, l=True)
+
+    messager("Static Bake of {} objects".format(len(objects_list)))
+    cmds.select(objects_list, replace=True)
+
+    cmd = "-file %s -frameRange 1 1 -uvWrite -worldSpace -writeVisibility " \
+          "-selection" % alembic_filepath
 
     messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
