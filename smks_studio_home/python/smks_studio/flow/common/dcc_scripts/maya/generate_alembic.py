@@ -12,8 +12,11 @@ from . import utils
 
 def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1.0, messager=None):
     """
-    Export an alembic    :param alembic_filepath: alembic output filepath
-    :param root: object from with alembic meshes is exported    :param objects_list: all objects to export
+    Export an alembic
+
+    :param alembic_filepath: alembic output filepath
+    :param root: object from with alembic meshes is exported
+    :param objects_list: all shapes to export
     :param start: first frame
     :param end: last frame
     :param scale: scale to apply before to export
@@ -43,19 +46,22 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             cmds.setAttr("%s.scaleZ" % root, scale)
             utils.clean_transforms([root])
         else:
-            all_obj = cmds.ls("|*|")
+            objects_roots = utils.get_shapes_transforms(cmds.listRelatives(objects_list, p=True, f=True))
 
             locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
-
-            for ob in all_obj:
-                if ob not in objects_list:
-                    cmds.parent(ob, locator)
+            new_roots = []
+            for object_root in objects_roots:
+                new_roots += cmds.parent(object_root, locator)
 
             cmds.setAttr("%s.scaleX" % locator, scale)
             cmds.setAttr("%s.scaleY" % locator, scale)
             cmds.setAttr("%s.scaleZ" % locator, scale)
 
+            objects_list = new_roots + cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
+                                               shapes=True, l=True)
+
     cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (alembic_filepath, start, end)
+
     if root:
         messager("Bake of {} from {} to {}".format(root, start, end))
         cmd += " -root %s" % root
@@ -109,7 +115,8 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
 
         locators.append(locator)
 
-    export_alembic(alembic_path, objects_list=locators, scale=scale)
+    # export_alembic(alembic_path, objects_list=utils.cmds.listRelatives(locators, shapes=True), scale=scale)
+    export_alembic(alembic_path, objects_list=[locators], scale=scale)
     cmds.delete(locators)
 
 
