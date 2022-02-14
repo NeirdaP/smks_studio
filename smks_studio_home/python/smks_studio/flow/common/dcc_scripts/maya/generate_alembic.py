@@ -125,9 +125,8 @@ def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=No
 
 def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     """
-    Export an alembic with just transforms animation
-
-    :param parent: parents list of the transforms you want to export
+    Export an alembic with just transforms animation (useful for ActorLayout)
+    :param parents: parents list of the transforms you want to export
     :param alembic_path: alembic output filepath
     :param scale : a scale value to apply before export
     """
@@ -153,7 +152,7 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
                 if loc == [0, 0, 0]:
                     parent = child
         else:
-            messager("%s : no c_fly child found, ensure the actor type is correct " % namespace)
+            messager("%s : no c_fly_anim child found, ensure the actor type is correct " % namespace)
 
         locator = cmds.spaceLocator(name=namespace + ':locator')[0]
         cmds.parentConstraint(parent, locator)
