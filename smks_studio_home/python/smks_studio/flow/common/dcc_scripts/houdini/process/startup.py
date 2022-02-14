@@ -248,7 +248,7 @@ def create_kabaret_context_panel():
     pypanel = hou.pypanel.interfacesInFile(kabaret_context_xml_path)[0]
     pane_int = max(0, len(hou.ui.curDesktop().panes())-1)
     pane = hou.ui.curDesktop().panes()[pane_int]
-
+    # find installed kabaret context python panel
     python_panel = pane.createTab(hou.paneTabType.PythonPanel)
     python_panel.setIsCurrentTab()
     python_panel.showToolbar(False)
