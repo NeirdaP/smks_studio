@@ -12,10 +12,8 @@ from . import utils
 
 def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0, scale=1.0, messager=None):
     """
-    Export an alembic
-    :param alembic_filepath: alembic output filepath
-    :param root: object from with alembic meshes is exported
-    :param objects_list: all objects to export
+    Export an alembic    :param alembic_filepath: alembic output filepath
+    :param root: object from with alembic meshes is exported    :param objects_list: all objects to export
     :param start: first frame
     :param end: last frame
     :param scale: scale to apply before to export
@@ -70,57 +68,9 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     cmds.AbcExport(j=cmd)
 
 
-def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=None):
-    """
-    Export an alembic
-
-    :param alembic_filepath: alembic output filepath
-    :param objects_list: all shapes to export
-    :param scale: scale to apply before to export
-    :param messager: visitor function to handle messages of this export
-    """
-    from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
-
-    messager = messager if messager else utils.print_message
-
-    ensure_alembic_loaded(messager)
-
-    if not os.path.exists(os.path.dirname(alembic_filepath)):
-        os.makedirs(os.path.dirname(alembic_filepath))
-
-    objects_roots = utils.get_shapes_transforms(cmds.listRelatives(objects_list, p=True, f=True))
-
-    utils.delete_history(objects_roots, True)
-    utils.delete_history(cmds.ls(cmds.listRelatives(objects_roots, allDescendents=True, f=True), True))
-
-    locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
-    new_roots = []
-    for object_root in objects_roots:
-        new_roots += cmds.parent(object_root, locator)
-
-    cmds.setAttr("%s.scaleX" % locator, scale)
-    cmds.setAttr("%s.scaleY" % locator, scale)
-    cmds.setAttr("%s.scaleZ" % locator, scale)
-
-    utils.clean_transforms([locator])
-    new_roots = cmds.parent(new_roots, world=True)
-
-    objects_list = new_roots + cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
-                           shapes=True, l=True)
-
-    messager("Static Bake of {} objects".format(len(objects_list)))
-    cmds.select(objects_list, replace=True)
-
-    cmd = "-file %s -frameRange 1 1 -uvWrite -worldSpace -writeVisibility " \
-          "-selection" % alembic_filepath
-
-    messager("Execute {}".format(cmd))
-    cmds.AbcExport(j=cmd)
-
-
 def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     """
-    Export an alembic with just transforms animation 
+    Export an alembic with just transforms animation (useful for ActorLayout)
     :param parents: parents list of the transforms you want to export
     :param alembic_path: alembic output filepath
     :param scale : a scale value to apply before export
