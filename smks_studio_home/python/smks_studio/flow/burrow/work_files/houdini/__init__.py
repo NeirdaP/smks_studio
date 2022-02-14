@@ -1,5 +1,6 @@
 import os
 import logging
+
 from kabaret import flow
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 from smks_studio.flow.common.file.houdini import HoudiniScene
@@ -7,7 +8,8 @@ from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.file.file import Folder
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.utils.flow_utils import ActionMirror
-from smks_studio.flow.common.jobs.local_job import HoudiniLocalJob, RunJobAction, SingleRunningJobs
+from smks_studio.flow.common.jobs.local_job import HoudiniLocalJob
+from smks_studio.flow.common.action.houdini_client_actions import HoudiniContext
 
 
 class BuildHoudiniSceneJob(HoudiniLocalJob):
@@ -102,24 +104,34 @@ class AbstractCopyFolderAction(SmksAction):
 
 
 class PullCacheChoicesMirror(flow.values.MultiChoiceValue):
-    _work = flow.Parent(2)
+    _action_parent = flow.Parent(2)
 
     def __init__(self, parent, name):
         super(PullCacheChoicesMirror, self).__init__(parent, name)
-        self._mirrored = self._work.cache.pull_cache.files
-        self.set(self._work.cache.pull_cache.files.get())
+        try:
+            work = self._action_parent.get_work()
+        except AttributeError:
+            work = self._action_parent
+
+        self._mirrored = work.cache.pull_cache.files
+        self.set(work.cache.pull_cache.files.get())
 
     def choices(self):
         return self._mirrored.choices()
 
 
 class PushCacheChoicesMirror(flow.values.MultiChoiceValue):
-    _work = flow.Parent(2)
+    _action_parent = flow.Parent(2)
 
     def __init__(self, parent, name):
         super(PushCacheChoicesMirror, self).__init__(parent, name)
-        self._mirrored = self._work.cache.push_cache.files
-        self.set(self._work.cache.push_cache.files.get())
+        try:
+            work = self._action_parent.get_work()
+        except AttributeError:
+            work = self._action_parent
+
+        self._mirrored = work.cache.push_cache.files
+        self.set(work.cache.push_cache.files.get())
 
     def choices(self):
         return self._mirrored.choices()
@@ -199,46 +211,67 @@ class ExploreServerValidFolderAction(ExploreEditAction):
 
 
 class ExploreServerValidFolderActionMirror(ActionMirror):
-    _work = flow.Parent()
+    _parent = flow.Parent()
 
     def __init__(self, parent, name):
         super(ExploreServerValidFolderActionMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._work.cache.explore_valid_cache)
+        try:
+            work = self._parent.get_work()
+        except AttributeError:
+            work = self._parent
+        self.set_mirrored_action(work.cache.explore_valid_cache)
 
 
 class ExploreLocalFolderEditActionMirror(ActionMirror):
-    _work = flow.Parent()
+    _parent = flow.Parent()
 
     def __init__(self, parent, name):
         super(ExploreLocalFolderEditActionMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._work.cache.explore_local_cache)
+        try:
+            work = self._parent.get_work()
+        except AttributeError:
+            work = self._parent
+        self.set_mirrored_action(work.cache.explore_local_cache)
 
 
 class ExploreServerFolderEditActionMirror(ActionMirror):
 
-    _work = flow.Parent()
+    _parent = flow.Parent()
 
     def __init__(self, parent, name):
         super(ExploreServerFolderEditActionMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._work.cache.explore)
+        try:
+            work = self._parent.get_work()
+        except AttributeError:
+            work = self._parent
+        self.set_mirrored_action(work.cache.explore)
 
 
 class PullCacheActionMirror(ActionMirror):
-    _work = flow.Parent()
+    _parent = flow.Parent()
     files = flow.Param([], PullCacheChoicesMirror)
 
     def __init__(self, parent, name):
         super(PullCacheActionMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._work.cache.pull_cache)
+
+        try:
+            work = self._parent.get_work()
+        except AttributeError:
+            work = self._parent
+        self.set_mirrored_action(work.cache.pull_cache)
 
 
 class PushCacheActionMirror(ActionMirror):
-    _work = flow.Parent()
+    _parent = flow.Parent()
     files = flow.Param([], PushCacheChoicesMirror)
 
     def __init__(self, parent, name):
         super(PushCacheActionMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._work.cache.push_cache)
+        try:
+            work = self._parent.get_work()
+        except AttributeError:
+            work = self._parent
+        self.set_mirrored_action(work.cache.push_cache)
 
 
 class ValidateHoudiniCacheAction(AbstractCopyFolderAction):
@@ -271,12 +304,16 @@ class ValidateHoudiniCacheAction(AbstractCopyFolderAction):
 
 
 class ValidateHoudiniCacheActionMirror(ActionMirror):
-    _work = flow.Parent()
+    _parent = flow.Parent()
     files = flow.Param([], PullCacheChoicesMirror)
 
     def __init__(self, parent, name):
         super(ValidateHoudiniCacheActionMirror, self).__init__(parent, name)
-        self.set_mirrored_action(self._work.cache.validate_cache)
+        try:
+            work = self._parent.get_work()
+        except AttributeError:
+            work = self._parent
+        self.set_mirrored_action(work.cache.validate_cache)
 
 
 class HoudiniFxCache(Folder):
@@ -326,14 +363,27 @@ class HoudiniFxCache(Folder):
         return os.path.splitext(self._work.get_work_file().path_basename())[0]
 
 
+class HoudiniFxContext(HoudiniContext):
+    _work = flow.Parent()
+    pull_cache = flow.Child(PullCacheActionMirror)
+    push_cache = flow.Child(PushCacheActionMirror)
+    validate_cache = flow.Child(ValidateHoudiniCacheActionMirror)
+    explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror)
+    explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror)
+    explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror)
+
+    def get_work(self):
+        return self._work
+
+
 class HoudiniWork(Work):
-    cache = flow.Child(HoudiniFxCache)
-    pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
-    push_cache = flow.Child(PushCacheActionMirror).ui(hidden=True)
-    validate_cache = flow.Child(ValidateHoudiniCacheActionMirror).ui(hidden=True)
-    explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror).ui(hidden=True)
-    explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror).ui(hidden=True)
-    explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror).ui(hidden=True)
+    tools = flow.Child(HoudiniContext).ui(hidden=True)
+
+    def get_context_node(self):
+        return self.tools
+
+    def get_build_work_job_type(self):
+        return BuildHoudiniSceneJob
 
     def _injection_provider(self, slot_name, default_type):
 
@@ -344,28 +394,88 @@ class HoudiniWork(Work):
 
         file = self.get_work_file()
         file_path = file.path()
+        utils.save_file(file_path)
+        if job.do_publish.get():
+            file.do_publish("Initialized", job.do_validate.get())
+
+
+class HoudiniFXWork(HoudiniWork):
+
+    cache = flow.Child(HoudiniFxCache)
+    tools = flow.Child(HoudiniFxContext).ui(hidden=True)
+    pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
+    push_cache = flow.Child(PushCacheActionMirror).ui(hidden=True)
+    validate_cache = flow.Child(ValidateHoudiniCacheActionMirror).ui(hidden=True)
+    explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror).ui(hidden=True)
+    explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror).ui(hidden=True)
+    explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror).ui(hidden=True)
+
+    def build(self, job, worker):
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+        from smks_studio.flow.burrow.products.maya.baked import CameraBaked
+        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+        file = self.get_work_file()
+        file_path = file.path()
 
         worker.set_log_filename(job.get_log_filename())
 
-        input_paths = [ipt.path() for ipt in self._task.inputs.mapped_items()]
+        inputs = self._task.inputs.mapped_items()
+        steps = len(inputs) + 1
+        fbx_list = []
+        abc_obj_node = None
 
-        additional_steps = 1
+        for i, ipt in enumerate(inputs):
+            if isinstance(ipt, ProductRefInput):
+                ipt = ipt.product.get()
 
-        nodes = utils.import_files(input_paths, worker, additional_steps=additional_steps)
+            fp = ipt.file_path()
+            ext = os.path.splitext(fp)[-1]
 
-        steps = len(nodes)
-        total_steps = steps + additional_steps
+            # Import Alembics and Alembic archives
+            if ext == ".abc":
+                if not abc_obj_node:
+                    # create main group that will contain all imported alembics
+                    abc_obj_node = utils.create_obj_node("Alembics")
 
+                if type(ipt) == CameraBaked:
+                    worker.set_progress(i, steps, "Importing Alembic Archive {}".format(os.path.basename(fp)))
+                    utils.import_alembic_archive(fp)
+
+                else:
+                    worker.set_progress(i, steps, "Importing Alembic {}".format(os.path.basename(fp)))
+                    utils.import_alembic(fp, abc_obj_node)
+
+            # Import FBXs
+            elif ext == ".fbx":
+
+                worker.set_progress(i, steps, "Importing Fbx {}".format(os.path.basename(fp)))
+                fbx = utils.import_fbx(fp)
+                if fbx:
+                    fbx_list.append(fbx)
+
+            else:
+                worker.set_progress(i, steps, "Format not supported in Houdini for "
+                                              "{}, skipping import".format(os.path.basename(fp)))
+        # Clean scene and arrange layout
+        if abc_obj_node:
+            utils.arrange_layout(abc_obj_node)
+
+        if fbx_list:
+            # group imported FBXs in a single subnet
+            fbx_subnet = utils.create_subnet_node("FBXs")
+            utils.parent(fbx_list, fbx_subnet)
+            utils.arrange_layout(fbx_subnet)
+
+        utils.arrange_layout()
+
+        # Save and publish
+        worker.set_progress(steps - 1, steps, "Saving scene")
         utils.save_file(file_path)
-
-        worker.set_progress(total_steps-1, total_steps, "Saving scene")
 
         if job.do_publish.get():
             file.do_publish("Initialized", job.do_validate.get())
 
-        worker.set_progress(total_steps, total_steps, "")
+        worker.set_progress(steps, steps, "Done !")
 
-    def get_build_work_job_type(self):
-        return BuildHoudiniSceneJob
 
 

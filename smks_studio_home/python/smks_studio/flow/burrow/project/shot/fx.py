@@ -7,7 +7,7 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
-from smks_studio.flow.burrow.work_files.houdini import HoudiniFxCache, HoudiniWork
+from smks_studio.flow.burrow.work_files.houdini import HoudiniFxCache, HoudiniFXWork
 
 
 class InitRenderAction(flow.Action):
@@ -29,10 +29,6 @@ class FXRenderProduct(RenderProduct):
     @classmethod
     def type_name(cls):
         return "FX Render"
-
-
-class HoudiniFXWork(HoudiniWork):
-    pass
 
 
 class FXTask(LightingTask):
