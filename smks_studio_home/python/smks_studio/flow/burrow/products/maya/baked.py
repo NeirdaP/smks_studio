@@ -243,7 +243,6 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         if not to_export:
             raise RuntimeError("There is no Layout controller ! "
                                "Looking for {}".format(world_ctrl))
-        print('\n', to_export, ': to_export ')
 
         try:
             export_transforms(to_export, product_file, messager=worker.warning, scale=0.1)
