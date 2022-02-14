@@ -36,7 +36,12 @@ class HoudiniEnvironment(Environment):
         from smks_studio.flow.common.dcc_scripts.houdini import process, python_panels
         startup_script_path = os.path.dirname(process.__file__)
         python_panel_path = os.path.dirname(python_panels.__file__)
+
+        # Add kabaret python2.7libs and python3.7libs paths so houdini can find pythonrc.py
+        # (which is launched by houdini at startup)
+
         self._env["HOUDINI_PATH"] = self._env.get("HOUDINI_PATH", "&") + ";" + startup_script_path
+        # Add kabaret context python panel path so houdini can find it
         self._env["HOUDINI_PYTHON_PANEL_PATH"] = self._env.get("HOUDINI_PYTHON_PANEL_PATH", "&") + ";" \
             + python_panel_path
 
@@ -66,7 +71,7 @@ class HoudiniEnvironment(Environment):
 
     def setup(self, context, for_rendering):
         self.setup_python_path()
-        
+
         bank = self.root().project().get_default_bank()
         if bank:
             self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(create=True)
