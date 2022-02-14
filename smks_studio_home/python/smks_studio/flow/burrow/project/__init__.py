@@ -1,3 +1,10 @@
+"""
+BurrowProject
+
+.. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+
+"""
+
 import getpass
 import os
 import logging
@@ -236,6 +243,13 @@ class HookScriptsMap(SmksMap, FolderMixin):
     @classmethod
     def mapped_type(cls):
         return HookScript
+
+    def columns(self):
+        return ['Name', 'Summary']
+
+    def _fill_row_cells(self, row, item):
+        row['Name'] = item.name()
+        row['Summary'] = item.summary()
 
     def get_hooks(self, for_product):
         hooks = []
