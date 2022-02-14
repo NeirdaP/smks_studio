@@ -207,7 +207,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_transforms
-        from smks_core.rigging.naming import get_convention, get_convention_names
+        from smks_core.rigging.naming import get_convention
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
@@ -216,32 +216,36 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0, 2, 'Opening Scene for Actor Layout Baked.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
 
-        namespaces = [ipt.namespace.get() for ipt in self._task.inputs.mapped_items()
-                      if isinstance(ipt, AssetActorInput)
-                      and (isinstance(ipt.actor.get_actor(), MayaLayoutActor)
-                          or isinstance(ipt.actor.get_actor(), MayaGPUActor))]
+        # Get all the namespace of Actor GPU/Layout
+        namespaces = [task_input.namespace.get() for task_input in self._task.inputs.mapped_items()
+                      if isinstance(task_input, AssetActorInput)
+                      and isinstance(task_input.actor.get_actor(), (MayaLayoutActor, MayaGPUActor))]
 
         self.assets_linked.set(", ".join(namespaces))
 
         worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
 
         world_ctrl = []
+        """ 
+        Todo: Get all core controllers and check for the flag of the last transform
         for name in get_convention_names():
             world_ctrl.extend(get_convention(name).get_core_controllers().values())
+        """
+        world_ctrl.extend(get_convention("Supamonks").get_core_controllers().values())
 
         to_export = []
-        for ctrl in reversed(world_ctrl):  # get first deepest controller (FLY)
+        for ctrl in reversed(world_ctrl):  # Get first deepest controller (c_fly_anim actually)
+            # Todo:  Get the last c_fly for all asset (actually it can be different for all)
+            #  but we take the same for every
             to_export = maya_utils.ls(["{}:{}".format(namespace, ctrl) for namespace in namespaces])
             if to_export:
                 break
-
         if not to_export:
             raise RuntimeError("There is no Layout controller ! "
                                "Looking for {}".format(world_ctrl))
-
 
         try:
             export_transforms(to_export, product_file, messager=worker.warning, scale=0.1)
