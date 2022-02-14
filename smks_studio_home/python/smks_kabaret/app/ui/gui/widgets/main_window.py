@@ -108,6 +108,7 @@ class SmksWindowManager(MainWindowManager):
             else:
                 dialog = self.make_progress_dialog()
                 self.progress_dialogs[id] = dialog
+
             dialog.setValue(int(progress))
             dialog.setLabelText(msg)
             dialog.setCancelButton(None)

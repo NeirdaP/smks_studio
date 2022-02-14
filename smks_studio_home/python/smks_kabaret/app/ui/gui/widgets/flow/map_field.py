@@ -61,10 +61,20 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         # super(HtmlMapItemDelegate, self).paint(painter, option, index)
 
     def sizeHint(self, option, index):
-        size = super(HtmlMapItemDelegate, self).sizeHint(option, index)
+        item_option = QtWidgets.QStyleOptionViewItem(option)
         doc = QtGui.QTextDocument()
         doc.setHtml(index.data().replace('\n', '<br/>'))
-        return size.expandedTo(doc.size().toSize())
+
+        style = item_option.widget.style() if item_option.widget else QtWidgets.QApplication.style()
+        margin_x = 2
+        if item_option.icon:
+            margin_x += style.pixelMetric(QtWidgets.QStyle.PM_ListViewIconSize)
+
+        doc_size = doc.size().toSize()
+        doc_size.setWidth(margin_x*2+doc_size.width())
+        doc_size.setHeight(max(item_option.rect.height(), doc_size.height()))
+
+        return doc_size
 
 
 class SmksMapFieldTree(MapFieldTree):

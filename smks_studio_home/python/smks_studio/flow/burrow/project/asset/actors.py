@@ -551,7 +551,7 @@ class MayaLayoutActor(MayaActor):
                                   add_anim_grp=False, add_root_grp=True,
                                   add_vray_attr=False, add_bksn=False, add_fly=True)
             world_ctrl = [str(ctrl) for ctrl in world_ctrl]
-            new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True)
+            new_meshes = cmds.listRelatives(world_ctrl, allDescendents=True, f=True)
         return world_ctrl, new_meshes
 
     def delete_others(self, to_keep, meshes):
@@ -693,14 +693,14 @@ class MayaGPUActor(MayaActor):
 
     def delete_others(self, to_keep, cache_node):
         import maya.cmds as cmds
-        to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True)+
+        to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True) +
                       cmds.listRelatives(cache_node, allDescendents=True, f=True))
 
         for existing in cmds.ls("::*", l=True):
             if all(existing not in tk for tk in to_keep):
                 try:
                     cmds.delete(existing)
-                except ValueError:
+                except (ValueError, RuntimeError):
                     pass
 
     def build(self, job, worker):
@@ -783,10 +783,10 @@ class MayaGPUCacheActor(MayaActor):
         meshes = maya_utils.list_set_content("::{}".format(bake.get_bksn_name(asset_name)))
         meshes = maya_utils.get_shapes(meshes, worker.message)
 
-        if ActorizationTask.alembic_from_double_export is True:
+        if self._task.alembic_from_double_export.get():
             generate_alembic.double_alembic_export_by_geocache(meshes, self.file.working_path())
-        else:
-            generate_alembic.generateAlembic(asset_name, meshes, self.file.working_path())
+            maya_utils.open_new_scene("", self.get_maya_settings(), worker.message)
+            maya_utils.import_file(self.file_path())
 
         bake.export_gpu_cache(self.file.working_path(),
                               objects=utils.list_set_content(bake.get_bksn_name(asset_name)),
