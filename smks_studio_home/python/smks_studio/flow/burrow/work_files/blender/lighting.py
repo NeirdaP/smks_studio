@@ -1407,8 +1407,8 @@ class BlenderLightingWork(BlenderWork):
                     missing_assets.append(asset_col.get("reference_id"))
                     utils.remove_all_in_collection(asset_col)
 
-			for i in range(5)
-            	bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+            for i in range(5):
+                bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
 
             errors = []
             for obj_input in self._task.inputs.mapped_items():
