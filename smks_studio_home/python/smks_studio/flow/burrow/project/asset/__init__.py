@@ -1,6 +1,6 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
+"""
+Asset Module
+"""
 import os
 import logging
 import csv
@@ -146,7 +146,19 @@ class ChangeAssetTypeAction(ChangeTaskTypeAction):
 
     USER_RESTRICTION = UserType.SUP
 
+
 class Asset(TasksGroupTask):
+    """
+    Asset Object
+
+    You create a task of these types:
+     * :py:class:`smks_studio.flow.burrow.project.asset.ingest.IngestTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.setup.SetupTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.mod.ModTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.setup.FacialTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.surfacing.SurfacingTask`
+     * :py:class:`smks_studio.flow.burrow.project.asset.actors.ActorizationTask`
+    """
 
     ICON = "asset"
 
