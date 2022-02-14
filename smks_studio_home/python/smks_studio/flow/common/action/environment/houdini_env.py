@@ -17,26 +17,9 @@ class HoudiniEnvironment(Environment):
 
     version = flow.Param("", value_type=Environment.version.related_type).watched()
     smks_core_path = CustomizableParam(None)
-    houdini_project_path = flow.Computed()
-    project_tools_path = OverridableComputed()
-    user_away_path = flow.Computed()
 
     def __init__(self, parent, name):
         super(HoudiniEnvironment, self).__init__(parent, name)
-
-    def compute_child_value(self, child_value):
-        if child_value is self.project_tools_path:
-            project = self.root().project()
-            self.project_tools_path.set(os.path.join(project.get_tools_path(), "HOUDINI", "SCRIPTS").replace('\\', '/'))
-        elif child_value is self.houdini_project_path:
-            project = self.root().project()
-            self.houdini_project_path.set(os.path.join(project.get_away_path(), 'HoudiniProjects').replace('\\', '/'))
-        elif child_value is self.user_away_path:
-            project = self.root().project()
-            self.user_away_path.set(project.get_user_away_path().replace('\\', '/'))
-
-        else:
-            return super(HoudiniEnvironment, self).compute_child_value(child_value)
 
     def install_folder_name(self):
         return "SideEffectsSoftware/houdini"
@@ -48,9 +31,7 @@ class HoudiniEnvironment(Environment):
         """
         Here we don't use %HOME%/houdini.X.Y/houdini.env but directly env path that point in dcc_script.houdini
         to get the python2.7libs/pythonrc.py and python3.7libs/pythonrc.py
-        :param context:
         :param for_rendering:
-        :return:
         """
         from smks_studio.flow.common.dcc_scripts.houdini import process, python_panels
         startup_script_path = os.path.dirname(process.__file__)
@@ -72,11 +53,6 @@ class HoudiniEnvironment(Environment):
             if python_dir not in os.path.realpath(path)
         ]
 
-        # This will let houdini exec the pythonrc.py in smks_studio.flow.common.dcc_scripts.houdini.process
-        from smks_studio.flow.common.dcc_scripts.houdini import process
-        pythonrc_path = os.path.dirname(process.__file__)
-        PYTHONPATH.append(os.path.abspath(pythonrc_path))
-
         smks_core_path = self.smks_core_path.get()
         if not smks_core_path or not os.path.exists(smks_core_path):
             import third_party
@@ -90,10 +66,7 @@ class HoudiniEnvironment(Environment):
 
     def setup(self, context, for_rendering):
         self.setup_python_path()
-
-        self._env['SMKS_PROJECT_TOOLS_PATH'] = self.project_tools_path.get()
-        self._env['SMKS_HOUDINI_PROJECT_PATH'] = self.houdini_project_path.get()
-
+        
         bank = self.root().project().get_default_bank()
         if bank:
             self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(create=True)
