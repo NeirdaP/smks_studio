@@ -3,7 +3,6 @@ from kabaret import flow
 from smks_studio.flow.common.action.environment import EditorEnvironments
 from smks_studio.flow.common.action.environment import Environment
 from smks_kabaret.values.user_value import CustomizableParam
-from smks_kabaret.values.overridable import OverridableComputed
 
 
 class HoudiniEnvironment(Environment):
@@ -72,17 +71,12 @@ class HoudiniEnvironment(Environment):
     def setup(self, context, for_rendering):
         self.setup_python_path()
 
-        bank = self.root().project().get_default_bank()
-        if bank:
-            self._env['STUDIO_LIBRARY_WORKSPACE'] = bank.get_anim_bank_folder_path(create=True)
-
         # This is to let the TD install their shit.
         # (see smks_studio.flow.common.dcc_scripts.houdini.startup.generic_init())
         super(HoudiniEnvironment, self).setup(context, for_rendering)
 
     def install(self):
-        tools_root = os.environ.get("SUPA_TOOLS_ROOT")
-
+        pass
 
 class AddHoudiniEnvironment(flow.Action):
     _environments = flow.Parent()
