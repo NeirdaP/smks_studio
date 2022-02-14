@@ -1,3 +1,4 @@
+import logging
 import os
 import bpy
 
@@ -67,11 +68,14 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
     if not cache_file:
         return False
 
+    logger = logging.getLogger("kabaret.smks_studio.blender")
+
     for obj in obj_list:
 
         try:
             obj_path = next(abc_obj_path for abc_obj_path in cache_file.object_paths if is_match(obj, abc_obj_path))
-        except:
+        except StopIteration:
+            logger.warning("Cannot find {} ()".format(obj, obj["maya_name"]))
             continue
 
         if mode == "modifier" and obj.type in ("CURVE", "MESH"):
