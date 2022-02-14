@@ -542,17 +542,21 @@ class Works(SmksMap, FolderMixin):
         return super(Works, self).path_basename().upper()
 
     def columns(self):
-        return ['Name', 'Type', 'Summary']
+        return ['Name', 'Type', 'Summary', 'Date']
 
     def _fill_row_cells(self, row, item):
-        from smks_studio.utils.python.string import titlelized
-
+        import datetime
         try:
             row['Name'] = os.path.relpath(item.file.path(), self.path())
         except:
             row['Name'] = os.path.relpath(item.path(), self.path())
         row['Type'] = item.type_name()
         row['Summary'] = item.summary()
+        date = item.file.last_modification.get()
+        if date:
+            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+        else:
+            row['Date'] = "?"
 
     def _fill_row_style(self, style, item, row):
         item.file._fill_ui(style)

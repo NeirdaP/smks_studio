@@ -356,6 +356,21 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def pull_to_local(self, pull_dependencies=False, progress_visitor=None):
         return self.file.pull_valid(pull_dependencies, progress_visitor)
 
+    def _publish_from_job(self, worker, job, default_message=None):
+        if job.do_publish.get():
+            worker.message("Publish")
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                main_source = self.main_source.get()
+                message = default_message or "Initialize Product From {}:{}".format(
+                    main_source, main_source.get_valid_versions()
+                )
+            self.file.do_publish(message, job.do_validate.get())
+            self.touch()
+
     def summary(self):
         return self.file.summary()
 
@@ -552,15 +567,21 @@ class Products(SmksMap, FolderMixin):
         return new_entry
 
     def columns(self):
-        return ['Name', 'Type', 'Summary']
+        return ['Name', 'Type', 'Summary', 'Date']
 
     def _fill_row_cells(self, row, item):
+        import datetime
         try:
             row['Name'] = os.path.relpath(item.file.path(), self.path())
         except:
             row['Name'] = os.path.relpath(item.path(), self.path())
         row['Type'] = item.type_name()
         row['Summary'] = item.summary()
+        date = item.file.last_modification.get()
+        if date:
+            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+        else:
+            row['Date'] = "?"
 
     def _fill_row_style(self, style, item, row):
          item.file._fill_ui(style)

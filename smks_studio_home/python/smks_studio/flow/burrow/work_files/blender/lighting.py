@@ -1625,8 +1625,18 @@ class BlenderLightingWork(BlenderWork):
 
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
-            path = abc_obj_path.path.lower().replace("_", "").replace("-", "")
-            maya_name = "*%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+
+            path = abc_obj_path.path
+
+            if not ':' in path:
+                return False
+
+            obj_namespace, path = path.rsplit('/', 1)[-1].split(':', 1)
+            if obj_namespace != namespace:
+                return False
+
+            maya_name = "%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            path = path.lower().replace("_", "").replace("-", "")
             return fnmatch(path, maya_name)
 
         obj_to_assign = [obj for obj in asset_collection.all_objects if obj.type in ("CURVE", "MESH")]

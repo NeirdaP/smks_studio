@@ -120,21 +120,6 @@ class MayaProduct(Product):
     def _process_scene(self, job, worker):
         pass
 
-    def _publish_from_job(self, worker, job, default_message=None):
-        if job.do_publish.get():
-            worker.message("Publish")
-            try:
-                message = job.publish_message.get()
-            except AttributeError:
-                message = ""
-            if not message:
-                main_source = self.main_source.get()
-                message = default_message or "Initialize Product From {}:{}".format(
-                    main_source, main_source.get_valid_versions()
-                )
-            self.file.do_publish(message, job.do_validate.get())
-            self.touch()
-
     def save_and_publish(self, worker, job, default_message=None):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         maya_utils.save_scene(str(self.file_path()), worker.message)
@@ -167,10 +152,6 @@ class MayaProduct(Product):
 
             if namespace.split("_id")[0] in ("Mars_Day", "Nebulous_Cloudy", "Island_dusk", "Space"):
                 return True
-            # elif cmds.objExists(namespace+"RN"):
-            #     all_edits = cmds.referenceQuery(namespace+"RN", editNodes=True, failedEdits=True)
-            #     if any(edit.endswith("%s:c_rigAdd" % namespace) for edit in all_edits):
-            #         return True
             return False
 
         max_inputs = len(self._task.inputs)
