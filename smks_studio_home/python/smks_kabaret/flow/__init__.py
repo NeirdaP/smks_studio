@@ -165,10 +165,11 @@ class SmksObjectType(flow.object.ObjectType):
             relations_doc.append("\n- %s" % type)
             for rel in rels:
                 try:
-                    relations_doc.append("\t- %s: :py:class:`%s.%s`" %
-                                         (rel.name, rel.related_type.__module__, rel.related_type.__name__))
+                    rel.__doc__ = '{}\n:py:class:`{}.{}`'.format(rel.__doc__ or "",
+                                                     rel.related_type.__module__,
+                                                     rel.related_type.__name__)
                 except AttributeError:
-                    relations_doc.append("\t- %s" % rel.name)
+                    pass
 
         class_dict["__doc__"] = class_dict.get("__doc__", '') + "\n".join(relations_doc) + '\n'
 
@@ -509,7 +510,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         import inspect
         for class_ in inspect.getmro(self.__class__)[:-1]:
             if class_.__doc__:
-                return class_.__doc__
+                return class_.__doc__.split('\n:')[0]
 
     def set_error_message(self, message):
         """
