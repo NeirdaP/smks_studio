@@ -72,12 +72,11 @@ class MayaAlembicBaked(MayaProduct):
         bksn_name = get_bksn_name(self._asset.name())
         objects = maya_utils.get_shapes(maya_utils.list_set_content(bksn_name))
 
-        generate_alembic.export_alembic(product_file, objects_list=objects,
-                                        start=1, end=1, scale=self.SCALE)
+        generate_alembic.export_static_alembic(product_file, objects_list=objects,
+                                               scale=self.SCALE)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
-        if job.do_publish.get():
-            self.file.do_publish(job.publish_message.get() or "Product Generation", job.do_validate.get())
+        self._publish_from_job(worker, job)
 
 
 class MayaAnimBaked(MayaAlembicBaked):
