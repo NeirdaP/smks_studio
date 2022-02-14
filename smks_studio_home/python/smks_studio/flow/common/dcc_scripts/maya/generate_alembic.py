@@ -72,7 +72,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
 
 def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     """
-    Export an alembic with just transforms animation (useful for ActorLayout)
+    Export an alembic with just transforms animation 
     :param parents: parents list of the transforms you want to export
     :param alembic_path: alembic output filepath
     :param scale : a scale value to apply before export

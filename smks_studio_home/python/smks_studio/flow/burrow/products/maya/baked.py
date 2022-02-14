@@ -208,7 +208,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_transforms
-        from smks_core.rigging.naming import get_convention  # , get_convention_names
+        from smks_core.rigging.naming import get_convention
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):
@@ -230,7 +230,8 @@ class MayaActorLayoutBaked(MayaAnimBaked):
         worker.set_progress(1, 2, 'exporting layout and gpu alembic.')
 
         world_ctrl = []
-        """ Change it to not get the old controller ROOT, ALL
+        """ 
+        Todo: Get all core controllers and check for the flag of the last transform
         for name in get_convention_names():
             world_ctrl.extend(get_convention(name).get_core_controllers().values())
         """
@@ -238,6 +239,8 @@ class MayaActorLayoutBaked(MayaAnimBaked):
 
         to_export = []
         for ctrl in reversed(world_ctrl):  # Get first deepest controller (c_fly_anim actually)
+            # Todo:  Get the last c_fly for all asset (actually it can be different for all)
+            #  but we take the same for every
             to_export = maya_utils.ls(["{}:{}".format(namespace, ctrl) for namespace in namespaces])
             if to_export:
                 break
