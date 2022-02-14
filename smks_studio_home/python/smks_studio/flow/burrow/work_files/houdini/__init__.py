@@ -421,7 +421,6 @@ class HoudiniFXWork(HoudiniWork):
 
         inputs = self._task.inputs.mapped_items()
         steps = len(inputs) + 1
-        abc_list = []
         fbx_list = []
         abc_obj_node = None
 
@@ -444,8 +443,7 @@ class HoudiniFXWork(HoudiniWork):
 
                 else:
                     worker.set_progress(i, steps, "Importing Alembic {}".format(os.path.basename(fp)))
-                    abc = utils.import_alembic(fp, abc_obj_node)
-                    abc_list.append(abc)
+                    utils.import_alembic(fp, abc_obj_node)
 
             # Import FBXs
             elif ext == ".fbx":
