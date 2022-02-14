@@ -164,8 +164,8 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
 
         locators.append(locator)
 
-    export_alembic(alembic_path, objects_list=utils.cmds.listRelatives(locators, shapes=True),
-                   scale=scale)
+    # export_alembic(alembic_path, objects_list=utils.cmds.listRelatives(locators, shapes=True), scale=scale)
+    export_alembic(alembic_path, objects_list=[locators], scale=scale)
     cmds.delete(locators)
 
 
