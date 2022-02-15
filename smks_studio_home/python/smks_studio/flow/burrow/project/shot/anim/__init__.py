@@ -487,9 +487,6 @@ class MayaAnimWork(MayaWork):
         handled = False
         reference = ''
 
-        if not is_update and not self._shot.is_sequence():
-            return
-
         if isinstance(input, ProductRefInput):
             return
 
