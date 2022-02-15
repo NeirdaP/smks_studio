@@ -332,23 +332,26 @@ class Task(SmksObject, FolderMixin):
 
     def compute_child_value(self, child_value):
         if child_value is self.head:
-            head = ["<table cellspacing=10><tr>"]
+            head = ["<table width=\"100%\">"]
             thumb = self.get_thumbnail_path()
             if os.path.isfile(thumb):
-                head.append("<td valign=middle><img src=\"%s\" height=100></img></td>" % thumb)
-            head.append("<td valign=middle>"
-                        "<font style=\"font-size:16px\">%s</font><br/>"
+                head.append("<tr><td valign=middle>"
+                            "<img src=\"%s\" height=100></img>"
+                            "</td></tr>" % thumb)
+            head.append(
+                "<tr><td valign=middle><font style=\"font-size:16px\">%s</font></td>"
+                "<td valign=middle align=right>%s</td></tr>" % (self.title(), self.path())
+            )
+            head.append("<tr><td>"
                         "<font style=\"font-size:14px; margin-left:50px\" color='%s'>%s</font>"
-                        "</td>" %
-                        (self.title(), self.status.get_status_color(), self.status.get()))
-            if self._comment.get():
-                head.append("<br/><font style=\"font-size:12px\">%s</font>" %
-                            (self._comment.get()))
-            head.append("<br/><font style=\"font-size:12px\">%s</font>" %
-                        (self.path()))
-            head.append("</tr></table>")
+                        "</td></tr>" %
+                        (self.status.get_status_color(), self.status.get() or "No Status"))
+
+            comment = self._comment.get()
+            if comment:
+                head.append("<tr><td><font style=\"font-size:12px\">%s</font></td></tr>" % comment)
+            head.append("</table>")
             self.head.set('\n'.join(head))
-            return
         else:
             return super(Task, self).compute_child_value(child_value)
 
