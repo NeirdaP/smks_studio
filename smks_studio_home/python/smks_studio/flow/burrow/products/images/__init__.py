@@ -482,11 +482,12 @@ class SendToProdTracker(ProdTrackerAction):
                 if is_image(file):  # Avoid audio pattern that can match inside get_frame_id
                     ext = os.path.splitext(file)[-1]
                     supa_logo = os.path.splitext(SUPA_LOGO)[0]+ext
-                    if supa_logo:  # Todo: Inspect here
+                    if supa_logo:
                         while frame > current_frame + 1:
                             basename = file.split('.')[0]
-                            shutil.copyfile(supa_logo,
-                                            os.path.join(directory, "%s.%s%s" % (basename, current_frame+1, ext)))
+                            shutil.copyfile(supa_logo, os.path.join(directory, "%s.%s%s" %
+                                                         (basename, current_frame+1, ext))
+                                            )
                             current_frame += 1
                     current_frame = frame
         return source_path, start, duration
