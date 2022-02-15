@@ -1,7 +1,7 @@
 """
 EggoProject
 
-.. codeauthor:: Damien Dee Coureau <https://gitlab.com/dee909>
+.. codeauthor:: Zoé Durand
 
 """
 
