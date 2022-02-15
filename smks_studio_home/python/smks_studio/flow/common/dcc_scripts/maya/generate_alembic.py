@@ -238,12 +238,12 @@ def double_alembic_export_by_geocache(objects_list, alembic_path, start=1, end=1
     temp_file = utils.export_mcx_cache(objects_list, start_frame=start, end_frame=end)
     messager("Exported to {}".format(temp_file))
 
-    root_loc = utils.get_shapes_transforms(objects_list)
+    transforms = utils.get_shapes_transforms(objects_list)
+    root_loc = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
 
     asset_list = []
-    for mesh in objects_list:
-        asset_reparent = cmds.parent(mesh, root_loc)[0]
-        asset_list.append(asset_reparent)
+    for mesh in transforms:
+        asset_list.append(cmds.parent(mesh, root_loc)[0])
 
     messager("Deleting History of {} assets".format(len(asset_list)))
     utils.delete_history(asset_list, remove_connections=True, constraints=True, icn=True)

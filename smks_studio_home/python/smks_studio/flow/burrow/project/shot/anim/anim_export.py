@@ -181,6 +181,7 @@ class AssetAnimBakedJob(MayaLocalJob):
             maya_utils.switch_eval_mode("parallel")
         else:
             maya_utils.switch_eval_mode("dg")
+        errors = []
 
         for n, namespace in enumerate(self.anim_actor.get()):
 
@@ -224,14 +225,22 @@ class AssetAnimBakedJob(MayaLocalJob):
                 abc.double_alembic_export(meshes, filepath, start=range[0], end=range[1], scale=scale)
             except Exception as error:
                 worker.message("%s : cannot export normal abc because %s" % (namespace, error))
+                objects = maya_utils.reference_roots(namespace)
+                maya_utils.reap_reference(namespace, False)
                 try:
                     abc.double_alembic_export_by_geocache(meshes, filepath, start=range[0], end=range[1], scale=scale)
                 except Exception as error:
-                    worker.warning("%s : cannot export geocache because %s" % (namespace, error))
-
-            maya_utils.unload_reference(namespace)
+                    errors.append("%s : cannot export geocache because %s" % (namespace, error))
+                cmds.delete(objects)
+            else:
+                maya_utils.unload_reference(namespace)
 
             product.file.do_publish("Product Generation", True)
+
+        if errors:
+            raise RuntimeError("These objects cannot be exported:\n-{}".format(
+                '\n-'.join(errors)
+            ))
 
 
 class SubmitBakeAssetAnim(RunJobAction):
