@@ -161,21 +161,6 @@ class CameraTask(BaseAnimTask):
             new_product.main_source.set(product)
             new_product.generate(force=True, do_publish=True, do_validate=True)
 
-        if isinstance(product, CameraAnimMayaProduct):
-
-            # generate cameraBaked and Json products
-            for product_type in (CameraBaked, CameraAttributesJsonProduct):
-
-                new_product = self.get_product_of_type(product_type, create=True)
-                new_product.main_source.set(product)
-
-                for task_type in (ConfoAnimTask, LightingTask, FXTask):
-                    task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
-                    if not new_product.name() in task.inputs.mapped_items():
-                        task.inputs.add_input_from_product(new_product)
-
-                new_product.generate(force=True, do_publish=True, do_validate=True)
-
         if isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
             for task_type in (ConfoAnimTask, LightingTask, FXTask):
                 task = self.get_shot().get_task_of_type(task_type, strict=True)

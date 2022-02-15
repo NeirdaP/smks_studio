@@ -94,9 +94,6 @@ class ExportAnimData(SmksAction):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         for product in self._task.products.mapped_items():
-            if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
-                    or type(product) not in self._task.available_product_types():
-                continue
 
             self._task.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
 
@@ -114,7 +111,7 @@ class ExportAnimData(SmksAction):
         from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 
         anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
-        self.generate_camera_alembic(anim_product)
+        # self.generate_camera_alembic(anim_product)
 
         # Generate scene description and layout abc
         for product_type in (MayaSceneDescription, MayaActorLayoutBaked, ActorsAttributesJsonProduct,
@@ -376,7 +373,7 @@ class ExportAnimDataJob(OrganLocalJob):
         STEPS = 10
 
         worker.set_progress(1, STEPS, "Generate Camera")
-        self.generate_camera_alembic(anim_product)
+        # self.generate_camera_alembic(anim_product)
 
         # Generate scene description and layout abc
         for i, product_type in enumerate((
@@ -518,25 +515,71 @@ class MayaAnimProduct(MayaProduct):
 
 
 class MayaPreBakeProduct(MayaAnimProduct):
+    """
+    Scene prepared for Bake anim, it unloads all references to make the scene faster to open
+    and to evaluate. The baking should load one by one each reference
+
+    The generation of this product also produce AnimProduct of the same task and export
+    camera information
+    """
     FAMILY = 'PreBake'
 
     parallel = flow.BoolParam(True)
 
-    def post_configure_scene(self, job, worker):
+    def build(self, job, worker):
         import maya.cmds as cmds
+        from .camera import CameraTask, MayaAnimCamWork, CameraAnimMayaProduct, CameraBaked
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_alembic_camera
 
-        worker.message('Baking Constraints')
+        source = self.main_source.get()
+        product_file = self.file.path()
 
+        STEPS = 4
+
+        worker.set_progress(0, STEPS, 'Initializing Scene')
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+
+        worker.set_progress(1, STEPS, 'Bake Constraints')
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
         else:
             maya_utils.switch_eval_mode("dg")
         maya_utils.bake_constrained_ctrls()
 
-        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
+        worker.set_progress(2, STEPS, 'Save Cameras')
+        shot = self._task.get_shot()
 
+        try:
+            camera = maya_utils.get_camera(shot.get_cameras())
+        except IndexError:
+            camera = maya_utils.get_user_cameras()[0]
+
+        ref = maya_utils.get_reference_of([camera])[0]
+        maya_utils.reap_reference(ref, False)
+
+        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
         maya_utils.save_scene(anim_product.file.path(), worker.message)
+
+        cam_task = shot.get_task_of_type(CameraTask)
+        cam_work = cam_task.get_work_of_type(MayaAnimCamWork)
+        cam_product = cam_task.get_product_of_type(CameraAnimMayaProduct)
+        cam_bake = cam_task.get_product_of_type(CameraBaked)
+
+        maya_utils.export_scene(cam_work.file_path(), objects=[camera])
+        maya_utils.export_scene(cam_product.file_path(), objects=[camera], keep_reference=False)
+        export_alembic_camera(camera, cam_bake.file_path(), scale=0.1)
+        cam_task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
+
+        worker.set_progress(3, STEPS, 'Unloading References')
+
+        for ref in cmds.ls(rf=True):
+            if not ref.startswith('CM'):
+                maya_utils.unload_reference(ref)
+
+        worker.set_progress(STEPS, STEPS, 'Save and Publish')
+        maya_utils.save_scene(self.file_path(), worker.message)
+
         if job.do_publish.get():
             try:
                 message = job.publish_message.get()
@@ -544,10 +587,9 @@ class MayaPreBakeProduct(MayaAnimProduct):
                 message = ""
             if not message:
                 message = "Initialize Product"
-            anim_product.file.do_publish(message, job.do_validate.get())
-            anim_product.file.touch()
-
-        worker.message('Unloading References')
-        for ref in cmds.ls(rf=True):
-            if not ref.startswith('CM'):
-                maya_utils.unload_reference(ref)
+            for product in (cam_work, cam_product):
+                product.file.do_publish(message, False)
+                product.file.touch()
+            for product in (anim_product, cam_bake):
+                product.file.do_publish(message, job.do_validate.get())
+                product.file.touch()

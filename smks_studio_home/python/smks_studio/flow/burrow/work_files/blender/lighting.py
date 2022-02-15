@@ -1237,6 +1237,10 @@ class BlenderLightingWork(BlenderWork):
     def on_validate(self, file):
         super(BlenderLightingWork, self).on_validate(file)
         return dict(next_action=self.muster.submit.oid())
+    
+    def pre_build_work(self):
+        super(BlenderLightingWork, self).pre_build_work()
+        anim_task = None
 
     def get_context_node(self):
         return self._context
@@ -1692,7 +1696,8 @@ class BlenderLightingWork(BlenderWork):
         root_col = create_collection(self.default_collection_name(), suffix=False)
         cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
-        import_alembic(product.get_direct_read_path(), "", SKIP_IF_EXISTS, scale=0.1, set_frame_range=False)
+        import_alembic(product.get_direct_read_path(), "", SKIP_IF_EXISTS,
+                       set_frame_range=False)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
@@ -1716,8 +1721,9 @@ class BlenderLightingWork(BlenderWork):
                     if input.product.get() is None:
                         self._task.inputs.remove(input.name())
 
-                    elif os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend"\
-                            and not self._shot.name() in input.product.get().get_direct_read_path():  # Could be better
+                    elif os.path.splitext(input.product.get().get_direct_read_path())[-1] == ".blend" \
+                            and not self._shot.name() in input.product.get().get_direct_read_path():
+                        # Could be better
                         product = input.product.get()
         else:
             product = input.product.get()
