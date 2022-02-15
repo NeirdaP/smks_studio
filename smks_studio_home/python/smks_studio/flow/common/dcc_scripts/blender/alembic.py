@@ -77,7 +77,7 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
             try:
                 maya_name = obj["maya_name"]
             except KeyError:
-                logger.warning("Cannot find {}".format(obj))
+                logger.warning("Cannot find {} (no maya_name)".format(obj))
             else:
                 logger.warning("Cannot find {} ({})".format(obj, maya_name))
             continue
