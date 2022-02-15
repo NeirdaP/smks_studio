@@ -1623,7 +1623,6 @@ class BlenderLightingWork(BlenderWork):
 
     def is_actor_anim(self, namespace):
         """
-        Get in "hard code" the type of the actor in the input of the Animation task
         :param namespace: Namespace of the object
         :return: True if the actor is an Actor Anim, False if it is a GPU/Layout Actor or the namespace isn't found
         :rtype: bool
@@ -1632,11 +1631,11 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
 
         anim_inputs = self._shot.get_task_of_type(AnimTask).inputs
-        for input_namespace in anim_inputs.mapped_names():
-            if not input_namespace == namespace:
-                continue
+        try:
+            # Get in "hard code" the type of the actor in the input of the Animation task
             return anim_inputs.get_mapped(namespace).actor.get() == MayaAnimActor.type_name()
-        return False
+        except flow.MappedNameError:
+            raise RuntimeError("Namespace {} isn't found in the AnimTask inputs".format(namespace))
 
     def ingest_actor_render(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
