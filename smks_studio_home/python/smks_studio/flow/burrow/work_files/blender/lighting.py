@@ -1380,7 +1380,7 @@ class BlenderLightingWork(BlenderWork):
 
     def update(self, **kwargs):
         from smks_studio.flow.common.dcc_scripts.blender.alembic import update_if_has_alembic
-
+        logger = logging.getLogger("kabaret.smks_studio.blender")
         try:
             import bpy
         except:
@@ -1412,28 +1412,28 @@ class BlenderLightingWork(BlenderWork):
                     utils.remove_all_in_collection(asset_col)
 
             for i in range(5):
-                bpy.data.orphans_purge()
+                bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
 
             errors = []
-            for input in self._task.inputs.mapped_items():
+            for obj_input in self._task.inputs.mapped_items():
 
-                namespace = input.namespace.get()
+                namespace = obj_input.namespace.get()
 
-                # GET PRODUCT
-                if isinstance(input, AssetActorInput):
-                    product = input.actor.get_actor()
-                elif isinstance(input, ProductRefInput):
-                    product = input.product.get()
+                # Get Product
+                if isinstance(obj_input, AssetActorInput):
+                    product = obj_input.actor.get_actor()
+                elif isinstance(obj_input, ProductRefInput):
+                    product = obj_input.product.get()
                 else:
                     continue
 
                 if (kwargs.get("extra_attributes") and isinstance(product, (ActorsAttributesJsonProduct,
                                                                             BlenderActorsAttributesJsonProduct))):
-                    to_update.append(input)
+                    to_update.append(obj_input)
                 elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
-                    to_update.append(input)
+                    to_update.append(obj_input)
                 elif kwargs.get("camera") and isinstance(product, CameraBaked):
-                    to_update.append(input)
+                    to_update.append(obj_input)
 
                 if kwargs.get("only_missing"):
                     if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace, get_type="collection"):
@@ -1443,28 +1443,28 @@ class BlenderLightingWork(BlenderWork):
 
                 if missing_assets:
                     if "," in namespace and any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
-                        to_update.append(input)
+                        to_update.append(obj_input)
                     elif namespace in missing_assets:
-                        to_update.append(input)
+                        to_update.append(obj_input)
 
-            for input in to_update:
+            for obj_input in to_update:
                 try:
-                    self._ingest_input(FakeBlenderWorker(), source_path, input, True)
+                    self._ingest_input(FakeBlenderWorker(), source_path, obj_input, True)
                 except Exception as e:
-                    errors.append("%s -> %s" % (input, e))
+                    errors.append("%s -> %s" % (obj_input, e))
 
-                # Checking if this asset object are locked what ever the asset type #
-                namespace = input.namespace.get()
+                # Checking if this asset object are locked what ever the asset type
+                namespace = obj_input.namespace.get()
                 root_name = utils.get_root_from_reference(namespace)
 
-                # GET PRODUCT
-                if isinstance(input, AssetActorInput):
-                    product = input.actor.get_actor()
-                elif isinstance(input, ProductRefInput):
-                    product = input.product.get()
+                # Get Product
+                if isinstance(obj_input, AssetActorInput):
+                    product = obj_input.actor.get_actor()
+                elif isinstance(obj_input, ProductRefInput):
+                    product = obj_input.product.get()
                 else:
-                    return
-
+                    logger.info("Input object {} isn't an AssetActor or a ProductRef".format(obj_input))
+                    continue
                 try:
                     if root_name['lock_asset'] == 1 and isinstance(product, MayaActorAnimBaked) or \
                             isinstance(product, MayaActorLayoutBaked):
@@ -1626,12 +1626,20 @@ class BlenderLightingWork(BlenderWork):
         apply_render_settings(json_file.path(), create_comp_tree=False)
 
     def is_actor_anim(self, namespace):
-        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
+        """
+        :param namespace: Namespace of the object
+        :return: True if the actor is an Actor Anim, False if it is a GPU/Layout Actor or the namespace isn't found
+        :rtype: bool
+        """
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
 
-        for ipt in self._task.inputs.mapped_names():
-            if "%s_%s" % (namespace, MayaActorAnimBaked.FAMILY) in ipt:
-                return True
-        return False
+        anim_inputs = self._shot.get_task_of_type(AnimTask).inputs
+        try:
+            # Get in "hard code" the type of the actor in the input of the Animation task
+            return anim_inputs.get_mapped(namespace).actor.get() == MayaAnimActor.type_name()
+        except flow.MappedNameError:
+            raise RuntimeError("Namespace {} isn't found in the AnimTask inputs".format(namespace))
 
     def ingest_actor_render(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
