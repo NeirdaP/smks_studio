@@ -113,7 +113,7 @@ def transfer_data_from_json(json_file_path, messager=None):
         asset_name = "%s:%s" % (namespace, maya_name)
         asset_attributes = json_data.get(asset_name)
         if not asset_attributes:
-            messager("Cannot find attributes for {} ({})".format(asset_name, obj.name))
+            # messager("Cannot find attributes for {} ({})".format(asset_name, obj.name))
             continue
 
         # dict of short_name -> real blender attr
