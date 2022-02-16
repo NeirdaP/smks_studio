@@ -1399,6 +1399,13 @@ class BlenderLightingWork(BlenderWork):
 
             self._task.inputs.update_from_casting()
 
+            if self is BlenderLightingWork:
+                # Add Keyshot to the inputs
+                keyshot_product = self._shot.get_keyshot_task_product(self._task)
+                if keyshot_product:
+                    self._task.inputs.add_input_from_product(keyshot_product)
+                    self._task.inputs.touch()
+
             missing_assets = []
             to_update = []
             asset_col_lists = set()
@@ -1442,7 +1449,8 @@ class BlenderLightingWork(BlenderWork):
                         missing_assets.append(namespace)
 
                 if missing_assets:
-                    if "," in namespace and any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
+                    if "," in namespace and \
+                            any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
                         to_update.append(obj_input)
                     elif namespace in missing_assets:
                         to_update.append(obj_input)
@@ -1451,7 +1459,7 @@ class BlenderLightingWork(BlenderWork):
                 try:
                     self._ingest_input(FakeBlenderWorker(), source_path, obj_input, True)
                 except Exception as e:
-                    errors.append("%s -> %s" % (obj_input, e))
+                    errors.append("%s -> %s " % (obj_input, e))
 
                 # Checking if this asset object are locked what ever the asset type
                 namespace = obj_input.namespace.get()
@@ -1465,13 +1473,15 @@ class BlenderLightingWork(BlenderWork):
                 else:
                     logger.info("Input object {} isn't an AssetActor or a ProductRef".format(obj_input))
                     continue
+
                 try:
-                    if root_name['lock_asset'] == 1 and isinstance(product, MayaActorAnimBaked) or \
-                            isinstance(product, MayaActorLayoutBaked):
-                        print('This element is locked and cannot be modified')
+                    if root_name['lock_asset'] == 1 and \
+                            (isinstance(product, MayaActorAnimBaked) or isinstance(product, MayaActorLayoutBaked)):
+                        logger.info('Input object {} is locked and cannot be modified'.format(obj_input))
                         continue
-                except:
-                    pass
+                except KeyError:
+                    logger.debug('Input object {} has no root attribute lock_asset'.format(obj_input))
+                    continue
 
                 if kwargs.get("alembic"):
                     namespace = input.namespace.get()
@@ -1502,7 +1512,7 @@ class BlenderLightingWork(BlenderWork):
 
         namespace = input.namespace.get()
 
-        # GET PRODUCT
+        # Get product
         if isinstance(input, AssetActorInput):
             product = input.actor.get_actor()
         elif isinstance(input, ProductRefInput):
