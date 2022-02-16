@@ -70,11 +70,17 @@ def remove_transforms(objects):
                 pass
 
 
-def unlock_transforms(object):
+def unlock_transforms(object, remove_connections=False, recursive=True):
     for attr in AXES_TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
             continue
-        cmds.setAttr("%s.%s" % (object, attr), lock=False)
+        obj_attr = "%s.%s" % (object, attr)
+        if remove_connections:
+            connections = cmds.listConnections(obj_attr)
+            if connections:
+                cmds.delete(connections)
+        cmds.setAttr(obj_attr, lock=False)
+
     for attr in TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
             continue
@@ -84,6 +90,10 @@ def unlock_transforms(object):
         cmds.setAttr("%s.inheritsTransform" % object, True)
     except Exception:
         pass
+
+    if recursive:
+        for child in (cmds.listRelatives(object, children=True, f=True) or []):
+            unlock_transforms(child, remove_connections=remove_connections, recursive=True)
 
 
 @contextlib.contextmanager
@@ -1788,12 +1798,7 @@ def delete_history(asset_list, remove_connections=False, **kwargs):
             print(e)
         else:
             if remove_connections:
-                for attr in AXES_TRANSFORM_ATTRS:
-                    if not cmds.attributeQuery(attr, node=asset, exists=True):
-                        continue
-                    connections = cmds.listConnections("%s.%s" % (asset, attr))
-                    if connections:
-                        cmds.delete(connections)
+                unlock_transforms(asset, remove_connections=True)
 
 
 def get_all_actors_by_type(actor_type):
