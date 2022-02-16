@@ -1517,8 +1517,7 @@ class BlenderLightingWork(BlenderWork):
 
         elif isinstance(product, BlenderActor):
             if not isinstance(product, BlenderSceneDescription):
-                pass
-            self.ingest_actor_render(input, worker)
+                self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
             product.read_and_apply(BlenderSceneDescription,
@@ -1663,7 +1662,11 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("%s : invalid filepath" % namespace)
             return
 
-        is_anim = self.is_actor_anim(namespace)
+        try:
+            is_anim = self.is_actor_anim(namespace)
+        except RuntimeError:
+            worker.warning("Cannot find anim for {}".format(namespace))
+            is_anim = False
 
         import_external_scene(actor_filepath,
                               id=namespace,

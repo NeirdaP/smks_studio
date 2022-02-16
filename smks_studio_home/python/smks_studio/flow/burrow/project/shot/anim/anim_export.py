@@ -181,6 +181,7 @@ class AssetAnimBakedJob(MayaLocalJob):
             maya_utils.switch_eval_mode("parallel")
         else:
             maya_utils.switch_eval_mode("dg")
+        errors = []
 
         for n, namespace in enumerate(self.anim_actor.get()):
 
@@ -224,14 +225,22 @@ class AssetAnimBakedJob(MayaLocalJob):
                 abc.double_alembic_export(meshes, filepath, start=range[0], end=range[1], scale=scale)
             except Exception as error:
                 worker.message("%s : cannot export normal abc because %s" % (namespace, error))
+                objects = maya_utils.reference_roots(namespace)
+                maya_utils.reap_reference(namespace, False)
                 try:
                     abc.double_alembic_export_by_geocache(meshes, filepath, start=range[0], end=range[1], scale=scale)
                 except Exception as error:
-                    worker.warning("%s : cannot export geocache because %s" % (namespace, error))
-
-            maya_utils.unload_reference(namespace)
+                    errors.append("%s : cannot export geocache because %s" % (namespace, error))
+                cmds.delete(objects)
+            else:
+                maya_utils.unload_reference(namespace)
 
             product.file.do_publish("Product Generation", True)
+
+        if errors:
+            raise RuntimeError("These objects cannot be exported:\n-{}".format(
+                '\n-'.join(errors)
+            ))
 
 
 class SubmitBakeAssetAnim(RunJobAction):
@@ -532,12 +541,14 @@ class MayaPreBakeProduct(MayaAnimProduct):
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_alembic_camera
 
         source = self.main_source.get()
-        product_file = self.file.path()
 
         STEPS = 4
 
         worker.set_progress(0, STEPS, 'Initializing Scene')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+
+        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
+        maya_utils.save_scene(anim_product.file.path(), worker.message)
 
         worker.set_progress(1, STEPS, 'Bake Constraints')
         if self.parallel.get():
@@ -546,7 +557,16 @@ class MayaPreBakeProduct(MayaAnimProduct):
             maya_utils.switch_eval_mode("dg")
         maya_utils.bake_constrained_ctrls()
 
-        worker.set_progress(2, STEPS, 'Save Cameras')
+        worker.set_progress(2, STEPS, 'Unloading References')
+
+        for ref in cmds.ls(rf=True):
+            if not ref.startswith('CM'):
+                maya_utils.unload_reference(ref)
+
+        worker.set_progress(3, STEPS, 'Save')
+        maya_utils.save_scene(self.file_path(), worker.message)
+
+        worker.set_progress(3, STEPS, 'Save Cameras')
         shot = self._task.get_shot()
 
         try:
@@ -556,9 +576,6 @@ class MayaPreBakeProduct(MayaAnimProduct):
 
         ref = maya_utils.get_reference_of([camera])[0]
         maya_utils.reap_reference(ref, False)
-
-        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
-        maya_utils.save_scene(anim_product.file.path(), worker.message)
 
         cam_task = shot.get_task_of_type(CameraTask)
         cam_work = cam_task.get_work_of_type(MayaAnimCamWork)
@@ -570,25 +587,19 @@ class MayaPreBakeProduct(MayaAnimProduct):
         export_alembic_camera(camera, cam_bake.file_path(), scale=0.1)
         cam_task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
 
-        worker.set_progress(3, STEPS, 'Unloading References')
-
-        for ref in cmds.ls(rf=True):
-            if not ref.startswith('CM'):
-                maya_utils.unload_reference(ref)
-
-        worker.set_progress(STEPS, STEPS, 'Save and Publish')
-        maya_utils.save_scene(self.file_path(), worker.message)
-
+        worker.set_progress(STEPS, STEPS, 'Publish')
         if job.do_publish.get():
+            validate = job.do_validate.get()
             try:
                 message = job.publish_message.get()
             except AttributeError:
                 message = ""
             if not message:
-                message = "Initialize Product"
+                message = "Export Product From {}".format(self.name())
             for product in (cam_work, cam_product):
                 product.file.do_publish(message, False)
                 product.file.touch()
             for product in (anim_product, cam_bake):
-                product.file.do_publish(message, job.do_validate.get())
+                product.file.do_publish(message, validate)
                 product.file.touch()
+            self.do_publish(message, validate)
