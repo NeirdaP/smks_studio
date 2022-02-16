@@ -54,7 +54,7 @@ class UpdateInputsAction(flow.Action):
 
     selected_assets = flow.BoolParam(False)
     only_missing = flow.BoolParam(True)
-    extra_attributes = flow.BoolParam(False)
+    extra_rig = flow.BoolParam(False)
     camera = flow.BoolParam(False)
     apply_set_dress = flow.BoolParam(False)
     alembic = flow.BoolParam(False)
@@ -67,7 +67,7 @@ class UpdateInputsAction(flow.Action):
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
         self._work.update(only_missing=self.only_missing.get(),
-                          extra_attributes=self.extra_attributes.get(),
+                          extra_attributes=self.extra_rig.get(),
                           camera=self.camera.get(),
                           scene_description=self.apply_set_dress.get(),
                           selected_assets=self.selected_assets.get(),
@@ -501,6 +501,79 @@ class SwitchToActorLow(SwitchActorAction):
 class SwitchToActorProxy(SwitchActorAction):
     def get_actor_resolution(self):
         return BlenderActorRenderProxy.type_name()
+
+
+class ImportFxAction(SmksAction):
+    """
+    This action imports all found FX (only .vdb within sub-directories/ .abc within the root) in the valid cache folder
+    of the 'read-only' server.
+    """
+
+    _shot = flow.Parent(6)
+
+    DEFAULT_MESSAGE = "Import .vdb and .abc from valid cache folder"
+
+    def import_all_fx(self):
+
+        from smks_studio.flow.burrow.project.shot.fx import FXTask
+        from smks_studio.flow.common.dcc_scripts.blender.utils import find_collection, select_collection
+        from smks_studio.flow.common.dcc_scripts.blender.alembic import create_cache_file
+        import bpy
+
+        fx_task = self._shot.get_task_of_type(FXTask)
+        fx_work = fx_task.get_default_work()
+        root = fx_work.cache.get_valid_read_path()
+
+        bpy.ops.outliner.orphans_purge()
+
+        # Create collection FX
+        if not find_collection("FX"):
+            fx_collection = bpy.data.collections.new("FX")
+            bpy.context.scene.collection.children.link(fx_collection)
+
+        # Select FX collection
+        select_collection("FX")
+
+        for object in os.listdir(root):
+            object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
+            if os.path.isdir(object_path):
+                for file in os.listdir(object_path):
+                    # Import the first vdb found
+                    if not os.path.splitext(file)[1] == ".vdb":
+                        continue
+                    filepath = os.path.join(object_path, file)
+
+                    bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
+                                                 relative_path=False, align='WORLD', location=(0, 0, 0),
+                                                 scale=(1, 1, 1))
+                    bpy.context.selected_objects[0].data.is_sequence = True
+                    bpy.context.selected_objects[0].data.frame_duration = len(
+                        os.listdir(object_path))  # Not important if there are too much frame
+                    break
+
+            else:
+                extension = os.path.splitext(object_path)[1]
+                if not extension == ".abc":
+                    logging.getLogger("kabaret.smks_studio.blender").info(
+                        "{} object not imported because '{}' not supported".format(object_path, extension))
+                    continue
+                cache_file = create_cache_file(object_path)
+                bpy.ops.mesh.primitive_cube_add()
+                split_name = os.path.splitext(object)
+                bpy.context.object.name = split_name[0]
+                bpy.context.object.data.name = split_name[0]
+                bpy.ops.object.modifier_add(type='MESH_SEQUENCE_CACHE')
+                modifier = bpy.context.object.modifiers['MeshSequenceCache']
+                modifier.cache_file = cache_file
+                modifier.object_path = cache_file.object_paths[0].path
+
+    def run(self, button):
+        import threading
+
+        if button == self.CANCEL:
+            return
+
+        threading.Thread(target=self.import_all_fx()).start()
 
 
 class ShowActorsManager(flow.Object):
@@ -978,8 +1051,10 @@ class UseFxLocallyAction(SmksAction):
 class LightingContext(BlenderContext):
 
     _work = flow.Parent()
+    _shot = flow.Parent(2)
 
     update_inputs = flow.Child(UpdateInputsAction)
+    import_fx = flow.Child(ImportFxAction)
     init_settings = flow.Child(InitSettingsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
     switch_actors = flow.Child(ShowActorsManager)
@@ -1052,6 +1127,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
         i = 0
         while i < 2000:
             time.sleep(2)
+            print("Watching %s" % source)
             if file_modification_date(source) > init_time and ConvertVideo.is_valid_video(source):
                 break
             i += 1
@@ -1334,7 +1410,7 @@ class BlenderLightingWork(BlenderWork):
                 for asset_col in asset_col_lists:
                     missing_assets.append(asset_col.get("reference_id"))
                     utils.remove_all_in_collection(asset_col)
-                    
+
             for i in range(5):
                 bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
 
@@ -1356,7 +1432,7 @@ class BlenderLightingWork(BlenderWork):
                     to_update.append(obj_input)
                 elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
                     to_update.append(obj_input)
-                elif kwargs.get("camera") and isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
+                elif kwargs.get("camera") and isinstance(product, CameraBaked):
                     to_update.append(obj_input)
 
                 if kwargs.get("only_missing"):
@@ -1375,8 +1451,6 @@ class BlenderLightingWork(BlenderWork):
                 try:
                     self._ingest_input(FakeBlenderWorker(), source_path, obj_input, True)
                 except Exception as e:
-                    import traceback
-                    traceback.print_exc()
                     errors.append("%s -> %s" % (obj_input, e))
 
                 # Checking if this asset object are locked what ever the asset type
@@ -1459,13 +1533,9 @@ class BlenderLightingWork(BlenderWork):
 
         elif isinstance(product, CameraBaked):
             if is_update:
-                try:
-                    cam = blender_utils.get_camera(self._shot.get_cameras())
-                except ValueError:
-                    pass
-                else:
-                    if cam:
-                        bpy.data.objects.remove(cam)
+                cam = blender_utils.get_camera(self._shot.get_cameras())
+                if cam:
+                    bpy.data.objects.remove(cam)
             self.ingest_camera(input, worker)
 
         elif isinstance(product, ActorsAttributesJsonProduct) or \
@@ -1619,16 +1689,10 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("Import of %s failed: cannot find neither root nor collection" % namespace)
             return
 
-        referenced = []
-        for asset_object in asset_col.all_objects:
+        for asset_object in asset_col.objects:
             if not asset_object.parent:
-                referenced.append(asset_object.name)
+                print("{} imported into reference {}".format(asset_object, namespace))
                 asset_object["reference_id"] = namespace
-
-        if len(referenced) > 5:
-            worker.message("{} roots have been imported".format(len(referenced)))
-        else:
-            worker.message("{} have been imported".format(', '.join(referenced)))
 
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -1652,23 +1716,16 @@ class BlenderLightingWork(BlenderWork):
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
 
-            # e.g /ROOT1/Entrance_id1:PR_BB_King_socle_msh/PR_BB_King_socle_mshShapeDeformed
-            # we want to check Entrance_id1:PR_BB_King_socle_msh
             path = abc_obj_path.path
-            path = path.rsplit('/', 2)
 
-            if len(path) < 2:
+            if not ':' in path:
                 return False
 
-            path = path[-2]
-            if ':' not in path:
-                return False
-
-            obj_namespace, path = path.split(':', 1)
+            obj_namespace, path = path.rsplit('/', 1)[-1].split(':', 1)
             if obj_namespace != namespace:
                 return False
 
-            maya_name = "%s" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            maya_name = "%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
             path = path.lower().replace("_", "").replace("-", "")
             return fnmatch(path, maya_name)
 
@@ -1701,21 +1758,16 @@ class BlenderLightingWork(BlenderWork):
 
             if root:
                 worker.message("%s : apply actorLayoutBaked" % sub_namespace)
-                if not have_alembic(root):
+                if not self.is_actor_anim(sub_namespace):
                     asset_roots.append(root)
             else:
                 worker.warning("%s : cannot find root" % sub_namespace)
-
-        def match(obj, abc_obj_path):
-            return abc_obj_path.path == "/%s:locator" % obj["reference_id"]
-
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=match,
+            is_match=lambda obj, abc_obj_path: abc_obj_path.path == "/%s:locator" % obj["reference_id"],
             mode="constraint",
-            scale=1
-        )
+            scale=1)
 
     def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
