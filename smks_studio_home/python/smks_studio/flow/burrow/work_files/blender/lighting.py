@@ -1614,10 +1614,16 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("Import of %s failed: cannot find neither root nor collection" % namespace)
             return
 
-        for asset_object in asset_col.objects:
+        referenced = []
+        for asset_object in asset_col.all_objects:
             if not asset_object.parent:
-                print("{} imported into reference {}".format(asset_object, namespace))
+                referenced.append(asset_object.name)
                 asset_object["reference_id"] = namespace
+
+        if len(referenced) > 5:
+            worker.message("{} roots have been imported".format(len(referenced)))
+        else:
+            worker.message("{} have been imported".format(', '.join(referenced)))
 
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
@@ -1642,11 +1648,12 @@ class BlenderLightingWork(BlenderWork):
             from fnmatch import fnmatch
 
             path = abc_obj_path.path
+            path = path.rsplit('/', 1)[-1]
 
-            if not ':' in path:
+            if ':' not in path:
                 return False
 
-            obj_namespace, path = path.rsplit('/', 1)[-1].split(':', 1)
+            obj_namespace, path = path.split(':', 1)
             if obj_namespace != namespace:
                 return False
 
@@ -1688,12 +1695,16 @@ class BlenderLightingWork(BlenderWork):
             else:
                 worker.warning("%s : cannot find root" % sub_namespace)
 
+        def match(obj, abc_obj_path):
+            return abc_obj_path.path == "/%s:locator" % obj["reference_id"]
+
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: abc_obj_path.path == "/%s:locator" % obj["reference_id"],
+            is_match=match,
             mode="constraint",
-            scale=1)
+            scale=1
+        )
 
     def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct

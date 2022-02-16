@@ -44,9 +44,14 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             cmds.setAttr("%s.scaleY" % root, scale)
             cmds.setAttr("%s.scaleZ" % root, scale)
             utils.clean_transforms([root])
-        else:            all_obj = cmds.ls("|*|")
+        else:
+            all_obj = cmds.ls("|*|")
+            print("Rescale {}".format(all_obj))
 
-            locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]            for ob in all_obj:
+            locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+
+            cmds.select(objects_list, replace=True)
+            for ob in all_obj:
                 if ob not in objects_list:
                     cmds.parent(ob, locator)
 
@@ -65,6 +70,53 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
 
     messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
+
+
+def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scale=1.0,
+                            messager=None):
+    """
+    Export an alembic
+    :param alembic_filepath: alembic output filepath
+    :param objects_list: all objects to export
+    :param start: first frame
+    :param end: last frame
+    :param scale: scale to apply before to export
+    :param messager: visitor function to handle messages of this export
+    """
+    from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
+
+    messager = messager if messager else utils.print_message
+
+    ensure_alembic_loaded(messager)
+
+    if not os.path.exists(os.path.dirname(alembic_filepath)):
+        os.makedirs(os.path.dirname(alembic_filepath))
+
+    if not start or not end:
+        start = cmds.playbackOptions(min=True, q=True)
+        end = cmds.playbackOptions(max=True, q=True)
+
+    if int(scale) != 1:
+        locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+
+        new_objects = []
+        for ob in cmds.listRelatives(objects_list, p=True, f=True):
+            new_objects += cmds.listRelatives(cmds.parent(ob, locator), shapes=True, f=True)
+        objects_list = new_objects
+
+        cmds.setAttr("%s.scaleX" % locator, scale)
+        cmds.setAttr("%s.scaleY" % locator, scale)
+        cmds.setAttr("%s.scaleZ" % locator, scale)
+        utils.clean_transforms([locator])
+
+    cmds.select(objects_list, replace=True)
+    cmd = "-file %s -frameRange %s %s -uvWrite " \
+          "-worldSpace -writeVisibility  -selection" % (alembic_filepath, start, end)
+
+    messager("Bake of {} objects from {} to {}".format(len(cmds.ls(sl=True)), start, end))
+    messager("Execute {}".format(cmd))
+    cmds.AbcExport(j=cmd)
+
 
 def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=None):
     """
@@ -153,7 +205,6 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
 
         locators.append(locator)
 
-
     export_alembic(alembic_path, objects_list=locators, scale=scale)
     cmds.delete(locators)
 
@@ -236,26 +287,20 @@ def double_alembic_export_by_geocache(objects_list, alembic_path, start=1, end=1
     temp_file = utils.export_mcx_cache(objects_list, start_frame=start, end_frame=end)
     messager("Exported to {}".format(temp_file))
 
-    transforms = utils.get_shapes_transforms(objects_list)
-    root_loc = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+    roots = utils.get_shapes_transforms(objects_list)
 
-    asset_list = []
-    for mesh in transforms:
-        asset_list.append(cmds.parent(mesh, root_loc)[0])
+    for root in roots:
+        messager("Deleting History of {}".format(root))
+        utils.delete_history([root], remove_connections=True, constraints=True, icn=True)
+        utils.clean_transforms([root])
+        utils.remove_transforms([root])
 
-    messager("Deleting History of {} assets".format(len(asset_list)))
-    utils.delete_history(asset_list, remove_connections=True, constraints=True, icn=True)
-    utils.clean_transforms(asset_list)
-    utils.remove_transforms(asset_list)
+    objects_list = cmds.ls(cmds.listRelatives(roots, allDescendents=True, f=True),
+                           shapes=True, l=True)
 
-    shape_list = [shape for asset in asset_list for shape in cmds.listRelatives(asset, shapes=True, fullPath=True)]
-
-    messager("Reimporting Geo caches from {} into {} shapes".format(temp_file, len(shape_list)))
-    utils.import_mcx_cacheList(shape_list, temp_file)
-    export_alembic(alembic_path, root=root_loc, start=start, end=end, scale=scale, messager=messager)
-
-    cmds.select(root_loc, hi=True)
-    cmds.delete()
+    utils.import_mcx_cacheList(objects_list, temp_file)
+    export_animated_alembic(alembic_path, objects_list=cmds.ls(objects_list),
+                   start=start, end=end, scale=scale, messager=messager)
 
 
 def error_warning(message='', raiseError=False):
