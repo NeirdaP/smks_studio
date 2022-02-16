@@ -1,3 +1,4 @@
+import logging
 import os
 from kabaret import flow
 from smks_studio.flow.common.action.environment import EditorEnvironments
@@ -33,6 +34,7 @@ class HoudiniEnvironment(Environment):
         :param for_rendering:
         """
         from smks_studio.flow.common.dcc_scripts.houdini import process, python_panels
+
         startup_script_path = os.path.dirname(process.__file__)
         python_panel_path = os.path.dirname(python_panels.__file__)
 
@@ -70,13 +72,35 @@ class HoudiniEnvironment(Environment):
 
     def setup(self, context, for_rendering):
         self.setup_python_path()
+        self.install_user_pref()
 
         # This is to let the TD install their shit.
         # (see smks_studio.flow.common.dcc_scripts.houdini.startup.generic_init())
         super(HoudiniEnvironment, self).setup(context, for_rendering)
 
+    def install_user_pref(self):
+        """
+        Copy user preferences from smks_studio.flow.common.dcc_scripts.houdini.preferences
+        in houdini user preference directory
+        This provides presets in Houdini to export file caches in the pipeline
+        """
+        from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
+        from smks_studio.flow.common.dcc_scripts.houdini import preferences
+        from smks_studio.utils.file import get_user_folder
+        version = ".".join(self.version.get().split(".")[:2])
+        houdini_folder = "houdini{}".format(version)
+        smks_user_pref_dir = os.path.join(os.path.dirname(preferences.__file__), houdini_folder)
+
+        logger = logging.getLogger("kabaret.smks_studio.houdini")
+
+        if os.path.exists(smks_user_pref_dir):
+            logger.debug("Installing {} user preferences".format(houdini_folder))
+            houdini_user_pref_dir = get_user_folder("Documents/{}".format(houdini_folder))
+            copy_folder(smks_user_pref_dir, houdini_user_pref_dir, logger=logger.debug, if_exists_behavior=UPDATE_IF_EXISTS)
+
     def install(self):
         pass
+
 
 class AddHoudiniEnvironment(flow.Action):
     _environments = flow.Parent()

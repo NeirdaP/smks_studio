@@ -22,25 +22,34 @@ def save_file(file_path=None, save_to_recent_files=False):
     hou.hipFile.save(file_path, save_to_recent_files)
 
 
-def import_alembic(alembic_path, obj_node=None):
+def import_alembic(alembic_path, obj_node=None, scale=1.0):
     """
     Imports given alembic in Houdini
     This will be a single mesh, if you want to have the whole hierarchy with all the meshes, use import_alembic_archive
     Camera alembics are not supported by this method, use import_alembic_archive instead
     :param str alembic_path: alembic path
     :param hou.ObjNode obj_node: object node that will contain the alembic
-    :return: created alembic node
+    :param float scale: scale of the imported alembic
+    :return: transform node connected to the alembic
     :rtype: hou.SopNode
     """
+    from smks_studio.utils.file import file_size
+    logger = logging.getLogger("kabaret.smks_studio.houdini")
 
     file_name = os.path.splitext(os.path.basename(alembic_path))[0]
     if not obj_node:
         obj_node = create_obj_node(file_name)
 
+    if file_size(alembic_path) == 0:
+        logger.warning("abc {} is empty".format(alembic_path))
     abc_node = obj_node.createNode("alembic", file_name)
     abc_node.parm("fileName").set(alembic_path)
 
-    return abc_node
+    transform_node = obj_node.createNode("xform", "_{}".format(file_name))
+    transform_node.parm("scale").set(scale)
+    transform_node.setInput(0, abc_node)
+
+    return transform_node
 
 
 def import_alembic_archive(alembic_path, name=None):
@@ -137,6 +146,36 @@ def parent(nodes, destination_node):
     """
 
     hou.moveNodesTo(nodes, destination_node)
+
+
+def set_frame_range(start_frame, end_frame):
+    """
+    Set the frame range with given start and end frames
+    :param int start_frame: starting frame of timeline
+    :param int end_frame: ending frame of timeline
+    :return:
+    """
+
+    hou.playbar.setFrameRange(start_frame, end_frame)
+    hou.playbar.setPlaybackRange(start_frame, end_frame)
+    hou.setFrame(start_frame)
+
+
+def merge_nodes(node_list, name=None):
+    """
+    Connect all given nodes in a merge node
+    All objects need to be under the same object
+    :param list[hou.SopNode] node_list: list of nodes that will be connected to a merge node
+    :param str name: name of the created merge node
+    :return: created merge node
+    :rtype: hou.SopNode
+    """
+
+    obj_node = node_list[0].parent()
+    merge_node = obj_node.createNode("merge", name)
+
+    for i, node in enumerate(node_list):
+        merge_node.setInput(i, node)
 
 
 
