@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
 import os
 from kabaret import flow
 from smks_kabaret.flow import SmksConnection
@@ -35,8 +36,13 @@ class ActorProductChoice(flow.values.ChoiceValue):
             return []
         if isinstance(asset, TasksGroupTask):
             task = asset.get_task_of_type(ActorizationTask)
-        else:
+
+        elif isinstance(asset, ActorizationTask):
             task = asset
+        else:
+            logger = logging.getLogger("kabaret.smks_studio")
+            logger.warning("The given asset is not of the correct type")
+            return []
 
         available = set(output.type_name() for output in task.outputs.mapped_items())
         choices = [(type.type_name(), type) for type in self._task.enabled_casting_actor_types()]
