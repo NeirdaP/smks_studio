@@ -1758,11 +1758,10 @@ class BlenderLightingWork(BlenderWork):
 
             if root:
                 worker.message("%s : apply actorLayoutBaked" % sub_namespace)
-                if not have_alembic(root):
+                if not self.is_actor_anim(sub_namespace):
                     asset_roots.append(root)
             else:
                 worker.warning("%s : cannot find root" % sub_namespace)
-
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
