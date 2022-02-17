@@ -8,6 +8,7 @@ from smks_studio.flow.burrow.project.shot.lighting import LightingTask
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.houdini import HoudiniFxCache, HoudiniFXWork
+from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor
 
 
 class InitRenderAction(flow.Action):
@@ -68,6 +69,10 @@ class FXTask(LightingTask):
             else:
                 raise KeyError("There is no folder with name %r" % basename)
         return render.folder
+
+    def enabled_casting_actor_types(self):
+
+        return [MayaGPUCacheActor]
 
     def on_validate(self, product):
         import shutil

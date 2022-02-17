@@ -108,7 +108,8 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
                     if attr == 'type':
                         continue
                     if not attr.startswith('_') and type(getattr(modifier, attr)) in (bool, str, int, float,):
-                        attrs[attr] = getattr(modifier, attr)
+                        if not modifier.is_property_readonly(attr):
+                            attrs[attr] = getattr(modifier, attr)
                 modifiers.append(dict(
                     name=modifier.name,
                     type=modifier.type,

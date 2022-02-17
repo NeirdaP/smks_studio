@@ -414,19 +414,48 @@ class HoudiniFXWork(HoudiniWork):
         from smks_studio.flow.common.dcc_scripts.houdini import utils
         from smks_studio.flow.burrow.products.maya.baked import CameraBaked
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        file = self.get_work_file()
-        file_path = file.path()
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
+        from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor
 
         worker.set_log_filename(job.get_log_filename())
+
+        # Ingest inputs
+        file = self.get_work_file()
+        file_path = file.path()
 
         inputs = self._task.inputs.mapped_items()
         steps = len(inputs) + 1
         fbx_list = []
+        abc_list = []
         abc_obj_node = None
 
         for i, ipt in enumerate(inputs):
+            scale = 1
             if isinstance(ipt, ProductRefInput):
                 ipt = ipt.product.get()
+
+            # Checking if it is a Gpu Cache
+            if type(ipt) is AssetActorInput:
+                if not ipt.actor.get() == MayaGPUCacheActor.type_name():
+                    continue
+
+
+                try:
+                    actors_outputs = ipt.asset.get().get_task_of_type(ActorizationTask).outputs
+                    gpus = [opt for opt in actors_outputs.mapped_items() if type(opt) is MayaGPUCacheActor]
+                    gpu = None
+                    if gpus:
+                        gpu = gpus[0]
+
+                    if gpu:
+                       ipt = gpu
+                    else:
+                        continue
+                    # Set the scale to 0.1 for Gpu Caches
+                    scale = 0.1
+                except:
+                    continue
 
             fp = ipt.file_path()
             ext = os.path.splitext(fp)[-1]
@@ -437,13 +466,13 @@ class HoudiniFXWork(HoudiniWork):
                     # create main group that will contain all imported alembics
                     abc_obj_node = utils.create_obj_node("Alembics")
 
-                if type(ipt) == CameraBaked:
+                if type(ipt) is CameraBaked:
                     worker.set_progress(i, steps, "Importing Alembic Archive {}".format(os.path.basename(fp)))
                     utils.import_alembic_archive(fp)
-
                 else:
                     worker.set_progress(i, steps, "Importing Alembic {}".format(os.path.basename(fp)))
-                    utils.import_alembic(fp, abc_obj_node)
+                    abc = utils.import_alembic(fp, abc_obj_node, scale)
+                    abc_list.append(abc)
 
             # Import FBXs
             elif ext == ".fbx":
@@ -458,6 +487,7 @@ class HoudiniFXWork(HoudiniWork):
                                               "{}, skipping import".format(os.path.basename(fp)))
         # Clean scene and arrange layout
         if abc_obj_node:
+            utils.merge_nodes(abc_list, "Alembics_Merge")
             utils.arrange_layout(abc_obj_node)
 
         if fbx_list:
@@ -468,6 +498,15 @@ class HoudiniFXWork(HoudiniWork):
 
         utils.arrange_layout()
 
+        # Set scene range
+        # We set the range after all imports are done
+        # as importing stuff in Houdini touches the frame range for some reason
+
+        montage = self._task.get_shot().montage
+        start_frame, end_frame = montage.get_scene_range()
+
+        utils.set_frame_range(start_frame, end_frame)
+
         # Save and publish
         worker.set_progress(steps - 1, steps, "Saving scene")
         utils.save_file(file_path)
@@ -476,6 +515,29 @@ class HoudiniFXWork(HoudiniWork):
             file.do_publish("Initialized", job.do_validate.get())
 
         worker.set_progress(steps, steps, "Done !")
+
+    def pre_build_work(self):
+        """
+        Here we take the inputs of animation task and add all GPU Actors found in the FXTask inputs
+        """
+        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor
+        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+
+        anim_inputs = self._task.get_shot().get_task_of_type(AnimTask).inputs
+        for ipt in anim_inputs.mapped_items():
+
+            if type(ipt) is not AssetActorInput:
+                continue
+
+            if not ipt.actor.get() == MayaGPUActor.type_name():
+                continue
+
+            self._task.inputs.add_input_from_asset(ipt.asset.get())
+            
+
+
+
 
 
 

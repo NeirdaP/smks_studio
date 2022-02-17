@@ -120,7 +120,7 @@ def apply_settings(settings):
         scene.render.resolution_y = settings.get('height', 540)
         scene.render.image_settings.file_format = 'FFMPEG'
         scene.render.image_settings.color_mode = 'RGB'
-        scene.render.use_placeholder = True
+        scene.render.use_placeholder = False
         scene.render.ffmpeg.format = 'QUICKTIME'
         try:  # Writing to ID classes in this context is not allowed, ¯\_(-.-)_/¯
             scene.render.ffmpeg.codec = 'H264'
@@ -325,7 +325,8 @@ def clone_collection(collection):
     return collection
 
 
-def import_external_scene(filepath, collection_pattern, id=None, link=True, instanciate=True, destination=None):
+def import_external_scene(filepath, collection_pattern, id=None, link=True,
+                          instanciate=True, destination=None):
     """
         Import external collection
 
@@ -382,6 +383,9 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True, inst
 
             # make local object and drived materials + rename by id
             if not link:
+                if not current_lib:
+                    current_lib = get_library(filepath)
+
                 for obj in col.all_objects:
                     obj.select_set(True)
                 bpy.ops.object.make_local(type='SELECT_OBDATA_MATERIAL')
@@ -393,7 +397,8 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True, inst
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
     # Remove_corresponding lib if not used
-    if not current_lib.users_id:
+    if current_lib and not current_lib.users_id:
+        print("WARNING: {} is not used".format(current_lib))
         bpy.data.libraries.remove(current_lib)
 
 

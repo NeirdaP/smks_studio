@@ -1659,7 +1659,7 @@ class BlenderLightingWork(BlenderWork):
 
         namespace = input.namespace.get()
         actor_res = input.actor.get()
-        worker.message("\n \n {}: Ingest actor render ##### DEBUG ANYS #####".format(namespace))
+        worker.message("%s : ingest actor render" % namespace)
 
         actor_input = input.actor.get_actor()
         asset = input.asset.get()
@@ -1670,11 +1670,7 @@ class BlenderLightingWork(BlenderWork):
         asset_type_col = create_collection(asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
         asset_col_pattern = '*_%s:MODEL.*' % asset.name()
         actor_filepath = actor_input.get_direct_read_path()
-        print("actor_filepath :", actor_filepath)
-        print("asset_col_pattern :", asset_col_pattern)
-        print("root_col :", root_col)
-        print("asset :", asset)
-        print("actor_input :", actor_input)
+
         if not os.path.isfile(actor_filepath):
             worker.warning("%s : invalid filepath" % namespace)
             return
@@ -1684,8 +1680,7 @@ class BlenderLightingWork(BlenderWork):
         except RuntimeError:
             worker.warning("Cannot find anim for {}".format(namespace))
             is_anim = False
-        print("is_anim :", is_anim)
-        print("asset_type_col", asset_type_col)
+
         import_external_scene(actor_filepath,
                               id=namespace,
                               instanciate=not is_anim,
@@ -1699,11 +1694,10 @@ class BlenderLightingWork(BlenderWork):
             asset_col["actor_resolution"] = actor_res
 
         asset_root = get_root_from_reference(namespace, get_type="object")
-        print("asset_root :", asset_root)
         if asset_root:
             asset_root["reference_id"] = namespace
             asset_root["actor_resolution"] = actor_res
-        else:
+        elif not asset_col:
             worker.warning("Import of %s failed: cannot find neither root nor collection" % namespace)
             return
 
@@ -1735,10 +1729,11 @@ class BlenderLightingWork(BlenderWork):
             from fnmatch import fnmatch
 
             path = abc_obj_path.path
+            path = path.rsplit('/', 1)[-1]
 
-            if not ':' in path:
+            if ':' not in path:
                 return False
-            obj_namespace, path = path.rsplit('/', 1)[-1].split(':', 1)
+            obj_namespace, path = path.split(':', 1)
             if obj_namespace != namespace:
                 return False
 
@@ -1779,12 +1774,16 @@ class BlenderLightingWork(BlenderWork):
                     asset_roots.append(root)
             else:
                 worker.warning("%s : cannot find root" % sub_namespace)
+        def match(obj, abc_obj_path):
+            return abc_obj_path.path == "/%s:locator" % obj["reference_id"]
+
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: abc_obj_path.path == "/%s:locator" % obj["reference_id"],
+            is_match=match,
             mode="constraint",
-            scale=1)
+            scale=1
+        )
 
     def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
