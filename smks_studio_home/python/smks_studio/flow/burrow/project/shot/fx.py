@@ -5,10 +5,8 @@ from kabaret import flow
 
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.lighting import LightingTask
-from smks_studio.flow.burrow.products.blender import BlenderProduct
-from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
-from smks_studio.flow.burrow.work_files.houdini import HoudiniFxCache, HoudiniFXWork
-from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor
+from smks_studio.flow.burrow.work_files.houdini import HoudiniFXWork
+from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor
 
 
 class InitRenderAction(flow.Action):
@@ -36,9 +34,6 @@ class FXTask(LightingTask):
     TYPENAME = 'FX'
     ICON = 'fxs'
 
-    def available_product_types(self):
-        return [BlenderProduct, FXRenderProduct]
-
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
@@ -51,7 +46,7 @@ class FXTask(LightingTask):
         return HoudiniFXWork
 
     def available_work_types(self):
-        return [HoudiniFXWork, HoudiniFxCache]
+        return [HoudiniFXWork]
 
     def get_folder(self, basename, create=True):
         """
@@ -72,19 +67,4 @@ class FXTask(LightingTask):
 
     def enabled_casting_actor_types(self):
 
-        return [MayaGPUCacheActor]
-
-    def on_validate(self, product):
-        import shutil
-
-        if isinstance(product, FXCacheProduct):
-            next_task = self.get_shot().get_task_of_type(LightingTask, create=True, strict=True)
-            work = next_task.get_work_of_type(FXCacheWork, create=True)
-            work.main_source.set(product)
-            work_path = work.file_path()
-            product_path = product.get_direct_read_path()
-
-            shutil.copytree(product_path, work_path, dirs_exist_ok=True)
-
-            work.file.do_publish('Copy cache from %s' % product.basename.get(), True)
-        return super(FXTask, self).on_validate(product)
+        return [MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor]
