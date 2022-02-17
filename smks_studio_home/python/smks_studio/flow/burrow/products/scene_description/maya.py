@@ -34,7 +34,7 @@ class MayaSceneDescription(SceneDescriptionJson):
         if not utils.ls("%sRN" % reference_id):
             return dict()
 
-        found_objects = utils.ls("*%s*:WORLD*" % reference_id)
+        found_objects = utils.ls("*%s:c_fly_anim*" % reference_id)
         if not found_objects:
             found_objects = utils.ls("|*%s*:*" % reference_id)
             if not found_objects:

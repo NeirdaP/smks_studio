@@ -10,7 +10,12 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.common.jobs.local_job import HoudiniLocalJob
 from smks_studio.flow.common.action.houdini_client_actions import HoudiniContext
-
+from smks_studio.flow.burrow.products.scene_description import SceneDescriptionJson
+from smks_studio.flow.burrow.products.scene_description.houdini import HoudiniSceneDescription
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked, MayaActorLayoutBaked
+from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
+from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
+from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor
 
 class BuildHoudiniSceneJob(HoudiniLocalJob):
     """
@@ -401,6 +406,7 @@ class HoudiniWork(Work):
 
 class HoudiniFXWork(HoudiniWork):
 
+    _shot = flow.Parent(2)
     cache = flow.Child(HoudiniFxCache)
     tools = flow.Child(HoudiniFxContext).ui(hidden=True)
     pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
@@ -410,13 +416,17 @@ class HoudiniFXWork(HoudiniWork):
     explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror).ui(hidden=True)
     explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror).ui(hidden=True)
 
+    def get_input_priority(self, ipt):
+        if isinstance(ipt, ProductRefInput):
+            if isinstance(ipt.product.get(), MayaActorLayoutBaked):
+                return 1
+            elif isinstance(ipt.product.get(), SceneDescriptionJson):
+                return 300
+
+        return 10
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.houdini import utils
-        from smks_studio.flow.burrow.products.maya.baked import CameraBaked
-        from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
-        from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
-        from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
-        from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor
 
         worker.set_log_filename(job.get_log_filename())
 
@@ -424,40 +434,44 @@ class HoudiniFXWork(HoudiniWork):
         file = self.get_work_file()
         file_path = file.path()
 
-        inputs = self._task.inputs.mapped_items()
+        inputs = sorted(self._task.inputs.mapped_items(), key=self.get_input_priority)
+
         steps = len(inputs) + 1
         fbx_list = []
         abc_list = []
         abc_obj_node = None
+        layout_archive = None
 
         for i, ipt in enumerate(inputs):
+
+            name = ipt.name()
             scale = 1
             if isinstance(ipt, ProductRefInput):
+
+                name = ipt.namespace.get()
+                if not name or "," in name:
+                    name = ipt.name()
                 ipt = ipt.product.get()
 
             # Checking if it is a Gpu Cache
             if type(ipt) is AssetActorInput:
-                if not ipt.actor.get() == MayaGPUCacheActor.type_name():
-                    continue
-
-
-                try:
-                    actors_outputs = ipt.asset.get().get_task_of_type(ActorizationTask).outputs
-                    gpus = [opt for opt in actors_outputs.mapped_items() if type(opt) is MayaGPUCacheActor]
-                    gpu = None
-                    if gpus:
-                        gpu = gpus[0]
-
-                    if gpu:
-                       ipt = gpu
-                    else:
-                        continue
+                actor = ipt.actor.get_actor()
+                if isinstance(actor, MayaGPUCacheActor):
+                    ipt = actor
                     # Set the scale to 0.1 for Gpu Caches
                     scale = 0.1
-                except:
-                    continue
 
-            fp = ipt.file_path()
+                elif isinstance(actor, MayaLayoutActor):
+                    # Here we get the Gpu Cache and connect it to the its related node imported from actor layout baked
+                    gpu = ipt.actor.get_actor(MayaGPUCacheActor.type_name())
+                    ipt = actor
+                    alembic_node = utils.import_alembic_archive(gpu.get_direct_read_path(), name=name, obj_node=layout_archive)
+
+                    actor_layout_node = utils.get_node(name + "_locator")
+
+                    alembic_node.setInput(0, actor_layout_node)
+
+            fp = ipt.get_direct_read_path()
             ext = os.path.splitext(fp)[-1]
 
             # Import Alembics and Alembic archives
@@ -466,25 +480,34 @@ class HoudiniFXWork(HoudiniWork):
                     # create main group that will contain all imported alembics
                     abc_obj_node = utils.create_obj_node("Alembics")
 
-                if type(ipt) is CameraBaked:
-                    worker.set_progress(i, steps, "Importing Alembic Archive {}".format(os.path.basename(fp)))
-                    utils.import_alembic_archive(fp)
+                if isinstance(ipt, CameraBaked):
+                    worker.set_progress(i, steps, "Importing Camera")
+                    utils.import_alembic_archive(fp, name)
+
+                elif isinstance(ipt, MayaActorLayoutBaked):
+                    worker.set_progress(i, steps, "Importing Actor Layout Baked")
+                    layout_archive = utils.import_alembic_archive(fp, name)
+
                 else:
                     worker.set_progress(i, steps, "Importing Alembic {}".format(os.path.basename(fp)))
-                    abc = utils.import_alembic(fp, abc_obj_node, scale)
+                    abc = utils.import_alembic(fp, name, abc_obj_node, scale)
                     abc_list.append(abc)
 
             # Import FBXs
             elif ext == ".fbx":
 
                 worker.set_progress(i, steps, "Importing Fbx {}".format(os.path.basename(fp)))
-                fbx = utils.import_fbx(fp)
+                fbx = utils.import_fbx(fp, name)
                 if fbx:
                     fbx_list.append(fbx)
 
+            elif isinstance(ipt, SceneDescriptionJson):
+                ipt.read_and_apply(HoudiniSceneDescription
+                                   )
             else:
                 worker.set_progress(i, steps, "Format not supported in Houdini for "
                                               "{}, skipping import".format(os.path.basename(fp)))
+
         # Clean scene and arrange layout
         if abc_obj_node:
             utils.merge_nodes(abc_list, "Alembics_Merge")
@@ -520,21 +543,41 @@ class HoudiniFXWork(HoudiniWork):
         """
         Here we take the inputs of animation task and add all GPU Actors found in the FXTask inputs
         """
-        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor
+        from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaLayoutActor
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked, MayaActorAnimBaked
         from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask
+        from smks_studio.flow.burrow.products.maya.baked import CameraBaked
 
+        # Get GPU cache and layout actors
         anim_inputs = self._task.get_shot().get_task_of_type(AnimTask).inputs
         for ipt in anim_inputs.mapped_items():
 
-            if type(ipt) is not AssetActorInput:
-                continue
+            if type(ipt) is AssetActorInput:
+                if ipt.actor.get() == MayaGPUActor.type_name() or ipt.actor.get() == MayaLayoutActor.type_name():
 
-            if not ipt.actor.get() == MayaGPUActor.type_name():
-                continue
+                    imported = self._task.inputs.add_input_from_asset(ipt.asset.get(), ipt.cast_id.get())
+                    imported.actor.set(ipt.actor.get())
 
-            self._task.inputs.add_input_from_asset(ipt.asset.get())
-            
+        # Get scene description, actor layout baked and actor anim baked
+        anim_outputs = anim_inputs = self._task.get_shot().get_task_of_type(AnimTask).outputs
+        for opt in anim_outputs.mapped_items():
+            if isinstance(opt, SceneDescriptionJson) or \
+                    isinstance(opt, MayaActorLayoutBaked) or \
+                    isinstance(opt, MayaActorAnimBaked):
+
+                self._task.inputs.add_input_from_product(opt)
+
+        # Get camera
+        camera_task = self._task.get_shot().get_task_of_type(CameraTask)
+        cam_outputs = camera_task.outputs
+        for opt in cam_outputs.mapped_items():
+            if isinstance(opt, CameraBaked):
+                self._task.inputs.add_input_from_product(opt)
+
+
+
 
 
 
