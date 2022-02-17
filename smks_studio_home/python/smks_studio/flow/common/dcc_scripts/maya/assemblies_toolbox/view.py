@@ -1,12 +1,12 @@
 ## coding: utf-8
 
 __author__ = 'PHILIPART Boris'
-__maintainer__ = 'PHILIPART Boris'
+__maintainer__ = 'PHILIPART Boris', 'DURAND Zoe'
 __email__ = 'boris.prt@gmail.com'
 
 import sys
 
-from qtpy import QtWidgets
+from qtpy import QtWidgets, QtCore
 from .ui import assemblies_toolbox_ui as main_ui_py_file
 from . import maya_functions as mf
 
@@ -42,6 +42,8 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
         self.pb_visibleCtrls.clicked.connect(self.switch_visibility)
         self.pb_selectability.clicked.connect(self.switch_selectability)
 
+        self.rb_selection.toggled.connect(self.switch_select_help_text)
+
     def switch_actor(self):
         from maya import cmds
 
@@ -76,3 +78,13 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
         shape_selection, curve_selection = mf.get_selection(all=get_all)
 
         mf.switch_selectability(shape_selection)
+
+    def switch_select_help_text(self):
+        _translate = QtCore.QCoreApplication.translate
+        if self.rb_selection.isChecked():
+            self.l_helpTool.setText(_translate("MainWindow", "Help : select an asset element and choose\n"
+                                                             " the new actor you want\n", None))
+            self.l_warning.setText(_translate("MainWindow", "WARNING : it must be a reference \n", None))
+        else:
+            self.l_helpTool.setText(_translate("MainWindow", "Help : choose the new actor you want\n", None))
+            self.l_warning.setText(_translate("MainWindow", "WARNING : every assets will change\n", None))
