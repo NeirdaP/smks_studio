@@ -176,6 +176,7 @@ class RemoveProductAction(SmksAction):
 
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
+    # defines when this product should be handled in a build, a higher value makes it handled later
     INGEST_PRIORITY = 100
     FAMILY = 'Product'
 
