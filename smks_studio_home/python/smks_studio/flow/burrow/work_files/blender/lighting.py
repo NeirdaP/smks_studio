@@ -54,7 +54,7 @@ class UpdateInputsAction(flow.Action):
 
     selected_assets = flow.BoolParam(False)
     only_missing = flow.BoolParam(True)
-    extra_rig = flow.BoolParam(False)
+    extra_attributes = flow.BoolParam(False)
     camera = flow.BoolParam(False)
     apply_set_dress = flow.BoolParam(False)
     alembic = flow.BoolParam(False)
@@ -67,7 +67,7 @@ class UpdateInputsAction(flow.Action):
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
         self._work.update(only_missing=self.only_missing.get(),
-                          extra_attributes=self.extra_rig.get(),
+                          extra_attributes=self.extra_attributes.get(),
                           camera=self.camera.get(),
                           scene_description=self.apply_set_dress.get(),
                           selected_assets=self.selected_assets.get(),
@@ -1127,7 +1127,6 @@ class ConfoAnimLocalBlastAction(SmksAction):
         i = 0
         while i < 2000:
             time.sleep(2)
-            print("Watching %s" % source)
             if file_modification_date(source) > init_time and ConvertVideo.is_valid_video(source):
                 break
             i += 1
@@ -1348,7 +1347,7 @@ class BlenderLightingWork(BlenderWork):
 
         self._task.inputs.update_from_casting()
 
-        if self is BlenderLightingWork:
+        if type(self) is BlenderLightingWork:
             # Add Keyshot to the inputs
             keyshot_product = self._shot.get_keyshot_task_product(self._task)
             if keyshot_product:
@@ -1399,7 +1398,7 @@ class BlenderLightingWork(BlenderWork):
 
             self._task.inputs.update_from_casting()
 
-            if self is BlenderLightingWork:
+            if type(self) is BlenderLightingWork:
                 # Add Keyshot to the inputs
                 keyshot_product = self._shot.get_keyshot_task_product(self._task)
                 if keyshot_product:
@@ -1438,7 +1437,7 @@ class BlenderLightingWork(BlenderWork):
                     to_update.append(obj_input)
                 elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
                     to_update.append(obj_input)
-                elif kwargs.get("camera") and isinstance(product, CameraBaked):
+                elif kwargs.get("camera") and isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
                     to_update.append(obj_input)
 
                 if kwargs.get("only_missing"):
@@ -1458,7 +1457,9 @@ class BlenderLightingWork(BlenderWork):
                 try:
                     self._ingest_input(FakeBlenderWorker(), source_path, obj_input, True)
                 except Exception as e:
-                    errors.append("%s -> %s " % (obj_input, e))
+                    import traceback
+                    traceback.print_exc()
+                    errors.append("%s -> %s" % (obj_input, e))
 
                 # Checking if this asset object are locked what ever the asset type
                 namespace = obj_input.namespace.get()
@@ -1545,9 +1546,13 @@ class BlenderLightingWork(BlenderWork):
 
         elif isinstance(product, CameraBaked):
             if is_update:
-                cam = blender_utils.get_camera(self._shot.get_cameras())
-                if cam:
-                    bpy.data.objects.remove(cam)
+                try:
+                    cam = blender_utils.get_camera(self._shot.get_cameras())
+                except ValueError:
+                    pass
+                else:
+                    if cam:
+                        bpy.data.objects.remove(cam)
             self.ingest_camera(input, worker)
 
         elif isinstance(product, ActorsAttributesJsonProduct) or \
@@ -1656,10 +1661,10 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.burrow.project.asset import MattePaintingTask
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
             import_external_scene, get_root_from_reference, find_layer_collection, replace_drivers
-
+        logger = logging.getLogger("kabaret.smks_studio.blender")
         namespace = input.namespace.get()
         actor_res = input.actor.get()
-        worker.message("\n \n {}: Ingest actor render ##### DEBUG ANYS #####".format(namespace))
+        worker.message("%s : ingest actor render" % namespace)
 
         actor_input = input.actor.get_actor()
         asset = input.asset.get()
@@ -1670,11 +1675,7 @@ class BlenderLightingWork(BlenderWork):
         asset_type_col = create_collection(asset.ASSET_SHORT_TYPE, suffix=False, parent=root_col)
         asset_col_pattern = '*_%s:MODEL.*' % asset.name()
         actor_filepath = actor_input.get_direct_read_path()
-        print("actor_filepath :", actor_filepath)
-        print("asset_col_pattern :", asset_col_pattern)
-        print("root_col :", root_col)
-        print("asset :", asset)
-        print("actor_input :", actor_input)
+
         if not os.path.isfile(actor_filepath):
             worker.warning("%s : invalid filepath" % namespace)
             return
@@ -1684,14 +1685,16 @@ class BlenderLightingWork(BlenderWork):
         except RuntimeError:
             worker.warning("Cannot find anim for {}".format(namespace))
             is_anim = False
-        print("is_anim :", is_anim)
-        print("asset_type_col", asset_type_col)
-        import_external_scene(actor_filepath,
-                              id=namespace,
-                              instanciate=not is_anim,
-                              link=not is_anim,
-                              collection_pattern=asset_col_pattern,
-                              destination=asset_type_col)
+        try:
+            import_external_scene(actor_filepath,
+                                  id=namespace,
+                                  instanciate=not is_anim,
+                                  link=not is_anim,
+                                  collection_pattern=asset_col_pattern,
+                                  destination=asset_type_col)
+        except OSError as e:
+            logger.warning(e)
+            return
         asset_col = get_root_from_reference(namespace, get_type="collection")
         print("Found collection of {} {}".format(namespace, asset_col))
         if is_anim:
@@ -1699,11 +1702,10 @@ class BlenderLightingWork(BlenderWork):
             asset_col["actor_resolution"] = actor_res
 
         asset_root = get_root_from_reference(namespace, get_type="object")
-        print("asset_root :", asset_root)
         if asset_root:
             asset_root["reference_id"] = namespace
             asset_root["actor_resolution"] = actor_res
-        else:
+        elif not asset_col:
             worker.warning("Import of %s failed: cannot find neither root nor collection" % namespace)
             return
 
@@ -1740,15 +1742,22 @@ class BlenderLightingWork(BlenderWork):
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
 
+            # e.g /ROOT1/Entrance_id1:PR_BB_King_socle_msh/PR_BB_King_socle_mshShapeDeformed
+            # we want to check Entrance_id1:PR_BB_King_socle_msh
             path = abc_obj_path.path
+            path = path.rsplit('/', 2)
 
-            if not ':' in path:
+            if len(path) < 2:
                 return False
-            obj_namespace, path = path.rsplit('/', 1)[-1].split(':', 1)
+
+            path = path[-2]
+            if ':' not in path:
+                return False
+            obj_namespace, path = path.split(':', 1)
             if obj_namespace != namespace:
                 return False
 
-            maya_name = "%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            maya_name = "%s" % obj["maya_name"].lower().replace("_", "").replace("-", "")
             path = path.lower().replace("_", "").replace("-", "")
             return fnmatch(path, maya_name)
 
@@ -1785,12 +1794,16 @@ class BlenderLightingWork(BlenderWork):
                     asset_roots.append(root)
             else:
                 worker.warning("%s : cannot find root" % sub_namespace)
+        def match(obj, abc_obj_path):
+            return abc_obj_path.path == "/%s:locator" % obj["reference_id"]
+
         assign_alembic_to_objects(
             asset_roots,
             abc_filepath,
-            is_match=lambda obj, abc_obj_path: abc_obj_path.path == "/%s:locator" % obj["reference_id"],
+            is_match=match,
             mode="constraint",
-            scale=1)
+            scale=1
+        )
 
     def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
