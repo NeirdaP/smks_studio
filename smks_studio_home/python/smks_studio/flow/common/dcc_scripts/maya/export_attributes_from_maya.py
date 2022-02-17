@@ -45,7 +45,7 @@ def get_additive_rig_attributes(asset='c_rigAdd', messager=None):
     return data
 
 
-def get_visibility_animation(assets_list=None, messager=None):
+def get_visibility_animation(assets_list=None, start=-1, end=-1, messager=None):
     """
     :param json_path:
     :param assets_list:
@@ -53,31 +53,32 @@ def get_visibility_animation(assets_list=None, messager=None):
     """
     messager = messager if messager else print_message
 
-    start, end = [int(handle) for handle in maya_utils.get_range()]
-    attrib = "visibility"
-    visibility_anim = dict((asset, dict()) for asset in assets_list)
+    scene_range = maya_utils.get_range()
+    if start < 0:
+        start = scene_range[0]
+    if end < 0:
+        end = scene_range[1]
 
-    n = 0
-    for frame in range(start, end):
-        n += 1
+    attrib = "visibility"
+    visibility_anim = dict((asset, {-1: None}) for asset in assets_list)
+
+    messager("Get visibility of {} objects form {} to {}".format(len(assets_list), start, end))
+    for frame in range(int(start), int(end)):
         cmds.currentTime(frame)
         for asset in assets_list:
             visible = bool(cmds.ls(asset, v=True))
-
             try:
-                if frame == start:
-                    visibility_anim[asset][start] = visible
-                    n = 0
-                elif visibility_anim[asset][frame-n] != visible:
+                if visibility_anim[asset][-1] != visible:
                     visibility_anim[asset][frame] = visible
-                    n = 0
+                    visibility_anim[asset][-1] = visible
             except (KeyError, IndexError):
                 visibility_anim[asset][frame] = visible
-                n = 0
+                visibility_anim[asset][-1] = visible
 
     data = dict()
     for asset_name, asset_visibility in visibility_anim.items():
         asset_key = asset_name.rsplit('|', 1)[-1]
+        del asset_visibility[-1]
         data[asset_key] = {attrib: asset_visibility}
 
     return data
@@ -242,7 +243,7 @@ def delete_json(jsonPath):
         os.remove(jsonPath)
 
 
-def execute_in_maya(mesh_list, json_path, messager=None):
+def execute_in_maya(mesh_list, json_path, start=-1, end=-1, messager=None):
     """
     this is what will be executed in maya scene (could be skipped directly for the list_extra_attr_from_asset)
     :param mesh_list: list of all the mesh we want to write the attributes.
@@ -262,8 +263,8 @@ def execute_in_maya(mesh_list, json_path, messager=None):
         elif cmds.objExists(asset):
             asset_to_visibility.append(asset)
 
-    data.update(get_visibility_animation(assets_list=asset_to_visibility, messager=messager))
-    print("DATA", data)
+    data.update(get_visibility_animation(assets_list=asset_to_visibility, start=start, end=end,
+                                         messager=messager))
     write_json(data, json_path)
 
 
@@ -276,22 +277,25 @@ def export_camera_attributes(camera, json_path, start, end):
         cam_attr = "{}.{}".format(camera, attr)
 
         try:
-            key_values = cmds.keyframe(cam_attr, q=True, vc=True)
+            cmds.bakeResults(cam_attr, t=(start, end))
         except ValueError:
-            continue
+            key_values = []
+        else:
+            key_values = cmds.keyframe(cam_attr, q=True, vc=True)
 
         if attr not in data:
             data[attr] = dict()
 
         if key_values:
-            cmds.bakeResults(cam_attr, t=(start, end))
+            print("{}: {} keys".format(cam_attr, len(key_values)))
             for frame, value in enumerate(key_values):
                 data[attr][int(start + frame)] = value
         else:
             try:
                 data[attr][int(start)] = cmds.getAttr(cam_attr)
-            except RuntimeError:
+            except (RuntimeError, ValueError):
                 continue
+        print("{}={}".format(cam_attr, cmds.getAttr(cam_attr)))
 
     with open(json_path, "w") as file:
         json.dump(data, file)

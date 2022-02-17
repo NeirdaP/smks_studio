@@ -153,6 +153,7 @@ def execute_for_camera(json_path, camera):
     for m_attr, anim_dict in data.items():
 
         b_attr = MATCHING.get(m_attr, None)
+        print("ingest m_attr {} b_attr {}".format(m_attr, b_attr))
         if not b_attr:
             continue
 

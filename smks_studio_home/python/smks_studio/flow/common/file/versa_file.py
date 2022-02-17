@@ -291,6 +291,8 @@ class VersaSystem(VersioningSystem):
         :return: list of tuple (id: variant, timestamp: int, author: str, message: str, versions: list)
         """
         entry = self.send_command("revision_info \"%s\"" % revision)
+        if not entry:
+            raise RuntimeError("VERSA: Cannot find revision %s" % revision)
         return (entry[0], entry[4], entry[2], entry[3], entry[5])
 
     def get_path(self, file, version=None, revision=None, in_repo=False):

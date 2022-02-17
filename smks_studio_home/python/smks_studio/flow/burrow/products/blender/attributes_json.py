@@ -16,6 +16,8 @@ def transfer_data_from_confo_anim_json(json_file_path, messager=None):
 
     TODO: this function may be optimized, find objects rather than travelling all objects
     """
+    import bpy
+
     from smks_studio.flow.common.dcc_scripts.blender.attributes_io \
         import set_value_on_attr, get_json_data
     from smks_studio.flow.common.dcc_scripts.blender.utils import print_message

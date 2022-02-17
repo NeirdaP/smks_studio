@@ -426,11 +426,11 @@ class ProductTask(Task):
             return
         vs_system = self.root().project().versioning_system()
         rev_id = vs_system.get_version_revision(file, version_id="VALID")
-        message = vs_system.get_revision_entry(file, rev_id)[3]
-        if "status:" in message:
-            message, status = message.split('status:')
-        else:
-            status = None
+        # message = vs_system.get_revision_entry(file, rev_id)[3]
+        # if "status:" in message:
+        #     message, status = message.split('status:')
+        # else:
+        #     status = None
         # self.add_comment("%s has been validated with message:\n\n%s" %
         #                  (os.path.basename(product.file_path()), message), status)
 
