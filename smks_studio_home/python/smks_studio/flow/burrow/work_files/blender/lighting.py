@@ -54,7 +54,7 @@ class UpdateInputsAction(flow.Action):
 
     selected_assets = flow.BoolParam(False)
     only_missing = flow.BoolParam(True)
-    extra_rig = flow.BoolParam(False)
+    extra_attributes = flow.BoolParam(False)
     camera = flow.BoolParam(False)
     apply_set_dress = flow.BoolParam(False)
     alembic = flow.BoolParam(False)
@@ -67,7 +67,7 @@ class UpdateInputsAction(flow.Action):
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
         self._work.update(only_missing=self.only_missing.get(),
-                          extra_attributes=self.extra_rig.get(),
+                          extra_attributes=self.extra_attributes.get(),
                           camera=self.camera.get(),
                           scene_description=self.apply_set_dress.get(),
                           selected_assets=self.selected_assets.get(),
@@ -1431,7 +1431,7 @@ class BlenderLightingWork(BlenderWork):
                     to_update.append(obj_input)
                 elif kwargs.get("scene_description") and isinstance(product, SceneDescriptionJson):
                     to_update.append(obj_input)
-                elif kwargs.get("camera") and isinstance(product, CameraBaked):
+                elif kwargs.get("camera") and isinstance(product, (CameraBaked, CameraAttributesJsonProduct)):
                     to_update.append(obj_input)
 
                 if kwargs.get("only_missing"):
@@ -1450,6 +1450,8 @@ class BlenderLightingWork(BlenderWork):
                 try:
                     self._ingest_input(FakeBlenderWorker(), source_path, obj_input, True)
                 except Exception as e:
+                    import traceback
+                    traceback.print_exc()
                     errors.append("%s -> %s" % (obj_input, e))
 
                 # Checking if this asset object are locked what ever the asset type
@@ -1532,9 +1534,13 @@ class BlenderLightingWork(BlenderWork):
 
         elif isinstance(product, CameraBaked):
             if is_update:
-                cam = blender_utils.get_camera(self._shot.get_cameras())
-                if cam:
-                    bpy.data.objects.remove(cam)
+                try:
+                    cam = blender_utils.get_camera(self._shot.get_cameras())
+                except ValueError:
+                    pass
+                else:
+                    if cam:
+                        bpy.data.objects.remove(cam)
             self.ingest_camera(input, worker)
 
         elif isinstance(product, ActorsAttributesJsonProduct) or \
