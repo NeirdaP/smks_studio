@@ -587,9 +587,9 @@ class MayaPreBakeProduct(MayaAnimProduct):
         maya_utils.reap_reference(ref, False)
 
         cam_task = shot.get_task_of_type(CameraTask)
-        cam_work = cam_task.get_work_of_type(MayaAnimCamWork)
-        cam_product = cam_task.get_product_of_type(CameraAnimMayaProduct)
-        cam_bake = cam_task.get_product_of_type(CameraBaked)
+        cam_work = cam_task.get_work_of_type(MayaAnimCamWork, create=True)
+        cam_product = cam_task.get_product_of_type(CameraAnimMayaProduct, create=True)
+        cam_bake = cam_task.get_product_of_type(CameraBaked, create=True)
         cam_attributes = cam_task.get_product_of_type(CameraAttributesJsonProduct, create=True)
 
         maya_utils.export_scene(cam_work.file_path(), objects=[camera],
