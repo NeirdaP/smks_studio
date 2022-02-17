@@ -1127,7 +1127,6 @@ class ConfoAnimLocalBlastAction(SmksAction):
         i = 0
         while i < 2000:
             time.sleep(2)
-            print("Watching %s" % source)
             if file_modification_date(source) > init_time and ConvertVideo.is_valid_video(source):
                 break
             i += 1
@@ -1722,9 +1721,15 @@ class BlenderLightingWork(BlenderWork):
         def matching_func(obj, abc_obj_path):
             from fnmatch import fnmatch
 
+            # e.g /ROOT1/Entrance_id1:PR_BB_King_socle_msh/PR_BB_King_socle_mshShapeDeformed
+            # we want to check Entrance_id1:PR_BB_King_socle_msh
             path = abc_obj_path.path
-            path = path.rsplit('/', 1)[-1]
+            path = path.rsplit('/', 2)
 
+            if len(path) < 2:
+                return False
+
+            path = path[-2]
             if ':' not in path:
                 return False
 
@@ -1732,7 +1737,7 @@ class BlenderLightingWork(BlenderWork):
             if obj_namespace != namespace:
                 return False
 
-            maya_name = "%sShape*" % obj["maya_name"].lower().replace("_", "").replace("-", "")
+            maya_name = "%s" % obj["maya_name"].lower().replace("_", "").replace("-", "")
             path = path.lower().replace("_", "").replace("-", "")
             return fnmatch(path, maya_name)
 
