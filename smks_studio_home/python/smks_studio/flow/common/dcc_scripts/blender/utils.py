@@ -291,6 +291,7 @@ def kill_instances():
 
 
 def get_library(filepath):
+    filepath = os.path.normpath(filepath)
     for library in bpy.data.libraries:
         if os.path.normpath(library.filepath) == os.path.normpath(filepath):
             return library
@@ -354,12 +355,8 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
 
     # External cols can be empty because orphan_purge can clean things inside the unused library but keeping it
     if not current_lib or not external_cols:
-        try:
-            with bpy.data.libraries.load(filepath=filepath, link=link) as (data_src, data_dst):
-                data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
-        except OSError as e:
-            logger.warning(e)
-            return
+        with bpy.data.libraries.load(filepath=filepath, link=link) as (data_src, data_dst):
+            data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
         current_lib = get_library(filepath)
         external_cols = data_dst.collections
     for col in external_cols:

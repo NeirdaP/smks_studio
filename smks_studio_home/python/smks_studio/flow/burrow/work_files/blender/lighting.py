@@ -1347,7 +1347,7 @@ class BlenderLightingWork(BlenderWork):
 
         self._task.inputs.update_from_casting()
 
-        if self is BlenderLightingWork:
+        if type(self) is BlenderLightingWork:
             # Add Keyshot to the inputs
             keyshot_product = self._shot.get_keyshot_task_product(self._task)
             if keyshot_product:
@@ -1398,7 +1398,7 @@ class BlenderLightingWork(BlenderWork):
 
             self._task.inputs.update_from_casting()
 
-            if self is BlenderLightingWork:
+            if type(self) is BlenderLightingWork:
                 # Add Keyshot to the inputs
                 keyshot_product = self._shot.get_keyshot_task_product(self._task)
                 if keyshot_product:
@@ -1661,7 +1661,7 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.burrow.project.asset import MattePaintingTask
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
             import_external_scene, get_root_from_reference, find_layer_collection, replace_drivers
-
+        logger = logging.getLogger("kabaret.smks_studio.blender")
         namespace = input.namespace.get()
         actor_res = input.actor.get()
         worker.message("%s : ingest actor render" % namespace)
@@ -1685,13 +1685,16 @@ class BlenderLightingWork(BlenderWork):
         except RuntimeError:
             worker.warning("Cannot find anim for {}".format(namespace))
             is_anim = False
-
-        import_external_scene(actor_filepath,
-                              id=namespace,
-                              instanciate=not is_anim,
-                              link=not is_anim,
-                              collection_pattern=asset_col_pattern,
-                              destination=asset_type_col)
+        try:
+            import_external_scene(actor_filepath,
+                                  id=namespace,
+                                  instanciate=not is_anim,
+                                  link=not is_anim,
+                                  collection_pattern=asset_col_pattern,
+                                  destination=asset_type_col)
+        except OSError as e:
+            logger.warning(e)
+            return
         asset_col = get_root_from_reference(namespace, get_type="collection")
         print("Found collection of {} {}".format(namespace, asset_col))
         if is_anim:
