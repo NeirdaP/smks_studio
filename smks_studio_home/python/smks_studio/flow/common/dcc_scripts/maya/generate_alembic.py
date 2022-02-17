@@ -98,11 +98,12 @@ def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scal
 
     if int(scale) != 1:
         locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
+        roots = utils.get_shapes_transforms(objects_list)
 
         new_objects = []
-        for ob in cmds.listRelatives(objects_list, p=True, f=True):
-            new_objects += cmds.listRelatives(cmds.parent(ob, locator), shapes=True, f=True)
-        objects_list = new_objects
+        for ob in roots:
+            new_objects += cmds.parent(ob, locator)
+        objects_list = utils.get_shapes(new_objects)
 
         cmds.setAttr("%s.scaleX" % locator, scale)
         cmds.setAttr("%s.scaleY" % locator, scale)
@@ -209,7 +210,7 @@ def export_transforms(parents, alembic_path, scale=1.0, messager=None):
     cmds.delete(locators)
 
 
-def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
+def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0, messager=None):
     """
     Export an alembic with just transforms animation
 
@@ -220,6 +221,8 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
     :param scale : a scale value to apply before export
     """
 
+    messager = utils.print_message if messager is None else messager
+
     if cmds.objectType(camera) == "camera":
         cam_shape = camera
         camera = cmds.listRelatives(camera, parent=True)[0]
@@ -229,7 +232,7 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
     # if camera don't have key, or is not abc and parent is not a root cam
     if (not cmds.keyframe(camera, q=True) or not any(map(lambda nd: cmds.nodeType(nd) == "AlembicNode", cmds.listConnections(camera) or []))) \
             and not any(map(lambda nd: nd == "CM", cmds.listRelatives(camera, parent=True) or [])):
-
+        messager("Unlock camera {}".format(camera))
         parent = cmds.listRelatives(camera, parent=True)
         if parent:
             parent = parent[0]
@@ -243,7 +246,9 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0):
     except:
         pass
 
-    export_alembic(alembic_filepath, objects_list=[cam_shape], start=start, end=end, scale=scale)
+    messager("Export camera {}".format(camera))
+    export_alembic(alembic_filepath, objects_list=[cam_shape], start=start, end=end, scale=scale,
+                   messager=messager)
 
 
 def double_alembic_export(objects_list, alembic_path, start=None, end=None, scale=1.0, messager=None):
@@ -291,7 +296,8 @@ def double_alembic_export_by_geocache(objects_list, alembic_path, start=1, end=1
 
     for root in roots:
         messager("Deleting History of {}".format(root))
-        utils.delete_history([root], remove_connections=True, constraints=True, icn=True)
+        # utils.delete_history([root], remove_connections=True, constraints=True, icn=True)
+        utils.unlock_transforms(root, remove_connections=True, recursive=True)
         utils.clean_transforms([root])
         utils.remove_transforms([root])
 

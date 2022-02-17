@@ -784,13 +784,16 @@ class MayaGPUCacheActor(MayaActor):
         meshes = maya_utils.get_shapes(meshes, worker.message)
 
         if self._task.alembic_from_double_export.get():
-            generate_alembic.double_alembic_export_by_geocache(meshes, self.file.working_path())
+            # TODO: not sure it works
+            generate_alembic.double_alembic_export_by_geocache(meshes, self.file.local_path())
             maya_utils.open_new_scene("", self.get_maya_settings(), worker.message)
-            maya_utils.import_file(self.file_path())
+            maya_utils.import_file(self.file.local_path())
 
-        bake.export_gpu_cache(self.file.working_path(),
+        bake.export_gpu_cache(self.file.local_path(),
                               objects=utils.list_set_content(bake.get_bksn_name(asset_name)),
                               start=1, end=1, messager=worker.message)
+
+        self.file.push_to_remote(True)
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         if job.do_publish.get():

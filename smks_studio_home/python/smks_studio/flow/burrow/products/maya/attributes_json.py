@@ -56,6 +56,10 @@ class AttributesJsonProduct(MayaProduct):
 
 
 class ActorsAttributesJsonProduct(AttributesJsonProduct):
+    """
+    Json product which contains maya objects attributes, especially c_rigAdd attributes
+    """
+
     FAMILY = 'ActorsAttributes'
 
     @classmethod
@@ -71,6 +75,8 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.bake import get_bksn_name
 
+        start, end = self._task.get_shot().get_scene_range()
+
         to_export = []
         for input in self._task.inputs.mapped_items():
             if input.enabled.get() and isinstance(input, AssetActorInput):
@@ -79,27 +85,30 @@ class ActorsAttributesJsonProduct(AttributesJsonProduct):
 
                 worker.message("Checking attributes of {}".format(namespace))
                 to_export.append(exp_attr.get_rig_add_in_scene(namespace=namespace))
-                to_export += maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)), relatives=False)
+                bksn_content = maya_utils.list_set_content(get_bksn_name("%s:%s" % (namespace, asset)))
+                to_export += bksn_content + maya_utils.get_shapes(bksn_content)
 
-        exp_attr.execute_in_maya(to_export, product_file)
+        exp_attr.execute_in_maya(to_export, product_file, start, end, messager=worker.message)
 
     def read_and_apply(self, messager=None):
-        from smks_studio.flow.common.dcc_scripts.blender.attributes_io \
-            import transfer_data_from_json
-        from smks_studio.flow.common.dcc_scripts.blender.utils import print_message
-
-        messager = messager or print_message
-
+        """
+        TODO: this is a read_and_apply specific to blender, should be a classmethod of BlenderAttributesJson
+        :param messager:
+        """
+        from smks_studio.flow.common.dcc_scripts.blender.attributes_io import transfer_data_from_json
         json_file_path = self.file.get_direct_read_path()
-        transfer_data_from_json(json_file_path, messager)
+        transfer_data_from_json(json_file_path, messager=messager)
 
 
 class CameraAttributesJsonProduct(AttributesJsonProduct):
+    """
+    Json Product which list attributes of the official camera defined by self._asset.get_camera()
+    """
     INGEST_PRIORITY = 160
     FAMILY = 'CameraAttributes'
 
     def export(self, product_file, worker):
-        from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import execute_for_camera
+        from smks_studio.flow.common.dcc_scripts.maya.export_attributes_from_maya import export_camera_attributes
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
 
         range = self._asset.get_scene_range()
@@ -109,7 +118,8 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
 
-        execute_for_camera(camera, product_file, range[0], range[1])
+        worker.message("Fetch attributes from {}".format(camera))
+        export_camera_attributes(camera, product_file, range[0], range[1])
 
     def read_and_apply(self, camera):
         from smks_studio.flow.common.dcc_scripts.blender.attributes_io import execute_for_camera
@@ -120,6 +130,10 @@ class CameraAttributesJsonProduct(AttributesJsonProduct):
 
 
 class CameraDistanceJsonProduct(AttributesJsonProduct):
+    """
+    Json Product containing distances between official camera and all assets
+    TODO: This product has been started but not yet completed
+    """
     INGEST_PRIORITY = 1
     FAMILY = 'DistanceToCamera'
 
@@ -156,7 +170,7 @@ class CameraDistanceJsonProduct(AttributesJsonProduct):
         LOD = {}
         INVISIBLE = None
 
-        focal_converted = focal * 0.1 # mm to cm
+        focal_converted = focal * 0.1  # mm to cm
 
         if blender:
             from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderMD, \
