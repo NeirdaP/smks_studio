@@ -182,7 +182,7 @@ class BlenderWork(Work):
         scene.render.use_stamp_marker = True
         scene.render.use_stamp_filename = True
 
-        scene.render.use_placeholder = True
+        scene.render.use_placeholder = False
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import is_image
