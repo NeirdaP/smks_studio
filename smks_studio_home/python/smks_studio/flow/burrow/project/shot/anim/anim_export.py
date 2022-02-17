@@ -541,7 +541,10 @@ class MayaPreBakeProduct(MayaAnimProduct):
 
     def build(self, job, worker):
         import maya.cmds as cmds
-        from .camera import CameraTask, MayaAnimCamWork, CameraAnimMayaProduct, CameraBaked
+        from .camera import (
+            CameraTask, MayaAnimCamWork, CameraAnimMayaProduct,
+            CameraBaked, CameraAttributesJsonProduct
+        )
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_alembic_camera
 
@@ -571,13 +574,13 @@ class MayaPreBakeProduct(MayaAnimProduct):
         worker.set_progress(3, STEPS, 'Save')
         maya_utils.save_scene(self.file_path(), worker.message)
 
-        worker.set_progress(3, STEPS, 'Save Cameras')
         shot = self._task.get_shot()
 
         try:
             camera = maya_utils.get_camera(shot.get_cameras())
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
+        worker.set_progress(3, STEPS, 'Export Camera {}'.format(camera))
 
         ref = maya_utils.get_reference_of([camera])[0]
         maya_utils.reap_reference(ref, False)
@@ -586,10 +589,14 @@ class MayaPreBakeProduct(MayaAnimProduct):
         cam_work = cam_task.get_work_of_type(MayaAnimCamWork)
         cam_product = cam_task.get_product_of_type(CameraAnimMayaProduct)
         cam_bake = cam_task.get_product_of_type(CameraBaked)
+        cam_attributes = cam_task.get_product_of_type(CameraAttributesJsonProduct, create=True)
 
-        maya_utils.export_scene(cam_work.file_path(), objects=[camera])
-        maya_utils.export_scene(cam_product.file_path(), objects=[camera], keep_reference=False)
-        export_alembic_camera(camera, cam_bake.file_path(), scale=0.1)
+        maya_utils.export_scene(cam_work.file_path(), objects=[camera],
+                                messager=worker.message)
+        maya_utils.export_scene(cam_product.file_path(), objects=[camera], keep_reference=False,
+                                messager=worker.message)
+        export_alembic_camera(camera, cam_bake.file_path(), scale=0.1, messager=worker.message)
+        cam_attributes.export(cam_attributes.file_path(), worker)
         cam_task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
 
         worker.set_progress(STEPS, STEPS, 'Publish')
@@ -604,7 +611,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
             for product in (cam_work, cam_product):
                 product.file.do_publish(message, False)
                 product.file.touch()
-            for product in (anim_product, cam_bake):
+            for product in (anim_product, cam_bake, cam_attributes):
                 product.file.do_publish(message, validate)
                 product.file.touch()
             self.do_publish(message, validate)

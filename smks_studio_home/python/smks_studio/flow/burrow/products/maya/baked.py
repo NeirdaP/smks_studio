@@ -156,11 +156,11 @@ class MayaActorAnimBaked(MayaAnimBaked):
         self.link_to_asset()
 
         source = self.main_source.get()
-        product_file = self.file.path()
 
         namespace = self.namespace.get()
         asset_name = self.asset_from.get().name()
-        maya_name = "%s:%s" % (namespace, asset_name)
+        filepath = self.file_path()
+        scale = self.SCALE
 
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
@@ -169,8 +169,8 @@ class MayaActorAnimBaked(MayaAnimBaked):
         if not root:
             worker.message("%s is not found in maya" % namespace)
 
-        #worker.set_progress(1, 3, 'reaping _references.')
-        #maya_utils.reap_references(worker.message)
+        # worker.set_progress(1, 3, 'reaping _references.')
+        # maya_utils.reap_references(worker.message)
 
         # reload reference
         maya_utils.load_reference(namespace)
@@ -183,15 +183,26 @@ class MayaActorAnimBaked(MayaAnimBaked):
         else:
             maya_utils.switch_eval_mode("dg")
 
+        # EXPORT ABC
+        maya_utils.load_reference(namespace)
+
         meshes = maya_utils.list_set_content("{}:{}".format(namespace, bake.get_bksn_name(asset_name)))
         meshes = maya_utils.get_shapes(meshes, worker.message)
 
         try:
-            abc.double_alembic_export(meshes, product_file, start=range[0], end=range[1],
-                                      scale=0.1, messager=worker.message)
-        except:
-            abc.double_alembic_export_by_geocache(meshes, product_file, start=range[0], end=range[1],
-                                                  scale=0.1, messager=worker.message)
+            abc.double_alembic_export(meshes, filepath, start=range[0], end=range[1],
+                                      scale=scale)
+        except Exception as error:
+            worker.message("%s : cannot export normal abc because %s" % (namespace, error))
+            maya_utils.reference_roots(namespace)
+            maya_utils.reap_reference(namespace, False)
+            try:
+                abc.double_alembic_export_by_geocache(meshes, filepath, start=range[0], end=range[1],
+                                                      scale=scale)
+            except Exception as error:
+                import traceback
+                traceback.print_exc()
+                raise RuntimeError("%s : cannot export geocache because %s" % (namespace, error))
 
         worker.set_progress(1, 2, 'Publishing Bake.')
         if job.do_publish.get():
