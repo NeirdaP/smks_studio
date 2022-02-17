@@ -1707,10 +1707,16 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("Import of %s failed: cannot find neither root nor collection" % namespace)
             return
 
-        for asset_object in asset_col.objects:
+        referenced = []
+        for asset_object in asset_col.all_objects:
             if not asset_object.parent:
-                print("{} imported into reference {}".format(asset_object, namespace))
+                referenced.append(asset_object.name)
                 asset_object["reference_id"] = namespace
+
+        if len(referenced) > 5:
+            worker.message("{} roots have been imported".format(len(referenced)))
+        else:
+            worker.message("{} have been imported".format(', '.join(referenced)))
 
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
