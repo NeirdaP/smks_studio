@@ -1347,7 +1347,7 @@ class BlenderLightingWork(BlenderWork):
 
         self._task.inputs.update_from_casting()
 
-        if self is BlenderLightingWork:
+        if type(self) is BlenderLightingWork:
             # Add Keyshot to the inputs
             keyshot_product = self._shot.get_keyshot_task_product(self._task)
             if keyshot_product:
@@ -1398,6 +1398,13 @@ class BlenderLightingWork(BlenderWork):
 
             self._task.inputs.update_from_casting()
 
+            if type(self) is BlenderLightingWork:
+                # Add Keyshot to the inputs
+                keyshot_product = self._shot.get_keyshot_task_product(self._task)
+                if keyshot_product:
+                    self._task.inputs.add_input_from_product(keyshot_product)
+                    self._task.inputs.touch()
+
             missing_assets = []
             to_update = []
             asset_col_lists = set()
@@ -1410,8 +1417,7 @@ class BlenderLightingWork(BlenderWork):
                     missing_assets.append(asset_col.get("reference_id"))
                     utils.remove_all_in_collection(asset_col)
 
-            for i in range(5):
-                bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
+            bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
 
             errors = []
             for obj_input in self._task.inputs.mapped_items():
@@ -1441,7 +1447,8 @@ class BlenderLightingWork(BlenderWork):
                         missing_assets.append(namespace)
 
                 if missing_assets:
-                    if "," in namespace and any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
+                    if "," in namespace and \
+                            any(sub_namespace in list(namespace.split(", ")) for sub_namespace in missing_assets):
                         to_update.append(obj_input)
                     elif namespace in missing_assets:
                         to_update.append(obj_input)
@@ -1466,13 +1473,18 @@ class BlenderLightingWork(BlenderWork):
                 else:
                     logger.info("Input object {} isn't an AssetActor or a ProductRef".format(obj_input))
                     continue
+
+                if not root_name:
+                    logger.debug('No root founded for input object {}'.format(obj_input))
+                    continue
                 try:
-                    if root_name['lock_asset'] == 1 and isinstance(product, MayaActorAnimBaked) or \
-                            isinstance(product, MayaActorLayoutBaked):
-                        print('This element is locked and cannot be modified')
+                    if root_name['lock_asset'] == 1 and \
+                            (isinstance(product, MayaActorAnimBaked) or isinstance(product, MayaActorLayoutBaked)):
+                        logger.info('Input object {} is locked and cannot be modified'.format(obj_input))
                         continue
-                except:
-                    pass
+                except KeyError:
+                    logger.debug('Input object {} has no root attribute lock_asset'.format(obj_input))
+                    continue
 
                 if kwargs.get("alembic"):
                     namespace = input.namespace.get()
@@ -1503,7 +1515,7 @@ class BlenderLightingWork(BlenderWork):
 
         namespace = input.namespace.get()
 
-        # GET PRODUCT
+        # Get product
         if isinstance(input, AssetActorInput):
             product = input.actor.get_actor()
         elif isinstance(input, ProductRefInput):
@@ -1646,16 +1658,17 @@ class BlenderLightingWork(BlenderWork):
             raise RuntimeError("Namespace {} isn't found in the AnimTask inputs".format(namespace))
 
     def ingest_actor_render(self, input, worker):
+        from smks_studio.flow.burrow.project.asset import MattePaintingTask
         from smks_studio.flow.common.dcc_scripts.blender.utils import create_collection, append_blender_objects, \
             import_external_scene, get_root_from_reference, find_layer_collection, replace_drivers
-
+        logger = logging.getLogger("kabaret.smks_studio.blender")
         namespace = input.namespace.get()
         actor_res = input.actor.get()
         worker.message("%s : ingest actor render" % namespace)
 
         actor_input = input.actor.get_actor()
         asset = input.asset.get()
-        if asset.ASSET_SHORT_TYPE == "MT":
+        if asset.ASSET_SHORT_TYPE == MattePaintingTask.ASSET_SHORT_TYPE:
             input.actor.set(BlenderActorRenderHI.type_name())
 
         root_col = create_collection(self.default_collection_name(), suffix=False)
@@ -1672,14 +1685,16 @@ class BlenderLightingWork(BlenderWork):
         except RuntimeError:
             worker.warning("Cannot find anim for {}".format(namespace))
             is_anim = False
-
-        import_external_scene(actor_filepath,
-                              id=namespace,
-                              instanciate=not is_anim,
-                              link=not is_anim,
-                              collection_pattern=asset_col_pattern,
-                              destination=asset_type_col)
-
+        try:
+            import_external_scene(actor_filepath,
+                                  id=namespace,
+                                  instanciate=not is_anim,
+                                  link=not is_anim,
+                                  collection_pattern=asset_col_pattern,
+                                  destination=asset_type_col)
+        except OSError as e:
+            logger.warning(e)
+            return
         asset_col = get_root_from_reference(namespace, get_type="collection")
         print("Found collection of {} {}".format(namespace, asset_col))
         if is_anim:
@@ -1719,7 +1734,7 @@ class BlenderLightingWork(BlenderWork):
             worker.warning("%s : cannot find collection" % namespace)
             return
 
-        if have_alembic(asset_collection.all_objects):
+        if not self.is_actor_anim(namespace):
             return
 
         worker.message("%s : apply ActorAnimBaked into %s" % (namespace, asset_collection))
@@ -1738,7 +1753,6 @@ class BlenderLightingWork(BlenderWork):
             path = path[-2]
             if ':' not in path:
                 return False
-
             obj_namespace, path = path.split(':', 1)
             if obj_namespace != namespace:
                 return False
@@ -1776,11 +1790,10 @@ class BlenderLightingWork(BlenderWork):
 
             if root:
                 worker.message("%s : apply actorLayoutBaked" % sub_namespace)
-                if not have_alembic(root):
+                if not self.is_actor_anim(sub_namespace):
                     asset_roots.append(root)
             else:
                 worker.warning("%s : cannot find root" % sub_namespace)
-
         def match(obj, abc_obj_path):
             return abc_obj_path.path == "/%s:locator" % obj["reference_id"]
 

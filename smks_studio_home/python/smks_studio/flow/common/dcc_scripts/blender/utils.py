@@ -291,11 +291,11 @@ def kill_instances():
 
 
 def get_library(filepath):
-    all_lib = list(filter(lambda lib: lib.filepath == filepath, bpy.data.libraries))
-    if all_lib:
-        return all_lib[0]
-    else:
-        return None
+    filepath = os.path.normpath(filepath)
+    for library in bpy.data.libraries:
+        if os.path.normpath(library.filepath) == os.path.normpath(filepath):
+            return library
+    return None
 
 
 def make_images_local(lib):
@@ -329,7 +329,7 @@ def clone_collection(collection):
 def import_external_scene(filepath, collection_pattern, id=None, link=True,
                           instanciate=True, destination=None):
     """
-        import external collection
+        Import external collection
 
         Args:
             filepath (str): Blender filepath to import
@@ -348,31 +348,26 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
 
     # if lib already exists for instance collection, use the already linked collection
     current_lib = get_library(filepath)
-
     if current_lib:
-        print("already in blender")
-        external_cols = [user for user in current_lib.users_id if isinstance(user, bpy.types.Collection) if
-                     fnmatch.fnmatch(user.name, collection_pattern)]
+        external_cols = [user for user in current_lib.users_id if isinstance(user, bpy.types.Collection) if fnmatch.fnmatch(user.name, collection_pattern)]
         if not link:
             external_cols = [clone_collection(col) for col in external_cols]
-    else:
+
+    # External cols can be empty because orphan_purge can clean things inside the unused library but keeping it
+    if not current_lib or not external_cols:
         with bpy.data.libraries.load(filepath=filepath, link=link) as (data_src, data_dst):
             data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
-
+        current_lib = get_library(filepath)
         external_cols = data_dst.collections
-
     for col in external_cols:
-
         if not id:
             id = col.name
         int_id = get_id(id)
         collection_name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
-
         if instanciate:
             instance = bpy.data.objects.new(collection_name, None)
             instance.instance_type = "COLLECTION"
             instance.instance_collection = col
-
             destination.objects.link(instance)
         else:
             destination.children.link(col)
@@ -398,10 +393,12 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
             for obj in col.all_objects:
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
-    # remove_corresponding lib if not used
+    # Remove_corresponding lib if not used
     if current_lib and not current_lib.users_id:
         print("WARNING: {} is not used".format(current_lib))
         bpy.data.libraries.remove(current_lib)
+
+
 
 
 def reference_external_scene(blender_path, library_override=False, collection_pattern='*',
@@ -808,7 +805,6 @@ def find_objects(pattern):
 
 
 def get_root_from_reference(reference_id, get_type="object"):
-
     id = get_id(reference_id)
     basename = reference_id.split("_id")[0]
     asset_root = r"^[^_]+_%s:ROOT.%03d" % (basename, id)

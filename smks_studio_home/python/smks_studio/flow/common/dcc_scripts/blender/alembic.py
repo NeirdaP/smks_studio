@@ -52,8 +52,7 @@ def create_cache_file(filepath):
 
 def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifier", **kwargs):
     """
-    assign an alembic to a list of objects
-
+    Assign an alembic to a list of objects
     :param obj_list: a list of blender object on which apply the mesh sequence cache
     :param alembic_filepath: alembic filepath to import
     :param is_match: the function to see if alembic object path match with the current object
