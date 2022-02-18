@@ -22,12 +22,13 @@ def save_file(file_path=None, save_to_recent_files=False):
     hou.hipFile.save(file_path, save_to_recent_files)
 
 
-def import_alembic(alembic_path, obj_node=None, scale=1.0):
+def import_alembic(alembic_path, name=None, obj_node=None, scale=1.0):
     """
     Imports given alembic in Houdini
     This will be a single mesh, if you want to have the whole hierarchy with all the meshes, use import_alembic_archive
     Camera alembics are not supported by this method, use import_alembic_archive instead
     :param str alembic_path: alembic path
+    :param str name: name of the node
     :param hou.ObjNode obj_node: object node that will contain the alembic
     :param float scale: scale of the imported alembic
     :return: transform node connected to the alembic
@@ -36,37 +37,40 @@ def import_alembic(alembic_path, obj_node=None, scale=1.0):
     from smks_studio.utils.file import file_size
     logger = logging.getLogger("kabaret.smks_studio.houdini")
 
-    file_name = os.path.splitext(os.path.basename(alembic_path))[0]
+    if not name:
+        name = os.path.splitext(os.path.basename(alembic_path))[0]
     if not obj_node:
-        obj_node = create_obj_node(file_name)
+        obj_node = create_obj_node(name)
 
     if file_size(alembic_path) == 0:
         logger.warning("abc {} is empty".format(alembic_path))
-    abc_node = obj_node.createNode("alembic", file_name)
+
+    abc_node = obj_node.createNode("alembic", name)
     abc_node.parm("fileName").set(alembic_path)
 
-    transform_node = obj_node.createNode("xform", "_{}".format(file_name))
+    transform_node = obj_node.createNode("xform", "_{}".format(name))
     transform_node.parm("scale").set(scale)
     transform_node.setInput(0, abc_node)
 
     return transform_node
 
 
-def import_alembic_archive(alembic_path, name=None):
+def import_alembic_archive(alembic_path, name=None, obj_node=None):
     """
     Imports given alembic in Houdini as an alembic archive
     This will import all the hierarchy of meshes
     :param str alembic_path: alembic path
     :param str name: name of the alembic archive
+    :param hou.ObjNode obj_node: object node that will contain the alembic
     :return: created alembic archive node
     :rtype: hou.ObjNode
     """
 
-    file_name = os.path.splitext(os.path.basename(alembic_path))[0]
-
+    if not obj_node:
+        obj_node = hou.node("/obj")
     if not name:
-        name = os.path.basename(alembic_path)
-    alembic_archive = hou.node("/obj").createNode('alembicarchive', name)
+        name = os.path.splitext(os.path.basename(alembic_path))[0]
+    alembic_archive = obj_node.createNode('alembicarchive', name)
     parameter = alembic_archive.parm('fileName')
     parameter.set(alembic_path)
     alembic_archive.parm('buildHierarchy').pressButton()
@@ -178,5 +182,22 @@ def merge_nodes(node_list, name=None):
         merge_node.setInput(i, node)
 
 
+def disable_all_display():
+    """
+    Function to disable display on all nodes
+    This will make viewport empty and reduce launch time drastically
+    """
 
+    nodes = hou.node("/obj").children()
+
+    for node in nodes:
+        node.setDisplayFlag(False)
+
+
+def get_node(name):
+    nodes = hou.node("/obj").allNodes()
+
+    for node in nodes:
+        if node.name() == name:
+            return node
 
