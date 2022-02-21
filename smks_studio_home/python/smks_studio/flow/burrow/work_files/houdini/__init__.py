@@ -430,6 +430,10 @@ class HoudiniFXWork(HoudiniWork):
 
         worker.set_log_filename(job.get_log_filename())
 
+        # Set frame rate
+        frame_rate = self._task.get_settings().image.frame_rate.get()
+        utils.set_frame_rate(frame_rate)
+
         # Ingest inputs
         file = self.get_work_file()
         file_path = file.path()
