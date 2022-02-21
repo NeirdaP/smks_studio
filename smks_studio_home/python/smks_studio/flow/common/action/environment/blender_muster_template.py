@@ -19,11 +19,15 @@ def install_python_environment(job=None):
     import os
     import sys
 
-    system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON_DIR)
+    system_python_dir = r"C:\software\PythonMuster" if os.path.isdir(r"C:\software\PythonMuster") else DEFAULT_PYTHON_DIR
     virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
     if not os.path.isdir(virtual_env_path):
         virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
     activate_this = os.path.join(virtual_env_path, "activate_this.py")
+
+    if not os.path.isfile(activate_this):
+        print("Cannot find %s !" % activate_this)
+        return ""
     exec(open(activate_this).read(), {'__file__': activate_this})
 
     smks_path = SMKS_PYTHON_PATH
@@ -97,7 +101,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                 else:
                     job_name = "Server"
                 now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-                log_folder = r'E:\system\profiles\fluce\Documents\DEV\MUSTER\%s\%s' % (job_name.strip().replace(':',''), platform.node())
+                log_folder = r'C:\system\MUSTER\%s\%s' % (job_name.strip().replace(':', ''), platform.node())
                 try:
                     os.makedirs(log_folder)
                 except OSError as e:
@@ -131,8 +135,8 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         self.WorkerSession = WorkerSession
         self.session = None
-        self.setID(4098)
-        self.setName("SMKS Blender Test")
+        self.setID(2045)
+        self.setName("SMKS Blender")
         self.setIconFilename("blender.png")
         self.setDescription("Blender render")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
@@ -160,10 +164,13 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         blenderFrames = MTemplateAPI.MTemplateItemFramesRange("BLENDERFRAMES", "Frames",
                                                               "Specifies the frames ranges for the rendering job in the 1-10x1s1n1,... form",
                                                               "1-10", 0, 0, 1)
-
+        blenderOutputFile = MTemplateAPI.MTemplateItemString("BLENDEROUTPUTFILE", "Output file basename",
+                                                         "Specifies the Blender output file to render", "rendered.####.png",
+                                                             0, 1, 1)
         self.addSubmissionItem(blenderFile)
         self.addSubmissionItem(blenderFrames)
         self.addSubmissionItem(blenderOutput)
+        self.addSubmissionItem(blenderOutputFile)
 
         ''' items mapping to Muster default tags '''
         self.addMapping("BLENDERFRAMES", "frames_range")
@@ -238,9 +245,18 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
             fp.write('\n')
 
     def onGetApplicationPath(self, job, chunk, clientTemplatePreferences, pathOut):
+        import subprocess
+
         if not self.session:
             self.session = self.WorkerSession(job)
         pathOut.setString(self.session.get_executable(job))
+
+        # Set Blender Settings to CUDA to optimize perf
+        if "blender" in self.session.get_executable(job):
+            blender_exe = self.session.get_executable(job)
+            script_path = r"L:\__TEMP__\jdubacq\automation\set-device-pref.py"
+            subprocess.call([blender_exe, "-b", "--python", script_path], shell=True)
+
         return MTemplateAPI.MTemplateError()
 
     def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
@@ -275,6 +291,10 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         renderCmd = "-b \"" + blenderFile + "\""
 
         renderOutpath = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUT"))
+        renderOutFilename = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUTFILE"))
+        if renderOutFilename:
+            renderOutpath = os.path.join(renderOutpath, renderOutFilename)
+
         if renderOutpath.find("#") == -1:
             sceneFile = os.path.basename(blenderFile)
             renderOutpath = os.path.join(renderOutpath, os.path.splitext(sceneFile)[0] + "####")
