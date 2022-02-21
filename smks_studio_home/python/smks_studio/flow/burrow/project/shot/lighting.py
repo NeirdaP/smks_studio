@@ -149,7 +149,6 @@ class ConfoAnimTask(BaseLightingTask):
         :param product: Product that are validate
         :return:
         """
-        from .fx import FXTask
 
         super(ConfoAnimTask, self).on_validate(product)
 
@@ -163,7 +162,7 @@ class ConfoAnimTask(BaseLightingTask):
         if isinstance(product, BlenderActorsAttributesJsonProduct):
             self.lighting_requirements += 1
 
-            for task_type in (LightingTask, FXTask):
+            for task_type in (LightingTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 next_task.inputs.add_input_from_product(product)
 
@@ -173,7 +172,7 @@ class ConfoAnimTask(BaseLightingTask):
                             next_task.inputs.remove(input.name())
 
         if type(product) is BlenderProduct:
-            for task_type in (LightingTask, FXTask):
+            for task_type in (LightingTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 work = next_task.get_default_work(create=True)
                 work.main_source.set(product)
@@ -193,7 +192,7 @@ class ConfoAnimTask(BaseLightingTask):
         if self.lighting_requirements >= 2:  # Need at least the ActorAttributesJSON and a BlenderProduct
 
             # Generate Lighting
-            for task_type in (LightingTask, FXTask):
+            for task_type in (LightingTask):
                 next_task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
                 next_task.inputs.update_from_casting()
 
