@@ -422,7 +422,7 @@ class SetTask(Asset):
 
 class CamTask(Asset):
     ASSET_TYPE = 'Cam'
-    ASSET_SHORT_TYPE = 'CAM'
+    ASSET_SHORT_TYPE = 'CM'
     FOLDER = 'CAMS'
     LONG_TYPE = 'Camera'
 
