@@ -201,3 +201,11 @@ def get_node(name):
         if node.name() == name:
             return node
 
+
+def set_frame_rate(frame_rate):
+    """
+    Sets the frame rate of the current frame
+    :param int frame_rate: frame rate
+    """
+
+    hou.setFps(frame_rate)
