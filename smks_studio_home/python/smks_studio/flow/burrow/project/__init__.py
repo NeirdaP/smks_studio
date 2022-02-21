@@ -460,7 +460,7 @@ class BurrowProject(SmksProject):
     Burrow home page, like Organ, it is mainly a list of assets and films with some settings.
 
     To initialize it, please refer to this page
-    https://www.notion.so/supamonks/DOC-Lister-les-tapes-de-Burrow-et-les-documenter-fe6ce659ea9e499196bb4bc3e168ead7
+    https://www.notion.so/supamonks/Burrow-2231f19a01604014bf07dca45588d433
     """
     open = flow.Child(Launchers).ui(hidden=True)
 
