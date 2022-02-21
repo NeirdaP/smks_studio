@@ -288,7 +288,6 @@ class ModTask(AssetProductTask):
     TYPENAME = 'Mod'
     ICON = 'mod'
 
-
     inputs = copy_child(AssetProductTask.inputs, ModInputs)
 
     @classmethod
