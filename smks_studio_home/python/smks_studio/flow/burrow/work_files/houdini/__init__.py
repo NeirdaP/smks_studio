@@ -101,11 +101,14 @@ class AbstractCopyFolderAction(SmksAction):
                 destination_file_path = os.path.join(self.destination_folder_path(), file)
                 if os.path.isfile(source_file_path):
 
-                    threading.Thread(target=copy_file, args=[source_file_path, self.destination_folder_path()],
-                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
+                    threading.Thread(target=copy_file, args=[source_file_path,
+                                                             os.path.join(self.destination_folder_path(), file)],
+                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS,
+                                             "ensure_dir_exists": True}).start()
                 else:
                     threading.Thread(target=copy_folder, args=[source_file_path, destination_file_path],
-                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
+                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS,
+                                             "ensure_dir_exists": True}).start()
 
 
 class PullCacheChoicesMirror(flow.values.MultiChoiceValue):
