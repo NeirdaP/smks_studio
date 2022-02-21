@@ -1373,13 +1373,18 @@ class ShowPlayBlastManager(flow.Action):
 
     def run(self, button):
         import maya.cmds as cmds
+        from smks_studio.utils.file import get_app_data_folder
         from smks_studio.flow.common.dcc_scripts.maya.playblast import playblast_gui
 
         self.message.set(
             "<font colot='yellow'>This function is not yet implemented.\nContact support if needed.</font>")
         scene_path = self.get_scene().path()
         dir, base = os.path.split(scene_path)
-        local_path = 'E:\\LOCAL_STORE_P' + os.path.splitdrive(dir)[-1] + '\\' + str(base.split('.', 1)[0]) + '_blasts'
+
+        user_disk = os.path.splitdrive(get_app_data_folder())[0] + os.sep
+        blast_path = dir.replace(os.path.dirname(self.root().project().path()), "LOCAL_STORE_P")
+
+        local_path = os.path.join(user_disk, blast_path, str(base.split('.', 1)[0]))
 
         default_camera = ''
         cameras = self.get_cameras()
