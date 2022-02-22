@@ -3,6 +3,7 @@ Create a clean asset hierarchy from ingest asset and export it to alembic for lo
 """
 
 import os
+import shutil
 import tempfile
 from shutil import rmtree
 
@@ -32,6 +33,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
 
     if not os.path.exists(os.path.dirname(alembic_filepath)):
         os.makedirs(os.path.dirname(alembic_filepath))
+    tmp_path = tempfile.NamedTemporaryFile(suffix='.abc', delete=False).name
 
     if not start or not end:
         start = cmds.playbackOptions(min=True, q=True)
@@ -59,7 +61,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             cmds.setAttr("%s.scaleY" % locator, scale)
             cmds.setAttr("%s.scaleZ" % locator, scale)
 
-    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (alembic_filepath, start, end)
+    cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (tmp_path, start, end)
     if root:
         messager("Bake of {} from {} to {}".format(root, start, end))
         cmd += " -root %s" % root
@@ -70,6 +72,9 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
 
     messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
+    messager("Copy to file {}".format(alembic_filepath))
+    shutil.copyfile(tmp_path, alembic_filepath)
+    os.remove(alembic_filepath)
 
 
 def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scale=1.0,
@@ -287,6 +292,9 @@ def double_alembic_export(objects_list, alembic_path, start=None, end=None, scal
 def double_alembic_export_by_geocache(objects_list, alembic_path, start=1, end=1,
                                       scale=1, messager=None):
     messager = messager if messager else utils.print_message
+
+    if not objects_list:
+        raise RuntimeError("No objects to bake !")
 
     messager("Exporting Geo caches of {} meshes".format(len(objects_list)))
     temp_file = utils.export_mcx_cache(objects_list, start_frame=start, end_frame=end)
