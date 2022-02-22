@@ -1253,6 +1253,25 @@ def compare_transformations(transform_1, transform_2, epsilon=0.01):
     return True
 
 
+def get_viewports_shading_type():
+    shading_type_list = []
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            shading_type_list.append(area.spaces[0].shading.type)
+    return shading_type_list
+
+
+def set_viewports_shading_type(shading_type_list):
+    """
+    Set viewports to shading type specify in a list
+    :param [str] shading_type_list: Must be 'RENDERED', 'MATERIAL', 'SOLID' or 'WIREFRAME'.
+    The list must be at least longer than
+    """
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            area.spaces[0].shading.type = shading_type_list.pop(0)
+
+
 def hide_collection(collection):
     """
     :param bpy.types.Collection collection:
