@@ -1092,9 +1092,13 @@ def get_camera(names):
 
 def get_file_outputs_as_dict():
     """
-    Analyse compositing graph node and make a dict with NodeOutputFile
+    Analyse compositing graph node and make a dict from OutputFile nodes describing all layers to
+    get/write in the images
     :return: a dict associating Output nodes with theirs layers and properties
-    dict["File Output"] = dict(layers=dict(<output_layer>: <input_layer>), properties={prop_key: prop_value})
+    result["File Output"] = dict(
+        layers=dict(<image_layer>: <render_layer>),
+        properties=dict(<prop_key>: <prop_value>)
+    )
     :rtype: dict[str, dict]
     """
     outputs = dict()
