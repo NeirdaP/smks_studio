@@ -101,11 +101,14 @@ class AbstractCopyFolderAction(SmksAction):
                 destination_file_path = os.path.join(self.destination_folder_path(), file)
                 if os.path.isfile(source_file_path):
 
-                    threading.Thread(target=copy_file, args=[source_file_path, self.destination_folder_path()],
-                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
+                    threading.Thread(target=copy_file, args=[source_file_path,
+                                                             os.path.join(self.destination_folder_path(), file)],
+                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS,
+                                             "ensure_dir_exists": True}).start()
                 else:
                     threading.Thread(target=copy_folder, args=[source_file_path, destination_file_path],
-                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS}).start()
+                                     kwargs={"logger": logger.info, "if_exists_behavior": UPDATE_IF_EXISTS,
+                                             }).start()
 
 
 class PullCacheChoicesMirror(flow.values.MultiChoiceValue):
@@ -429,6 +432,10 @@ class HoudiniFXWork(HoudiniWork):
         from smks_studio.flow.common.dcc_scripts.houdini import utils
 
         worker.set_log_filename(job.get_log_filename())
+
+        # Set frame rate
+        frame_rate = self._task.get_settings().image.frame_rate.get()
+        utils.set_frame_rate(frame_rate)
 
         # Ingest inputs
         file = self.get_work_file()
