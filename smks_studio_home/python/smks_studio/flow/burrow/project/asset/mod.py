@@ -303,7 +303,7 @@ class ModTask(AssetProductTask):
         return "Mod"
 
     def available_work_types(self):
-        return [MayaWork, BlenderWork]
+        return [MayaModWork, BlenderWork]
 
     def get_default_work_type(self, for_basename=''):
         return MayaModWork
