@@ -109,7 +109,7 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
                     if attr == 'type':
                         continue
                     if not attr.startswith('_') and type(getattr(modifier, attr)) in (bool, str, int, float,):
-                            if not modifier.is_property_readonly(attr):
+                        if not modifier.is_property_readonly(attr):
                             attrs[attr] = getattr(modifier, attr)
                 modifiers.append(dict(
                     name=modifier.name,
@@ -126,6 +126,9 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
                     except Exception as e:
                         print(e)
 
+        # freeze transforms because anim cache already set its own transforms and could
+        # be in conflict with original transforms (e.g. if rotation is not null, normals
+        # will be flipped)
         try:
             blender_utils.freeze_transforms([obj])
         except RuntimeError as e:
