@@ -56,16 +56,9 @@ class SupaSaveAction(SmksAction):
             logger = logging.getLogger('kabaret.smks_studio.blender')
             logger.info("No working path has been founded")
         else:
-
-            current_shading_types = utils.get_viewports_shading_type()
-            # Set all viewport into Wireframe mode before saving
-            utils.set_viewports_shading_type(len(current_shading_types)*['WIREFRAME'])
-
             utils.save_scene(filepath=work_file_path)
             work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
 
-            # Set all viewport to their previous statement
-            utils.set_viewports_shading_type(current_shading_types)
             self._work.touch()
 
 
@@ -84,12 +77,19 @@ class BlenderContext(SmksObject):
         # if not self._blender_edit.is_batch_mode(''):
         #     session = self.root().session()
         #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+
+        logger.info("Set viewports to Wireframe")
+        current_shading_types = utils.get_viewports_shading_type()
+        utils.set_viewports_shading_type(len(current_shading_types) * ['WIREFRAME'])
 
 class DefaultBlenderContext(BlenderContext):
 
-    def load(self):
+    def configure_blender(self):
         import os
         import bpy
+
         logger = logging.getLogger('kabaret.smks_studio.blender')
 
         try:
@@ -171,6 +171,10 @@ class DefaultBlenderContext(BlenderContext):
             except Exception as e:
                 print(e)
             scene.cycles.use_preview_denoising = True
+
+    def load(self):
+        super(DefaultBlenderContext, self).load()
+        self.configure_blender()
 
 
 class BlenderEdit(EditAction):
