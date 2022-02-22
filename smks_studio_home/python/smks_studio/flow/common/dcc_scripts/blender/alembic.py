@@ -28,7 +28,7 @@ def create_cache_file(filepath):
     :return file_cache object: the created cache file
     """
 
-    # check if exists
+    # Check if exists
     cache_file = get_cache_file(filepath)
     if cache_file:
         return cache_file
@@ -84,6 +84,10 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
         if mode == "modifier" and obj.type in ("CURVE", "MESH"):
             modifier = obj.modifiers.new(name="MeshSequenceCache", type='MESH_SEQUENCE_CACHE')
         elif mode == "constraint" and obj.type in ("CURVE", "MESH", "EMPTY"):
+            for constraint in obj.constraints:  # Clean TRANSFORM_CACHE constraint before
+                if not constraint.type == "TRANSFORM_CACHE":
+                    continue
+                obj.constraints.remove(constraint)
             modifier = obj.constraints.new("TRANSFORM_CACHE")
         else:
             continue
@@ -306,5 +310,9 @@ def import_alembic(alembic_path, namespace="", if_exists_behavior=UPDATE_IF_EXIS
     else:
         collection = bpy.context.collection
     set_active_collection(collection.name)
+
+    if not cache_file:
+        cache_file = create_cache_file(alembic_path)
+
     bpy.ops.wm.alembic_import(filepath=alembic_path, relative_path=False, **kwargs)
     return bpy.context.selected_objects

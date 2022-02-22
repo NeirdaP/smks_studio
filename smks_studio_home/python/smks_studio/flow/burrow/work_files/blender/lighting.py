@@ -48,30 +48,34 @@ class SelectAsset(flow.Action):
         return False
 
 
-class UpdateInputsAction(flow.Action):
+class UpdateInputsAction(SmksAction):
     _task = flow.Parent(4)
     _work = flow.Parent(2)
 
-    selected_assets = flow.BoolParam(False)
-    only_missing = flow.BoolParam(True)
-    extra_attributes = flow.BoolParam(False)
-    camera = flow.BoolParam(False)
-    apply_set_dress = flow.BoolParam(False)
-    alembic = flow.BoolParam(False)
+    DEFAULT_MESSAGE = "Import asset that are not in the scene and update all assets"
+    # selected_assets = flow.BoolParam(False)
+    # only_missing = flow.BoolParam(True)
+    # extra_attributes = flow.BoolParam(False)
+    # camera = flow.BoolParam(False)
+    # apply_set_dress = flow.BoolParam(False)
+    # alembic = flow.BoolParam(False)
 
     def needs_dialog(self):
         return True
 
     def run(self, button):
 
+        if button == self.CANCEL:
+            return
+
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
-        self._work.update(only_missing=self.only_missing.get(),
-                          extra_attributes=self.extra_attributes.get(),
-                          camera=self.camera.get(),
-                          scene_description=self.apply_set_dress.get(),
-                          selected_assets=self.selected_assets.get(),
-                          alembic=self.alembic.get())
+        self._work.update(only_missing=True,
+                          extra_attributes=False,
+                          camera=True,
+                          scene_description=False,
+                          selected_assets=False,
+                          alembic=False)
 
         logger.info("Update Ended")
 
@@ -1553,6 +1557,7 @@ class BlenderLightingWork(BlenderWork):
                 else:
                     if cam:
                         bpy.data.objects.remove(cam)
+                        bpy.ops.outliner.orphans_purge()  # Delete camera cache file
             self.ingest_camera(input, worker)
 
         elif isinstance(product, ActorsAttributesJsonProduct) or \
@@ -1793,7 +1798,8 @@ class BlenderLightingWork(BlenderWork):
                 if not self.is_actor_anim(sub_namespace):
                     asset_roots.append(root)
             else:
-                worker.warning("%s : cannot find root" % sub_namespace)
+                worker.warning("Sub namespace %s : Cannot find root for ingest layout baked" % sub_namespace)
+
         def match(obj, abc_obj_path):
             return abc_obj_path.path == "/%s:locator" % obj["reference_id"]
 
