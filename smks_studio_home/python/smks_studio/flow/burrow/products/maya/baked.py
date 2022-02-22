@@ -203,6 +203,10 @@ class MayaActorAnimBaked(MayaAnimBaked):
                 import traceback
                 traceback.print_exc()
                 raise RuntimeError("%s : cannot export geocache because %s" % (namespace, error))
+            # TODO/WARNING: if something is done after the export, it cannot use this asset
+            cmds.delete("{}:*".format(namespace))
+        else:
+            maya_utils.unload_reference(namespace)
 
         worker.set_progress(1, 2, 'Publishing Bake.')
         if job.do_publish.get():
