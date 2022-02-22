@@ -271,6 +271,7 @@ class CommonResources(SmksObject, FolderMixin):
     with flow.group("Lighting"):
         aov_library = flow.Child(BlenderCommonResource)
         render_settings = flow.Child(JsonCommonResource)
+        render_layers = flow.Child(JsonCommonResource)
 
     with flow.group("Actors"):
         maya_missing_actor = flow.Child(MayaMissingActor)
@@ -466,7 +467,7 @@ class BurrowProject(SmksProject):
 
     products = flow.Child(ProductsReferences).ui(hidden=True)
     assets = flow.Child(Assets).ui(expanded=True, show_filter=True, columns_width=(25, 20, 10, 20),
-                                   default_height=250, auto_fit=False, page_size=30)
+                                   default_height=250, auto_fit=False)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
     common_resources = flow.Child(CommonResources)

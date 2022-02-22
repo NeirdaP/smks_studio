@@ -298,6 +298,10 @@ def get_library(filepath):
     return None
 
 
+def get_current_scene_path():
+    return bpy.data.filepath
+
+
 def make_images_local(lib):
     for user in lib.users_id:
         if not isinstance(user, bpy.types.Image):
@@ -1075,6 +1079,82 @@ def get_camera(names):
                 if fnmatch.fnmatch(camera.name, name):
                     return obj
     raise ValueError("Cannot find camera for names {}".format(names))
+
+
+def get_file_outputs_as_dict():
+    """
+    Analyse compositing graph node and make a dict with NodeOutputFile
+    :return: a dict associating Output nodes with theirs layers and properties
+    dict["File Output"] = dict(layers=dict(<output_layer>: <input_layer>), properties={prop_key: prop_value})
+    :rtype: dict[str, dict]
+    """
+    outputs = dict()
+    for node in bpy.context.scene.node_tree.nodes:
+        if not isinstance(node, bpy.types.CompositorNodeOutputFile):
+            continue
+        layers = dict()
+
+        # input has not valid name, we need to zip with layer_slots
+        for input, layer in zip(node.inputs.values(), node.layer_slots.values()):
+            if input.links:
+                link = input.links[0]
+                layers[layer.name] = link.from_socket.name
+
+        properties = dict()
+        # list properties of format
+        for attr in dir(node.format):
+            value = getattr(node.format, attr)
+
+            if not attr.startswith('_') and type(value) in (bool, str, int, float,):
+                if not node.format.is_property_readonly(attr):
+                    properties[attr] = value
+
+        outputs[node.name] = dict(layers=layers, properties=properties)
+    return outputs
+
+
+def set_file_outputs_from_dict(file_outputs):
+    """
+    create file outputs from a dict as exported in :py:class:`get_file_outputs_as_dict`
+    :param dict[str, dict] file_outputs: file_outputs["File Output"] = dict(
+        layers=dict(<output_layer>: <input_layer>),
+        properties={prop_key: prop_value}
+    )
+    """
+    logger = logging.getLogger('kabaret.smks_studio.blender')
+
+    scene = bpy.context.scene
+    render_layers = None
+
+    to_remove = []
+    for node in scene.node_tree.nodes:
+        if isinstance(node, bpy.types.CompositorNodeOutputFile):
+            to_remove.append(node)
+        if isinstance(node, bpy.types.CompositorNodeRLayers):
+            to_remove.append(node)
+
+    for node in to_remove:
+        scene.node_tree.nodes.remove(node)
+
+    if not render_layers:
+        render_layers = scene.node_tree.nodes.new("CompositorNodeRLayers")
+
+    for output_name, output_data in file_outputs.items():
+        node = scene.node_tree.nodes.new("CompositorNodeOutputFile")
+        node.name = output_name
+        node.layer_slots.clear()
+
+        for i, layer in enumerate(output_data['layers'].items()):
+            file_layer, render_layer = layer
+            node.layer_slots.new(file_layer)
+            try:
+                scene.node_tree.links.new(render_layers.outputs[render_layer], node.inputs[i])
+            except KeyError:
+                logger.warning("Cannot find Render Layer {} ({})".format(render_layer, file_layer))
+
+        node.format.file_format = output_data['properties']['file_format']
+        for key, value in output_data['properties'].items():
+            setattr(node.format, key, value)
 
 
 def get_user_cameras():

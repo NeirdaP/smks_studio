@@ -737,6 +737,7 @@ class AddDisplacement(flow.Action):
 
         logger.info("End of process")
 
+
 class RenderSettingJsonExport(flow.Action):
 
     EXPORT_JSON_RENDER_SETTINGS, IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Copy", "Import", "Cancel"
@@ -811,6 +812,51 @@ class RenderSettingJsonExport(flow.Action):
             self.import_render_setting()
         elif button == self.CANCEL:
             return
+
+
+class RenderLayersIOAction(SmksAction):
+
+    DEFAULT_MESSAGE = "Export or Import layers from project settings\n" \
+                      "It checks all FileOutput nodes from the compositing or" \
+                      "create them\n" \
+                      "Layers file:{}"
+    EXPORT, IMPORT = "Export Layers", "Import Layers"
+
+    def get_buttons(self):
+        render_layers = self.root().project().common_resources.render_layers
+        self.message.set(self.DEFAULT_MESSAGE.format(render_layers.path()))
+        return [self.CANCEL, self.EXPORT, self.IMPORT]
+
+    def export_layers(self):
+        import json
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        file_outputs = utils.get_file_outputs_as_dict()
+        render_layers = self.root().project().common_resources.render_layers
+        render_layers.add_to_versioning()
+        with open(render_layers.path(), 'w') as layers_file:
+            json.dump(file_outputs, layers_file, indent=4, sort_keys=True)
+        render_layers.publish.publish_message.set(
+            "Exported from {}".format(utils.get_current_scene_path())
+        )
+        return self.get_result(next_action=render_layers.publish.oid())
+
+    def import_layers(self):
+        import json
+        from smks_studio.flow.common.dcc_scripts.blender.utils import set_file_outputs_from_dict
+        render_layers = self.root().project().common_resources.render_layers
+
+        with open(render_layers.get_direct_read_path(), 'r') as layers_file:
+            file_outputs = json.load(layers_file)
+
+        set_file_outputs_from_dict(file_outputs)
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        if button == self.EXPORT:
+            return self.export_layers()
+        else:
+            return self.import_layers()
 
 
 class InitSettingsAction(SmksAction):
@@ -1058,31 +1104,32 @@ class LightingContext(BlenderContext):
     _shot = flow.Parent(2)
 
     update_inputs = flow.Child(UpdateInputsAction)
-    import_fx = flow.Child(ImportFxAction)
-    init_settings = flow.Child(InitSettingsAction)
     synchro_casting = flow.Child(SynchronizeCasting)
-    switch_actors = flow.Child(ShowActorsManager)
     view_layer_manager = flow.Child(ViewLayerManager)
     import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
 
-    use_fx_locally = flow.Child(UseFxLocallyAction)
-
-    _fx_changed_list = dict()
+    with flow.group("FX"):
+        import_fx = flow.Child(ImportFxAction)
+        use_fx_locally = flow.Child(UseFxLocallyAction)
 
     with flow.group("Muster"):
         muster = flow.Child(LightingContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
 
     with flow.group("Utils"):
+        switch_actors = flow.Child(ShowActorsManager)
         constraints_objects = flow.Child(ConstraintsObjects)
-        add_displace_to_Nebulous_Hall_Archi = flow.Child(AddDisplacement)
-        lock_asset_for_export = flow.Child(LockAssetForExport)
-        fix_canopy_damaged = flow.Child(FixCanopyDamaged)
+        # lock_asset_for_export = flow.Child(LockAssetForExport)  # check if relevant
+
+    with flow.group("Settings"):
+        init_settings = flow.Child(InitSettingsAction)
         render_settings_json_export = flow.Child(RenderSettingJsonExport)
+        render_layers_settings = flow.Child(RenderLayersIOAction)
 
     def __init__(self, parent, name):
         super(LightingContext, self).__init__(parent, name)
         self.file = self._work.file
+        self._fx_changed_list = dict()
 
     def load(self):
         import bpy
@@ -1375,7 +1422,7 @@ class BlenderLightingWork(BlenderWork):
         job.set_progress(80, 100, "Saving")
         blender_utils.save_scene(work_path)
 
-        # self.post_configure_scene(job, worker)
+        self.post_configure_scene(job, worker)
 
         if job.do_publish.get():
             job.set_progress(90, 100, "Publishing")
@@ -1620,7 +1667,15 @@ class BlenderLightingWork(BlenderWork):
         self.create_view_layers()  # Maybe wrong name for this function
 
     def post_configure_scene(self, job, worker):
-        return
+        import json
+        from smks_studio.flow.common.dcc_scripts.blender.utils import set_file_outputs_from_dict
+        render_layers = self.root().project().common_resources.render_layers
+
+        worker.message("Apply file outputs from {}".format(render_layers.path()))
+        with open(render_layers.get_direct_read_path(), 'r') as layers_file:
+            file_outputs = json.load(layers_file)
+
+        set_file_outputs_from_dict(file_outputs)
 
     def apply_blender_settings(self, scene=None):
         """
@@ -1773,7 +1828,8 @@ class BlenderLightingWork(BlenderWork):
             abc_filepath,
             is_match=matching_func,
             mode="modifier",
-            read_data={"VERT"})
+            read_data={"VERT"}
+        )
         assign_alembic_to_objects(
             obj_to_assign,
             abc_filepath,
