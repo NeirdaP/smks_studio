@@ -1445,6 +1445,8 @@ class Assets(Tasks):
     settings = flow.Child(AssetsSettings)
     default_cam = SmksConnection(CamTask)
 
+    display_limits = flow.Param(30)
+
     edit_settings = flow.Child(GoToSettings)
     ingest = flow.Child(IngestAssets)
     add_task = copy_child(Tasks.add_task).ui(label="Add Asset")  # Redefine to override the label
@@ -1515,6 +1517,8 @@ class Assets(Tasks):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
+        if not ui.get('page_size'):
+            ui["page_size"] = self.display_limits.get()
         #   Was useful to expend the map for specific UserType
         # if UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST):
         #    ui['expanded'] = True
@@ -1545,3 +1549,4 @@ class Assets(Tasks):
                     if result:
                         return result
         return None
+
