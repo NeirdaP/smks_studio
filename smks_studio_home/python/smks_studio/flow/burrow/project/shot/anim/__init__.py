@@ -384,6 +384,7 @@ class MayaAnimWork(MayaWork):
     def build(self, job, worker):
         self._task.inputs.update_from_casting()
         super(MayaAnimWork, self).build(job, worker)
+        self.touch()
 
     def update(self, **kwargs):
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
@@ -840,6 +841,7 @@ class AnimTask(BaseAnimTask):
             self.ensure_camera_product(product)
 
             self.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
+        self.touch()
 
     def send_product_to_task(self, product, task_types=None):
         for task_type in task_types:
