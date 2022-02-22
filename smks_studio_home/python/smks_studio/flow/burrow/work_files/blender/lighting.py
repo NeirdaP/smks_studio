@@ -830,7 +830,7 @@ class RenderLayersIOAction(SmksAction):
         render_layers = self.root().project().common_resources.render_layers
         render_layers.add_to_versioning()
         with open(render_layers.path(), 'w') as layers_file:
-            json.dump(file_outputs, layers_file, indent=4, sort_keys=True)
+            json.dump(file_outputs, layers_file, indent=4)
         render_layers.publish.publish_message.set(
             "Exported from {}".format(utils.get_current_scene_path())
         )
