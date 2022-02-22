@@ -1,7 +1,7 @@
 ## coding: utf-8
 
 __author__ = 'PHILIPART Boris'
-__maintainer__ = 'PHILIPART Boris', 'DURAND Zoe'
+__maintainer__ = 'PHILIPART Boris and DURAND Zoe'
 __email__ = 'boris.prt@gmail.com'
 
 import sys
