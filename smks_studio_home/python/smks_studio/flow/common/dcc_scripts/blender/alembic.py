@@ -62,7 +62,7 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
     :return bool: true if succeeded
     """
 
-    from smks_studio.flow.common.dcc_scripts.blender.utils import clean_transforms
+    from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 
     cache_file = create_cache_file(alembic_filepath)
     if not cache_file:
@@ -109,7 +109,7 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
                     if attr == 'type':
                         continue
                     if not attr.startswith('_') and type(getattr(modifier, attr)) in (bool, str, int, float,):
-                        if not modifier.is_property_readonly(attr):
+                            if not modifier.is_property_readonly(attr):
                             attrs[attr] = getattr(modifier, attr)
                 modifiers.append(dict(
                     name=modifier.name,
@@ -126,7 +126,11 @@ def assign_alembic_to_objects(obj_list, alembic_filepath, is_match, mode="modifi
                     except Exception as e:
                         print(e)
 
-        clean_transforms(obj)
+        try:
+            blender_utils.freeze_transforms([obj])
+        except RuntimeError as e:
+            logger.warning("Cannot freeze object {}: {}".format(obj, e))
+            blender_utils.clean_transforms([obj])
     return True
 
 
