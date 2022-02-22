@@ -56,8 +56,16 @@ class SupaSaveAction(SmksAction):
             logger = logging.getLogger('kabaret.smks_studio.blender')
             logger.info("No working path has been founded")
         else:
+
+            current_shading_types = utils.get_viewports_shading_type()
+            # Set all viewport into Wireframe mode before saving
+            utils.set_viewports_shading_type(len(current_shading_types)*['WIREFRAME'])
+
             utils.save_scene(filepath=work_file_path)
             work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
+
+            # Set all viewport to their previous statement
+            utils.set_viewports_shading_type(current_shading_types)
             self._work.touch()
 
 
