@@ -1020,6 +1020,7 @@ def select_collection(collection_name):
     :param (str) collection_name: Collection that will be select.
     :return: True if it has found the collection, and false if not.
     """
+    # Todo:  Investigate why it not select the collection properly
     for collection in bpy.context.view_layer.layer_collection.children:
         if collection.name == collection_name:
             bpy.context.view_layer.active_layer_collection = collection
