@@ -536,7 +536,7 @@ class ImportFxAction(SmksAction):
             bpy.context.scene.collection.children.link(fx_collection)
 
         # Select FX collection
-        select_collection("FX")
+        print(select_collection("FX"), "selection of FX collection")
 
         for object in os.listdir(root):
             object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
@@ -562,7 +562,7 @@ class ImportFxAction(SmksAction):
                         "{} object not imported because '{}' not supported".format(object_path, extension))
                     continue
                 cache_file = create_cache_file(object_path)
-                bpy.ops.mesh.primitive_cube_add()
+                bpy.ops.mesh.primitive_cube_add(align='WORLD')
                 split_name = os.path.splitext(object)
                 bpy.context.object.name = split_name[0]
                 bpy.context.object.data.name = split_name[0]
