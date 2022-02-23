@@ -1,3 +1,4 @@
+import logging
 import os
 
 import kabaret.flow as flow
@@ -159,7 +160,7 @@ class RemoveCastingItemAction(SmksAction):
             return
 
         casting = self._casting_item._casting
-        casting.remove(self._casting_item.namespace.get())
+        casting.remove(self._casting_item.name())
         casting.touch()
 
 
@@ -720,8 +721,17 @@ class BaseCasting(SmksMap):
         '''
         Returns a list of (namespaced) camera names usable for blast.
         '''
-        return ["%s:camera" % casting_item.namespace.get()
-                for casting_item in self.mapped_items() if casting_item.get_render_cam_name()]
+        cameras = []
+        logger = logging.getLogger("kabaret.smks_studio.casting")
+        for item in self.mapped_items():
+            asset = item.asset.get()
+            if not item.enabled.get():
+                continue
+            if not asset:
+                logger.warning("%s asset is broken" % item.name())
+                continue
+            cameras.append("%s:camera" % item.namespace.get())
+        return cameras
 
     def get_render_camera_names(self):
         '''
