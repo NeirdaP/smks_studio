@@ -549,7 +549,7 @@ class ImportFxAction(SmksAction):
 
                     bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
                                                  relative_path=False, align='WORLD', location=(0, 0, 0),
-                                                 scale=(1, 1, 1))
+                                                 scale=(1, 1, 1), rotation=(0, 0, 0))
                     bpy.context.selected_objects[0].data.is_sequence = True
                     bpy.context.selected_objects[0].data.frame_duration = len(
                         os.listdir(object_path))  # Not important if there are too much frame
@@ -562,7 +562,10 @@ class ImportFxAction(SmksAction):
                         "{} object not imported because '{}' not supported".format(object_path, extension))
                     continue
                 cache_file = create_cache_file(object_path)
-                bpy.ops.mesh.primitive_cube_add(align='WORLD')
+                bpy.ops.mesh.primitive_cube_add(align='WORLD',
+                                                location=(0, 0, 0),
+                                                rotation=(0, 0, 0),
+                                                scale=(1, 1, 1))
                 split_name = os.path.splitext(object)
                 bpy.context.object.name = split_name[0]
                 bpy.context.object.data.name = split_name[0]
