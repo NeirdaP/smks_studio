@@ -74,7 +74,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     cmds.AbcExport(j=cmd)
     messager("Copy to file {}".format(alembic_filepath))
     shutil.copyfile(tmp_path, alembic_filepath)
-    os.remove(alembic_filepath)
+    os.remove(tmp_path)
 
 
 def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scale=1.0,
