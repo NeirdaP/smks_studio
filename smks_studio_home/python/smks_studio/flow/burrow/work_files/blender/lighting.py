@@ -537,7 +537,7 @@ class ImportFxAction(SmksAction):
 
         # Select FX collection
         select_collection("FX")
-        
+
         for object in os.listdir(root):
             object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
             if os.path.isdir(object_path):
@@ -600,7 +600,10 @@ class ShowActorsManager(flow.Object):
 
 class ConstraintsObjectAction(SmksAction):
     """
-
+    Action which creates a duplication of the selected object and set to edit mode automatically.
+    And then create an empty that are constraint to the select vertices. This is useful when the
+    selected object have some Transform Cache constraint or Mesh Sequence Cache modifier because it
+    permit to select vertices in an easier way.
     """
 
     FIRST_STEP, SECOND_STEP = "1.Select Mode", "2.Apply Constraint"
