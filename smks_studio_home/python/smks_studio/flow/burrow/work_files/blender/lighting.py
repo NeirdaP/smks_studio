@@ -536,8 +536,8 @@ class ImportFxAction(SmksAction):
             bpy.context.scene.collection.children.link(fx_collection)
 
         # Select FX collection
-        print(select_collection("FX"), "selection of FX collection")
-
+        select_collection("FX")
+        
         for object in os.listdir(root):
             object_path = os.path.normpath(os.path.join(root, object))  # Blender needs normpath for reading
             if os.path.isdir(object_path):
@@ -598,7 +598,10 @@ class ShowActorsManager(flow.Object):
         switch_to_proxy = flow.Child(SwitchToActorProxy)
 
 
-class ConstraintsObjects(SmksAction):
+class ConstraintsObjectAction(SmksAction):
+    """
+
+    """
 
     FIRST_STEP, SECOND_STEP = "Select Mode", "Apply Constraint"
 
@@ -1222,7 +1225,7 @@ class LightingContext(BlenderContext):
 
     with flow.group("Utils"):
         switch_actors = flow.Child(ShowActorsManager)
-        constraints_objects = flow.Child(ConstraintsObjects)
+        constraints_objects = flow.Child(ConstraintsObjectAction)
         # lock_asset_for_export = flow.Child(LockAssetForExport)  # check if relevant
 
     with flow.group("Settings"):
