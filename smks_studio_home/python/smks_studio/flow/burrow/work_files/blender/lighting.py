@@ -600,12 +600,10 @@ class ShowActorsManager(flow.Object):
 
 class ConstraintsObjects(SmksAction):
 
-    FIRST_STEP, SECOND_STEP = "First Step", "Second Step"
+    FIRST_STEP, SECOND_STEP = "1.Select Mode", "2.Apply Constraint"
 
-    main_info = flow.StringParam("Select an object and press 'First Step' then ").ui(editor="label")
-    main_info2 = flow.StringParam("select 1 or 3 points and press 'Second Step' to create the Empty").ui(editor="label")
-
-    logger = logging.getLogger("kabaret.smks_studio.blender")
+    main_info = flow.StringParam("Select an object and press 'Select Mode' then ").ui(editor="label")
+    main_info2 = flow.StringParam("select 1 or 3 points and press 'Apply Constraint' to create the Empty").ui(editor="label")
 
     def needs_dialog(self):
         return True
@@ -642,16 +640,16 @@ class ConstraintsObjects(SmksAction):
 
         bm.to_mesh(bpy.context.object.data)
 
-
-    def first_step(self):
+    def select_mode(self):
         import bpy
+        logger = logging.getLogger("kabaret.smks_studio.blender")
         original_obj = bpy.context.object
 
         if not original_obj.type == 'MESH':
-            self.logger.info("Selected object isn't a mesh")
+            logger.info("Selected object isn't a mesh")
             return
         if bpy.context.mode == 'EDIT_MESH':
-            self.logger.info("You are already in Edit mode, please select a mesh in object mode")
+            logger.info("You are already in Edit mode, please select a mesh in object mode")
             return
         bpy.ops.object.duplicate_move()
         duplicate_obj = bpy.context.object
@@ -674,8 +672,9 @@ class ConstraintsObjects(SmksAction):
             bpy.ops.constraint.apply(constraint="Transform Cache")
         bpy.ops.object.mode_set(mode='EDIT')
 
-    def second_step(self):
+    def apply_constraint(self):
         import bpy
+        logger = logging.getLogger("kabaret.smks_studio.blender")
 
         bpy.ops.object.mode_set(mode='OBJECT')
         selected_vertices = set()
@@ -684,7 +683,7 @@ class ConstraintsObjects(SmksAction):
                 selected_vertices.add(vertex)
 
         if not (len(selected_vertices) == 1 or len(selected_vertices) == 3):
-            self.logger.info("Number of vertices must be 1 or 3")
+            logger.info("Number of vertices must be 1 or 3")
             bpy.ops.object.mode_set(mode='EDIT')
             return
 
@@ -710,10 +709,10 @@ class ConstraintsObjects(SmksAction):
         if button == self.CANCEL:
             return
         elif button == self.FIRST_STEP:
-            self.first_step()
+            self.select_mode()
             return self.get_result(close=False)
         elif button == self.SECOND_STEP:
-            self.second_step()
+            self.apply_constraint()
             return self.get_result(close=False)
 
 
