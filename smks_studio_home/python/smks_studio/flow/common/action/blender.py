@@ -80,6 +80,7 @@ class BlenderContext(SmksObject):
         from smks_studio.flow.common.dcc_scripts.blender import utils
         logger = logging.getLogger('kabaret.smks_studio.blender')
 
+        # We set the viewports to wireframe to optimize the opening of Blender
         logger.info("Set viewports to Wireframe")
         current_shading_types = utils.get_viewports_shading_type()
         utils.set_viewports_shading_type(len(current_shading_types) * ['WIREFRAME'])
