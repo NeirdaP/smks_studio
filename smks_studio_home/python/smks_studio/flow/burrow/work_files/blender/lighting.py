@@ -600,13 +600,13 @@ class ShowActorsManager(flow.Object):
 
 class ConstraintsObjectAction(SmksAction):
     """
-    Action which creates a duplication of the selected object and set to edit mode automatically.
+    Action that create a duplication of the selected object and set to edit mode automatically.
     And then create an empty that are constraint to the select vertices. This is useful when the
     selected object have some Transform Cache constraint or Mesh Sequence Cache modifier because it
     permit to select vertices in an easier way.
     """
 
-    FIRST_STEP, SECOND_STEP = "Select Mode", "Apply Constraint"
+    FIRST_STEP, SECOND_STEP = "1.Select Mode", "2.Apply Constraint"
 
     main_info = flow.StringParam("Select an object and press 'Select Mode' then ").ui(editor="label")
     main_info2 = flow.StringParam("select 1 or 3 points and press 'Apply Constraint' to create the Empty").ui(editor="label")
