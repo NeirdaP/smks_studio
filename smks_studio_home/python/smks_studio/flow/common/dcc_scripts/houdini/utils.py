@@ -1,7 +1,9 @@
 import logging
 import os
 
-
+ALEMBIC_GROUP_NAME = "Alembics"
+ALEMBIC_MERGE_NAME = "Alembics_Merge"
+FBX_GROUP_NAME = "FBXs"
 
 try:
     import hou
@@ -123,7 +125,7 @@ def create_subnet_node(name=None, color=(1, 1, 1)):
     :param str name: name of the created node
     :param color: color of the created node
     :return: created subnet node
-    :rtype: hou.ObjNode
+    :rtype: hou.ObjNode subnet
     """
 
     subnet_node = hou.node("/obj").createNode("subnet", name)
@@ -165,18 +167,20 @@ def set_frame_range(start_frame, end_frame):
     hou.setFrame(start_frame)
 
 
-def merge_nodes(node_list, name=None):
+def merge_nodes(node_list, merge_node=None, name=None):
     """
     Connect all given nodes in a merge node
     All objects need to be under the same object
     :param list[hou.SopNode] node_list: list of nodes that will be connected to a merge node
+    :param hou.SopNode merge_node: merge node
     :param str name: name of the created merge node
     :return: created merge node
     :rtype: hou.SopNode
     """
 
-    obj_node = node_list[0].parent()
-    merge_node = obj_node.createNode("merge", name)
+    if not merge_node:
+        obj_node = node_list[0].parent()
+        merge_node = obj_node.createNode("merge", name)
 
     for i, node in enumerate(node_list):
         merge_node.setInput(i, node)
@@ -195,6 +199,12 @@ def disable_all_display():
 
 
 def get_node(name):
+    """
+    Gets the node in the houdini scene from the given name
+    :param str name: houdini node name
+    :return: houdini node
+    :rtype: hou.Node
+    """
     nodes = hou.node("/obj").allNodes()
 
     for node in nodes:
@@ -209,3 +219,44 @@ def set_frame_rate(frame_rate):
     """
 
     hou.setFps(frame_rate)
+
+
+def get_alembic_group():
+    """
+    Finds the alembic group node, or creates it if does not exist
+    :return: alembic group node
+    :rtype: hou.ObjNode
+    """
+    node = get_node(ALEMBIC_GROUP_NAME)
+    if not node:
+        node = create_obj_node(ALEMBIC_GROUP_NAME)
+
+    return node
+
+
+def get_fbx_group():
+    """
+    Finds the fbx group node, or creates it if does not exist
+    :return: fbx group subnet node
+    :rtype: hou.ObjNode subnet
+    """
+
+    node = get_node(FBX_GROUP_NAME)
+    if not node:
+        node = create_subnet_node(FBX_GROUP_NAME)
+
+    return node
+
+
+def get_alembic_merge_node():
+    """
+    Finds the alembic merge node, or creates it if does not exist
+    :return: merge node
+    :rtype: hou.SopNode merge
+    """
+    alembic_group = get_alembic_group()
+    node = get_node(ALEMBIC_MERGE_NAME)
+    if not node:
+        node = alembic_group.createNode("merge", ALEMBIC_MERGE_NAME)
+
+    return node
