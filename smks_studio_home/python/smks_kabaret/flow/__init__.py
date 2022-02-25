@@ -105,7 +105,7 @@ class HelpAction(flow.Action):
         except AttributeError:
             return False
         else:
-            return bool(self._parent.__doc__)
+            return False  # bool(self._parent.__doc__)
 
     def doc_link(self):
         class_ = self._parent.__class__
