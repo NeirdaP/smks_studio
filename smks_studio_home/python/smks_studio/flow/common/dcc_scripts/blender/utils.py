@@ -1008,6 +1008,7 @@ def select_collection(collection_name):
     :param (str) collection_name: Collection that will be select.
     :return: True if it has found the collection, and false if not.
     """
+    # Todo:  Investigate why it not select the collection properly
     for collection in bpy.context.view_layer.layer_collection.children:
         if collection.name == collection_name:
             bpy.context.view_layer.active_layer_collection = collection
@@ -1239,6 +1240,25 @@ def compare_transformations(transform_1, transform_2, epsilon=0.01):
         if diff > epsilon:
             return False
     return True
+
+
+def get_viewports_shading_type():
+    shading_type_list = []
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            shading_type_list.append(area.spaces[0].shading.type)
+    return shading_type_list
+
+
+def set_viewports_shading_type(shading_type_list):
+    """
+    Set viewports to shading type specify in a list
+    :param [str] shading_type_list: Must be 'RENDERED', 'MATERIAL', 'SOLID' or 'WIREFRAME'.
+    The list must be at least longer than
+    """
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            area.spaces[0].shading.type = shading_type_list.pop(0)
 
 
 def hide_collection(collection):
