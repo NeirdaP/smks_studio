@@ -260,3 +260,13 @@ def get_alembic_merge_node():
         node = alembic_group.createNode("merge", ALEMBIC_MERGE_NAME)
 
     return node
+
+
+def get_main_window():
+    """
+    Gets the Qt main window of houdini
+    :return: houdini main window
+    :rtype: QWidget
+    """
+    return hou.qt.mainWindow()
+

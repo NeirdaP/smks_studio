@@ -1,6 +1,5 @@
 import os
 import logging
-import time
 
 from kabaret import flow
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
@@ -17,8 +16,7 @@ from smks_studio.flow.burrow.products.maya.baked import CameraBaked, MayaActorLa
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor
-
-from qtpy import QtWidgets, QtCore
+from smks_studio.gui.progress_bar import ProgressBar
 
 
 class BuildHoudiniSceneJob(HoudiniLocalJob):
@@ -380,47 +378,6 @@ class HoudiniFxCache(Folder):
         return os.path.splitext(self._work.get_work_file().path_basename())[0]
 
 
-class ProgressBar(QtWidgets.QProgressBar):
-
-    def __init__(self, window=None, name="Progress"):
-        super(ProgressBar, self).__init__()
-        if window:
-            self.setParent(window, QtCore.Qt.Window)
-
-        self.setWindowTitle(name)
-        self.setFixedSize(300, 50)
-        #self.func = func
-        self.steps = 1
-        self.current_progress = 0
-        self.goal_progress = 0
-        self.update_timer = QtCore.QTimer(self)
-        self.update_timer.timeout.connect(self._update_progress)
-        self.start()
-
-    def start(self):
-        self.show()
-        self.update_timer.start(40)
-
-    def _update_progress(self):
-
-        if self.goal_progress > self.current_progress:
-            if self.goal_progress == 100:
-                if self.goal_progress - self.current_progress < 5:
-                    self.current_progress += self.goal_progress - self.current_progress
-                else:
-                    self.current_progress += 5
-            else:
-                self.current_progress += 1
-
-        self.setValue(self.current_progress)
-
-        if self.current_progress == 100:
-            self.close()
-
-    def set_progress(self, step, max_step):
-        self.goal_progress = int(step/max_step * 100)
-
-
 class UpdateSceneAction(SmksAction):
     """
     Updates the scene with the inputs from the FXTask
@@ -431,42 +388,47 @@ class UpdateSceneAction(SmksAction):
     """
     _context = flow.Parent()
     ICON = "update"
-    DEFAULT_MESSAGE = "This will import all the objects contained in the task's inputs" \
-                      "that are not currently in the scene."
     OK, CANCEL = "Update", "Cancel"
 
     def __init__(self, parent, name):
         super(UpdateSceneAction, self).__init__(parent, name)
-        self.progress_bar = None
+
+    def get_buttons(self):
+        self.message.set("This will import all the objects contained in the task's inputs "
+                         "that are not currently in the scene.<font color = 'orange'> "
+                         "<b> <br> <br> This may freeze the scene for some time if some heavy files "
+                         "like FBXs are imported</b> <font/>")
+        return [self.CANCEL, self.OK]
 
     def needs_dialog(self):
         return True
 
     def run(self, button):
-        import time
-        import hou
-
-        import sys
         import threading
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
 
         if button == self.CANCEL:
             return
-        houdini_window = hou.qt.mainWindow()
 
-        self.progress_bar = ProgressBar(houdini_window)
+        houdini_window = utils.get_main_window()
 
-        threading.Thread(target=self.update_scene).start()
+        progress_bar = ProgressBar(houdini_window)
 
-        print("ZUPER")
+        threading.Thread(target=self.update_scene, args=[progress_bar]).start()
 
     def update_scene(self, worker=None):
-        import hou
+        """
+        Main process of the UpdateSceneAction called by run method
+        :param worker: Handles the progress bar
+        """
         from smks_studio.flow.common.dcc_scripts.houdini import utils
+        import hou
         work = self._context.get_work()
         inputs = sorted(work._task.inputs.mapped_items(), key=work.get_input_priority)
         steps = len(inputs)
         imported = False
         actor_layout_exists = False
+
         for i, ipt in enumerate(inputs):
             if worker:
                 worker.set_progress(i+1, steps)
@@ -606,7 +568,6 @@ class HoudiniFXWork(HoudiniWork):
         """
 
         from smks_studio.flow.common.dcc_scripts.houdini import utils
-        import hou
 
         worker.set_log_filename(job.get_log_filename())
 
