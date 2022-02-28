@@ -121,6 +121,14 @@ class SmksGroupField(GroupField):
         return super(SmksGroupField, self).sizeHint(column) * 1.2
 
 
+class SmksParamField(ParamField):
+
+    def update_content(self):
+        super(SmksParamField, self).update_content()
+        self.setToolTip(0, self.ui_config.get("tooltip") or "No Tooltip, ask the dev to add it !")
+        self.setToolTip(1, self.ui_config.get("tooltip") or "No Tooltip, ask the dev to add it !")
+
+
 class SmksFlowForm(FlowForm):
 
     form_building_ended = QtCore.Signal()
@@ -145,7 +153,7 @@ class SmksFlowForm(FlowForm):
             return SmksMapField(parent_item, session, related_oid, ui_config)
 
         if relation_type in ('Param', 'Computed'):
-            field = ParamField(parent_item, session,
+            field = SmksParamField(parent_item, session,
                                related_oid, ui_config)
             if relation_type == 'Computed':
                 field.set_read_only()
