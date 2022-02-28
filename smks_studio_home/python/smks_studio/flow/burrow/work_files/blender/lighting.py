@@ -549,7 +549,7 @@ class ImportFxAction(SmksAction):
 
                     bpy.ops.object.volume_import(filepath=filepath, directory=object_path,
                                                  relative_path=False, align='WORLD', location=(0, 0, 0),
-                                                 scale=(1, 1, 1))
+                                                 scale=(1, 1, 1), rotation=(0, 0, 0))
                     bpy.context.selected_objects[0].data.is_sequence = True
                     bpy.context.selected_objects[0].data.frame_duration = len(
                         os.listdir(object_path))  # Not important if there are too much frame
@@ -562,7 +562,10 @@ class ImportFxAction(SmksAction):
                         "{} object not imported because '{}' not supported".format(object_path, extension))
                     continue
                 cache_file = create_cache_file(object_path)
-                bpy.ops.mesh.primitive_cube_add()
+                bpy.ops.mesh.primitive_cube_add(align='WORLD',
+                                                location=(0, 0, 0),
+                                                rotation=(0, 0, 0),
+                                                scale=(1, 1, 1))
                 split_name = os.path.splitext(object)
                 bpy.context.object.name = split_name[0]
                 bpy.context.object.data.name = split_name[0]
@@ -595,22 +598,128 @@ class ShowActorsManager(flow.Object):
         switch_to_proxy = flow.Child(SwitchToActorProxy)
 
 
-class ConstraintsObjects(flow.Action):
+class ConstraintsObjectAction(SmksAction):
+    """
+    Action which creates a duplication of the selected object and set to edit mode automatically.
+    And then create an empty that are constraint to the select vertices. This is useful when the
+    selected object have some Transform Cache constraint or Mesh Sequence Cache modifier because it
+    permit to select vertices in an easier way.
+    """
+
+    FIRST_STEP, SECOND_STEP = "1.Select Mode", "2.Apply Constraint"
+
+    main_info = flow.StringParam("Select an object and press 'Select Mode' then ").ui(editor="label")
+    main_info2 = flow.StringParam("select 1 or 3 points and press 'Apply Constraint' to create the Empty").ui(editor="label")
 
     def needs_dialog(self):
-        return False
+        return True
+
+    def get_buttons(self):
+        return [self.FIRST_STEP, self.SECOND_STEP, self.CANCEL]
+
+    @staticmethod
+    def select_vertices(mesh, vertices_list):
+        """
+        Select all vertices with similar index of a mesh with a given vertices list.
+        Warning : It will also deselect previous selection
+        :param mesh: mesh object
+        :param vertices_list: list of vertices
+        """
+        import bpy
+        import bmesh
+
+        bm = bmesh.new()  # Create an empty BMesh
+        bm.from_mesh(mesh)
+
+        # To deselect vertices you need to deselect faces(polygons) and edges at first
+        for edge in bm.edges:
+            edge.select = False
+        for face in bm.faces:
+            face.select = False
+
+        for vertice in bm.verts:
+            vertice.select = False
+            for selected_vertice in vertices_list:
+                if vertice.index == selected_vertice.index:
+                    vertice.select = True
+                    break
+
+        bm.to_mesh(bpy.context.object.data)
+
+    def select_mode(self):
+        import bpy
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+        original_obj = bpy.context.object
+
+        if not original_obj.type == 'MESH':
+            logger.info("Selected object isn't a mesh")
+            return
+        if bpy.context.mode == 'EDIT_MESH':
+            logger.info("You are already in Edit mode, please select a mesh in object mode")
+            return
+        bpy.ops.object.duplicate_move()
+        duplicate_obj = bpy.context.object
+        duplicate_obj['original_name'] = original_obj.name
+
+        # Blender will crash if it haven't a constraint or mesh sequence cache to apply
+        # See https://developer.blender.org/T96032 for more info
+        try:
+            bpy.context.object.modifiers['MeshSequenceCache']
+        except KeyError:
+            pass
+        else:
+            bpy.ops.object.modifier_apply(modifier="MeshSequenceCache")
+
+        try:
+            bpy.context.object.constraints['Transform Cache']
+        except KeyError:
+            pass
+        else:
+            bpy.ops.constraint.apply(constraint="Transform Cache")
+        bpy.ops.object.mode_set(mode='EDIT')
+
+    def apply_constraint(self):
+        import bpy
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        bpy.ops.object.mode_set(mode='OBJECT')
+        selected_vertices = set()
+        for vertex in bpy.context.object.data.vertices:
+            if vertex.select:
+                selected_vertices.add(vertex)
+
+        if not (len(selected_vertices) == 1 or len(selected_vertices) == 3):
+            logger.info("Number of vertices must be 1 or 3")
+            bpy.ops.object.mode_set(mode='EDIT')
+            return
+
+        original_name = bpy.context.object['original_name']
+        empty_name = "Empty_{}".format(original_name)
+        bpy.ops.object.delete()
+
+        bpy.ops.object.empty_add(type='PLAIN_AXES', align='WORLD', location=(0, 0, 0), rotation=(0, 0, 0),
+                                 scale=(1, 1, 1))
+        bpy.context.object.name = empty_name
+        bpy.data.objects[empty_name].select_set(False)
+        bpy.context.view_layer.objects.active = bpy.data.objects[original_name]
+
+        self.select_vertices(bpy.context.object.data, selected_vertices)
+
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.data.objects[empty_name].select_set(True)
+
+        bpy.ops.object.vertex_parent_set()
+        bpy.ops.object.mode_set(mode='OBJECT')
 
     def run(self, button):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
-        source = bpy.context.object
-        empty = bpy.context.selected_objects[0]
-
-        if source.type == "MESH" and any([v.select for v in source.data.vertices]):
-            bpy.ops.object.vertex_parent_set()
-        else:
-            utils.copy_position(source, empty)
+        if button == self.CANCEL:
+            return
+        elif button == self.FIRST_STEP:
+            self.select_mode()
+            return self.get_result(close=False)
+        elif button == self.SECOND_STEP:
+            self.apply_constraint()
+            return self.get_result(close=False)
 
 
 class LockAssetForExport(SmksAction):
@@ -1108,6 +1217,7 @@ class LightingContext(BlenderContext):
     view_layer_manager = flow.Child(ViewLayerManager)
     import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
 
+
     with flow.group("FX"):
         import_fx = flow.Child(ImportFxAction)
         use_fx_locally = flow.Child(UseFxLocallyAction)
@@ -1118,7 +1228,7 @@ class LightingContext(BlenderContext):
 
     with flow.group("Utils"):
         switch_actors = flow.Child(ShowActorsManager)
-        constraints_objects = flow.Child(ConstraintsObjects)
+        constraints_objects = flow.Child(ConstraintsObjectAction)
         # lock_asset_for_export = flow.Child(LockAssetForExport)  # check if relevant
 
     with flow.group("Settings"):
