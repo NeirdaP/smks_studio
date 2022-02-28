@@ -23,7 +23,7 @@ from smks_studio.flow.common.file.reviewable import ReviewableFolder
 
 from smks_studio.flow.common.file.file import Versionable
 
-from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.common.file.versioning import PublishAll as _PublishAll
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
@@ -186,6 +186,8 @@ class CopyWritePath(SmksAction):
             from qtpy import QtWidgets
         except ImportError:
             return False
+        if 'details' in context:
+            return False
         return True
 
     def run(self, button):
@@ -272,6 +274,14 @@ class ChangeWorkTypeAction(flow.Action):
         self._map.touch()
 
 
+class PublishAll(_PublishAll):
+
+    def allow_context(self, context):
+        if 'details' in context:
+            return False
+        return super(PublishAll, self).allow_context(context)
+
+
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     INGEST_PRIORITY = 100
 
@@ -295,7 +305,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     with flow.group("More Actions"):
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
         reset_main_source = flow.Child(ResetMainSourceAction)
-        sanity_checks = flow.Child(SanityCheckerAction)
+        sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
         copy_write_path = flow.Child(CopyWritePath)
         change_work_type = flow.Child(ChangeWorkTypeAction)
         remove = flow.Child(RemoveWorkAction)

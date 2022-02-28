@@ -723,8 +723,8 @@ class Muster(SmksObject):
             self, template_id, dept, asset_name,
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, fps, image_width, image_height, format, use_scene_settings,
-            environment, template_params, pools='SUPA_ALL', priority=1, packet_size=5, paused=True,
-            job_folder_path=[],
+            environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
+            packet_size=5, paused=True, job_folder_path=[],
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
@@ -770,17 +770,23 @@ class Muster(SmksObject):
         job_env['SMKS_BLENDER_RENDER_CAM'] = cam_name
         job_env['SMKS_BLENDER_USE_SCENE_SETTINGS'] = str(use_scene_settings)
 
-        messager("Configure Job for %r\nprogress:%r" % (cam_name, 20))
-        target = dict()
+        if not layers:
+            layers = ['']
 
-        destination_folder = render_folders.ensure_version_exists(version, in_repo=True)
-        target['job_name'] = self.get_job_name(project_name, scene_path, version, '', cam_name)
-        target['job_file'] = scene_path
-        target['frames'] = frames
-        target['job_output_folder'] = destination_folder
-        target['env'] = job_env.copy()
+        for layer in layers:
+            target = dict()
+            render_name = layer
+            messager("Configure Job for %s %s\nprogress:%r" % (cam_name, layer, 20))
 
-        jobs.append(target)
+            destination_folder = render_folders.ensure_version_exists(version, in_repo=True)
+            target['job_name'] = self.get_job_name(project_name, scene_path, version, '', render_name)
+            target['job_file'] = scene_path
+            target['frames'] = frames
+            target['job_output_folder'] = destination_folder
+            target['env'] = job_env.copy()
+            target['env']['SMKS_BLENDER_RENDER_LAYER'] = str(layer)
+
+            jobs.append(target)
 
         specific_params = {
             'MAYADIGITS': ('int', 1),
