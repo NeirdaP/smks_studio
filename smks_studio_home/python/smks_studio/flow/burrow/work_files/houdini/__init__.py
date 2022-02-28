@@ -381,10 +381,10 @@ class HoudiniFxCache(Folder):
 class UpdateSceneAction(SmksAction):
     """
     Updates the scene with the inputs from the FXTask
-    If it's not found in the scene, it's imported in the Houdini Scene.
-    Else it is not imported even if the input has a different version than the one in the scene
-    We do this cause hard imports in houdini like fbxs are not meant to be updated automatically
-    to avoid the FX setup to break, referenced alembics in the scene are already updated by houdini.
+    If the input is not found in the scene, it's imported in the Houdini Scene
+    Otherwise it is not imported even if the input has a different version than the one in the scene
+    We do this cause hard imports in houdini like fbxs should not be updated automatically
+    to avoid the FX scene to break. Conversely, referenced alembics in the scene are already updated by houdini
     """
     _context = flow.Parent()
     ICON = "update"
@@ -458,15 +458,14 @@ class UpdateSceneAction(SmksAction):
 
                 if isinstance(ipt, ProductRefInput):
                     # if actor layout baked was imported, apply scene description, else ignore
-                    if isinstance(ipt, SceneDescriptionJson) and not actor_layout_exists:
+                    if isinstance(ipt.product.get(), SceneDescriptionJson) and not actor_layout_exists:
                         continue
+
+                    if isinstance(ipt.product.get(), MayaActorLayoutBaked):
+                        actor_layout_exists = True
+
                 work.ingest_input(ipt)
                 imported = True
-
-                if not isinstance(ipt, ProductRefInput):
-                    continue
-                if isinstance(ipt.product.get(), MayaActorLayoutBaked):
-                    actor_layout_exists = True
 
         if imported:
             work.arrange_scene()
