@@ -215,6 +215,7 @@ class BlenderWork(Work):
         self.configure_compo_outputs(scene)
 
     def configure_compo_outputs(self, scene=None):
+        import bpy
         if not scene:
             try:
                 scene = bpy.context.scene
