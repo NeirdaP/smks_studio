@@ -73,16 +73,19 @@ class BlenderContext(SmksObject):
         """
         function called when blender is kabaret session is loaded
         """
+        import bpy
         # if not self._blender_edit.is_batch_mode(''):
         #     session = self.root().session()
         #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
         from smks_studio.flow.common.dcc_scripts.blender import utils
-        logger = logging.getLogger('kabaret.smks_studio.blender')
 
-        # We set the viewports to wireframe to optimize the opening of Blender
-        logger.info("Set viewports to Wireframe")
-        current_shading_types = utils.get_viewports_shading_type()
-        utils.set_viewports_shading_type(len(current_shading_types) * ['WIREFRAME'])
+        if not bpy.app.background:
+            logger = logging.getLogger('kabaret.smks_studio.blender')
+
+            # We set the viewports to wireframe to optimize the opening of Blender
+            logger.info("Set viewports to Wireframe")
+            current_shading_types = utils.get_viewports_shading_type()
+            utils.set_viewports_shading_type(len(current_shading_types) * ['WIREFRAME'])
 
 
 class DefaultBlenderContext(BlenderContext):
