@@ -4,8 +4,6 @@
 import os
 import logging
 
-import bpy
-
 from kabaret import flow
 
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
