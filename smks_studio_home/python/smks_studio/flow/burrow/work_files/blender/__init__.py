@@ -4,6 +4,8 @@
 import os
 import logging
 
+import bpy
+
 from kabaret import flow
 
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
@@ -82,19 +84,91 @@ class BlenderWork(Work):
         else:
             super(BlenderWork, self).update(**kwargs)
 
-    def apply_blender_settings(self, scene=None):
+    def configure_render_metadata(self, scene=None):
+        import bpy
+
+        if not scene:
+            scene = bpy.context.scene
+
+        scene.render.use_stamp_date = True
+        scene.render.use_stamp_time = True
+        scene.render.use_stamp_render_time = True
+        scene.render.use_stamp_frame = True
+        scene.render.use_stamp_frame_range = True
+        scene.render.use_stamp_memory = True
+        scene.render.use_stamp_hostname = True
+        scene.render.use_stamp_camera = True
+        scene.render.use_stamp_lens = True
+        scene.render.use_stamp_scene = True
+        scene.render.use_stamp_marker = True
+        scene.render.use_stamp_filename = True
+
+        scene.render.use_placeholder = False
+
+    def configure_cycles_settings(self, settings, scene=None):
+        import bpy
+
+        if not scene:
+            scene = bpy.context.scene
+
+        if not settings:
+            settings = dict()
+
+        scene.cycles.device = settings.get("render_device", "CPU")
+
+        scene.cycles.adaptive_threshold = settings.get("render_adaptive_threshold", 0.0001)
+        scene.cycles.use_adaptive_sampling = True
+        scene.cycles.samples = settings.get("render_samples", 1024)
+        scene.cycles.preview_samples = 32
+
+        try:
+            scene.render.tile_x = settings.get("render_tiles_size", 32)
+            scene.render.tile_y = settings.get("render_tiles_size", 32)
+        except AttributeError:  # Blender 3.0 does not use tiles anymore
+            pass
+
+        scene.cycles.caustics_refractive = False
+        scene.cycles.caustics_reflective = False
+        scene.cycles.volume_bounces = 0
+        scene.cycles.transmission_bounces = 4
+        scene.cycles.transparent_max_bounces = 4
+        scene.cycles.transmission_bounces = 4
+        scene.cycles.use_animated_seed = True
+        scene.cycles.use_denoising = True
+        try:
+            if scene.cycles.device == "CPU":
+                scene.cycles.denoiser = 'OPENIMAGEDENOISE'
+            else:
+                scene.cycles.denoiser = 'OPTIX'
+        except Exception as e:
+            print(e)
+        scene.cycles.use_preview_denoising = True
+        scene.render.use_persistent_data = True
+
+    def apply_blender_render_settings(self, scene=None):
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
         import os
         import bpy
+
+        if not scene:
+            try:
+                scene = bpy.context.scene
+            except AttributeError:
+                scene = bpy.data.scenes[0]
+
         logger = logging.getLogger('kabaret.smks_studio.blender')
+        project = self.root().project()
+
+        # json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
+        # json_file = json_file.get_direct_read_path()
+        # if os.path.isfile(json_file):
+        #     apply_render_settings(json_file.path(), create_comp_tree=False)
 
         try:
             settings = self._task.get_settings().as_dict()
         except AttributeError:
-            logger.warning("Cannot find settings !")
-            return
+            settings = dict()
 
-        if not scene:
-            scene = bpy.context.scene
         engine = os.getenv("SMKS_BLENDER_RENDER_ENGINE")
         if engine:
             scene.render.engine = engine
@@ -130,59 +204,54 @@ class BlenderWork(Work):
 
         if not format:
             format = settings.get("render_format", "png")
-
         format = format.upper()
+
         scene.render.image_settings.file_format = format
         if format == "PNG":
             scene.render.image_settings.compression = 0
             scene.render.image_settings.color_depth = '8'
 
         if scene.render.engine == "CYCLES":
-            scene.cycles.device = settings.get("render_device", "CPU")
+            self.configure_cycles_settings(settings, scene)
+        self.configure_render_metadata(scene)
+        self.configure_compo_outputs(scene)
 
-            scene.cycles.adaptive_threshold = settings.get("render_adaptive_threshold", 0.0001)
-            scene.cycles.use_adaptive_sampling = True
-            scene.cycles.samples = settings.get("render_samples", 1024)
-            scene.cycles.preview_samples = 32
-
+    def configure_compo_outputs(self, scene=None):
+        if not scene:
             try:
-                scene.render.tile_x = settings.get("render_tiles_size", 32)
-                scene.render.tile_y = settings.get("render_tiles_size", 32)
-            except AttributeError:  # Blender 3.0 does not use tiles anymore
-                pass
+                scene = bpy.context.scene
+            except AttributeError:
+                scene = bpy.data.scenes[0]
 
-            scene.cycles.caustics_refractive = False
-            scene.cycles.caustics_reflective = False
-            scene.cycles.volume_bounces = 0
-            scene.cycles.transmission_bounces = 4
-            scene.cycles.transparent_max_bounces = 4
-            scene.cycles.transmission_bounces = 4
-            scene.cycles.use_animated_seed = True
-            scene.cycles.use_denoising = True
-            try:
-                if scene.cycles.device == "CPU":
-                    scene.cycles.denoiser = 'OPENIMAGEDENOISE'
-                else:
-                    scene.cycles.denoiser = 'OPTIX'
-            except Exception as e:
-                print(e)
-            scene.cycles.use_preview_denoising = True
-            scene.render.use_persistent_data = True
+        layer = os.getenv("SMKS_BLENDER_RENDER_LAYER")
+        render_path = bpy.context.scene.render.filepath
+        if layer:
+            print("Render {} into {}".format(layer, render_path))
+            print("\t({})".format(bpy.context.scene.render.frame_path()))
+            for view_layer in scene.view_layers:
+                view_layer.use = view_layer.name == layer
+        if scene.use_nodes:
+            render_path = render_path.rsplit('.', 1)[0]
+            for node in scene.node_tree.nodes:
+                if isinstance(node, bpy.types.CompositorNodeOutputFile):
+                    view_layer = ''
+                    for input in node.inputs.values():
+                        if input.links:
+                            if input.links[0].from_socket.node:
+                                view_layer = input.links[0].from_socket.node.name
+                                break
+                    node.base_path = render_path + '_' + view_layer
+                    if any('crypto' in layer.name.lower() for layer in node.layer_slots):
+                        node.base_path = node.base_path + '_Crypto'
+                    node.base_path += '.####'
+                    print("Render {} into {}".format(view_layer, node.base_path))
 
-        scene.render.use_stamp_date = True
-        scene.render.use_stamp_time = True
-        scene.render.use_stamp_render_time = True
-        scene.render.use_stamp_frame = True
-        scene.render.use_stamp_frame_range = True
-        scene.render.use_stamp_memory = True
-        scene.render.use_stamp_hostname = True
-        scene.render.use_stamp_camera = True
-        scene.render.use_stamp_lens = True
-        scene.render.use_stamp_scene = True
-        scene.render.use_stamp_marker = True
-        scene.render.use_stamp_filename = True
+    def apply_blender_settings(self, scene=None):
+        import bpy
 
-        scene.render.use_placeholder = False
+        if not scene:
+            scene = bpy.context.scene
+        self.apply_blender_render_settings(scene)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import is_image

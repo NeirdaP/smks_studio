@@ -855,6 +855,14 @@ class SmksRelative(flow.Relative):
     Implements get_child_relative_oid in parent to make this relation works
     get_child_relative_oid should take this relation as parameter and
     should return the oid of the referenced object (this oid can be relative to itself)
+
+    >>> class MyFlowObject(flow.Object):
+    >>>     child = flow.Child(flow.Object)
+    >>>     mirror = SmksRelative()
+    >>>     def get_child_relative_oid(self, relation):
+    >>>         if relation is self.mirror:
+    >>>             # be sure to use correctly class attributes cause it refer to the Relation
+    >>>             return MyFlowObject.child.real_action.oid()
     """
     _cache_dict = dict()
 
@@ -866,7 +874,6 @@ class SmksRelative(flow.Relative):
         super(SmksRelative, self).__init__(None)
         self._cached = cached
         self.related_type = default_type
-
 
     def get_relative_oid(self, owner):
         if owner.oid() in self._cache_dict and self._cached:
@@ -883,3 +890,15 @@ class SmksRelative(flow.Relative):
             self._cache_dict[owner.oid()] = self._relative_oid
         return self._relative_oid
 
+    def get_ui(self, of=None):
+        ui = dict()
+        if of is not None:
+            related = self.__get__(of)
+            if related:
+                if not ui.get('icon'):
+                    ui['icon'] = related.ICON
+                related._fill_ui(ui)
+        for key, value in self._ui.items():
+            if value:
+                ui[key] = value
+        return ui

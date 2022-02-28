@@ -1,9 +1,12 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
+import os
 import contextlib
 
 from kabaret import flow
+from smks_kabaret.flow import SmksAction
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.muster import submit as muster_submit
@@ -11,6 +14,26 @@ from smks_studio.flow.muster.render_jobs import RenderJobs
 
 from smks_studio.flow.common.action.environment import MusterTemplate
 from smks_studio.flow.common.action.environment.blender_env import BlenderEnvironment
+
+
+def get_view_layers_in_blender(result_flag=None):
+    """
+    print Render items id of the vrak stage between result_flag
+    :param result_flag:
+    """
+    import sys
+    import json
+    import bpy
+
+    print(bpy.data.filepath)
+    layers = [layer.name for layer in bpy.data.scenes[0].view_layers]
+
+    if result_flag:
+        sys.stdout.write(result_flag)
+        sys.stdout.write(json.dumps(layers))
+        sys.stdout.write(result_flag)
+
+    return layers
 
 
 class EngineValue(muster_submit.SettingValue):
@@ -25,9 +48,158 @@ class FormatValue(muster_submit.SettingValue):
         return self.root().project().settings.rendering.format.get()
 
 
+class UpdateLayersList(SmksAction):
+
+    _main_settings = flow.Parent(3)
+    _layers = flow.Parent()
+
+    OK = 'Update'
+
+    def get_blender_scene(self):
+        return self._main_settings.get_blender_scene()
+
+    def needs_dialog(self):
+        stage = self.get_blender_scene()
+        return stage is None or not os.path.exists(stage.path())
+
+    def get_buttons(self):
+        stage = self.get_blender_scene()
+        if stage is None or not os.path.exists(stage.path()):
+            self.set_error_message("Cannot find blender scene !")
+            return [self.CANCEL]
+        return [self.CANCEL, self.OK]
+
+    def _fetch_layers(self):
+        from smks_studio.utils.python import get_call_script
+        import subprocess
+        import json
+
+        scene = self.get_blender_scene()
+        scene_path = scene.path()
+        logger = logging.getLogger("kabaret.smks_studio.blender")
+
+        RESULT_FLAG = "-- Result --"
+        def_script, call_script = get_call_script(get_view_layers_in_blender,
+                                                  result_flag=RESULT_FLAG)
+        cmd = [scene.blender_edit._get_executable(''), scene_path, '--background', "--log-level", "-1",
+               "--debug-python", '--python-expr', def_script + '\n' + call_script]
+
+        logger.info("Running Blender to get layers...\nprogress:0")
+        logger.debug("Running Blender {}".format(cmd))
+
+        try:
+            result = subprocess.check_output(cmd)
+            if b"Error: " in result:
+                raise RuntimeError("Error when fetch: {}".format(result.split(b'Error:')[-1].decode()))
+            result = str(result).split(RESULT_FLAG)[-2]
+        except (subprocess.CalledProcessError, RuntimeError) as e:
+            logger.info("Fetch failed !\nprogress:100")
+            logger.error("Fetch failed !\n{}".format(e))
+        else:
+            layers = json.loads(result)
+            self._layers.set_choices(layers)
+            self._layers.touch()
+            logger.info("Layers fetched !\nprogress:100")
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        import threading
+
+        scene = self.get_blender_scene()
+        scene_path = scene.path()
+
+        if not os.path.isfile(scene_path):
+            raise RuntimeError("Cannot read {}".format(scene_path))
+        try:
+            import bpy
+            # try this because we could have dependency in dev for autocompletion
+            if bpy.app.background is None:
+                raise ImportError("Cannot import bpy")
+        except ImportError:
+            threading.Thread(target=self._fetch_layers).start()
+        else:
+            layers = get_view_layers_in_blender(scene_path)
+            self._layers.set_choices(layers, clean_current_value=True)
+            self._layers.touch()
+
+
+class AddLayerValueAction(flow.Action):
+
+    _layers = flow.Parent()
+    node_name = flow.SessionParam('')
+
+    CANCEL = 'Cancel'
+    ADD = 'Add'
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.ADD]
+
+    def run(self, button):
+        if button == self.ADD:
+            v = self.node_name.get().strip()
+            if v:
+                self._layers.add_layer(v)
+                self._layers.touch()
+        return self.get_result()
+
+
+class ResetLayersAction(flow.Action):
+
+    _layers = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        self._layers.reset()
+
+
+class LayerChoices(flow.values.MultiChoiceValue):
+
+    STRICT_CHOICES = False
+
+    _choices_value = flow.Param([])
+    update_layers_list = flow.Child(UpdateLayersList)
+    add_layer_action = flow.Child(AddLayerValueAction).ui(label="Add Layer")
+    reset_action = flow.Child(ResetLayersAction).ui(label="Reset")
+
+    @classmethod
+    def get_default(cls):
+        return ['All']
+
+    def reset(self):
+        self._choices_value.set([])
+        self.set(self.get_default())
+
+    def resolved(self):
+        return self.get()
+
+    def add_layer(self, new_layer):
+        current = self.get()
+        if new_layer not in current:
+            self._choices_value.set(current + [new_layer])
+            self.add(new_layer)
+
+    def set_choices(self, choices, clean_current_value=True):
+        self._choices_value.set(choices)
+        if clean_current_value:
+            new_value = [value for value in self.get() if value in choices]
+            self.set(new_value)
+
+    def choices(self):
+        return self._choices_value.get()
+
+
 class RenderSettingsGroup(muster_submit.SettingsGroup):
 
+    _main_settings = flow.Parent()
+
     cam_name = flow.Param('')
+    layers = flow.Param(LayerChoices.get_default(), LayerChoices)
     engine = flow.Param('', EngineValue)
     format = flow.Param('', FormatValue)
 
@@ -36,9 +208,13 @@ class RenderSettingsGroup(muster_submit.SettingsGroup):
             namespace = 'render'
         return self._with_namespace(namespace, dict(
             cam_name=self.cam_name.get(),
+            layers=self.layers.get(),
             engine=self.engine.resolved(),
             format=self.format.resolved(),
         ))
+
+    def get_blender_scene(self):
+        return self._main_settings.get_blender_scene()
 
 
 class SequenceSettingsGroup(muster_submit.SettingsGroup):
@@ -153,9 +329,21 @@ class SubmitBlenderRenderMirror(ActionMirror):
         return super(SubmitBlenderRenderMirror, self).run(button)
 
 
-class SubmitBlenderRender(muster_submit.SubmitAction):
+class DoPublishValue(flow.values.BoolValue):
     _work = flow.Parent(3)
+
+    def _fill_ui(self, ui):
+        vs_system = self.root().project().versioning_system()
+        ui["tooltip"] = "Publish and validate {} before submitting".format(self._work.file.path_basename())
+        if not self._work.file.can_publish()[0] and vs_system.is_validated(self._work.file):
+            ui["editable"] = False
+            ui["tooltip"] += "\nIt's already published and validated"
+
+
+class SubmitBlenderRender(muster_submit.SubmitAction):
+    _work = flow.Parent(2)
     _muster_group = flow.Parent()
+    publish_n_validate = flow.BoolParam(True, DoPublishValue)
 
     render_settings = flow.Child(RenderSettingsGroup)
     job_settings = flow.Child(JobSettingsGroup)
@@ -164,6 +352,9 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
 
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
     use_scene_settings = flow.BoolParam(True)
+
+    def get_blender_scene(self):
+        return self._work.file
 
     def needs_dialog(self):
         return True
@@ -289,8 +480,11 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
+
         cam_name = settings_dict['render.cam_name']
         engine = settings_dict['render.engine']
+        layers = settings_dict['render.layers']
+
         frame_rate = settings_dict['image.frame_rate']
         format = settings_dict['render.format']
 
@@ -307,7 +501,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
                 template_id, dept, self._asset.name(),
                 scene_object, render_folders, render_basename, version, engine, cam_name,
                 frames, frame_rate, image_width, image_height, format, use_scene_settings,
-                environment, muster_template_params, pools='GPU', priority=10,
+                environment, muster_template_params, layers=layers, pools='GPU', priority=10,
                 packet_size=1, paused=False, job_folder_path=job_folder_path
             )
 
@@ -320,7 +514,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
             template_id, dept, self._asset.name(),
             scene_object, render_folders, render_basename, version, engine, cam_name,
             frames, frame_rate, image_width, image_height, format, use_scene_settings,
-            environment, muster_template_params, pools=pools, priority=priority,
+            environment, muster_template_params, layers=layers, pools=pools, priority=priority,
             packet_size=packet_size, paused=paused
         )
         return job_ids

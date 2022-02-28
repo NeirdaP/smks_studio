@@ -84,7 +84,9 @@ class ProjectTeam(ReferencedUsers):
         super(ProjectTeam, self).__init__(parent, name)
         try:
             current_user = self.root().session().cmds.Flow.current_user()
-            self.root().session().cmds.Flow.assign_user_project(current_user['name'], self._project.name())
+            self.root().session().cmds.Flow.assign_user_project(
+                current_user['name'], self._project.name()
+            )
         except AttributeError:
             pass
 
