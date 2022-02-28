@@ -16,7 +16,6 @@ from smks_studio.flow.burrow.products.maya.baked import CameraBaked, MayaActorLa
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor
-from smks_studio.gui.progress_bar import ProgressBar
 
 
 class BuildHoudiniSceneJob(HoudiniLocalJob):
@@ -406,6 +405,7 @@ class UpdateSceneAction(SmksAction):
     def run(self, button):
         import threading
         from smks_studio.flow.common.dcc_scripts.houdini import utils
+        from smks_studio.gui.progress_bar import ProgressBar
 
         if button == self.CANCEL:
             return
