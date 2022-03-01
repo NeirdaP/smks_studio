@@ -591,12 +591,19 @@ class UseThisVersionAsWorkAction(smks_flow.SmksAction):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
+        from smks_studio.utils.file import copy_folder, copy_file
         if button == self.CANCEL:
             return
         import shutil
 
         file = self._history._file
-        shutil.copyfile(self._entry.get_filename(), file.path())
+        source = self._entry.get_filename()
+
+        if os.path.isdir(source):
+            copy_folder(source, file.path())
+        else:
+            copy_file(source, file.path())
+
         if self.publish.get():
             versions = self._entry.versions.get()
             if versions:
