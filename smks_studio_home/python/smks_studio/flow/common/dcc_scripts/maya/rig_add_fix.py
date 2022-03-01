@@ -148,9 +148,13 @@ def fix_rig_add(messager):
                     cmds.addAttr(NODE_SUPA, minValue=0, maxValue=1, longName=attr, attributeType='double', k=True)
                 else:
                     pass
+    elif 'PR_' in file_name:
+        pass
+    elif 'CAM_' in file_name:
+        pass
     else:
-        print('Warning this file is not correct')
-        
-           
+        print('Warning this asset is not correct')
+
+
 if __name__ == '__main__':
     fix_rig_add()
