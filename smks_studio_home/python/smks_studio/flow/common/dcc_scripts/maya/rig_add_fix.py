@@ -18,13 +18,12 @@ def append_value(dict_obj, key, value):
 
 
 def fix_rig_add(messager):
-    messager("fixing rig add")
+    messager("Fixing rig add script")
  
     file_name = cmds.file(query=True, sceneName=True, shortName=True)
     # If 'CH_' in the title is a CHARACTERS file --> Do this
 
     if 'CH_' in file_name:
-
         NODE_SUPA = '*|c_rigAdd'
         NODE_UBI = '*|ForSetup_VALID:ROOT|ForSetup_VALID:C_rigAdd'
 
@@ -124,9 +123,7 @@ def fix_rig_add(messager):
                 value = ':'.join(value)
                 if key not in list_attr_supa:
                     cmds.addAttr(NODE_SUPA, attributeType='enum', longName=key, enumName=value, k=True)
-                                       
     elif 'LB_' in file_name:
-
         NODE_UBI = '*|ForSetup_VALID:ROOT|ForSetup_VALID:C_rigAdd'
         NODE_SUPA = '*|c_rigAdd'
 
