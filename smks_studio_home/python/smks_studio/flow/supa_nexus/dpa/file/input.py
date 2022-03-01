@@ -83,6 +83,9 @@ class BaseInput(SmksObject):
     def path(self):
         raise NotImplementedError()
 
+    def get_file(self):
+        return None
+
     def get_direct_read_path(self):
         return self.path()
 
@@ -130,6 +133,7 @@ class DiskInput(BaseInput):
         else:
             return False
 
+
 class ProductRefInput(BaseInput):
 
     product = SmksConnection(flow.Object)
@@ -151,6 +155,12 @@ class ProductRefInput(BaseInput):
             return True
         else:
             return False
+
+    def get_file(self):
+        product = self.product.get()
+        if product:
+            return product.file
+        return None
 
     def path(self):
         product = self.product.get()
@@ -294,6 +304,9 @@ class VersionableInput(BaseInput, flow.InjectionProvider, FolderMixin):
 
     def file_path(self):
         return self.file.path()
+
+    def get_file(self):
+        return self.file
 
     def get_direct_read_path(self):
         path = self.file.get_direct_read_path()
@@ -576,6 +589,7 @@ class ClearInputs(SmksAction):
 
 
 class Inputs(SmksMap, FolderMixin):
+    _task = flow.Parent()
 
     ICON = "input"
 
@@ -594,14 +608,37 @@ class Inputs(SmksMap, FolderMixin):
         return BaseInput
 
     def columns(self):
-        return ["Input", "Path"]
+        return ['Input', 'Path', 'Date']
 
     def _fill_row_cells(self, row, item):
+        import os
+        from smks_studio.utils.file import file_modification_date
+        import datetime
+        project_path = self.root().project().path()
+        asset_path = self._task.path()
         row['Input'] = item.summary()
-        try:
-            row['Path'] = item.file_path()
-        except NotImplementedError:
-            pass
+        file = item.get_file()
+
+        date = 0
+        if file:
+            path = item.get_file().path_dirname()
+            date = file.last_modification.get()
+        else:
+            path = os.path.dirname(item.file_path())
+            date = file_modification_date(item.path())
+
+        path_from_project = os.path.relpath(path, project_path)
+        path_from_asset = os.path.relpath(path, asset_path)
+
+        if len(path_from_asset) > len(path_from_project):
+            row["Path"] = path_from_project
+        else:
+            row["Path"] = path_from_asset
+
+        if date:
+            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+        else:
+            row['Date'] = "?"
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)

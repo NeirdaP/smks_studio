@@ -521,6 +521,23 @@ class Products(SmksMap, FolderMixin):
     def mapped_type(cls):
         return BaseProduct
 
+    def columns(self):
+        return ['Name', 'Type', 'Summary', 'Date']
+
+    def _fill_row_cells(self, row, item):
+        import datetime
+        try:
+            row['Name'] = os.path.relpath(item.file.path(), self.path())
+        except:
+            row['Name'] = os.path.relpath(item.path(), self.path())
+        row['Type'] = item.type_name()
+        row['Summary'] = item.summary()
+        date = item.file.last_modification.get()
+        if date:
+            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+        else:
+            row['Date'] = "?"
+
     def path_basename(self):
         return "OUTPUTS"
 
@@ -580,23 +597,6 @@ class Products(SmksMap, FolderMixin):
         new_entry.basename.set(basename)
         new_entry.file._basename.set(new_entry.basename.get())
         return new_entry
-
-    def columns(self):
-        return ['Name', 'Type', 'Summary', 'Date']
-
-    def _fill_row_cells(self, row, item):
-        import datetime
-        try:
-            row['Name'] = os.path.relpath(item.file.path(), self.path())
-        except:
-            row['Name'] = os.path.relpath(item.path(), self.path())
-        row['Type'] = item.type_name()
-        row['Summary'] = item.summary()
-        date = item.file.last_modification.get()
-        if date:
-            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
-        else:
-            row['Date'] = "?"
 
     def _fill_row_style(self, style, item, row):
          item.file._fill_ui(style)
