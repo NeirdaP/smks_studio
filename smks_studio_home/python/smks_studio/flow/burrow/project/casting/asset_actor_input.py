@@ -135,6 +135,15 @@ class AssetActorInput(BaseInput):
             return actor.file.pull_to_local(pull_dependencies, progress_visitor)
         return ""
 
+    def get_file(self):
+        if not self.asset.get():
+            return None
+        actor = self.actor.get_actor()
+
+        if actor:
+            return actor.file
+        return None
+
     def get_direct_read_path(self):
         if not self.asset.get():
             return ""
