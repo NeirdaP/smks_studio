@@ -155,6 +155,10 @@ class ForSetupInput(VersionableInput):
 
     source = flow.Connection(Product)
 
+    def get_context_node(self):
+		# Todo: Maybe really get the context node
+        pass
+
     def _injection_provider(cls, slot_name, default_type):
         return MayaBinaryScene
 
