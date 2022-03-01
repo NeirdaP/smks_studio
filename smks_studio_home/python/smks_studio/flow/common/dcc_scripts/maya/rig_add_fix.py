@@ -77,68 +77,60 @@ def fix_rig_add(messager):
                         print(objtype)
                         '''
 
-                        if cmds.objExists(NODE_SUPA+'.'+ attr)==False:
-                            if objtype=='enum' and cmds.objExists(NODE_SUPA+'.'+ attr)==False:
-                                cmds.deleteAttr( NODE_UBI+'.'+ attr)
-                                cmds.addAttr( NODE_SUPA, longName=ubiAttrName, attributeType=objtype, enumName=enumNames, k=True)
-                            elif objtype=='double' and cmds.objExists(NODE_SUPA+'.'+ attr)==False:
-                                cmds.deleteAttr( NODE_UBI+'.'+ attr)
-                                objName = cmds.addAttr( NODE_SUPA, longName=ubiAttrName, attributeType=objtype, defaultValue=enumNames,keyable=True,minValue=0.0,maxValue=1.0)
-                            elif objtype=='boolean' and cmds.objExists(NODE_SUPA+'.'+ attr)==False:
-                                cmds.deleteAttr( NODE_UBI+'.'+ attr)
-                                cmds.addAttr( NODE_SUPA, longName=ubiAttrName, attributeType=objtype, defaultValue="On:Off", k=True)
-                            elif objtype=='enum' and cmds.objExists(NODE_SUPA+'.'+ ubiAttrName)==False:
-                                cmds.deleteAttr( NODE_UBI+'.'+ ubiAttrName)
-                                cmds.addAttr( NODE_SUPA, longName=ubiAttrName, attributeType=objtype, enumName=enumNames, k=True)
-                            elif objtype=='double' and cmds.objExists(NODE_SUPA+'.'+ ubiAttrName)==False:
-                                cmds.deleteAttr( NODE_UBI+'.'+ ubiAttrName)
-                                cmds.addAttr( NODE_SUPA, longName=ubiAttrName, attributeType=objtype, defaultValue=enumNames, k=True)
-                            elif objtype=='boolean' and cmds.objExists(NODE_SUPA+'.'+ ubiAttrName)==False:
-                                cmds.deleteAttr( NODE_UBI+'.'+ ubiAttrName)
-                                cmds.addAttr( NODE_SUPA, longName=ubiAttrName, attributeType=objtype, defaultValue="On:Off", k=True)
-
+                        if not cmds.objExists(NODE_SUPA+'.' + attr):
+                            if objtype == 'enum' and not cmds.objExists(NODE_SUPA+'.' + attr):
+                                cmds.deleteAttr(NODE_UBI+'.' + attr)
+                                cmds.addAttr(NODE_SUPA, longName=ubiAttrName, attributeType=objtype,
+                                             enumName=enumNames, k=True)
+                            elif objtype == 'double' and not cmds.objExists(NODE_SUPA+'.' + attr):
+                                cmds.deleteAttr(NODE_UBI+'.' + attr)
+                                objName = cmds.addAttr(NODE_SUPA, longName=ubiAttrName, attributeType=objtype,
+                                                       defaultValue=enumNames, keyable=True, minValue=0.0, maxValue=1.0)
+                            elif objtype == 'boolean' and not cmds.objExists(NODE_SUPA+'.' + attr):
+                                cmds.deleteAttr(NODE_UBI+'.' + attr)
+                                cmds.addAttr(NODE_SUPA, longName=ubiAttrName, attributeType=objtype,
+                                             defaultValue="On:Off", k=True)
+                            elif objtype == 'enum' and not cmds.objExists(NODE_SUPA+'.' + ubiAttrName):
+                                cmds.deleteAttr( NODE_UBI+'.' + ubiAttrName)
+                                cmds.addAttr(NODE_SUPA, longName=ubiAttrName, attributeType=objtype,
+                                             enumName=enumNames, k=True)
+                            elif objtype == 'double' and not cmds.objExists(NODE_SUPA+'.' + ubiAttrName):
+                                cmds.deleteAttr(NODE_UBI+'.' + ubiAttrName)
+                                cmds.addAttr(NODE_SUPA, longName=ubiAttrName, attributeType=objtype,
+                                             defaultValue=enumNames, k=True)
+                            elif objtype == 'boolean' and not cmds.objExists(NODE_SUPA+'.' + ubiAttrName):
+                                cmds.deleteAttr(NODE_UBI+'.' + ubiAttrName)
+                                cmds.addAttr(NODE_SUPA, longName=ubiAttrName, attributeType=objtype,
+                                             defaultValue="On:Off", k=True)
                             else:
-                                print('Verifier : '+str(attr)+ ' de type : ' + str(objtype) + '-' + str(cmds.objExists(NODE_UBI+'.'+ attr)))
+                                print('Verifier : ', str(attr),
+                                      ' de type : ', str(objtype),
+                                      '-', str(cmds.objExists(NODE_UBI + '.' + attr)))
                 else:
-                    #print('Traitement pour les attributs blender : ' +str(attr))
                     listAttrUbiBlender.append(attr)
-
 
             newlistAttrSupa = []
             dicAttr = {}
 
             for attr in listAttrUbiBlender:
-
-                #print(attr)
-                r = attr.split("_",1)
+                r = attr.split("_", 1)
                 r[0] = r[0].lower()
 
                 if '__' in r[1]:
                     r[1] = r[1][0].lower() + r[1][1:]
-                    #print('depart : '+str(r))
                     rSplit = r[1].split('__', 1)
-                    rSplit[0] =rSplit[0].replace('_','')
-                    #print('prefix : '+str(rSplit[0]))
-                    #print('Nom complet: '+str(r[0])+'_'+str(rSplit[0]))
+                    rSplit[0] =rSplit[0].replace('_', '')
                     name = str(r[0])+'_'+str(rSplit[0])
                     value = rSplit[1]
-                    #print('name : '+name)
-                    #print('list : '+ str(newlistAttrSupa))
-                    newlistAttrSupa.append([name,value])
+                    newlistAttrSupa.append([name, value])
 
             for ele in newlistAttrSupa:
                 append_value(dicAttr, ele[0], ele[1])
 
-            #print(dicAttr)
-            #print(listAttrSupa)
-
             for key, value in dicAttr.items():
-                #print(key)
                 value = ':'.join(value)
-                #print(value)
                 if key not in listAttrSupa:
-                    cmds.addAttr( NODE_SUPA, attributeType='enum', longName=key, enumName=value , k=True)
-                    #print('ajouter : ' + str(key))
+                    cmds.addAttr( NODE_SUPA, attributeType='enum', longName=key, enumName=value, k=True)
                                        
     elif 'LB_' in fileName:
 
@@ -159,17 +151,12 @@ def fix_rig_add(messager):
                 if cmds.objExists(NODE_SUPA+'.'+ attr)==False:
                     listAttrSupa.append(str(attr))
 
-
             for attr in listAttrUbi:
                 if attr not in listAttrSupa:
-                    #print('ok on ajoute l attribut')
-                    cmds.addAttr(NODE_SUPA ,minValue=0 ,maxValue=1 , longName=attr, attributeType='double', k=True)
+                    cmds.addAttr(NODE_SUPA, minValue=0, maxValue=1, longName=attr, attributeType='double', k=True)
                 else:
-                    #print('non c pas la peine')
                     pass
-
     else:
-        
         print('Warning this file is not correct')
         
            
