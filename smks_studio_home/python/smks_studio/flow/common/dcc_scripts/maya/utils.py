@@ -395,6 +395,21 @@ def save_scene(scene_filename='', messager=None):
         cmds.file(save=True, force=True)
 
 
+def set_export_extra_attributes(object_list, scale_info):
+    """
+    Set export attributes 'Origin_Export' and 'Scale_info'
+    :param object_list: List of object that will get the extra attributes
+    :param (float) scale_info: Scale information of the export
+    """
+    for obj in cmds.ls(object_list):
+        cmds.select(obj)
+        cmds.addAttr(longName='Origin_Export', dataType="string")
+        cmds.addAttr(longName='Scale_info') #, attributeType="float")
+
+        cmds.setAttr('.Origin_Export', "Maya", type="string")
+        cmds.setAttr('.Scale_info', scale_info)
+
+
 def save_copy(file_path, messager=None):
     messager = messager or print_message
 
