@@ -184,16 +184,22 @@ class SmksDialogView(FlowDialogView):
 
         self.layout().addWidget(self.flow_page)
 
+        desktop = QtWidgets.QApplication.desktop()
+
         sg = QtWidgets.QSizeGrip(self)
         sg.setMinimumSize(5, 5)
         self.layout().addWidget(sg, 0, QtCore.Qt.AlignRight)
         self.setMinimumSize(400, 200)
+        self.setMaximumSize(700, int(desktop.screenGeometry(0).height()*0.8))
         self.flow_page.form.form_building_ended.connect(self.fitSize)
 
     def fitSize(self):
         size = self.flow_page.sizeHint()
-        self.setMinimumSize(size*0.7)
+        desktop = QtWidgets.QApplication.desktop()
+        height = desktop.screenGeometry(0).height()
+        self.setMinimumHeight(int(min(size.height()*0.7, height*0.8)))
         self.resize(size)
+        self.move(self.x(), height/2 - self.height()/2)
 
 
 class SmksFlowView(FlowView):
