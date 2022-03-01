@@ -1471,9 +1471,7 @@ class BlenderLightingWork(BlenderWork):
     muster = flow.Child(LightingMusterGroup)
 
     # add_blender_cache = flow.Child(AddBlenderCache)
-
-    with flow.group("More Actions"):
-        muster_submit = SmksRelative(default_type=flow.Action)
+    muster_submit = SmksRelative(default_type=flow.Action)
 
     def __init__(self, parent, name):
         super(BlenderLightingWork, self).__init__(parent, name)
