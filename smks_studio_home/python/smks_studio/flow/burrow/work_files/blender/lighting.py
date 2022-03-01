@@ -1144,7 +1144,7 @@ class UseFxLocallyAction(SmksAction):
                                                                                        self._sequence.name(),
                                                                                        self._shot.name()))
 
-        self.launch_fx_copy_process(fx_write_server_path, fx_read_server_path)
+        self.launch_fx_copy_process(fx_write_server_path, fx_destination_path)
 
         # Switching all path of vdb volumes and abc to local
         for vdb in bpy.data.volumes:
