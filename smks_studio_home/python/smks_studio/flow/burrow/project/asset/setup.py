@@ -7,6 +7,7 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
@@ -155,9 +156,10 @@ class ForSetupInput(VersionableInput):
 
     source = flow.Connection(Product)
 
+    _maya_context = flow.Child(MayaContext)
+
     def get_context_node(self):
-		# Todo: Maybe really get the context node
-        pass
+        return self._maya_context
 
     def _injection_provider(cls, slot_name, default_type):
         return MayaBinaryScene
