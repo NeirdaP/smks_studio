@@ -2004,12 +2004,14 @@ class Shots(Tasks):
         return item
 
     def columns(self):
-        return ['Title', 'Montage', 'Status']
+        return ["Title", "Scene Range", "Montage", "Status"]
 
     def _fill_row_cells(self, row, shot):
         super(Shots, self)._fill_row_cells(row, shot)
-        first, last = shot.montage.get_scene_range()
-        row["Montage"] = "%s -> %s" % (first, last)
+        first_scene, last_scene = shot.montage.get_scene_range()
+        first_montage, last_montage = shot.montage.get_range()
+        row["Scene Range"] = "{} -> {}".format(first_scene, last_scene)
+        row["Montage"] = "{} -> {}".format(first_montage, last_montage)
 
     def get_shot_from_filename(self, shots, file_name):
         """
