@@ -5,8 +5,11 @@ import os
 import contextlib
 
 from kabaret import flow
+
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.utils import copy_child
+
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
 
 from smks_studio.flow.common.jobs.local_job import NukeLocalJob
@@ -145,31 +148,34 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
         NukeRenderNodeNamesSettingsValue.get_default(),
         NukeRenderNodeNamesSettingsValue
     )
+    all_in_one = flow.Param(False, muster_submit.SettingValue).ui(editor="bool")\
+        .ui(label="Render in One Job", tooltip="If checked, all write nodes will be "
+                                               "processed in the same job. Otherwise one job "
+                                               "per node will be submitted")
 
     def reset(self):
         self.render_node_names.set(NukeRenderNodeNamesSettingsValue.get_default())
+        self.all_in_one.set(False)
 
     def as_dict(self, namespace=None):
         if namespace is None:
             namespace = 'render'
         return self._with_namespace(namespace, dict(
             render_node_names=[str(i) for i in self.render_node_names.get()],  # avoid unicodes !!!
+            all_in_one=self.all_in_one.get()
         ))
 
 
 class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
     pool = flow.Param('NUKE', muster_submit.PoolValue)
-    all_in_one = flow.Param(True, muster_submit.SettingValue).ui(editor="bool")
     paused = flow.Param(False, muster_submit.PausedValue).ui(editor="bool")
 
     def reset(self):
         super(NukeJobSettingsGroup, self).reset()
         self.pool.set('NUKE')
-        self.all_in_one.set(True)
 
     def parameters(self):
         parameters = super(NukeJobSettingsGroup, self).parameters()
-        parameters[self.all_in_one.name()] = self.all_in_one
         return parameters
 
 
@@ -333,6 +339,7 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
         from smks_studio.flow.muster import Muster
         version = settings_dict['version']
         render_node_names = settings_dict['render.render_node_names']
+        all_in_one = settings_dict['render.all_in_one']
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
@@ -344,7 +351,6 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
         priority = settings_dict['job.priority']
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
-        all_in_one = settings_dict['job.all_in_one']
 
         template_id = int(environment.muster_template.get_template_id())
 
@@ -425,13 +431,17 @@ class NukeWork(Work):
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
 
     muster = flow.Child(CompMusterGroup)
-    with flow.group("More Actions"):
-        muster_submit = flow.Child(SubmitCompRenderMirror)
+    muster_submit = SmksRelative(default_type=flow.Action)
 
     tools = flow.Child(NukeContextTools).ui(hidden=True)
 
     def get_nuke_context(self):
         return self.tools
+
+    def get_child_relative_oid(self, relation):
+        if relation is NukeWork.muster_submit:
+            return self.muster.submit.oid()
+        return None
 
     def __init__(self, parent, name):
         super(NukeWork, self).__init__(parent, name)

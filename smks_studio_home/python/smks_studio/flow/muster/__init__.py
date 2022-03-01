@@ -16,6 +16,9 @@ from smks_kabaret.flow import SmksObject
 from smks_studio.flow.common.event_log import EventLog
 
 
+EQ_TOKEN = '__MUSTERENV_EQUAL__'  # Muster interpret '=', so we replace it to keep an actual '='
+
+
 def clean_path(path):
     return os.path.abspath(os.path.normpath(path).replace('\\', '/'))
 
@@ -619,34 +622,37 @@ class Muster(SmksObject):
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
         i = 0
         max = len(render_node_names)
-        job = dict()
 
+        render_images = dict()
         for render_node_name in render_node_names:
             messager("Configure Job for %r\nprogress:%r" % (render_node_name, 20 + i * 50 / max))
-            if not all_in_one:
-                job = dict()
             img_basename = script_basename + '-Render_' + render_node_name
             output_folder = render_folders.get_folder(img_basename, True)
             destination_folder = output_folder.ensure_version_exists(version, in_repo=True)
             image_name = os.path.join(destination_folder, img_basename) + '.%04d'
             if image_extension:
                 image_name += '.' + out_config.get_config_extension(image_extension)
+            render_images[render_node_name] = image_name
+            i += 1
 
-            job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
-            job['job_file'] = script_path
-            job['job_output_folder'] = os.path.dirname(image_name)
-            if all_in_one:
-                job_env['SMKS_RENDER_OUT_PATH_%s' % render_node_name] = image_name.replace('=', '__MUSTERENV_EQUAL__')
-            else:
-                job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_SEQUENCE'] = image_name.replace('=', '__MUSTERENV_EQUAL__')
-            job['env'] = job_env.copy()
+        messager("Configure Jobs\nprogress:80")
+        if all_in_one:
+            job = dict(job_file=script_path, env=job_env.copy())
+            job['job_name'] = self.get_job_name(project_name, script_basename, version, '', 'ALL-IN-ONE')
+            job['job_output_folder'] = render_folders.path()
 
-            if not all_in_one:
+            for render_node_name, image_name in render_images.items():
+                job['env']['SMKS_RENDER_OUT_PATH_%s' % render_node_name] = image_name.replace('=', EQ_TOKEN)
+            jobs.append(job)
+        else:
+            for render_node_name, image_name in render_images.items():
+                job = dict(job_file=script_path, env=job_env.copy())
+                job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
+                job['job_output_folder'] = os.path.dirname(image_name)
+                job['env']['SMKS_RENDER_OUT_PATH'] = image_name.replace('=', EQ_TOKEN)
                 job['extra'] = '-X ' + render_node_name
                 jobs.append(job)
 
-        if all_in_one:
-            jobs.append(job)
         specific_params = template_params
 
         jobs_id = []
