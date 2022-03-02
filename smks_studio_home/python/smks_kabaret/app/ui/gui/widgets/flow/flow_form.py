@@ -125,8 +125,10 @@ class SmksParamField(ParamField):
 
     def update_content(self):
         super(SmksParamField, self).update_content()
-        self.setToolTip(0, self.ui_config.get("tooltip") or "No Tooltip, ask the dev to add it !")
-        self.setToolTip(1, self.ui_config.get("tooltip") or "No Tooltip, ask the dev to add it !")
+        tooltip = self.ui_config.get("tooltip")
+        tooltip = tooltip if tooltip is not None else "No Tooltip, ask the dev to add it !"
+        self.setToolTip(0, tooltip)
+        self.setToolTip(1, tooltip)
 
 
 class SmksFlowForm(FlowForm):
