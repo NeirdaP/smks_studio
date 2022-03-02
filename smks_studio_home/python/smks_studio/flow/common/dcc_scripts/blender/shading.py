@@ -171,6 +171,13 @@ def clean_materials(materials=None):
 
 def copy_mesh_properties(src_objects, dst_objects):
     """
+    Find meshes into dst_objects which correspond to meshes from src_objects and copy
+    some properties from source to destination. Especially:
+        * Materials assignments
+        * Modifiers
+        * material indexes
+
+    Note: it find corresponding meshes according to name or attribute "initial_name"
     :param list[bpy.types.Object] src_objects:
     :param list[bpy.types.Object] dst_objects:
     """
