@@ -426,7 +426,7 @@ class LocalJob(SmksObject):
             time.sleep(1)
             i = i + 1
         if i >= 5:
-            self.status.set(OrganLocalJob.CANCELLED_STATUS)
+            self.status.set(PythonLocalJob.CANCELLED_STATUS)
             self.kill()
             if isinstance(self._jobs, SingleRunningJobs):
                 if self._jobs.running_job.get() == self:
@@ -471,13 +471,13 @@ class LocalJob(SmksObject):
                 if elapsed > timeout > 0:
                     break
 
-        while self.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
-                                        OrganLocalJob.CANCELLED_STATUS):
+        while self.status.get() not in (PythonLocalJob.DONE_STATUS, PythonLocalJob.ERROR_STATUS,
+                                        PythonLocalJob.CANCELLED_STATUS):
             time.sleep(1)
             elapsed = elapsed + 1
             if elapsed > timeout > 0:
                 return
-        if raise_error and self.status.get() in (OrganLocalJob.ERROR_STATUS, OrganLocalJob.CANCELLED_STATUS):
+        if raise_error and self.status.get() in (PythonLocalJob.ERROR_STATUS, PythonLocalJob.CANCELLED_STATUS):
             raise RuntimeError("Job ends with error: %s" % self.message.get())
 
     def summary(self):
@@ -637,7 +637,7 @@ class ShowFormattedLog(SmksAction):
         os.startfile(tmp_file.name)
 
 
-class OrganLocalJob(LocalJob):
+class PythonLocalJob(LocalJob):
 
     def submit(self):
         import os
@@ -1009,8 +1009,8 @@ class SingleRunningJobs(Jobs):
     def locked(self):
         current_job = self.running_job.get()
         if current_job:
-            return current_job.status.get() not in (OrganLocalJob.DONE_STATUS, OrganLocalJob.ERROR_STATUS,
-                                                   OrganLocalJob.CANCELLED_STATUS)
+            return current_job.status.get() not in (PythonLocalJob.DONE_STATUS, PythonLocalJob.ERROR_STATUS,
+                                                    PythonLocalJob.CANCELLED_STATUS)
         return False
 
     def summary(self):

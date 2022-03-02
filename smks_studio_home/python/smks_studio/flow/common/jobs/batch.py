@@ -21,7 +21,7 @@ from smks_studio.flow.common.file.file import FolderMixin
 from smks_studio.flow.common.user import UserType
 from smks_studio.utils.python import load_source_as_module
 
-from .local_job import OrganLocalJob, RunJobAction, Jobs, ShowWarning, ShowFormattedLog
+from .local_job import PythonLocalJob, RunJobAction, Jobs, ShowWarning, ShowFormattedLog
 
 
 class SubmitBatchJob(RunJobAction):
@@ -49,11 +49,11 @@ class SubmitBatchJob(RunJobAction):
         pass
 
 
-class BatchJob(OrganLocalJob):
+class BatchJob(PythonLocalJob):
 
     batch = flow.Parent(2)
 
-    show_console = flow.Child(OrganLocalJob.show_console.related_type).ui(hidden=True)
+    show_console = flow.Child(PythonLocalJob.show_console.related_type).ui(hidden=True)
     show_warnings = flow.Child(ShowWarning)
     show_formatted_log = flow.Child(ShowFormattedLog)
     current_item = flow.Connection(flow.Object)

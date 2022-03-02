@@ -6,7 +6,7 @@ import os
 import kabaret.flow as flow
 
 from smks_studio.flow.common.file.file import File
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 
 
 class InitGolaemFileAction(RunJobAction):
@@ -327,7 +327,7 @@ class InitGolaemLayoutAction(RunJobAction):
         job.validate.set(self.validate.get())
 
 
-class InitGolaemLayoutJob(OrganLocalJob):
+class InitGolaemLayoutJob(PythonLocalJob):
     _layout = flow.Parent(2)
     validate = flow.BoolParam()
 

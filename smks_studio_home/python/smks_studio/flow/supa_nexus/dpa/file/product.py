@@ -13,7 +13,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction, EditAc
 from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
-from smks_studio.flow.common.jobs.local_job import LocalJob, OrganLocalJob, SingleRunningJobs
+from smks_studio.flow.common.jobs.local_job import LocalJob, PythonLocalJob, SingleRunningJobs
 
 
 class Bank(flow.Map):
@@ -37,7 +37,7 @@ class ProductRef(flow.Object):
     product = flow.Connection(File)
 
 
-class MakeProductJob(OrganLocalJob):
+class MakeProductJob(PythonLocalJob):
 
     _product = flow.Parent(2)
 

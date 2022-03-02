@@ -32,7 +32,7 @@ from .versioning import (
 )
 
 from ..action.edit_action import ExploreEditAction, EditAction
-from ..jobs.local_job import RunJobAction, SingleRunningJobs, OrganLocalJob
+from ..jobs.local_job import RunJobAction, SingleRunningJobs, PythonLocalJob
 from ..browsing.browser import BrowserItem
 
 
@@ -665,7 +665,7 @@ class PackageAction(RunJobAction):
         return super(PackageAction, self).run(button)
 
 
-class PackageJob(OrganLocalJob):
+class PackageJob(PythonLocalJob):
     _dependencies = flow.Parent(2)
     _file = flow.Parent(3)
 
@@ -960,7 +960,7 @@ class PushAction(RunJobAction):
         return self.get_result(goto=self._file.oid())
 
 
-class PullJob(OrganLocalJob):
+class PullJob(PythonLocalJob):
     _file = flow.Parent(2)
     _jobs = flow.Parent()
 
@@ -1000,7 +1000,7 @@ class PullJobs(SingleRunningJobs):
         return PullJob
 
 
-class PushJob(OrganLocalJob):
+class PushJob(PythonLocalJob):
     _file = flow.Parent(2)
     _jobs = flow.Parent()
 
