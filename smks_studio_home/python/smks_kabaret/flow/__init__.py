@@ -440,6 +440,8 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     USER_RESTRICTION = None
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
+    message = flow.SessionParam().ui(editor='label', wrap=True).ui(editable=False, label='',
+                                                                   tooltip='')
 
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
@@ -583,6 +585,9 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 except Exception:
                     import traceback
                     traceback.print_exc()
+
+    def _item_cmp(self, name1, name2):
+        return name1.__cmp__(name2)
 
     def allow_default_add_action(self):
         return False
