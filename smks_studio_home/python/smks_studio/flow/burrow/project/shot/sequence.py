@@ -280,7 +280,7 @@ class Sequence(TasksGroupTask):
         make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
 
     def get_task_order(self, task):
-        return Shot.TASKS_ORDER.get(task.__class__, 50) + 1 if 'confo' in task.name().lower() else 0
+        return Shot.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
 
     def is_sequence(self):
         return True
