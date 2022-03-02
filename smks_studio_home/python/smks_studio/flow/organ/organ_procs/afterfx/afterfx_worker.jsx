@@ -25,7 +25,8 @@ catch(e){
     stderr.writeln(e.toString());
 }
 
-function progress(value, message) {
+function progress(value, message)
+{
     if (!progress_dialog)
         return;
     progress_dialog.progress.value = value;

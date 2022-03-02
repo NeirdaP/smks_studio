@@ -37,6 +37,7 @@ from .anim import AnimTask, MayaPreBakeProduct
 from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
 from .fx import FXTask
+from .polish import PolishTask
 
 
 class Montage(SmksObject):
@@ -98,6 +99,8 @@ class Montage(SmksObject):
 
 
 class ShotTasks(Tasks):
+
+    _shots = flow.Parent()
 
     def columns(self):
         return ["Title"]
@@ -176,11 +179,13 @@ class OpenShotProdTracker(OpenProdTracker):
 
         os.startfile(prod_tracker.get_shot_link(id))
 
+
 class UpdateShotFromProdTracker(UpdateFromProdTracker):
     _shot = flow.Parent()
 
     def run(self, button):
         self._shot.update_shot_from_prod_tracker()
+
 
 class SetShotTodoAction(SetTodoAction):
     """
@@ -218,6 +223,7 @@ class SetShotInProgressAction(SetInProgressAction):
                                                                     self._task.name())
         self._task.head.touch()
 
+
 class SetShotDoneAction(SetDoneAction):
     """
     Override of SetDoneAction for Burrow
@@ -236,6 +242,7 @@ class SetShotDoneAction(SetDoneAction):
                                                                     self._task.name())
         self._task.head.touch()
 
+
 class SetShotCancelledAction(SetCancelledAction):
     """
     Override of SetCancelledAction for Burrow
@@ -252,6 +259,7 @@ class SetShotCancelledAction(SetCancelledAction):
                 logging.getLogger('kabaret.smks_studio.task').debug("Cannot update production tracker status for %s" %
                                                                     self._task.name())
         self._task.head.touch()
+
 
 class ShotStatus(TaskStatusValue):
 
@@ -287,6 +295,7 @@ class Shot(TasksGroupTask):
         "Confo_Anim": ConfoAnimTask,
         "Lighting": LightingTask,
         "Compositing": CompTask,
+        "Polish": PolishTask,
         "FX": FXTask
     }
 
@@ -297,6 +306,7 @@ class Shot(TasksGroupTask):
         ConfoAnimTask: 50,
         LightingTask: 60,
         CompTask: 70,
+        PolishTask: 85,
         FXTask: 65
     }
 
@@ -327,7 +337,7 @@ class Shot(TasksGroupTask):
         self.reset_tasks_types()
 
     def get_task_order(self, task):
-        return self.TASKS_ORDER.get(task.__class__, 50) + 1 if 'confo' in task.name().lower() else 0
+        return self.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
 
     def sd_id_matching(self, for_asset_parent=None):
         """
@@ -582,6 +592,7 @@ class Shot(TasksGroupTask):
             type = self.TASK_TYPES.get(name, None)
             if type is not None:
                 self.tasks.change_type(name, type)
+        self.tasks.mapped_items()  # call reordering
 
     def available_task_types(self):
         return self.TASK_TYPES
