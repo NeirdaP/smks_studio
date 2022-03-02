@@ -1,0 +1,73 @@
+# """
+#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
+# """
+from kabaret import flow
+
+from smks_studio.flow.burrow.work_files.afterfx import AfterFXWork
+from smks_studio.flow.burrow.products.images.render import SendRenderToProdTracker
+from smks_studio.flow.burrow.products.images.render import RenderProduct
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+
+
+class PolishRenderProduct(RenderProduct):
+
+    def on_validate(self, file):
+        if file is self.file:
+            self.movie.type.set('mp4')
+        if not file.path().endswith('EXR') and '_Output' in file.path():
+            super(PolishRenderProduct, self).on_validate(file)
+
+
+class PolishTask(ShotProductTask):
+    TYPENAME = 'Polish'
+    ICON = 'polish'
+    HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
+
+    @classmethod
+    def departments(cls):
+        from smks_studio.flow.common.user import UserDepartments
+        return [UserDepartments.FX]
+
+    def available_work_types(self):
+        return [AfterFXWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return AfterFXWork
+
+    def available_product_types(self):
+        return [PolishRenderProduct]
+
+    def default_product(self):
+        for product in self.products.mapped_items():
+            if '_Output' in product.name() and 'EXR' not in product.name():
+                return product
+        return super(PolishTask, self).default_product()
+
+    def default_images_product(self):
+        for product in self.products.mapped_items():
+            if '_Output' in product.name() and 'EXR' not in product.name():
+                return product
+        return super(PolishTask, self).default_images_product()
+
+    def make_folder_key(self, name):
+        return name.replace('.', '').replace('-', '_')
+
+    def get_folder(self, basename, create=True):
+        """
+        For Comp Muster, create a folder for the given pass
+        :param basename:
+        :param create:
+        :return:
+        """
+        name = self.make_folder_key(basename)
+        try:
+            render = self.products.get_mapped(name)
+        except flow.MappedNameError:
+            if create:
+                render = self.products.direct_add_product(name, PolishRenderProduct)
+            else:
+                raise KeyError("There is no folder with name %r" % basename)
+        return render.folder
+
+    def allow_bab(self):
+        return True
