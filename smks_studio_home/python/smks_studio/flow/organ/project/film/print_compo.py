@@ -17,7 +17,7 @@ from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.photoshop import PhotoshopDocument
 
-from smks_studio.flow.common.jobs.local_job import OrganLocalJob, SingleRunningJobs, RunJobAction
+from smks_studio.flow.common.jobs.local_job import PythonLocalJob, SingleRunningJobs, RunJobAction
 
 # smks_studio.flow.organ imports
 from smks_studio.utils.flow_utils import ActionMirror
@@ -209,7 +209,7 @@ class AddInputInCompAction(InitializeCompAction):
         self.inputs.set([])
 
 
-class InitCompJob(OrganLocalJob):
+class InitCompJob(PythonLocalJob):
     inputs = flow.Param([], CompInputChoices).ui(editable=False)
     keep_open = flow.Param(False).ui(editor='bool', editable=False)
     reset = flow.Param(False).ui(editor='bool', editable=False)

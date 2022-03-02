@@ -16,7 +16,7 @@ from smks_studio.flow.muster import submit as muster_submit
 from smks_studio.flow.burrow.products.maya.baked import (
     MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked, CameraBaked
 )
-from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, OrganLocalJob
+from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
@@ -370,7 +370,7 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
         return job_ids
 
 
-class ExportAnimDataJob(OrganLocalJob):
+class ExportAnimDataJob(PythonLocalJob):
     _task = flow.Parent(2)
     _shot = flow.Parent(4)
 

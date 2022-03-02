@@ -8,7 +8,7 @@ from smks_studio.flow.common.file.path import FolderMixin, FileMixin
 from smks_studio.flow.common.file.versioning import Versionable
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
-from smks_studio.flow.common.jobs.local_job import OrganLocalJob, LocalJob, SingleRunningJobs
+from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 
 import logging
 
@@ -207,7 +207,7 @@ class ProductRefInput(BaseInput):
                     print("Cannot update ", oid, e)
 
 
-class InitInputJob(OrganLocalJob):
+class InitInputJob(PythonLocalJob):
 
     _input = flow.Parent(2)
 

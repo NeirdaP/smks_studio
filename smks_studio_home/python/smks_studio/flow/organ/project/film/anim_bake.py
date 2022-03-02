@@ -14,7 +14,7 @@ from smks_studio.flow.common.event_log import EventLog
 from smks_studio.flow.common.file.alembic import AlembicArchive
 
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, \
-    RunJobAction, OrganLocalJob, GoToLastJobAction
+    RunJobAction, PythonLocalJob, GoToLastJobAction
 
 from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions
 
@@ -615,7 +615,7 @@ class SubmitRumbaArchiveActionMirror(SubmitBakeActionMirror):
         return self._parent.update_archive_from_rumba.jobs
 
 
-class RumbaBakeJob(OrganLocalJob):
+class RumbaBakeJob(PythonLocalJob):
     _bake = flow.Parent(3)
     _shot = flow.Parent(4)
 

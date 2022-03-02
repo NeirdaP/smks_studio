@@ -11,7 +11,7 @@ from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction, indexed_relation
 
 from smks_studio.flow.common.jobs.local_job import (
-    OrganLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
+    PythonLocalJob, RunJobAction, SingleRunningJobs, ShowWarning, ShowFormattedLog
 )
 from smks_studio.flow.common.file.file import File
 
@@ -519,7 +519,10 @@ class MayaLayoutActor(MayaActor):
         import maya.cmds as cmds
 
         from smks_core.rigging.actor import actorize
-        from smks_core.rigging.naming import get_convention
+        try:
+            from smks_core.rigging.naming import get_convention
+        except ImportError:
+            from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
         worker.message("Setup {}".format(meshes))
@@ -665,7 +668,10 @@ class MayaGPUActor(MayaActor):
         import maya.cmds as cmds
 
         from smks_core.rigging.actor import actorize
-        from smks_core.rigging.naming import get_convention
+        try:
+            from smks_core.rigging.naming import get_convention
+        except ImportError:
+            from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
         world_ctrl = []
@@ -1068,7 +1074,7 @@ class ActorOutputs(Products):
         return product
 
 
-class ActorSanityCheckJob(OrganLocalJob):
+class ActorSanityCheckJob(PythonLocalJob):
 
     _actor = flow.Parent(2)
     show_warnings = flow.Child(ShowWarning)
