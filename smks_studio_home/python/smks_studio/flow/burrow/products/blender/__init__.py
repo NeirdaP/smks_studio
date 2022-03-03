@@ -58,7 +58,6 @@ class BlenderProduct(Product):
 
         # TODO : use inheritance instead for this
         self.freeze_actors_version(worker)
-
         utils.save_scene(filepath=self.file.working_path())
 
         try:

@@ -45,9 +45,10 @@ class MayaAlembicBaked(MayaProduct):
 
     FAMILY = 'Bake'
 
-    # scale maya scene to transform dm into meter,
+    # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
-    SCALE = 0.1
+    origin_export = flow.Param("Maya").ui(editable=False)
+    scale_info = flow.Param(0.1).ui(editable=False)
 
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive

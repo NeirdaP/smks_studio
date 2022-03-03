@@ -4,10 +4,14 @@
 
 from . import BlenderProduct
 from smks_studio.flow.common.file.fbx import FBXScene
+from kabaret import flow
 
 
 class BlenderModellingFBX(BlenderProduct):
     FAMILY = 'MeshExport'
+
+    origin_export = flow.Param("Blender").ui(editable=False)
+    scale_info = flow.Param(0.1).ui(editable=False)
 
     def child_value_changed(self, child_value):
         if child_value is self.basename:
@@ -41,7 +45,7 @@ class BlenderModellingFBX(BlenderProduct):
             raise RuntimeError("Cannot find meshes from *%s*:MODEL*" % self._asset.name())
         controllers = utils.list_controllers("*%s*:MODEL*" % self._asset.name(), get_hierarchy=True)
         meshes += controllers
-        worker.message("Exporting %d meshes" % len(meshes))
+        worker.message("Exporting %d meshes for MeshExport" % len(meshes))
         utils.set_maya_name_attribute(meshes)
         utils.remove_all_modifiers(meshes)
         utils.reset_normals(meshes)
