@@ -661,8 +661,8 @@ class ConstraintsObjectAction(SmksAction):
         duplicate_obj = bpy.context.object
         duplicate_obj['original_name'] = original_obj.name
 
-        # Blender will crash if it haven't a constraint or mesh sequence cache to apply
-        # See https://developer.blender.org/T96032 for more info
+        # Blender will crash if it haven't a constraint or mesh sequence cache to apply (Blender 3.0.0)
+        # See https://developer.blender.org/T96032 for more info => Will be resolve for futur Blender versions
         try:
             bpy.context.object.modifiers['MeshSequenceCache']
         except KeyError:
