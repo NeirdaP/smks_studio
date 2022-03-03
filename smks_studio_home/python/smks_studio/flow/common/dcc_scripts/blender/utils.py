@@ -276,6 +276,7 @@ def kill_instances():
     """
     Make all collection/objects local ,select it and then make real instance
     Todo: check this function and document it properly
+    Operator function bpy.ops needs to be in OBJECT_MODE /!\
     """
     for col in bpy.data.collections:
         col.make_local()
@@ -979,6 +980,22 @@ def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export
     bpy.ops.wm.alembic_export(filepath=destination_file, global_scale=scale, start=start,
                               end=end, selected=True)
 
+
+def apply_scale(object_list, scale, apply_transform=False):
+    """
+    Apply scale on all object of a list (and optionally apply the transform like the 'freeze transform' in Maya)
+    :param object_list: List of object that will be scale
+    :param (float,float,float) scale: Scale vector (x,y,z)
+    :param (bool) apply_transform: Option that will apply definitively the scale
+    :return: The object_list
+    """
+    for object in object_list:
+        object.select_set(True)  # Select all object for operator apply transform
+        object.scale = scale
+    if apply_transform:
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+
+    return object_list
 
 def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale=0.01):
     if export_hierarchy:
