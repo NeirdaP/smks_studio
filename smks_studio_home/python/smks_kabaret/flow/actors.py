@@ -2,6 +2,7 @@ import getpass
 import json
 import logging
 import os
+import shutil
 
 from kabaret.app._actor import Actor
 from six import text_type as unicode
@@ -173,7 +174,11 @@ class Run_Action(Cmd):
         cls.ANALYTICS_DATA_FILE = os.path.join(cls.ANALYTICS_FOLDER, now.strftime("%Y-%m-%d.json"))
         if os.path.isfile(cls.ANALYTICS_DATA_FILE):
             with open(cls.ANALYTICS_DATA_FILE, 'r') as fp:
-                cls.ANALYTICS_DATA = json.load(fp) or dict()
+                try:
+                    cls.ANALYTICS_DATA = json.load(fp) or dict()
+                except ValueError:  # bad file
+                    shutil.move(cls.ANALYTICS_DATA_FILE, cls.ANALYTICS_DATA_FILE+"_NIQUE.json")
+                    cls.ANALYTICS_DATA = dict()
         else:
             cls.ANALYTICS_DATA = dict()
 

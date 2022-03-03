@@ -72,7 +72,7 @@ if __name__ == '__main__':
     progress_bar.setGeometry(10, 5, 500, 25)  # x,y,w,h
     progress_bar.setStyleSheet("QProgressBar {margin:0px}")
     windows.resize(520, 150)
-    windows.setWindowTitle("Copy progression {} {}".format(sys.argv[1], sys.argv[2]))
+    windows.setWindowTitle("Copy progression {}     {}".format(sys.argv[1], sys.argv[2]))
     windows.show()
     ui_refresh = QtCore.QTimer(windows)
     ui_refresh.timeout.connect(ui_refresh_function)

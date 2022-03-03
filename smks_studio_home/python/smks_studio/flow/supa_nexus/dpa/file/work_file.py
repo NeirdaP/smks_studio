@@ -17,13 +17,13 @@ from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
 from smks_studio.flow.common.file.path import FolderMixin, FileMixin
-from smks_studio.flow.common.jobs.local_job import OrganLocalJob, LocalJob, SingleRunningJobs
+from smks_studio.flow.common.jobs.local_job import PythonLocalJob, LocalJob, SingleRunningJobs
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 
 
 from smks_studio.flow.common.file.file import Versionable
 
-from smks_studio.flow.common.file.versioning import PublishAll
+from smks_studio.flow.common.file.versioning import PublishAll as _PublishAll
 
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 
@@ -118,7 +118,7 @@ class EditFile(ActionMirror):
         self.set_mirrored_action(self._work.file.get_edit_action())
 
 
-class InitWorkJob(OrganLocalJob):
+class InitWorkJob(PythonLocalJob):
 
     _work = flow.Parent(2)
 
@@ -185,6 +185,8 @@ class CopyWritePath(SmksAction):
         try:
             from qtpy import QtWidgets
         except ImportError:
+            return False
+        if 'details' in context:
             return False
         return True
 
@@ -272,6 +274,14 @@ class ChangeWorkTypeAction(flow.Action):
         self._map.touch()
 
 
+class PublishAll(_PublishAll):
+
+    def allow_context(self, context):
+        if 'details' in context:
+            return False
+        return super(PublishAll, self).allow_context(context)
+
+
 class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     INGEST_PRIORITY = 100
 
@@ -295,7 +305,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     with flow.group("More Actions"):
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
         reset_main_source = flow.Child(ResetMainSourceAction)
-        sanity_checks = flow.Child(SanityCheckerAction)
+        sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
         copy_write_path = flow.Child(CopyWritePath)
         change_work_type = flow.Child(ChangeWorkTypeAction)
         remove = flow.Child(RemoveWorkAction)
@@ -346,6 +356,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def get_settings(self):
         return self._task.get_settings()
+
+    def do_publish(self, message, also_validate):
+        return self.file.do_publish(message, also_validate)
 
     def pull_valid(self, pull_dependencies=False, progress_visitor=None, force_local=False):
         return self.file.pull_valid(pull_dependencies, progress_visitor, force_local)

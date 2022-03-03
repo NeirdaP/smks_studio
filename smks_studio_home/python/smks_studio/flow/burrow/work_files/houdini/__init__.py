@@ -17,6 +17,7 @@ from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.project.asset.actors import MayaGPUCacheActor, MayaLayoutActor
 
+
 class BuildHoudiniSceneJob(HoudiniLocalJob):
     """
     Builds Houdini scene by importing all inputs of the task inside Houdini
@@ -326,6 +327,11 @@ class ValidateHoudiniCacheActionMirror(ActionMirror):
 
 class HoudiniFxCache(Folder):
 
+    """
+    Houdini Fx Cache folder with push/pull/validate system
+    The location of the server where caches are pushed and validated is taken from
+    self.root().project().admin.server_settings
+    """
     VALID_FOLDER_NAME = "VALID"
     _work = flow.Parent()
     local_path = flow.Computed()
@@ -371,8 +377,106 @@ class HoudiniFxCache(Folder):
         return os.path.splitext(self._work.get_work_file().path_basename())[0]
 
 
+class UpdateSceneAction(SmksAction):
+    """
+    Updates the scene with the inputs from the FXTask
+    If the input is not found in the scene, it's imported in the Houdini Scene
+    Otherwise it is not imported even if the input has a different version than the one in the scene
+    We do this cause hard imports in houdini like fbxs should not be updated automatically
+    to avoid the FX scene to break. Conversely, referenced alembics in the scene are already updated by houdini
+    """
+    _context = flow.Parent()
+    ICON = "update"
+    OK, CANCEL = "Update", "Cancel"
+
+    def __init__(self, parent, name):
+        super(UpdateSceneAction, self).__init__(parent, name)
+
+    def get_buttons(self):
+        self.message.set("This will import all the objects contained in the task's inputs "
+                         "that are not currently in the scene.<font color = 'orange'> "
+                         "<b> <br> <br> This may freeze the scene for some time if some heavy files "
+                         "like FBXs are imported</b> <font/>")
+        return [self.CANCEL, self.OK]
+
+    def needs_dialog(self):
+        return True
+
+    def run(self, button):
+        import threading
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+        from smks_studio.gui.progress_bar import ProgressBar
+
+        if button == self.CANCEL:
+            return
+
+        houdini_window = utils.get_main_window()
+
+        progress_bar = ProgressBar(houdini_window)
+
+        threading.Thread(target=self.update_scene, args=[progress_bar]).start()
+
+    def update_scene(self, worker=None):
+        """
+        Main process of the UpdateSceneAction called by run method
+        :param worker: Handles the progress bar
+        """
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+        import hou
+        work = self._context.get_work()
+        inputs = sorted(work._task.inputs.mapped_items(), key=work.get_input_priority)
+        steps = len(inputs)
+        imported = False
+        actor_layout_exists = False
+
+        for i, ipt in enumerate(inputs):
+            if worker:
+                worker.set_progress(i+1, steps)
+            name = work.get_name_from_input(ipt)
+            # get all nodes
+            houdini_nodes = []
+            root_nodes = hou.node("/obj").children()
+            alembic_group = hou.node("/obj/{}".format(utils.ALEMBIC_GROUP_NAME))
+            fbx_group = hou.node("/obj/{}".format(utils.FBX_GROUP_NAME))
+
+            if root_nodes:
+                houdini_nodes.extend(root_nodes)
+
+            if alembic_group:
+                houdini_nodes.extend(alembic_group.children())
+
+            if fbx_group:
+                houdini_nodes.extend(fbx_group.children())
+
+            already_in_scene = False
+            for node in houdini_nodes:
+                if name == node.name():
+                    already_in_scene = True
+                    break
+
+            if not already_in_scene:
+
+                if isinstance(ipt, ProductRefInput):
+                    # if actor layout baked was imported, apply scene description, else ignore
+                    if isinstance(ipt.product.get(), SceneDescriptionJson) and not actor_layout_exists:
+                        continue
+
+                    if isinstance(ipt.product.get(), MayaActorLayoutBaked):
+                        actor_layout_exists = True
+
+                work.ingest_input(ipt)
+                imported = True
+
+        if imported:
+            work.arrange_scene()
+
+
 class HoudiniFxContext(HoudiniContext):
+    """
+    Houdini Tools for Fxs in houdini
+    """
     _work = flow.Parent()
+    update_scene = flow.Child(UpdateSceneAction)
     pull_cache = flow.Child(PullCacheActionMirror)
     push_cache = flow.Child(PushCacheActionMirror)
     validate_cache = flow.Child(ValidateHoudiniCacheActionMirror)
@@ -385,6 +489,9 @@ class HoudiniFxContext(HoudiniContext):
 
 
 class HoudiniWork(Work):
+    """
+    Base Class for houdini works
+    """
     tools = flow.Child(HoudiniContext).ui(hidden=True)
 
     def get_context_node(self):
@@ -408,7 +515,9 @@ class HoudiniWork(Work):
 
 
 class HoudiniFXWork(HoudiniWork):
-
+    """
+    Contains a houdini cache system to pull/push/validate caches
+    """
     _shot = flow.Parent(2)
     cache = flow.Child(HoudiniFxCache)
     tools = flow.Child(HoudiniFxContext).ui(hidden=True)
@@ -419,7 +528,21 @@ class HoudiniFXWork(HoudiniWork):
     explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror).ui(hidden=True)
     explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror).ui(hidden=True)
 
+    def __init__(self, parent, name):
+        super(HoudiniFXWork, self).__init__(parent, name)
+        self.layout_archive = None
+
     def get_input_priority(self, ipt):
+        """
+        Function to change the ingest order of specific inputs for this task
+        This is used to override the sort behavior of map.mapped_items()
+        E.G:
+        >>> sorted(self._task.inputs.mapped_items(), key=self.get_input_priority)
+        :param ipt: mapped input
+        :return: sort number
+        :rtype: int
+        """
+
         if isinstance(ipt, ProductRefInput):
             if isinstance(ipt.product.get(), MayaActorLayoutBaked):
                 return 1
@@ -429,6 +552,20 @@ class HoudiniFXWork(HoudiniWork):
         return 10
 
     def build(self, job, worker):
+        """
+        Builds the houdini scene
+        This is the function called by the initialize job
+        It will do the following in this order:
+            - Set the frame rate
+            - Ingest inputs
+            - Clean the scene and arrange nodes
+            - Set the scene range
+            - Save the scene
+
+        :param job: job
+        :param worker: worker
+        """
+
         from smks_studio.flow.common.dcc_scripts.houdini import utils
 
         worker.set_log_filename(job.get_log_filename())
@@ -437,96 +574,20 @@ class HoudiniFXWork(HoudiniWork):
         frame_rate = self._task.get_settings().image.frame_rate.get()
         utils.set_frame_rate(frame_rate)
 
-        # Ingest inputs
         file = self.get_work_file()
         file_path = file.path()
 
         inputs = sorted(self._task.inputs.mapped_items(), key=self.get_input_priority)
 
         steps = len(inputs) + 1
-        fbx_list = []
-        abc_list = []
-        abc_obj_node = None
-        layout_archive = None
 
+        # Ingest inputs
         for i, ipt in enumerate(inputs):
+            worker.set_progress(i, steps, "Ingesting {}".format(ipt.name()))
+            self.ingest_input(ipt)
 
-            name = ipt.name()
-            scale = 1
-            if isinstance(ipt, ProductRefInput):
-
-                name = ipt.namespace.get()
-                if not name or "," in name:
-                    name = ipt.name()
-                ipt = ipt.product.get()
-
-            # Checking if it is a Gpu Cache
-            if type(ipt) is AssetActorInput:
-                actor = ipt.actor.get_actor()
-                if isinstance(actor, MayaGPUCacheActor):
-                    ipt = actor
-                    # Set the scale to 0.1 for Gpu Caches
-                    scale = 0.1
-
-                elif isinstance(actor, MayaLayoutActor):
-                    # Here we get the Gpu Cache and connect it to the its related node imported from actor layout baked
-                    gpu = ipt.actor.get_actor(MayaGPUCacheActor.type_name())
-                    ipt = actor
-                    alembic_node = utils.import_alembic_archive(gpu.get_direct_read_path(), name=name, obj_node=layout_archive)
-
-                    actor_layout_node = utils.get_node(name + "_locator")
-
-                    alembic_node.setInput(0, actor_layout_node)
-
-            fp = ipt.get_direct_read_path()
-            ext = os.path.splitext(fp)[-1]
-
-            # Import Alembics and Alembic archives
-            if ext == ".abc":
-                if not abc_obj_node:
-                    # create main group that will contain all imported alembics
-                    abc_obj_node = utils.create_obj_node("Alembics")
-
-                if isinstance(ipt, CameraBaked):
-                    worker.set_progress(i, steps, "Importing Camera")
-                    utils.import_alembic_archive(fp, name)
-
-                elif isinstance(ipt, MayaActorLayoutBaked):
-                    worker.set_progress(i, steps, "Importing Actor Layout Baked")
-                    layout_archive = utils.import_alembic_archive(fp, name)
-
-                else:
-                    worker.set_progress(i, steps, "Importing Alembic {}".format(os.path.basename(fp)))
-                    abc = utils.import_alembic(fp, name, abc_obj_node, scale)
-                    abc_list.append(abc)
-
-            # Import FBXs
-            elif ext == ".fbx":
-
-                worker.set_progress(i, steps, "Importing Fbx {}".format(os.path.basename(fp)))
-                fbx = utils.import_fbx(fp, name)
-                if fbx:
-                    fbx_list.append(fbx)
-
-            elif isinstance(ipt, SceneDescriptionJson):
-                ipt.read_and_apply(HoudiniSceneDescription
-                                   )
-            else:
-                worker.set_progress(i, steps, "Format not supported in Houdini for "
-                                              "{}, skipping import".format(os.path.basename(fp)))
-
-        # Clean scene and arrange layout
-        if abc_obj_node:
-            utils.merge_nodes(abc_list, "Alembics_Merge")
-            utils.arrange_layout(abc_obj_node)
-
-        if fbx_list:
-            # group imported FBXs in a single subnet
-            fbx_subnet = utils.create_subnet_node("FBXs")
-            utils.parent(fbx_list, fbx_subnet)
-            utils.arrange_layout(fbx_subnet)
-
-        utils.arrange_layout()
+        # Arrange scene
+        self.arrange_scene()
 
         # Set scene range
         # We set the range after all imports are done
@@ -546,8 +607,110 @@ class HoudiniFXWork(HoudiniWork):
 
         worker.set_progress(steps, steps, "Done !")
 
+    def ingest_input(self, ipt):
+        """
+        Ingests given input in houdini
+        :param ipt: input file
+        """
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+
+        name = self.get_name_from_input(ipt)
+        scale = 1
+
+        if isinstance(ipt, ProductRefInput):
+            ipt = ipt.product.get()
+
+        # Checking if it is a Gpu Cache
+        if type(ipt) is AssetActorInput:
+            actor = ipt.actor.get_actor()
+            if isinstance(actor, MayaGPUCacheActor):
+                ipt = actor
+                # Set the scale to 0.1 for Gpu Caches
+                scale = 0.1
+
+            elif isinstance(actor, MayaLayoutActor):
+                # Here we get the Gpu Cache and connect it to the its related node imported from actor layout baked
+                gpu = ipt.actor.get_actor(MayaGPUCacheActor.type_name())
+                ipt = actor
+                alembic_node = utils.import_alembic_archive(gpu.get_direct_read_path(), name=name,
+                                                            obj_node=self.layout_archive)
+
+                actor_layout_node = utils.get_node(name + "_locator")
+
+                alembic_node.setInput(0, actor_layout_node)
+
+        fp = ipt.get_direct_read_path()
+        ext = os.path.splitext(fp)[-1]
+
+        # Import Alembics and Alembic archives
+        if ext == ".abc":
+            alembic_group_node = utils.get_alembic_group()
+
+            if isinstance(ipt, CameraBaked):
+                utils.import_alembic_archive(fp, name)
+
+            elif isinstance(ipt, MayaActorLayoutBaked):
+                self.layout_archive = utils.import_alembic_archive(fp, name)
+
+            else:
+                utils.import_alembic(fp, name, alembic_group_node, scale)
+
+        # Import FBXs
+        elif ext == ".fbx":
+            utils.import_fbx(fp, name)
+
+        elif isinstance(ipt, SceneDescriptionJson):
+            ipt.read_and_apply(HoudiniSceneDescription
+                               )
+        else:
+            return
+
+    def arrange_scene(self):
+        """
+        Arranges the scene with the Houdini Fx workflow
+        Mainly used after ingesting inputs
+        """
+        from smks_studio.flow.common.dcc_scripts.houdini import utils
+        import hou
+
+        # Clean scene and arrange layout
+        alembic_group_node = hou.node("/obj/{}".format(utils.ALEMBIC_GROUP_NAME))
+        if alembic_group_node:
+            merge_node = utils.get_alembic_merge_node()
+            abc_transform_list = [node for node in alembic_group_node.children() if node.type().name() == "xform"
+                                  and not node.name() == utils.ALEMBIC_MERGE_NAME]
+            utils.merge_nodes(abc_transform_list, merge_node, "Alembics_Merge")
+            utils.arrange_layout(alembic_group_node)
+
+        fbx_list = [node for node in hou.node("/obj").children() if node.type().name() == "subnet"
+                    and not node.name() == utils.FBX_GROUP_NAME]
+        if fbx_list:
+            # group imported FBXs in a single subnet
+            fbx_group = utils.get_fbx_group()
+            utils.parent(fbx_list, fbx_group)
+            utils.arrange_layout(fbx_group)
+
+        utils.arrange_layout()
+
+    def get_name_from_input(self, ipt):
+        """
+        Gets the name that will be the node name for this input in houdini.
+        :param ipt: input
+        :return: name
+        :rtype: str
+        """
+        name = ipt.name()
+        if isinstance(ipt, ProductRefInput):
+            namespace = ipt.namespace.get()
+
+            if namespace and "," not in namespace:
+                name = namespace
+
+        return name
+
     def pre_build_work(self):
         """
+        Function called before the build method
         Here we take the inputs of animation task and add all GPU Actors found in the FXTask inputs
         """
         from smks_studio.flow.burrow.project.asset.actors import MayaGPUActor, MayaLayoutActor

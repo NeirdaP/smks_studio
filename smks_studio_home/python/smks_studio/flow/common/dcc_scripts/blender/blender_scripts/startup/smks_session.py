@@ -231,6 +231,8 @@ def install_kabaret_client():
                 try:
                     self.cmds.Flow.call(context_oid, "load", [], dict())
                 except Exception as e:
+                    import traceback
+                    traceback.print_exc()
                     logger.info("Context %r loading failed:\n%s" % (context_oid, e))
                 else:
                     logger.info("Context %r loaded" % context_oid)

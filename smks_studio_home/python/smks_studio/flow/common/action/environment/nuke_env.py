@@ -167,7 +167,8 @@ class NukeEnvironment(Environment):
 
         import smks_studio.flow.common.dcc_scripts.nuke
         script_root_path = self.script_root_path.get()
-        NUKE_PATH = [os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__), script_root_path]
+        NUKE_PATH = [os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__),
+                     script_root_path]
         if self.project_tools_path.get():
             NUKE_PATH += [str(self.project_tools_path.get())]
 

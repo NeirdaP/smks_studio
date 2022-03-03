@@ -1025,6 +1025,7 @@ def select_collection(collection_name):
     :param (str) collection_name: Collection that will be select.
     :return: True if it has found the collection, and false if not.
     """
+    # Todo:  Investigate why it not select the collection properly
     for collection in bpy.context.view_layer.layer_collection.children:
         if collection.name == collection_name:
             bpy.context.view_layer.active_layer_collection = collection
@@ -1119,12 +1120,14 @@ def get_file_outputs_as_dict():
         if not isinstance(node, bpy.types.CompositorNodeOutputFile):
             continue
         layers = dict()
+        view_layer = None
 
         # input has not valid name, we need to zip with layer_slots
         for input, layer in zip(node.inputs.values(), node.layer_slots.values()):
             if input.links:
                 link = input.links[0]
                 layers[layer.name] = link.from_socket.name
+                view_layer = link.from_socket.node
 
         properties = dict()
         # list properties of format
@@ -1135,7 +1138,9 @@ def get_file_outputs_as_dict():
                 if not node.format.is_property_readonly(attr):
                     properties[attr] = value
 
-        outputs[node.name] = dict(layers=layers, properties=properties)
+        outputs[node.name] = dict(layers=layers,
+                                  properties=properties,
+                                  view_layer=view_layer.layer if view_layer else "")
     return outputs
 
 
@@ -1154,6 +1159,7 @@ def set_file_outputs_from_dict(file_outputs):
     render_layers = None
 
     to_remove = []
+    scene.use_nodes = True
     for node in scene.node_tree.nodes:
         if isinstance(node, bpy.types.CompositorNodeOutputFile):
             to_remove.append(node)
@@ -1163,13 +1169,18 @@ def set_file_outputs_from_dict(file_outputs):
     for node in to_remove:
         scene.node_tree.nodes.remove(node)
 
-    if not render_layers:
-        render_layers = scene.node_tree.nodes.new("CompositorNodeRLayers")
-
     for output_name, output_data in file_outputs.items():
         node = scene.node_tree.nodes.new("CompositorNodeOutputFile")
         node.name = output_name
         node.layer_slots.clear()
+
+        view_layer = output_data.get("view_layer", "Master")
+        render_layers = scene.node_tree.nodes.get(view_layer + "_Pass")
+        if not render_layers:
+            render_layers = scene.node_tree.nodes.new("CompositorNodeRLayers")
+        render_layers.name = view_layer+"_Pass"
+        render_layers.label = view_layer+"_Pass"
+        render_layers.layer = view_layer
 
         for i, layer in enumerate(output_data['layers'].items()):
             file_layer, render_layer = layer
@@ -1246,6 +1257,25 @@ def compare_transformations(transform_1, transform_2, epsilon=0.01):
         if diff > epsilon:
             return False
     return True
+
+
+def get_viewports_shading_type():
+    shading_type_list = []
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            shading_type_list.append(area.spaces[0].shading.type)
+    return shading_type_list
+
+
+def set_viewports_shading_type(shading_type_list):
+    """
+    Set viewports to shading type specify in a list
+    :param [str] shading_type_list: Must be 'RENDERED', 'MATERIAL', 'SOLID' or 'WIREFRAME'.
+    The list must be at least longer than
+    """
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            area.spaces[0].shading.type = shading_type_list.pop(0)
 
 
 def hide_collection(collection):

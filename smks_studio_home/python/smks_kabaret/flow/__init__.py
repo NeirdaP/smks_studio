@@ -105,7 +105,7 @@ class HelpAction(flow.Action):
         except AttributeError:
             return False
         else:
-            return bool(self._parent.__doc__)
+            return False  # bool(self._parent.__doc__)
 
     def doc_link(self):
         class_ = self._parent.__class__
@@ -440,6 +440,8 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     USER_RESTRICTION = None
 
     help__ = indexed_relation(flow.Child(HelpAction), 1).ui(label="Help", hidden=True)
+    message = flow.SessionParam().ui(editor='label', wrap=True).ui(editable=False, label='',
+                                                                   tooltip='')
 
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
@@ -583,6 +585,9 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                 except Exception:
                     import traceback
                     traceback.print_exc()
+
+    def _item_cmp(self, name1, name2):
+        return name1.__cmp__(name2)
 
     def allow_default_add_action(self):
         return False
@@ -855,6 +860,14 @@ class SmksRelative(flow.Relative):
     Implements get_child_relative_oid in parent to make this relation works
     get_child_relative_oid should take this relation as parameter and
     should return the oid of the referenced object (this oid can be relative to itself)
+
+    >>> class MyFlowObject(flow.Object):
+    >>>     child = flow.Child(flow.Object)
+    >>>     mirror = SmksRelative()
+    >>>     def get_child_relative_oid(self, relation):
+    >>>         if relation is self.mirror:
+    >>>             # be sure to use correctly class attributes cause it refer to the Relation
+    >>>             return MyFlowObject.child.real_action.oid()
     """
     _cache_dict = dict()
 
@@ -866,7 +879,6 @@ class SmksRelative(flow.Relative):
         super(SmksRelative, self).__init__(None)
         self._cached = cached
         self.related_type = default_type
-
 
     def get_relative_oid(self, owner):
         if owner.oid() in self._cache_dict and self._cached:
@@ -883,3 +895,15 @@ class SmksRelative(flow.Relative):
             self._cache_dict[owner.oid()] = self._relative_oid
         return self._relative_oid
 
+    def get_ui(self, of=None):
+        ui = dict()
+        if of is not None:
+            related = self.__get__(of)
+            if related:
+                if not ui.get('icon'):
+                    ui['icon'] = related.ICON
+                related._fill_ui(ui)
+        for key, value in self._ui.items():
+            if value:
+                ui[key] = value
+        return ui

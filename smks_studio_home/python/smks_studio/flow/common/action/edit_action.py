@@ -104,6 +104,7 @@ class EditAction(SmksAction):
                 "There is no default settings defined in project...")
             return dict()
 
+    # should be public
     def _get_executable(self, button):
         env = self.get_environment()
         if env:

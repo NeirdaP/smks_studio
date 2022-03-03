@@ -121,6 +121,16 @@ class SmksGroupField(GroupField):
         return super(SmksGroupField, self).sizeHint(column) * 1.2
 
 
+class SmksParamField(ParamField):
+
+    def update_content(self):
+        super(SmksParamField, self).update_content()
+        tooltip = self.ui_config.get("tooltip")
+        tooltip = tooltip if tooltip is not None else "No Tooltip, ask the dev to add it !"
+        self.setToolTip(0, tooltip)
+        self.setToolTip(1, tooltip)
+
+
 class SmksFlowForm(FlowForm):
 
     form_building_ended = QtCore.Signal()
@@ -145,7 +155,7 @@ class SmksFlowForm(FlowForm):
             return SmksMapField(parent_item, session, related_oid, ui_config)
 
         if relation_type in ('Param', 'Computed'):
-            field = ParamField(parent_item, session,
+            field = SmksParamField(parent_item, session,
                                related_oid, ui_config)
             if relation_type == 'Computed':
                 field.set_read_only()
@@ -216,8 +226,6 @@ class SmksFlowForm(FlowForm):
 
         if self.NO_GROUP in grouped_relations:
             for child_oid, name, type, is_action, is_map, ui in grouped_relations[self.NO_GROUP]:
-                if name == "on_validate_options":
-                    print("yolo")
                 self.create_field(parent_item, child_oid, name, type, is_action, is_map, ui)
                 yield
 
