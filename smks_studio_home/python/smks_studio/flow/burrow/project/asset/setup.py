@@ -27,7 +27,9 @@ from ...work_files.maya.setup import MayaSetupWork
 
 class MayaModAlembic(MayaAlembicBaked):
     FAMILY = 'MeshExport'
-    SCALE = 0.1
+
+    origin_export = flow.Param("Maya").ui(editable=False)
+    scale_info = flow.Param(0.1).ui(editable=False)
 
 
 class SetupProduct(MayaProduct):
@@ -190,6 +192,15 @@ class ForSetupInput(VersionableInput):
             maya_utils.clean_transforms(maya_utils.ls("|*"))
             maya_utils.remove_transforms(maya_utils.ls("*"))
             maya_utils.clean_transforms(maya_utils.ls("*"))
+
+            # Todo: Anys => Apply the Scale correctly for Maya Setup
+            scale = 1
+            if source.origin_export.get() == "Blender" or source.origin_export.get() == "Houdini":
+                scale = 10*(1/source.scale_info.get())
+            else:
+                scale = 1*(1/source.scale_info.get())
+            object_list = maya_utils.ls("*")
+
         maya_utils.conform_objects_names(messager=worker.message)
 
     def _ingest_input(self, worker, main_source_path, input):
@@ -223,8 +234,6 @@ class ForSetupInput(VersionableInput):
             raise RuntimeError("No source found for building this input !")
 
         self._ingest_source(worker, source, is_update)
-        for input in self._task.inputs.mapped_items():
-            self._ingest_input(worker, source.get_direct_read_path(), input)
 
         self.configure_scene(job, worker)
 
