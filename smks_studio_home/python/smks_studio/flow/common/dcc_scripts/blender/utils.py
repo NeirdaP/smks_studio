@@ -1264,7 +1264,8 @@ def get_viewports_shading_type():
 
 def set_viewports_shading_type(shading_type_list):
     """
-    Set viewports to shading type specify in a list
+    Set viewports to shading type specify in a list.
+    This function can be useful with the function get_viewports_shading_type.
     :param [str] shading_type_list: Must be 'RENDERED', 'MATERIAL', 'SOLID' or 'WIREFRAME'.
     The list must be at least longer than
     """
