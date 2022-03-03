@@ -923,7 +923,6 @@ class BlenderLookdevWork(BlenderWork):
                                                            collection_pattern="*%s*:MODEL*" % input.asset.get().name(),
                                                            destination=asset_collection,
                                                            messager=worker.message)
-
                 except Exception as e:
                     logging.getLogger("kabaret.smks_studio.lookdev").info(
                         "Error when importing %s: %s" % (input_path, str(e))
@@ -942,6 +941,14 @@ class BlenderLookdevWork(BlenderWork):
                 print("Import Alembic {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(input_path)
+
+                scale = 1
+                if input.product.get().origin_export.get() == "Maya":
+                    scale = 0.1*(1/input.product.get().scale_info.get())
+                else:
+                    scale = 1/input.product.get().scale_info.get()
+                blender_utils.apply_scale(object_list=new_objects, scale=(scale, scale, scale), apply_transform=True)
+
                 if is_update:
                     shading.copy_mesh_properties(existing_objects, new_objects)
                 blender_utils.remove(existing_objects)
