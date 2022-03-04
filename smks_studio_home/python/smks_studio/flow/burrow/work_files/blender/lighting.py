@@ -71,7 +71,7 @@ class UpdateInputsAction(SmksAction):
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
         self._work.update(only_missing=True,
-                          extra_attributes=False,
+                          extra_attributes=True,
                           camera=True,
                           scene_description=False,
                           selected_assets=False,
