@@ -72,7 +72,7 @@ class UpdateInputsAction(SmksAction):
 
         self._work.update(only_missing=True,
                           extra_attributes=True,
-                          camera=False,
+                          camera=True,
                           scene_description=False,
                           selected_assets=False,
                           alembic=False)
@@ -661,8 +661,8 @@ class ConstraintsObjectAction(SmksAction):
         duplicate_obj = bpy.context.object
         duplicate_obj['original_name'] = original_obj.name
 
-        # Blender will crash if it haven't a constraint or mesh sequence cache to apply (Blender 3.0.0)
-        # See https://developer.blender.org/T96032 for more info => Will be resolve for futur Blender versions
+        # Blender will crash if it haven't a constraint or mesh sequence cache to apply
+        # See https://developer.blender.org/T96032 for more info
         try:
             bpy.context.object.modifiers['MeshSequenceCache']
         except KeyError:
