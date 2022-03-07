@@ -893,6 +893,7 @@ class SubmitAction(SmksAction):
 
     def process(self, button):
         import logging
+
         try:
             if button == self.DRAFT:
                 with self.configure_draft():
@@ -904,7 +905,17 @@ class SubmitAction(SmksAction):
             return
         self._muster_group.jobs.touch()
         if job_ids:
-            logging.getLogger("kabaret.smks_studio.muster").info("Jobs %s have been submitted." % job_ids)
+            job_paths = self._muster_group.get_muster().get_jobs_paths(job_ids)
+            job_paths = ["{}<b>) {}</b>".format(*path.rsplit(1, ')')) for path in job_paths]
+            logging.getLogger('kabaret.smks_studio.muster').info(
+                "Following jobs has been submitted:\n"
+                "<ul style=\"color: #a4e4bb;\">"
+                "{}"
+                "</ul>".format(
+                    ''.join("<li style=\"margin-bottom:20px;\">{}</li>".format(path.rsplit('/', 1)[-1])
+                            for path in job_paths)
+                )
+            )
         else:
             logging.getLogger("kabaret.smks_studio.muster").error("Nothing has been submitted !")
 
@@ -1117,6 +1128,7 @@ class MusterSubmitGroup(flow.Object):
         return project.muster
 
     def do_submit(self, inherit_previous_render):
+        import logging
         import json
 
         muster = self.get_muster()

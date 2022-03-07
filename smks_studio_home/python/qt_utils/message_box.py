@@ -26,6 +26,7 @@ class MessageBox(QtWidgets.QDialog):
 
         self._original_pos = QtCore.QPoint()
         self._lock_move = True
+        self._messages = []
 
         self.setWindowTitle(title)
         self._message_box = QtWidgets.QMessageBox(icon, title, text, buttons, None)
@@ -45,12 +46,12 @@ class MessageBox(QtWidgets.QDialog):
 
         self.message_lbl = QtWidgets.QLabel(self._scroll_area)
         self.message_lbl.setTextFormat(QtCore.Qt.RichText)
-        self.message_lbl.setMargin(5)
+        self.message_lbl.setMargin(7)
         self.message_lbl.setWordWrap(True)
         self.message_lbl.setTextInteractionFlags(QtCore.Qt.TextEditorInteraction)
 
         self._scroll_area.setWidget(self.message_lbl)
-        self.content_layout.addWidget(self.icon_lbl, stretch=20)
+        # self.content_layout.addWidget(self.icon_lbl, stretch=20)
         self.content_layout.addWidget(self._scroll_area, stretch=80)
 
         self.detail = QtWidgets.QLabel(self)
@@ -77,28 +78,37 @@ class MessageBox(QtWidgets.QDialog):
         self._message_box.accepted.connect(self.accept)
         self._message_box.rejected.connect(self.reject)
 
-        self.setMinimumSize(200, 150)
+        self.setMinimumSize(200, 100)
         self.setMaximumSize(700, 700)
 
     def setIcon(self, message_box_icon):
+        from smks_studio.utils.color import ERROR_COLOR, VALID_COLOR, WARNING_COLOR
         self._message_box.setIcon(message_box_icon)
         self.icon_lbl.setPixmap(self._message_box.iconPixmap())
+        self.setWindowIcon(self._message_box.iconPixmap())
+        if message_box_icon == self._message_box.Information:
+            self.setStyleSheet("QDialog {{ border: 1px solid {}; }}".format(VALID_COLOR))
+        elif message_box_icon == self._message_box.Critical:
+            self.setStyleSheet("QDialog {{ border: 1px solid {}; }}".format(ERROR_COLOR))
+        elif message_box_icon == self._message_box.Warning:
+            self.setStyleSheet("QDialog {{ border: 1px solid {}; }}".format(WARNING_COLOR))
 
     def auto_size(self):
+        self.message_lbl.setWordWrap(False)
         detail_size = self.detail.sizeHint()
         text_size = self.message_lbl.sizeHint()
 
         size = QtCore.QSize()
-        size.setHeight(25 + (detail_size.height()+text_size.height()) * 1.1)
-        size.setWidth(25 + max(detail_size.width(), text_size.width()) * 1.3)
+        size.setHeight(50 + detail_size.height() + text_size.height())
+        size.setWidth(25 + max(detail_size.width(), text_size.width()))
         if self._original_pos.isNull() or self.pos() == self._original_pos:
             try:
-                desktop_geometry = QtWidgets.QApplication.instance().desktop().availableGeometry()
+                desktop_geometry = self.screen().availableGeometry()
             except AttributeError:
                 pass
             else:
                 self._lock_move = True
-                self.move((desktop_geometry.width() - self.width()) / 2,
+                self.move(desktop_geometry.x() + (desktop_geometry.width() - self.width()) / 2,
                           (desktop_geometry.height() - self.height()) / 2)
                 self._original_pos = self.pos()
                 self._lock_move = False
@@ -106,21 +116,38 @@ class MessageBox(QtWidgets.QDialog):
         self.resize(size)
         self.message_lbl.setWordWrap(True)
         self.detail.setWordWrap(True)
+        self.message_lbl.adjustSize()
+        size.setHeight(max(
+            50+self.message_lbl.sizeHint().height(),
+            size.height()
+        ))
+        self.resize(size)
+
+    def resizeEvent(self, e):
+        super(MessageBox, self).resizeEvent(e)
+        #  30 is an arbitrary number for scrollbar with
+        self.message_lbl.setMinimumWidth(self._scroll_area.width()-30)
+        self.message_lbl.setMaximumWidth(self._scroll_area.width()*1.1)
 
     def moveEvent(self, event):
         super(MessageBox, self).moveEvent(event)
 
-    def setText(self, message):
+    def update_text(self):
+        message = "<style>" \
+                  "strong { color: white };" \
+                  "</style>" + "<br/>----------<br/>".join(self._messages)
         self.message_lbl.setText(message)
         self.message_lbl.adjustSize()
         self.auto_size()
 
+    def setText(self, message):
+        self._messages = []
+        self.addText(message)
+
     def addText(self, message):
-        if self.message_lbl.text():
-            self.setText("%s<br/><br/>----------<br/><br/>%s"
-                                     % (self.message_lbl.text(), message))
-        else:
-            self.setText(message)
+        if message:
+            self._messages.append(message)
+        self.update_text()
 
     def setDetailedText(self, text):
         self.detail.setText(text)
@@ -130,7 +157,7 @@ class MessageBox(QtWidgets.QDialog):
 
     def addDetailedText(self, message):
         if self.detail.text():
-            self.setDetailedText("%s<br/><br/>----------<br/><br/>%s"
+            self.setDetailedText("%s<br/>----------<br/>%s"
                                      % (self.detail.text(), message))
         else:
             self.setDetailedText(message)
