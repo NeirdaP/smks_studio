@@ -23,6 +23,12 @@ class PolishTask(ShotProductTask):
     ICON = 'polish'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
 
+    def __init__(self, parent, name):
+        super(PolishTask, self).__init__(parent, name)
+        if not self.outputs:
+            product = self.outputs.add('', self.get_default_product_type())
+            product.main_source = self.default_work()
+
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
@@ -36,6 +42,9 @@ class PolishTask(ShotProductTask):
 
     def available_product_types(self):
         return [PolishRenderProduct]
+
+    def get_default_product_type(self):
+        return PolishRenderProduct
 
     def default_product(self):
         for product in self.products.mapped_items():

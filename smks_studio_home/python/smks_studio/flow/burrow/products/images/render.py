@@ -235,6 +235,21 @@ class OpenVideoWithAction(ActionMirror):
         super(OpenVideoWithAction, self).__init__(parent, name)
         self.set_mirrored_action(self._product.movie.play)
 
+    def allow_context(self, context):
+        return os.path.exists(self._product.movie.path())
+
+
+class CreateFolderAction(SmksAction):
+
+    _product = flow.Parent()
+
+    def run(self, button):
+        self._product.file.add_to_versioning()
+        self._product.touch()
+        logging.getLogger("kabaret.smks_studio.burrow").info("{} created !".format(
+            self._product.file_path()
+        ))
+
 
 class RenderProduct(FolderProduct):
     FAMILY = 'Rendered'
@@ -242,7 +257,8 @@ class RenderProduct(FolderProduct):
     publish = SmksRelative(default_type=flow.Action)
     open_with = flow.Child(OpenWithAction)
     play_video = flow.Child(OpenVideoWithAction)
-    update_action = flow.Child(flow.Action).ui(hidden=True)
+    create = flow.Child(CreateFolderAction)
+    update_action = flow.Child(flow.Object).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendRenderToProdTracker)
     movie = flow.Child(RenderVideo)
