@@ -79,8 +79,9 @@ class MessageBoxLogger(logging.Handler):
         else:
             progress = None
 
-        msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
-        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
+        msg = "<div>{}</div>".format(msg)
+        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level,
+                                       id=namespace)
 
     def emit(self, record):
         import threading
@@ -330,7 +331,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         import getpass
         import sys
 
-        if not debug:
+        if not debug and getpass.getuser() not in ("firegreen", "abouchafra", "rbandet", "zdurand"):
             sys.stdout = StreamRedirection(sys.stdout)
             sys.stderr = StreamRedirection(sys.stderr)
 

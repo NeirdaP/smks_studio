@@ -50,6 +50,9 @@ class MakeProductJob(PythonLocalJob):
         worker.set_log_filename(self.get_log_filename())
         self._product.build(self, worker)
 
+    def title(self):
+        return "Make {} Job".format(self._product.type_name())
+
 
 class MakeProductJobs(SingleRunningJobs):
 
@@ -132,7 +135,7 @@ class CopyReadPath(SmksAction):
             from qtpy import QtWidgets
         except ImportError:
             return False
-        return True
+        return os.path.exists(self._product.file_path())
 
     def run(self, button):
         try:
@@ -155,6 +158,9 @@ class ValidateLastVersionMirror(ActionMirror):
         self.message.set(self._mirrored.message.get())
         self._product.touch()
         return result
+
+    def allow_context(self, context):
+        return os.path.exists(self._product.file.path())
 
 
 class RemoveProductAction(SmksAction):
