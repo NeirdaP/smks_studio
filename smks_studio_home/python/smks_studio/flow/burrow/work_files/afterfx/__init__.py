@@ -38,6 +38,9 @@ class BuildAfterFXWorkJob(AfterFXJob):
         super(BuildAfterFXWorkJob, self).__init__(parent, name)
         self._init_tmp_path = ""
 
+    def title(self):
+        return "Make {} Job".format(self._work.type_name())
+
     def get_job_jsx_script(self):
         return os.path.join(os.path.dirname(__file__), "initialize.jsx")
 
@@ -49,14 +52,30 @@ class BuildAfterFXWorkJob(AfterFXJob):
             self._work.do_publish(message, self.do_validate.get())
 
     def get_script_args(self):
+        """
+        TODO: move this code in Work class
+        :return: job script parameters
+        """
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
         import tempfile
         self._work.file.add_to_versioning()
         settings = self._work._task.get_settings().as_dict()
         self._init_tmp_path = tempfile.NamedTemporaryFile(prefix="SMKS_INIT", suffix=".aep",
                                                           delete=False).name
+        task = self._work._task
+        if not task.outputs:
+            render_product = task.outputs.add('', RenderProduct)
+            render_product.add_to_versioning()
+
+        products = [output for output in task.get_outputs() if isinstance(output, RenderProduct)]
+        outputs = []
+        for product in products:
+            product.folder.add_to_versioning()
+            outputs.append(product.folder.path())
+
         return [
             self._init_tmp_path.replace('\\', '/'),
-            self._work._task.name(),
+            task.name(),
             dict(
                 frame_rate=settings["frame_rate"],
                 width=settings["width"],
@@ -65,7 +84,8 @@ class BuildAfterFXWorkJob(AfterFXJob):
                 rendering_color_space=settings["rendering_color_space"],
                 duration=self._work._task.get_montage().nb_frames.get()
             ),
-            dict()
+            [],
+            outputs
         ]
 
 
