@@ -748,3 +748,20 @@ class Inputs(SmksMap, FolderMixin):
         if input:
             input.product.set(product)
         return input
+
+    def add_input_from_input(self, ipt):
+        """
+        Creates an exact copy of the given input
+        :param ipt: input to copy
+        :return: created input
+        :rtype: type(ipt)
+        """
+
+        duplicated_input = self.add(ipt.name(), type(ipt))
+        for relation in ipt._mng.relations():
+            attribute = getattr(ipt, relation.name)
+            if isinstance(attribute, flow.values.Value):
+                duplicated_attribute = getattr(duplicated_input, relation.name)
+                duplicated_attribute.set(attribute.get())
+
+        return duplicated_input

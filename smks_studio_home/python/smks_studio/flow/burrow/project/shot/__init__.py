@@ -162,12 +162,13 @@ class ShotCasting(Casting):
 
 
 class UpdateAllInputs(SmksAction):
-
+    ICON = "update"
     _shot = flow.Parent()
 
     def run(self, button):
         for task in self._shot.tasks.mapped_items():
             task.inputs.update_from_casting()
+
 
 class OpenShotProdTracker(OpenProdTracker):
 
@@ -284,6 +285,158 @@ class ShotStatus(TaskStatusValue):
                 pass
 
 
+class CloneShotConnectAction(flow.ConnectAction):
+
+    _shots = flow.Parent()
+
+    def __init__(self, parent, name):
+
+        super(CloneShotConnectAction, self).__init__(parent, name)
+        self.dialog = None
+        self.shots_to_clone = []
+        self.line_edits = []
+        self.error_message = None
+
+    def accept_label(self, objects, urls):
+        dropable_objects = [obj for obj in objects
+                            if isinstance(obj, Shot) and obj not in self._shots.mapped_items()]
+
+        if not dropable_objects:
+            return None
+
+        label = dropable_objects[0].name()
+
+        return "Duplicate shot '{}'".format(label)
+
+    def run(self, objects, urls):
+        from smks_studio.utils import color
+        from qtpy import QtWidgets
+        from qtpy import QtCore
+        from kabaret.app import resources
+
+        window = self.root().session().main_window_manager.main_window
+        self.dialog = QtWidgets.QDialog(window)
+
+        layout = QtWidgets.QVBoxLayout(self.dialog)
+        message = QtWidgets.QLabel()
+        message.setText("Choose names for the cloned shots")
+        layout.addWidget(message)
+
+        self.error_message = QtWidgets.QLabel()
+        self.error_message.setStyleSheet("color: {}".format(color.ERROR_COLOR))
+        layout.addWidget(self.error_message)
+
+        objects.sort(key=lambda x: x.name())
+        self.shots_to_clone = objects
+
+        for obj in objects:
+            hlayout = QtWidgets.QHBoxLayout()
+            layout.addLayout(hlayout)
+
+            label = QtWidgets.QLabel()
+            label.setToolTip("Cloned shot")
+            label.setText(obj.name())
+            hlayout.addWidget(label)
+
+            pixmap = resources.get_pixmap("icons.flow", "arrow")
+            pixmap = pixmap.scaled(18, 18, QtCore.Qt.KeepAspectRatio)
+            arrow = QtWidgets.QLabel()
+            arrow.setPixmap(pixmap)
+
+            hlayout.addWidget(arrow)
+
+            line_edit = QtWidgets.QLineEdit()
+            line_edit.textChanged.connect(self.check_names)
+            line_edit.setText(obj.name())
+            self.line_edits.append(line_edit)
+            hlayout.addWidget(line_edit)
+
+        hlayout = QtWidgets.QHBoxLayout()
+        layout.addLayout(hlayout)
+
+        cancel_button = QtWidgets.QPushButton()
+        cancel_button.setText("Cancel")
+        cancel_button.clicked.connect(self.cancel)
+
+        clone_button = QtWidgets.QPushButton()
+        clone_button.setText("Clone")
+        clone_button.setStyleSheet("background-color: {}".format(color.VALID_COLOR))
+        clone_button.clicked.connect(self.clone_shots)
+
+        hlayout.addWidget(cancel_button)
+        hlayout.addWidget(clone_button)
+
+        self.check_names()
+
+        self.dialog.show()
+        self.dialog.setFixedSize(self.dialog.size())
+
+    def check_names(self):
+        from smks_studio.utils import color
+        for line_edit in self.line_edits:
+            if line_edit.text() in self._shots.mapped_names():
+                line_edit.setStyleSheet("QLineEdit{{"
+                                        "border-color: {};"
+                                        "}}"
+                                        "QToolTip{{"
+                                        "color: #dc3545;"
+                                        "}}".format(color.ERROR_COLOR))
+                line_edit.setToolTip("Name {} already exists".format(line_edit.text()))
+            else:
+                line_edit.setStyleSheet("QLineEdit{"
+                                        ""
+                                        "}")
+
+                line_edit.setToolTip("Name of the new shot")
+
+    def clone_shots(self):
+
+        valid_names = True
+        for line_edit in self.line_edits:
+            if line_edit.text() in self._shots.mapped_names():
+                print(line_edit.text())
+                valid_names = False
+
+        if not valid_names:
+            print(valid_names)
+            self.error_message.setText("ERROR: Some names already exist")
+
+        else:
+            self.error_message.clear()
+            for shot, line_edit in zip(self.shots_to_clone, self.line_edits):
+
+                shot_name = line_edit.text()
+                self._shots.clone_shot(shot, shot_name)
+
+            self.dialog.close()
+
+    def cancel(self):
+        self.dialog.close()
+
+
+class CloneShotAction(SmksAction):
+    ICON = "dna"
+    _shot = flow.Parent()
+    _shots = flow.Parent(2)
+    shot_name = flow.Param("")
+    OK = "Duplicate"
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        self.message.set("This will duplicate shot '{}' and its content\n\n"
+                         "Please choose a name for the new shot".format(self._shot.name()))
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+
+        if button == self.CANCEL:
+            return
+
+        self._shots.clone_shot(self._shot, self.shot_name.get())
+
+
 class Shot(TasksGroupTask):
 
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
@@ -323,10 +476,11 @@ class Shot(TasksGroupTask):
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
+    explore = flow.Child(ExploreEditAction)
     update_all_inputs = flow.Child(UpdateAllInputs)
     related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
     extra_resources = flow.Child(ExtraResources)
-    explore = flow.Child(ExploreEditAction)
+    clone_shot = flow.Child(CloneShotAction)
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenShotProdTracker).ui(tooltip="Open the shot in the current production tracker")
@@ -356,6 +510,12 @@ class Shot(TasksGroupTask):
 
     def get_casting(self):
         return self.casting
+
+    def get_sequence(self):
+        return self._sequence
+
+    def get_shots(self):
+        return self._shots
 
     def get_casting_info(self, base_casting=None):
         '''
@@ -1937,6 +2097,13 @@ class AddMultiShots(AddShot):
         self._shots.touch()
         return self.get_result()
 
+class ReceiveStrangerShotAction(SmksAction):
+    _shots = flow.Parent()
+    shot_name = flow.Param()
+
+    def needs_dialog(self):
+        return True
+
 
 class Shots(Tasks):
 
@@ -1956,6 +2123,7 @@ class Shots(Tasks):
     sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
 
+    _clone_shot = flow.Child(CloneShotConnectAction)
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
     add_multi_shots = flow.Child(AddMultiShots)
 
@@ -1984,6 +2152,40 @@ class Shots(Tasks):
         return {
             Shot.TYPENAME: Shot,
         }
+
+    def clone_shot(self, shot, name):
+        from smks_studio.flow.common.task import Task
+
+        shots = self
+        duplicated_shot = shots.add(name)
+
+        # Clone casting
+        duplicated_shot.casting.add_casting(shot.casting)
+
+        # Clone tasks and inputs
+        for task in shot.tasks.mapped_items():
+            if not isinstance(task, Task) or isinstance(task, Shot):
+                continue
+            duplicated_task = duplicated_shot.tasks.add(task.name(), type(task))
+            print(task)
+            for ipt in task.inputs.mapped_items():
+                duplicated_task.inputs.add_input_from_input(ipt)
+
+            for work in task.works.mapped_items():
+                if os.path.exists(work.file.path()):
+                    default_work = duplicated_task.get_default_work()
+
+                    if work.name().replace(shot.name(), duplicated_shot.name()) == default_work.name():
+                        duplicated_work = default_work
+
+                    else:
+                        duplicated_work_name = work.basename.get().replace(shot.name(), duplicated_shot.name())
+                        duplicated_work = duplicated_task.works.add(
+                            duplicated_work_name, type(work))
+
+                    duplicated_work.file.inject(work.file.path())
+
+        shots.touch()
 
     def get_settings(self):
         return self.settings
