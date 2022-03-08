@@ -1077,7 +1077,7 @@ class InjectFileAction(SmksAction):
     _file = flow.Parent()
 
     source_file = flow.Param('').ui(editor='path', mode='r')
-    publish = flow.SessionParam(False).ui(editor='bool')
+    validate = flow.SessionParam(False).ui(editor='bool')
 
     OK = 'Inject !'
 
@@ -1096,20 +1096,15 @@ class InjectFileAction(SmksAction):
         return True
 
     def run(self, button):
-        import shutil
+
         if button == self.CANCEL:
             return
         src = self.source_file.get()
         if not os.path.isfile(src):
             self.message.set("<font color='#AA5555'>%r is not a valid path</font>" % src)
             return self.get_result(close=False)
-        if not self._file.is_versioned():
-            self._file.add_to_versioning()
-        shutil.copyfile(src, self._file.path())
-        if self.publish.get():
-            self._file.do_publish("Copy from %s" % os.path.basename(src), True)
-        self._file.touch()
-        self._file._mng.parent.touch()
+
+        self._file.inject(src, self.validate.get())
 
 
 class LocalModeValue(flow.values.ChoiceValue):
@@ -1252,6 +1247,15 @@ class File(Versionable, FileMixin):
             if isinstance(attribute, EditAction):
                 return attribute
         return None
+
+    def inject(self, path, validate=False):
+        import shutil
+        if not self.is_versioned():
+            self.add_to_versioning()
+        shutil.copyfile(path, self.path())
+        self.do_publish("Copy from %s" % os.path.basename(path), validate)
+        self.touch()
+        self._mng.parent.touch()
 
     def list_dependencies(self):
         """

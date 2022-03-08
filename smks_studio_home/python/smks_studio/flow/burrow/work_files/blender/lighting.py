@@ -1200,7 +1200,6 @@ class LightingContext(BlenderContext):
     view_layer_manager = flow.Child(ViewLayerManager)
     import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
 
-
     with flow.group("FX"):
         import_fx = flow.Child(ImportFxAction)
         use_fx_locally = flow.Child(UseFxLocallyAction)
@@ -1467,6 +1466,7 @@ class BlenderLightingWork(BlenderWork):
     """
 
     _shot = flow.Parent(4)
+    _task = flow.Parent(2)
     _context = flow.Child(LightingContext)
     muster = flow.Child(LightingMusterGroup)
 
@@ -1518,6 +1518,7 @@ class BlenderLightingWork(BlenderWork):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        import bpy
 
         self._task.inputs.update_from_casting()
 
@@ -1542,6 +1543,30 @@ class BlenderLightingWork(BlenderWork):
         if not is_update:
             self.configure_scene(job, worker, source_path)
 
+        # ingest inputs
+        worker.set_progress(0, 100, "Initialize")
+
+        if not is_update or not os.path.isfile(work_path):
+            blender_utils.remove_all()
+            if os.path.isfile(source_path) and source_path.endswith('.blend'):
+                bpy.ops.wm.open_mainfile(filepath=source_path)
+            self._init_blender_settings()
+        else:
+            bpy.ops.wm.open_mainfile(filepath=work_path)
+
+        blender_utils.create_collection(self.default_collection_name(), suffix=False)
+
+        max_inputs = len(self._task.inputs)
+        for i, ipt in enumerate(self._task.inputs.mapped_items()):
+            worker.set_progress((i / max_inputs) * 75, 100, "Handle input {} {}/{}".format(
+                ipt.file_path(), i, max_inputs))
+            try:
+                self._ingest_input(worker, source_path, ipt, is_update)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                raise RuntimeError("Input %s is not valid: %s" % (ipt.name(), e))
+
         self.post_configure_scene(job, worker)
 
         job.set_progress(80, 100, "Saving")
@@ -1552,6 +1577,7 @@ class BlenderLightingWork(BlenderWork):
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def update(self, **kwargs):
+
         from smks_studio.flow.common.dcc_scripts.blender.alembic import update_if_has_alembic
         logger = logging.getLogger("kabaret.smks_studio.blender")
         try:
@@ -1765,25 +1791,7 @@ class BlenderLightingWork(BlenderWork):
         """
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
-        """
-        Copy the confo anim work, remove the actual environment and ingest keyshot.
-        :param job:
-        :param worker:
-        :param source_path:
-        :param work_path:
-        :param is_update:
-        :return:
-        """
-        import bpy
-
-        job.set_progress(0, 100, "Copy Confo")
-        if os.path.isfile(source_path) and source_path.endswith('.blend'):
-            bpy.ops.wm.open_mainfile(filepath=source_path)
-
-        self.remove_confo_environment()
-
-        job.set_progress(30, 100, "Ingest keyShot")
-        self.ingest_keyshot(worker)
+        pass
 
     def configure_scene(self, job, worker, source_path):
         job.set_progress(60, 100, "Configure scene")
@@ -2170,32 +2178,6 @@ class BlenderConfoAnimWork(BlenderLightingWork):
     def get_default_actor_resolution(self):
         return "Actor Render MD"
 
-    def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
-        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        import bpy
-
-        job.set_progress(0, 100, "Initialize")
-
-        if not is_update or not os.path.isfile(work_path):
-            blender_utils.remove_all()
-            if os.path.isfile(source_path) and source_path.endswith('.blend'):
-                bpy.ops.wm.open_mainfile(filepath=source_path)
-            self._init_blender_settings()
-        else:
-            bpy.ops.wm.open_mainfile(filepath=work_path)
-
-        blender_utils.create_collection(self.default_collection_name(), suffix=False)
-
-        max_inputs = len(self._task.inputs)
-        for i, input in enumerate(self._task.inputs.mapped_items()):
-            job.set_progress((i / max_inputs) * 75, 100, "Handle input %s %s/%s" % (input.file_path(), i, max_inputs))
-            try:
-                self._ingest_input(worker, source_path, input, is_update)
-            except Exception as e:
-                import traceback
-                traceback.print_exc()
-                raise RuntimeError("Input %s is not valid: %s" % (input.name(), e))
-
     def configure_scene(self, job, worker, source_path):
         job.set_progress(70, 100, "Configure scene")
         self.apply_blender_settings()
@@ -2246,8 +2228,8 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         try:
             camera = blender_utils.get_camera(self._shot.get_cameras())
         except ValueError:
-            camera = blender_utils.get_user_cameras()[0]
-
+            #camera = blender_utils.get_user_cameras()[0]
+            camera = None
         if camera:
             blender_utils.set_active_camera(camera)
             camera.data.dof.use_dof = False

@@ -41,6 +41,7 @@ class ExportAnimData(SmksAction):
 
     send_to_muster = flow.Param(True).ui(editor="bool")
     run_blast = flow.BoolParam(False)
+    make_confo_anim = flow.BoolParam(False)
 
     def __init__(self, parent, name):
         super(ExportAnimData, self).__init__(parent, name)
@@ -89,12 +90,11 @@ class ExportAnimData(SmksAction):
 
     def create_confo_anim(self):
         from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
-        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
-        from smks_studio.flow.burrow.project.shot.fx import FXTask
+        from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask
 
         for product in self._task.products.mapped_items():
 
-            self._task.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
+            self._task.send_product_to_task(product, task_types=[ConfoAnimTask])
 
         confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
         work = confo_task.get_default_work(create=True)
@@ -102,6 +102,21 @@ class ExportAnimData(SmksAction):
             work.initialize(do_publish=True, do_validate=False).wait()
         if self.run_blast.get():
             blast = confo_task.get_product_of_type(BlenderBlastProduct, create=True)
+            blast.generate(force=True, do_publish=True, do_validate=False, update_prod_tracker=True).wait()
+
+    def create_lighting(self):
+        from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
+        from smks_studio.flow.burrow.project.shot.lighting import LightingTask
+
+        for product in self._task.products.mapped_items():
+            self._task.send_product_to_task(product, task_types=[LightingTask])
+
+        lighting_task = self._task.get_shot().get_task_of_type(LightingTask, create=True, strict=True)
+        work = lighting_task.get_default_work(create=True)
+        if not os.path.isfile(work.file_path()) or lighting_task.status.get() in ("TODO", "WTS"):
+            work.initialize(do_publish=True, do_validate=False).wait()
+        if self.run_blast.get():
+            blast = lighting_task.get_product_of_type(BlenderBlastProduct, create=True)
             blast.generate(force=True, do_publish=True, do_validate=False, update_prod_tracker=True).wait()
 
     def thread_process(self):
@@ -126,7 +141,10 @@ class ExportAnimData(SmksAction):
                     job.wait()
 
         self.generate_actor_anim_baked()
-        self.create_confo_anim()
+        self.create_lighting()
+
+        if self.make_confo_anim.get():
+            self.create_confo_anim()
 
 
 class AssetAnimBakedJobs(SingleRunningJobs):
