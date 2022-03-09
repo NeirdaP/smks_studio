@@ -1,5 +1,6 @@
 from maya import cmds
 from maya import mel
+import os
 
 
 def export_alembic(abcPath, temp=False):
@@ -117,11 +118,13 @@ def execute_in_maya(ns, asset, cacheDir, cacheName, abcPath, shotIn, shotOut, te
 
 
 if __name__ == '__main__':
+    from smks_core.utils.file import get_user_disk
+    user_disk = get_user_disk()
     ns = 'CH_Character_Tech_Setup'
     asset = 'Character_Tech'
     abcPath = 'Q:/RRSpecial/ASSETS/CHARS/Character_Tech/Setup/OUTPUTS/CH_Character_Tech_MeshExport02.abc'
-    tempAbcPath = 'C:/dev_workspace/TEST/ANIM/temp_test.abc'
-    animAbcPath = 'C:/dev_workspace/TEST/ANIM/anim_test.abc'
-    cacheDir = 'C:/dev_workspace/TEST/ANIM'
+    tempAbcPath = os.path.join(user_disk, '/dev_workspace/TEST/ANIM/temp_test.abc')
+    animAbcPath = os.path.join(user_disk, '/dev_workspace/TEST/ANIM/anim_test.abc')
+    cacheDir = os.path.join(user_disk, '/dev_workspace/TEST/ANIM')
     cacheName = 'test_cache.mcx'
     execute_in_maya(ns, asset, cacheDir, cacheName, abcPath, 1, 8, tempAbcPath, animAbcPath)

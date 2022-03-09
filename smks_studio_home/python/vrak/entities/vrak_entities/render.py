@@ -233,9 +233,11 @@ class Render(_Render):
 
 @VRAKRenderFactory.register
 class VRSceneInspect(_Render):
+    from smks_core.utils.file import get_user_disk
+
     _DATA = {}
     
-    _LAST_REPORT_SAVE_PATH = 'C:/temp/vrscene_inpect.txt'
+    _LAST_REPORT_SAVE_PATH = os.path.join(get_user_disk(), '/temp/vrscene_inpect.txt')
     
     inspect_after_cook = Param(None)
     list_names = Param(True)

@@ -4,6 +4,7 @@ Add export option to render entity.
 
 '''
 import logging
+import os
 
 from vrak.entities.vrak_entities.render import Render
 from vrak.entities.vrak_entities import BoolParam
@@ -11,13 +12,13 @@ from vrak.entities._base_entities import Param, FileParam
 
 
 class TD_Render(Render):
-
+    from smks_core.utils.file import get_user_disk
     entities = Param("")
     verbose = BoolParam(False)
     camera = Param()
     first = Param()
     last = Param()
-    export_path = FileParam('C:/TPS')
+    export_path = FileParam(os.path.join(get_user_disk(), '/TPS'))
     separate_files = BoolParam(True)
 
     def _create_bat_file(self, file_path, frame_range):

@@ -66,7 +66,9 @@ class Grabber(Util):
         return local_value
 
     def post_cook(self, cook_context):
-        dirstock = 'C:/'
+        from smks_core.utils.file import get_user_disk
+
+        dirstock = get_user_disk()
         stockdata = []
         plugins = cook_context.get_vray().utils.findByName('*')
         stockfile = ''
@@ -78,7 +80,7 @@ class Grabber(Util):
                 if 'user_attributes' == param:
                     continue
                 if 'img_file' == param:
-                    stockfile = dirstock+plug.get(param).split('/')[-1].split('.')[0]
+                    stockfile = os.path.join(dirstock, plug.get(param).split('/')[-1].split('.')[0])
                 else:
                     try:
                         value = plug.get(param)
