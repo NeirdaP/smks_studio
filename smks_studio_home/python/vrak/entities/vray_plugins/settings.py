@@ -1,3 +1,4 @@
+import os
 from six import string_types as basestring
 
 from .._base_entities import Settings, Util, Param, BoolParam, UtilWithTargets
@@ -7,6 +8,8 @@ from ..value_types import AColor, Color, Matrix, Vector
 
 from six import iteritems
 from six import string_types
+
+from smks_core.utils.file import get_user_disk
 
 
 class _VraySettingEntity(Settings):
@@ -131,6 +134,7 @@ class SettingsRenderChannels(_VraySettingEntity):
 
 @VrayPluginFactory.register
 class SettingsOutput(_VraySettingEntity):
+
     MAYA_TRANSLATE = {
         'img_file': 'fileName',
         'img_width': 'width',
@@ -158,7 +162,7 @@ class SettingsOutput(_VraySettingEntity):
     img_height = Param(80)
     img_pixelAspect = Param(1)
     img_file = Param("_tmp_vrak_render.png")
-    img_dir = Param("E:/images/")
+    img_dir = Param(os.path.join(get_user_disk(), "/images/"))
     img_file_needFrameNumber = Param(0)
     img_separateAlpha = Param(0)
     img_noAlpha = Param(0)
