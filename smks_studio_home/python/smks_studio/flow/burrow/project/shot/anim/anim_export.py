@@ -114,7 +114,7 @@ class ExportAnimData(SmksAction):
 
         lighting_task = self._task.get_shot().get_task_of_type(LightingTask, create=True, strict=True)
         work = lighting_task.get_default_work(create=True)
-        if not os.path.isfile(work.file_path()): # or lighting_task.status.get() in ("TODO", "WTS")
+        if not os.path.isfile(work.file_path()):  # or lighting_task.status.get() in ("TODO", "WTS")
             work.initialize(do_publish=True, do_validate=False).wait()
         if self.run_blast.get():
             blast = lighting_task.get_product_of_type(BlenderBlastProduct, create=True)

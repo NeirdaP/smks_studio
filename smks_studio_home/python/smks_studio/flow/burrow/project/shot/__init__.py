@@ -32,7 +32,7 @@ from smks_studio.flow.burrow.project.casting import Casting
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
 from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
 
-from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask
+from smks_studio.flow.burrow.project.shot.anim.layout import LayoutTask, ConfoLayoutTask
 from .anim import AnimTask, MayaPreBakeProduct
 from .lighting import LightingTask, ConfoAnimTask
 from .comp import CompTask
@@ -286,7 +286,13 @@ class ShotStatus(TaskStatusValue):
 
 
 class CloneShotConnectAction(flow.ConnectAction):
-
+    """
+    Allows a drag n drop of multiple shots into a Shot Map.
+    A popup window will appear to enter the names of the new created shots.
+    When confirm button is pressed, this will duplicate all castings, tasks, works and inputs in a new shot
+    for all the given shots.
+    If a shot name is clashing with one of the existing shots, an error message appears to the user explaining why.
+    """
     _shots = flow.Parent()
 
     def __init__(self, parent, name):
@@ -372,6 +378,9 @@ class CloneShotConnectAction(flow.ConnectAction):
         self.dialog.setFixedSize(self.dialog.size())
 
     def check_names(self):
+        """
+        Checks if the names given don't clash with existing names in the destination shots' map
+        """
         from smks_studio.utils import color
         for line_edit in self.line_edits:
             if line_edit.text() in self._shots.mapped_names():
@@ -390,7 +399,11 @@ class CloneShotConnectAction(flow.ConnectAction):
                 line_edit.setToolTip("Name of the new shot")
 
     def clone_shots(self):
-
+        """
+        Triggered when pressing the clone button
+        Clones the shots
+        If a name is clashing, displays an error message and skip cloning.
+        """
         valid_names = True
         for line_edit in self.line_edits:
             if line_edit.text() in self._shots.mapped_names():
@@ -411,10 +424,17 @@ class CloneShotConnectAction(flow.ConnectAction):
             self.dialog.close()
 
     def cancel(self):
+        """
+        Triggered when pressing cancel
+        Closes the clone window
+        """
         self.dialog.close()
 
 
 class CloneShotAction(SmksAction):
+    """
+    Clones a shot by duplicating it's casting, tasks, works and inputs
+    """
     ICON = "dna"
     _shot = flow.Parent()
     _shots = flow.Parent(2)
@@ -442,7 +462,7 @@ class Shot(TasksGroupTask):
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
     TASK_TYPES = {
         "Layout": LayoutTask,
-        "Confo_Layout": LayoutTask,
+        "Confo_Layout": ConfoLayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
         "Confo_Anim": ConfoAnimTask,
@@ -2173,15 +2193,14 @@ class Shots(Tasks):
 
             for work in task.works.mapped_items():
                 if os.path.exists(work.file.path()):
-                    default_work = duplicated_task.get_default_work()
 
-                    if work.name().replace(shot.name(), duplicated_shot.name()) == default_work.name():
-                        duplicated_work = default_work
+                    # remove existing works first
+                    duplicated_task.works.clear()
 
-                    else:
-                        duplicated_work_name = work.basename.get().replace(shot.name(), duplicated_shot.name())
-                        duplicated_work = duplicated_task.works.add(
-                            duplicated_work_name, type(work))
+                    # create task
+                    duplicated_work_name = work.basename.get().replace(shot.name(), duplicated_shot.name())
+                    duplicated_work = duplicated_task.works.add(
+                        duplicated_work_name, type(work))
 
                     duplicated_work.file.inject(work.file.path())
 

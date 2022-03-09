@@ -73,6 +73,15 @@ class LayoutTask(BaseAnimTask):
                 work.initialize(force=True, do_publish=True, do_validate=False)
 
 
+class ConfoLayoutTask(LayoutTask):
+    """
+    This task is created in a shot when splitting layout from a sequence,
+    if destination of the split is set to Confo Layout
+    Nothing changes from the LayoutTask for now, but we create a different class to make the process clearer.
+    """
+    pass
+
+
 class MayaLayoutProduct(MayaProduct):
     FAMILY = "LayoutProduct"
 
