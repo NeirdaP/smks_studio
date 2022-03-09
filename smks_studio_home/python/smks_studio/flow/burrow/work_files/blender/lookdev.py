@@ -959,14 +959,15 @@ class BlenderLookdevWork(BlenderWork):
                                                    input.product.get().export_origin.get(),
                                                    input.product.get().scale_info.get())
 
-            if is_update:
-                shading.copy_mesh_properties(existing_objects, new_objects)
-            blender_utils.remove(existing_objects)
-            createLookdev.rename_root(asset_type, asset_name)
-            createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
-
-            if ext not in ('.abc', '.fbx'):
+            if ext in ('.abc', '.fbx'):
+                if is_update:
+                    shading.copy_mesh_properties(existing_objects, new_objects)
+                blender_utils.remove(existing_objects)
+                createLookdev.rename_root(asset_type, asset_name)
+                createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
+            else:
                 super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
+
 
     def configure_scene(self, worker, source_path):
         super(BlenderLookdevWork, self).configure_scene(worker, source_path)
