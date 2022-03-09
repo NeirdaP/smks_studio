@@ -9,6 +9,8 @@ from ..value_types import AColor, Color, Matrix, Vector
 from six import iteritems
 from six import string_types
 
+from smks_core.utils.file import get_user_disk
+
 
 class _VraySettingEntity(Settings):
 
@@ -132,7 +134,6 @@ class SettingsRenderChannels(_VraySettingEntity):
 
 @VrayPluginFactory.register
 class SettingsOutput(_VraySettingEntity):
-    from smks_core.utils.file import get_user_disk
 
     MAYA_TRANSLATE = {
         'img_file': 'fileName',
