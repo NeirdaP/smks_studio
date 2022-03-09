@@ -269,6 +269,10 @@ class Muster(SmksObject):
             render_name
         )
 
+    def get_jobs_paths(self, ids):
+        from smks_studio.flow.muster.worker import jobs_paths
+        return self.run_mpython(jobs_paths.__file__.replace('.pyc', '.py'), ids)
+
     def job_folder_path(self, dept, file_object):
         project_name = str(self.root().project().name())
         film_seq_shot = file_object.path_basename().split('-', 1)[0]

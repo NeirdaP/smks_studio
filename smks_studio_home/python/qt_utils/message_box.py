@@ -87,11 +87,11 @@ class MessageBox(QtWidgets.QDialog):
         self.icon_lbl.setPixmap(self._message_box.iconPixmap())
         self.setWindowIcon(self._message_box.iconPixmap())
         if message_box_icon == self._message_box.Information:
-            self.setStyleSheet("QDialog {{ border: 1px solid {}; }}".format(VALID_COLOR))
+            self.setStyleSheet("QDialog {{ border: 3px solid {}; }}".format(VALID_COLOR))
         elif message_box_icon == self._message_box.Critical:
-            self.setStyleSheet("QDialog {{ border: 1px solid {}; }}".format(ERROR_COLOR))
+            self.setStyleSheet("QDialog {{ border: 3px solid {}; }}".format(ERROR_COLOR))
         elif message_box_icon == self._message_box.Warning:
-            self.setStyleSheet("QDialog {{ border: 1px solid {}; }}".format(WARNING_COLOR))
+            self.setStyleSheet("QDialog {{ border: 3px solid {}; }}".format(WARNING_COLOR))
 
     def auto_size(self):
         self.message_lbl.setWordWrap(False)
@@ -100,7 +100,7 @@ class MessageBox(QtWidgets.QDialog):
 
         size = QtCore.QSize()
         size.setHeight(50 + detail_size.height() + text_size.height())
-        size.setWidth(25 + max(detail_size.width(), text_size.width()))
+        size.setWidth(50 + max(detail_size.width(), text_size.width()))
         if self._original_pos.isNull() or self.pos() == self._original_pos:
             try:
                 desktop_geometry = self.screen().availableGeometry()
