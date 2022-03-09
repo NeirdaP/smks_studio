@@ -18,13 +18,13 @@ class Localize(Util):
     vrscenes = BoolParam(True)
 
     def localize(self, cook_context, network_value, hashpath=None):
+        from smks_core.utils.file import get_user_disk
+
         # Check computer name to define directory
         # C: for Omar and E: for the others
+        local_dir = os.path.join(get_user_disk(), '/TPS/')
         if 'OMAR' in os.environ['COMPUTERNAME']:
             cook_context.debug_log('Special recipes for Omar that killer : %r' % os.environ['COMPUTERNAME'])
-            local_dir = 'C:/TPS/'
-        else:
-            local_dir = 'C:/TPS/'
         cook_context.debug_log('Found local dir : %r' % local_dir)
 
         if hashpath is None:
@@ -77,6 +77,8 @@ class Localize(Util):
         return local_value
 
     def post_cook(self, cook_context):
+        from smks_core.utils.file import get_user_disk
+
         yetis = self.yetis
         vdbs = self.vdbs
         proxies = self.proxies
@@ -92,15 +94,14 @@ class Localize(Util):
         }
         allowed = set(name for name, value in allowed.items() if value)
 
-        dirstock = 'C:/'
+        dirstock = get_user_disk()
         stockdata = []
-        stockfile = 'C:/stock_tmp'
+        stockfile = os.path.join(dirstock, '/stock_tmp')
 
-        local_dir = 'C:/TPS/'
+        local_dir = os.path.join(dirstock, '/TPS/')
         if os.path.exists(local_dir):
             shutil.rmtree(local_dir)
 
-        local_dir = 'C:/TPS/'
         if os.path.exists(local_dir):
             shutil.rmtree(local_dir)
 

@@ -19,13 +19,13 @@ class ProxyToLocal(Util):
         return report
 
     def localize(self, cook_context, network_value, hashpath=None):
+        from smks_core.utils.file import get_user_disk
+
         # Check computer name to define directory
         # C: for Omar and E: for the others
+        local_dir = os.path.join(get_user_disk(), '/TPS/')
         if 'OMAR' in os.environ['COMPUTERNAME']:
             cook_context.debug_log('Special recipes for Omar that killer : %r' % os.environ['COMPUTERNAME'])
-            local_dir = 'C:/TPS/'
-        else:
-            local_dir = 'C:/TPS/'
         cook_context.debug_log('Found local dir : %r' % local_dir)
 
         if hashpath is None:
