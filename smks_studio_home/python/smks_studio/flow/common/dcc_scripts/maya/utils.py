@@ -153,13 +153,14 @@ def lock_transforms(objects):
 
 def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     """
-    Apply the proper scale
-    https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
-    :param objects:
-    :param ext:
-    :param export_origin:
-    :param scale_info:
-    :return:
+    Apply the proper scale considering the export origin and the scale that has already been applied.
+    Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param list objects: Objects imported which the scale will be apply
+    :param str ext: Extension of the import (can be .abc, .fbx)
+    :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
+    :param scale_info: Scale that has already been applied
+    :return: Tuple of the scale and the list of objects
+    :rtype: (float,list)
     """
     if ext == ".abc":
         if export_origin == ("Blender", "Houdini"):
@@ -175,6 +176,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
         scale = 1
         print("Scale for {} type of file is not defined".format(ext))
     set_transformations(objects, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(scale, scale, scale))
+    return scale, objects
 
 
 def clean_transforms(objects):
