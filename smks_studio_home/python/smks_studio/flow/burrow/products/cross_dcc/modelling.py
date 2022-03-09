@@ -12,7 +12,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 class ModAlembic(Product):
     FAMILY = 'MeshExport'
 
-    origin_export = flow.Param("Maya").ui(editable=False)
+    export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(1.0).ui(editable=False)
 
     def _injection_provider(self, slot_name, default_type):
