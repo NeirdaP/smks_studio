@@ -326,7 +326,7 @@ class MayaWork(Work):
                     reference = input_path
 
         elif enabled and ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
-            # for files not handled by smks_studio (which is not versioned)
+            # For files not handled by smks_studio (which is not versioned)
             try:
                 maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
             except Exception as e:
