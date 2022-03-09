@@ -888,6 +888,7 @@ class BlenderLookdevWork(BlenderWork):
         return self._context
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        import bpy
         import logging
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -942,7 +943,6 @@ class BlenderLookdevWork(BlenderWork):
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(input_path)
 
-                scale = 1
                 if input.product.get().origin_export.get() == "Maya":
                     scale = 0.1*(1/input.product.get().scale_info.get())
                 else:
@@ -954,6 +954,25 @@ class BlenderLookdevWork(BlenderWork):
                 blender_utils.remove(existing_objects)
                 createLookdev.rename_root(asset_type, asset_name)
                 createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
+
+            elif ext == ".fbx":
+                print("Import FBX {}".format(input_path))
+                existing_objects = list(asset_collection.all_objects)
+                bpy.ops.import_scene.fbx(filepath=input_path)
+                new_objects = bpy.context.selected_objects
+                if input.product.get().origin_export.get() == "Maya":
+                    scale = 10 * (1 / input.product.get().scale_info.get())
+                else:
+                    scale = 1 * (1 / input.product.get().scale_info.get())
+                blender_utils.freeze_transforms(new_objects)
+                blender_utils.apply_scale(object_list=new_objects, scale=(scale, scale, scale), apply_transform=True)
+
+                if is_update:
+                    shading.copy_mesh_properties(existing_objects, new_objects)
+                blender_utils.remove(existing_objects)
+                createLookdev.rename_root(asset_type, asset_name)
+                createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
+
             else:
                 super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
