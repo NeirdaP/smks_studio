@@ -184,6 +184,13 @@ class ForModInput(VersionableInput):
             maya_utils.clean_transforms(maya_utils.ls("|*"))
             maya_utils.remove_transforms(maya_utils.ls("*"))
             maya_utils.clean_transforms(maya_utils.ls("*"))
+
+            maya_utils.apply_pipeline_scale(maya_utils.ls("*"), ext,
+                                            source.export_origin.get(),
+                                            source.scale_info.get())
+
+            maya_utils.clean_transforms(maya_utils.ls("*"))
+
         maya_utils.conform_objects_names(messager=worker.message)
 
     def _ingest_input(self, worker, main_source_path, input):
