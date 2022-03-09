@@ -2174,6 +2174,11 @@ class Shots(Tasks):
         }
 
     def clone_shot(self, shot, name):
+        """
+        Clones the given shot by duplicating its casting, tasks, works and inputs in a new shot with the given name
+        :param Shot shot: shot to clone
+        :param str name: name of the new shot
+        """
         from smks_studio.flow.common.task import Task
 
         shots = self
