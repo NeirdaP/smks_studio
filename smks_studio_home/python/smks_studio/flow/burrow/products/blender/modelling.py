@@ -10,7 +10,7 @@ from kabaret import flow
 class BlenderModellingFBX(BlenderProduct):
     FAMILY = 'MeshExport'
 
-    origin_export = flow.Param("Blender").ui(editable=False)
+    export_origin = flow.Param("Blender").ui(editable=False)
     scale_info = flow.Param(0.1).ui(editable=False)
 
     def child_value_changed(self, child_value):

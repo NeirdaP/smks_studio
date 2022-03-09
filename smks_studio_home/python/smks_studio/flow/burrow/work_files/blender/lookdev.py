@@ -943,7 +943,7 @@ class BlenderLookdevWork(BlenderWork):
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(input_path)
 
-                if input.product.get().origin_export.get() == "Maya":
+                if input.product.get().export_origin.get() == "Maya":
                     scale = 0.1*(1/input.product.get().scale_info.get())
                 else:
                     scale = 1/input.product.get().scale_info.get()
@@ -960,7 +960,7 @@ class BlenderLookdevWork(BlenderWork):
                 existing_objects = list(asset_collection.all_objects)
                 bpy.ops.import_scene.fbx(filepath=input_path)
                 new_objects = bpy.context.selected_objects
-                if input.product.get().origin_export.get() == "Maya":
+                if input.product.get().export_origin.get() == "Maya":
                     scale = 10 * (1 / input.product.get().scale_info.get())
                 else:
                     scale = 1 * (1 / input.product.get().scale_info.get())

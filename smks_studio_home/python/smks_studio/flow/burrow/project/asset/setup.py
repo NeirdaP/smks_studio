@@ -197,12 +197,12 @@ class ForSetupInput(VersionableInput):
 
             scale = 1
             if ext == ".abc":
-                if source.origin_export.get() == "Blender" or source.origin_export.get() == "Houdini":
+                if source.export_origin.get() == "Blender" or source.export_origin.get() == "Houdini":
                     scale = 10*(1/source.scale_info.get())
                 else:
                     scale = 1*(1/source.scale_info.get())
             elif ext == ".fbx":
-                if source.origin_export.get() == "Blender" or source.origin_export.get() == "Houdini":
+                if source.export_origin.get() == "Blender" or source.export_origin.get() == "Houdini":
                     scale = 0.1*(1/source.scale_info.get())
                 else:
                     scale = 1*(1/source.scale_info.get())
