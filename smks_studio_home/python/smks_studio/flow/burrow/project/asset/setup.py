@@ -189,17 +189,29 @@ class ForSetupInput(VersionableInput):
 
         if ext in ('.mb', '.ma', '.fbx', '.abc'):
             nodes = maya_utils.import_file(input_path, preserve_references=False)
+
+            # If it is an FBX we need to freeze transform the rotation and scale
             maya_utils.clean_transforms(maya_utils.ls("|*"))
             maya_utils.remove_transforms(maya_utils.ls("*"))
             maya_utils.clean_transforms(maya_utils.ls("*"))
 
-            # Todo: Anys => Apply the Scale correctly for Maya Setup
             scale = 1
-            if source.origin_export.get() == "Blender" or source.origin_export.get() == "Houdini":
-                scale = 10*(1/source.scale_info.get())
-            else:
-                scale = 1*(1/source.scale_info.get())
-            object_list = maya_utils.ls("*")
+            if ext == ".abc":
+                if source.origin_export.get() == "Blender" or source.origin_export.get() == "Houdini":
+                    scale = 10*(1/source.scale_info.get())
+                else:
+                    scale = 1*(1/source.scale_info.get())
+            elif ext == ".fbx":
+                if source.origin_export.get() == "Blender" or source.origin_export.get() == "Houdini":
+                    scale = 0.1*(1/source.scale_info.get())
+                else:
+                    scale = 1*(1/source.scale_info.get())
+            maya_utils.set_transformations(maya_utils.ls("*"), translates=(0, 0, 0),
+                                           rotates=(0, 0, 0),
+                                           scales=(scale, scale, scale))
+            maya_utils.clean_transforms(maya_utils.ls("*"))
+
+
 
         maya_utils.conform_objects_names(messager=worker.message)
 
@@ -353,9 +365,14 @@ class SetupTask(AssetProductTask):
                 asset_description.generate(force=True, do_publish=True, do_validate=True)
             self.ensure_product_from_work(product, SetupProduct, wait_timeout=2)
 
+            # Todo: Create Maya Mod Alembic if exists
+            # Todo: Add main_source of the product when adding product to put it on main source
+            # Todo: Add tool-tip to explain that if the main_source is validate it will init the file
+
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
             actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
+        self.works.touch()
 
 
 class MayaFacialWork(MayaSetupWork):
