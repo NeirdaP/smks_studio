@@ -155,7 +155,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     """
     Apply the proper scale considering the export origin and the scale that has already been applied.
     Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
-    :param list objects: Objects imported which the scale will be apply
+    :param list objects: Imported objects on which the scale will be apply
     :param str ext: Extension of the import (can be .abc, .fbx)
     :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
     :param scale_info: Scale that has already been applied
@@ -423,7 +423,7 @@ def save_scene(scene_filename='', messager=None):
         cmds.file(save=True, force=True)
 
 
-def set_export_extra_attributes(object_list, scale_info):
+def set_export_extra_attributes(object_list):
     """
     Set export attributes 'smks_Export_Origin' and 'smks_Scale_info'
     :param object_list: List of object that will get the extra attributes
@@ -431,10 +431,7 @@ def set_export_extra_attributes(object_list, scale_info):
     """
     for obj in cmds.ls(object_list):
         cmds.addAttr(obj, longName='smks_Export_Origin', dataType="string")
-        cmds.addAttr(obj, longName='smks_Scale_info') #, attributeType="float")
-
         cmds.setAttr('{}.smks_Export_Origin'.format(obj), "Maya", type="string")
-        cmds.setAttr('{}.smks_Scale_info'.format(obj), scale_info)
 
 
 def save_copy(file_path, messager=None):

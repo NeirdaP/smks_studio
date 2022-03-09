@@ -104,7 +104,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
 
     cmds.select(objects, replace=True)
 
-    utils.set_export_extra_attributes(objects, 1)
+    utils.set_export_extra_attributes(objects)
 
     if with_cams:
         cams = [cam for cam in cmds.ls(type='camera')
@@ -306,7 +306,7 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
 
     cmds.select(shapes, replace=True)
 
-    set_export_extra_attributes(shapes, 1)
+    set_export_extra_attributes(shapes)
 
     cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=static_cache)
 
@@ -351,8 +351,8 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
 
     cmds.select(shapes, replace=True)
 
-    set_export_extra_attributes(shapes, 1)
+    set_export_extra_attributes(shapes)
 
     cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=cache_path)
 
-    messager('Static Bake done in %s' % (cache_path,))
+    messager('Static Bake done in {}'.format(cache_path))
