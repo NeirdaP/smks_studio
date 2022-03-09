@@ -906,13 +906,17 @@ class SubmitAction(SmksAction):
         self._muster_group.jobs.touch()
         if job_ids:
             job_paths = self._muster_group.get_muster().get_jobs_paths(job_ids)
-            job_paths = ["{}<b>) {}</b>".format(*path.rsplit(1, ')')) for path in job_paths]
+            job_paths = [path.rsplit('/', 1)[-1] for path in job_paths]
+            job_paths = [
+                "{}) <font style=\"font-size:10pt;\"><b>{}</b></font>".format(*path.rsplit(')', 1))
+                for path in job_paths
+            ]
             logging.getLogger('kabaret.smks_studio.muster').info(
                 "Following jobs has been submitted:\n"
                 "<ul style=\"color: #a4e4bb;\">"
                 "{}"
                 "</ul>".format(
-                    ''.join("<li style=\"margin-bottom:20px;\">{}</li>".format(path.rsplit('/', 1)[-1])
+                    ''.join("<li style=\"margin-bottom:20px;\">{}</li>".format(path)
                             for path in job_paths)
                 )
             )
