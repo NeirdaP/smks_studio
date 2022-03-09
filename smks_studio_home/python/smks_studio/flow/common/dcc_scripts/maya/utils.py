@@ -164,17 +164,19 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     """
     if ext == ".abc":
         if export_origin == ("Blender", "Houdini"):
-            scale = 10 * (1 / scale_info)
+            scale = 10.0 * (1.0 / scale_info)
         else:
-            scale = 1 * (1 / scale_info)
+
+            scale = 1.0 / scale_info
     elif ext == ".fbx":
         if export_origin == ("Blender", "Houdini"):
-            scale = 0.1 * (1 / scale_info)
+            scale = 0.1 * (1.0 / scale_info)
         else:
-            scale = 1 * (1 / scale_info)
+            scale = 1.0 / scale_info
     else:
-        scale = 1
+        scale = 1.0
         print("Scale for {} type of file is not defined".format(ext))
+    print(scale, "Scale that will be applied with ", scale_info)
     set_transformations(objects, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(scale, scale, scale))
     return scale, objects
 
