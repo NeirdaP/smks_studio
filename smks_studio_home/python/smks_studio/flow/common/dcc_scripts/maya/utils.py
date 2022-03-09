@@ -151,6 +151,32 @@ def lock_transforms(objects):
             pass
 
 
+def apply_pipeline_scale(objects, ext, export_origin, scale_info):
+    """
+    Apply the proper scale
+    https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param objects:
+    :param ext:
+    :param export_origin:
+    :param scale_info:
+    :return:
+    """
+    if ext == ".abc":
+        if export_origin == ("Blender", "Houdini"):
+            scale = 10 * (1 / scale_info)
+        else:
+            scale = 1 * (1 / scale_info)
+    elif ext == ".fbx":
+        if export_origin == ("Blender", "Houdini"):
+            scale = 0.1 * (1 / scale_info)
+        else:
+            scale = 1 * (1 / scale_info)
+    else:
+        scale = 1
+        print("Scale for {} type of file is not defined".format(ext))
+    set_transformations(objects, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(scale, scale, scale))
+
+
 def clean_transforms(objects):
     for object in objects:
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
@@ -397,17 +423,16 @@ def save_scene(scene_filename='', messager=None):
 
 def set_export_extra_attributes(object_list, scale_info):
     """
-    Set export attributes 'Export_Origin' and 'Scale_info'
+    Set export attributes 'smks_Export_Origin' and 'smks_Scale_info'
     :param object_list: List of object that will get the extra attributes
     :param (float) scale_info: Scale information of the export
     """
     for obj in cmds.ls(object_list):
-        cmds.select(obj)
-        cmds.addAttr(longName='Export_Origin', dataType="string")
-        cmds.addAttr(longName='Scale_info') #, attributeType="float")
+        cmds.addAttr(obj, longName='smks_Export_Origin', dataType="string")
+        cmds.addAttr(obj, longName='smks_Scale_info') #, attributeType="float")
 
-        cmds.setAttr('.smks_Export_Origin', "Maya", type="string")
-        cmds.setAttr('.smks_Scale_info', scale_info)
+        cmds.setAttr('{}.smks_Export_Origin'.format(obj), "Maya", type="string")
+        cmds.setAttr('{}.smks_Scale_info'.format(obj), scale_info)
 
 
 def save_copy(file_path, messager=None):

@@ -943,37 +943,29 @@ class BlenderLookdevWork(BlenderWork):
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(input_path)
 
-                if input.product.get().export_origin.get() == "Maya":
-                    scale = 0.1*(1/input.product.get().scale_info.get())
-                else:
-                    scale = 1/input.product.get().scale_info.get()
-                blender_utils.apply_scale(object_list=new_objects, scale=(scale, scale, scale), apply_transform=True)
-
-                if is_update:
-                    shading.copy_mesh_properties(existing_objects, new_objects)
-                blender_utils.remove(existing_objects)
-                createLookdev.rename_root(asset_type, asset_name)
-                createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
-
+                blender_utils.apply_pipeline_scale(new_objects,
+                                                   ext,
+                                                   input.product.get().export_origin.get(),
+                                                   input.product.get().scale_info.get())
             elif ext == ".fbx":
                 print("Import FBX {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
                 bpy.ops.import_scene.fbx(filepath=input_path)
                 new_objects = bpy.context.selected_objects
-                if input.product.get().export_origin.get() == "Maya":
-                    scale = 10 * (1 / input.product.get().scale_info.get())
-                else:
-                    scale = 1 * (1 / input.product.get().scale_info.get())
-                blender_utils.freeze_transforms(new_objects)
-                blender_utils.apply_scale(object_list=new_objects, scale=(scale, scale, scale), apply_transform=True)
 
-                if is_update:
-                    shading.copy_mesh_properties(existing_objects, new_objects)
-                blender_utils.remove(existing_objects)
-                createLookdev.rename_root(asset_type, asset_name)
-                createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
+                blender_utils.freeze_transforms(new_objects)  # Apply the automatic FBX Import scale
 
-            else:
+                blender_utils.apply_pipeline_scale(new_objects, ext,
+                                                   input.product.get().export_origin.get(),
+                                                   input.product.get().scale_info.get())
+
+            if is_update:
+                shading.copy_mesh_properties(existing_objects, new_objects)
+            blender_utils.remove(existing_objects)
+            createLookdev.rename_root(asset_type, asset_name)
+            createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
+
+            if ext not in ('.abc', '.fbx'):
                 super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
     def configure_scene(self, worker, source_path):

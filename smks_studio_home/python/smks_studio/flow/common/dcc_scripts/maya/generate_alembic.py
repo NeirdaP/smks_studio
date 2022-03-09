@@ -64,7 +64,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             cmds.setAttr("%s.scaleZ" % locator, scale)
 
     cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (tmp_path, start, end)
-    cmd += '-attrPrefix smks_'
+    cmd += ' -attrPrefix smks_'
 
     if root:
         messager("Bake of {} from {} to {}".format(root, start, end))
@@ -127,7 +127,7 @@ def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scal
     cmd = "-file %s -frameRange %s %s -uvWrite " \
           "-worldSpace -writeVisibility  -selection" % (alembic_filepath, start, end)
 
-    cmd += '-attrPrefix smks_'
+    cmd += ' -attrPrefix smks_'
 
     messager("Bake of {} objects from {} to {}".format(len(cmds.ls(sl=True)), start, end))
     messager("Execute {}".format(cmd))
@@ -175,9 +175,9 @@ def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=No
     cmds.select(objects_list, replace=True)
 
     utils.set_export_extra_attributes(objects_list, scale)
-    cmd = "-file %s -frameRange 1 1 -uvWrite -worldSpace -writeVisibility " \
-          "-selection" % alembic_filepath
-    cmd += '-attrPrefix smks_'
+    cmd = " -file %s -frameRange 1 1 -uvWrite -worldSpace -writeVisibility " \
+          " -selection" % alembic_filepath
+    cmd += ' -attrPrefix smks_'
 
     messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
@@ -495,7 +495,7 @@ def export_alembic_to_path(path, asset_group, object_list, animated=False):
         asset_group,
         path.replace('\\', '/')
         )
-    command += '-attrPrefix smks_'
+    command += ' -attrPrefix smks_'
 
     mel.eval(command)
 

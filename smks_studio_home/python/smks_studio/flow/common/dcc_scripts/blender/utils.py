@@ -985,6 +985,19 @@ def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export
     bpy.ops.wm.alembic_export(filepath=destination_file, global_scale=scale, start=start,
                               end=end, selected=True)
 
+def apply_pipeline_scale(objects, ext, export_origin, scale_info):
+
+    if ext == ".abc":
+        if export_origin == "Maya":
+            scale = 0.1 * (1 / scale_info)
+        else:
+            scale = 1 / scale_info
+    if ext == ".fbx":
+        if export_origin == "Maya":
+            scale = 10 * (1 / scale_info)
+        else:
+            scale = 1 * (1 / scale_info)
+    apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=True)
 
 def apply_scale(object_list, scale, apply_transform=False):
     """
