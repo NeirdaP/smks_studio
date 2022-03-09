@@ -115,21 +115,8 @@ class SplitJob(MayaLocalJob):
 
             utils.repath_all_with_smart_paths()
 
-        if self.destination.get() == "Animation":
-            destination_task_name = "Animation"
-            destination_task_type = AnimTask
-        else:
-            destination_task_name = "Confo_Layout"
-            destination_task_type = LayoutTask
-
         for i, shot in enumerate(shots):
-            destination_task = None
-            for task in shot.tasks.mapped_items():
-                if task.name() == destination_task_name:
-                    destination_task = task
-                    break
-            if not destination_task:
-                destination_task = shot.add_task(destination_task_name, destination_task_type)
+            destination_task = shot.get_task_of_type(self.destination.get_task_type(), create=True)
 
             work = destination_task.default_work()
             destination_task.inputs.add_input_from_product(product)
@@ -142,7 +129,7 @@ class SplitJob(MayaLocalJob):
                     layout_casting_namespaces.add(cmds.referenceQuery(ref, namespace=True).replace(':', ''))
                 except Exception as e:
                     print(e)
-            worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
+            worker.message("Namespaces in layout: {}".format(layout_casting_namespaces))
             if not self.split_only_blasts.get():
                 shot_name = shot.name().lower()
                 anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
@@ -217,9 +204,28 @@ class ShotsChoiceValue(SmksMultiChoice):
 
 
 class DestinationChoiceValue(flow.values.ChoiceValue):
+    """
+    Destination choice when splitting Layout
+    """
+    def __init__(self, parent, name):
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.shot.anim.layout import ConfoLayoutTask
+        super(DestinationChoiceValue, self).__init__(parent, name)
+        self._choices = {
+            "Animation": AnimTask,
+            "Confo Layout": ConfoLayoutTask
+        }
 
     def choices(self):
-        return ["Animation", "Confo Layout"]
+        return self._choices.keys()
+
+    def get_task_type(self):
+        """
+        Gets the task type of the current choice
+        :return: Type of current choice
+        """
+        return self._choices.get(self.get())
+
 
 
 class SubmitSplitAction(RunJobAction):

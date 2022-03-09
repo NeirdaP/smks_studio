@@ -4,7 +4,10 @@ from kabaret.app.ui.gui.widgets.editors.choice_value import ChoiceValueEditor
 
 
 class SmksChoiceEditor(ChoiceValueEditor):
-
+    """
+    Implemented to avoid returning the Choice Value to return None if the value is not changed by the user before
+    running the action.
+    """
     def update(self):
         '''
         Must be implemnented to show the value returned by self.fetch_value()

@@ -147,8 +147,16 @@ def install_kabaret_ui_client():
                          "https://gph.is/1K3j1tM", "https://gph.is/17a18SE"]
 
         REMINDER_BLACK_LIST = (
-            'llt',
-            'max'
+            "llt",
+            "max",
+            "simonk",
+            "acanis",
+            "erenault",
+            "rdebrie",
+            "zdurand",
+            "abouchafra",
+            "firegreen",
+            "rbandet"
         )
 
         @classmethod
