@@ -20,6 +20,7 @@ class SplitJob(MayaLocalJob):
     _layout = flow.Parent(3)
     _sequence = flow.Parent(5)
     destination = flow.Param(None).ui(editable=False)
+    destination_task_type = flow.Param(None).ui(editable=False)
     split_only_shots = flow.Param(None).ui(editable=False)
     split_only_blasts = flow.BoolParam().ui(editable=False)
     skip_confo_blasts = flow.BoolParam().ui(editable=False)
@@ -116,7 +117,7 @@ class SplitJob(MayaLocalJob):
             utils.repath_all_with_smart_paths()
 
         for i, shot in enumerate(shots):
-            destination_task = shot.get_task_of_type(self.destination.get_task_type(), create=True)
+            destination_task = shot.get_task_of_type(self.destination_task_type.get(), create=True)
 
             work = destination_task.default_work()
             destination_task.inputs.add_input_from_product(product)
@@ -179,12 +180,12 @@ class SplitJob(MayaLocalJob):
             job.wait()
 
         try:
-            destination_task = self._sequence.get_task(destination_task_name)
+            confo = self._sequence.get_task("Confo_Layout")
         except flow.MappedNameError:
             pass
         else:
-            destination_task.bab.build()
-            destination_task.bab.send_to_prod_tracker(True)
+            confo.bab.build()
+            confo.bab.send_to_prod_tracker(True)
 
 
 class SplitJobs(SingleRunningJobs):
@@ -227,7 +228,6 @@ class DestinationChoiceValue(flow.values.ChoiceValue):
         return self._choices.get(self.get())
 
 
-
 class SubmitSplitAction(RunJobAction):
     _layout = flow.Parent(2)
 
@@ -248,6 +248,7 @@ class SubmitSplitAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.destination.set(self.destination.get())
+        job.destination_task_type.set(self.destination.get_task_type())
         job.split_only_blasts.set(self.only_blasts.get())
         job.skip_confo_blasts.set(self.skip_confo_blasts.get())
 
