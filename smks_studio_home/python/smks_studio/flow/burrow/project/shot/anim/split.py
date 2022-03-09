@@ -14,13 +14,36 @@ from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.utils.flow_utils import ActionMirror
 
 
+class DestinationChoiceValue(flow.values.ChoiceValue):
+    """
+    Destination choice when splitting Layout
+    """
+    def __init__(self, parent, name):
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.shot.anim.layout import ConfoLayoutTask
+        super(DestinationChoiceValue, self).__init__(parent, name)
+        self._choices = {
+            "Animation": AnimTask,
+            "Confo Layout": ConfoLayoutTask
+        }
+
+    def choices(self):
+        return self._choices.keys()
+
+    def get_task_type(self):
+        """
+        Gets the task type of the current choice
+        :return: Type of current choice
+        """
+        return self._choices.get(self.get())
+
+
 class SplitJob(MayaLocalJob):
 
     _split_group = flow.Parent(2)
     _layout = flow.Parent(3)
     _sequence = flow.Parent(5)
-    destination = flow.Param(None).ui(editable=False)
-    destination_task_type = flow.Param(None).ui(editable=False)
+    destination = flow.Param(None, DestinationChoiceValue).ui(editable=False)
     split_only_shots = flow.Param(None).ui(editable=False)
     split_only_blasts = flow.BoolParam().ui(editable=False)
     skip_confo_blasts = flow.BoolParam().ui(editable=False)
@@ -117,7 +140,7 @@ class SplitJob(MayaLocalJob):
             utils.repath_all_with_smart_paths()
 
         for i, shot in enumerate(shots):
-            destination_task = shot.get_task_of_type(self.destination_task_type.get(), create=True)
+            destination_task = shot.get_task_of_type(self.destination.get_task_type(), create=True)
 
             work = destination_task.default_work()
             destination_task.inputs.add_input_from_product(product)
@@ -204,30 +227,6 @@ class ShotsChoiceValue(SmksMultiChoice):
         return [shot.name() for shot in self._layout.get_sequence_shots()]
 
 
-class DestinationChoiceValue(flow.values.ChoiceValue):
-    """
-    Destination choice when splitting Layout
-    """
-    def __init__(self, parent, name):
-        from smks_studio.flow.burrow.project.shot.anim import AnimTask
-        from smks_studio.flow.burrow.project.shot.anim.layout import ConfoLayoutTask
-        super(DestinationChoiceValue, self).__init__(parent, name)
-        self._choices = {
-            "Animation": AnimTask,
-            "Confo Layout": ConfoLayoutTask
-        }
-
-    def choices(self):
-        return self._choices.keys()
-
-    def get_task_type(self):
-        """
-        Gets the task type of the current choice
-        :return: Type of current choice
-        """
-        return self._choices.get(self.get())
-
-
 class SubmitSplitAction(RunJobAction):
     _layout = flow.Parent(2)
 
@@ -248,7 +247,6 @@ class SubmitSplitAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.destination.set(self.destination.get())
-        job.destination_task_type.set(self.destination.get_task_type())
         job.split_only_blasts.set(self.only_blasts.get())
         job.skip_confo_blasts.set(self.skip_confo_blasts.get())
 
