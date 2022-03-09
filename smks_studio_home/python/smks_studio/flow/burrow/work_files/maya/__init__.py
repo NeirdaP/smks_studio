@@ -297,6 +297,7 @@ class MayaWork(Work):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import shading
+        from maya import cmds
 
         input_path = input.get_direct_read_path()
 
@@ -313,10 +314,15 @@ class MayaWork(Work):
             input = input.product.get()
 
         if isinstance(input, Product) or isinstance(input, VersionableInput):
-            if ext in ('.ma', '.mb', '.abc'):
+            if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                    maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
+                    new_nodes = maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
                                              messager=worker.message)
+                    new_objects = cmds.ls(new_nodes)
+                    if ext in ('.abc', '.fbx'):
+                        maya_utils.apply_pipeline_scale(new_objects, ext,
+                                                        input.export_origin.get(),
+                                                        input.scale_info.get())
                     reference = input_path
             elif enabled:
                 if isinstance(input, SceneDescriptionJson):

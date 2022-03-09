@@ -326,4 +326,3 @@ class ModTask(AssetProductTask):
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, ModAlembic)
-            self.products.get_product_of_type(ModAlembic).scale.set(1.0 if isinstance(product, BlenderWork) else 0.1)
