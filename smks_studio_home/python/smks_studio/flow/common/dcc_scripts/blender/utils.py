@@ -1002,6 +1002,7 @@ def apply_scale(object_list, scale, apply_transform=False):
 
     return object_list
 
+
 def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale=0.01):
     if export_hierarchy:
         for o in objects_to_export:
