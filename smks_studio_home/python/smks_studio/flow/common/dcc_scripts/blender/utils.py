@@ -980,8 +980,18 @@ def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export
     bpy.ops.wm.alembic_export(filepath=destination_file, global_scale=scale, start=start,
                               end=end, selected=True)
 
-def apply_pipeline_scale(objects, ext, export_origin, scale_info):
 
+def apply_pipeline_scale(objects, ext, export_origin, scale_info):
+    """
+    Apply the proper scale considering the export origin and the scale that has already been applied.
+    Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param list objects: Objects imported which the scale will be apply
+    :param str ext: Extension of the import (can be .abc, .fbx)
+    :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
+    :param scale_info: Scale that has already been applied
+    :return: Tuple of the scale and the list of objects
+    :rtype: (float,list)
+    """
     if ext == ".abc":
         if export_origin == "Maya":
             scale = 0.1 * (1 / scale_info)
@@ -993,6 +1003,8 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
         else:
             scale = 1 * (1 / scale_info)
     apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=True)
+    return scale, objects
+
 
 def apply_scale(object_list, scale, apply_transform=False):
     """
