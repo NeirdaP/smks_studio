@@ -45,9 +45,11 @@ class MayaAlembicBaked(MayaProduct):
 
     FAMILY = 'Bake'
 
-    # scale maya scene to transform dm into meter,
+    # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
-    SCALE = 0.1
+    # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    origin_export = flow.Param("Maya").ui(editable=False)
+    scale_info = flow.Param(0.1).ui(editable=False)
 
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive
@@ -73,7 +75,7 @@ class MayaAlembicBaked(MayaProduct):
         objects = maya_utils.get_shapes(maya_utils.list_set_content(bksn_name))
 
         generate_alembic.export_static_alembic(product_file, objects_list=objects,
-                                               scale=self.SCALE)
+                                               scale=self.scale_info.get())
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)

@@ -85,7 +85,7 @@ class BlenderContext(SmksObject):
             # We set the viewports to wireframe to optimize the opening of Blender
             logger.info("Set viewports to Wireframe")
             current_shading_types = utils.get_viewports_shading_type()
-            utils.set_viewports_shading_type(len(current_shading_types) * ['WIREFRAME'])
+            utils.set_viewports_shading_type(len(current_shading_types) * ['SOLID'])
 
 
 class DefaultBlenderContext(BlenderContext):

@@ -277,6 +277,7 @@ def kill_instances():
     Make all collection/objects local ,select it and then make real instance
     Todo: check this function and document it properly
     """
+    bpy.ops.object.mode_set(mode='OBJECT')  # Operators needs to be in object mode
     for col in bpy.data.collections:
         col.make_local()
         select(col.objects)
@@ -985,6 +986,48 @@ def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export
                               end=end, selected=True)
 
 
+def apply_pipeline_scale(objects, ext, export_origin, scale_info):
+    """
+    Apply the proper scale considering the export origin and the scale that has already been applied.
+    Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param list objects: Objects imported which the scale will be apply
+    :param str ext: Extension of the import (can be .abc, .fbx)
+    :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
+    :param scale_info: Scale that has already been applied
+    :return: Tuple of the scale and the list of objects
+    :rtype: (float,list)
+    """
+    if ext == ".abc":
+        if export_origin == "Maya":
+            scale = 0.1 * (1 / scale_info)
+        else:
+            scale = 1 / scale_info
+    if ext == ".fbx":
+        if export_origin == "Maya":
+            scale = 10 * (1 / scale_info)
+        else:
+            scale = 1 * (1 / scale_info)
+    apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=True)
+    return scale, objects
+
+
+def apply_scale(object_list, scale, apply_transform=False):
+    """
+    Apply scale on all object of a list (and optionally apply the transform like the 'freeze transform' in Maya)
+    :param object_list: List of object that will be scale
+    :param (float,float,float) scale: Scale vector (x,y,z)
+    :param (bool) apply_transform: Option that will apply definitively the scale
+    :return: The object_list
+    """
+    for object in object_list:
+        object.select_set(True)  # Select all object for operator apply transform
+        object.scale = scale
+    if apply_transform:
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+
+    return object_list
+
+
 def export_fbx(destination_file, objects_to_export, export_hierarchy=True, scale=0.01):
     if export_hierarchy:
         for o in objects_to_export:
@@ -1252,7 +1295,8 @@ def get_viewports_shading_type():
 
 def set_viewports_shading_type(shading_type_list):
     """
-    Set viewports to shading type specify in a list
+    Set viewports to shading type specify in a list.
+    This function can be useful with the function get_viewports_shading_type.
     :param [str] shading_type_list: Must be 'RENDERED', 'MATERIAL', 'SOLID' or 'WIREFRAME'.
     The list must be at least longer than
     """

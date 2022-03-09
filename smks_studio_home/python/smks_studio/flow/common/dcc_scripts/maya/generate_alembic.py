@@ -27,6 +27,8 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
     if not root and not objects_list:
         raise ValueError("There is no objects to bake")
 
+    utils.set_export_extra_attributes(objects_list)
+
     messager = messager if messager else utils.print_message
 
     ensure_alembic_loaded(messager)
@@ -62,6 +64,8 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             cmds.setAttr("%s.scaleZ" % locator, scale)
 
     cmd = "-file %s -frameRange %s %s -uvWrite -worldSpace -writeVisibility" % (tmp_path, start, end)
+    cmd += ' -attrPrefix smks_'
+
     if root:
         messager("Bake of {} from {} to {}".format(root, start, end))
         cmd += " -root %s" % root
@@ -69,6 +73,8 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
         messager("Bake of {} objects from {} to {}".format(len(objects_list), start, end))
         cmds.select(objects_list, replace=True)
         cmd += " -selection"
+
+
 
     messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
@@ -91,6 +97,8 @@ def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scal
     from smks_studio.flow.common.dcc_scripts.maya.utils import ensure_alembic_loaded
 
     messager = messager if messager else utils.print_message
+
+    utils.set_export_extra_attributes(objects_list)
 
     ensure_alembic_loaded(messager)
 
@@ -118,6 +126,8 @@ def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scal
     cmds.select(objects_list, replace=True)
     cmd = "-file %s -frameRange %s %s -uvWrite " \
           "-worldSpace -writeVisibility  -selection" % (alembic_filepath, start, end)
+
+    cmd += ' -attrPrefix smks_'
 
     messager("Bake of {} objects from {} to {}".format(len(cmds.ls(sl=True)), start, end))
     messager("Execute {}".format(cmd))
@@ -164,8 +174,10 @@ def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=No
     messager("Static Bake of {} objects".format(len(objects_list)))
     cmds.select(objects_list, replace=True)
 
-    cmd = "-file %s -frameRange 1 1 -uvWrite -worldSpace -writeVisibility " \
-          "-selection" % alembic_filepath
+    utils.set_export_extra_attributes(objects_list)
+    cmd = " -file %s -frameRange 1 1 -uvWrite -worldSpace -writeVisibility " \
+          " -selection" % alembic_filepath
+    cmd += ' -attrPrefix smks_'
 
     messager("Execute {}".format(cmd))
     cmds.AbcExport(j=cmd)
@@ -453,7 +465,7 @@ def get_frame_range_from_playback_options():
     return int(rangeMin), int(rangeMax)
 
 
-def export_alembic_to_path(path, assetGroup, animated=False):
+def export_alembic_to_path(path, asset_group, object_list, animated=False):
     """
     export alembic with the following options :
     - UV write (-uvWrite)
@@ -472,16 +484,18 @@ def export_alembic_to_path(path, assetGroup, animated=False):
 
     ensure_alembic_loaded()
     if animated is True:
-        rangeMin, rangeMax = get_frame_range_from_playback_options()
+        range_min, range_max = get_frame_range_from_playback_options()
     else:
-        rangeMin = rangeMax = 1
+        range_min = range_max = 1
 
+    utils.set_export_extra_attributes(object_list)
     command = 'AbcExport -j "-frameRange {0} {1} -worldSpace -uvWrite -wholeFrameGeo -writeVisibility -autoSubd -writeUVSets -dataFormat ogawa -root |{2} -file {3}";'.format(
-        rangeMin,
-        rangeMax,
-        assetGroup,
+        range_min,
+        range_max,
+        asset_group,
         path.replace('\\', '/')
         )
+    command += ' -attrPrefix smks_'
 
     mel.eval(command)
 
@@ -540,4 +554,4 @@ def generateAlembic(asset_name, objects, path):
         utils.unlock_transforms(mesh)
         utils.clean_transforms([mesh])
 
-    export_alembic_to_path(path, assetGroup)
+    export_alembic_to_path(path, assetGroup, object_list=meshList)
