@@ -302,7 +302,7 @@ class Task(SmksObject, FolderMixin):
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     head = flow.Computed().ui(editor='label', label="")
-    assigned = flow.Child(AssignedUser)
+    assigned = flow.Child(AssignedUser).ui(hidden=True)
 
     _order = flow.Param(0)
     _comment = flow.Param("").ui(editor="textarea")

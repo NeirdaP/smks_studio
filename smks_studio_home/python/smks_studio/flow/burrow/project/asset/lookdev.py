@@ -156,3 +156,4 @@ class LookdevTask(AssetProductTask):
                 self.ensure_product_from_work(validated, BlenderAssetDescription)
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])
+        self.works.touch()

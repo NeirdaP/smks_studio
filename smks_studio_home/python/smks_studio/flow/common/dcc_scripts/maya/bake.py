@@ -104,6 +104,8 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
 
     cmds.select(objects, replace=True)
 
+    utils.set_export_extra_attributes(objects)
+
     if with_cams:
         cams = [cam for cam in cmds.ls(type='camera')
                 if cam.replace('Shape', '') not in ('front', 'persp', 'side', 'top',)]
@@ -125,7 +127,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
         jobArgs.append('-frameRelativeSample -%s -frameRelativeSample 0 -frameRelativeSample %s' % (samples, samples))
 
     jobArgs += [
-        '-pythonPerFrameCallback %s' % (cb_script,),
+        '-pythonPerFrameCallback {}'.format(cb_script),
         '-selection',
         '-dataFormat ogawa',
         '-writeVisibility',
@@ -141,7 +143,7 @@ def export_alembic_cache(alembic_path, objects=None, set_names=None, progress_vi
     messager("Bake of %d objects" % len(cmds.ls(sl=True)))
     cmds.AbcExport(jobArg=args, verbose=False, file=alembic_path)
 
-    messager('Bake done in %s' % (alembic_path,))
+    messager('Bake done in {}'.format(alembic_path))
     return objects
 
 
@@ -274,7 +276,7 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
     This bakes the static part of an asset to lighten up the shot bake.
     /!\ Returns True if there some shapes were found to bake.
     '''
-    from .utils import ensure_alembic_loaded, get_shapes, list_set_content
+    from .utils import ensure_alembic_loaded, get_shapes, list_set_content, set_export_extra_attributes
 
     ensure_alembic_loaded(messager)
 
@@ -304,6 +306,8 @@ def bake_static_cache(bksn_static_set_name, bksn_set_name, static_cache, message
 
     cmds.select(shapes, replace=True)
 
+    set_export_extra_attributes(shapes)
+
     cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=static_cache)
 
     messager('Static Bake done in %s' % (static_cache,))
@@ -317,7 +321,7 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
     :param messager:
     :return:
     """
-    from .utils import ensure_alembic_loaded, get_shapes, list_set_content
+    from .utils import ensure_alembic_loaded, get_shapes, list_set_content, set_export_extra_attributes
 
     ensure_alembic_loaded(messager)
 
@@ -342,11 +346,13 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
         '-autoSubd',
         '-uv',
         '-attr vrayUserAttributes',
-        '-attrPrefix smks_',
+        '-attrPrefix smks_'
     ]
 
     cmds.select(shapes, replace=True)
 
+    set_export_extra_attributes(shapes)
+
     cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=cache_path)
 
-    messager('Static Bake done in %s' % (cache_path,))
+    messager('Static Bake done in {}'.format(cache_path))

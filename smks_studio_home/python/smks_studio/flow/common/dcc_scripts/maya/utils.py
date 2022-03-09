@@ -151,6 +151,36 @@ def lock_transforms(objects):
             pass
 
 
+def apply_pipeline_scale(objects, ext, export_origin, scale_info):
+    """
+    Apply the proper scale considering the export origin and the scale that has already been applied.
+    Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param list objects: Imported objects on which the scale will be apply
+    :param str ext: Extension of the import (can be .abc, .fbx)
+    :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
+    :param scale_info: Scale that has already been applied
+    :return: Tuple of the scale and the list of objects
+    :rtype: (float,list)
+    """
+    if ext == ".abc":
+        if export_origin == ("Blender", "Houdini"):
+            scale = 10.0 * (1.0 / scale_info)
+        else:
+
+            scale = 1.0 / scale_info
+    elif ext == ".fbx":
+        if export_origin == ("Blender", "Houdini"):
+            scale = 0.1 * (1.0 / scale_info)
+        else:
+            scale = 1.0 / scale_info
+    else:
+        scale = 1.0
+        print("Scale for {} type of file is not defined".format(ext))
+    print(scale, "Scale that will be applied with ", scale_info)
+    set_transformations(objects, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(scale, scale, scale))
+    return scale, objects
+
+
 def clean_transforms(objects):
     for object in objects:
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
@@ -393,6 +423,17 @@ def save_scene(scene_filename='', messager=None):
         attempt = attempt + 1
     if attempt >= 3:
         cmds.file(save=True, force=True)
+
+
+def set_export_extra_attributes(object_list):
+    """
+    Set export attributes 'smks_Export_Origin' and 'smks_Scale_info'
+    :param object_list: List of object that will get the extra attributes
+    :param (float) scale_info: Scale information of the export
+    """
+    for obj in cmds.ls(object_list):
+        cmds.addAttr(obj, longName='smks_Export_Origin', dataType="string")
+        cmds.setAttr('{}.smks_Export_Origin'.format(obj), "Maya", type="string")
 
 
 def save_copy(file_path, messager=None):

@@ -184,6 +184,13 @@ class ForModInput(VersionableInput):
             maya_utils.clean_transforms(maya_utils.ls("|*"))
             maya_utils.remove_transforms(maya_utils.ls("*"))
             maya_utils.clean_transforms(maya_utils.ls("*"))
+
+            maya_utils.apply_pipeline_scale(maya_utils.ls("*"), ext,
+                                            source.export_origin.get(),
+                                            source.scale_info.get())
+
+            maya_utils.clean_transforms(maya_utils.ls("*"))
+
         maya_utils.conform_objects_names(messager=worker.message)
 
     def _ingest_input(self, worker, main_source_path, input):
@@ -319,4 +326,3 @@ class ModTask(AssetProductTask):
 
         if isinstance(product, MayaWork) or isinstance(product, BlenderWork):
             self.ensure_product_from_work(product, ModAlembic)
-            self.products.get_product_of_type(ModAlembic).scale.set(1.0 if isinstance(product, BlenderWork) else 0.1)
