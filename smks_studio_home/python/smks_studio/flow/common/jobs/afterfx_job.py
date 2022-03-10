@@ -3,11 +3,11 @@
 # """
 
 import os
+import logging
 
 from kabaret import flow
 
-from .local_job import PythonLocalJob, LocalJobLogEditAction
-from ..action.blender import BlenderEdit
+from .local_job import PythonLocalJob
 
 
 class AfterFXJob(PythonLocalJob):
@@ -101,9 +101,8 @@ class AfterFXJob(PythonLocalJob):
         import subprocess
         import tempfile
         import json
-        import shutil
-        import logging
         import codecs
+
         from smks_studio.flow.common.dcc_scripts import afterfx
         from smks_studio.utils.process import watch_process
         worker.set_log_filename(self.get_log_filename())
