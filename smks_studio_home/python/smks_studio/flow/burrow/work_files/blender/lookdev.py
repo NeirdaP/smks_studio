@@ -884,6 +884,99 @@ class BlenderLookdevWork(BlenderWork):
     with flow.group("More Actions"):
         muster_submit = flow.Child(SubmitBlenderRenderMirror)
 
+    NUMBER_REGEX = re.compile(r"_0\d+")
+
+    def import_asset(self, abcPath):
+        """
+        import alembic asset from assetPath
+        """
+        import bpy
+        bpy.ops.wm.alembic_import(filepath=abcPath, relative_path=False)
+
+    def rename_root(self, asset_type, asset_name):
+        import bpy
+        try:
+            root = bpy.data.objects['{0}_MODEL'.format(asset_name)]
+        except:
+            return None
+        root.name = '{0}_{1}:ROOT.001'.format(asset_type, asset_name)
+        return root
+
+    def rename_object(self, obj, asset_type, asset_name):
+        """
+        :param obj:
+        :param asset_type:
+        :param asset_name:
+        :return:
+        """
+        import bpy
+        objectTypeName = ''
+        objectDescription = ''
+        objectSide = ''
+
+        if obj.name == 'WORLD':
+            newObjectName = '{0}_{1}:CTRL_WORLD.001'.format(asset_type, asset_name)
+            obj.name = newObjectName
+            return obj.name
+        elif 'tpl_world' in obj.name:
+            objectTypeName = 'CTRL'
+            objectDescription = 'WORLD'
+            objectSide = ''
+
+        elif obj.name.startswith('msh_') or '_msh_' in obj.name:
+            objectTypeName = 'm'
+            objectDescription = obj.name.replace('msh_', '')
+            objectDescription = self.NUMBER_REGEX.sub('', objectDescription)
+
+        if objectTypeName and objectDescription:
+            obj.name = '{0}_{1}:{2}_{3}{4}.001'.format(
+                asset_type, asset_name,
+                objectTypeName,
+                objectDescription,
+                objectSide
+            )
+            try:
+                obj.data.name = '{0}_{1}:{2}_{3}{4}_data.001'.format(
+                    asset_type, asset_name,
+                    objectTypeName,
+                    objectDescription,
+                    objectSide
+                )
+            except AttributeError as e:
+                print(e)
+        elif '.001' not in obj.name:
+            obj.name = obj.name.split('.', 1)[0] + '.001'
+
+        return obj.name
+
+    def add_initial_name_attribute(self, obj):
+        """
+        Add all extra attributes needed on [selected] obj
+        attribute list = [attribute_list]
+        """
+        obj["initial_name"] = obj.name.rsplit('.', 1)[0]
+        try:
+            obj.data["initial_name"] = obj.data.name.rsplit('.', 1)[0]
+        except AttributeError:
+            pass
+
+    def clean_n_configure_meshes(self, meshes, asset_type, asset_name):
+        from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
+        """
+        Create Lookdev scene by importing the alembic and reorganizing it properly.
+        Import the alembic
+        Create the collection and put the alembic inside
+        Reset all transforms
+        Add the "initial_name" a "smooth" extra attribute on every obj and obj.data
+        Save the scene
+        """
+        for mesh in meshes:
+            blender_utils.set_object_as_current(mesh)
+            blender_utils.freeze_transforms([mesh])
+
+            self.add_initial_name_attribute(mesh)
+            self.rename_object(mesh, asset_type, asset_name)
+
     def get_context_node(self):
         return self._context
 
@@ -892,9 +985,7 @@ class BlenderLookdevWork(BlenderWork):
         import logging
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        from smks_studio.flow.common.dcc_scripts.blender import (
-            createLookdev, attributes_io, alembic, shading
-        )
+        from smks_studio.flow.common.dcc_scripts.blender import (attributes_io, alembic, shading)
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 
@@ -963,12 +1054,11 @@ class BlenderLookdevWork(BlenderWork):
                 if is_update:
                     shading.copy_mesh_properties(existing_objects, new_objects)
                 blender_utils.remove(existing_objects)
-                createLookdev.rename_root(asset_type, asset_name)
-                createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
+                self.rename_root(asset_type, asset_name)
+                self.clean_n_configure_meshes(new_objects, asset_type, asset_name)
                 handled = True
         if not handled:
             super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
-
 
     def configure_scene(self, worker, source_path):
         super(BlenderLookdevWork, self).configure_scene(worker, source_path)
