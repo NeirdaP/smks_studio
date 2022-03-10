@@ -5,7 +5,7 @@ from kabaret.app.ui.gui.widgets.editors.choice_value import ChoiceValueEditor
 
 class SmksChoiceEditor(ChoiceValueEditor):
     """
-    Implemented to avoid returning the Choice Value to return None if the value is not changed by the user before
+    Implemented to avoid the Choice Value to return None if the value is not changed by the user before
     running the action.
     """
     def update(self):
@@ -45,9 +45,3 @@ class SmksChoiceEditor(ChoiceValueEditor):
             logger = logging.getLogger("kabaret")
             logger.debug("Warning : Default value has been set automatically. \n"
                          "You should define the default value")
-
-
-
-
-
-
