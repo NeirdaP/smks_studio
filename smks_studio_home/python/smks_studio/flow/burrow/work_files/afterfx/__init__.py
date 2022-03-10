@@ -54,7 +54,8 @@ class BuildAfterFXWorkJob(AfterFXJob):
     def get_script_args(self):
         """
         TODO: move this code in Work class
-        :return: job script parameters
+        :return: arguments to send to the build job script
+        --> work_path, task_name, settings_dict, inputs info, outputs paths
         """
         from smks_studio.flow.burrow.products.images.render import RenderProduct
         import tempfile

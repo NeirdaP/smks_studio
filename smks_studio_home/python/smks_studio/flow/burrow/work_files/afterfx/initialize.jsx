@@ -188,9 +188,10 @@ for (var i=0; i<outputs.length; i++)
     for (var j=0; j<comps.length; j++)
     {
         comp = comps[j];
-        render = app.project.renderQueue.items.add(comp);
-        om = render.outputModule(1);
+        render = app.project.renderQueue.items.add(comp); // add a render item
+        om = render.outputModule(1); // get output settings
 
+        // find PNG template, normally it will not but Inch'Halla it would be
         var template_to_apply = "";
         for (var t_id in om.templates)
         {
@@ -201,20 +202,25 @@ for (var i=0; i<outputs.length; i++)
                 template_to_apply = template;
                 break;
             }
+            // take at least images sequence if no PNG
+            // "quence" rather than "sequence" because After is set in french
+            // and its settings so on (-_- )
             if (template.search("quence")>=0 && template.search("multiple")<0)
             {
                 template_to_apply = template;
-                break;
             }
         }
 
-        if (template_to_apply.length)
+        if (template_to_apply.length) // apply template if found
             om.applyTemplate(template_to_apply)
+
+        // set path
         render_settings = om.getSettings(GetSettingsFormat.STRING_SETTABLE);
         render_settings["Output File Info"]["Base Path"] = outputs[0];
         render_settings["Output File Info"]["Subfolder Path"] = "";
         render_settings["Output File Info"]["File Template"] = "[compName].[####].[fileextention]";
-        // render_settings["Format"] = "PNG";  // // Currently, the format setting in the output module is not settable
+        // Currently, the format setting in the output module is not settable
+        // render_settings["Format"] = "PNG";
         om.setSettings(render_settings);
     }
 }

@@ -11,6 +11,11 @@ from ..action.blender import BlenderEdit
 
 
 class AfterFXJob(PythonLocalJob):
+    """
+    Python job which run After with a JS script. This process use afterfx_worker.jsx
+    which handle some stuff to make the Job works
+    (streams out/err, javascript utils, project file management, ...)
+    """
 
     _parent = flow.Parent(3)
     _task = flow.Parent(2)
@@ -33,6 +38,10 @@ class AfterFXJob(PythonLocalJob):
     
     def get_job_jsx_script(self):
         """
+        Return the javascript file to execute, if the job has to handle a result
+        from the script (e.g. the list of created items), the script should print
+        in output the value as a json string, it will be loaded and handled by the
+        job at the end. For debugging, please print in stderr.
         :return: the js script to execute for the job
         :rtype: str 
         """
@@ -54,6 +63,10 @@ class AfterFXJob(PythonLocalJob):
         return 120
 
     def handle_result(self, result):
+        """
+        callback called when the job ended
+        :param result: outputs returned by AfterFX
+        """
         return
 
     def _handle_error(self, error_path, return_code):
