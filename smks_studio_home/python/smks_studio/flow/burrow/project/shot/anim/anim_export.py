@@ -18,7 +18,6 @@ from smks_studio.flow.burrow.products.maya.baked import (
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 
-from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 
 from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor

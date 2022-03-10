@@ -316,6 +316,8 @@ class MayaWork(Work):
         if isinstance(input, Product) or isinstance(input, VersionableInput):
             if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
+                    if ext == '.fbx':
+                        cmds.loadPlugin('fbxmaya.mll')
                     new_nodes = maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
                                              messager=worker.message)
                     new_objects = cmds.ls(new_nodes)
