@@ -227,7 +227,7 @@ class MayaActorLayoutBaked(MayaAnimBaked):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_transforms
-        from smks_core.rigging.naming import get_convention
+        from smks_core.naming_conventions import get_convention
 
         self.file.add_to_versioning()
         with open(self.file.path(), 'w'):

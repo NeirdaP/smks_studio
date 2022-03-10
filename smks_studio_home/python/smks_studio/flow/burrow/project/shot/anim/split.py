@@ -14,11 +14,36 @@ from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.utils.flow_utils import ActionMirror
 
 
+class DestinationChoiceValue(flow.values.ChoiceValue):
+    """
+    Destination choice when splitting Layout
+    """
+    def __init__(self, parent, name):
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+        from smks_studio.flow.burrow.project.shot.anim.layout import ConfoLayoutTask
+        super(DestinationChoiceValue, self).__init__(parent, name)
+        self._choices = {
+            "Animation": AnimTask,
+            "Confo Layout": ConfoLayoutTask
+        }
+
+    def choices(self):
+        return self._choices.keys()
+
+    def get_task_type(self):
+        """
+        Gets the task type of the current choice
+        :return: Type of current choice
+        """
+        return self._choices.get(self.get())
+
+
 class SplitJob(MayaLocalJob):
 
     _split_group = flow.Parent(2)
     _layout = flow.Parent(3)
     _sequence = flow.Parent(5)
+    destination = flow.Param(None, DestinationChoiceValue).ui(editable=False)
     split_only_shots = flow.Param(None).ui(editable=False)
     split_only_blasts = flow.BoolParam().ui(editable=False)
     skip_confo_blasts = flow.BoolParam().ui(editable=False)
@@ -64,6 +89,7 @@ class SplitJob(MayaLocalJob):
         from smks_studio.flow.common.dcc_scripts.maya import rigging_anim
 
         from .layout import LayoutTask
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
 
         # with profiling("MAYA_SPLIT"):
         worker.set_log_filename(self.get_log_filename())
@@ -114,16 +140,10 @@ class SplitJob(MayaLocalJob):
             utils.repath_all_with_smart_paths()
 
         for i, shot in enumerate(shots):
-            confo_task = None
-            for task in shot.tasks.mapped_items():
-                if task.name().lower() == "confo_layout":
-                    confo_task = task
-                    break
-            if not confo_task:
-                confo_task = shot.add_task("Confo_Layout", LayoutTask)
+            destination_task = shot.get_task_of_type(self.destination.get_task_type(), create=True)
 
-            work = confo_task.default_work()
-            confo_task.inputs.add_input_from_product(product)
+            work = destination_task.default_work()
+            destination_task.inputs.add_input_from_product(product)
             first, last = shot.montage.get_range()
             first, last = first + original_first, last + original_first
 
@@ -133,7 +153,7 @@ class SplitJob(MayaLocalJob):
                     layout_casting_namespaces.add(cmds.referenceQuery(ref, namespace=True).replace(':', ''))
                 except Exception as e:
                     print(e)
-            worker.message(' namespaces in layout: %r' % layout_casting_namespaces)
+            worker.message("Namespaces in layout: {}".format(layout_casting_namespaces))
             if not self.split_only_blasts.get():
                 shot_name = shot.name().lower()
                 anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
@@ -160,7 +180,7 @@ class SplitJob(MayaLocalJob):
                 )
 
                 worker.message("Publish %s" % work.file.path())
-                work.file.do_publish('Split %s' % layout_scene, True)
+                work.file.do_publish('Split %s' % layout_scene, False)
 
             if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
@@ -172,7 +192,7 @@ class SplitJob(MayaLocalJob):
                 blast_jobs[-1].wait(sleep_time)
 
             if not self.skip_confo_blasts.get():
-                shot_blast = confo_task.get_product_of_type(MayaBlastProduct, create=True)
+                shot_blast = destination_task.get_product_of_type(MayaBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
                 job = shot_blast.generate(force=True, do_publish=True, do_validate=True,
                                     publish_message="Auto Blast from Split")
@@ -210,6 +230,7 @@ class ShotsChoiceValue(SmksMultiChoice):
 class SubmitSplitAction(RunJobAction):
     _layout = flow.Parent(2)
 
+    destination = flow.Param([], DestinationChoiceValue)
     shots = flow.Param([], ShotsChoiceValue).ui(default_height=200)
     only_blasts = flow.BoolParam()
     skip_confo_blasts = flow.BoolParam()
@@ -225,8 +246,10 @@ class SubmitSplitAction(RunJobAction):
         return [self.CANCEL, self.OK, self.SPLIT_ALL]
 
     def _configure_job(self, job, button):
+        job.destination.set(self.destination.get())
         job.split_only_blasts.set(self.only_blasts.get())
         job.skip_confo_blasts.set(self.skip_confo_blasts.get())
+
         if button == self.OK:
             job.split_only_shots.set(self.shots.get())
         elif button == self.SPLIT_ALL:
@@ -250,6 +273,7 @@ class ShotsChoiceValueMirror(ShotsChoiceValue):
 class SplitMirror(ActionMirror):
     ICON = 'sitemap'
 
+    destination = flow.Param([], DestinationChoiceValue)
     _layout = flow.Parent()
     shots = flow.Param([], ShotsChoiceValueMirror).ui(default_height=200)
     only_blasts = flow.BoolParam()
