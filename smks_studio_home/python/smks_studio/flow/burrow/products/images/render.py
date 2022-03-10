@@ -7,7 +7,7 @@ import logging
 from kabaret import flow
 
 from smks_kabaret.utils import copy_child
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 
 from smks_studio.flow.common.file.file import Versionable, File, Folder
 from smks_studio.flow.common.file.render_folder import RenderFolder as _RenderFolder, PlayerProgramChoice
@@ -239,6 +239,7 @@ class OpenVideoWithAction(ActionMirror):
 class RenderProduct(FolderProduct):
     FAMILY = 'Rendered'
 
+    publish = SmksRelative(default_type=flow.Action)
     open_with = flow.Child(OpenWithAction)
     play_video = flow.Child(OpenVideoWithAction)
     update_action = flow.Child(flow.Action).ui(hidden=True)
@@ -250,6 +251,10 @@ class RenderProduct(FolderProduct):
         if default_type is Versionable:
             return RenderFolder
         return super(RenderProduct, self)._injection_provider(slot_name, default_type)
+
+    def get_child_relative_oid(self, relation):
+        if relation is RenderProduct.publish:
+            return self.file.publish.oid()
 
     def on_validate(self, file):
         import threading

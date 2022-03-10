@@ -171,16 +171,16 @@ class Run_Action(Cmd):
         from datetime import datetime
 
         now = datetime.now()
+        cls.ANALYTICS_DATA = dict()
         cls.ANALYTICS_DATA_FILE = os.path.join(cls.ANALYTICS_FOLDER, now.strftime("%Y-%m-%d.json"))
         if os.path.isfile(cls.ANALYTICS_DATA_FILE):
             with open(cls.ANALYTICS_DATA_FILE, 'r') as fp:
+                json_content = fp.read()
+            if json_content:
                 try:
-                    cls.ANALYTICS_DATA = json.load(fp) or dict()
+                    cls.ANALYTICS_DATA = json.loads(json_content) or dict()
                 except ValueError:  # bad file
                     shutil.move(cls.ANALYTICS_DATA_FILE, cls.ANALYTICS_DATA_FILE+"_NIQUE.json")
-                    cls.ANALYTICS_DATA = dict()
-        else:
-            cls.ANALYTICS_DATA = dict()
 
     @classmethod
     def save_analytics(cls):
