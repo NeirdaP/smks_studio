@@ -910,37 +910,37 @@ class BlenderLookdevWork(BlenderWork):
         :return:
         """
         import bpy
-        objectTypeName = ''
-        objectDescription = ''
-        objectSide = ''
+        object_type_name = ''
+        object_description = ''
+        object_side = ''
 
         if obj.name == 'WORLD':
-            newObjectName = '{0}_{1}:CTRL_WORLD.001'.format(asset_type, asset_name)
-            obj.name = newObjectName
+            new_object_name = '{0}_{1}:CTRL_WORLD.001'.format(asset_type, asset_name)
+            obj.name = new_object_name
             return obj.name
         elif 'tpl_world' in obj.name:
-            objectTypeName = 'CTRL'
-            objectDescription = 'WORLD'
-            objectSide = ''
+            object_type_name = 'CTRL'
+            object_description = 'WORLD'
+            object_side = ''
 
         elif obj.name.startswith('msh_') or '_msh_' in obj.name:
-            objectTypeName = 'm'
-            objectDescription = obj.name.replace('msh_', '')
-            objectDescription = self.NUMBER_REGEX.sub('', objectDescription)
+            object_type_name = 'm'
+            object_description = obj.name.replace('msh_', '')
+            object_description = self.NUMBER_REGEX.sub('', object_description)
 
-        if objectTypeName and objectDescription:
+        if object_type_name and object_description:
             obj.name = '{0}_{1}:{2}_{3}{4}.001'.format(
                 asset_type, asset_name,
-                objectTypeName,
-                objectDescription,
-                objectSide
+                object_type_name,
+                object_description,
+                object_side
             )
             try:
                 obj.data.name = '{0}_{1}:{2}_{3}{4}_data.001'.format(
                     asset_type, asset_name,
-                    objectTypeName,
-                    objectDescription,
-                    objectSide
+                    object_type_name,
+                    object_description,
+                    object_side
                 )
             except AttributeError as e:
                 print(e)
