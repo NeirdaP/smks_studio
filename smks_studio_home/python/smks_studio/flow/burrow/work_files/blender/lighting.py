@@ -1890,27 +1890,29 @@ class BlenderLightingWork(BlenderWork):
         asset_col = get_root_from_reference(namespace, get_type="collection")
         print("Found collection of {} {}".format(namespace, asset_col))
         if is_anim:
+            if not asset_col:
+                worker.warning(
+                    "Import of %s failed: cannot find neither root nor collection" % namespace
+                )
+                return
             asset_col["reference_id"] = namespace
             asset_col["actor_resolution"] = actor_res
 
-        asset_root = get_root_from_reference(namespace, get_type="object")
-        if asset_root:
-            asset_root["reference_id"] = namespace
-            asset_root["actor_resolution"] = actor_res
-        elif not asset_col:
-            worker.warning("Import of %s failed: cannot find neither root nor collection" % namespace)
-            return
+            referenced = []
+            for asset_object in asset_col.all_objects:
+                if not asset_object.parent:
+                    referenced.append(asset_object.name)
+                    asset_object["reference_id"] = namespace
 
-        referenced = []
-        for asset_object in asset_col.all_objects:
-            if not asset_object.parent:
-                referenced.append(asset_object.name)
-                asset_object["reference_id"] = namespace
-
-        if len(referenced) > 5:
-            worker.message("{} roots have been imported".format(len(referenced)))
+            if len(referenced) > 5:
+                worker.message("{} roots have been imported".format(len(referenced)))
+            else:
+                worker.message("{} have been imported".format(', '.join(referenced)))
         else:
-            worker.message("{} have been imported".format(', '.join(referenced)))
+            asset_root = get_root_from_reference(namespace, get_type="object")
+            if asset_root:
+                asset_root["reference_id"] = namespace
+                asset_root["actor_resolution"] = actor_res
 
     def ingest_anim_baked(self, input, worker):
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_root_from_reference
