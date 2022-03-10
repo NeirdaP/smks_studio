@@ -240,6 +240,9 @@ class OpenVideoWithAction(ActionMirror):
 
 
 class CreateFolderAction(SmksAction):
+    """
+    Creates the folder product and add it to the versioning
+    """
 
     _product = flow.Parent()
 
