@@ -1,6 +1,7 @@
-# """
-#  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
-# """
+"""
+Script which returns the path of given jobs ids (/BurrowTest/Lighting/P001/loul.blend (V001) FX)
+"""
+
 
 def main(session, MClientAPI, MTemplateAPI, jobs):
     import sys

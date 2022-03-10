@@ -270,6 +270,10 @@ class Muster(SmksObject):
         )
 
     def get_jobs_paths(self, ids):
+        """
+        returns the path of given jobs ids (/BurrowTest/Lighting/P001/loul.blend (V001) FX)
+        :param ids: jobs ids
+        """
         from smks_studio.flow.muster.worker import jobs_paths
         return self.run_mpython(jobs_paths.__file__.replace('.pyc', '.py'), ids)
 
