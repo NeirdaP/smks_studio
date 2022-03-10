@@ -837,7 +837,7 @@ class AnimTask(BaseAnimTask):
             self.ensure_product_from_work(product, MayaPreBakeProduct)
             self.ensure_camera_product(product)
 
-            self.send_product_to_task(product, task_types=(ConfoAnimTask, LightingTask, FXTask))
+            self.send_product_to_task(product, task_types=(LightingTask, FXTask))
         self.touch()
 
     def send_product_to_task(self, product, task_types=None):
