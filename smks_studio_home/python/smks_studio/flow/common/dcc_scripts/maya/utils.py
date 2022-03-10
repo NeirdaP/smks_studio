@@ -166,7 +166,6 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
         if export_origin == ("Blender", "Houdini"):
             scale = 10.0 * (1.0 / scale_info)
         else:
-
             scale = 1.0 / scale_info
     elif ext == ".fbx":
         if export_origin == ("Blender", "Houdini"):
@@ -176,7 +175,6 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     else:
         scale = 1.0
         print("Scale for {} type of file is not defined".format(ext))
-    print(scale, "Scale that will be applied with ", scale_info)
     set_transformations(objects, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(scale, scale, scale))
     return scale, objects
 
@@ -425,14 +423,18 @@ def save_scene(scene_filename='', messager=None):
         cmds.file(save=True, force=True)
 
 
-def set_export_extra_attributes(object_list):
+def set_export_extra_attributes(object_list, messager=None):
     """
     Set export attributes 'smks_Export_Origin' and 'smks_Scale_info'
     :param object_list: List of object that will get the extra attributes
     :param (float) scale_info: Scale information of the export
     """
+    messager = messager or print_message
     for obj in cmds.ls(object_list):
-        cmds.addAttr(obj, longName='smks_Export_Origin', dataType="string")
+        try:  # Try except if the attribute already exists
+            cmds.addAttr(obj, longName='smks_Export_Origin', dataType="string")
+        except RuntimeError as error:
+            messager(error)
         cmds.setAttr('{}.smks_Export_Origin'.format(obj), "Maya", type="string")
 
 

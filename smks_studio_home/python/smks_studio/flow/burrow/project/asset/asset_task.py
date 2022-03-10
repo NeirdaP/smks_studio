@@ -59,11 +59,69 @@ class UpdateInputsFromCastingAction(SmksAction):
             self._inputs.touch()
 
 
+class TaskChoice(flow.values.ChoiceValue):
+
+    _tasks = flow.Parent(4)
+    _task = flow.Parent(3)
+    _inputs = flow.Parent(2)
+
+    def __init__(self, parent, name):
+        super(TaskChoice, self).__init__(parent, name)
+        self._tasks_dict = {}
+
+    def choices(self):
+        if not self._tasks_dict:
+            self._compute_tasks()
+        return self._tasks_dict.keys()
+
+    def _compute_tasks(self):
+        for task in self._tasks.mapped_items():
+            self._tasks_dict[task.name()] = task
+            if task.name() == "Lookdev":
+                self.set_default_value(task.name())
+        return self._tasks_dict
+
+    def get_task(self):
+        try:
+            return self._tasks_dict[self.get()]
+        except KeyError:
+            return next(iter(self._tasks_dict.values()))
+
+
+class AddMeshExportInput(SmksAction):
+
+    _inputs = flow.Parent()
+    _tasks = flow.Parent(3)
+
+    source_task = flow.Param('', TaskChoice)
+
+    DEFAULT_MESSAGE = "Add Mesh Export Input:"
+    OK = "Add"
+
+    def run(self, button):
+        from ...products.cross_dcc.modelling import ModAlembic
+        from ...products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+
+        if button is self.CANCEL:
+            return
+
+        source_task = self.source_task.get_task()
+
+        for product in source_task.products.mapped_items():
+            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+                input = self._inputs.add_input_from_product(product)
+                input.namespace.set(source_task.name().lower())
+                break
+        self._inputs.touch()
+
+
 class AssetInputs(Inputs):
     _task = flow.Parent()
     _asset = flow.Parent(3)
 
     _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
+    add_mesh_export_input = flow.Child(AddMeshExportInput)
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting...")
 
     def __init__(self, parent, name):

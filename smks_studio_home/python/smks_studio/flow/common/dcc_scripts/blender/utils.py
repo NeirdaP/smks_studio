@@ -277,7 +277,10 @@ def kill_instances():
     Make all collection/objects local ,select it and then make real instance
     Todo: check this function and document it properly
     """
-    bpy.ops.object.mode_set(mode='OBJECT')  # Operators needs to be in object mode
+    try:
+        bpy.ops.object.mode_set(mode='OBJECT')  # Operators needs to be in object mode
+    except RuntimeError:
+        logging.getLogger('kabaret.smks_studio.blender').debug("Context already in object mode")
     for col in bpy.data.collections:
         col.make_local()
         select(col.objects)
@@ -1007,6 +1010,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
             scale = 10 * (1 / scale_info)
         else:
             scale = 1 * (1 / scale_info)
+
     apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=True)
     return scale, objects
 
@@ -1019,6 +1023,7 @@ def apply_scale(object_list, scale, apply_transform=False):
     :param (bool) apply_transform: Option that will apply definitively the scale
     :return: The object_list
     """
+
     for object in object_list:
         object.select_set(True)  # Select all object for operator apply transform
         object.scale = scale

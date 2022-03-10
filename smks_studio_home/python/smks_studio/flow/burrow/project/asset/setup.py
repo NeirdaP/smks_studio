@@ -19,8 +19,8 @@ from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDes
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
+from .asset_task import AssetInputs, AssetProductTask
 
-from .asset_task import AssetProductTask, AssetInputs
 from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
 
@@ -243,37 +243,8 @@ class ForSetupInput(VersionableInput):
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
 
-class TaskChoice(flow.values.ChoiceValue):
-
-    _tasks = flow.Parent(4)
-    _task = flow.Parent(3)
-    _inputs = flow.Parent(2)
-
-    def __init__(self, parent, name):
-        super(TaskChoice, self).__init__(parent, name)
-        self._tasks_dict = {}
-
-    def choices(self):
-        if not self._tasks_dict:
-            self._compute_tasks()
-        return self._tasks_dict.keys()
-
-    def _compute_tasks(self):
-        for task in self._tasks.mapped_items():
-            self._tasks_dict[task.name()] = task
-            if task.name() == "Lookdev":
-                self.set_default_value(task.name())
-        return self._tasks_dict
-
-    def get_task(self):
-        try:
-            return self._tasks_dict[self.get()]
-        except KeyError:
-            return next(iter(self._tasks_dict.values()))
-
-
 class AddForSetupInput(SmksAction):
-
+    from smks_studio.flow.burrow.project.asset.asset_task import TaskChoice
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
@@ -295,12 +266,14 @@ class AddForSetupInput(SmksAction):
         for product in source_task.products.mapped_items():
             if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
                 input.source.set(product)
+                break
         input.initialize(do_publish=True, do_validate=True)
         self._inputs.touch()
 
 
 class SetupInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForSetupInput)
+
 
 
 class SetupTask(AssetProductTask):
