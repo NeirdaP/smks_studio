@@ -502,7 +502,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
         jobs_ids = []
 
-        settings_override = {"render": {'use_simplify': use_simplify}}
+        settings_override = {"render_use_simplify": use_simplify}
 
         if self.submit.job_settings.check_frames_job.get():
             project_name = str(self.root().project().name())
