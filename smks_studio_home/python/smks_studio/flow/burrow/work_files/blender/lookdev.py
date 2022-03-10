@@ -579,11 +579,11 @@ class LookdevContext(BlenderContext):
 
         if not os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
             if not bpy.app.background:
-                self._work.apply_blender_settings()
+                self._work.configure_blender()
             else:
                 @persistent
                 def load_handler(scene):
-                    self._work.apply_blender_settings(scene)
+                    self._work.configure_blender(scene)
                 bpy.app.handlers.render_init.append(load_handler)
 
         if not bpy.app.background:

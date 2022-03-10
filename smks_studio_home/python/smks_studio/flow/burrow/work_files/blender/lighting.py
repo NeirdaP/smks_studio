@@ -957,7 +957,7 @@ class InitSettingsAction(SmksAction):
 
     def run(self, button):
         import logging
-        self._work.apply_blender_settings()
+        self._work.configure_blender()
         logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
 
 
@@ -1238,14 +1238,14 @@ class LightingContext(BlenderContext):
 
         if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") != "True":
             if not bpy.app.background:
-                self._work.apply_blender_settings()
+                self._work.configure_blender()
             else:
                 @persistent
                 def render_handler(scene):
                     import sys
                     print("\n"*4, "RENDER INIT {}".format(scene))
                     self.print_render_config(scene)
-                    self._work.apply_blender_render_settings(scene)
+                    self._work.configure_blender(scene)
                     print("\n" * 4)
                     sys.stdout.flush()
 
@@ -1809,18 +1809,20 @@ class BlenderLightingWork(BlenderWork):
 
         set_file_outputs_from_dict(file_outputs)
 
-    def apply_blender_settings(self, scene=None):
+    def configure_blender(self, scene=None):
         """
         Set renter settings from Common Resources
         :param scene:
         """
-        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
-        super(BlenderLightingWork, self).apply_blender_settings()
+        import bpy
+
+        from smks_studio.flow.common.dcc_scripts.blender.lighting \
+            import apply_render_settings_from_json_file
+        super(BlenderLightingWork, self).configure_blender()
 
         first, last = self._shot.montage.get_scene_range()
 
         if not scene:
-            import bpy
             scene = bpy.context.scene
 
         scene.view_layers[0].name = "All"
@@ -1831,7 +1833,7 @@ class BlenderLightingWork(BlenderWork):
 
         project = self.root().project()
         json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
-        apply_render_settings(json_file.path(), create_comp_tree=False)
+        apply_render_settings_from_json_file(json_file.path(), create_comp_tree=False)
 
     def is_actor_anim(self, namespace):
         """
@@ -2182,7 +2184,7 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
     def configure_scene(self, job, worker, source_path):
         job.set_progress(70, 100, "Configure scene")
-        self.apply_blender_settings()
+        self.configure_blender()
 
         """
         from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
@@ -2206,8 +2208,8 @@ class BlenderConfoAnimWork(BlenderLightingWork):
         super(BlenderConfoAnimWork, self).build(job, worker)
         # self.render_blast(job, worker)
 
-    def apply_blender_settings(self, scene=None):
-        super(BlenderConfoAnimWork, self).apply_blender_settings()
+    def configure_blender(self, scene=None):
+        super(BlenderConfoAnimWork, self).configure_blender()
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
 

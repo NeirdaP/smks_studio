@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import json
 import os
 import logging
 
@@ -12,6 +13,57 @@ from smks_studio.flow.common.file.blender import BlenderScene
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
+
+
+def apply_settings_from_env_and_settings(env, settings, scene=None):
+    """
+    Find in environment if there are special keys for blender settings (especially when rendering)
+    If not use `settings` to configuring blender
+
+    List of env variables and settings keys:
+     * SMKS_BLENDER_RENDER_ENGINE / render_engine --> CYCLES or EEVEE
+     * SMKS_BLENDER_RENDER_FPS / frame_rate --> output framerate
+     * SMKS_BLENDER_RENDER_WIDTH / width --> output width
+     * SMKS_BLENDER_RENDER_HEIGHT / height --> output height
+     * SMKS_BLENDER_RENDER_CAM / render_camera --> camera to use for rendering
+     *  / render_use_simplify --> render simplify option
+     * SMKS_BLENDER_RENDER_FORMAT / render_format --> output image format (e.g. 'png')
+
+    :param collections.Mapping env: Environment variables
+    :param dict settings: dict of key value
+    :param bpy.types.Scene scene: Blender scene
+    """
+    if not scene:
+        try:
+            scene = bpy.context.scene
+        except AttributeError:
+            scene = bpy.data.scenes[0]
+
+    def convert_bool(x):
+        return x == "True" if isinstance(x, str) else bool(x)
+
+    def get_object(x):
+        return bpy.data.objects[x]
+
+    settings_appliers = [
+        # env_var, settings_key, b_object, b_attribute, converter
+        ("SMKS_BLENDER_RENDER_ENGINE", "render_engine", scene.render, "engine", lambda x: x),
+        ("SMKS_BLENDER_RENDER_FPS", "frame_rate", scene.render, "fps", int),
+        ("SMKS_BLENDER_RENDER_WIDTH", "width", scene.render, "resolution_x", int),
+        ("SMKS_BLENDER_RENDER_HEIGHT", "height", scene.render, "resolution_y", int),
+        ("SMKS_BLENDER_RENDER_CAM", "render_camera", scene, "camera", get_object),
+        ("", "render_use_simplify", scene.render, "use_simplify", convert_bool),
+        ("SMKS_BLENDER_RENDER_FORMAT", "render_format", scene.render.image_settings, "file_format",
+         lambda x: x.upper()),
+    ]
+
+    for applier in settings_appliers:
+        setting_value = env.get(applier[0]) if applier[0] else None
+        if setting_value is None:
+            setting_value = settings.get(applier[1])
+        if setting_value is not None:
+            print("Apply: ", applier[0], applier[1])
+            setattr(applier[2], applier[3], applier[4](setting_value))
 
 
 class BuildBlenderWorkJob(BlenderJob):
@@ -106,30 +158,18 @@ class BlenderWork(Work):
 
         scene.render.use_placeholder = False
 
-    def configure_cycles_settings(self, settings, scene=None):
-        import bpy
-
-        if not scene:
-            scene = bpy.context.scene
-
-        if not settings:
-            settings = dict()
-
+    def apply_cycles_settings(self, settings, scene):
         scene.cycles.device = settings.get("render_device", "CPU")
 
-        scene.cycles.adaptive_threshold = settings.get("render_adaptive_threshold", 0.0001)
+    def configure_cycles_default_settings(self, scene):
+        if not scene.cycles:
+            return
+        scene.cycles.adaptive_threshold = 0.0001
+        scene.cycles.samples = 1024
         scene.cycles.use_adaptive_sampling = True
-        scene.cycles.samples = settings.get("render_samples", 1024)
-        scene.cycles.preview_samples = 32
-
-        try:
-            scene.render.tile_x = settings.get("render_tiles_size", 32)
-            scene.render.tile_y = settings.get("render_tiles_size", 32)
-        except AttributeError:  # Blender 3.0 does not use tiles anymore
-            pass
-
         scene.cycles.caustics_refractive = False
         scene.cycles.caustics_reflective = False
+        scene.cycles.preview_samples = 32
         scene.cycles.volume_bounces = 0
         scene.cycles.transmission_bounces = 4
         scene.cycles.transparent_max_bounces = 4
@@ -141,14 +181,33 @@ class BlenderWork(Work):
                 scene.cycles.denoiser = 'OPENIMAGEDENOISE'
             else:
                 scene.cycles.denoiser = 'OPTIX'
-        except Exception as e:
-            print(e)
+        except (AttributeError, TypeError) as e:
+            print("CYCLES DEFAULT CONF:", e)
+
+        try:
+            scene.render.tile_x = 32
+            scene.render.tile_y = 32
+        except AttributeError as e:  # Blender 3.0 does not use tiles anymore
+            print("CYCLES DEFAULT CONF:", e)
+
+        if scene.render.image_settings.file_format == "PNG":
+            scene.render.image_settings.compression = 0
+            scene.render.image_settings.color_depth = '8'
+
         scene.cycles.use_preview_denoising = True
         scene.render.use_persistent_data = True
 
-    def apply_blender_render_settings(self, scene=None):
-        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings
-        import os
+    def configure_blender_render_from_project(self, scene=None):
+        """
+        Configure rendering settings
+
+        Uses os environment variable and task settings (from get_settings() method)
+        for configuring blender settings from this. It use first os environment variables
+        if exist (for rendering especially), otherwise it use settings dict
+
+        @see :py:func:`apply_settings_from_env_and_settings`
+        :param bpy.types.Scene scene: if not given, it will use the current scene
+        """
         import bpy
 
         if not scene:
@@ -157,63 +216,27 @@ class BlenderWork(Work):
             except AttributeError:
                 scene = bpy.data.scenes[0]
 
-        logger = logging.getLogger('kabaret.smks_studio.blender')
-        project = self.root().project()
-
-        # json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
-        # json_file = json_file.get_direct_read_path()
-        # if os.path.isfile(json_file):
-        #     apply_render_settings(json_file.path(), create_comp_tree=False)
-
         try:
-            settings = self._task.get_settings().as_dict()
+            settings = self._task.get_settings_dict()
         except AttributeError:
             settings = dict()
 
-        engine = os.getenv("SMKS_BLENDER_RENDER_ENGINE")
-        if engine:
-            scene.render.engine = engine
-        else:
-            scene.render.engine = settings.get("render_engine", "CYCLES")
+        override = os.getenv("SMKS_BLENDER_RENDER_SETTINGS_OVERRIDE")
 
-        frame_rate = os.getenv("SMKS_BLENDER_RENDER_FPS")
-        if frame_rate:
-            scene.render.fps = int(frame_rate)
-        else:
-            scene.render.fps = settings.get("frame_rate", 25)
-
-        width = os.getenv("SMKS_BLENDER_RENDER_WIDTH")
-        if width:
-            scene.render.resolution_x = int(width)
-        else:
-            scene.render.resolution_x = settings.get("width", 1920)
-
-        height = os.getenv("SMKS_BLENDER_RENDER_HEIGHT")
-        if height:
-            scene.render.resolution_y = int(height)
-        else:
-            scene.render.resolution_y = settings.get("height", 1080)
-
-        cam = os.getenv("SMKS_BLENDER_RENDER_CAM")
-        if cam:
+        if override:
+            print("Getting render override: {}".format(override))
             try:
-                scene.camera = bpy.data.objects[cam]
-            except KeyError:
-                logger.warning("Cannot find camera %s" % cam)
+                override = json.loads(override)
+            except json.JSONDecoder:
+                override = dict()
 
-        format = os.getenv("SMKS_BLENDER_RENDER_FORMAT")
+            settings.update(override)
 
-        if not format:
-            format = settings.get("render_format", "png")
-        format = format.upper()
-
-        scene.render.image_settings.file_format = format
-        if format == "PNG":
-            scene.render.image_settings.compression = 0
-            scene.render.image_settings.color_depth = '8'
+        apply_settings_from_env_and_settings(os.environ, settings, scene)
 
         if scene.render.engine == "CYCLES":
-            self.configure_cycles_settings(settings, scene)
+            self.apply_cycles_settings(settings, scene)
+
         self.configure_render_metadata(scene)
         self.configure_compo_outputs(scene)
 
@@ -248,12 +271,12 @@ class BlenderWork(Work):
                     node.base_path += '.####'
                     print("Render {} into {}".format(view_layer, node.base_path))
 
-    def apply_blender_settings(self, scene=None):
+    def configure_blender(self, scene=None):
         import bpy
-
         if not scene:
-            scene = bpy.context.scene
-        self.apply_blender_render_settings(scene)
+            scene = bpy.context.scene or bpy.data.scenes[0]
+        self.configure_blender_render_from_project(scene)
+        self.configure_cycles_default_settings(scene)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import is_image
@@ -318,7 +341,7 @@ class BlenderWork(Work):
         bpy.context.scene.sequence_editor.proxy_storage = 'PROJECT'
 
     def configure_scene(self, worker, source_path):
-        self.apply_blender_settings()
+        self.configure_blender()
 
     def default_namespace(self):
         """
