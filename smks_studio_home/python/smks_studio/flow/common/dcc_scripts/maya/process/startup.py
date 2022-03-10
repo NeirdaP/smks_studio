@@ -142,13 +142,21 @@ def install_kabaret_ui_client():
             "Still unsaved ? Ok do whatever you want but I will remind you anyway !"
         ]
 
-        REMINDER_GIFS = ["https://gph.is/10fDoPf", "https://gph.is/g/4o6B0Km", "https://gph.is/2vR69Fx",
-                         "https://gph.is/2Lt89IS", "https://gph.is/1LFQFVn", "https://gph.is/1HXfnij",
-                         "https://gph.is/1K3j1tM", "https://gph.is/17a18SE"]
+        REMINDER_GIFS = ["https://gph.is/10fDoPf", "https://gph.is/g/4o6B0Km",
+                         "https://giphy.com/gifs/Aeromexico-social-buenfin-aeromexico-aeromxico-VCy2tBd9L75v6RLPlk",
+                         "https://media.giphy.com/media/QmGXShnp19fAiooFqM/giphy.gif",
+                         "https://giphy.com/gifs/snl-obamacare-iVDo6InQKyW8o",
+                         "https://giphy.com/gifs/funny-cute-fail-BgBf6pW9qOgQU",
+                         "https://gph.is/1K3j1tM", "https://gph.is/17a18SE",
+                         "https://giphy.com/gifs/mrw-computer-NAcNfRrU6f2bC"]
 
         REMINDER_BLACK_LIST = (
-            'llt',
-            'max'
+            "llt",
+            "max",
+            "simonk",
+            "acanis",
+            "erenault",
+            "rdebrie"
         )
 
         @classmethod

@@ -347,7 +347,6 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
         Returns:
             list: all collections or collection instances imported
         """
-
     if not destination:
         destination = bpy.context.scene.collection
 
@@ -822,9 +821,8 @@ def get_root_from_reference(reference_id, get_type="object"):
 
     for element in all:
 
-        if element.get("reference_id"):
-            if element["reference_id"] == reference_id:
-                return element
+        if element.get("reference_id") == reference_id:
+            return element
 
         elif re.findall(asset_collection, element.name):
             return element
