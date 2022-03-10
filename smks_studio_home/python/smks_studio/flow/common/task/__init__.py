@@ -420,7 +420,13 @@ class Task(SmksObject, FolderMixin):
         get_settings = find_attr_in_parents(self, "get_settings")
         if get_settings:
             return get_settings()
-        return dict()
+        raise RuntimeError("Cannot find settings! no \"get_settings\" defined !")
+
+    def get_settings_dict(self):
+        get_settings_dict = find_attr_in_parents(self, "get_settings_dict")
+        if get_settings_dict:
+            return get_settings_dict()
+        raise RuntimeError("Cannot find settings! no \"get_settings_dict\" defined !")
 
     def get_outputs(self):
         """

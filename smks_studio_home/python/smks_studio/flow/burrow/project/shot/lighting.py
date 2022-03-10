@@ -44,6 +44,7 @@ class GetKeyLights(SmksAction):
     def allow_context(self, context):
         return True
 
+
 class BaseLightingTask(ShotProductTask):
 
     @classmethod

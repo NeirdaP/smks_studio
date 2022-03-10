@@ -132,15 +132,18 @@ class MusterConfig(flow.Object):
         return os.path.join(self.install_path.get(), 'Console.exe')
 
     def compute_child_value(self, child_value):
-
+        if os.path.isdir(r"C:\software\muster\9.0.12"):
+            install_path = r"C:\software\muster\9.0.12"
+        else:
+            install_path = r'I:\bin\MUSTER9\Muster9.0.12'
         if child_value is self.install_path:
-            self.install_path.set(r'I:\bin\MUSTER9\Muster9.0.12')
+            self.install_path.set(install_path)
         elif child_value is self.sdk_path:
             if sys.version_info[0] < 3:
                 python_folder = "python27"
             else:
                 python_folder = "python33"
-            self.sdk_path.set(os.path.join(r"I:\bin\MUSTER9\Muster9.0.12\sdk\libs\win64", python_folder))
+            self.sdk_path.set(os.path.join(install_path, r"sdk\libs\win64", python_folder))
         else:
             super(MusterConfig, self).compute_child_value(child_value)
 
@@ -265,7 +268,7 @@ class Muster(SmksObject):
         return '%s %s (%s) %s' % (
             project_name,
             scene_name,
-            version,
+            "Render " + version,
             render_name
         )
 
@@ -728,12 +731,13 @@ class Muster(SmksObject):
     def submit_blender_render_job(
             self, template_id, dept, asset_name,
             scene_object, render_folders, render_basename, version, engine, cam_name,
-            frames, fps, image_width, image_height, format, use_scene_settings,
+            frames, fps, image_width, image_height, format, use_scene_settings, settings_override,
             environment, template_params, layers=None, pools='SUPA_ALL', priority=1,
-            packet_size=5, paused=True, job_folder_path=[],
+            packet_size=5, paused=True, job_folder_path=[], job_name_suffix=''
     ):
         from . import maya_render_vrak_hooker
         from .worker import submit_job
+        import json
 
         logger = logging.getLogger('kabaret.smks_studio.muster')
         messager = lambda x: logger.info(x) if 'progress:' in x else logger.debug(x)
@@ -753,7 +757,7 @@ class Muster(SmksObject):
         # Set the version on the files we render:
         messager("Getting scene\nprogress:10")
         try:
-            valid_version = scene_object.get_valid_versions()[-1]
+            valid_version = scene_object.get_valid_versions()[1]  # first is HEAD
         except IndexError:
             logger.error("Cannot send this scene in Muster, there is no VALID versions !")
             return
@@ -774,6 +778,7 @@ class Muster(SmksObject):
         job_env['SMKS_BLENDER_RENDER_FPS'] = str(fps)
         job_env['SMKS_BLENDER_RENDER_ENGINE'] = engine
         job_env['SMKS_BLENDER_RENDER_CAM'] = cam_name
+        job_env['SMKS_BLENDER_RENDER_SETTINGS_OVERRIDE'] = json.dumps(settings_override)
         job_env['SMKS_BLENDER_USE_SCENE_SETTINGS'] = str(use_scene_settings)
 
         if not layers:
@@ -785,7 +790,8 @@ class Muster(SmksObject):
             messager("Configure Job for %s %s\nprogress:%r" % (cam_name, layer, 20))
 
             destination_folder = render_folders.ensure_version_exists(version, in_repo=True)
-            target['job_name'] = self.get_job_name(project_name, scene_path, version, '', render_name)
+            target['job_name'] = self.get_job_name('', scene_path, version, '', render_name) + \
+                                 job_name_suffix
             target['job_file'] = scene_path
             target['frames'] = frames
             target['job_output_folder'] = destination_folder

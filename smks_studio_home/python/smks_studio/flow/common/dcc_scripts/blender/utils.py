@@ -357,12 +357,14 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
         if not link:
             external_cols = [clone_collection(col) for col in external_cols]
 
-    # External cols can be empty because orphan_purge can clean things inside the unused library but keeping it
+    #  External cols can be empty because orphan_purge can clean things inside the unused library but keeping it
     if not current_lib or not external_cols:
         with bpy.data.libraries.load(filepath=filepath, link=link) as (data_src, data_dst):
             data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
         current_lib = get_library(filepath)
         external_cols = data_dst.collections
+
+    imported = []
     for col in external_cols:
         if not id:
             id = col.name
@@ -373,14 +375,16 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
             instance.instance_type = "COLLECTION"
             instance.instance_collection = col
             destination.objects.link(instance)
+            imported.append(instance)
         else:
             destination.children.link(col)
             col.name = collection_name
-
+            imported.append(col)
             for child in col.children:
                 child.make_local()
                 child.name = child.name.rsplit('.', 1)[0] + ".%03d" % int_id
                 child["reference_id"] = id
+                imported.append(child)
 
             # make local object and drived materials + rename by id
             if not link:
@@ -401,6 +405,7 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
     if current_lib and not current_lib.users_id:
         print("WARNING: {} is not used".format(current_lib))
         bpy.data.libraries.remove(current_lib)
+    return imported
 
 
 

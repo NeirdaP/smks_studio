@@ -94,7 +94,7 @@ def assign_aov(aov_name, objects=None, aov_library_file=None):
             node_tree.links.new(aov_node_group.outputs[0], aov_output.inputs[0])
 
 
-def apply_render_settings(json_path, create_comp_tree=True):
+def apply_render_settings_from_json_file(json_path, create_comp_tree=True):
     """
     use a json file to set render setting, aov, etc.
 
