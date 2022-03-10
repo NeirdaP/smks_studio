@@ -937,7 +937,7 @@ class BlenderLookdevWork(BlenderWork):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 attributes_io.transfer_data_from_json(input.get_direct_read_path())
                 handled = True
-        if not handled:
+
             if ext == ".abc":
                 print("Import Alembic {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
@@ -965,8 +965,9 @@ class BlenderLookdevWork(BlenderWork):
                 blender_utils.remove(existing_objects)
                 createLookdev.rename_root(asset_type, asset_name)
                 createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
-            else:
-                super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
+                handled = True
+        if not handled:
+            super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
 
     def configure_scene(self, worker, source_path):
