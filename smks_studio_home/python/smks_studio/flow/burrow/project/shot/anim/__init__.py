@@ -25,11 +25,12 @@ from smks_studio.flow.common.action.maya_client_actions import (
 from smks_studio.flow.common.dcc_scripts.maya.assemblies_toolbox import controller
 from .anim_export import (
     ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
-    MayaAnimProduct, MayaPreBakeProduct
+    MayaAnimProduct, MayaPreBakeProduct, MayaAfterEffectsProduct
 )
 from .anim_ingest import AnimaBlastProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
+from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, \
+    MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 
@@ -786,7 +787,7 @@ class AnimTask(BaseAnimTask):
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
                 MayaBlastProduct, AnimaBlastProduct, MayaSceneDescription,
-                ActorsAttributesJsonProduct, CameraDistanceJsonProduct]
+                ActorsAttributesJsonProduct, CameraDistanceJsonProduct, MayaAfterEffectsProduct]
 
     def get_default_product_type(self):
         return MayaAnimProduct
@@ -824,7 +825,7 @@ class AnimTask(BaseAnimTask):
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask, LightingTask
         from smks_studio.flow.burrow.project.shot.fx import FXTask
         from smks_studio.flow.burrow.project.shot.shot_task import BABGroup
-
+        from smks_studio.flow.burrow.project.shot.anim.anim_export import MayaAfterEffectsProduct
         if isinstance(product, BABGroup):
             return
 
@@ -835,6 +836,7 @@ class AnimTask(BaseAnimTask):
             # TODO: Make a clean Job to generate these two product
             print("CREATE MAYA ANIM PRODUCT + PRE BAKE")
             self.ensure_product_from_work(product, MayaPreBakeProduct)
+            self.ensure_product_from_work(product, MayaAfterEffectsProduct)
             self.ensure_camera_product(product)
 
             self.send_product_to_task(product, task_types=(LightingTask, FXTask))
