@@ -194,7 +194,10 @@ class LocalJob(SmksObject):
 
     def title(self):
         from smks_studio.utils.python.string import titlelized
-        return '%s (%s)' % (titlelized(self.__class__.__name__), self.name().replace('_', ' ').title())
+        return titlelized(self.__class__.__name__)
+
+    def sub_title(self):
+        return "from {}".format(self._parent.name())
 
     def get_environment_namespace(self):
         raise NotImplementedError()
@@ -385,6 +388,12 @@ class LocalJob(SmksObject):
             content="progress:100"
         )))
 
+        message = self.message.get().split('\nInternal', 1)
+        message[0] = '<b>%s</b>' % message[0]
+        message = ('\nInternal'.join(message)).replace('\n', '<br/>')
+        date = datetime.datetime.fromtimestamp(self.timestamp.get()).strftime('%Hh%M')
+        content = ''
+
         if self.status.get() == self.ERROR_STATUS:
             type = 'error'
             status = '<b><font color="#F05656">ERROR</font></b>'
@@ -397,22 +406,24 @@ class LocalJob(SmksObject):
         elif self.status.get() == self.DONE_STATUS:
             type = 'info'
             status = '<b><font color="#5F8">DONE</font></b>'
+            message = ''
         else:
             type = 'info'
             status = '<b>%s</b>' % self.status.get()
 
-        message = self.message.get().split('\nInternal', 1)
-        message[0] = '<b>%s</b>' % message[0]
-        message = ('\nInternal'.join(message)).replace('\n', '<br/>')
+        content = "The job <strong>{}</strong> started at {} ended with status " \
+                  "{} {}\n" \
+                  "<small>oid: {}</small>".format(
+            self.title(), date,
+            status, "\n\nMessage: {}".format(message) if message else "",
+            self._parent.oid()
+        )
 
         self.root().session().publish(message=json.dumps(dict(
             user=getpass.getuser(),
             type=type,
             namespace="kabaret.smks_studio.%s" % self.__class__.__name__,
-            content="The job <b>%s</b> from %s ended with status %s<br/><br/>Message: %s" % (
-                self.title(), self._mng.parent.oid(),
-                status, message
-            )
+            content=content
         )))
         self._parent.touch()
 

@@ -23,6 +23,9 @@ class MakeBlenderProductJob(BlenderJob):
         worker.set_log_filename(self.get_log_filename())
         self._product.build(self, worker)
 
+    def title(self):
+        return "Make {} Job".format(self._product.type_name())
+
 
 class BlenderProduct(Product):
 
