@@ -477,32 +477,6 @@ class ExportAnimDataJob(PythonLocalJob):
         blast = confo_task.get_product_of_type(BlenderBlastProduct, create=True)
         blast.generate(force=True, do_publish=True, do_validate=False, update_prod_tracker=True).wait()
 
-    def export_for_after(self):
-        from smks_studio.flow.burrow.project.asset import CharTask
-        import cmds
-        shot_cam = "CM_{}:cam".format(self._shot.name())
-        shot_cam_shape = cmds.listRelatives(shot_cam, s=True)[0]
-        cam_transform, cam_shape = cmds.camera(name="{}_cam".format(self._shot.name()))
-        cmds.parentConstraint(shot_cam, cam_transform)
-        for at in cmds.listAttr(shot_cam_shape, k=True):
-            cmds.connectAttr("{}.{}".format(shot_cam_shape, at), "{}.{}".format(cam_shape, at))
-
-        to_export = [cam_transform]
-
-        for item in self._shot.casting.mapped_items():
-            namespace = item.reference_id.get()
-            head_jnt = "{}:c_head_anim".format(namespace)
-            if not isinstance(item.casted.get(), CharTask):
-                continue
-            char_loc = cmds.spaceLocator(name=namespace)
-            cmds.constraintParent(head_jnt, char_loc)
-            to_export.append(char_loc)
-
-        cmds.bakeResults(to_export, time=(1001, 1050))
-        cmds.select(to_export)
-        file_path = ""
-        cmds.file(file_path, exportSelected=True, type="mayaAscii", force=True)
-
 
 class SubmitExportAnimDataJob(RunJobAction):
     _anim = flow.Parent(2)
@@ -661,35 +635,46 @@ class MayaPreBakeProduct(MayaAnimProduct):
             self.do_publish(message, validate)
 
 
-class MayaAfterEffectsProduct(MayaAnimProduct):
+class ForAfterEffectsProduct(MayaAnimProduct):
     """
     Exports a scene for the cam of the shot, and a locator for each character in the anim work.
     This scene is destined for After Effects, where Laura can do whatever she does with it.
     Locators are named with a null_ prefix, this is mandatory for After Effects to recognize it
     """
-    FAMILY = "AfterEffects"
+    FAMILY = "ForAfterEffects"
 
     def build(self, job, worker):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.burrow.project.asset import CharTask
+        from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask
         from smks_core import naming_conventions
         anim_work = self.main_source.get()
         maya_utils.open_scene(anim_work.file.get_valid_filename())
         self.file.add_to_versioning()
         shot = self._anim.get_shot()
 
+        worker.set_progress(0, 100, "Initializing For After Effect Product")
+
         # Get naming convention
         naming_convention_name = self.root().project().get_settings().global_settings.naming_convention.get()
         naming_convention = naming_conventions.get_convention(naming_convention_name)
+        STEPS = 7
+
+        worker.set_progress(1 / STEPS * 100, 100, "Creating camera")
 
         # Get cam
         cam_name = naming_convention.get_name("", "camera")
-        shot_cam = "CM_{}:{}".format(shot.name(), cam_name)
+
+        try:
+            shot_cam = shot.get_task_of_type(CameraTask).scene_cameras.get()[-1]
+        except IndexError:
+            shot_cam = "CM_{}:{}".format(shot.name(), cam_name)
+
         shot_cam_shape = cmds.listRelatives(shot_cam, s=True)[0]
         cam_transform, cam_shape = cmds.camera(name="{}_{}".format(shot.name(), cam_name))
 
-        # Rename created cam cause cmds.camera adds a 1 at to it for some reason...
+        # Rename created cam cause cmds.camera adds a 1 to it for some reason...
         cam_transform = cmds.rename(cam_transform, "{}_{}".format(shot.name(), cam_name))
         cam_shape = cmds.listRelatives(cam_transform, s=True)[0]
 
@@ -706,22 +691,27 @@ class MayaAfterEffectsProduct(MayaAnimProduct):
 
         # Create a locator for each character and constrain it to it's head joint
         for item in shot.casting.mapped_items():
-            namespace = item.reference_id.get()
-            head_ctrl = "{}:{}".format(namespace, naming_convention.get_name("head", "controller", side="middle"))
             if not isinstance(item.casted.get(), CharTask):
                 continue
+
+            namespace = item.reference_id.get()
+            head_ctrl = "{}:{}".format(namespace, naming_convention.get_name("head", "controller", side="middle"))
+
             char_loc = cmds.spaceLocator(name="null_{}".format(namespace))[0]
 
             to_delete_list.append(cmds.parentConstraint(head_ctrl, char_loc)[0])
             to_export.append(char_loc)
 
+        worker.set_progress(2 / STEPS * 100, 100, "Baking constraints")
         # Bake constraints
         scene_range = shot.montage.get_scene_range()
         cmds.bakeResults(to_export, time=scene_range)
 
+        worker.set_progress(3 / STEPS * 100, 100, "Deleting constraints")
         # Delete constraints
         cmds.delete(to_delete_list)
 
+        worker.set_progress(4 / STEPS * 100, 100, "Disconnecting attributes")
         # Disconnect attributes
         for key in connections.keys():
             try:
@@ -729,10 +719,12 @@ class MayaAfterEffectsProduct(MayaAnimProduct):
             except RuntimeError:
                 pass
 
+        worker.set_progress(5 / STEPS * 100, 100, "Exporting scene")
         # Export
         cmds.select(to_export)
         cmds.file(self.file_path(), exportSelected=True, type="mayaAscii", force=True)
 
+        worker.set_progress(6 / STEPS * 100, 100, "Publishing")
         if job.do_publish.get():
             validate = job.do_validate.get()
             try:
@@ -743,4 +735,6 @@ class MayaAfterEffectsProduct(MayaAnimProduct):
                 message = "Export Product From {}".format(self.name())
 
                 self.do_publish(message, validate)
+
+        worker.set_progress(100, 100, "Done")
 
