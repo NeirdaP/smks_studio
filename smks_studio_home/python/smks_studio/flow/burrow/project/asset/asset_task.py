@@ -6,9 +6,10 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction
 
 from smks_studio.flow.common.task.product_task import ProductTask
+from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):
@@ -18,6 +19,10 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
     def accept_label(self, objects, urls):
         from . import Asset
         from ..casting import CastingItem
+        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+
 
         files = []
         for o in objects:
@@ -31,11 +36,17 @@ class AddAssetAsInputConnectAction(flow.ConnectAction):
         from . import Asset
         from ..casting import CastingItem
 
+        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+
         for asset in objects:
             cast_id = None
             if isinstance(asset, CastingItem):
                 cast_id = asset.cast_id.get()
                 asset = asset.asset.get()
+            if isinstance(asset, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+                self._inputs.add_mesh_export_input(asset)
             if not isinstance(asset, Asset):
                 continue
             self._inputs.add_input_from_asset(asset, cast_id)
@@ -116,11 +127,37 @@ class AddMeshExportInput(SmksAction):
         self._inputs.touch()
 
 
+class AddAssetProductConnectAction(AddProductConnectAction):
+    """
+    Override of the Inputs connection action for MayaModAlembic, ModAlembic, BlenderModellingFBX.
+    """
+
+    def run(self, objects, urls):
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+
+        for product in objects:
+            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+                input = self._inputs.add_input_from_product(product)
+                source_task = product._mng.parent._mng.parent
+                input.namespace.set(source_task.name().lower())
+                continue
+            if isinstance(product, BaseProduct.ref_type()):
+                product = product.get()
+            if not isinstance(product, BaseProduct):
+                continue
+            self._inputs.add_input_from_product(product)
+        self._inputs.touch()
+
+
 class AssetInputs(Inputs):
     _task = flow.Parent()
     _asset = flow.Parent(3)
 
     _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
+
+    _add_product_connect_action = flow.Child(AddAssetProductConnectAction)
     add_mesh_export_input = flow.Child(AddMeshExportInput)
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting...")
 
