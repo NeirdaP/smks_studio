@@ -140,7 +140,7 @@ class AddAssetProductConnectAction(AddProductConnectAction):
         for product in objects:
             if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
                 input = self._inputs.add_input_from_product(product)
-                source_task = product._mng.parent._mng.parent
+                source_task = product._task
                 input.namespace.set(source_task.name().lower())
                 continue
             if isinstance(product, BaseProduct.ref_type()):
