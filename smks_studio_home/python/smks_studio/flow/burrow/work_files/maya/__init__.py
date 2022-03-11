@@ -115,6 +115,9 @@ class BuildMayaWorkJob(MayaLocalJob):
         worker.set_log_filename(self.get_log_filename())
         self._work.build(self, worker)
 
+    def title(self):
+        return "Make {} Job".format(self._work.type_name())
+
 
 class FakeMayaWorker(FakeWorker):
 
