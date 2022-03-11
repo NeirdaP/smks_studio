@@ -72,7 +72,7 @@ class UpdateInputsAction(SmksAction):
 
         self._work.update(only_missing=True,
                           extra_attributes=True,
-                          camera=False,
+                          camera=True,
                           scene_description=False,
                           selected_assets=False,
                           alembic=False)
@@ -1641,7 +1641,8 @@ class BlenderLightingWork(BlenderWork):
                     to_update.append(obj_input)
 
                 if kwargs.get("only_missing"):
-                    if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace, get_type="collection"):
+                    if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace,
+                                                                                               get_type="object"):
                         missing_assets.append(namespace)
                     elif namespace == "keyshot":
                         missing_assets.append(namespace)
@@ -1652,7 +1653,6 @@ class BlenderLightingWork(BlenderWork):
                         to_update.append(obj_input)
                     elif namespace in missing_assets:
                         to_update.append(obj_input)
-
             for obj_input in to_update:
                 try:
                     self._ingest_input(FakeBlenderWorker(), source_path, obj_input, True)
@@ -1748,13 +1748,20 @@ class BlenderLightingWork(BlenderWork):
             if is_update:
                 try:
                     cam = blender_utils.get_camera(self._shot.get_cameras())
-                except ValueError:
-                    pass
+                except ValueError as error:
+                    logging.info(error)
+                    self.ingest_camera(input, worker)
                 else:
-                    if cam:
-                        bpy.data.objects.remove(cam)
-                        bpy.ops.outliner.orphans_purge()  # Delete camera cache file
-            self.ingest_camera(input, worker)
+                    bpy.ops.object.camera_add()
+                    tmp_cam = bpy.context.object
+                    tmp_cam.data = cam.data
+                    bpy.data.objects.remove(cam)
+                    bpy.ops.outliner.orphans_purge()  # Delete camera cache file
+                    cam = self.ingest_camera(input, worker)
+                    cam.data = tmp_cam.data
+                    bpy.data.objects.remove(tmp_cam)
+            else:
+                self.ingest_camera(input, worker)
 
         elif isinstance(product, ActorsAttributesJsonProduct) or \
                 isinstance(product, BlenderActorsAttributesJsonProduct):
@@ -2003,10 +2010,10 @@ class BlenderLightingWork(BlenderWork):
 
     def ingest_camera(self, input, worker):
         from smks_studio.flow.burrow.products.maya.attributes_json import CameraAttributesJsonProduct
-
         from smks_studio.flow.common.dcc_scripts.blender.alembic import import_alembic, SKIP_IF_EXISTS
         from smks_studio.flow.common.dcc_scripts.blender.utils import get_camera, create_collection,\
             set_active_collection, get_user_cameras
+        import bpy
 
         product = input.product.get()
 
@@ -2026,6 +2033,7 @@ class BlenderLightingWork(BlenderWork):
             except ValueError:
                 camera = get_user_cameras()[0]
             product.read_and_apply(camera)
+        return bpy.context.object
 
     def ingest_keyshot(self, worker, input=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
