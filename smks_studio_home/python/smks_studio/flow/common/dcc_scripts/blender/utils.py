@@ -1127,7 +1127,7 @@ def get_camera(names):
     for name in names:
         for obj in bpy.data.objects:
             if obj.type == "CAMERA":
-                camera = obj.data
+                camera = obj
                 if fnmatch.fnmatch(camera.name, name):
                     return obj
     raise ValueError("Cannot find camera for names {}".format(names))
