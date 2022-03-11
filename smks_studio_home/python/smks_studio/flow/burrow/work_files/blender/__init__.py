@@ -15,10 +15,10 @@ from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 
-def apply_settings_from_env_and_settings(env, settings, scene=None):
+def apply_settings_from_env_and_project_settings(env, project_settings, scene=None):
     """
     Find in environment if there are special keys for blender settings (especially when rendering)
-    If not use `settings` to configuring blender
+    If not use `project_settings` to configuring blender
 
     List of env variables and settings keys:
      * SMKS_BLENDER_RENDER_ENGINE / render_engine --> CYCLES or EEVEE
@@ -30,7 +30,7 @@ def apply_settings_from_env_and_settings(env, settings, scene=None):
      * SMKS_BLENDER_RENDER_FORMAT / render_format --> output image format (e.g. 'png')
 
     :param collections.Mapping env: Environment variables
-    :param dict settings: dict of key value
+    :param dict project_settings: dict of key value
     :param bpy.types.Scene scene: Blender scene
     """
     if not scene:
@@ -60,7 +60,7 @@ def apply_settings_from_env_and_settings(env, settings, scene=None):
     for applier in settings_appliers:
         setting_value = env.get(applier[0]) if applier[0] else None
         if setting_value is None:
-            setting_value = settings.get(applier[1])
+            setting_value = project_settings.get(applier[1])
         if setting_value is not None:
             print("Apply: ", applier[0], applier[1])
             setattr(applier[2], applier[3], applier[4](setting_value))
@@ -229,7 +229,7 @@ class BlenderWork(Work):
 
             settings.update(override)
 
-        apply_settings_from_env_and_settings(os.environ, settings, scene)
+        apply_settings_from_env_and_project_settings(os.environ, settings, scene)
 
         if scene.render.engine == "CYCLES":
             self.apply_cycles_settings(settings, scene)
