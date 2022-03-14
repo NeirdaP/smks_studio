@@ -17,6 +17,9 @@ class MayaSetupWork(MayaWork):
     asset = flow.Parent(4).ui(hidden=True)
     _maya_context = flow.Child(MayaSetupContext)
 
+    def get_valid_versions(self):
+        return self.file.get_valid_versions()
+
     def post_configure_scene(self, worker, is_update):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils

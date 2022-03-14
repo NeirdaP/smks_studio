@@ -58,10 +58,8 @@ class BlenderProduct(Product):
 
         if main_source:
             bpy.ops.wm.open_mainfile(filepath=main_source.get_direct_read_path())
-
         # TODO : use inheritance instead for this
         self.freeze_actors_version(worker)
-
         utils.save_scene(filepath=self.file.working_path())
 
         try:

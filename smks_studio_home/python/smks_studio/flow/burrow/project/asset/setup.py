@@ -7,6 +7,7 @@ from kabaret import flow
 
 from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
+from smks_studio.flow.common.action.maya_client_actions import MayaContext
 
 from smks_studio.flow.supa_nexus.dpa.file.input import VersionableInput
 from smks_studio.flow.supa_nexus.dpa.file.product import Product
@@ -18,15 +19,17 @@ from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDes
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicBaked
 
 from smks_studio.flow.burrow.work_files.maya import BuildMayaWorkJob
+from .asset_task import AssetInputs, AssetProductTask
 
-from .asset_task import AssetProductTask, AssetInputs
 from ...products.maya.attributes_json import AttributesJsonProduct
 from ...work_files.maya.setup import MayaSetupWork
 
 
 class MayaModAlembic(MayaAlembicBaked):
     FAMILY = 'MeshExport'
-    SCALE = 0.1
+
+    origin_export = flow.Param("Maya").ui(editable=False)
+    scale_info = flow.Param(0.1).ui(editable=False)
 
 
 class SetupProduct(MayaProduct):
@@ -155,6 +158,11 @@ class ForSetupInput(VersionableInput):
 
     source = flow.Connection(Product)
 
+    _maya_context = flow.Child(MayaContext)
+
+    def get_context_node(self):
+        return self._maya_context
+
     def _injection_provider(cls, slot_name, default_type):
         return MayaBinaryScene
 
@@ -181,9 +189,18 @@ class ForSetupInput(VersionableInput):
 
         if ext in ('.mb', '.ma', '.fbx', '.abc'):
             nodes = maya_utils.import_file(input_path, preserve_references=False)
+
+            # If it is an FBX we need to freeze transform the rotation and scale
             maya_utils.clean_transforms(maya_utils.ls("|*"))
             maya_utils.remove_transforms(maya_utils.ls("*"))
             maya_utils.clean_transforms(maya_utils.ls("*"))
+
+            maya_utils.apply_pipeline_scale(maya_utils.ls("*"), ext,
+                                            source.export_origin.get(),
+                                            source.scale_info.get())
+
+            maya_utils.clean_transforms(maya_utils.ls("*"))
+
         maya_utils.conform_objects_names(messager=worker.message)
 
     def _ingest_input(self, worker, main_source_path, input):
@@ -217,8 +234,6 @@ class ForSetupInput(VersionableInput):
             raise RuntimeError("No source found for building this input !")
 
         self._ingest_source(worker, source, is_update)
-        for input in self._task.inputs.mapped_items():
-            self._ingest_input(worker, source.get_direct_read_path(), input)
 
         self.configure_scene(job, worker)
 
@@ -228,37 +243,8 @@ class ForSetupInput(VersionableInput):
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
 
-class TaskChoice(flow.values.ChoiceValue):
-
-    _tasks = flow.Parent(4)
-    _task = flow.Parent(3)
-    _inputs = flow.Parent(2)
-
-    def __init__(self, parent, name):
-        super(TaskChoice, self).__init__(parent, name)
-        self._tasks_dict = {}
-
-    def choices(self):
-        if not self._tasks_dict:
-            self._compute_tasks()
-        return self._tasks_dict.keys()
-
-    def _compute_tasks(self):
-        for task in self._tasks.mapped_items():
-            self._tasks_dict[task.name()] = task
-            if task.name() == "Lookdev":
-                self.set_default_value(task.name())
-        return self._tasks_dict
-
-    def get_task(self):
-        try:
-            return self._tasks_dict[self.get()]
-        except KeyError:
-            return next(iter(self._tasks_dict.values()))
-
-
 class AddForSetupInput(SmksAction):
-
+    from smks_studio.flow.burrow.project.asset.asset_task import TaskChoice
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
@@ -280,12 +266,14 @@ class AddForSetupInput(SmksAction):
         for product in source_task.products.mapped_items():
             if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
                 input.source.set(product)
+                break
         input.initialize(do_publish=True, do_validate=True)
         self._inputs.touch()
 
 
 class SetupInputs(AssetInputs):
     add_for_setup_input = flow.Child(AddForSetupInput)
+
 
 
 class SetupTask(AssetProductTask):
@@ -338,9 +326,14 @@ class SetupTask(AssetProductTask):
                 asset_description.generate(force=True, do_publish=True, do_validate=True)
             self.ensure_product_from_work(product, SetupProduct, wait_timeout=2)
 
+            # Todo: Create Maya Mod Alembic if exists
+            # Todo: Add main_source of the product when adding product to put it on main source
+            # Todo: Add tool-tip to explain that if the main_source is validate it will init the file
+
         if isinstance(product, SetupProduct):
             actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
             actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
+        self.works.touch()
 
 
 class MayaFacialWork(MayaSetupWork):

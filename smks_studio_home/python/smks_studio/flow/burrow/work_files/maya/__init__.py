@@ -195,7 +195,6 @@ class MayaWork(Work):
         return MayaScene
 
     def get_context_node(self):
-
         return self._maya_context
 
     def get_build_work_job_type(self):
@@ -301,6 +300,7 @@ class MayaWork(Work):
 
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import shading
+        from maya import cmds
 
         input_path = input.get_direct_read_path()
 
@@ -317,10 +317,17 @@ class MayaWork(Work):
             input = input.product.get()
 
         if isinstance(input, Product) or isinstance(input, VersionableInput):
-            if ext in ('.ma', '.mb', '.abc'):
+            if ext in ('.ma', '.mb', '.abc', '.fbx'):
                 if os.path.abspath(input_path) != os.path.abspath(main_source_path):
-                    maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
+                    if ext == '.fbx':
+                        cmds.loadPlugin('fbxmaya.mll')
+                    new_nodes = maya_utils.add_reference(input_path, namespace=namespace, loaded=enabled,
                                              messager=worker.message)
+                    new_objects = cmds.ls(new_nodes)
+                    if ext in ('.abc', '.fbx'):
+                        maya_utils.apply_pipeline_scale(new_objects, ext,
+                                                        input.export_origin.get(),
+                                                        input.scale_info.get())
                     reference = input_path
             elif enabled:
                 if isinstance(input, SceneDescriptionJson):
@@ -330,7 +337,7 @@ class MayaWork(Work):
                     reference = input_path
 
         elif enabled and ext in ('.mb', '.ma', '.fbx', '.abc') and input_path != main_source_path:
-            # for files not handled by smks_studio (which is not versioned)
+            # For files not handled by smks_studio (which is not versioned)
             try:
                 maya_utils.import_file(input_path, preserve_references=False, messager=worker.message)
             except Exception as e:
@@ -391,7 +398,7 @@ class MayaWork(Work):
             self.pre_configure_scene(job, worker)
             if source_path and os.path.isfile(source_path):
                 try:
-                    maya_utils.import_file(source.path(), preserve_references=True, messager=worker.message)
+                    maya_utils.import_file(source_path, preserve_references=True, messager=worker.message)
                 except Exception as e:
                     worker.message(str(e))
 

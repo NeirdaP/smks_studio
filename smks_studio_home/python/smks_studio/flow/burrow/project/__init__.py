@@ -294,6 +294,15 @@ class CommonResources(SmksObject, FolderMixin):
         return path
 
 
+class NamingConventionChoices(flow.values.ChoiceValue):
+
+    def choices(self):
+        from smks_core import naming_conventions
+        conventions = naming_conventions.get_convention_names()
+
+        return conventions
+
+
 # TODO: move all Settings class to settings module (which already exists and has the few classes)
 class GlobalSettings(SmksObject):
     """
@@ -306,6 +315,7 @@ class GlobalSettings(SmksObject):
     """
     ICON = "settings"
 
+    naming_convention = flow.Param([], NamingConventionChoices)
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)

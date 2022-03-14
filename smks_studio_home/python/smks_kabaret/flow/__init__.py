@@ -864,10 +864,11 @@ class SmksRelative(flow.Relative):
     >>> class MyFlowObject(flow.Object):
     >>>     child = flow.Child(flow.Object)
     >>>     mirror = SmksRelative()
+    >>>
     >>>     def get_child_relative_oid(self, relation):
-    >>>         if relation is self.mirror:
+    >>>         if relation is MyFlowObject.mirror:
     >>>             # be sure to use correctly class attributes cause it refer to the Relation
-    >>>             return MyFlowObject.child.real_action.oid()
+    >>>             return self.child.real_action.oid()
     """
     _cache_dict = dict()
 
