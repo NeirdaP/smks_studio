@@ -99,14 +99,16 @@ class TaskChoice(flow.values.ChoiceValue):
             return next(iter(self._tasks_dict.values()))
 
 
-class AddMeshExportInput(SmksAction):
+class AddGeometryInput(SmksAction):
+
+    ICON = "model"
 
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
     source_task = flow.Param('', TaskChoice)
 
-    DEFAULT_MESSAGE = "Add Mesh Export Input:"
+    DEFAULT_MESSAGE = "Add Geometry Input from the choosen task :"
     OK = "Add"
 
     def run(self, button):
@@ -158,7 +160,7 @@ class AssetInputs(Inputs):
     _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
 
     _add_product_connect_action = flow.Child(AddAssetProductConnectAction)
-    add_mesh_export_input = flow.Child(AddMeshExportInput)
+    add_geometry_input = flow.Child(AddGeometryInput)
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting...")
 
     def __init__(self, parent, name):
