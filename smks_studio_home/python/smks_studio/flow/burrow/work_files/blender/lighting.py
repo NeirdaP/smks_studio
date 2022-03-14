@@ -678,7 +678,33 @@ class ConstraintsObjectAction(SmksAction):
             bpy.ops.constraint.apply(constraint="Transform Cache")
         bpy.ops.object.mode_set(mode='EDIT')
 
+    @staticmethod
+    def name_empty(empty, original_name):
+
+        import bpy
+        empty_name = "Empty_{}.00".format(original_name)
+
+        num = 1
+        try:
+            bpy.data.objects[empty_name + str(num)]
+        except KeyError:
+            bpy.context.object.name = empty_name + str(num)
+        else:
+            is_available = False
+            while not is_available:
+                num += 1
+                try:
+                    bpy.data.objects[empty_name + str(num)]
+                except KeyError:
+                    empty_name = empty_name + str(num)
+                    bpy.context.object.name = empty_name + str(num)
+
+        empty.name = empty_name
+        return empty_name
+
+
     def apply_constraint(self):
+
         import bpy
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
@@ -694,12 +720,13 @@ class ConstraintsObjectAction(SmksAction):
             return
 
         original_name = bpy.context.object['original_name']
-        empty_name = "Empty_{}".format(original_name)
         bpy.ops.object.delete()
 
         bpy.ops.object.empty_add(type='PLAIN_AXES', align='WORLD', location=(0, 0, 0), rotation=(0, 0, 0),
                                  scale=(1, 1, 1))
-        bpy.context.object.name = empty_name
+
+        empty_name = self.name_empty(bpy.context.object, original_name)
+
         bpy.data.objects[empty_name].select_set(False)
         bpy.context.view_layer.objects.active = bpy.data.objects[original_name]
 
@@ -707,7 +734,6 @@ class ConstraintsObjectAction(SmksAction):
 
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.data.objects[empty_name].select_set(True)
-
         bpy.ops.object.vertex_parent_set()
         bpy.ops.object.mode_set(mode='OBJECT')
 
