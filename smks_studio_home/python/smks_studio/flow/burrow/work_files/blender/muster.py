@@ -368,7 +368,7 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
         return True
 
     def allow_context(self, context):
-        return True
+        return 'sub_form' not in context
 
     def reset(self):
         self.job_settings.reset()
