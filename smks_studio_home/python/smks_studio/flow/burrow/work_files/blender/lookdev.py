@@ -893,15 +893,6 @@ class BlenderLookdevWork(BlenderWork):
         import bpy
         bpy.ops.wm.alembic_import(filepath=abcPath, relative_path=False)
 
-    def rename_root(self, asset_type, asset_name):
-        import bpy
-        try:
-            root = bpy.data.objects['{0}_MODEL'.format(asset_name)]
-        except:
-            return None
-        root.name = '{0}_{1}:ROOT.001'.format(asset_type, asset_name)
-        return root
-
     def rename_object(self, obj, asset_type, asset_name):
         """
         :param obj:
@@ -909,49 +900,16 @@ class BlenderLookdevWork(BlenderWork):
         :param asset_name:
         :return:
         """
-        import bpy
-        object_type_name = ''
-        object_description = ''
-        object_side = ''
-
-        if obj.name == 'WORLD':
-            new_object_name = '{0}_{1}:CTRL_WORLD.001'.format(asset_type, asset_name)
-            obj.name = new_object_name
-            return obj.name
-        elif 'tpl_world' in obj.name:
-            object_type_name = 'CTRL'
-            object_description = 'WORLD'
-            object_side = ''
-
-        elif obj.name.startswith('msh_') or '_msh_' in obj.name:
-            object_type_name = 'm'
-            object_description = obj.name.replace('msh_', '')
-            object_description = self.NUMBER_REGEX.sub('', object_description)
-
-        if object_type_name and object_description:
-            obj.name = '{0}_{1}:{2}_{3}{4}.001'.format(
-                asset_type, asset_name,
-                object_type_name,
-                object_description,
-                object_side
-            )
-            try:
-                obj.data.name = '{0}_{1}:{2}_{3}{4}_data.001'.format(
-                    asset_type, asset_name,
-                    object_type_name,
-                    object_description,
-                    object_side
-                )
-            except AttributeError as e:
-                print(e)
-        elif '.001' not in obj.name:
-            obj.name = obj.name.split('.', 1)[0] + '.001'
-
+        obj.name = "{}_{}:{}.001".format(asset_type, asset_name, obj.name)
+        try:
+            obj.data.name = "{}_{}:{}".format(asset_type, asset_name, obj.name)
+        except AttributeError as e:
+            print(e)
         return obj.name
 
     def add_initial_name_attribute(self, obj):
         """
-        Add all extra attributes needed on [selected] obj
+        Add all extra (custom) attributes needed on [selected] obj
         attribute list = [attribute_list]
         """
         obj["initial_name"] = obj.name.rsplit('.', 1)[0]
@@ -1054,7 +1012,6 @@ class BlenderLookdevWork(BlenderWork):
                 if is_update:
                     shading.copy_mesh_properties(existing_objects, new_objects)
                 blender_utils.remove(existing_objects)
-                self.rename_root(asset_type, asset_name)
                 self.clean_n_configure_meshes(new_objects, asset_type, asset_name)
                 handled = True
         if not handled:
