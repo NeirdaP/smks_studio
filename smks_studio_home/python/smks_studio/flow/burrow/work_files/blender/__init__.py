@@ -15,7 +15,7 @@ from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 
 
-def apply_settings_from_env_and_project_settings(env, project_settings, scene=None):
+def configure_blender_from_env_and_project_settings(env, project_settings, scene=None):
     """
     Find in environment if there are special keys for blender settings (especially when rendering)
     If not use `project_settings` to configuring blender
@@ -62,7 +62,6 @@ def apply_settings_from_env_and_project_settings(env, project_settings, scene=No
         if setting_value is None:
             setting_value = project_settings.get(applier[1])
         if setting_value is not None:
-            print("Apply: ", applier[0], applier[1])
             setattr(applier[2], applier[3], applier[4](setting_value))
 
 
@@ -229,7 +228,7 @@ class BlenderWork(Work):
 
             settings.update(override)
 
-        apply_settings_from_env_and_project_settings(os.environ, settings, scene)
+        configure_blender_from_env_and_project_settings(os.environ, settings, scene)
 
         if scene.render.engine == "CYCLES":
             self.apply_cycles_settings(settings, scene)
