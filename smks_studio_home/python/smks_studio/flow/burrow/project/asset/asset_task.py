@@ -99,14 +99,16 @@ class TaskChoice(flow.values.ChoiceValue):
             return next(iter(self._tasks_dict.values()))
 
 
-class AddMeshExportInput(SmksAction):
+class AddGeometryInput(SmksAction):
+
+    ICON = "model"
 
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
     source_task = flow.Param('', TaskChoice)
 
-    DEFAULT_MESSAGE = "Add Mesh Export Input:"
+    DEFAULT_MESSAGE = "Add Geometry Input from the choosen task :"
     OK = "Add"
 
     def run(self, button):
@@ -129,52 +131,27 @@ class AddMeshExportInput(SmksAction):
 
 class AddAssetProductConnectAction(AddProductConnectAction):
     """
-    Override of the Inputs connection action to not allow MayaModAlembic, ModAlembic, BlenderModellingFBX.
-    It permits to have only one Connect Action for them.
+    Override of the Inputs connection action for MayaModAlembic, ModAlembic, BlenderModellingFBX.
     """
-
-    def accept_label(self, objects, urls):
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-
-        products = []
-        for o in objects:
-            if (isinstance(o, BaseProduct) or isinstance(o, BaseProduct.ref_type()))\
-                    and not isinstance(o, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
-                products.append(o)
-        if products:
-            return "Add %i products" % len(products)
-        return None
-
-class AddMeshExportInputConnectAction(flow.ConnectAction):
-
-    _inputs = flow.Parent()
-
-    def accept_label(self, objects, urls):
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
-        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
-        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-
-        products = []
-        for object in objects:
-            if isinstance(object, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
-                products.append(object)
-        if products:
-            return "Add %i meshs exports" % len(products)
-        return None
 
     def run(self, objects, urls):
         from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 
-        for mesh_export in objects:
-            if isinstance(mesh_export, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
-                input = self._inputs.add_input_from_product(mesh_export)
-                source_task = mesh_export._mng.parent._mng.parent
+        for product in objects:
+            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+                input = self._inputs.add_input_from_product(product)
+                source_task = product._task
                 input.namespace.set(source_task.name().lower())
+                continue
+            if isinstance(product, BaseProduct.ref_type()):
+                product = product.get()
+            if not isinstance(product, BaseProduct):
+                continue
+            self._inputs.add_input_from_product(product)
         self._inputs.touch()
+
 
 class AssetInputs(Inputs):
     _task = flow.Parent()
@@ -183,8 +160,7 @@ class AssetInputs(Inputs):
     _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
 
     _add_product_connect_action = flow.Child(AddAssetProductConnectAction)
-    _add_mesh_export_connect_action = flow.Child(AddMeshExportInputConnectAction)
-    add_mesh_export_input = flow.Child(AddMeshExportInput)
+    add_geometry_input = flow.Child(AddGeometryInput)
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting...")
 
     def __init__(self, parent, name):
