@@ -118,6 +118,7 @@ class SmksWindowManager(MainWindowManager):
             dialog.setCancelButton(None)
             dialog.update()
             progress_bar.setHidden(progress < 1)
+            dialog.adjustSize()
 
             QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
             if progress >= 100:
