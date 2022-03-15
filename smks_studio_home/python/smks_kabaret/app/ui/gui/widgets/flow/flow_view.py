@@ -172,7 +172,7 @@ class SmksDialogView(FlowDialogView):
 
     def __init__(self, session, view_id, parent_widget, source_view_id, start_oid, root_oid, form_config):
         super(FlowDialogView, self).__init__(session, view_id, parent_widget)
-        self._lock_move = True
+        self._scripted_move = True  # for auto reposition
         self._position = QtCore.QPoint()
 
         self.setWindowTitle(root_oid)
@@ -207,18 +207,23 @@ class SmksDialogView(FlowDialogView):
             x = width/2 - self.width()/2
         else:
             x = self.x()
-        self._lock_move = True
+        self._scripted_move = True  # notify a scripted move
         self.move(x, height/2 - self.height()/2)
-        self._lock_move = False
+        self._scripted_move = False
 
     def showEvent(self, e):
         super(SmksDialogView, self).showEvent(e)
         self.fitSize()
-        self._lock_move = False
+        self._scripted_move = False
 
     def moveEvent(self, event):
+        """
+        if user move the window, do not reposition window automatically
+        _lock_move attribute define if the moveEvent has been triggered by the
+        code or by the user
+        """
         super(SmksDialogView, self).moveEvent(event)
-        if not self._lock_move:
+        if not self._scripted_move:
             self._position = event.pos()
 
 
