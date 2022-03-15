@@ -208,7 +208,7 @@ class SmksDialogView(FlowDialogView):
         else:
             x = self.x()
         self._scripted_move = True  # notify a scripted move
-        self.move(x, height/2 - self.height()/2)
+        self.move(x, height/2 - self.height()/2)  # automatic move to center the dialog
         self._scripted_move = False
 
     def showEvent(self, e):
