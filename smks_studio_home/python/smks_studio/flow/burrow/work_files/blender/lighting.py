@@ -618,35 +618,7 @@ class ConstraintsObjectAction(SmksAction):
         return [self.FIRST_STEP, self.SECOND_STEP, self.CANCEL]
 
     @staticmethod
-    def select_vertices(mesh, vertices_list):
-        """
-        Select all vertices with similar index of a mesh with a given vertices list.
-        Warning : It will also deselect previous selection
-        :param mesh: mesh object
-        :param vertices_list: list of vertices
-        """
-        import bpy
-        import bmesh
-
-        bm = bmesh.new()  # Create an empty BMesh
-        bm.from_mesh(mesh)
-
-        # To deselect vertices you need to deselect faces(polygons) and edges at first
-        for edge in bm.edges:
-            edge.select = False
-        for face in bm.faces:
-            face.select = False
-
-        for vertice in bm.verts:
-            vertice.select = False
-            for selected_vertice in vertices_list:
-                if vertice.index == selected_vertice.index:
-                    vertice.select = True
-                    break
-
-        bm.to_mesh(bpy.context.object.data)
-
-    def select_mode(self):
+    def select_mode():
         import bpy
         logger = logging.getLogger("kabaret.smks_studio.blender")
         original_obj = bpy.context.object
@@ -679,16 +651,25 @@ class ConstraintsObjectAction(SmksAction):
         bpy.ops.object.mode_set(mode='EDIT')
 
     @staticmethod
-    def name_empty(empty, original_name):
-
+    def create_empty(original_name):
+        """
+        Create the empty with the correct name (Empty_[Original_Mesh_Name]) and custom properties.
+        :param (str) original_name: Name
+        :return: Name of the empty
+        :rtype: (str)
+        """
         import bpy
+        bpy.ops.object.empty_add(type='PLAIN_AXES', align='WORLD', location=(0, 0, 0), rotation=(0, 0, 0),
+                                 scale=(1, 1, 1))
+        empty = bpy.context.object
+
         empty_name = "Empty_{}.00".format(original_name)
 
         num = 1
         try:
             bpy.data.objects[empty_name + str(num)]
         except KeyError:
-            bpy.context.object.name = empty_name + str(num)
+            empty_name = empty_name + str(num)
         else:
             is_available = False
             while not is_available:
@@ -697,15 +678,14 @@ class ConstraintsObjectAction(SmksAction):
                     bpy.data.objects[empty_name + str(num)]
                 except KeyError:
                     empty_name = empty_name + str(num)
-                    bpy.context.object.name = empty_name + str(num)
-
+                    is_available = True
         empty.name = empty_name
+        empty["parent_mesh"] = original_name
         return empty_name
 
-
     def apply_constraint(self):
-
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
         bpy.ops.object.mode_set(mode='OBJECT')
@@ -722,19 +702,13 @@ class ConstraintsObjectAction(SmksAction):
         original_name = bpy.context.object['original_name']
         bpy.ops.object.delete()
 
-        bpy.ops.object.empty_add(type='PLAIN_AXES', align='WORLD', location=(0, 0, 0), rotation=(0, 0, 0),
-                                 scale=(1, 1, 1))
+        self.create_empty(original_name)  # Empty is now selected
 
-        empty_name = self.name_empty(bpy.context.object, original_name)
-
-        bpy.data.objects[empty_name].select_set(False)
         bpy.context.view_layer.objects.active = bpy.data.objects[original_name]
-
-        self.select_vertices(bpy.context.object.data, selected_vertices)
+        select_vertices(bpy.context.object.data, selected_vertices)
 
         bpy.ops.object.mode_set(mode='EDIT')
-        bpy.data.objects[empty_name].select_set(True)
-        bpy.ops.object.vertex_parent_set()
+        bpy.ops.object.vertex_parent_set()  # Empty is already selected and the mesh is active
         bpy.ops.object.mode_set(mode='OBJECT')
 
     def run(self, button):
@@ -1542,6 +1516,35 @@ class BlenderLightingWork(BlenderWork):
 
         set_back_alembic_to_valid(self.list_changed_elements)
 
+    def check_n_configure_contraints_empty(self, worker):
+        import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices
+
+        for object in bpy.data.objects:
+            if object.type == "EMPTY":
+                try:
+                    # Custom attribute of class `ConstraintsObjectAction`
+                    original_mesh_name = object["parent_mesh"]
+                except KeyError:
+                    continue
+                selected_vertices = set()
+                for vertex in object.parent_vertices:
+                    if vertex == 0:
+                        continue
+                    selected_vertices.add(vertex)
+
+                bpy.context.view_layer.objects.active = bpy.data.objects[original_mesh_name]
+                currently_selected_vertices = select_vertices(bpy.context.object.data, selected_vertices)
+                if len(currently_selected_vertices) < len(selected_vertices):
+                    worker.info("Problem occured with the mesh {}. Some vertices hasn't been found to "
+                                "parent the empty {}", original_mesh_name, object.name)
+                    continue
+
+                bpy.ops.object.mode_set(mode='EDIT')
+                bpy.data.objects[object.name].select_set(True)
+                bpy.ops.object.vertex_parent_set()  # Parent the selection to the selected vertices of the active object
+                bpy.ops.object.mode_set(mode='OBJECT')
+
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
@@ -1603,7 +1606,13 @@ class BlenderLightingWork(BlenderWork):
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
     def update(self, **kwargs):
-
+        """
+        Update the scene.
+        Kwargs can be :
+            only_missing, extra_attributes, camera, scene_description, selected_assets, alembic
+        :param kwargs:
+        :return:
+        """
         from smks_studio.flow.common.dcc_scripts.blender.alembic import update_if_has_alembic
         logger = logging.getLogger("kabaret.smks_studio.blender")
         try:
@@ -1667,8 +1676,7 @@ class BlenderLightingWork(BlenderWork):
                     to_update.append(obj_input)
 
                 if kwargs.get("only_missing"):
-                    if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace,
-                                                                                               get_type="object"):
+                    if isinstance(product, BlenderActor) and not utils.get_root_from_reference(namespace, get_type="object"):
                         missing_assets.append(namespace)
                     elif namespace == "keyshot":
                         missing_assets.append(namespace)
@@ -1723,8 +1731,10 @@ class BlenderLightingWork(BlenderWork):
                     if self.get_back_changed_alembic_to_valid not in bpy.app.handlers.save_pre:
                         bpy.app.handlers.save_pre.append(self.get_back_changed_alembic_to_valid)
 
+            self.check_n_configure_contraints_empty(worker=logging.getLogger("kabaret.smks_studio.blender"))
+
             if errors:
-                logging.getLogger("kabaret.smks_studio.blender").warning("Errors happened during input update:\n-%s" %
+                logging.getLogger("kabaret.smks_studio.blender").info("Errors happened during input update:\n-%s" %
                                                                        "\n-".join(errors))
         else:
             super(BlenderWork, self).update(**kwargs)
