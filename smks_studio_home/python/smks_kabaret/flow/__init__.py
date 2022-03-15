@@ -363,6 +363,16 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
     def __repr__(self):
         return "%s <%s>" % (self.__class__.__name__, self.name())
 
+    def __hash__(self):
+        import hashlib
+        hash_object = hashlib.md5(self.oid().encode())
+        return int(hash_object.hexdigest(), 16)
+
+    def hex_hash(self):
+        import hashlib
+        hash_object = hashlib.md5(self.oid().encode())
+        return hash_object.hexdigest()
+
     def unit_test(self):
         """
         Should be implemented in subclasses to check the efficiency of the object
