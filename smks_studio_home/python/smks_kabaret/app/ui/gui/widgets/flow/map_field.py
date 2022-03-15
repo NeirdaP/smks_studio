@@ -361,11 +361,6 @@ class _SmksMapField(FormField):
 
     def on_touch_event(self, oid):
         pass
-    
-    def sizeHint(self, column):
-        if column == 0:
-            return self.map_widget.sizeHint()
-        return super(_SmksMapField, self).sizeHint(column)
 
 
 class _Widget(QtWidgets.QWidget):
