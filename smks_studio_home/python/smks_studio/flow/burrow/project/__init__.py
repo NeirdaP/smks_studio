@@ -348,7 +348,7 @@ class BlenderRenderingSettings(SmksObject):
 class RenderingSettings(SmksObject):
     ICON = 'settings'
 
-    format = flow.Param('exr', ImageExtensionValue)
+    format = flow.Param('exr (multichannel)', ImageExtensionValue)
 
     blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
     blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)

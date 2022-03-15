@@ -1231,41 +1231,30 @@ class LightingContext(BlenderContext):
               "\n\tGPU", cprefs.compute_device_type,
               [device for device in cprefs.devices if device.use])
 
+    def render_handler(self, scene):
+        import sys
+        print("\n" * 4, "RENDER INIT {}".format(scene))
+        if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
+            self._work.configure_compo_outputs(scene)
+        else:
+            self._work.configure_blender_render_from_project(scene)
+        self.print_render_config(scene)
+        print("\n" * 4)
+        sys.stdout.flush()
+
     def load(self):
         import bpy
         from bpy.app.handlers import persistent
         super(LightingContext, self).load()
 
-        if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") != "True":
-            if not bpy.app.background:
-                self._work.configure_blender()
-            else:
-                @persistent
-                def render_handler(scene):
-                    import sys
-                    print("\n"*4, "RENDER INIT {}".format(scene))
-                    self.print_render_config(scene)
-                    self._work.configure_blender(scene)
-                    print("\n" * 4)
-                    sys.stdout.flush()
-
-                bpy.app.handlers.render_init.append(render_handler)
-
+        if not bpy.app.background:
+            self.render_handler(bpy.context.scene)
         else:
-            if not bpy.app.background:
-                bpy.context.scene.render.use_persistent_data = False
-            else:
-                @persistent
-                def render_handler(scene):
-                    import sys
-                    print("RENDER INIT {}".format(scene))
-                    self.print_render_config(scene)
-                    self._work.configure_compo_outputs(scene)
-                    scene.render.use_persistent_data = False
-                    print("\n" * 4)
-                    sys.stdout.flush()
+            @persistent
+            def render_handler(scene):
+                self.render_handler(scene)
 
-                bpy.app.handlers.render_init.append(render_handler)
+            bpy.app.handlers.render_init.append(render_handler)
 
         if not bpy.app.background:
             session = self.root().session()
