@@ -364,11 +364,17 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
         return "%s <%s>" % (self.__class__.__name__, self.name())
 
     def __hash__(self):
+        """
+        Process a unique id from oid (Object ID)
+        """
         import hashlib
         hash_object = hashlib.md5(self.oid().encode())
         return int(hash_object.hexdigest(), 16)
 
     def hex_hash(self):
+        """
+        Process a unique id from oid (Object ID) as string
+        """
         import hashlib
         hash_object = hashlib.md5(self.oid().encode())
         return hash_object.hexdigest()
