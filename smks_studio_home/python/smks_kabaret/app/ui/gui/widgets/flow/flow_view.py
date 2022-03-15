@@ -172,6 +172,7 @@ class SmksDialogView(FlowDialogView):
 
     def __init__(self, session, view_id, parent_widget, source_view_id, start_oid, root_oid, form_config):
         super(FlowDialogView, self).__init__(session, view_id, parent_widget)
+        self._lock_move = True
         self._position = QtCore.QPoint()
 
         self.setWindowTitle(root_oid)
@@ -185,12 +186,13 @@ class SmksDialogView(FlowDialogView):
         self.layout().addWidget(self.flow_page)
 
         desktop = QtWidgets.QApplication.desktop()
+        screen = desktop.screenGeometry(0)
 
         sg = QtWidgets.QSizeGrip(self)
         sg.setMinimumSize(5, 5)
         self.layout().addWidget(sg, 0, QtCore.Qt.AlignRight)
         self.setMinimumSize(400, 200)
-        self.setMaximumSize(700, int(desktop.screenGeometry(0).height()*0.8))
+        self.setMaximumSize(int(screen.width()*0.8), int(screen.height()*0.8))
         self.flow_page.form.form_building_ended.connect(self.fitSize)
 
     def fitSize(self):
@@ -198,8 +200,26 @@ class SmksDialogView(FlowDialogView):
         desktop = QtWidgets.QApplication.desktop()
         height = desktop.screenGeometry(0).height()
         self.setMinimumHeight(int(min(size.height()*0.7, height*0.8)))
+        self.setMinimumWidth(size.width()*0.8)
         self.resize(size)
-        self.move(self.x(), height/2 - self.height()/2)
+        if self._position.isNull():
+            width = desktop.screenGeometry(0).width()
+            x = width/2 - self.width()/2
+        else:
+            x = self.x()
+        self._lock_move = True
+        self.move(x, height/2 - self.height()/2)
+        self._lock_move = False
+
+    def showEvent(self, e):
+        super(SmksDialogView, self).showEvent(e)
+        self.fitSize()
+        self._lock_move = False
+
+    def moveEvent(self, event):
+        super(SmksDialogView, self).moveEvent(event)
+        if not self._lock_move:
+            self._position = event.pos()
 
 
 class SmksFlowView(FlowView):

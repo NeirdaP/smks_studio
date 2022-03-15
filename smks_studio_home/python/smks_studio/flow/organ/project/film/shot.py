@@ -80,6 +80,7 @@ class Montage(SmksObject):
         preroll = self.simulation_preroll.get()
         if not preroll:
             preroll = self._shot.get_settings().global_settings.simulation_preroll.get()
+        print(first-preroll, last)
         return first-preroll, last
 
     def set_scene_range(self, first, last):

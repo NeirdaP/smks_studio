@@ -27,6 +27,10 @@ def make_color(name):
 
 class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
 
+    def __init__(self, *args, **kwargs):
+        super(HtmlMapItemDelegate, self).__init__(*args, **kwargs)
+        self._margins = dict()
+
     def initStyleOption(self, option, index):
         super(HtmlMapItemDelegate, self).initStyleOption(option, index)
         option.text = index.data().replace('\n', '<br/>')
@@ -54,6 +58,7 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         margin_x, margin_y = 2, (option.rect.height() - doc.size().height()) * 0.5
         if item_option.icon and not item_option.icon.isNull():
             margin_x += style.pixelMetric(QtWidgets.QStyle.PM_ListViewIconSize)
+        self._margins[index.row()] = max(margin_x, self._margins.get(index.row(), 0))
         painter.translate(item_option.rect.left()+margin_x, item_option.rect.top()+margin_y)
 
         doc.drawContents(painter, QtCore.QRect(0, 0, item_option.rect.width()-margin_x, item_option.rect.height()-margin_y))
@@ -65,13 +70,10 @@ class HtmlMapItemDelegate(QtWidgets.QStyledItemDelegate):
         doc = QtGui.QTextDocument()
         doc.setHtml(index.data().replace('\n', '<br/>'))
 
-        style = item_option.widget.style() if item_option.widget else QtWidgets.QApplication.style()
-        margin_x = 2
-        if item_option.icon:
-            margin_x += style.pixelMetric(QtWidgets.QStyle.PM_ListViewIconSize)
+        margin_x = self._margins.get(index.row(), 2)
 
         doc_size = doc.size().toSize()
-        doc_size.setWidth(margin_x*2+doc_size.width())
+        doc_size.setWidth(margin_x+doc_size.width())
         doc_size.setHeight(max(item_option.rect.height(), doc_size.height()))
 
         return doc_size
@@ -93,8 +95,9 @@ class SmksMapFieldTree(MapFieldTree):
             self._size_hint = QtCore.QSize(args[0], args[1])
 
     def sizeHint(self):
-        return self._size_hint if (not self._size_hint.isNull() and self._size_hint.isValid())\
-            else super(SmksMapFieldTree, self).sizeHint()
+        if not self._size_hint.isNull() and self._size_hint.isValid():
+            return self._size_hint
+        return super(SmksMapFieldTree, self).sizeHint()
 
     def set_items(self, items):
         for oid, row in items:
@@ -356,6 +359,11 @@ class _SmksMapField(FormField):
 
     def on_touch_event(self, oid):
         pass
+    
+    def sizeHint(self, column):
+        if column == 0:
+            return self.map_widget.sizeHint()
+        return super(_SmksMapField, self).sizeHint(column)
 
 
 class SmksMapField(MapField):
@@ -382,6 +390,7 @@ class SmksMapField(MapField):
         self._mapped_action_menu = QtWidgets.QMenu(tree)
 
         top_w = QtWidgets.QWidget(tree)
+        top_w.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
         top_lo = QtWidgets.QHBoxLayout()
         top_lo.setContentsMargins(2, 2, 2, 2)
         top_w.setLayout(top_lo)
@@ -426,6 +435,7 @@ class SmksMapField(MapField):
         tree = self.treeWidget()
 
         w = QtWidgets.QWidget(tree)
+        w.setSizePolicy(QtWidgets.QSizePolicy.Preferred, QtWidgets.QSizePolicy.Preferred)
         resizer = event_filters.MouseResizer(w, self.update_height, horizontal=False)
         resizer.propagate_events = False
         w.installEventFilter(resizer)
@@ -468,7 +478,7 @@ class SmksMapField(MapField):
             self._map_tree.setSizeHint(999, default_height)
 
         self.addChild(_SmksMapField(self, w))
-        self.addChild(SmksSpaceField(self, 15))
+        self.addChild(SmksSpaceField(self, 5))
         if self._filter_edit:
             self._filter_edit.show()
         self.update_content()

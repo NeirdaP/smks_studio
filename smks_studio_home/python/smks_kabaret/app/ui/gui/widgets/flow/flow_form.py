@@ -275,12 +275,14 @@ class SmksFlowForm(FlowForm):
             child = self.invisibleRootItem().child(i)
             for column in range(self.columnCount()):
                 widget = self.itemWidget(child, column)
+                width = child.sizeHint(column).width()
                 if widget:
                     widget.update()
                     height = height + widget.frameGeometry().height()
 
                     for j in range(child.childCount()):
                         height = height + self.visualItemRect(child.child(j)).height()
-                columns_width[column] = max(columns_width[column], child.sizeHint(column).width())
+                    width = max(width, widget.sizeHint().width())
+                columns_width[column] = max(columns_width[column], width)
 
         return QtCore.QSize(sum(columns_width) * 1.1, height * 1.1)

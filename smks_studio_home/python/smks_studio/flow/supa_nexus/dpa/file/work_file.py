@@ -12,7 +12,9 @@ except ImportError:
     QATest = object
     RunQATestsAction = flow.Action
 
-from smks_kabaret.flow import SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap
+from smks_kabaret.flow import (
+    SmksAction, SmksConnection, indexed_relation, SmksObject, SmksMap, SmksRelative
+)
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.common.file.file import File
@@ -293,16 +295,16 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     main_source = SmksConnection(flow.Object)
     basename = flow.Param("").ui(hidden=True).watched()
+    file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(
+        expanded=True)
 
     edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
     QA = flow.Child(QAGroup).ui(hidden=True)  # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
     publish = flow.Child(PublishAll)
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
 
-    with flow.group("Files"):
-        file = indexed_relation(flow.Child(Versionable), 50).injectable(inherit_default=False).ui(expanded=True)
-
     with flow.group("More Actions"):
+        open_history = SmksRelative(default_type=flow.Action)
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
         reset_main_source = flow.Child(ResetMainSourceAction)
         sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
@@ -326,8 +328,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
 
-    def get_task(self):
-        return self._task
+    def get_child_relative_oid(self, relation):
+        if relation is BaseWork.open_history:
+            return self.file.open_history.oid()
 
     def get_direct_read_path(self):
         return self.file.get_direct_read_path()
@@ -442,9 +445,11 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         """
         return self.run_build_work_job(update=True, **kwargs)
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         if not os.path.exists(self.file.path()):
-            return self.initialize(do_publish=True)
+            job = self.initialize(do_publish=True)
+            if wait_timeout:
+                job.wait(wait_timeout)
 
     def _update_refs(self, file):
         import time
@@ -468,14 +473,14 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
             except:
                 to_remove.append(oid)
             else:
+                # TODO: check a way to wait a certain time for a job but not too long according to the
+                # complexity of the product generation (use -2 to use Product default wait time ?)
                 try:
-                    session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict())
+                    session.cmds.Flow.call(parent_oid, "update_from_source", [self], dict(wait_timeout=20))
                 except Exception as e:
                     import traceback
                     logging.getLogger("kabaret.smks_studio.burrow").debug(traceback.format_exc())
                     print("Cannot update ", parent_oid, e)
-                else:
-                    time.sleep(70)
 
     def on_validate(self, file):
         import threading
