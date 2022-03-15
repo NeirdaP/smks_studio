@@ -609,7 +609,8 @@ class ConstraintsObjectAction(SmksAction):
     FIRST_STEP, SECOND_STEP = "1.Select Mode", "2.Apply Constraint"
 
     main_info = flow.StringParam("Select an object and press 'Select Mode' then ").ui(editor="label")
-    main_info2 = flow.StringParam("select 1 or 3 points and press 'Apply Constraint' to create the Empty").ui(editor="label")
+    main_info2 = flow.StringParam("select 1 or 3 points and press 'Apply Constraint' "
+                                  "to create the Empty").ui(editor="label")
 
     def needs_dialog(self):
         return True
@@ -651,18 +652,22 @@ class ConstraintsObjectAction(SmksAction):
         bpy.ops.object.mode_set(mode='EDIT')
 
     @staticmethod
-    def create_empty(original_name):
+    def create_empty(original_name, offset_position=(0, 0, 0)):
         """
         Create the empty with the correct name (Empty_[Original_Mesh_Name]) and custom properties.
+        :param offset_position:
         :param (str) original_name: Name
         :return: Name of the empty
         :rtype: (str)
         """
         import bpy
-        bpy.ops.object.empty_add(type='PLAIN_AXES', align='WORLD', location=(0, 0, 0), rotation=(0, 0, 0),
-                                 scale=(1, 1, 1))
+        bpy.ops.object.empty_add(type='PLAIN_AXES', align='WORLD', location=offset_position,
+                                 rotation=(0, 0, 0))
+
         empty = bpy.context.object
 
+        # Scale cannot be create with scale : https://developer.blender.org/T93288 ,it will be change in Blender 3.1
+        empty.scale = (0.1, 0.1, 0.1)
         empty_name = "Empty_{}.00".format(original_name)
 
         num = 1
@@ -685,11 +690,13 @@ class ConstraintsObjectAction(SmksAction):
 
     def apply_constraint(self):
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices
+        import bmesh
+        from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices, mean_vector_list_position
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
         bpy.ops.object.mode_set(mode='OBJECT')
         selected_vertices = set()
+
         for vertex in bpy.context.object.data.vertices:
             if vertex.select:
                 selected_vertices.add(vertex)
@@ -702,10 +709,14 @@ class ConstraintsObjectAction(SmksAction):
         original_name = bpy.context.object['original_name']
         bpy.ops.object.delete()
 
-        self.create_empty(original_name)  # Empty is now selected
+        bpy.context.view_layer.objects.active = bpy.data.objects[original_name]
+        selected_vertices, vertices_position = select_vertices(bpy.context.object.data, selected_vertices)
+        print(vertices_position)
+        mean_vector_position = mean_vector_list_position(vertices_position)
+        print(mean_vector_position, " mean vector position")
+        self.create_empty(original_name, offset_position=mean_vector_position)  # Empty is now selected
 
         bpy.context.view_layer.objects.active = bpy.data.objects[original_name]
-        select_vertices(bpy.context.object.data, selected_vertices)
 
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.object.vertex_parent_set()  # Empty is already selected and the mesh is active
@@ -1523,7 +1534,8 @@ class BlenderLightingWork(BlenderWork):
                     selected_vertices.add(vertex)
 
                 bpy.context.view_layer.objects.active = bpy.data.objects[original_mesh_name]
-                currently_selected_vertices = select_vertices(bpy.context.object.data, selected_vertices)
+                currently_selected_vertices, vertices_position = select_vertices(bpy.context.object.data,
+                                                                                 selected_vertices)
                 if len(currently_selected_vertices) < len(selected_vertices):
                     worker.info("Problem occured with the mesh {}. Some vertices hasn't been found to "
                                 "parent the empty {}", original_mesh_name, object.name)

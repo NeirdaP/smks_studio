@@ -156,18 +156,36 @@ def import_media(images, proxy_res=(50, 100,), notify_progress=None):
     notify_progress("Images Imported", 100)
 
 
+def mean_vector_list_position(vector_list):
+    """
+    :param vector_list: List of Vector in 3 dimension. Each vector need to have attributes x, y and z.
+    :return: Tuple of the mean vector from all the vector list : (x,y,z)
+    :rtype: (float, float, float)
+    """
+    x_total = 0
+    y_total = 0
+    z_total = 0
+    for position_vector in vector_list:
+        x_total += position_vector.x
+        y_total += position_vector.y
+        z_total += position_vector.z
+    vector_number = len(vector_list)
+    return x_total/vector_number, y_total/vector_number, z_total/vector_number
+
+
 def select_vertices(mesh, vertices_list):
     """
     Select all vertices with similar index of a mesh with a given vertices list.
     Warning : It will also deselect previous selection
     :param mesh: mesh object
     :param vertices_list: list of vertices or list of index [int]
-    :return: list of selected vertices
+    :return: list of selected vertices and list of the position of the vertices
     :rtype: (list)
     """
     import bpy
     import bmesh
-    selected_vertices = set()
+    selected_vertices = []
+    vertices_position = []
     bm = bmesh.new()  # Create an empty BMesh
     bm.from_mesh(mesh)
 
@@ -180,7 +198,7 @@ def select_vertices(mesh, vertices_list):
     for vertex in bm.verts:
         vertex.select = False
         for selected_vertex in vertices_list:
-            
+
             # Handle different types of given list
             if type(selected_vertex) == int:
                 selected_vertex_index = selected_vertex
@@ -189,11 +207,12 @@ def select_vertices(mesh, vertices_list):
 
             if vertex.index == selected_vertex_index:
                 vertex.select = True
-                selected_vertices.add(vertex.index)
+                selected_vertices.append(vertex)
+                vertices_position.append(vertex.co.xyz)
                 break
 
     bm.to_mesh(bpy.context.object.data)
-    return selected_vertices
+    return selected_vertices, vertices_position
 
 
 def list_dependencies_path():
