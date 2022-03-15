@@ -156,6 +156,46 @@ def import_media(images, proxy_res=(50, 100,), notify_progress=None):
     notify_progress("Images Imported", 100)
 
 
+def select_vertices(mesh, vertices_list):
+    """
+    Select all vertices with similar index of a mesh with a given vertices list.
+    Warning : It will also deselect previous selection
+    :param mesh: mesh object
+    :param vertices_list: list of vertices or list of index [int]
+    :return: list of selected vertices
+    :rtype: (list)
+    """
+    import bpy
+    import bmesh
+    selected_vertices = set()
+    bm = bmesh.new()  # Create an empty BMesh
+    bm.from_mesh(mesh)
+
+    # To deselect vertices you need to deselect faces(polygons) and edges at first
+    for edge in bm.edges:
+        edge.select = False
+    for face in bm.faces:
+        face.select = False
+
+    for vertex in bm.verts:
+        vertex.select = False
+        for selected_vertex in vertices_list:
+            
+            # Handle different types of given list
+            if type(selected_vertex) == int:
+                selected_vertex_index = selected_vertex
+            else:
+                selected_vertex_index = selected_vertex.index
+
+            if vertex.index == selected_vertex_index:
+                vertex.select = True
+                selected_vertices.add(vertex.index)
+                break
+
+    bm.to_mesh(bpy.context.object.data)
+    return selected_vertices
+
+
 def list_dependencies_path():
 
     dependencies = []
