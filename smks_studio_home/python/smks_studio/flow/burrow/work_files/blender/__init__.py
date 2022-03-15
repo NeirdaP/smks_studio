@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import functools
 import json
 import os
 import logging
@@ -33,6 +34,7 @@ def configure_blender_from_env_and_project_settings(env, project_settings, scene
     :param dict project_settings: dict of key value
     :param bpy.types.Scene scene: Blender scene
     """
+    import bpy
     if not scene:
         try:
             scene = bpy.context.scene
@@ -45,6 +47,14 @@ def configure_blender_from_env_and_project_settings(env, project_settings, scene
     def get_object(x):
         return bpy.data.objects[x]
 
+    def get_render_format(x):
+        format = x.upper()
+        if 'EXR' in format:
+            if 'MULTI' in format:
+                return "OPEN_EXR_MULTILAYER"
+            return "OPEN_EXR"
+        return x.upper()
+
     settings_appliers = [
         # env_var, settings_key, b_object, b_attribute, converter
         ("SMKS_BLENDER_RENDER_ENGINE", "render_engine", scene.render, "engine", lambda x: x),
@@ -54,7 +64,7 @@ def configure_blender_from_env_and_project_settings(env, project_settings, scene
         ("SMKS_BLENDER_RENDER_CAM", "render_camera", scene, "camera", get_object),
         ("", "render_use_simplify", scene.render, "use_simplify", convert_bool),
         ("SMKS_BLENDER_RENDER_FORMAT", "render_format", scene.render.image_settings, "file_format",
-         lambda x: x.upper()),
+         get_render_format),
     ]
 
     for applier in settings_appliers:
@@ -62,7 +72,11 @@ def configure_blender_from_env_and_project_settings(env, project_settings, scene
         if setting_value is None:
             setting_value = project_settings.get(applier[1])
         if setting_value is not None:
-            setattr(applier[2], applier[3], applier[4](setting_value))
+            print("Apply", applier[2], applier[3], setting_value)
+            try:
+                setattr(applier[2], applier[3], applier[4](setting_value))
+            except Exception as e:
+                print("Cannot apply it", e)
 
 
 class BuildBlenderWorkJob(BlenderJob):
@@ -155,7 +169,9 @@ class BlenderWork(Work):
         scene.render.use_placeholder = False
 
     def apply_cycles_settings(self, settings, scene):
-        scene.cycles.device = settings.get("render_device", "CPU")
+        render_device = settings.get("render_device")
+        if render_device:
+            scene.cycles.device = settings.get("render_device")
 
     def configure_cycles_default_settings(self, scene):
         if not scene.cycles:
@@ -236,8 +252,24 @@ class BlenderWork(Work):
         self.configure_render_metadata(scene)
         self.configure_compo_outputs(scene)
 
+    def _configure_compo_node_path(self, node, render_path):
+        view_layer = ''
+        for input in node.inputs.values():
+            if input.links:
+                if input.links[0].from_socket.node:
+                    view_layer = input.links[0].from_socket.node.name
+                    break
+        node.base_path = render_path + '_' + view_layer
+        if any('crypto' in layer.name.lower() for layer in node.layer_slots):
+            node.base_path = node.base_path + '_Crypto'
+        node.base_path += '.####'
+        return view_layer, node.base_path
+
     def configure_compo_outputs(self, scene=None):
+        import tempfile
         import bpy
+        from bpy.app.handlers import persistent
+
         if not scene:
             try:
                 scene = bpy.context.scene
@@ -245,27 +277,42 @@ class BlenderWork(Work):
                 scene = bpy.data.scenes[0]
 
         layer = os.getenv("SMKS_BLENDER_RENDER_LAYER")
-        render_path = bpy.context.scene.render.filepath
+        render_path = scene.render.filepath
         if layer:
             print("Render {} into {}".format(layer, render_path))
-            print("\t({})".format(bpy.context.scene.render.frame_path()))
+
             for view_layer in scene.view_layers:
                 view_layer.use = view_layer.name == layer
-        if scene.use_nodes:
+        if scene.use_nodes and bpy.app.background:
             render_path = render_path.rsplit('.', 1)[0]
             for node in scene.node_tree.nodes:
                 if isinstance(node, bpy.types.CompositorNodeOutputFile):
-                    view_layer = ''
-                    for input in node.inputs.values():
-                        if input.links:
-                            if input.links[0].from_socket.node:
-                                view_layer = input.links[0].from_socket.node.name
-                                break
-                    node.base_path = render_path + '_' + view_layer
-                    if any('crypto' in layer.name.lower() for layer in node.layer_slots):
-                        node.base_path = node.base_path + '_Crypto'
-                    node.base_path += '.####'
-                    print("Render {} into {}".format(view_layer, node.base_path))
+                    view_layer, path = self._configure_compo_node_path(node, render_path)
+                    if layer and view_layer != layer:
+                        node.mute = True
+                    else:
+                        print("Render {} into {}".format(view_layer, node.base_path))
+
+            self._rendered = []
+
+            @persistent
+            def register_current_frame(scene):
+                scene.render.filepath = ""
+                self._rendered.append(scene.render.frame_path())
+
+            @persistent
+            def remove_rough_render(scene):
+                for rendered in self._rendered:
+                    try:
+                        os.remove(rendered)
+                    except OSError as e:
+                        print(e)
+                    else:
+                        print("{} Removed".format(os.path.abspath(rendered)))
+
+            bpy.app.handlers.frame_change_post.append(register_current_frame)
+            bpy.app.handlers.render_complete.append(remove_rough_render)
+        print("\t({})".format(bpy.context.scene.render.frame_path()))
 
     def configure_blender(self, scene=None):
         import bpy
