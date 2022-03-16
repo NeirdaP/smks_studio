@@ -310,7 +310,7 @@ class VersaSystem(VersioningSystem):
         entries = self.send_command("file_history \"%s\"" % file.path())
         results = [(entry[0], entry[4], entry[2], entry[3], entry[5]) for entry in entries]
         bck_path = self._get_backup_dir()
-        if kwargs.get('with_revisions'):
+        if kwargs.get('with_revisions'):  # list basic saves within backup directory
             file_hash = file.hex_hash()
             for root, folders, files in os.walk(bck_path):
                 for bck_file in files:
