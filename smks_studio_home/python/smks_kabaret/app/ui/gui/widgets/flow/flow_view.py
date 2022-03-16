@@ -219,7 +219,7 @@ class SmksDialogView(FlowDialogView):
     def moveEvent(self, event):
         """
         if user move the window, do not reposition window automatically
-        _lock_move attribute define if the moveEvent has been triggered by the
+        _scripted_move attribute define if the moveEvent has been triggered by the
         code or by the user
         """
         super(SmksDialogView, self).moveEvent(event)
