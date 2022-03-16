@@ -14,8 +14,8 @@ from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.values.choices import SmksMultiChoice
 
 
-from smks_studio.flow.common.jobs.afterfx_job import AfterEffectsJob
-from smks_studio.flow.common.file.afterfx import AfterEffectsScript
+from smks_studio.flow.common.jobs.after_effects_job import AfterEffectsJob
+from smks_studio.flow.common.file.after_effects import AfterEffectsScript
 
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 
@@ -128,7 +128,7 @@ class AfterEffectsWork(Work):
 
     # tools = flow.Child(AfterEffectsContextTools).ui(hidden=True)
 
-    def get_afterfx_context(self):
+    def get_after_effects_context(self):
         return self.tools
 
     def __init__(self, parent, name):

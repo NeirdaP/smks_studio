@@ -10,7 +10,7 @@ from smks_studio.flow.common.action.environment import EditorEnvironments, Custo
 from smks_studio.flow.common.action.environment.maya_env import MayaEnvironments
 from smks_studio.flow.common.action.environment.blender_env import BlenderEnvironments
 from smks_studio.flow.common.action.environment.nuke_env import NukeEnvironments, MariEnvironments
-from smks_studio.flow.common.action.environment.afterfx_env import AfterEffectsEnvironments, PhotoshopEnvironments
+from smks_studio.flow.common.action.environment.after_effects_env import AfterEffectsEnvironments, PhotoshopEnvironments
 from smks_studio.flow.common.action.environment.vrak_env import VrakEnvironments
 from smks_studio.flow.common.action.environment.substance_env import SubstanceEnvironments
 from smks_studio.flow.common.action.environment.houdini_env import HoudiniEnvironments
