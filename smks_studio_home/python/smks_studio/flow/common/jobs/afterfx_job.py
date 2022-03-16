@@ -10,7 +10,7 @@ from kabaret import flow
 from .local_job import PythonLocalJob
 
 
-class AfterFXJob(PythonLocalJob):
+class AfterEffectsJob(PythonLocalJob):
     """
     Python job which run After with a JS script. This process use afterfx_worker.jsx
     which handle some stuff to make the Job works
@@ -22,19 +22,19 @@ class AfterFXJob(PythonLocalJob):
 
     def get_environment_namespace(self):
         try:
-            return "AfterFX", self._task.get_environment_namespace()
+            return "AfterEffects", self._task.get_environment_namespace()
         except AttributeError:
-            return "AfterFX"
+            return "AfterEffects"
 
     def get_afterfx_exe(self):
-        from ..action.afterfx import AfterFXEdit
+        from ..action.afterfx import AfterEffectsEdit
         env = self.root().project().get_environment(self.get_environment_namespace())
         try:
             return env.get_editor()
         except Exception:
             import traceback
             traceback.print_exc()
-        return AfterFXEdit.get_default_executable('')
+        return AfterEffectsEdit.get_default_executable('')
     
     def get_job_jsx_script(self):
         """
@@ -57,7 +57,7 @@ class AfterFXJob(PythonLocalJob):
     def get_script_timeout(self):
         """
         :return: the delay of the script (in seconds), after this time, the job
-        will be killed (it prevent AfterFX to stay alive so long after the job has been finished)
+        will be killed (it prevent AfterEffects to stay alive so long after the job has been finished)
         :rtype: float
         """
         return 120
@@ -65,14 +65,14 @@ class AfterFXJob(PythonLocalJob):
     def handle_result(self, result):
         """
         callback called when the job ended
-        :param result: outputs returned by AfterFX
+        :param result: outputs returned by AfterEffects
         """
         return
 
     def _handle_error(self, error_path, return_code):
         """
         :param error_path:
-        :param return_code: After FX always return 1 so do not handle it
+        :param return_code: After Effects always return 1 so do not handle it
         :return:
         """
         import logging

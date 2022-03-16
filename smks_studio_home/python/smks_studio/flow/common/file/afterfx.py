@@ -11,7 +11,7 @@ import kabaret.flow as flow
 
 from .file import PushAction, PullAction, File
 
-from smks_studio.flow.common.action.afterfx import AfterFXEdit
+from smks_studio.flow.common.action.afterfx import AfterEffectsEdit
 
 
 class InitializeScriptAction(flow.Action):
@@ -43,7 +43,7 @@ class InitializeScriptAction(flow.Action):
         self._file.do_init(self.get_settings(), [])
 
 
-class AfterFXScript(File):
+class AfterEffectsScript(File):
     ICON = 'afterfx'
 
     task = flow.Parent()
@@ -53,7 +53,7 @@ class AfterFXScript(File):
         push_action = flow.Child(PushAction).ui(label="Push to Server")
 
     initialize = flow.Child(InitializeScriptAction).ui(hidden=True)
-    edit = flow.Child(AfterFXEdit).ui(hidden=True)
+    edit = flow.Child(AfterEffectsEdit).ui(hidden=True)
 
     SEQ_MATCHER = None
 
