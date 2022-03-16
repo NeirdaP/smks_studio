@@ -651,16 +651,17 @@ class ConstraintsObjectAction(SmksAction):
             bpy.ops.constraint.apply(constraint="Transform Cache")
         bpy.ops.object.mode_set(mode='EDIT')
 
-    @staticmethod
-    def create_empty(original_name, offset_position=(0, 0, 0)):
+    def create_empty(self, parent_mesh_name, offset_position=(0, 0, 0)):
         """
-        Create the empty with the correct name (Empty_[Original_Mesh_Name]) and custom properties.
+        Create the empty name : Empty_[Original_Mesh_Name]:  and custom properties.
         :param offset_position:
-        :param (str) original_name: Name
+        :param (str) parent_mesh_name: Name of the parent mesh
         :return: Name of the empty
         :rtype: (str)
         """
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.utils import find_object_unique_name
+
         bpy.ops.object.empty_add(type='PLAIN_AXES', align='WORLD', location=offset_position,
                                  rotation=(0, 0, 0))
 
@@ -668,24 +669,12 @@ class ConstraintsObjectAction(SmksAction):
 
         # Scale cannot be create with scale : https://developer.blender.org/T93288 ,it will be change in Blender 3.1
         empty.scale = (0.1, 0.1, 0.1)
-        empty_name = "Empty_{}.00".format(original_name)
 
-        num = 1
-        try:
-            bpy.data.objects[empty_name + str(num)]
-        except KeyError:
-            empty_name = empty_name + str(num)
-        else:
-            is_available = False
-            while not is_available:
-                num += 1
-                try:
-                    bpy.data.objects[empty_name + str(num)]
-                except KeyError:
-                    empty_name = empty_name + str(num)
-                    is_available = True
+        base_name = 'Empty_{}'.format(parent_mesh_name)
+        empty_name = find_object_unique_name(base_name, add_first_increment=True)
+
         empty.name = empty_name
-        empty["parent_mesh"] = original_name
+        empty["parent_mesh"] = parent_mesh_name
         return empty_name
 
     def apply_constraint(self):
