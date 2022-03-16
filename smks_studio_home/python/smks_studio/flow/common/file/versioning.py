@@ -223,6 +223,12 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
+    def is_unnamed_version(self, revision_id):
+        """
+        Return True if the revision is not an official version (generally a basic save)
+        """
+        raise NotImplementedError()
+
     def add_to_versioning(self, file):
         """
         Register the file in the versioning system
@@ -698,6 +704,8 @@ class VersionHistoryEntry(flow.Object):
 
     def get_filename(self):
         vs_system = self.root().project().versioning_system()
+        if isinstance(self._id, basestring) and len(os.path.split(self._id)[0]) > 0:  # is a path
+            return self._id
         return vs_system.get_path(self._history._file, revision=self._id)
 
     def get_dirname(self):
@@ -738,6 +746,7 @@ class FileHistory(flow.DynamicMap):
         super(FileHistory, self).__init__(parent, name)
         self._entries = OrderedDict()
         self._show_revisions = False
+        self._vs_system = self.root().project().versioning_system()
 
     def columns(self):
         return ['Time', 'Versions', 'Owner', 'Message']
@@ -761,12 +770,10 @@ class FileHistory(flow.DynamicMap):
     def refresh_cache(self):
         self.clear_cache()
 
-        vs_system = self.root().project().versioning_system()
-
-        if not vs_system.is_versioned(self._file):
+        if not self._vs_system.is_versioned(self._file):
             return
 
-        rows = vs_system.get_history(self._file, with_revisions=self._show_revisions)
+        rows = self._vs_system.get_history(self._file, with_revisions=self._show_revisions)
 
         for index, row in enumerate(rows):
             entry_name = 'H_%04d' % index
@@ -822,7 +829,7 @@ class FileHistory(flow.DynamicMap):
             style['icon'] = 'rvs_valid'
         elif "WORK" in vers:
             style['icon'] = 'rvs_work'
-        elif isinstance(item._id, basestring) and '_w_' in item._id:
+        elif self._vs_system.is_unnamed_version(item._id):
             style['icon'] = 'rvs_unnamed_ver'
         else:
             style['icon'] = 'rvs_ver'
