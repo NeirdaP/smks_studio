@@ -92,7 +92,9 @@ class VersaSystem(VersioningSystem):
 
     @classmethod
     def clean_backup_dir(cls):
-        import tempfile
+        """
+        remove oldest backup (after 14 days)
+        """
 
         timestamp = int(time.time())
         tmp_dir = cls._get_backup_dir()
@@ -100,7 +102,7 @@ class VersaSystem(VersioningSystem):
         for root, folder, files in os.walk(tmp_dir):
             for file in files:
                 file = os.path.join(root, file)
-                if (timestamp - file_modification_date(file)) > 1204800:
+                if (timestamp - file_modification_date(file)) > 1209600:
                     os.remove(file)
 
     def child_value_changed(self, child_value):
