@@ -19,7 +19,7 @@ from smks_studio.flow.supa_nexus.dpa.file.work_file import Work
 def configure_blender_from_env_and_project_settings(env, project_settings, scene=None):
     """
     Find in environment if there are special keys for blender settings (especially when rendering)
-    If not use `project_settings` to configuring blender
+    Otherwise it uses `project_settings` to configure blender
 
     List of env variables and settings keys:
      * SMKS_BLENDER_RENDER_ENGINE / render_engine --> CYCLES or EEVEE
@@ -172,6 +172,11 @@ class BlenderWork(Work):
         scene.render.use_placeholder = False
 
     def apply_cycles_settings(self, settings, scene):
+        """
+        Configure cycles settings from project settings
+        expected settings:
+         * render_device --> CPU or GPU
+        """
         render_device = settings.get("render_device")
         if render_device:
             scene.cycles.device = settings.get("render_device")
@@ -217,8 +222,8 @@ class BlenderWork(Work):
         Configure rendering settings
 
         Uses os environment variable and task settings (from get_settings() method)
-        for configuring blender settings from this. It use first os environment variables
-        if exist (for rendering especially), otherwise it use settings dict
+        for configuring blender settings from this. It uses first os environment variables
+        if exists (for rendering especially), otherwise it uses settings dict
 
         @see :py:func:`apply_settings_from_env_and_settings`
         :param bpy.types.Scene scene: if not given, it will use the current scene
@@ -257,9 +262,9 @@ class BlenderWork(Work):
 
     def _configure_compo_node_path(self, node, render_path):
         """
-        Configure node from compo tree and define their path from
+        Configures node from compo tree and define their path from
         render_path and the layer their are connected to
-        If their are crypto pass in the node, the path will contain "_Crypto" in addition
+        If there are crypto pass in the node, the path will contain "_Crypto" in addition
         """
         view_layer = ''
         for input in node.inputs.values():
