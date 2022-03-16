@@ -59,11 +59,11 @@ class BuildAfterEffectsWorkJob(AfterEffectsJob):
         """
         from smks_studio.flow.burrow.products.images.render import RenderProduct
         import tempfile
+        task = self._work.get_task()
         self._work.file.add_to_versioning()
-        settings = self._work._task.get_settings().as_dict()
+        settings = task.get_settings().as_dict()
         self._init_tmp_path = tempfile.NamedTemporaryFile(prefix="SMKS_INIT", suffix=".aep",
                                                           delete=False).name
-        task = self._work._task
         if not task.outputs:
             render_product = task.outputs.add('', RenderProduct)
             render_product.add_to_versioning()
@@ -83,7 +83,7 @@ class BuildAfterEffectsWorkJob(AfterEffectsJob):
                 height=settings["height"],
                 ocio_config_file=settings["ocio_config_file"],
                 rendering_color_space=settings["rendering_color_space"],
-                duration=self._work._task.get_montage().nb_frames.get()
+                duration=task.get_montage().nb_frames.get()
             ),
             [],
             outputs
