@@ -296,6 +296,10 @@ class VersaSystem(VersioningSystem):
         ]))
 
     def is_unnamed_version(self, revision_id):
+        """
+        Return True if the revision is not an official version (generally a basic save)
+        The history return a path rather than an id for basic save
+        """
         return isinstance(revision_id, basestring) and os.path.split(revision_id)[0]
 
     def get_history(self, file, **kwargs):

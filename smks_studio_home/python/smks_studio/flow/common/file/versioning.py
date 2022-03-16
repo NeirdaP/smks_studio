@@ -223,6 +223,12 @@ class VersioningSystem(smks_flow.SmksObject):
         """
         raise NotImplementedError()
 
+    def is_unnamed_version(self, revision_id):
+        """
+        Return True if the revision is not an official version (generally a basic save)
+        """
+        raise NotImplementedError()
+
     def add_to_versioning(self, file):
         """
         Register the file in the versioning system

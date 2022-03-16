@@ -144,6 +144,10 @@ class ReversionSystem(VersioningSystem):
         return rvs.is_reversioned
 
     def is_unnamed_version(self, revision_id):
+        """
+        Return True if the revision is not an official version (generally a basic save)
+        Reversion name basic save with a "_w_"
+        """
         return '_w_' in revision_id
 
     def add_to_versioning(self, file):
