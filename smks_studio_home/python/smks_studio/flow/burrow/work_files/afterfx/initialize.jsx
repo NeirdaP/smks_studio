@@ -193,11 +193,12 @@ for (var i=0; i<outputs.length; i++)
 
         // find PNG template, normally it will not but Inch'Allah it would be
         var template_to_apply = "";
-        for (var t_id in om.templates)
+        for (var t_id=0; t_id<om.templates.length; t_id++)
         {
             var template = om.templates[t_id];
+            stderr.writeln(template)
             // find template for sequence PNG
-            if (template.search("PNG")>=0)
+            if (template.indexOf("PNG", 0)>=0)
             {
                 template_to_apply = template;
                 break;
@@ -205,10 +206,11 @@ for (var i=0; i<outputs.length; i++)
             // take at least images sequence if no PNG
             // "quence" rather than "sequence" because After is set in french
             // and its settings so on (-_- )
-            if (template.search("quence")>=0 && template.search("multiple")<0)
+            if (template.indexOf("quence", 0)>=0 && template.indexOf("multiple", 0)<0)
             {
                 template_to_apply = template;
             }
+
         }
 
         if (template_to_apply.length) // apply template if found
