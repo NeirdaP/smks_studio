@@ -199,11 +199,14 @@ class KitsuClient(ProdTrackerClient):
         else:
             sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name)
         if not sequence:
-            logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find sequence {}".format(sequence_name))
+            logging.getLogger("kabaret.smks_studio.kitsu").warning(
+                "Cannot find sequence {} in kitsu".format(sequence_name)
+            )
             return None
         shot = gazu.shot.get_shot_by_name(sequence, shot_name)
         if not shot:
-            logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find shot {} in {}".format(shot_name, sequence_name))
+            logging.getLogger("kabaret.smks_studio.kitsu").warning(
+                "Cannot find shot {} in {}".format(shot_name, sequence_name))
             return None
         return shot["id"]
 
