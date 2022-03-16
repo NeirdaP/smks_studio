@@ -579,11 +579,11 @@ class LookdevContext(BlenderContext):
 
         if not os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
             if not bpy.app.background:
-                self._work.apply_blender_settings()
+                self._work.configure_blender()
             else:
                 @persistent
                 def load_handler(scene):
-                    self._work.apply_blender_settings(scene)
+                    self._work.configure_blender(scene)
                 bpy.app.handlers.render_init.append(load_handler)
 
         if not bpy.app.background:
@@ -937,7 +937,7 @@ class BlenderLookdevWork(BlenderWork):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 attributes_io.transfer_data_from_json(input.get_direct_read_path())
                 handled = True
-        if not handled:
+
             if ext == ".abc":
                 print("Import Alembic {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
@@ -965,8 +965,9 @@ class BlenderLookdevWork(BlenderWork):
                 blender_utils.remove(existing_objects)
                 createLookdev.rename_root(asset_type, asset_name)
                 createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
-            else:
-                super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
+                handled = True
+        if not handled:
+            super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 
 
     def configure_scene(self, worker, source_path):

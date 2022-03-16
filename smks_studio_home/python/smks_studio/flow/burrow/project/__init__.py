@@ -294,6 +294,15 @@ class CommonResources(SmksObject, FolderMixin):
         return path
 
 
+class NamingConventionChoices(flow.values.ChoiceValue):
+
+    def choices(self):
+        from smks_core import naming_conventions
+        conventions = naming_conventions.get_convention_names()
+
+        return conventions
+
+
 # TODO: move all Settings class to settings module (which already exists and has the few classes)
 class GlobalSettings(SmksObject):
     """
@@ -306,6 +315,7 @@ class GlobalSettings(SmksObject):
     """
     ICON = "settings"
 
+    naming_convention = flow.Param([], NamingConventionChoices)
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)
@@ -332,16 +342,13 @@ class GlobalSettings(SmksObject):
 
 class BlenderRenderingSettings(SmksObject):
     engine = flow.Param(BlenderEngineValue.default_value(), BlenderEngineValue)
-    samples = flow.Param(1024)
-    tiles_size = flow.Param(32)
-    adaptive_threshold = flow.Param(0.0001)
     device = flow.Param(RenderDeviceValue.default_value(), RenderDeviceValue)
 
 
 class RenderingSettings(SmksObject):
     ICON = 'settings'
 
-    format = flow.Param('png', ImageExtensionValue)
+    format = flow.Param('exr (multichannel)', ImageExtensionValue)
 
     blender_local = flow.Child(BlenderRenderingSettings).ui(expanded=True)
     blender_farm = flow.Child(BlenderRenderingSettings).ui(expanded=True)
@@ -360,9 +367,6 @@ class RenderingSettings(SmksObject):
         ret = dict(
             render_engine=blender_settings.engine.get(),
             render_format=self.format.get(),
-            render_samples=blender_settings.samples.get(),
-            render_tiles_size=blender_settings.tiles_size.get(),
-            render_adaptive_threshold=blender_settings.adaptive_threshold.get(),
             render_device=blender_settings.device.get(),
         )
         return ret

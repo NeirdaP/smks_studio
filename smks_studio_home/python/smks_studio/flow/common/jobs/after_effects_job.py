@@ -3,36 +3,45 @@
 # """
 
 import os
+import logging
 
 from kabaret import flow
 
-from .local_job import PythonLocalJob, LocalJobLogEditAction
-from ..action.blender import BlenderEdit
+from .local_job import PythonLocalJob
 
 
-class AfterFXJob(PythonLocalJob):
+class AfterEffectsJob(PythonLocalJob):
+    """
+    Python job which run After with a JS script. This process uses after_effects_worker.jsx
+    which handle some stuff to make the Job work
+    (streams out/err, javascript utils, project file management, ...)
+    """
 
     _parent = flow.Parent(3)
     _task = flow.Parent(2)
 
     def get_environment_namespace(self):
         try:
-            return "AfterFX", self._task.get_environment_namespace()
+            return "AfterEffects", self._task.get_environment_namespace()
         except AttributeError:
-            return "AfterFX"
+            return "AfterEffects"
 
-    def get_afterfx_exe(self):
-        from ..action.afterfx import AfterFXEdit
+    def get_after_effects_exe(self):
+        from ..action.after_effects import AfterEffectsEdit
         env = self.root().project().get_environment(self.get_environment_namespace())
         try:
             return env.get_editor()
         except Exception:
             import traceback
             traceback.print_exc()
-        return AfterFXEdit.get_default_executable('')
+        return AfterEffectsEdit.get_default_executable('')
     
     def get_job_jsx_script(self):
         """
+        Return the javascript file to execute, if the job has to handle a result
+        from the script (e.g. the list of created items), the script should print
+        in output the value as a json string, it will be loaded and handled by the
+        job at the end. For debugging, please print in stderr.
         :return: the js script to execute for the job
         :rtype: str 
         """
@@ -48,18 +57,22 @@ class AfterFXJob(PythonLocalJob):
     def get_script_timeout(self):
         """
         :return: the delay of the script (in seconds), after this time, the job
-        will be killed (it prevent AfterFX to stay alive so long after the job has been finished)
+        will be killed (it prevent AfterEffects to stay alive so long after the job has been finished)
         :rtype: float
         """
         return 120
 
     def handle_result(self, result):
+        """
+        callback called when the job ended
+        :param result: outputs returned by AfterEffects
+        """
         return
 
     def _handle_error(self, error_path, return_code):
         """
         :param error_path:
-        :param return_code: After FX always return 1 so do not handle it
+        :param return_code: After Effects always return 1 so do not handle it
         :return:
         """
         import logging
@@ -88,17 +101,16 @@ class AfterFXJob(PythonLocalJob):
         import subprocess
         import tempfile
         import json
-        import shutil
-        import logging
         import codecs
-        from smks_studio.flow.common.dcc_scripts import afterfx
+
+        from smks_studio.flow.common.dcc_scripts import after_effects
         from smks_studio.utils.process import watch_process
         worker.set_log_filename(self.get_log_filename())
 
         worker_path = os.path.abspath(
-            str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')))
+            str(os.path.join(os.path.dirname(after_effects.__file__), 'after_effects_worker.jsx')))
 
-        exe_path = self.get_afterfx_exe()
+        exe_path = self.get_after_effects_exe()
         env = self.get_environment_dict()
         
         output_path = tempfile.NamedTemporaryFile(prefix='KabaretAfterLog', suffix='.log',

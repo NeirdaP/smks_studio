@@ -3,7 +3,7 @@
 # """
 from kabaret import flow
 
-from smks_studio.flow.burrow.work_files.afterfx import AfterFXWork
+from smks_studio.flow.burrow.work_files.after_effects import AfterEffectsWork
 from smks_studio.flow.burrow.products.images.render import SendRenderToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
@@ -23,19 +23,33 @@ class PolishTask(ShotProductTask):
     ICON = 'polish'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
 
+    def __init__(self, parent, name):
+        super(PolishTask, self).__init__(parent, name)
+        if not self.outputs:
+            product = self.outputs.add('', self.get_default_product_type())
+            product.main_source.set(self.default_work())
+
+        # Tweak because a scumbag named Raph asked to change AfterFX to AfterEffects
+        for work in self.works.mapped_items():
+            if not work.file.path_extension():  # these work lose its type
+                self.works.change_type(work.name(), AfterEffectsWork)
+
     @classmethod
     def departments(cls):
         from smks_studio.flow.common.user import UserDepartments
         return [UserDepartments.FX]
 
     def available_work_types(self):
-        return [AfterFXWork]
+        return [AfterEffectsWork]
 
     def get_default_work_type(self, for_basename=''):
-        return AfterFXWork
+        return AfterEffectsWork
 
     def available_product_types(self):
         return [PolishRenderProduct]
+
+    def get_default_product_type(self):
+        return PolishRenderProduct
 
     def default_product(self):
         for product in self.products.mapped_items():

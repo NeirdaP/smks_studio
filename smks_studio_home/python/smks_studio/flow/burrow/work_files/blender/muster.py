@@ -44,6 +44,11 @@ class EngineValue(muster_submit.SettingValue):
 
 class FormatValue(muster_submit.SettingValue):
 
+    def _fill_ui(self, ui):
+        if not ui.get("placeholder"):
+            default = self.get_default_value()
+            ui["placeholder"] = "Default: {} (from project settings)".format(default)
+
     def get_default_value(self):
         return self.root().project().settings.rendering.format.get()
 
@@ -198,18 +203,21 @@ class RenderSettingsGroup(muster_submit.SettingsGroup):
 
     _main_settings = flow.Parent()
 
-    cam_name = flow.Param('')
+    # cam_name = flow.Param('')
     layers = flow.Param(LayerChoices.get_default(), LayerChoices)
-    engine = flow.Param('', EngineValue)
+    use_simplify = flow.BoolParam(False)\
+        .ui(tooltip="Enable/Disable Blender \"simplify\" option before rendering")
+    # engine = flow.Param('', EngineValue)
     format = flow.Param('', FormatValue)
 
     def as_dict(self, namespace=None):
         if namespace is None:
             namespace = 'render'
         return self._with_namespace(namespace, dict(
-            cam_name=self.cam_name.get(),
+            # cam_name=self.cam_name.get(),
             layers=self.layers.get(),
-            engine=self.engine.resolved(),
+            use_simplify=self.use_simplify.get(),
+            # engine=self.engine.resolved(),
             format=self.format.resolved(),
         ))
 
@@ -360,7 +368,7 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
         return True
 
     def allow_context(self, context):
-        return True
+        return 'sub_form' not in context
 
     def reset(self):
         self.job_settings.reset()
@@ -476,8 +484,9 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         packet_size = settings_dict['job.packet_size']
         paused = settings_dict['job.paused']
 
-        cam_name = settings_dict['render.cam_name']
-        engine = settings_dict['render.engine']
+        # cam_name = settings_dict['render.cam_name']
+        # engine = settings_dict['render.engine']
+        use_simplify = settings_dict['render.use_simplify']
         layers = settings_dict['render.layers']
 
         frame_rate = settings_dict['image.frame_rate']
@@ -486,33 +495,43 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
         render_basename = render_folders.path_basename() + ".####"
         template_id = settings_dict['job.template'] or int(environment.muster_template.get_template_id())
 
+        jobs_ids = []
+
+        settings_override = {"render_use_simplify": use_simplify}
+
         if self.submit.job_settings.check_frames_job.get():
             project_name = str(self.root().project().name())
             job_folder_path = ['__Priority', project_name]
 
             frames = muster.format_frames_value_from_list((int(first), int((int(last) + int(first)) / 2), int(last)))
 
-            muster.submit_blender_render_job(
+            jobs_ids += muster.submit_blender_render_job(
                 template_id, dept, self._asset.name(),
-                scene_object, render_folders, render_basename, version, engine, cam_name,
+                scene_object, render_folders, render_basename, version, "", "",
                 frames, frame_rate, image_width, image_height, format, use_scene_settings,
-                environment, muster_template_params, layers=layers, pools='GPU', priority=10,
-                packet_size=1, paused=False, job_folder_path=job_folder_path
+                settings_override, environment, muster_template_params,
+                layers=layers, pools='GPU', priority=10,
+                packet_size=1, paused=False, job_folder_path=job_folder_path,
+                job_name_suffix=' CHECK FRAMES'
             )
+            # do not rerender these frames
+            first += 1
+            last += 1
 
         if not custom_frames:
             frames = muster.format_frames_value_from_range(first, last, step)
         else:
             frames = custom_frames
 
-        job_ids = muster.submit_blender_render_job(
+        jobs_ids += muster.submit_blender_render_job(
             template_id, dept, self._asset.name(),
-            scene_object, render_folders, render_basename, version, engine, cam_name,
+            scene_object, render_folders, render_basename, version, "", "",
             frames, frame_rate, image_width, image_height, format, use_scene_settings,
-            environment, muster_template_params, layers=layers, pools=pools, priority=priority,
+            settings_override, environment, muster_template_params, layers=layers,
+            pools=pools, priority=priority,
             packet_size=packet_size, paused=paused
         )
-        return job_ids
+        return jobs_ids
 
 
 class LookdevLastFrameValue(muster_submit.MontageValue):

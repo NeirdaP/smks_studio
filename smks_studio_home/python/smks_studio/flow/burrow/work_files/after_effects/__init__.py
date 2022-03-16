@@ -14,8 +14,8 @@ from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_kabaret.values.choices import SmksMultiChoice
 
 
-from smks_studio.flow.common.jobs.afterfx_job import AfterFXJob
-from smks_studio.flow.common.file.afterfx import AfterFXScript
+from smks_studio.flow.common.jobs.after_effects_job import AfterEffectsJob
+from smks_studio.flow.common.file.after_effects import AfterEffectsScript
 
 from smks_studio.flow.common.jobs.worker.worker import FakeWorker
 
@@ -26,7 +26,7 @@ from smks_studio.utils.flow_utils import ActionMirror
 from smks_studio.flow.muster import submit as muster_submit
 
 
-class BuildAfterFXWorkJob(AfterFXJob):
+class BuildAfterEffectsWorkJob(AfterEffectsJob):
     _work = flow.Parent(2)
 
     update = flow.BoolParam()
@@ -35,8 +35,11 @@ class BuildAfterFXWorkJob(AfterFXJob):
     publish_message = flow.Param()
 
     def __init__(self, parent, name):
-        super(BuildAfterFXWorkJob, self).__init__(parent, name)
+        super(BuildAfterEffectsWorkJob, self).__init__(parent, name)
         self._init_tmp_path = ""
+
+    def title(self):
+        return "Make {} Job".format(self._work.type_name())
 
     def get_job_jsx_script(self):
         return os.path.join(os.path.dirname(__file__), "initialize.jsx")
@@ -49,27 +52,45 @@ class BuildAfterFXWorkJob(AfterFXJob):
             self._work.do_publish(message, self.do_validate.get())
 
     def get_script_args(self):
+        """
+        TODO: move this code in Work class
+        :return: arguments to send to the build job script
+        --> work_path, task_name, settings_dict, inputs info, outputs paths
+        """
+        from smks_studio.flow.burrow.products.images.render import RenderProduct
         import tempfile
+        task = self._work.get_task()
         self._work.file.add_to_versioning()
-        settings = self._work._task.get_settings().as_dict()
+        settings = task.get_settings().as_dict()
         self._init_tmp_path = tempfile.NamedTemporaryFile(prefix="SMKS_INIT", suffix=".aep",
                                                           delete=False).name
+        if not task.outputs:
+            render_product = task.outputs.add('', RenderProduct)
+            render_product.add_to_versioning()
+
+        products = [output for output in task.get_outputs() if isinstance(output, RenderProduct)]
+        outputs = []
+        for product in products:
+            product.folder.add_to_versioning()
+            outputs.append(product.folder.path())
+
         return [
             self._init_tmp_path.replace('\\', '/'),
-            self._work._task.name(),
+            task.name(),
             dict(
                 frame_rate=settings["frame_rate"],
                 width=settings["width"],
                 height=settings["height"],
                 ocio_config_file=settings["ocio_config_file"],
                 rendering_color_space=settings["rendering_color_space"],
-                duration=self._work._task.get_montage().nb_frames.get()
+                duration=task.get_montage().nb_frames.get()
             ),
-            dict()
+            [],
+            outputs
         ]
 
 
-class FakeAfterFXWorker(FakeWorker):
+class FakeAfterEffectsWorker(FakeWorker):
     pass
 
 
@@ -101,23 +122,23 @@ class TemplatesChoices(SmksMultiChoice):
         return [self._choices[template] for template in self.get()]
 
 
-class AfterFXWork(Work):
+class AfterEffectsWork(Work):
 
     NODE_MARGINS = (40, 60)
 
-    # tools = flow.Child(AfterFXContextTools).ui(hidden=True)
+    # tools = flow.Child(AfterEffectsContextTools).ui(hidden=True)
 
-    def get_afterfx_context(self):
+    def get_after_effects_context(self):
         return self.tools
 
     def __init__(self, parent, name):
-        super(AfterFXWork, self).__init__(parent, name)
+        super(AfterEffectsWork, self).__init__(parent, name)
 
     def _injection_provider(self, slot_name, default_type):
-        return AfterFXScript
+        return AfterEffectsScript
 
     def get_build_work_job_type(self):
-        return BuildAfterFXWorkJob
+        return BuildAfterEffectsWorkJob
 
     def update_is_available(self):
         return True

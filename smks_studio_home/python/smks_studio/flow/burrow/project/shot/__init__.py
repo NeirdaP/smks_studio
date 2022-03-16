@@ -792,6 +792,11 @@ class Shot(TasksGroupTask):
     def get_settings(self):
         return self._film.settings
 
+    def get_settings_dict(self):
+        settings = self.root().project().settings.as_dict()
+        settings.update(self._film.settings.as_dict())
+        return settings
+
     def get_image_settings(self):
         return self._film.settings.image
 

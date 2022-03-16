@@ -632,3 +632,108 @@ class MayaPreBakeProduct(MayaAnimProduct):
                 product.file.do_publish(message, validate)
                 product.file.touch()
             self.do_publish(message, validate)
+
+
+class ForAfterEffectsProduct(MayaAnimProduct):
+    """
+    Exports a scene for the cam of the shot, and a locator for each character in the anim work.
+    This scene is destined for After Effects, where Laura can do whatever she does with it.
+    Locators are named with a null_ prefix, this is mandatory for After Effects to recognize it
+    """
+    FAMILY = "ForAfterEffects"
+
+    def build(self, job, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.asset import CharTask
+        from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask
+        from smks_core import naming_conventions
+        anim_work = self.main_source.get()
+        maya_utils.open_scene(anim_work.file.get_valid_filename())
+        self.file.add_to_versioning()
+        shot = self._anim.get_shot()
+
+        worker.set_progress(0, 100, "Initializing For After Effect Product")
+
+        # Get naming convention
+        naming_convention_name = self.root().project().get_settings().global_settings.naming_convention.get()
+        naming_convention = naming_conventions.get_convention(naming_convention_name)
+        STEPS = 7
+
+        worker.set_progress(1 / STEPS * 100, 100, "Creating camera")
+
+        # Get cam
+        cam_name = naming_convention.get_name("", "camera")
+
+        try:
+            shot_cam = shot.get_task_of_type(CameraTask).scene_cameras.get()[-1]
+        except IndexError:
+            shot_cam = "CM_{}:{}".format(shot.name(), cam_name)
+
+        shot_cam_shape = cmds.listRelatives(shot_cam, s=True)[0]
+        cam_transform, cam_shape = cmds.camera(name="{}_{}".format(shot.name(), cam_name))
+
+        # Rename created cam cause cmds.camera adds a 1 to it for some reason...
+        cam_transform = cmds.rename(cam_transform, "{}_{}".format(shot.name(), cam_name))
+        cam_shape = cmds.listRelatives(cam_transform, s=True)[0]
+
+        to_delete_list = cmds.parentConstraint(shot_cam, cam_transform)
+
+        # Create a dict that contains connected plugs, to disconnect them afterwards
+        connections = dict()
+        for at in cmds.listAttr(shot_cam_shape, k=True):
+            input_plug = "{}.{}".format(shot_cam_shape, at)
+            output_plug = "{}.{}".format(cam_shape, at)
+            cmds.connectAttr(input_plug, output_plug)
+            connections[input_plug] = output_plug
+        to_export = [cam_transform]
+
+        # Create a locator for each character and constrain it to it's head joint
+        for item in shot.casting.mapped_items():
+            if not isinstance(item.casted.get(), CharTask):
+                continue
+
+            namespace = item.reference_id.get()
+            head_ctrl = "{}:{}".format(namespace, naming_convention.get_name("head", "controller", side="middle"))
+
+            char_loc = cmds.spaceLocator(name="null_{}".format(namespace))[0]
+
+            to_delete_list.append(cmds.parentConstraint(head_ctrl, char_loc)[0])
+            to_export.append(char_loc)
+
+        worker.set_progress(2 / STEPS * 100, 100, "Baking constraints")
+        # Bake constraints
+        scene_range = shot.montage.get_scene_range()
+        cmds.bakeResults(to_export, time=scene_range)
+
+        worker.set_progress(3 / STEPS * 100, 100, "Deleting constraints")
+        # Delete constraints
+        cmds.delete(to_delete_list)
+
+        worker.set_progress(4 / STEPS * 100, 100, "Disconnecting attributes")
+        # Disconnect attributes
+        for key in connections.keys():
+            try:
+                cmds.disconnectAttr(key, connections.get(key))
+            except RuntimeError:
+                pass
+
+        worker.set_progress(5 / STEPS * 100, 100, "Exporting scene")
+        # Export
+        cmds.select(to_export)
+        cmds.file(self.file_path(), exportSelected=True, type="mayaAscii", force=True)
+
+        worker.set_progress(6 / STEPS * 100, 100, "Publishing")
+        if job.do_publish.get():
+            validate = job.do_validate.get()
+            try:
+                message = job.publish_message.get()
+            except AttributeError:
+                message = ""
+            if not message:
+                message = "Export Product From {}".format(self.name())
+
+                self.do_publish(message, validate)
+
+        worker.set_progress(100, 100, "Done")
+

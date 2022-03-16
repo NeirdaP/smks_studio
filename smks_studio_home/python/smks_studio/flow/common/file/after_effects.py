@@ -11,7 +11,7 @@ import kabaret.flow as flow
 
 from .file import PushAction, PullAction, File
 
-from smks_studio.flow.common.action.afterfx import AfterFXEdit
+from smks_studio.flow.common.action.after_effects import AfterEffectsEdit
 
 
 class InitializeScriptAction(flow.Action):
@@ -43,8 +43,8 @@ class InitializeScriptAction(flow.Action):
         self._file.do_init(self.get_settings(), [])
 
 
-class AfterFXScript(File):
-    ICON = 'afterfx'
+class AfterEffectsScript(File):
+    ICON = 'after_effects'
 
     task = flow.Parent()
 
@@ -53,7 +53,7 @@ class AfterFXScript(File):
         push_action = flow.Child(PushAction).ui(label="Push to Server")
 
     initialize = flow.Child(InitializeScriptAction).ui(hidden=True)
-    edit = flow.Child(AfterFXEdit).ui(hidden=True)
+    edit = flow.Child(AfterEffectsEdit).ui(hidden=True)
 
     SEQ_MATCHER = None
 
@@ -94,20 +94,20 @@ class AfterFXScript(File):
             if return_code > 1:
                 raise RuntimeError("\tJS ERROR\n%s\n\n\tJS Return Code\n%d" % (''.join(error_chars), return_code))
 
-    def call_afterfx_worker(self, js_script_path, *args):
-        return self.call_afterfx_worker_with_timeout(js_script_path, -1, *args)
+    def call_after_effects_worker(self, js_script_path, *args):
+        return self.call_after_effects_worker_with_timeout(js_script_path, -1, *args)
 
-    def call_afterfx_worker_with_timeout(self, js_script_path, timeout, *args):
+    def call_after_effects_worker_with_timeout(self, js_script_path, timeout, *args):
         import subprocess
         import tempfile
         import json
         import shutil
         import logging
         import codecs
-        from smks_studio.flow.organ.organ_procs import afterfx
+        from smks_studio.flow.organ.organ_procs import after_effects
         from smks_studio.utils.process import watch_process
 
-        worker_path =  os.path.abspath(str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')))
+        worker_path =  os.path.abspath(str(os.path.join(os.path.dirname(after_effects.__file__), 'after_effects_worker.jsx')))
         exe_path = self.edit._get_executable('')
 
         output_path = tempfile.NamedTemporaryFile(prefix='KabaretAfterLog', suffix='.log', delete=False).name.replace('\\', '/')
@@ -146,13 +146,13 @@ class AfterFXScript(File):
             return None
 
     def list_dependencies(self):
-        from smks_studio.flow.organ.organ_procs import afterfx
+        from smks_studio.flow.organ.organ_procs import after_effects
 
         dependencies = dict()
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'list_dependencies.jsx')).replace('\\',
+        js_script_path = str(os.path.join(os.path.dirname(after_effects.__file__), 'list_dependencies.jsx')).replace('\\',
                                                                                                                '/')
 
-        result = self.call_afterfx_worker(js_script_path)
+        result = self.call_after_effects_worker(js_script_path)
 
         for key, value in result.items():
             dependencies[value] = [0]
@@ -162,11 +162,11 @@ class AfterFXScript(File):
     def replace_paths_in_file(self, replacements, progress_visitor=None):
         import json
         from smks_studio.flow.common.file import find_frame_range
-        from smks_studio.flow.organ.organ_procs import afterfx
+        from smks_studio.flow.organ.organ_procs import after_effects
 
         MAX = 25
 
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'replace_dependencies.jsx')).replace('\\',
+        js_script_path = str(os.path.join(os.path.dirname(after_effects.__file__), 'replace_dependencies.jsx')).replace('\\',
                                                                                                                   '/')
         replacements_parameter = []
 
@@ -179,7 +179,7 @@ class AfterFXScript(File):
         errors = []
         while replacements_parameter[i:i+MAX]:
             try:
-                self.call_afterfx_worker_with_timeout(js_script_path, 2*MAX, json.dumps(replacements_parameter[i:i+MAX]))
+                self.call_after_effects_worker_with_timeout(js_script_path, 2*MAX, json.dumps(replacements_parameter[i:i+MAX]))
             except Exception as e:
                 errors.append(e)
             if progress_visitor:
@@ -196,7 +196,7 @@ class AfterFXScript(File):
         :return:
         """
         import json
-        from smks_studio.flow.organ.organ_procs import afterfx
+        from smks_studio.flow.organ.organ_procs import after_effects
 
         try:
             os.makedirs(self.path_dirname())
@@ -205,9 +205,9 @@ class AfterFXScript(File):
         with open(self.path(), 'w'):
             pass
 
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'initialize.jsx'))
+        js_script_path = str(os.path.join(os.path.dirname(after_effects.__file__), 'initialize.jsx'))
         timeout = 30+sum(10 if '.exr' in input[0] else 30 for input in inputs)
-        self.call_afterfx_worker_with_timeout(js_script_path, timeout,
+        self.call_after_effects_worker_with_timeout(js_script_path, timeout,
                                               self.main_comp_name(), json.dumps(settings), json.dumps(inputs))
         self.add_to_versioning()
         self.edit.run('')
@@ -218,16 +218,16 @@ class AfterFXScript(File):
         :return:
         """
         import json
-        from smks_studio.flow.organ.organ_procs import afterfx
+        from smks_studio.flow.organ.organ_procs import after_effects
 
         self.add_to_versioning()
 
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'import_files.jsx'))
-        self.call_afterfx_worker(js_script_path, self.main_comp_name(), json.dumps(inputs))
+        js_script_path = str(os.path.join(os.path.dirname(after_effects.__file__), 'import_files.jsx'))
+        self.call_after_effects_worker(js_script_path, self.main_comp_name(), json.dumps(inputs))
         self.edit.run('')
 
     def create_render(self, output_folder):
-        from smks_studio.flow.organ.organ_procs import afterfx
+        from smks_studio.flow.organ.organ_procs import after_effects
 
-        js_script_path = str(os.path.join(os.path.dirname(afterfx.__file__), 'create_render.jsx'))
-        self.call_afterfx_worker(js_script_path, self.main_comp_name(), output_folder.replace('\\', '/'))
+        js_script_path = str(os.path.join(os.path.dirname(after_effects.__file__), 'create_render.jsx'))
+        self.call_after_effects_worker(js_script_path, self.main_comp_name(), output_folder.replace('\\', '/'))
