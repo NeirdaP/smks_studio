@@ -10,7 +10,7 @@ from kabaret import flow
 from smks_studio.flow.common.action.environment import EditorEnvironments, Environment
 
 
-class AddAfterFXEnvironment(flow.Action):
+class AddAfterEffectsEnvironment(flow.Action):
 
     _environments = flow.Parent()
     environment_name = flow.SessionParam("")
@@ -42,21 +42,21 @@ class AddAfterFXEnvironment(flow.Action):
         return self.get_result(goto=env.oid())
 
 
-class AfterFXEnvironments(EditorEnvironments):
+class AfterEffectsEnvironments(EditorEnvironments):
 
-    NAMESPACE = "AfterFX"
+    NAMESPACE = "AfterEffects"
 
-    create_environment = flow.Child(AddAfterFXEnvironment)
+    create_environment = flow.Child(AddAfterEffectsEnvironment)
 
     def environment_type(self):
-        return AfterFXEnvironment
+        return AfterEffectsEnvironment
 
 
 class PhotoshopEnvironments(EditorEnvironments):
 
     NAMESPACE = "Photoshop"
 
-    create_environment = flow.Child(AddAfterFXEnvironment)
+    create_environment = flow.Child(AddAfterEffectsEnvironment)
 
     def environment_type(self):
         return PhotoshopEnvironment
@@ -87,7 +87,7 @@ class AdobeEnvironment(Environment):
         return file_content
 
 
-class AfterFXEnvironment(AdobeEnvironment):
+class AfterEffectsEnvironment(AdobeEnvironment):
     _EXE = "Support Files/AfterFX.exe"
     _LONG_NAME = "After Effects"
 

@@ -11,7 +11,7 @@ from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.browsing.browser import FolderBrowser
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.file.afterfx import AfterFXScript, InitializeScriptAction
+from smks_studio.flow.common.file.afterfx import AfterEffectsScript, InitializeScriptAction
 
 from smks_studio.utils.flow_utils import SyncWithDiskAction
 
@@ -67,7 +67,7 @@ class UpdateCutInputsAction(InitializeScriptAction):
         self._file.add_inputs(self._task.get_inputs())
 
 
-class CutComp(AfterFXScript):
+class CutComp(AfterEffectsScript):
 
     cut = flow.Parent()
 

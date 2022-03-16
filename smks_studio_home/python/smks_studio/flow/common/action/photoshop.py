@@ -26,7 +26,7 @@ class PhotoshopEdit(EditAction):
 
 
 @ExtensionBasedEditAction.add_editor
-class AfterFXEditor(AbstractEditor):
+class AfterEffectsEditor(AbstractEditor):
     
     LABEL = 'Photoshop'
     EDITOR_NAME = 'Photoshop'

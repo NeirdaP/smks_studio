@@ -74,7 +74,7 @@ class AEComp(FxFile):
     ICON = 'afterfx'
     NAME = 'After Effect'
 
-    # open = flow.Child(AfterFXEdit)
+    # open = flow.Child(AfterEffectsEdit)
 
     def path_extension(self):
         return 'aep'

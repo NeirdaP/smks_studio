@@ -751,7 +751,7 @@ class ImagesList(AssetList):
 
     @classmethod
     def default_editors(cls):
-        return ['Photoshop', 'Illustrator', 'After FX', 'Nuke']
+        return ['Photoshop', 'Illustrator', 'After Effects', 'Nuke']
 
     @classmethod
     def default_extensions(cls):
@@ -764,7 +764,7 @@ class HDRIList(ImagesList):
 
     @classmethod
     def default_editors(cls):
-        return ['Photoshop', 'Illustrator', 'After FX', 'Nuke']
+        return ['Photoshop', 'Illustrator', 'After Effects', 'Nuke']
 
     @classmethod
     def default_extensions(cls):
