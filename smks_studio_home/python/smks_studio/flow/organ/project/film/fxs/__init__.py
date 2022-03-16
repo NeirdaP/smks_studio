@@ -71,7 +71,7 @@ class HouScene(FxFile):
 
 @FxFileChoice.register
 class AEComp(FxFile):
-    ICON = 'afterfx'
+    ICON = 'after_effects'
     NAME = 'After Effect'
 
     # open = flow.Child(AfterEffectsEdit)

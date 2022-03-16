@@ -14,7 +14,7 @@ class AddAfterEffectsEnvironment(flow.Action):
 
     _environments = flow.Parent()
     environment_name = flow.SessionParam("")
-    afterfx_version = flow.SessionParam("CC 2019")
+    after_effects_version = flow.SessionParam("CC 2019")
 
     CANCEL, OK = "Cancel", "Create"
 
@@ -32,7 +32,7 @@ class AddAfterEffectsEnvironment(flow.Action):
             self.message.set("Please define the environment name")
             return self.get_result(close=False)
 
-        version = self.afterfx_version.get()
+        version = self.after_effects_version.get()
         if not version:
             self.message.set("Please define the version of After Effects")
             return self.get_result(close=False)

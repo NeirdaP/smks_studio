@@ -326,6 +326,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
 
+    def get_task(self):
+        return self._task
+
     def get_direct_read_path(self):
         return self.file.get_direct_read_path()
 

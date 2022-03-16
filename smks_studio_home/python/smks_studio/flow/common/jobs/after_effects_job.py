@@ -12,7 +12,7 @@ from .local_job import PythonLocalJob
 
 class AfterEffectsJob(PythonLocalJob):
     """
-    Python job which run After with a JS script. This process uses afterfx_worker.jsx
+    Python job which run After with a JS script. This process uses after_effects_worker.jsx
     which handle some stuff to make the Job work
     (streams out/err, javascript utils, project file management, ...)
     """
@@ -26,8 +26,8 @@ class AfterEffectsJob(PythonLocalJob):
         except AttributeError:
             return "AfterEffects"
 
-    def get_afterfx_exe(self):
-        from ..action.afterfx import AfterEffectsEdit
+    def get_after_effects_exe(self):
+        from ..action.after_effects import AfterEffectsEdit
         env = self.root().project().get_environment(self.get_environment_namespace())
         try:
             return env.get_editor()
@@ -103,14 +103,14 @@ class AfterEffectsJob(PythonLocalJob):
         import json
         import codecs
 
-        from smks_studio.flow.common.dcc_scripts import afterfx
+        from smks_studio.flow.common.dcc_scripts import after_effects
         from smks_studio.utils.process import watch_process
         worker.set_log_filename(self.get_log_filename())
 
         worker_path = os.path.abspath(
-            str(os.path.join(os.path.dirname(afterfx.__file__), 'afterfx_worker.jsx')))
+            str(os.path.join(os.path.dirname(after_effects.__file__), 'after_effects_worker.jsx')))
 
-        exe_path = self.get_afterfx_exe()
+        exe_path = self.get_after_effects_exe()
         env = self.get_environment_dict()
         
         output_path = tempfile.NamedTemporaryFile(prefix='KabaretAfterLog', suffix='.log',

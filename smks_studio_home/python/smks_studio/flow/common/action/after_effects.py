@@ -20,7 +20,6 @@ class AfterEffectsEnv(object):
         self._env = env
         self._set_up = False
 
-
     def get_env(self):
         if not self._set_up:
             self.setup()
@@ -33,15 +32,15 @@ class AfterEffectsEnv(object):
 
 class AfterEffectsEdit(EditAction):
 
-    ICON = 'afterfx'
+    ICON = 'after_effects'
 
     EDITOR_NAME = 'AfterEffects'
     PLUGINS_PATH = r"T:\TOOLZ\plugins\AE"
 
-    _afterfx_file = flow.Parent()
+    _after_effects_file = flow.Parent()
 
     def _get_edited_object(self):
-        return self._afterfx_file
+        return self._after_effects_file
 
     def get_environment_dict(self, button, for_rendering=False):
         import glob

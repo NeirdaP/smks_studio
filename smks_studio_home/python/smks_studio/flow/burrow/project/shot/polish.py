@@ -3,7 +3,7 @@
 # """
 from kabaret import flow
 
-from smks_studio.flow.burrow.work_files.afterfx import AfterEffectsWork
+from smks_studio.flow.burrow.work_files.after_effects import AfterEffectsWork
 from smks_studio.flow.burrow.products.images.render import SendRenderToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
