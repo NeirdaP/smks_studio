@@ -27,7 +27,7 @@ class PolishTask(ShotProductTask):
         super(PolishTask, self).__init__(parent, name)
         if not self.outputs:
             product = self.outputs.add('', self.get_default_product_type())
-            product.main_source = self.default_work()
+            product.main_source.set(self.default_work())
 
     @classmethod
     def departments(cls):
