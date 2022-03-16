@@ -328,8 +328,11 @@ class Asset(TasksGroupTask):
     def get_maya_settings_dict(self):
         return self.get_settings().get_maya_settings_dict()
 
-    def get_setting(self):
+    def get_settings(self):
         return self._assets.get_settings()
+
+    def get_settings_dict(self):
+        return self._assets.get_settings().as_dict()
 
 
 class LibraryTask(Asset):

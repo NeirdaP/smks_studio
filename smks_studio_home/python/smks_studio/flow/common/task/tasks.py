@@ -458,7 +458,7 @@ tr:nth-child(odd) { background: #b8d1f3; }
 class Tasks(SmksMap, FolderMixin):
 
     _parent = flow.Parent()
-    _tasks_group = flow.Parent(2)
+    _tasks_group = flow.Parent()
 
     add_task = flow.Child(AddTask)
 
