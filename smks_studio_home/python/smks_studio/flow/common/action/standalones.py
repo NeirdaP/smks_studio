@@ -15,7 +15,7 @@ from smks_studio.flow.common.action.rumba import RumbaEdit
 from smks_studio.flow.common.action.krita import KritaEdit
 from smks_studio.flow.common.action.blender import BlenderEdit
 from smks_studio.flow.common.action.resolve import ResolveEdit
-from smks_studio.flow.common.action.afterfx import AfterFXEdit
+from smks_studio.flow.common.action.after_effects import AfterEffectsEdit
 from smks_studio.flow.common.action.vrak import VrakEdit
 from smks_studio.flow.common.action.nuke import NukeEdit, NukeXEdit
 from smks_studio.flow.common.action.nuke_client_actions import NukeContextTools
@@ -173,7 +173,7 @@ class OpenEmptyResolveAction(ResolveEdit):
         return None
 
 
-class OpenEmptyAEAction(AfterFXEdit):
+class OpenEmptyAEAction(AfterEffectsEdit):
 
     def _get_edited_object(self):
         return None
