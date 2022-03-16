@@ -239,7 +239,7 @@ class OpenVideoWithAction(ActionMirror):
         return os.path.exists(self._product.movie.path())
 
 
-class CreateFolderAction(SmksAction):
+class InitializeRenderProductFolderAction(SmksAction):
     """
     Creates the folder product and add it to the versioning
     """
@@ -260,7 +260,7 @@ class RenderProduct(FolderProduct):
     publish = SmksRelative(default_type=flow.Action)
     open_with = flow.Child(OpenWithAction)
     play_video = flow.Child(OpenVideoWithAction)
-    create = flow.Child(CreateFolderAction)
+    initialize_folder = flow.Child(InitializeRenderProductFolderAction)
     update_action = flow.Child(flow.Object).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
     send_to_prod_tracker = flow.Child(SendRenderToProdTracker)
