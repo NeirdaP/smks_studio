@@ -399,30 +399,30 @@ class SmksMapField(MapField):
         tree = self.treeWidget()
         self._mapped_action_menu = QtWidgets.QMenu(tree)
 
-        top_w = _Widget(tree, QtWidgets.QHBoxLayout)
-        top_lo = top_w.layout()
+        top_widget = _Widget(tree, QtWidgets.QHBoxLayout)
+        top_layout = top_widget.layout()
 
         actions_menu = SmksActionsMenuButton(
-            self.session, self.oid, top_w, tree.show_action_dialog, 'Flow.menu'
+            self.session, self.oid, top_widget, tree.show_action_dialog, 'Flow.menu'
         )
-        top_lo.addWidget(actions_menu)
+        top_layout.addWidget(actions_menu)
 
         self._item_menu = ActionsMenu(self.treeWidget())
         self._item_menu.hide()
 
-        self._summary = ObjectSummary(self.session, top_w)
+        self._summary = ObjectSummary(self.session, top_widget)
         self._summary.load_summary(self.oid)
-        top_lo.addWidget(self._summary)
-        top_lo.addStretch()
+        top_layout.addWidget(self._summary)
+        top_layout.addStretch()
         if self.ui_config.get('show_filter', False):
-            self._filter_edit = MapFieldFilterLineEdit(top_w, self)
+            self._filter_edit = MapFieldFilterLineEdit(top_widget, self)
             self._filter_edit.setVisible(False)
             self._filter_edit.setPlaceholderText("Filter...")
-            top_lo.addWidget(self._filter_edit)
+            top_layout.addWidget(self._filter_edit)
 
         self.setIcon(0, self._get_config_icon())
         self.setText(0, self._label)
-        self.setItemWidget(1, top_w)
+        self.setItemWidget(1, top_widget)
         self.show_may_have_children()
 
     def _build_children_step(self):
@@ -441,11 +441,11 @@ class SmksMapField(MapField):
     def build_children(self):
         tree = self.treeWidget()
 
-        w = _Widget(tree)
-        lo = w.layout()
-        resizer = event_filters.MouseResizer(w, self.update_height, horizontal=False)
+        main_widget = _Widget(tree)
+        lo = main_widget.layout()
+        resizer = event_filters.MouseResizer(main_widget, self.update_height, horizontal=False)
         resizer.propagate_events = False
-        w.installEventFilter(resizer)
+        main_widget.installEventFilter(resizer)
 
         if self.ui_config.get("inline_view", False):
             self._map_tree = SmksMapFieldInline(self, None)
@@ -479,7 +479,7 @@ class SmksMapField(MapField):
         if default_height:
             self._map_tree.setSizeHint(999, default_height)
 
-        self.addChild(_SmksMapField(self, w))
+        self.addChild(_SmksMapField(self, main_widget))
         self.addChild(SmksSpaceField(self, 5))
         if self._filter_edit:
             self._filter_edit.show()
