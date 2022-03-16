@@ -10,11 +10,11 @@ from kabaret import flow
 from smks_studio.flow.common.action.environment import EditorEnvironments, Environment
 
 
-class AddAfterFXEnvironment(flow.Action):
+class AddAfterEffectsEnvironment(flow.Action):
 
     _environments = flow.Parent()
     environment_name = flow.SessionParam("")
-    afterfx_version = flow.SessionParam("CC 2019")
+    after_effects_version = flow.SessionParam("CC 2019")
 
     CANCEL, OK = "Cancel", "Create"
 
@@ -32,7 +32,7 @@ class AddAfterFXEnvironment(flow.Action):
             self.message.set("Please define the environment name")
             return self.get_result(close=False)
 
-        version = self.afterfx_version.get()
+        version = self.after_effects_version.get()
         if not version:
             self.message.set("Please define the version of After Effects")
             return self.get_result(close=False)
@@ -42,21 +42,21 @@ class AddAfterFXEnvironment(flow.Action):
         return self.get_result(goto=env.oid())
 
 
-class AfterFXEnvironments(EditorEnvironments):
+class AfterEffectsEnvironments(EditorEnvironments):
 
-    NAMESPACE = "AfterFX"
+    NAMESPACE = "AfterEffects"
 
-    create_environment = flow.Child(AddAfterFXEnvironment)
+    create_environment = flow.Child(AddAfterEffectsEnvironment)
 
     def environment_type(self):
-        return AfterFXEnvironment
+        return AfterEffectsEnvironment
 
 
 class PhotoshopEnvironments(EditorEnvironments):
 
     NAMESPACE = "Photoshop"
 
-    create_environment = flow.Child(AddAfterFXEnvironment)
+    create_environment = flow.Child(AddAfterEffectsEnvironment)
 
     def environment_type(self):
         return PhotoshopEnvironment
@@ -87,7 +87,7 @@ class AdobeEnvironment(Environment):
         return file_content
 
 
-class AfterFXEnvironment(AdobeEnvironment):
+class AfterEffectsEnvironment(AdobeEnvironment):
     _EXE = "Support Files/AfterFX.exe"
     _LONG_NAME = "After Effects"
 

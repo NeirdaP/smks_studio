@@ -414,10 +414,10 @@ class FxFileChoice(flow.values.ChoiceValue):
 
 @FxFileChoice.register
 class AEComp(FxFile):
-    ICON = 'afterfx'
+    ICON = 'after_effects'
     NAME = 'After Effect'
 
-    # open = flow.Child(AfterFXEdit)
+    # open = flow.Child(AfterEffectsEdit)
 
     def path_extension(self):
         return 'aep'

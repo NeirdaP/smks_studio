@@ -13,13 +13,12 @@ import kabaret.flow as flow
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
 
-class AfterFXEnv(object):
+class AfterEffectsEnv(object):
 
     def __init__(self, env):
-        super(AfterFXEnv, self).__init__()
+        super(AfterEffectsEnv, self).__init__()
         self._env = env
         self._set_up = False
-
 
     def get_env(self):
         if not self._set_up:
@@ -31,22 +30,22 @@ class AfterFXEnv(object):
         logging.getLogger('kabaret.smks_studio.organ').debug('Setting Up %s Environment...' % self.__class__.__name__)
 
 
-class AfterFXEdit(EditAction):
+class AfterEffectsEdit(EditAction):
 
-    ICON = 'afterfx'
+    ICON = 'after_effects'
 
-    EDITOR_NAME = 'AfterFX'
+    EDITOR_NAME = 'AfterEffects'
     PLUGINS_PATH = r"T:\TOOLZ\plugins\AE"
 
-    _afterfx_file = flow.Parent()
+    _after_effects_file = flow.Parent()
 
     def _get_edited_object(self):
-        return self._afterfx_file
+        return self._after_effects_file
 
     def get_environment_dict(self, button, for_rendering=False):
         import glob
         import shutil
-        env_dict = super(AfterFXEdit, self).get_environment_dict(button, for_rendering)
+        env_dict = super(AfterEffectsEdit, self).get_environment_dict(button, for_rendering)
         ae_extension_folder = os.path.join(os.path.dirname(self._get_executable(button)), "Plug-ins", "Extensions")
 
         for file in glob.glob(os.path.join(self.PLUGINS_PATH, "*.aex")):
@@ -57,10 +56,10 @@ class AfterFXEdit(EditAction):
 
 
 @ExtensionBasedEditAction.add_editor
-class AfterFXEditor(AbstractEditor):
+class AfterEffectsEditor(AbstractEditor):
     
-    LABEL = 'AfterFX'
-    EDITOR_NAME = 'AfterFX'
+    LABEL = 'AfterEffects'
+    EDITOR_NAME = 'AfterEffects'
 
 
     @classmethod

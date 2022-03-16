@@ -8,7 +8,7 @@ from smks_kabaret.values.choices import FilterChoices, ClearChoices, SelectAllCh
 # smks_studio.flow.organ imports
 from smks_studio.flow.common.browsing.browser import Browser
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
-from smks_studio.flow.common.file.afterfx import AfterFXScript, InitializeScriptAction
+from smks_studio.flow.common.file.after_effects import AfterEffectsScript, InitializeScriptAction
 
 from smks_studio.utils.flow_utils import ActionMirror, OnValidateOptions
 from smks_studio.flow.common.file.versioning import PublishAll
@@ -201,7 +201,7 @@ class AddPolishInputsAction(InitializeScriptAction):
         self._file.do_init(self.get_settings(), inputs)
 
 
-class PolishTaskScript(AfterFXScript):
+class PolishTaskScript(AfterEffectsScript):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
 
@@ -233,7 +233,7 @@ class PolishTaskScript(AfterFXScript):
 
 class OpenAEScriptAction(ActionMirror):
 
-    ICON = "afterfx"
+    ICON = "after_effects"
     SHOW_IN_PARENT_INLINE = True
 
     _polish_parent = flow.Parent()
