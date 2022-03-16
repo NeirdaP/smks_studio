@@ -191,7 +191,7 @@ for (var i=0; i<outputs.length; i++)
         render = app.project.renderQueue.items.add(comp); // add a render item
         om = render.outputModule(1); // get output settings
 
-        // find PNG template, normally it will not but Inch'Halla it would be
+        // find PNG template, normally it will not but Inch'Allah it would be
         var template_to_apply = "";
         for (var t_id in om.templates)
         {
