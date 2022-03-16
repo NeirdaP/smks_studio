@@ -12,8 +12,8 @@ from .local_job import PythonLocalJob
 
 class AfterEffectsJob(PythonLocalJob):
     """
-    Python job which run After with a JS script. This process use afterfx_worker.jsx
-    which handle some stuff to make the Job works
+    Python job which run After with a JS script. This process uses afterfx_worker.jsx
+    which handle some stuff to make the Job work
     (streams out/err, javascript utils, project file management, ...)
     """
 
