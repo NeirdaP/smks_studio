@@ -886,20 +886,7 @@ class BlenderLookdevWork(BlenderWork):
 
     NUMBER_REGEX = re.compile(r"_0\d+")
 
-    def import_asset(self, abcPath):
-        """
-        import alembic asset from assetPath
-        """
-        import bpy
-        bpy.ops.wm.alembic_import(filepath=abcPath, relative_path=False)
-
     def rename_object(self, obj, asset_type, asset_name):
-        """
-        :param obj:
-        :param asset_type:
-        :param asset_name:
-        :return:
-        """
         obj.name = "{}_{}:{}.001".format(asset_type, asset_name, obj.name)
         try:
             obj.data.name = "{}_{}:{}".format(asset_type, asset_name, obj.name)
@@ -908,10 +895,6 @@ class BlenderLookdevWork(BlenderWork):
         return obj.name
 
     def add_initial_name_attribute(self, obj):
-        """
-        Add all extra (custom) attributes needed on [selected] obj
-        attribute list = [attribute_list]
-        """
         obj["initial_name"] = obj.name.rsplit('.', 1)[0]
         try:
             obj.data["initial_name"] = obj.data.name.rsplit('.', 1)[0]
@@ -919,15 +902,15 @@ class BlenderLookdevWork(BlenderWork):
             pass
 
     def clean_n_configure_meshes(self, meshes, asset_type, asset_name):
+        """
+        Apply Transform (Freeze transform in maya) and add initial name custom attributes and
+        rename every mesh with the name of the asset.
+        :param meshes: List of meshes
+        :param (str) asset_type: Type of the asset
+        :param (str) asset_name: Name of the asset
+        """
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
-        """
-        Create Lookdev scene by importing the alembic and reorganizing it properly.
-        Import the alembic
-        Create the collection and put the alembic inside
-        Reset all transforms
-        Add the "initial_name" a "smooth" extra attribute on every obj and obj.data
-        Save the scene
-        """
+
         for mesh in meshes:
             blender_utils.set_object_as_current(mesh)
             blender_utils.freeze_transforms([mesh])
