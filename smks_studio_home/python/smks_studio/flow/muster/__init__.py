@@ -778,6 +778,8 @@ class Muster(SmksObject):
         if not job_folder_path:
             job_folder_path = self.job_folder_path_task_by_department(dept, asset_name)
 
+        # Blender render options are limited so we defined env variables which will be handled
+        # by smks_studio.flow.burrow.work_files.blender.lighting.LightingContext
         jobs = []
         job_env = environment.get_env(scene_object.get_context_node(), for_rendering=True)
         job_env['SMKS_BLENDER_RENDER_FORMAT'] = str(format)
