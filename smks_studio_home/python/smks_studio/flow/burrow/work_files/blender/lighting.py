@@ -680,7 +680,7 @@ class ConstraintsObjectAction(SmksAction):
     def apply_constraint(self):
         import bpy
         import bmesh
-        from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices, mean_vector_list_position
+        from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices, compute_vectors_mean
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
         bpy.ops.object.mode_set(mode='OBJECT')
@@ -699,10 +699,13 @@ class ConstraintsObjectAction(SmksAction):
         bpy.ops.object.delete()
 
         bpy.context.view_layer.objects.active = bpy.data.objects[original_name]
-        selected_vertices, vertices_position = select_vertices(bpy.context.object.data, selected_vertices)
-        print(vertices_position)
-        mean_vector_position = mean_vector_list_position(vertices_position)
-        print(mean_vector_position, " mean vector position")
+        selected_index_vertices = select_vertices(bpy.context.object.data, selected_vertices)
+
+        vertices_position = [vertex.co for vertex in bpy.context.object.data.vertices
+                             if vertex.index in selected_index_vertices]
+
+        mean_vector_position = compute_vectors_mean(vertices_position)
+
         self.create_empty(original_name, offset_position=mean_vector_position)  # Empty is now selected
 
         bpy.context.view_layer.objects.active = bpy.data.objects[original_name]
@@ -1506,28 +1509,38 @@ class BlenderLightingWork(BlenderWork):
         set_back_alembic_to_valid(self.list_changed_elements)
 
     def check_n_configure_contraints_empty(self, worker):
+        """
+        Check all the empty with the custom attribute "parent_mesh" and
+         reconnect the vertex parent if it is not the case.
+        :param worker: Worker function
+        """
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender.utils import select_vertices
 
         for object in bpy.data.objects:
             if object.type == "EMPTY":
+
                 try:
                     # Custom attribute of class `ConstraintsObjectAction`
-                    original_mesh_name = object["parent_mesh"]
+                    connected_mesh_name = object["parent_mesh"]
                 except KeyError:
                     continue
+
+                if object.parent.name == connected_mesh_name:
+                    continue  # Empty already had his parent
+
                 selected_vertices = set()
                 for vertex in object.parent_vertices:
                     if vertex == 0:
                         continue
                     selected_vertices.add(vertex)
 
-                bpy.context.view_layer.objects.active = bpy.data.objects[original_mesh_name]
-                currently_selected_vertices, vertices_position = select_vertices(bpy.context.object.data,
-                                                                                 selected_vertices)
-                if len(currently_selected_vertices) < len(selected_vertices):
-                    worker.info("Problem occured with the mesh {}. Some vertices hasn't been found to "
-                                "parent the empty {}", original_mesh_name, object.name)
+                bpy.context.view_layer.objects.active = bpy.data.objects[connected_mesh_name]
+                currently_selected_index_vertices = select_vertices(bpy.context.object.data, selected_vertices)
+
+                if len(currently_selected_index_vertices) < len(selected_vertices):
+                    worker("Problem occured with the mesh {}. Some vertices hasn't been found to "
+                                "parent the empty {}", connected_mesh_name, object.name)
                     continue
 
                 bpy.ops.object.mode_set(mode='EDIT')
@@ -1721,7 +1734,7 @@ class BlenderLightingWork(BlenderWork):
                     if self.get_back_changed_alembic_to_valid not in bpy.app.handlers.save_pre:
                         bpy.app.handlers.save_pre.append(self.get_back_changed_alembic_to_valid)
 
-            self.check_n_configure_contraints_empty(worker=logging.getLogger("kabaret.smks_studio.blender"))
+            self.check_n_configure_contraints_empty(worker=logging.getLogger("kabaret.smks_studio.blender").info)
 
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").info("Errors happened during input update:\n-%s" %

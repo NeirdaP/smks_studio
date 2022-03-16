@@ -186,21 +186,16 @@ def find_object_unique_name(object_name, add_first_increment=False):
         except KeyError:
             return unique_name
 
-def mean_vector_list_position(vector_list):
+
+def compute_vectors_mean(vector_list):
     """
     :param vector_list: List of Vector in 3 dimension. Each vector need to have attributes x, y and z.
     :return: Tuple of the mean vector from all the vector list : (x,y,z)
     :rtype: (float, float, float)
     """
-    x_total = 0
-    y_total = 0
-    z_total = 0
-    for position_vector in vector_list:
-        x_total += position_vector.x
-        y_total += position_vector.y
-        z_total += position_vector.z
-    vector_number = len(vector_list)
-    return x_total/vector_number, y_total/vector_number, z_total/vector_number
+    import mathutils
+    result = sum((v for v in vector_list), start=mathutils.Vector(0, 0, 0))
+    return result / len(vector_list)
 
 
 def select_vertices(mesh, vertices_list):
@@ -209,13 +204,13 @@ def select_vertices(mesh, vertices_list):
     Warning : It will also deselect previous selection
     :param mesh: mesh object
     :param vertices_list: list of vertices or list of index [int]
-    :return: list of selected vertices and list of the position of the vertices
+    :return: list of  selected index vertices
     :rtype: (list)
     """
     import bpy
     import bmesh
     selected_vertices = []
-    vertices_position = []
+    # Here we use BMesh because data.vertices not allow to really select index.
     bm = bmesh.new()  # Create an empty BMesh
     bm.from_mesh(mesh)
 
@@ -237,12 +232,11 @@ def select_vertices(mesh, vertices_list):
 
             if vertex.index == selected_vertex_index:
                 vertex.select = True
-                selected_vertices.append(vertex)
-                vertices_position.append(vertex.co.xyz)
+                selected_vertices.append(vertex.index)
                 break
 
     bm.to_mesh(bpy.context.object.data)
-    return selected_vertices, vertices_position
+    return selected_vertices
 
 
 def list_dependencies_path():
