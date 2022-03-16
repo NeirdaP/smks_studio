@@ -256,6 +256,11 @@ class BlenderWork(Work):
         self.configure_compo_outputs(scene)
 
     def _configure_compo_node_path(self, node, render_path):
+        """
+        Configure node from compo tree and define their path from
+        render_path and the layer their are connected to
+        If their are crypto pass in the node, the path will contain "_Crypto" in addition
+        """
         view_layer = ''
         for input in node.inputs.values():
             if input.links:
@@ -269,6 +274,15 @@ class BlenderWork(Work):
         return view_layer, node.base_path
 
     def configure_compo_outputs(self, scene=None):
+        """
+        Blender does not configure compo output nodes when rendering so we have
+        to configure it automatically from the current render path
+        Also Blender does not give option for rendering a specific layer, so
+        if the environment variable SMKS_BLENDER_RENDER_LAYER is set, we enable
+        the rendering only for the corresponding layer
+        Since the actual rendered file comes from the compositing outputs, we
+        remove the rough frames at the end of process
+        """
         import tempfile
         import bpy
         from bpy.app.handlers import persistent
@@ -279,6 +293,7 @@ class BlenderWork(Work):
             except AttributeError:
                 scene = bpy.data.scenes[0]
 
+        # Active a specific layer if defined by the environment
         layer = os.getenv("SMKS_BLENDER_RENDER_LAYER")
         render_path = scene.render.filepath
         if layer:
@@ -286,6 +301,8 @@ class BlenderWork(Work):
 
             for view_layer in scene.view_layers:
                 view_layer.use = view_layer.name == layer
+
+        # Configure compositing outputs
         if scene.use_nodes and bpy.app.background:
             render_path = render_path.rsplit('.', 1)[0]
             for node in scene.node_tree.nodes:
@@ -296,7 +313,7 @@ class BlenderWork(Work):
                     else:
                         print("Render {} into {}".format(view_layer, node.base_path))
 
-            self._rendered = []
+            self._rendered = []  # ugly but well... i'm lazy
 
             @persistent
             def register_current_frame(scene):
