@@ -156,6 +156,36 @@ def import_media(images, proxy_res=(50, 100,), notify_progress=None):
     notify_progress("Images Imported", 100)
 
 
+def find_object_unique_name(object_name, add_first_increment=False):
+    """
+    Find a unique object name by incrementing it if already exists.
+    This function imitate the behavior of Blender with 3 digits. (001, 002, etc.)
+    :param object_name: Original basic basename
+    :param add_first_increment:
+    :return:
+    """
+    import bpy
+    unique_name = object_name
+
+    if add_first_increment:
+        num = 1
+        unique_name = '{}.{:03d}'.format(object_name, num)
+    else:
+        num = 0
+
+    try:
+        bpy.data.objects[unique_name]
+    except KeyError:
+        return unique_name
+
+    while True:
+        num += 1
+        unique_name = '{}.{:03d}'.format(object_name, num)
+        try:
+            bpy.data.objects[unique_name]
+        except KeyError:
+            return unique_name
+
 def mean_vector_list_position(vector_list):
     """
     :param vector_list: List of Vector in 3 dimension. Each vector need to have attributes x, y and z.
