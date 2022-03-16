@@ -91,7 +91,7 @@ class VersaSystem(VersioningSystem):
             return path
 
     @classmethod
-    def clean_bck_dir(cls):
+    def clean_backup_dir(cls):
         import tempfile
 
         timestamp = int(time.time())
@@ -111,8 +111,13 @@ class VersaSystem(VersioningSystem):
         self.server_address = (address, port)
 
     def backup(self, file):
+        """
+        copy the given file to make a backup in system temporary dir
+        use hash to make an unique name according to oid
+        :param smks_studio.flow.common.file.versioning.Versionable file:
+        """
         try:
-            file_path = file.working_path()
+            file_path = file.working_path()  # to handle local file
         except AttributeError:
             file_path = file.path()
 
@@ -130,7 +135,7 @@ class VersaSystem(VersioningSystem):
             hash, basename, timestamp, ext
         ))
         shutil.copyfile(file_path, bck_file)
-        self.clean_bck_dir()
+        self.clean_backup_dir()
 
     def send_command(self, message, timeout=5):
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
