@@ -17,15 +17,17 @@ import shutil
 
 from threading import Thread
 
+from six import string_types as basestring
+
 from kabaret import flow
 
 from .versioning import VersioningSystem
 from . import file_modification_date
 
+VERSA_BCK_DIR = "_VERSA_BCK"
+
 
 class VersaFileWatcher(Thread):
-
-    VERSA_DIR = "_VERSA_BCK"
 
     def __init__(self, vs_system, file, process):
         super(VersaFileWatcher, self).__init__()
@@ -34,41 +36,12 @@ class VersaFileWatcher(Thread):
         self.vs_system = vs_system
         self._continue = True
 
-    @classmethod
-    def clean_bck_dir(cls):
-        import tempfile
-
-        timestamp = int(time.time())
-        tmp_dir = os.path.join(tempfile.gettempdir(), cls.VERSA_DIR)
-
-        for element in os.listdir(tmp_dir):
-            file = os.path.join(tmp_dir, element)
-            if (timestamp - file_modification_date(file)) > 604800:
-                os.remove(file)
-
-    def backup(self):
-        import tempfile
-
-        try:
-            file_path = self.file.working_path()
-        except AttributeError:
-            file_path = self.file.path()
-
-        tmp_dir = os.path.join(tempfile.gettempdir(), self.VERSA_DIR)
-        timestamp = int(time.time())
-        try:
-            os.makedirs(tmp_dir)
-        except OSError:
-            pass
-        bck_file = os.path.join(tmp_dir, "%s%s" % (timestamp, os.path.basename(file_path)))
-        shutil.copyfile(file_path, bck_file)
-        self.clean_bck_dir()
-
     def run(self):
         try:
             file_path = self.file.working_path()
         except AttributeError:
             file_path = self.file.path()
+        time.sleep(10)
 
         logger = logging.getLogger("kabaret.smks_studio.file")
         logger.debug("Start watching %r" % file_path)
@@ -77,13 +50,13 @@ class VersaFileWatcher(Thread):
         last_backup = last_modification
 
         while self._continue and self.process.poll() is None:
-            time.sleep(3)
+            time.sleep(2)
             file_date = file_modification_date(file_path)
-            if (file_date - last_modification) > 60:
+            if (file_date - last_modification) > 30:
                 if self.file.can_publish()[0]:
                     self.vs_system.lock(self.file)
-                    if (file_date - last_backup) > 720:
-                        self.backup()
+                    if (file_date - last_backup) > 360:
+                        self.vs_system.backup(self.file)
                         last_backup = file_date
                     last_modification = file_date
 
@@ -108,6 +81,30 @@ class VersaSystem(VersioningSystem):
         for thread in self.threads.values():
             thread.join()
 
+    @classmethod
+    def _get_backup_dir(cls, user=False):
+        import tempfile
+        path = os.path.join(tempfile.gettempdir(), VERSA_BCK_DIR)
+        if user:
+            return os.path.join(path, getpass.getuser())
+        else:
+            return path
+
+    @classmethod
+    def clean_backup_dir(cls):
+        """
+        remove oldest backup (after 14 days)
+        """
+
+        timestamp = int(time.time())
+        tmp_dir = cls._get_backup_dir()
+
+        for root, folder, files in os.walk(tmp_dir):
+            for file in files:
+                file = os.path.join(root, file)
+                if (timestamp - file_modification_date(file)) > 1209600:
+                    os.remove(file)
+
     def child_value_changed(self, child_value):
         if child_value is self.address or child_value is self.port.get():
             self.set_server_address(self.address.get(), self.port.get())
@@ -115,7 +112,34 @@ class VersaSystem(VersioningSystem):
     def set_server_address(self, address, port=10042):
         self.server_address = (address, port)
 
-    def send_command(self, message):
+    def backup(self, file):
+        """
+        copy the given file to make a backup in system temporary dir
+        use hash to make an unique name according to oid
+        :param smks_studio.flow.common.file.versioning.Versionable file:
+        """
+        try:
+            file_path = file.working_path()  # to handle local file
+        except AttributeError:
+            file_path = file.path()
+
+        tmp_dir = self._get_backup_dir(user=True)
+        timestamp = int(time.time())
+        try:
+            os.makedirs(tmp_dir)
+        except OSError:
+            pass
+
+        hash = file.hex_hash()
+        basename, ext = os.path.splitext(os.path.basename(file_path))
+
+        bck_file = os.path.join(tmp_dir, "{}_{}_{}{}".format(
+            hash, basename, timestamp, ext
+        ))
+        shutil.copyfile(file_path, bck_file)
+        self.clean_backup_dir()
+
+    def send_command(self, message, timeout=5):
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
         try:
@@ -126,7 +150,7 @@ class VersaSystem(VersioningSystem):
 
         sock.sendall(message.encode())
 
-        ready = select.select([sock], [], [], 5)
+        ready = select.select([sock], [], [], timeout)
         data = []
         while ready[0]:
             data.append(sock.recv(1024))
@@ -169,8 +193,10 @@ class VersaSystem(VersioningSystem):
             self.send_command('add_folder "%s"' % file.path())
         else:
             self.send_command('add_file "%s"' % file.path())
-        data = json.dumps({'author': getpass.getuser(), 'message': "First Version",
-                           'versions': [self.get_valid_version()], 'from_head': not file.is_folder()})
+        data = json.dumps({
+            'author': getpass.getuser(), 'message': "First Version",
+            'versions': [self.get_valid_version()], 'from_head': not file.is_folder()
+        })
         self.send_command(list2cmdline(["publish", file.path().replace('\\', '/'), data]))
 
     def get_locker(self, file):
@@ -179,7 +205,7 @@ class VersaSystem(VersioningSystem):
         return locker, locker == getpass.getuser()
 
     def lock(self, file):
-        self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()))
+        self.send_command('lock "%s" %s' % (file.path(), getpass.getuser()), timeout=15)
         file.touch()
         file._mng.parent.touch()
 
@@ -276,14 +302,33 @@ class VersaSystem(VersioningSystem):
             if entry[0].startswith('V')
         ]))
 
+    def is_unnamed_version(self, revision_id):
+        """
+        Return True if the revision is not an official version (generally a basic save)
+        The history return a path rather than an id for basic save
+        """
+        return isinstance(revision_id, basestring) and os.path.split(revision_id)[0]
+
     def get_history(self, file, **kwargs):
         """
         Return the revisions list
         :return: list of tuple (id: variant, timestamp: int, author: str, message: str, versions: list)
         """
-        file = file.path()
-        entries = self.send_command("file_history \"%s\"" % file)
-        return [(entry[0], entry[4], entry[2], entry[3], entry[5]) for entry in entries]
+        entries = self.send_command("file_history \"%s\"" % file.path())
+        results = [(entry[0], entry[4], entry[2], entry[3], entry[5]) for entry in entries]
+        bck_path = self._get_backup_dir()
+        if kwargs.get('with_revisions'):  # list basic saves within backup directory
+            file_hash = file.hex_hash()
+            for root, folders, files in os.walk(bck_path):
+                for bck_file in files:
+                    if bck_file.startswith(file_hash):
+                        bck_file = os.path.join(root, bck_file)
+                        results.append([
+                            bck_file, file_modification_date(bck_file),
+                            os.path.split(root)[-1], "SAVE", []
+                        ])
+            results = sorted(results, key=lambda x: x[1], reverse=True)
+        return results
 
     def get_revision_entry(self, file, revision):
         """

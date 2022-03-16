@@ -51,7 +51,7 @@ class SmksObjectField(ObjectField):
     def _inspect_touch_event(self, oid):
         if oid == self.oid:
             self.build()
-            if self.expanded():
+            if self.isExpanded():
                 self.build_children()
             return True
         return False
@@ -264,6 +264,10 @@ class SmksFlowForm(FlowForm):
         self._build_timer.start(15)
 
     def sizeHint(self):
+        """
+        Process the recommended size for the dialog, it's calculated from children
+        size hints.
+        """
         height = 20
 
         columns_width = []
@@ -275,12 +279,15 @@ class SmksFlowForm(FlowForm):
             child = self.invisibleRootItem().child(i)
             for column in range(self.columnCount()):
                 widget = self.itemWidget(child, column)
+                width = child.sizeHint(column).width()
                 if widget:
                     widget.update()
                     height = height + widget.frameGeometry().height()
 
                     for j in range(child.childCount()):
-                        height = height + self.visualItemRect(child.child(j)).height()
-                columns_width[column] = max(columns_width[column], child.sizeHint(column).width())
+                        sub_size = self.visualItemRect(child.child(j))
+                        height = height + sub_size.height()
+                        width = max(width, sub_size.width())
+                columns_width[column] = max(columns_width[column], width)
 
         return QtCore.QSize(sum(columns_width) * 1.1, height * 1.1)

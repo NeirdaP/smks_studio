@@ -79,6 +79,24 @@ def file_modification_date(path):
         return stat.st_mtime
 
 
+def file_author(path):
+    """
+    http://stackoverflow.com/a/39501288/1709587
+    """
+
+    import os
+    import platform
+
+    if not os.path.exists(path):
+        return ""
+    if platform.system() == 'Windows':
+        raise NotImplementedError("Not implemented for windows")
+    else:
+        import pwd
+        stat = os.stat(path)
+        return pwd.getpwuid(stat.st_uid).pw_name
+
+
 def file_size(path):
     """
     http://stackoverflow.com/a/39501288/1709587
