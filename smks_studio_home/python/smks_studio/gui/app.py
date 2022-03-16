@@ -398,6 +398,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         import logging
 
         from qtpy import QtGui
+        from smks_studio.utils import color
         from smks_kabaret.flow.actors import Run_Action
 
         # Init GUI
@@ -430,6 +431,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         # head_q_color = QtGui.QColor(255, 0, 0)
         palette.setColor(QtGui.QPalette.Midlight, head_q_color)
         palette.setColor(QtGui.QPalette.Highlight, head_q_color.lighter())
+        palette.setColor(QtGui.QPalette.HighlightedText,  color.reverse_QColor(head_q_color))
 
         self.main_window_manager.install()
         mw.setWindowTitle("Smks Studio [{}]".format(self.session_name()))
