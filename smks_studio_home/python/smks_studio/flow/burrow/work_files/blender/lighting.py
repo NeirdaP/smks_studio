@@ -1792,8 +1792,8 @@ class BlenderLightingWork(BlenderWork):
 
     def configure_blender(self, scene=None):
         """
-        Set renter settings from Common Resources
-        :param scene:
+        configure render settings from the project render settings within CommonResource
+        :param bpy.types.Scene scene: blender scene to configure
         """
         import bpy
 
