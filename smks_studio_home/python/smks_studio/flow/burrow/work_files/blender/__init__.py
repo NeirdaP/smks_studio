@@ -324,7 +324,7 @@ class BlenderWork(Work):
                         print("Render {} into {}".format(view_layer, node.base_path))
                         node.mute = False
 
-            self._rendered = []  # ugly but well... i'm lazy
+            self._rendered = set()  # ugly but well... i'm lazy
 
             @persistent
             def register_current_frame(scene):
@@ -334,7 +334,7 @@ class BlenderWork(Work):
                             print("COMPO rendered to", node.base_path,
                                     len(os.listdir(os.path.dirname(node.base_path))))
                 scene.render.filepath = ""
-                self._rendered.append(scene.render.frame_path())
+                self._rendered.add(scene.render.frame_path())
 
             @persistent
             def remove_rough_render(scene):
@@ -342,7 +342,7 @@ class BlenderWork(Work):
                     try:
                         os.remove(rendered)
                     except OSError as e:
-                        print(e)
+                        print("Cannot remove {}".format(os.path.abspath(rendered)))
                     else:
                         print("{} Removed".format(os.path.abspath(rendered)))
 
