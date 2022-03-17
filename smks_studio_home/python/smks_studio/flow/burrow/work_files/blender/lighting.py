@@ -625,10 +625,10 @@ class ConstraintsObjectAction(SmksAction):
         original_obj = bpy.context.object
 
         if not original_obj.type == 'MESH':
-            logger.info("Selected object isn't a mesh")
+            logger.warning("Selected object isn't a mesh")
             return
         if bpy.context.mode == 'EDIT_MESH':
-            logger.info("You are already in Edit mode, please select a mesh in object mode")
+            logger.warning("You are already in Edit mode, please select a mesh in object mode")
             return
         bpy.ops.object.duplicate_move()
         duplicate_obj = bpy.context.object
@@ -691,7 +691,7 @@ class ConstraintsObjectAction(SmksAction):
                 selected_vertices.add(vertex)
 
         if not (len(selected_vertices) == 1 or len(selected_vertices) == 3):
-            logger.info("Number of vertices must be 1 or 3")
+            logger.warning("Number of vertices must be 1 or 3")
             bpy.ops.object.mode_set(mode='EDIT')
             return
 
@@ -748,7 +748,7 @@ class LockAssetForExport(SmksAction):
         asset_obj_lists = set()
 
         if not utils.selected_objects():
-            logger.info("You don't have selected object")
+            logger.warning("You don't have selected object")
         else:
             for obj in utils.selected_objects():
                 asset_col = next(col for col in utils.get_collections_hierarchy(obj) if col.get("reference_id"))
@@ -1519,7 +1519,7 @@ class BlenderLightingWork(BlenderWork):
 
         set_back_alembic_to_valid(self.list_changed_elements)
 
-    def check_n_configure_contraints_empty(self, worker):
+    def check_n_configure_contraints_empty(self):
         """
         Check all the empty with the custom attribute "parent_mesh" and
          reconnect the vertex parent if it is not the case.
@@ -1550,7 +1550,7 @@ class BlenderLightingWork(BlenderWork):
                 currently_selected_index_vertices = select_vertices(bpy.context.object.data, selected_vertices)
 
                 if len(currently_selected_index_vertices) < len(selected_vertices):
-                    worker("Problem occured with the mesh {}. Some vertices hasn't been found to "
+                    logging.getLogger("kabaret.smks_studio.blender").warning("Problem occured with the mesh {}. Some vertices hasn't been found to "
                                 "parent the empty {}", connected_mesh_name, object.name)
                     continue
 
@@ -1745,7 +1745,7 @@ class BlenderLightingWork(BlenderWork):
                     if self.get_back_changed_alembic_to_valid not in bpy.app.handlers.save_pre:
                         bpy.app.handlers.save_pre.append(self.get_back_changed_alembic_to_valid)
 
-            self.check_n_configure_contraints_empty(worker=logging.getLogger("kabaret.smks_studio.blender").info)
+            self.check_n_configure_contraints_empty()
 
             if errors:
                 logging.getLogger("kabaret.smks_studio.blender").info("Errors happened during input update:\n-%s" %
