@@ -327,7 +327,7 @@ class BlenderWork(Work):
                 for node in scene.node_tree.nodes:
                     if isinstance(node, bpy.types.CompositorNodeOutputFile):
                         if not node.mute:
-                            print("COMPO rendered to", os.path.dirname(node.base_path),
+                            print("COMPO rendered to", node.base_path,
                                     len(os.listdir(os.path.dirname(node.base_path))))
                 scene.render.filepath = ""
                 self._rendered.append(scene.render.frame_path())
