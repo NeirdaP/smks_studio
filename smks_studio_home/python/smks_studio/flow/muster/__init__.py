@@ -618,7 +618,7 @@ class Muster(SmksObject):
         job_env = dict()
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_WIDTH'] = str(width)
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
-        job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_CONFIG_NAME'] = image_extension
+        job_env['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
         i = 0
         max = len(render_node_names)

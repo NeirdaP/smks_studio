@@ -338,7 +338,7 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
         first = settings_dict['sequence.first']
         last = settings_dict['sequence.last']
         step = settings_dict['sequence.step']
-        image_extension = settings_dict['sequence.extension']
+        image_extension = ""  # settings_dict['sequence.extension'] --> let artist configure
         width = settings_dict['image.width']
         height = settings_dict['image.height']
         color_space = settings_dict['image.color_space']
@@ -457,7 +457,7 @@ class NukeWork(Work):
         except RuntimeError as e:
             pass
         else:
-            if keyshot:
+            if keyshot and keyshot is not self.get_task().get_shot():
                 keyshot_comp = keyshot.get_task_of_type(CompTask)
                 keyshot_comp = keyshot_comp.default_work()
                 if keyshot_comp:
@@ -533,6 +533,7 @@ class NukeWork(Work):
         main_source = self.main_source.get()
         main_source_path = ''
         main_read = None
+        settings = self.get_task().get_settings_dict()
 
         worker.set_progress(0, 100, 'Initializing Compo.')
 
@@ -600,7 +601,7 @@ class NukeWork(Work):
         nuke.scriptSaveAs(comp_script, overwrite=True)
 
         job.set_progress(70, 100, "Build Outputs")
-        self.build_write_nodes(is_update, origin_pos, max_y, worker)
+        self.build_write_nodes(is_update, origin_pos, max_y, settings, worker)
         self.configure_read_nodes(main_read, is_update, origin_pos, max_y, worker)
 
         job.set_progress(75, 100, "Saving")
@@ -609,12 +610,21 @@ class NukeWork(Work):
             job.set_progress(80, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
 
-    def build_write_nodes(self, is_update, origin_pos, max_y, worker):
+    def build_write_nodes(self, is_update, origin_pos, max_y, settings, worker):
+        """
+        :param is_update:
+        :param origin_pos:
+        :param max_y:
+        :param dict settings: settings dict, expected keys:
+         * sequence.extension -> output format (png, exr, ...)
+        :param smks_studio.flow.common.jobs.worker.worker.WorkerSession worker:
+        """
         import nuke  # @UnresolvedImport
         import os
 
         from smks_studio.flow.common.dcc_scripts.nuke import utils, smks_nodes
         from smks_studio.flow.burrow.project.shot.comp import CompTask
+        from smks_studio.flow.organ.organ_procs.nuke.py_render.out_config import OutConfig
 
         write_node = None
         out_node = nuke.toNode("Out")
@@ -657,7 +667,10 @@ class NukeWork(Work):
             worker.message("Making Output")
             write_node = nuke.nodes.Write(name="Output")
             smks_nodes.configure_write_node(write_node)
-            write_node["file_type"].setValue("png")
+            print(settings)
+            config = OutConfig.get_config(settings.get("sequence.extension"))
+            config.apply(write_node)
+
             write_node.setInput(0, out_dot)
 
             write_node['ypos'].setValue(max_y + self.NODE_MARGINS[0] * 6)
