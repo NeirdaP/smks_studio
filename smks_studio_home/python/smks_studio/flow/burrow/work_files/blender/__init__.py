@@ -270,8 +270,12 @@ class BlenderWork(Work):
         for input in node.inputs.values():
             if input.links:
                 if input.links[0].from_socket.node:
-                    view_layer = input.links[0].from_socket.node.name
-                    break
+                    try:
+                        view_layer = input.links[0].from_socket.node.layer
+                    except ValueError:
+                        view_layer = input.links[0].from_socket.node.name
+                    else:
+                        break
         node.base_path = render_path + '_' + view_layer
         if any('crypto' in layer.name.lower() for layer in node.layer_slots):
             node.base_path = node.base_path + '_Crypto'
