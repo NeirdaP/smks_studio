@@ -272,6 +272,9 @@ class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
     def run(self, button):
         if self._folder.can_publish()[0]:
             self._folder.do_publish("Publish from Validate", True)
+        else:
+            self._folder.do_validate_last_version()
+        self._folder.touch()
 
 
 class RenderFolder(ReviewableFolder):
