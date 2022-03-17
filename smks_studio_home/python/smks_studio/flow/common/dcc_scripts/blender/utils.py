@@ -156,6 +156,89 @@ def import_media(images, proxy_res=(50, 100,), notify_progress=None):
     notify_progress("Images Imported", 100)
 
 
+def find_object_unique_name(object_name, add_first_increment=False):
+    """
+    Find a unique object name by incrementing it if already exists.
+    This function imitate the behavior of Blender with 3 digits. (001, 002, etc.)
+    :param object_name: Original basic basename
+    :param add_first_increment:
+    :return:
+    """
+    import bpy
+    unique_name = object_name
+
+    if add_first_increment:
+        num = 1
+        unique_name = '{}.{:03d}'.format(object_name, num)
+    else:
+        num = 0
+
+    try:
+        bpy.data.objects[unique_name]
+    except KeyError:
+        return unique_name
+
+    while True:
+        num += 1
+        unique_name = '{}.{:03d}'.format(object_name, num)
+        try:
+            bpy.data.objects[unique_name]
+        except KeyError:
+            return unique_name
+
+
+def compute_vectors_mean(vector_list):
+    """
+    :param vector_list: List of Vector in 3 dimension. Each vector need to have attributes x, y and z.
+    :return: Tuple of the mean vector from all the vector list : (x,y,z)
+    :rtype: (float, float, float)
+    """
+    import mathutils
+    result = sum((v for v in vector_list), start=mathutils.Vector(0, 0, 0))
+    return result / len(vector_list)
+
+
+def select_vertices(mesh, vertices_list):
+    """
+    Select all vertices with similar index of a mesh with a given vertices list.
+    Warning : It will also deselect previous selection
+    :param mesh: mesh object
+    :param vertices_list: list of vertices or list of index [int]
+    :return: list of  selected index vertices
+    :rtype: (list)
+    """
+    import bpy
+    import bmesh
+    selected_vertices = []
+    # Here we use BMesh because data.vertices not allow to really select index.
+    bm = bmesh.new()  # Create an empty BMesh
+    bm.from_mesh(mesh)
+
+    # To deselect vertices you need to deselect faces(polygons) and edges at first
+    for edge in bm.edges:
+        edge.select = False
+    for face in bm.faces:
+        face.select = False
+
+    for vertex in bm.verts:
+        vertex.select = False
+        for selected_vertex in vertices_list:
+
+            # Handle different types of given list
+            if type(selected_vertex) == int:
+                selected_vertex_index = selected_vertex
+            else:
+                selected_vertex_index = selected_vertex.index
+
+            if vertex.index == selected_vertex_index:
+                vertex.select = True
+                selected_vertices.append(vertex.index)
+                break
+
+    bm.to_mesh(bpy.context.object.data)
+    return selected_vertices
+
+
 def list_dependencies_path():
 
     dependencies = []
@@ -1132,7 +1215,7 @@ def get_camera(names):
     for name in names:
         for obj in bpy.data.objects:
             if obj.type == "CAMERA":
-                camera = obj.data
+                camera = obj
                 if fnmatch.fnmatch(camera.name, name):
                     return obj
     raise ValueError("Cannot find camera for names {}".format(names))
