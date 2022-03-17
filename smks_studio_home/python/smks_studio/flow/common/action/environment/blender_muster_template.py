@@ -101,7 +101,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                 else:
                     job_name = "Server"
                 now = datetime.now().strftime('Muster_%Y_%m_%d_%Hh%M')
-                log_folder = r'E:\system\profiles\fluce\Documents\DEV\MUSTER\%s\%s' % (job_name.strip().replace(':',''), platform.node())
+                log_folder = r'C:\system\MUSTER\%s\%s' % (job_name.strip().replace(':', ''), platform.node())
                 try:
                     os.makedirs(log_folder)
                 except OSError as e:
@@ -245,9 +245,18 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
             fp.write('\n')
 
     def onGetApplicationPath(self, job, chunk, clientTemplatePreferences, pathOut):
+        import subprocess
+
         if not self.session:
             self.session = self.WorkerSession(job)
         pathOut.setString(self.session.get_executable(job))
+
+        # Set Blender Settings to CUDA to optimize perf
+        if "blender" in self.session.get_executable(job):
+            blender_exe = self.session.get_executable(job)
+            script_path = r"L:\__TEMP__\jdubacq\automation\set-device-pref.py"
+            subprocess.call([blender_exe, "-b", "--python", script_path], shell=True)
+
         return MTemplateAPI.MTemplateError()
 
     def onBuildEnvironment(self, job, chunk, clientTemplatePreferences, existingEnvironment):
@@ -270,11 +279,13 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         environment.setValue("BLENDER_USER_SCRIPTS", os.path.dirname(blender_scripts.__file__))
         self.session.muster_log(os.path.dirname(blender_scripts.__file__), job)
-
+        print("Sleeping for cooldown")
+        time.sleep(5)
         return environment
 
     ''' virtual functions overrides '''
     def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
+        import time
         if not self.session:
             self.session = self.WorkerSession(job)
 
@@ -296,7 +307,6 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         renderCmd += " -e " + '%.0f' % chunk.getEndFrame()
         renderCmd += " -j " + '%.0f' % chunk.getByFrame()
         renderCmd += " -a"
-
         return renderCmd
 
     def onBuildAdditionalParameters(self, attributes):
@@ -306,7 +316,8 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         return renderCmd
 
     def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
-        pathOut.setString(clientTemplatePreferences['BLENDERHOME'])
+        import tempfile
+        pathOut.setString(tempfile.gettempdir())
         return MTemplateAPI.MTemplateError()
 
     def to_seconds(self, timestr):
