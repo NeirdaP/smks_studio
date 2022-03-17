@@ -313,15 +313,22 @@ class BlenderWork(Work):
             for node in scene.node_tree.nodes:
                 if isinstance(node, bpy.types.CompositorNodeOutputFile):
                     view_layer, path = self._configure_compo_node_path(node, render_path)
-                    if layer and view_layer != layer:
+                    print(view_layer, layer)
+                    if layer not in view_layer:
                         node.mute = True
                     else:
                         print("Render {} into {}".format(view_layer, node.base_path))
+                        node.mute = False
 
             self._rendered = []  # ugly but well... i'm lazy
 
             @persistent
             def register_current_frame(scene):
+                for node in scene.node_tree.nodes:
+                    if isinstance(node, bpy.types.CompositorNodeOutputFile):
+                        if not node.mute:
+                            print("COMPO rendered to", os.path.dirname(node.base_path),
+                                    len(os.listdir(os.path.dirname(node.base_path))))
                 scene.render.filepath = ""
                 self._rendered.append(scene.render.frame_path())
 
