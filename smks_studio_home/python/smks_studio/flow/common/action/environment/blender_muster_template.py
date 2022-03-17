@@ -279,11 +279,13 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         environment.setValue("BLENDER_USER_SCRIPTS", os.path.dirname(blender_scripts.__file__))
         self.session.muster_log(os.path.dirname(blender_scripts.__file__), job)
-
+        print("Sleeping for cooldown")
+        time.sleep(5)
         return environment
 
     ''' virtual functions overrides '''
     def onBuildCommandLine(self, platform, job, chunk, clientTemplatePreferences, instanceNum):
+        import time
         if not self.session:
             self.session = self.WorkerSession(job)
 
@@ -305,7 +307,6 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         renderCmd += " -e " + '%.0f' % chunk.getEndFrame()
         renderCmd += " -j " + '%.0f' % chunk.getByFrame()
         renderCmd += " -a"
-
         return renderCmd
 
     def onBuildAdditionalParameters(self, attributes):
@@ -315,7 +316,8 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         return renderCmd
 
     def onGetApplicationStartingFolder(self, job, chunk, clientTemplatePreferences, pathOut):
-        pathOut.setString(clientTemplatePreferences['BLENDERHOME'])
+        import tempfile
+        pathOut.setString(tempfile.gettempdir())
         return MTemplateAPI.MTemplateError()
 
     def to_seconds(self, timestr):

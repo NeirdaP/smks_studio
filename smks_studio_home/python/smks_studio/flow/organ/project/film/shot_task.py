@@ -85,6 +85,9 @@ class ShotTask(Task):
 
     shot = flow.Parent().ui(hidden=True)
 
+    def get_shot(self):
+        return self.shot
+
     def get_film_seq_shot_dept(self):
         shot = self.shot
         seq = shot.sequence

@@ -41,6 +41,7 @@ class CompExtensionValue(flow.values.ChoiceValue):
         import smks_studio.flow.organ.organ_procs.nuke.py_render.out_config as out_config
         return out_config.get_config_extension(self.get())
 
+
 class CompoRenderSettings(SmksObject):
     ICON = 'settings'
 
