@@ -561,18 +561,11 @@ class ImportFxAction(SmksAction):
                     logging.getLogger("kabaret.smks_studio.blender").info(
                         "{} object not imported because '{}' not supported".format(object_path, extension))
                     continue
-                cache_file = create_cache_file(object_path)
-                bpy.ops.mesh.primitive_cube_add(align='WORLD',
-                                                location=(0, 0, 0),
-                                                rotation=(0, 0, 0),
-                                                scale=(1, 1, 1))
+                bpy.ops.wm.alembic_import(filepath=object_path, as_background_job=False)
+
                 split_name = os.path.splitext(object)
                 bpy.context.object.name = split_name[0]
                 bpy.context.object.data.name = split_name[0]
-                bpy.ops.object.modifier_add(type='MESH_SEQUENCE_CACHE')
-                modifier = bpy.context.object.modifiers['MeshSequenceCache']
-                modifier.cache_file = cache_file
-                modifier.object_path = cache_file.object_paths[0].path
 
     def run(self, button):
         import threading
