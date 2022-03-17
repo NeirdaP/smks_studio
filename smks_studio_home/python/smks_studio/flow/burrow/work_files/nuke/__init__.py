@@ -39,6 +39,9 @@ class BuildNukeWorkJob(NukeLocalJob):
         except:
             return super(BuildNukeWorkJob, self).get_nuke_exe()
 
+    def title(self):
+        return "Make {} Job".format(self._work.type_name())
+
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
         self._work.build(self, worker)

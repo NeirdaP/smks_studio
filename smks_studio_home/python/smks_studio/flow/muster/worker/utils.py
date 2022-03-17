@@ -14,7 +14,7 @@ def get_function_script(callable, imports=None):
     return import_script+definition_script
 
 
-def _get_folder_path(session, folder_job):
+def get_job_path(session, folder_job):
     import MClientAPI
     import MTemplateAPI
 
@@ -27,7 +27,7 @@ def _get_folder_path(session, folder_job):
     if err.getErrorCode() != 0:
         MClientAPI.Disconnect(session)
         raise Exception(err.getDescription())
-    return _get_folder_path(session, parentJob) + [path]
+    return get_job_path(session, parentJob) + [path]
 
 
 def _get_folders(session):
@@ -53,7 +53,7 @@ def _get_folder(session, path, jobs=None):
 
     for job in jobs:
         if path[-1] == job.getName():
-            job_path = _get_folder_path(session, job)
+            job_path = get_job_path(session, job)
             if path == job_path:
                 return job.getJobId()
     return None
@@ -127,19 +127,6 @@ def get_session(session_params):
         raise RuntimeError(err.getDescription())
     sys.stdout.flush()
     return session
-
-
-def get_muster_utils_scripts():
-    return '\n'.join([
-        get_function_script(_get_folder_path),
-        get_function_script(_get_folders),
-        get_function_script(_get_folder),
-        get_function_script(_create_folders),
-        get_function_script(create_folder),
-        get_function_script(ensure_folder_exists),
-        get_function_script(get_session),
-        ''
-    ])
 
 
 def check_connection(session_params):

@@ -12,8 +12,8 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 class ModAlembic(Product):
     FAMILY = 'MeshExport'
 
-
-    scale = flow.Param(1.0)
+    export_origin = flow.Param("Maya").ui(editable=False)
+    scale_info = flow.Param(1.0).ui(editable=False)
 
     def _injection_provider(self, slot_name, default_type):
         return AlembicArchive
@@ -54,7 +54,7 @@ class ModAlembic(Product):
             raise RuntimeError("The selection set {} does not contain valid shapes".format(bksn_name))
 
         generate_alembic.export_static_alembic(product_file, objects_list=objects,
-                                               scale=self.scale.get())
+                                               scale=self.scale_info.get())
 
     def build_from_blender(self, job, worker):
         import bpy

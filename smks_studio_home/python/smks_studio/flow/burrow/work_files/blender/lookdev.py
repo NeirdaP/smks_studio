@@ -888,6 +888,7 @@ class BlenderLookdevWork(BlenderWork):
         return self._context
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
+        import bpy
         import logging
         from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
@@ -923,7 +924,6 @@ class BlenderLookdevWork(BlenderWork):
                                                            collection_pattern="*%s*:MODEL*" % input.asset.get().name(),
                                                            destination=asset_collection,
                                                            messager=worker.message)
-
                 except Exception as e:
                     logging.getLogger("kabaret.smks_studio.lookdev").info(
                         "Error when importing %s: %s" % (input_path, str(e))
@@ -937,18 +937,38 @@ class BlenderLookdevWork(BlenderWork):
             if isinstance(input.product.get(), AttributesJsonProduct):
                 attributes_io.transfer_data_from_json(input.get_direct_read_path())
                 handled = True
-        if not handled:
+
             if ext == ".abc":
                 print("Import Alembic {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
-                new_objects = alembic.import_alembic(input_path)
+                new_objects = alembic.import_alembic(alembic_path=input_path)
+
+                blender_utils.apply_pipeline_scale([bpy.context.object],
+                                                   ext,
+                                                   input.product.get().export_origin.get(),
+                                                   input.product.get().scale_info.get())
+            elif ext == ".fbx":
+                print("Import FBX {}".format(input_path))
+                existing_objects = list(asset_collection.all_objects)
+                bpy.ops.import_scene.fbx(filepath=input_path)
+                new_objects = bpy.context.selected_objects
+
+                blender_utils.freeze_transforms(new_objects)  # Apply the automatic FBX Import scale
+
+                blender_utils.apply_pipeline_scale(new_objects, ext,
+                                                   input.product.get().export_origin.get(),
+                                                   input.product.get().scale_info.get())
+
+            if ext in ('.abc', '.fbx'):
                 if is_update:
                     shading.copy_mesh_properties(existing_objects, new_objects)
                 blender_utils.remove(existing_objects)
                 createLookdev.rename_root(asset_type, asset_name)
                 createLookdev.clean_n_configure_meshes(new_objects, asset_type, asset_name)
-            else:
-                super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
+                handled = True
+        if not handled:
+            super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
+
 
     def configure_scene(self, worker, source_path):
         super(BlenderLookdevWork, self).configure_scene(worker, source_path)

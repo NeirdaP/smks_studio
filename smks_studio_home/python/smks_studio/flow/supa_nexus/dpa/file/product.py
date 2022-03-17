@@ -49,6 +49,9 @@ class MakeProductJob(PythonLocalJob):
         worker.set_log_filename(self.get_log_filename())
         self._product.build(self, worker)
 
+    def title(self):
+        return "Make {} Job".format(self._product.type_name())
+
 
 class MakeProductJobs(SingleRunningJobs):
 
@@ -131,7 +134,7 @@ class CopyReadPath(SmksAction):
             from qtpy import QtWidgets
         except ImportError:
             return False
-        return True
+        return os.path.exists(self._product.file_path())
 
     def run(self, button):
         try:
@@ -154,6 +157,9 @@ class ValidateLastVersionMirror(ActionMirror):
         self.message.set(self._mirrored.message.get())
         self._product.touch()
         return result
+
+    def allow_context(self, context):
+        return os.path.exists(self._product.file.path())
 
 
 class RemoveProductAction(SmksAction):
@@ -456,12 +462,22 @@ class FolderProduct(BaseProduct):
         super(FolderProduct, self).on_validate(file)
 
 
+class AvailableWork(flow.values.ChoiceValue):
+
+    _task = flow.Parent(3)
+
+    def choices(self):
+        choices = self._task.works.mapped_names()
+        choices.append('')  # Add a null value
+        return choices
+
 class AddProductAction(SmksAction):
 
     _products = flow.Parent()
     _task = flow.Parent(2)
     _group = flow.Parent(4)
 
+    main_source = flow.Param('', AvailableWork)
     type = flow.Param('', AvailableProductType).watched()
     filename = flow.Param('')
 
@@ -488,7 +504,8 @@ class AddProductAction(SmksAction):
     def run(self, button):
         if button == self.CANCEL:
             return
-        self._products.add(self.filename.get(), self.type.get_type())
+        main_source = self._task.works.get_mapped(self.main_source.get())
+        self._products.add(self.filename.get(), self.type.get_type(), main_source)
         self._products.touch()
         self._task.touch()
 
@@ -557,7 +574,7 @@ class Products(SmksMap, FolderMixin):
             basename = "%s_%s" % (basename, object_type.FAMILY)
         return basename.replace('-', '_')
 
-    def add(self, basename, object_type=None):
+    def add(self, basename, object_type=None, main_source=None):
         if not basename:
             basename = self._task.get_default_product_name()
         if not object_type:
@@ -583,6 +600,7 @@ class Products(SmksMap, FolderMixin):
                 i = i + 1
                 new_entry.basename.set('%s%02d%s' % (basename, i, ext))
         new_entry.file._basename.set(new_entry.basename.get())
+        new_entry.main_source.set(main_source)
         return new_entry
 
     def direct_add_product(self, basename, object_type):
