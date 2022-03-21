@@ -6,8 +6,6 @@ from six import string_types as basestring
 
 from qtpy import QtWidgets, QtCore, QtGui
 
-from third_party import install_kabaret_fbp
-
 from kabaret.flow_button_pages.button_home import IconChoice, ColorChoice
 from kabaret.flow_button_pages.ui import ButtonHomePage
 from kabaret.app.ui.gui.widgets.flow_layout import FlowLayout
