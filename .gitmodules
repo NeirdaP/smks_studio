@@ -1,8 +1,7 @@
-[submodule "smks_studio_home/python/third_party/smks_core"]
-    path = smks_studio_home/python/third_party/smks_core
-    url = https://supamonks:supamonk09,@gitlab.com/smks/smks_core.git
-    branch = master
 [submodule "smks_studio_home/python/third_party/kabaret.blender_session"]
     path = smks_studio_home/python/third_party/kabaret.blender_session
     url = https://gitlab.com/kabaretstudio/kabaret.blender_session.git
     branch = master
+[submodule "smks_studio_home/python/third_party/guibedos"]
+	path = smks_studio_home/python/third_party/guibedos
+	url = https://github.com/cube-creative/guibedos.git
