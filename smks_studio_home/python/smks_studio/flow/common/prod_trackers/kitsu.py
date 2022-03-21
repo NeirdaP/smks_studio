@@ -223,7 +223,7 @@ class KitsuClient(ProdTrackerClient):
             shot = self.get_shot(shot_id)
         except (AttributeError, KeyError):
             logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find shot in Kitsu")
-            return None
+            raise InvalidIDError
         try:
             is_keyshot = shot["data"].get("keyshot")
             keyshot_override_param = shot["data"].get("keyshot_override")
@@ -338,7 +338,11 @@ class KitsuClient(ProdTrackerClient):
             'description':
             'name':
         """
-        return gazu.shot.get_shot(shot_id)
+        try:
+            shot_dict = gazu.shot.get_shot(shot_id)
+        except ValueError:
+            raise InvalidIDError("Shot didn't found in Kitsu with the id {}".format(shot_id))
+        return shot_dict
 
     @handle_route_error
     def get_asset_tasks(self, asset):
@@ -624,15 +628,20 @@ class KitsuClient(ProdTrackerClient):
         :return: Return dict of the episode
         """
         episode = gazu.shot.get_episode_by_name(self.project, episode_name)
+        if not episode:
+            raise InvalidIDError("Cannot find episode {} in Kitsu".format(episode_name))
         return episode
 
-    def get_sequence_shot_by_name(self, sequence_dict, shot_name):
+    @staticmethod
+    def get_sequence_shot_by_name(sequence_dict, shot_name):
         """ Get the dict of a shot with the given sequence Dict and the shot name
         :param sequence_dict:
         :param shot_name:
         :return:
         """
         shot = gazu.shot.get_shot_by_name(sequence_dict, shot_name)
+        if not shot:
+            raise InvalidIDError("Cannot find shot {} in sequence {} in Kitsu".format(shot_name, sequence_dict['name']))
         return shot
 
     def get_task_shot_by_name(self, shot_dict, task_name):
@@ -649,8 +658,7 @@ class KitsuClient(ProdTrackerClient):
         if task:
             return gazu.task.all_tasks_for_entity_and_task_type(shot_dict, task)[0]
         else:
-            return False
-
+            raise InvalidIDError("Cannot find {} task in shot {} in Kitsu".format(task_name, shot_dict['name']))
 
     def get_sequence_by_name(self, episode_dict, sequence_name):
         """ Get the dict of a sequence with the given episode dict
@@ -659,37 +667,46 @@ class KitsuClient(ProdTrackerClient):
         :return: Dict of the sequence
         """
         sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode_dict)
+        if not sequence:
+            raise InvalidIDError("Cannot find sequence {} in episode {} in Kitsu".
+                                 format(sequence_name, episode_dict['name']))
         return sequence
 
-    def get_task_by_asset_name(self, task_name, asset_name):
+    def get_task_of_asset_by_name(self, task_name, asset_name):
         """
-        :param task_name:
-        :param asset_name:
+        Get a task of a given asset.
+        :param (str) task_name: Name of the task
+        :param (str) asset_name: Name of the asset
         :return: Task dict
+        :rtype: dict
         """
-        asset = gazu.asset.get_asset_by_name(self.project, asset_name)
+        try:
+            asset = gazu.asset.get_asset_by_name(self.project, asset_name)
+        except ValueError:
+            raise InvalidIDError("Cannot find {} in {}".format(asset_name, self.project['name']))
+
         task_type = gazu.task.get_task_type_by_name(task_name)
         if not asset:
-            self.logger.debug("Cannot find asset {} in Kitsu".format(asset_name))
-            return False
+            raise InvalidIDError("Cannot find asset {} in Kitsu".format(asset_name))
         task = gazu.task.get_task_by_name(asset, task_type)
         if not task:
-            self.logger.debug("Cannot find task {} of {} in Kitsu".format(task_name, asset_name))
-            return False
+            raise InvalidIDError("Cannot find task {} of {} in Kitsu".format(task_name, asset_name))
         return task
 
     def get_task_by_episode_sequence_shot_name(self, task_name, episode_name, sequence_name, shot_name):
         """
+        Get a task for a specific shot by giving task name, episode name, sequence name, and shot name
         :param (str) episode_name: Episode name
         :param (str) sequence_name: Sequence name
         :param (str) shot_name: Shot name
         :param (str) task_name: Task name
         :return: Task dict
+        :rtype: dict
         """
         episode = self.get_episode_by_name(episode_name)
         sequence = self.get_sequence_by_name(episode, sequence_name)
         shot = self.get_sequence_shot_by_name(sequence, shot_name)
-        task = self.get_task_shot_by_name(shot, task_name)  # Will return false if it didn't found it
+        task = self.get_task_shot_by_name(shot, task_name)
         return task
 
     @handle_route_error
@@ -782,9 +799,16 @@ class KitsuClient(ProdTrackerClient):
                 self._status_by_name[status['name']] = status
 
     @handle_route_error
-    def set_task_status(self, task_id, status):
-        status = gazu.task.get_task_status_by_short_name(status)
-        gazu.task.add_comment(task_id, status, "%s change the status" % getpass.getuser())
+    def set_task_status(self, task_id, status_short_name):
+        """
+        Set a task's status and add a comment with the current user.
+        :param task_id: ID of the task
+        :param status_short_name: Status short name
+        """
+        status_dict = gazu.task.get_task_status_by_short_name(status_short_name)
+        if not status_dict:
+            raise InvalidIDError("Status {} not find in task {} in Kitsu".format(status_short_name, task_id))
+        gazu.task.add_comment(task_id, status_dict, "%s change the status" % getpass.getuser())
 
     def set_shot_task_status(self, sequence_name, shot_name, task_name, status):
         shot_id = self.find_shot_id(sequence_name, shot_name)
@@ -795,17 +819,27 @@ class KitsuClient(ProdTrackerClient):
         self.set_task_status(task_id, status)
 
     def get_status_by_name(self, name):
+        """
+        Get status dict of a project by giving the status name (or short name).
+        :param name: Name of the status
+        :return: Status dict
+        :rtype: dict
+        """
         self._update_status()
         name = name.lower()
         for status in self._status.values():
             if status["name"].lower() == name or status["short_name"].lower() == name:
                 return status
-        return None
+        raise InvalidIDError("Cannot find {} status name or short name in the current Kitsu project {}".
+                             format(name, self.project['name']))
 
     @handle_route_error
     def get_task_status(self, task):
         if not isinstance(task, dict):
-            task = gazu.client.get("/data/tasks/%s" % task)
+            task_dict = gazu.client.get("/data/tasks/%s" % task)
+            if not task_dict:
+                raise InvalidIDError("Cannot find task {} in Kitsu".format(task))
+            task = task_dict
         if task['task_status_id'] not in self._status:
             self._update_status()
         return self._status[task['task_status_id']]['short_name'].upper()
