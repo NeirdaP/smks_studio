@@ -13,7 +13,6 @@ from kabaret.app.actors.flow.actor import Flow, FlowCmds, Cmd
 from kabaret.app.actors.flow.generic_home_flow import AbstractHomeRoot
 from kabaret.app.actors.flow.generic_home_flow import ProjectsMap, CreateProjectAction, ProjectStatusChoiceValue
 
-from third_party import install_kabaret_fbp
 from kabaret.flow_button_pages import button_home
 
 from smks_studio.flow.common.user import Users, User
