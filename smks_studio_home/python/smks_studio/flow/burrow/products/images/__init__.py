@@ -521,7 +521,7 @@ class SendToProdTracker(ProdTrackerAction):
         :return: Return the production tracker id of the task, return False if it didn't found it
         """
         prod_tracker = self.root().project().production_tracker_client()
-        asset = prod_tracker.get_task_by_asset_name(task_name, asset_name)
+        asset = prod_tracker.get_task_of_asset_by_name(task_name, asset_name)
         if not asset:
             return False
         return asset["id"]
