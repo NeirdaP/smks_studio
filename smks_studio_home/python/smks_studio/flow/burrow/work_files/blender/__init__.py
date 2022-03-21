@@ -270,8 +270,12 @@ class BlenderWork(Work):
         for input in node.inputs.values():
             if input.links:
                 if input.links[0].from_socket.node:
-                    view_layer = input.links[0].from_socket.node.name
-                    break
+                    try:
+                        view_layer = input.links[0].from_socket.node.layer
+                    except ValueError:
+                        view_layer = input.links[0].from_socket.node.name
+                    else:
+                        break
         node.base_path = render_path + '_' + view_layer
         if any('crypto' in layer.name.lower() for layer in node.layer_slots):
             node.base_path = node.base_path + '_Crypto'
@@ -313,17 +317,24 @@ class BlenderWork(Work):
             for node in scene.node_tree.nodes:
                 if isinstance(node, bpy.types.CompositorNodeOutputFile):
                     view_layer, path = self._configure_compo_node_path(node, render_path)
-                    if layer and view_layer != layer:
+                    print(view_layer, layer)
+                    if layer not in view_layer:
                         node.mute = True
                     else:
                         print("Render {} into {}".format(view_layer, node.base_path))
+                        node.mute = False
 
-            self._rendered = []  # ugly but well... i'm lazy
+            self._rendered = set()  # ugly but well... i'm lazy
 
             @persistent
             def register_current_frame(scene):
+                for node in scene.node_tree.nodes:
+                    if isinstance(node, bpy.types.CompositorNodeOutputFile):
+                        if not node.mute:
+                            print("COMPO rendered to", node.base_path,
+                                    len(os.listdir(os.path.dirname(node.base_path))))
                 scene.render.filepath = ""
-                self._rendered.append(scene.render.frame_path())
+                self._rendered.add(scene.render.frame_path())
 
             @persistent
             def remove_rough_render(scene):
@@ -331,7 +342,7 @@ class BlenderWork(Work):
                     try:
                         os.remove(rendered)
                     except OSError as e:
-                        print(e)
+                        print("Cannot remove {}".format(os.path.abspath(rendered)))
                     else:
                         print("{} Removed".format(os.path.abspath(rendered)))
 
