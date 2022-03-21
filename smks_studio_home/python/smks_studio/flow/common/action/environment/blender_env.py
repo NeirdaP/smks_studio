@@ -294,8 +294,7 @@ class BlenderEnvironment(Environment):
         smks_core_path = self.smks_core_path.get()
         if not smks_core_path or not os.path.exists(smks_core_path):
             import third_party
-            smks_core_path = os.path.dirname(third_party.__file__)
-            smks_core_path = os.path.abspath(smks_core_path)
+            smks_core_path = third_party.smks_core_path()
 
         PYTHONPATH.append(os.path.abspath(smks_core_path))
 

@@ -521,7 +521,8 @@ class MayaLayoutActor(MayaActor):
         from smks_core.rigging.actor import actorize
         try:
             from smks_core.rigging.naming import get_convention
-        except ImportError:
+        except ImportError as e:
+            print(e)
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -670,7 +671,8 @@ class MayaGPUActor(MayaActor):
         from smks_core.rigging.actor import actorize
         try:
             from smks_core.rigging.naming import get_convention
-        except ImportError:
+        except ImportError as e:
+            print(e)
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
