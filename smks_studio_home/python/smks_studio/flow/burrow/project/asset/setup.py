@@ -87,7 +87,7 @@ class SetupProduct(MayaProduct):
 
     def _process_scene(self, job, worker):
         import maya.cmds as cmds
-        from third_party.smks_core.utils.maya.animation import remove_all_anim_curves
+        from smks_core.utils.maya.animation import remove_all_anim_curves
         from smks_studio.flow.common.dcc_scripts.maya import shading
         from smks_studio.flow.common.dcc_scripts.maya import utils
         from smks_studio.utils.file import compute_smart_path, make_smart_path
