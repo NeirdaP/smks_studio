@@ -50,7 +50,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             utils.clean_transforms([root])
         else:
             all_obj = cmds.ls("|*|")
-            print("Rescale {}".format(all_obj))
+            messager("Rescale {}".format(all_obj))
 
             locator = cmds.spaceLocator(name='ROOT', absolute=True, position=[0, 0, 0])[0]
 
@@ -264,8 +264,8 @@ def export_alembic_camera(camera, alembic_filepath, start=0, end=0, scale=1.0, m
         pass
 
     messager("Export camera {}".format(camera))
-    export_alembic(alembic_filepath, objects_list=[cam_shape], start=start, end=end, scale=scale,
-                   messager=messager)
+    double_alembic_export([cam_shape], alembic_filepath, start=start, end=end, scale=scale,
+                          messager=messager)
 
 
 def double_alembic_export(objects_list, alembic_path, start=None, end=None, scale=1.0, messager=None):

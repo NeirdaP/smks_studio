@@ -62,6 +62,7 @@ import kabaret.flow as flow
 
 from smks_studio.flow.common.action.edit_action import TextEditorsAction
 from smks_kabaret.flow import SmksAction, SmksObject
+from smks_studio.utils.color import WARNING_COLOR
 
 
 class LocalJobLogEditAction(TextEditorsAction):
@@ -359,8 +360,12 @@ class LocalJob(SmksObject):
         warnings = self.warnings.get()
 
         if warnings:
-            self.message.set("Job Finished with %d warning(s):\n\t-%s"
-                             % (len(warnings), "\n\t-".join(warnings)))
+            warnings = [
+                w.replace("WARNING", "<font color={}>WARN</font>".format(WARNING_COLOR))
+                for w in warnings
+            ]
+            self.message.set("Job Finished with %d warning(s):\n * %s"
+                             % (len(warnings), "\n * ".join(warnings)))
         else:
             self.message.set('Job Finished without error.')
 
@@ -398,8 +403,8 @@ class LocalJob(SmksObject):
             type = 'error'
             status = '<b><font color="#F05656">ERROR</font></b>'
         elif self.warnings.get():
-            type='warning'
-            status = '<b><font color="#FFA700">DONE</font></b>'
+            type = 'warning'
+            status = '<b><font color="{}">DONE</font></b>'.format(WARNING_COLOR)
         elif not self.notify_end.get():
             self._parent.touch()
             return
