@@ -779,6 +779,7 @@ class KitsuClient(ProdTrackerClient):
         self._status = dict()
         self._status_by_name = dict()
         self._status_by_short_name = dict()
+        self._all_status = dict()
 
         # Only the function get_project return the project status but just the ID
         project_statuses = gazu.project.get_project(self.project['id'])['task_statuses']
@@ -787,6 +788,7 @@ class KitsuClient(ProdTrackerClient):
             project_statuses = gazu.task.all_task_statuses()  # Return a list of dict
             for status in project_statuses:
                 self._status[status['id']] = status
+                self._all_status[status['id']] = status
                 self._status_by_short_name[status['short_name']] = status
                 self._status_by_name[status['name']] = status
         else:
@@ -795,6 +797,11 @@ class KitsuClient(ProdTrackerClient):
                 self._status[status['id']] = status
                 self._status_by_short_name[status['short_name']] = status
                 self._status_by_name[status['name']] = status
+
+            project_statuses = gazu.task.all_task_statuses()
+            for status in project_statuses:
+                self._all_status[status['id']] = status
+
 
     @handle_route_error
     def set_task_status(self, task_id, status_short_name):
@@ -843,7 +850,12 @@ class KitsuClient(ProdTrackerClient):
         try:
             return self._status[task['task_status_id']]['short_name'].upper()
         except KeyError:
-            raise InvalidIDError("Status id {} not found in Kitsu status".format(task['task_status_id']))
+            self.logger.debug("There is no {} in project status. So we try in all project status"
+                              .format(task['task_status_id']))
+            try:
+                return self._all_status[task['task_status_id']]['short_name'].upper()
+            except KeyError:
+                raise InvalidIDError("Status id {} not found in Kitsu status".format(task['task_status_id']))
 
     @handle_route_error
     def get_task_assigned_user(self, task):
