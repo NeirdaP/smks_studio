@@ -39,7 +39,7 @@ class ExportAnimData(SmksAction):
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
 
-    send_to_muster = flow.Param(True).ui(editor="bool")
+    send_to_muster = flow.Param(False).ui(editor="bool", hidden=True)
     run_blast = flow.BoolParam(False)
     make_confo_anim = flow.BoolParam(False)
 
