@@ -29,7 +29,7 @@ class MayaAlembicGPUCache(MayaProduct):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
         maya_utils.reap_references(worker.message)
@@ -66,7 +66,7 @@ class MayaAlembicBaked(MayaProduct):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
@@ -107,7 +107,7 @@ class CameraBaked(MayaAnimBaked):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         range = self._shot.get_range_with_preroll()
 
@@ -164,7 +164,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
         filepath = self.file_path()
         scale = self.SCALE
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
 
         root = maya_utils.reference_roots(namespace)
