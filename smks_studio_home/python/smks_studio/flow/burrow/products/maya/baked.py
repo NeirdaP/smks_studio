@@ -163,7 +163,7 @@ class MayaActorAnimBaked(MayaAnimBaked):
         namespace = self.namespace.get()
         asset_name = self.asset_from.get().name()
         filepath = self.file_path()
-        scale = self.SCALE
+        scale = self.scale_info.get()
 
         worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
