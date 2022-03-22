@@ -1371,9 +1371,18 @@ def handle_baked_assignations(messager):
 
 
 def bake_constrained_ctrls(*args, **kwargs):
-    """It will bake all controllers connected to a constraint not referenced.
-    May not work if a constraint is not directly connected to the attribute constraintParentInverseMatrix (How can we make it more robust?)
     """
+    It will bake all controllers connected to a constraint not referenced.
+    May not work if a constraint is not directly connected to the attribute
+    constraintParentInverseMatrix (How can we make it more robust?)
+
+    UPDATE: maybe obsolete, too dangerous to bake all constraints before a real bake
+    """
+    try:
+        messager = kwargs.pop("messager")
+    except KeyError:
+        messager = print_message
+
     ctrls = []
     start = cmds.playbackOptions(query=True, animationStartTime=True)
     end = cmds.playbackOptions(query=True, animationEndTime=True)
@@ -1387,6 +1396,7 @@ def bake_constrained_ctrls(*args, **kwargs):
     ctrls = [i for i in ctrls if i]  # Remove empty constraints
 
     if ctrls:
+        messager("Baking {} controllers".format(len(ctrls)))
         cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
         cmds.delete(constraints)
 
