@@ -1327,7 +1327,7 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
         self.file.pull_empty()
         product_file = self.file.working_path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.file.working_path())
         first, last = self._asset.montage.get_scene_range()
