@@ -139,7 +139,7 @@ class BlenderWork(Work):
             for input in self._task.inputs.mapped_items():
                 blender_utils.set_active_collection(default_collection.name)
                 try:
-                    self._ingest_input(FakeBlenderWorker(), source_path, input, True)
+                    self._ingest_input(FakeBlenderWorker(), source_path, input, is_update=True)
                 except Exception as e:
                     import traceback
                     traceback.print_exc()

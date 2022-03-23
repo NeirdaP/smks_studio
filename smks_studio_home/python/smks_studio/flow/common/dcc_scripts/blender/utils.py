@@ -194,7 +194,7 @@ def compute_vectors_mean(vector_list):
     :rtype: (float, float, float)
     """
     import mathutils
-    result = sum((v for v in vector_list), start=mathutils.Vector(0, 0, 0))
+    result = sum((v for v in vector_list), start=mathutils.Vector())  # Start with vector (0, 0, 0)
     return result / len(vector_list)
 
 
