@@ -977,7 +977,7 @@ class BlenderLookdevWork(BlenderWork):
 
                 blender_utils.apply_pipeline_scale([bpy.context.object],
                                                    ext,
-                                                   input.product.get().origin_export.get(),
+                                                   input.product.get().export_origin.get(),
                                                    input.product.get().scale_info.get())
             elif ext == ".fbx":
                 print("Import FBX {}".format(input_path))
