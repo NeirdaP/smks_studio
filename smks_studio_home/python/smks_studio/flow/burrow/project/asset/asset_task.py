@@ -12,6 +12,8 @@ from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
 
 
+
+
 class AddAssetAsInputConnectAction(flow.ConnectAction):
 
     _inputs = flow.Parent()
@@ -99,6 +101,44 @@ class TaskChoice(flow.values.ChoiceValue):
             return next(iter(self._tasks_dict.values()))
 
 
+class GeometryOutputChoice(flow.values.ChoiceValue):
+
+    CHOICES = []
+    add_geometry_input = flow.Parent()  # type: AddGeometryInput
+
+    def __init__(self, parent, name):
+        super(GeometryOutputChoice, self).__init__(parent, name)
+        self._outputs_dict = dict()
+
+    def source_task(self):
+        return self.add_geometry_input.source_task.get()
+
+    def _compute_ouputs(self):
+        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+
+        self._outputs_dict = dict()
+        source_task = self.source_task()
+        task = self.add_geometry_input._tasks.get_mapped(source_task)
+        for output in task.outputs.mapped_items():
+            if isinstance(output, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+                self._outputs_dict[output.name()] = output
+
+    def choices(self):
+        self._compute_ouputs()
+        if self._outputs_dict.keys():
+            return self._outputs_dict.keys()
+        else:
+            return []
+
+    def get_output(self):
+        try:
+            return self._outputs_dict[self.get()]
+        except KeyError:
+            return next(iter(self._outputs_dict.values()))
+
+
 class AddGeometryInput(SmksAction):
 
     ICON = "model"
@@ -106,10 +146,15 @@ class AddGeometryInput(SmksAction):
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
-    source_task = flow.Param('', TaskChoice)
+    source_task = flow.Param('', TaskChoice).watched()  # type: TaskChoice
+    geometry = flow.Param('', GeometryOutputChoice)  # type: GeometryOutputChoice
 
     DEFAULT_MESSAGE = "Add Geometry Input from the choosen task :"
     OK = "Add"
+
+    def child_value_changed(self, child_value):
+        if child_value is self.source_task:
+            self.geometry.touch()
 
     def run(self, button):
         from ...products.cross_dcc.modelling import ModAlembic
@@ -119,13 +164,8 @@ class AddGeometryInput(SmksAction):
         if button is self.CANCEL:
             return
 
-        source_task = self.source_task.get_task()
-
-        for product in source_task.products.mapped_items():
-            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
-                input = self._inputs.add_input_from_product(product)
-                input.namespace.set(source_task.name().lower())
-                break
+        input = self._inputs.add_input_from_product(self.geometry.get_output())
+        input.namespace.set(self.source_task.get_task().name().lower())
         self._inputs.touch()
 
 
