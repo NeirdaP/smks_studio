@@ -581,7 +581,7 @@ class AddItemAction(flow.Action):
 class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
     USER_RESTRICTION = None
 
-    add_action = flow.Child(AddItemAction)
+    add_action = flow.Child(AddItemAction)  # type: AddItemAction
 
     with flow.group("Tech"):
         monkey_patch = flow.Child(EditMonkeyPatch).ui(label="Monkey Patch...")
@@ -877,14 +877,14 @@ class SmksRelative(flow.Relative):
     get_child_relative_oid should take this relation as parameter and
     should return the oid of the referenced object (this oid can be relative to itself)
 
-    >>> class MyFlowObject(flow.Object):
-    >>>     child = flow.Child(flow.Object)
-    >>>     mirror = SmksRelative()
-    >>>
-    >>>     def get_child_relative_oid(self, relation):
-    >>>         if relation is MyFlowObject.mirror:
-    >>>             # be sure to use correctly class attributes cause it refer to the Relation
-    >>>             return self.child.real_action.oid()
+>>>class MyFlowObject(flow.Object):
+>>>     child = flow.Child(CustomObject)
+>>>     mirror = SmksRelative()
+>>>
+>>>     def get_child_relative_oid(self, relation):
+>>>         if relation is MyFlowObject.mirror:
+>>>             # be sure to use correctly class attributes cause it refer to the Relation
+>>>             return self.child.real_action.oid()
     """
     _cache_dict = dict()
 
@@ -898,8 +898,9 @@ class SmksRelative(flow.Relative):
         self.related_type = default_type
 
     def get_relative_oid(self, owner):
-        if owner.oid() in self._cache_dict and self._cached:
-            return self._cache_dict[owner.oid()]
+        oid = '{}/{}'.format(owner.oid(), self.name)
+        if oid in self._cache_dict and self._cached:
+            return self._cache_dict[oid]
 
         try:
             self._relative_oid = owner.get_child_relative_oid(self)
@@ -909,7 +910,7 @@ class SmksRelative(flow.Relative):
             raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str".format(owner))
         if self._cached:
-            self._cache_dict[owner.oid()] = self._relative_oid
+            self._cache_dict[oid] = self._relative_oid
         return self._relative_oid
 
     def get_ui(self, of=None):
