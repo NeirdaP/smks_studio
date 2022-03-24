@@ -149,11 +149,13 @@ class LookdevTask(AssetProductTask):
             if isinstance(validated, BlenderLookdevWork):
                 thread = threading.Thread(target=self._create_lookdev_outputs, args=[validated])
                 thread.start()
-            elif isinstance(validated, BlenderModellingFBX):
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
             elif isinstance(validated, LookdevBlenderProduct):
                 self.ensure_product_from_work(validated, BlenderAssetDescription)
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])
+            """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
+            elif isinstance(validated, BlenderModellingFBX):
+                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+                actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
+            """
         self.works.touch()
