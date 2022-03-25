@@ -221,7 +221,6 @@ class AssetAnimBakedJob(MayaLocalJob):
                                           scale=scale)
             except Exception as error:
                 worker.message("%s : cannot export normal abc because %s" % (namespace, error))
-                maya_utils.reference_roots(namespace)
                 maya_utils.reap_reference(namespace, False)
                 try:
                     abc.double_alembic_export_by_geocache(meshes, filepath, start=range[0], end=range[1],
@@ -273,11 +272,11 @@ class SubmitBakeAssetAnim(RunJobAction):
 class BakeAssetAnimGroup(SmksObject):
     ICON = 'job'
 
-    submit = flow.Child(SubmitBakeAssetAnim)
+    submit = flow.Child(SubmitBakeAssetAnim)  # type: SubmitBakeAssetAnim
     jobs = flow.Child(AssetAnimBakedJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
-class BakeAssetJobSettingsGroup(muster_submit.JobSettingsGroup):
+class BakeAssetJobSettingsGroup(muster_submit.MusterJobSettingsGroup):
 
     ICON = 'muster'
 
@@ -289,7 +288,7 @@ class SubmitBakeAssetToMuster(muster_submit.SubmitAction):
 
     # anim_actor = flow.Param([], ActorAnimChoices)
     run_blast = flow.BoolParam(True)
-    job_settings = flow.Child(BakeAssetJobSettingsGroup)
+    job_settings = flow.Child(BakeAssetJobSettingsGroup)  # type: BakeAssetJobSettingsGroup
 
     OK_ALL = 'Bake All'
 
@@ -318,7 +317,7 @@ class AnimBakeMusterGroup(muster_submit.MusterSubmitGroup):
 
     _shot = flow.Parent(2)
     _task = flow.Parent()
-    submit = flow.Child(SubmitBakeAssetToMuster)
+    submit = flow.Child(SubmitBakeAssetToMuster)  # type: SubmitBakeAssetToMuster
 
     def get_dept(self):
         return 'Anim'
@@ -473,7 +472,7 @@ class SubmitExportAnimDataJob(RunJobAction):
 
 class ExportAnimDataJobs(SingleRunningJobs):
 
-    submit = flow.Child(SubmitExportAnimDataJob)
+    submit = flow.Child(SubmitExportAnimDataJob)  # type: SubmitExportAnimDataJob
 
     @classmethod
     def mapped_type(cls):

@@ -15,6 +15,8 @@ except ImportError:
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksRelative
+
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobAction
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
@@ -551,22 +553,22 @@ class LookdevContext(BlenderContext):
     _asset = flow.Parent(5)
 
     _opened_asset_list = []
-    supa_save = flow.Child(LookdevSupaSaveAction)
-    update_inputs = flow.Child(UpdateInputsAction)
-    synchronize_casting = flow.Child(SynchronizeCasting)
-    open_substance = flow.Child(OpenSubstanceAction)
+    supa_save = flow.Child(LookdevSupaSaveAction)  # type: LookdevSupaSaveAction
+    update_inputs = flow.Child(UpdateInputsAction)  # type: UpdateInputsAction
+    synchronize_casting = flow.Child(SynchronizeCasting)  # type: SynchronizeCasting
+    open_substance = flow.Child(OpenSubstanceAction)  # type: OpenSubstanceAction
     with flow.group("Sets Tools"):
-        open_selected_asset = flow.Child(OpenSelectedAssetAction)
-        reload_opened_asset = flow.Child(ReloadOpenedAsset)
-        publish_selected_asset = flow.Child(PublishSelectedAssetsAction)
+        open_selected_asset = flow.Child(OpenSelectedAssetAction)  # type: OpenSelectedAssetAction
+        reload_opened_asset = flow.Child(ReloadOpenedAsset)  # type: ReloadOpenedAsset
+        publish_selected_asset = flow.Child(PublishSelectedAssetsAction)  # type: PublishSelectedAssetsAction
 
     with flow.group("Muster"):
-        muster = flow.Child(LookdevContextMusterGroup)
-        submit_muster = flow.Child(SubmitBlenderRenderMirror)
+        muster = flow.Child(LookdevContextMusterGroup)  # type: LookdevContextMusterGroup
+        submit_muster = flow.Child(SubmitBlenderRenderMirror)  # type: SubmitBlenderRenderMirror
     with flow.group("Check"):
-        sanity_checks = flow.Child(SanityChecks)
+        sanity_checks = flow.Child(SanityChecks)  # type: SanityChecks
         QA = flow.Child(BlenderQARun).ui(label='QA')
-    add_to_shot_casting = flow.Child(SynchronizeShotCasting)
+    add_to_shot_casting = flow.Child(SynchronizeShotCasting)  # type: SynchronizeShotCasting
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
@@ -675,7 +677,7 @@ class RescaleJobsGroup(flow.Object):
 
     done = flow.BoolParam()
     jobs = flow.Child(RescaleJobs).ui(expanded=True)
-    submit = flow.Child(SubmitRescaleJob)
+    submit = flow.Child(SubmitRescaleJob)  # type: SubmitRescaleJob
 
 
 class RepathTexturesJob(BlenderJob):
@@ -731,7 +733,7 @@ class RepathTexturesGroup(flow.Object):
 
     done = flow.BoolParam()
     jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
-    submit = flow.Child(SubmitRepathJob)
+    submit = flow.Child(SubmitRepathJob)  # type: SubmitRepathJob
 
 
 class FlowTests(QATest):
@@ -876,15 +878,18 @@ class LookdevQATests(QATest):
 
 class BlenderLookdevWork(BlenderWork):
 
-    _context = flow.Child(LookdevContext)
-    muster = flow.Child(LookdevMusterGroup)
+    _context = flow.Child(LookdevContext)  # type: LookdevContext
+    muster = flow.Child(LookdevMusterGroup)  # type: LookdevMusterGroup
     rescale_jobs = flow.Child(RescaleJobsGroup).ui(hidden=True)
     repath_jobs = flow.Child(RepathTexturesGroup).ui(hidden=True)
-
-    with flow.group("More Actions"):
-        muster_submit = flow.Child(SubmitBlenderRenderMirror)
+    muster_submit = SmksRelative(default_type=flow.Action).ui(label="Submit Render...")
 
     NUMBER_REGEX = re.compile(r"_0\d+")
+
+    def get_child_relative_oid(self, relation):
+        if relation is BlenderLookdevWork.muster_submit:
+            return self.muster.submit.oid()
+        return super(BlenderLookdevWork, self).get_child_relative_oid(relation)
 
     def rename_object(self, obj, asset_type, asset_name):
         obj.name = "{}_{}:{}.001".format(asset_type, asset_name, obj.name)

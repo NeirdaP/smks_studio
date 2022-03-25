@@ -6,7 +6,7 @@ import os
 import contextlib
 
 from kabaret import flow
-from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_studio.utils.flow_utils import ActionMirror
 
 from smks_studio.flow.muster import submit as muster_submit
@@ -168,7 +168,7 @@ class LayerChoices(flow.values.MultiChoiceValue):
     STRICT_CHOICES = False
 
     _choices_value = flow.Param([])
-    update_layers_list = flow.Child(UpdateLayersList)
+    update_layers_list = flow.Child(UpdateLayersList)  # type: UpdateLayersList
     add_layer_action = flow.Child(AddLayerValueAction).ui(label="Add Layer")
     reset_action = flow.Child(ResetLayersAction).ui(label="Reset")
 
@@ -270,23 +270,23 @@ class MusterTemplateSettings(MusterTemplate):
         self.set(self._default_value)
 
 
-class JobSettingsGroup(muster_submit.JobSettingsGroup):
+class MusterJobSettingsGroup(muster_submit.MusterJobSettingsGroup):
 
-    _submit = flow.Parent(1)
-
-    template = flow.Param(None, MusterTemplate)
+    template = flow.Param(None, MusterTemplate)  # type: MusterTemplate
     pool = flow.Param(["GPU"], muster_submit.MultiPoolValue)
-    packet_size = flow.Param(1, PacketSizeValue)
+    packet_size = flow.Param(1, PacketSizeValue)  # type: PacketSizeValue
     paused = flow.Param(False, PausedValue).ui(editor='bool')
-    check_frames_job = flow.Param(True, CheckFramesJobValue).ui(editor='bool', tooltip='Create an additionnal Muster job with only the first, middle and last frame with a high priority.')
+    check_frames_job = flow.Param(True, CheckFramesJobValue).ui(editor='bool',
+                                                                tooltip='Create an additionnal Muster job '
+                                                                        'with only the first, middle and last frame '
+                                                                        'with a high priority.')
 
     def __init__(self, parent, name):
-        super(JobSettingsGroup, self).__init__(parent, name)
-        inputs_map = self._submit._work._task.inputs
+        super(MusterJobSettingsGroup, self).__init__(parent, name)
+        inputs_map = self.get_muster_group()._task.inputs
         # Check the number of input
         if len(inputs_map) > self.root().project().settings.rendering.render_ranch_threshold.get():
             self.pool.set_default_value(["GPU"])
-        pass
 
     def parameters(self):
         return dict([
@@ -299,7 +299,7 @@ class JobSettingsGroup(muster_submit.JobSettingsGroup):
         ])
 
 
-class GpuJobSettingsGroup(JobSettingsGroup):
+class GpuJobSettingsGroup(MusterJobSettingsGroup):
     pool = flow.Param("GPU", muster_submit.PoolValue)
 
 
@@ -351,14 +351,12 @@ class DoPublishValue(flow.values.BoolValue):
 class SubmitBlenderRender(muster_submit.SubmitAction):
     _work = flow.Parent(2)
     _muster_group = flow.Parent()
-    publish_n_validate = flow.BoolParam(True, DoPublishValue)
+    publish_n_validate = flow.BoolParam(True, DoPublishValue)  # type: DoPublishValue
 
-    render_settings = flow.Child(RenderSettingsGroup)
-    job_settings = flow.Child(JobSettingsGroup)
-    sequence_settings = flow.Child(SequenceSettingsGroup)
-    image_settings = flow.Child(muster_submit.ImageSettingsGroup)
+    settings = SmksRelative(default_type=flow.Object).ui(expanded=True)  # type: BlenderJobSettings
 
-    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
+    version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)  # type: muster_submit.SubmitVersion
+
     use_scene_settings = flow.BoolParam(True)
 
     def get_blender_scene(self):
@@ -370,34 +368,43 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
     def allow_context(self, context):
         return 'sub_form' not in context
 
+    def get_child_relative_oid(self, relation):
+        if relation is SubmitBlenderRender.settings:
+            return self._muster_group.settings.oid()
+
     def reset(self):
-        self.job_settings.reset()
-        self.sequence_settings.reset()
-        self.image_settings.reset()
+        self.settings.reset()
 
     def as_dict(self):
-        settings = self.job_settings.as_dict('job')
-        settings.update(self.sequence_settings.as_dict('sequence'))
-        settings.update(self.image_settings.as_dict('image'))
-        settings.update(self.render_settings.as_dict('render'))
-        settings['version'] = self.version.resolved()
-        settings['use_scene_settings'] = self.use_scene_settings.get()
-        return settings
+        """
+        Must be implemented to return a dict with all settings.
+        :rtype: dict
+        """
+        settings = self.settings
+        settings_dict = settings.as_dict()
+        settings_dict['version'] = self.version.resolved()
+        settings_dict['use_scene_settings'] = self.use_scene_settings.get()
+        return settings_dict
 
     @contextlib.contextmanager
     def configure_draft(self):
-        current_job = self.job_settings.values()
-        current_seq = self.sequence_settings.values()
-        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
-        self.job_settings.packet_size.set(1)
+        """
+        Must be implemented to configure job with draft parameter and after yield reset original
+        parameters
+        """
+        settings = self.settings
+        current_job_settings = settings.job_settings.values()
+        current_seq_settings = settings.sequence_settings.values()
+        settings.sequence_settings.step.set(int(settings.sequence_settings.duration() * 0.1))
+        settings.job_settings.packet_size.set(1)
         error = None
         try:
             yield
         except Exception as e:
             error = e
         finally:
-            self.job_settings.set_dict(current_job)
-            self.sequence_settings.set_dict(current_seq)
+            settings.job_settings.set_dict(current_job_settings)
+            settings.sequence_settings.set_dict(current_seq_settings)
         if error:
             raise error
 
@@ -412,21 +419,45 @@ class GoToRenderSettingsAction(flow.Action):
         return self.get_result(goto=self.render.submit.oid())
 
 
+class BlenderRenderJobSettings(muster_submit.SettingsGroup):
+    render_settings = flow.Child(RenderSettingsGroup)  # type: RenderSettingsGroup
+    job_settings = flow.Child(MusterJobSettingsGroup)  # type: MusterJobSettingsGroup
+    sequence_settings = flow.Child(SequenceSettingsGroup)  # type: SequenceSettingsGroup
+    image_settings = flow.Child(muster_submit.ImageSettingsGroup)  # type: muster_submit.ImageSettingsGroup
+
+    def get_blender_scene(self):
+        self.get_muster_group().get_blender_scene()
+
+    def reset(self):
+        self.render_settings.reset()
+        self.job_settings.reset()
+        self.sequence_settings.reset()
+        self.image_settings.reset()
+
+    def as_dict(self, namespace=None):
+        namespace = (namespace + '.') if namespace is not None else ""
+        settings = self.render_settings.as_dict(namespace+"render")
+        settings.update(self.job_settings.as_dict(namespace+"job"))
+        settings.update(self.sequence_settings.as_dict(namespace+"sequence"))
+        settings.update(self.image_settings.as_dict(namespace+"image"))
+        return settings
+
+
 class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
     _asset = flow.Parent(5)
     _task = flow.Parent(3)
     _work = flow.Parent()
 
-    jobs = flow.Child(RenderJobs)
-    goto_settings = flow.Child(GoToRenderSettingsAction)
-    submit = flow.Child(SubmitBlenderRender)
+    jobs = flow.Child(RenderJobs)  # type: RenderJobs
+    submit = flow.Child(SubmitBlenderRender)  # type: SubmitBlenderRender
+    settings = flow.Child(BlenderRenderJobSettings)  # type: BlenderRenderJobSettings
 
     def get_muster_group(self):
         return self
 
     def get_settings(self):
-        return self.submit
+        return self.submit  # not self.settings because submit has extra attrs
 
     def get_shot_settings(self):
         return self._asset.get_settings()
@@ -436,7 +467,8 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
     def get_settings_summary(self, settings_dict):
         if not settings_dict.get('render.cam_names'):
-            return '<font color=red>!!! MISSING CAMERA NAME !!!</font><br>(do you even have a CAM in the casting ?!?)<br>'
+            return '<font color=red>!!! MISSING CAMERA NAME !!!</font>' \
+                   '<br>(do you even have a CAM in the casting ?!?)<br>'
 
     def get_render_file_object(self):
         try:
@@ -499,7 +531,7 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
 
         settings_override = {"render_use_simplify": use_simplify}
 
-        if self.submit.job_settings.check_frames_job.get():
+        if settings_dict["job.check_frames_job"]:
             project_name = str(self.root().project().name())
             job_folder_path = ['__Priority', project_name]
 
@@ -558,12 +590,22 @@ class LookdevFirstFrameValue(muster_submit.MontageValue):
 
 
 class LookdevSequenceSettingsGroup(SequenceSettingsGroup):
-    first = flow.Param(None, LookdevFirstFrameValue)
-    last = flow.Param(None, LookdevLastFrameValue)
+    first = flow.Param('', LookdevFirstFrameValue)  # type: LookdevFirstFrameValue
+    last = flow.Param('', LookdevLastFrameValue)  # type: LookdevLastFrameValue
+
+
+class LookdevRenderJobSettings(BlenderRenderJobSettings):
+    sequence_settings = flow.Child(LookdevSequenceSettingsGroup)  # type: SequenceSettingsGroup
 
 
 class LookdevMusterGroup(BlenderMusterGroup):
-    sequence_settings = flow.Child(LookdevSequenceSettingsGroup)
+    settings = flow.Child(LookdevRenderJobSettings)  # type: LookdevRenderJobSettings
+
+    def __init__(self, parent, name):
+        super(LookdevMusterGroup, self).__init__(parent, name)
+
+    def get_blender_scene(self):
+        return self._work.file
 
     def get_dept(self):
         return 'Lookdev'
@@ -592,7 +634,7 @@ class LightingContextMusterGroup(LightingMusterGroup):
 
 class ConfoAnimMusterGroup(BlenderMusterGroup):
     with flow.group("Settings"):
-        job_settings = flow.Child(GpuJobSettingsGroup)
+        job_settings = flow.Child(GpuJobSettingsGroup)  # type: GpuJobSettingsGroup
 
     def get_dept(self):
         return 'Confo_anim'

@@ -307,7 +307,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         open_history = SmksRelative(default_type=flow.Action)
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
         reset_main_source = flow.Child(ResetMainSourceAction)
-        sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
+        # sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)  # Not Yet Ready
         copy_write_path = flow.Child(CopyWritePath)
         change_work_type = flow.Child(ChangeWorkTypeAction)
         remove = flow.Child(RemoveWorkAction)
@@ -334,6 +334,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_child_relative_oid(self, relation):
         if relation is BaseWork.open_history:
             return self.file.open_history.oid()
+        return super(BaseWork, self).get_child_relative_oid(relation)
 
     def get_direct_read_path(self):
         return self.file.get_direct_read_path()
