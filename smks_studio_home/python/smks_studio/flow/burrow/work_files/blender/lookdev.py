@@ -974,7 +974,6 @@ class BlenderLookdevWork(BlenderWork):
                 print("Import Alembic {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(alembic_path=input_path)
-
                 blender_utils.apply_pipeline_scale([bpy.context.object],
                                                    ext,
                                                    input.product.get().export_origin.get(),
@@ -984,12 +983,16 @@ class BlenderLookdevWork(BlenderWork):
                 existing_objects = list(asset_collection.all_objects)
                 bpy.ops.import_scene.fbx(filepath=input_path)
                 new_objects = bpy.context.selected_objects
-
                 blender_utils.freeze_transforms(new_objects)  # Apply the automatic FBX Import scale
 
-                blender_utils.apply_pipeline_scale(new_objects, ext,
+                root = [new_object for new_object in new_objects if not new_object.parent]
+                blender_utils.apply_pipeline_scale(root, ext,
                                                    input.product.get().export_origin.get(),
                                                    input.product.get().scale_info.get())
+
+
+
+
 
             if ext in ('.abc', '.fbx'):
                 if is_update:
