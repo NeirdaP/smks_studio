@@ -105,7 +105,7 @@ class TaskChoice(flow.values.ChoiceValue):
 
 class GeometryOutputChoice(flow.values.ChoiceValue):
     """
-    Choice Volue of all Geometry Outputs of type MayaModAlembic, ModAlembic, BlenderModellingFBX
+    Choice Value of all Geometry Outputs of type MayaModAlembic, ModAlembic, BlenderModellingFBX
     of the selected source task in ``AddGeometryInput``
     """
     CHOICES = []
