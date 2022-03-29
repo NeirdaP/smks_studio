@@ -104,7 +104,10 @@ class TaskChoice(flow.values.ChoiceValue):
 
 
 class GeometryOutputChoice(flow.values.ChoiceValue):
-
+    """
+    Choice Volue of all Geometry Outputs of type MayaModAlembic, ModAlembic, BlenderModellingFBX
+    of the selected source task in ``AddGeometryInput``
+    """
     CHOICES = []
     add_geometry_input = flow.Parent()  # type: AddGeometryInput
 
@@ -113,7 +116,7 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
         self._outputs_dict = dict()
 
     def source_task(self):
-        return self.add_geometry_input.source_task.get()
+        return self.add_geometry_input.source_task.get_task()
 
     def _compute_ouputs(self):
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
@@ -121,8 +124,7 @@ class GeometryOutputChoice(flow.values.ChoiceValue):
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
 
         self._outputs_dict = dict()
-        source_task = self.source_task()
-        task = self.add_geometry_input._tasks.get_mapped(source_task)
+        task = self.source_task()
         for output in task.outputs.mapped_items():
             if isinstance(output, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
                 self._outputs_dict[output.name()] = output
@@ -159,7 +161,7 @@ class AddGeometryInput(SmksAction):
         if child_value is self.source_task:
             self.geometry.touch()
 
-            # Auto namespace proposition : Very weak because it only search the name of the task in namespaces
+            # Auto namespace increment proposition : Very weak because it only search the name of the task in namespaces
             id_number = 1
             task_name = self.source_task.get_task().name().lower()
             for input_object in self._inputs.mapped_items():
@@ -202,7 +204,7 @@ class AddAssetProductConnectAction(AddProductConnectAction):
         for product in drag_n_drop_objects:
             if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
 
-                # Auto namespace indentation : Very weak because it only search the name of the task in namespaces
+                # Auto namespace increment : Very weak because it only search the name of the task in namespaces
                 id_number = 1
                 task_name = product._task.name().lower()
                 already_exists = False
