@@ -984,15 +984,11 @@ class BlenderLookdevWork(BlenderWork):
                 bpy.ops.import_scene.fbx(filepath=input_path)
                 new_objects = bpy.context.selected_objects
                 blender_utils.freeze_transforms(new_objects)  # Apply the automatic FBX Import scale
-
                 root = [new_object for new_object in new_objects if not new_object.parent]
+                # Apply pipeline scale on the root
                 blender_utils.apply_pipeline_scale(root, ext,
                                                    input.product.get().export_origin.get(),
                                                    input.product.get().scale_info.get())
-
-
-
-
 
             if ext in ('.abc', '.fbx'):
                 if is_update:
