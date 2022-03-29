@@ -749,6 +749,16 @@ def get_transformations(object):
     return translates, rotates, scales
 
 
+def get_existing_set(suffix="", prefix=""):
+    """
+    Get the list of existing sets with optional suffix and prefix
+    :param (str) suffix: Character at the end of the set name
+    :param (str) prefix: Character at the beginning of the set name
+    :return: List of set name
+    :rtype: list[str]
+    """
+    return cmds.ls("{}*{}".format(prefix, suffix), sets=True)
+
 def set_transformations(object, translates, rotates, scales):
     cmds.xform(object, t=translates)
     cmds.xform(object, ro=rotates)
