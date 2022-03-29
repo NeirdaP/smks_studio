@@ -14,7 +14,7 @@ from smks_studio.flow.supa_nexus.dpa.file.product import Product
 
 from smks_studio.flow.common.action.maya_client_actions import MayaContext
 from smks_studio.flow.common.action.maya_client_actions import SupaSaveClientAction
-from smks_studio.flow.common.action.maya_client_actions import AddToBKSNAction, RemoveFromBKSNAction
+from smks_studio.flow.common.action.maya_client_actions import AddToBakingSetAction, RemoveFromBakingSetAction
 from smks_studio.flow.common.file.maya import MayaBinaryScene
 
 from smks_studio.flow.burrow.products.maya import MayaProduct
@@ -277,8 +277,8 @@ class ModInputs(AssetInputs):
 class MayaModContext(MayaContext):
 
     supa_save = flow.Child(SupaSaveClientAction)
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
+    add_to_baking_set = flow.Child(AddToBakingSetAction)
+    remove_from_baking_set = flow.Child(RemoveFromBakingSetAction)
 
 
 class MayaModWork(MayaWork):

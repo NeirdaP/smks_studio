@@ -6,6 +6,7 @@ import os
 
 import kabaret.flow as flow
 from smks_kabaret import flow as smks_flow
+from smks_kabaret.values.choices import SmksMultiChoice
 
 from .video import VLC, QuickTime
 from .images import PDPlayer
@@ -23,6 +24,17 @@ def _do_remove_selection_from_set(name):
     import sys
     from smks_studio.flow.common.dcc_scripts.maya import utils as maya_assets_module
     maya_assets_module.remove_selection_from_set(name, lambda x: sys.stderr.write('%s\n' % (x,)))
+
+
+def _get_existing_baking_set(basename):
+    """
+    Get the existing baking set with the basename that are used as suffix
+    :param (str) basename: Basename of the baking set that are used as suffix
+    :return: List of set name
+    :rtype: list[str]
+    """
+    from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+    return maya_utils.get_existing_set(suffix=basename)
 
 
 class MayaToolActionScript(flow.Action):
@@ -919,6 +931,83 @@ class MayaContext(flow.Object):
             self._parent.on_maya_load()
         except AttributeError:
             pass
+
+class RemoveFromBakingSetAction(flow.Action):
+    # Todo: Refacto to make it works properly
+    ICON = 'selection_set_remove'
+
+    _scene = flow.Parent(2)
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if self.get_bksn_set_name():
+            _do_remove_selection_from_set(self.get_bksn_set_name())
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def get_bksn_set_name(self):
+        return self._scene.asset.get_bksn_set_name()
+
+class ExistingBakingSetList(SmksMultiChoice):
+
+    _action = flow.Parent()  # type: AddToBakingSetAction
+
+    def __init__(self, parent, name):
+        super(ExistingBakingSetList, self).__init__(parent, name)
+        self._choices = []
+
+    def update_choices(self):
+        self._choices = _get_existing_baking_set(self._action.get_baking_set_basename())
+
+    def unfiltered_choices(self):
+        self.update_choices()
+        return sorted(self._choices)
+
+
+class AddToBakingSetAction(flow.Action):
+    """
+    Action that permit to add a selection into an existing set or a new set that will be baked
+    """
+    ICON = 'selection_set_add'
+    _scene = flow.Parent(2)
+
+    CANCEL, OK = "Cancel", "Add to baking set(s)"
+
+    select_existing_baking_set = flow.Param([], ExistingBakingSetList).ui(editor='multichoice')
+    new_baking_set_name = flow.Param("")
+    # Todo: Add default message that explain that a baking set is needed for the pipeline
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        """
+        :param button:
+        :return:
+        """
+        if self.CANCEL:
+            return self.get_result(close=True)
+
+        if self.get_baking_set_basename():
+            suffix = self.get_baking_set_basename()
+            for set_name in self.select_existing_baking_set.get():
+                _do_add_selection_to_set(set_name)
+            if self.new_baking_set_name.get():
+                _do_add_selection_to_set("{}_{}".format(self.new_baking_set_name.get(), suffix))
+        else:
+            self.message.set("This asset is not bakable")
+            return self.get_result(close=False)
+        return self.get_result(close=True)
+
+    def get_baking_set_basename(self):
+        return self._scene.asset.get_baking_set_basename()
 
 
 class AddToBKSNAction(flow.Action):
