@@ -414,31 +414,30 @@ class ProductTask(Task):
 
     def on_validate(self, product):
         """
-        Usless now
-        :param product:
-        :return:
+        Callback called when a product or a work has been validated
         """
-        try:
-            file = product.file
-        except AttributeError:
-            return
-        vs_system = self.root().project().versioning_system()
-        rev_id = vs_system.get_version_revision(file, version_id="VALID")
-        # message = vs_system.get_revision_entry(file, rev_id)[3]
-        # if "status:" in message:
-        #     message, status = message.split('status:')
-        # else:
-        #     status = None
-        # self.add_comment("%s has been validated with message:\n\n%s" %
-        #                  (os.path.basename(product.file_path()), message), status)
+        pass
 
-    def ensure_product_from_work(self, work, product_type, wait=False):
+    def ensure_product_from_work(self, work, product_type, wait_timeout=0, force_source=False):
+        """
+        Ensure that the first product of the given task is created and generate it (and publish valid).
+        :param work: Origin work use as main source
+        :param product_type: Type of the product
+        :param wait_timeout: if different to 0, wait for the job for the given time in seconds,
+        if wait_timeout is negative, it will wait until the job end
+        :param force_source:
+        :return: None or a Job if it's generate a new product
+        """
         if not work:
             work = self.default_work()
-
         new_product = self.products.get_product_of_type(product_type, create=True)
-        if new_product.main_source.get() != work:
+
+        if new_product.main_source.get():
             new_product.main_source.set(work)
+        elif new_product.main_source.get() != work and force_source:
+            new_product.main_source.set(work)
+
+        if new_product.main_source.get():
             job = new_product.generate(force=True, do_publish=True, do_validate=True)
             if wait:
                 job.wait()
