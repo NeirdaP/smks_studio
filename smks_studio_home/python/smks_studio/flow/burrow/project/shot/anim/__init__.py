@@ -618,17 +618,11 @@ class MayaAnimWork(MayaWork):
         i = 0
         camera_path = ''
         while i < 5 and (not camera_path or not os.path.isfile(camera_path)):
-            # tweak cause camera path isn't yet ready
+            # Tweak cause camera path isn't yet ready
             camera_path = camera_product.get_direct_read_path()
             i += 1
             time.sleep(0.2)
         messager("Camera path: %s" % camera_path)
-
-        path_done = []
-        # IMPORT SHOT FOR SHOT IN SEQUENCE
-        if camera_path not in path_done:
-            camera_path = camera_path.replace('\\', '/')
-            path_done.append(camera_path)
 
         ns = 'CM_{0}'.format(shot.name())
         cmds.namespace(set=':')
@@ -696,50 +690,6 @@ class MayaAnimWork(MayaWork):
         if not self._shot.is_sequence():  # If Anim Shot
             self.load_shot_sounds()
             self.load_shot_camera(self._shot, camera_parent, worker.message)
-        else:
-            cameras_job = self._shot.make_maya_cameras.create_job(force=True)
-            cameras_job.submit()
-            cameras_job.wait()
-
-            maya_utils.clean_sequencer()
-            maya_utils.clear_sound_files()
-
-            if isinstance(camera_parent, list):
-                camera_parent = camera_parent[0]
-            if not self._shot.is_sequence():  # Anim
-                shot_list = [self._shot]
-            else:  # Layout
-                shot_list = self._shot.get_sequence_shots()
-            sequence_in = first
-
-            for shot in shot_list:
-                self.load_shot_sounds(shot, sequence_in)
-                nodes = self.load_shot_camera(shot, camera_parent, worker.message)
-
-                shot_in = sequence_in + int(shot.montage.first.get()) - 1
-                shot_out = sequence_in + int(shot.montage.last.get()) - 1
-                cameras = cmds.ls(nodes, type='camera')
-                if cameras:
-                    maya_utils.organize_sequencer(cameras[0], shot_in, shot_out)
-                else:
-                    logging.getLogger("kabaret.smks_studio").warning("Cannot find cameras for {}".format(shot.name()))
-
-        for shot in cmds.sequenceManager(listShots=True) or []:
-            cmds.shot(shot, edit=True, lock=True)
-
-        extra_folders = [{'EXTRA': ['INFO_LAYOUT', 'PIP', 'ANIMATIC']}, 'TRASH']
-        for folder in extra_folders:
-            if isinstance(folder, dict):
-                for key in folder:
-                    for item in folder[key]:
-                        if is_update and cmds.ls(item):
-                            continue
-                        maya_utils.make_transforms('|'.join((key, item)))
-
-            else:
-                if is_update and cmds.ls(folder):
-                    continue
-                maya_utils.make_transforms(folder)
 
     def update_is_available(self):
         return True

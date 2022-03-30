@@ -423,7 +423,7 @@ class SetTask(Asset):
                         break
 
 
-class CamTask(Asset):
+class CameraAsset(Asset):
     ASSET_TYPE = 'Cam'
     ASSET_SHORT_TYPE = 'CM'
     FOLDER = 'CAMS'
@@ -439,6 +439,10 @@ class CamTask(Asset):
         init_job = self.make_cam_jobs.create_job(force=True)
         init_job.submit()
         return init_job
+
+    def get_maya_cam_actor(self):
+        from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
+        return self.get_task_of_type(ActorizationTask, create=True).get_product_of_type(MayaAnimActor, create=True)
 
 
 class GlobalSettings(SmksObject):
@@ -505,7 +509,7 @@ class SyncFromProdTracker(ProdTrackerAction):
         "Characters": CharTask,
         "Sets": SetTask,
         "Environment": SetTask,
-        "Cams": CamTask,
+        "Cams": CameraAsset,
     }
 
     def __init__(self, parent, name):
@@ -1446,7 +1450,7 @@ class Assets(Tasks):
     TYPENAME = "Bank Production"
 
     settings = flow.Child(AssetsSettings)
-    default_cam = SmksConnection(CamTask)
+    default_cam = SmksConnection(CameraAsset)
 
     display_limits = flow.Param(30)
 
@@ -1489,20 +1493,27 @@ class Assets(Tasks):
             MattePaintingTask.TYPENAME: MattePaintingTask,
             CharTask.TYPENAME: CharTask,
             SetTask.TYPENAME: SetTask,
-            CamTask.TYPENAME: CamTask,
+            CameraAsset.TYPENAME: CameraAsset,
         }
 
     def get_default_cam(self, create=True):
+        """
+        Get the default asset camera (first CameraAsset founded in the bank if not defined)
+        and create a Camera Asset named "Camera" if the option create is True.
+        :param create: Option that create the camera if it doesn't exists
+        :return: Camera asset
+        :rtype: CameraAsset
+        """
         from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
         cam = self.default_cam.get()
         if not cam:
             for asset in self.mapped_items():
-                if isinstance(asset, CamTask):
+                if isinstance(asset, CameraAsset):
                     self.default_cam.set(asset)
                     cam = asset
                     break
             if not cam:
-                cam = self.add("Camera", CamTask)
+                cam = self.add("Camera", CameraAsset)
         if create:
             actor = cam.get_task_of_type(ActorizationTask)
             if actor:

@@ -2,7 +2,7 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.common.file.path import FolderMixin
@@ -14,6 +14,7 @@ from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_studio.utils.flow_utils import ActionMirror
+from smks_studio.flow.burrow.project.asset import CameraAsset
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -278,6 +279,15 @@ class Sequence(TasksGroupTask):
 
     with flow.group("Pipe Stuff"):
         make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
+        sequence_camera = SmksConnection(CameraAsset)
+
+    def __init__(self, parent, name):
+        super(Sequence, self).__init__(parent, name)
+        if not self.sequence_camera.get():
+            self.sequence_camera.set(self.root().project().assets.get_default_cam())
+
+    def get_sequence_camera(self):
+        return self.sequence_camera.get()
 
     def get_task_order(self, task):
         return Shot.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)

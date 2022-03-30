@@ -3,6 +3,7 @@
 # """
 
 import os
+import logging
 
 from kabaret import flow
 # smks_studio.flow.organ imports
@@ -16,7 +17,7 @@ from smks_studio.flow.burrow.products.maya.baked import (
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaContextTools
+from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaContextTools, MayaAnimWork
 from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 
@@ -33,6 +34,79 @@ class ShowKabaretEditShotAction(SmksAction):
         editor.show()
 
 
+class MayaLayoutWork(MayaAnimWork):
+
+    def post_configure_scene(self, worker, is_update):
+        from smks_studio.utils.file import make_smart_path
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from maya import cmds
+
+        messager = worker.message
+
+        first, last = self._shot.montage.get_scene_range()
+        sequence_in = first
+
+        maya_utils.set_range(first, last, messager)
+        camera_parent = maya_utils.ls("ASSETS|CM") or maya_utils.make_transforms("ASSETS|CM")
+        if isinstance(camera_parent, list):
+            camera_parent = camera_parent[0]
+
+        if is_update:
+            maya_utils.clean_sequencer()
+            maya_utils.clear_sound_files()
+
+        if not self.get_task().get_settings().global_settings.use_one_cam_per_sequence.get():
+            # TODO: refacto to function
+            # Create cameras in every shots
+            cameras_job = self._shot.make_maya_cameras.create_job(force=True)
+            cameras_job.submit()
+            cameras_job.wait()
+            shot_list = self._shot.get_sequence_shots()
+
+            for shot in shot_list:
+                # self.load_shot_sounds(shot, sequence_in) They make it manually maybe reimplement it later
+                nodes = self.load_shot_camera(shot, camera_parent, worker.message)
+
+                shot_in = sequence_in + int(shot.montage.first.get()) - 1
+                shot_out = sequence_in + int(shot.montage.last.get()) - 1
+                cameras = cmds.ls(nodes, type='camera')
+                if cameras:
+                    maya_utils.organize_sequencer(cameras[0], shot_in, shot_out)
+                else:
+                    logging.getLogger("kabaret.smks_studio").warning("Cannot find cameras for {}".format(shot.name()))
+
+            for shot in cmds.sequenceManager(listShots=True) or []:
+                cmds.shot(shot, edit=True, lock=True)
+        else:
+            # TODO: refacto to function
+            sequence = self.get_task().get_shot()
+            camera = sequence.get_sequence_camera().get_maya_cam_actor()
+
+            camera_path = camera.get_direct_read_path()
+            messager("Camera path: %s" % camera_path)
+
+            namespace = ':CM_{}'.format(sequence.name())
+
+            camera_smart_path = make_smart_path(camera_path)
+            ref_node = None
+            try:
+                ref_node = cmds.referenceQuery(camera_smart_path, referenceNode=True)
+            except RuntimeError:  # No corresponding reference
+                pass
+            if ref_node:
+                messager('{} REFERENCED'.format(namespace))
+                maya_utils.reload_reference(camera_smart_path, namespace=namespace, messager=messager)
+            else:
+                messager('{} NOT REFERENCED'.format(namespace))
+                maya_utils.add_reference(
+                    camera_smart_path, namespace=namespace, parent=camera_parent, messager=messager
+                )
+
+            # Add into dependencies list
+            self.file.dependencies.list.add_item_from(camera_smart_path, camera.file)
+            # Todo: Build sequencer with the lonely camera
+
+
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
 
@@ -45,6 +119,12 @@ class LayoutTask(BaseAnimTask):
     def available_product_types(self):
         return [MayaLayoutProduct, MayaAnimBaked, MayaBlastProduct,
                 MayaSceneDescription, AttributesJsonProduct]
+
+    def available_work_types(self):
+        return [MayaLayoutWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaLayoutWork
 
     def get_default_product_type(self):
         return MayaLayoutProduct
