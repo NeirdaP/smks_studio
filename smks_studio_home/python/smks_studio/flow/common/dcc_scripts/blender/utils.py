@@ -1095,7 +1095,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
         if export_origin == "Maya":
             scale = 10 * (1 / scale_info)
         else:
-            scale = 1 * (1 / scale_info)
+            scale = 1 / scale_info
 
     apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=True)
     return scale, objects
@@ -1109,7 +1109,6 @@ def apply_scale(object_list, scale, apply_transform=False):
     :param (bool) apply_transform: Option that will apply definitively the scale
     :return: The object_list
     """
-
     for object in object_list:
         object.select_set(True)  # Select all object for operator apply transform
         object.scale = scale
