@@ -49,7 +49,6 @@ class CreateKitsuProject(flow.Action):
     info = flow.Label("<i style='font-size: 10px; color=#F05656 '> Short Film and Feature film has been disable because"
                          " Kabaret function has been made around TV Show </i>")
 
-
     def __init__(self, parent, name):
         production_tracker = self.root().project().admin.production_tracker.system
         if production_tracker.get() == production_tracker.KITSU:
@@ -121,7 +120,6 @@ class KitsuClient(ProdTrackerClient):
         self.logger = logging.getLogger("kabaret.smks_studio.kitsu")
         self.failed_connection_attempt = 0
 
-
     def connect(self):
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
 
@@ -144,11 +142,14 @@ class KitsuClient(ProdTrackerClient):
             # Todo Kitsu connect dialog to get login and password
             self._token.set(gazu.log_in(self.login.get(), self._password.get()))
 
-
         self.project = gazu.project.get_project_by_name(self.project_name.get())
         if not self.project:
             raise ConnectionError("Cannot found project %s in Kitsu" % self.project_name.get())
-        gazu.cache.enable()
+        else:
+            self._update_status()
+
+        gazu.cache.enable() # This SUCKS
+
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
@@ -158,6 +159,7 @@ class KitsuClient(ProdTrackerClient):
 
     def is_connected(self):
         return bool(self.project)
+
 
     def find_user(self, email='', full_name=''):
         """ Get kitsu user info from email of full_name
@@ -627,7 +629,7 @@ class KitsuClient(ProdTrackerClient):
         """
         episode = gazu.shot.get_episode_by_name(self.project, episode_name)
         if not episode:
-            raise InvalidIDError("Cannot found episode {} in Kitsu".format(episode_name))
+            raise InvalidIDError("Cannot find episode {} in Kitsu".format(episode_name))
         return episode
 
     @staticmethod
@@ -639,13 +641,14 @@ class KitsuClient(ProdTrackerClient):
         """
         shot = gazu.shot.get_shot_by_name(sequence_dict, shot_name)
         if not shot:
-            raise InvalidIDError("Cannot found shot {} in sequence {} in Kitsu".format(shot_name, sequence_dict['name']))
+            raise InvalidIDError("Cannot find shot {} in sequence {} in Kitsu".format(shot_name, sequence_dict['name']))
         return shot
 
-    def get_task_shot_by_name(self, shot_dict, task_name):
+    def get_task_shot_by_name(self, shot_dict, task_name, clear_cache=False):
         """
         :param shot_dict: Dict of the shot
         :param task_name: Name of the task
+        :param clear_cache: Set to True if you want to make sure you have the very last task infos
         :return: Return the dict of the task or False if it didn't found the task
         """
         tasks = gazu.task.all_task_types_for_shot(shot_dict)
@@ -654,9 +657,11 @@ class KitsuClient(ProdTrackerClient):
             if task_type['name'] == task_name:
                 task = task_type
         if task:
+            if clear_cache:
+                gazu.task.all_tasks_for_entity_and_task_type.clear_cache()
             return gazu.task.all_tasks_for_entity_and_task_type(shot_dict, task)[0]
         else:
-            raise InvalidIDError("Cannot found {} task in shot {} in Kitsu".format(task_name, shot_dict['name']))
+            raise InvalidIDError("Cannot find {} task in shot {} in Kitsu".format(task_name, shot_dict['name']))
 
     def get_sequence_by_name(self, episode_dict, sequence_name):
         """ Get the dict of a sequence with the given episode dict
@@ -666,7 +671,7 @@ class KitsuClient(ProdTrackerClient):
         """
         sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode_dict)
         if not sequence:
-            raise InvalidIDError("Cannot found sequence {} in episode {} in Kitsu".
+            raise InvalidIDError("Cannot find sequence {} in episode {} in Kitsu".
                                  format(sequence_name, episode_dict['name']))
         return sequence
 
@@ -681,30 +686,38 @@ class KitsuClient(ProdTrackerClient):
         try:
             asset = gazu.asset.get_asset_by_name(self.project, asset_name)
         except ValueError:
-            raise InvalidIDError("Cannot found {} in {}".format(asset_name, self.project['name']))
+            raise InvalidIDError("Cannot find {} in {}".format(asset_name, self.project['name']))
 
         task_type = gazu.task.get_task_type_by_name(task_name)
         if not asset:
-            raise InvalidIDError("Cannot found asset {} in Kitsu".format(asset_name))
+            raise InvalidIDError("Cannot find asset {} in Kitsu".format(asset_name))
+        if not task_type:
+            raise InvalidIDError("Cannot find task {} in Kitsu".format(task_name))
         task = gazu.task.get_task_by_name(asset, task_type)
         if not task:
-            raise InvalidIDError("Cannot found task {} of {} in Kitsu".format(task_name, asset_name))
+            raise InvalidIDError("Cannot find task {} of {} in Kitsu".format(task_name, asset_name))
         return task
 
-    def get_task_by_episode_sequence_shot_name(self, task_name, episode_name, sequence_name, shot_name):
+    def get_task_by_episode_sequence_shot_name(self,
+                                               task_name,
+                                               episode_name,
+                                               sequence_name,
+                                               shot_name,
+                                               clear_cache=False):
         """
         Get a task for a specific shot by giving task name, episode name, sequence name, and shot name
         :param (str) episode_name: Episode name
         :param (str) sequence_name: Sequence name
         :param (str) shot_name: Shot name
         :param (str) task_name: Task name
+        :param (bool) clear_cache: Set to True if you want the very last task infos
         :return: Task dict
         :rtype: dict
         """
         episode = self.get_episode_by_name(episode_name)
         sequence = self.get_sequence_by_name(episode, sequence_name)
         shot = self.get_sequence_shot_by_name(sequence, shot_name)
-        task = self.get_task_shot_by_name(shot, task_name)
+        task = self.get_task_shot_by_name(shot, task_name, clear_cache)
         return task
 
     @handle_route_error
@@ -728,6 +741,20 @@ class KitsuClient(ProdTrackerClient):
         gazu.asset.update_asset_data(asset, metadata)
 
     def add_shot(self, seq_name, shot_name, tasks=None, frame_in=None, frame_out=None, **metadata):
+        """
+        Obsolete, don't use this, ever, really.
+
+        Nooooo stop
+
+        Don't you dare
+
+        I see you thinking about it
+
+        I know the name of this function is attractive but this will only bring suffering.
+
+        You have been warned...
+        """
+
         sequence = gazu.shot.get_sequence_by_name(self.project, seq_name)
         if not sequence:
             sequence = gazu.shot.new_sequence(self.project, seq_name)
@@ -760,6 +787,74 @@ class KitsuClient(ProdTrackerClient):
                     gazu.task.new_task(shot, task_type)
         return shot["id"]
 
+    def ensure_shot_exists(self,
+                           episode_name,
+                           seq_name,
+                           shot_name,
+                           tasks=None,
+                           frame_in=None,
+                           frame_out=None,
+                           **metadata):
+        """
+        Ensure shot exists in prod tracker, if not, creates it
+        Same for given sequence and episode
+        :param str episode_name: Episode  name
+        :param str seq_name: Sequence name
+        :param str shot_name: Shot name
+        :param list(str) tasks: name of tasks to create
+        :param int frame_in: start frame of shot
+        :param int frame_out: end frame of shot
+        :param metadata: Noce
+        :return: Shot Id
+        :rtype: str
+        """
+
+        episode = gazu.shot.get_episode_by_name(self.project, episode_name)
+        if not episode:
+            episode = gazu.shot.new_episode(self.project, episode_name)
+            # clear caches
+            self.clear_episodes_caches()
+
+        sequence = gazu.shot.get_sequence_by_name(self.project, seq_name, episode)
+        if not sequence:
+            sequence = gazu.shot.new_sequence(self.project, seq_name, episode)
+            # clear caches
+            self.clear_sequences_caches()
+
+        nb_frames = None
+        if frame_in is not None and frame_out is not None:
+            nb_frames = frame_out - frame_in + 1
+        shot = gazu.shot.get_shot_by_name(sequence, shot_name)
+        if not shot:
+            shot = gazu.shot.new_shot(self.project, sequence, shot_name,
+                                      nb_frames=nb_frames, frame_in=frame_in,
+                                      frame_out=frame_out, data=metadata)
+            # clear caches
+            self.clear_shots_caches()
+
+        elif (frame_in or frame_out) or metadata:
+            self.update_shot_range(shot, frame_in, frame_out)
+
+        if tasks is None:
+            tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
+            if not tasks_ids:
+                tasks_ids = [task_type["id"] for task_type in gazu.task.all_task_types()]
+            for task_id in tasks_ids:
+                try:
+                    task_type = gazu.task.get_task_type(task_id)
+                except gazu.exception.RouteNotFoundException:
+                    continue
+                if task_type.get("for_shots"):
+                    gazu.task.new_task(shot, task_type)
+        else:
+            for task in tasks:
+                task_type = gazu.task.get_task_type_by_name(task)
+                if not task_type:
+                    self.logger.debug("Cannot found \"%s\" task type" % task)
+                else:
+                    gazu.task.new_task(shot, task_type)
+        return shot["id"]
+
     def update_shot_range(self, shot, frame_in, frame_out):
         if not shot.get('nb_frames'):
             shot['nb_frames'] = (frame_out - frame_in + 1)
@@ -771,8 +866,12 @@ class KitsuClient(ProdTrackerClient):
     def update_shot_metadata(self, shot, **metadata):
         gazu.shot.update_shot_data(shot, metadata)
 
-    def _update_status(self):
-
+    def _update_status(self, clear_cache=False):
+        """
+        Sync Kabaret dicts from kitsu infos
+        This function is made to avoid requesting kitsu too much
+        :param bool clear_cache: Set to True if you just updated Kitsu to have the very last infos
+        """
         if not self.is_connected():
             return False
 
@@ -782,6 +881,8 @@ class KitsuClient(ProdTrackerClient):
         self._all_status = dict()
 
         # Only the function get_project return the project status but just the ID
+        if clear_cache:
+            gazu.project.get_project.clear_cache()
         project_statuses = gazu.project.get_project(self.project['id'])['task_statuses']
 
         if not project_statuses:  # If there are no status restriction in the settings it will be empty
@@ -802,6 +903,14 @@ class KitsuClient(ProdTrackerClient):
             for status in project_statuses:
                 self._all_status[status['id']] = status
 
+    def ensure_status_exists(self, short_name):
+        """
+        Ensure given status short name exists in kitsu project
+        If not, creates it and adds it to project
+        """
+        short_names = self._status_by_short_name.keys()
+        if short_name not in short_names:
+            self.add_task_status(short_name)
 
     @handle_route_error
     def set_task_status(self, task_id, status_short_name):
@@ -959,3 +1068,69 @@ class KitsuClient(ProdTrackerClient):
             return gazu.asset.get_asset(id)["entity"]
         elif type == "task":
             return gazu.task.get_task(id)["entity"]
+
+    def add_task_status(self, status_short_name):
+        """
+        Adds status to project from short name
+        If status does not exist in all projects, creates it and add it to project
+        :param str project_name: name of the project to add the status to
+        :param str status_short_name: short name of the status to add
+        """
+
+        status_dict = gazu.task.get_task_status_by_short_name(status_short_name)
+        if not status_dict:
+            import random
+
+            color = '#%02X%02X%02X' % (random.randint(0, 255), random.randint(0, 255), random.randint(0, 255))
+
+            status_dict = gazu.task.new_task_status(status_short_name, status_short_name, color)
+        gazu.project.add_task_status(self.project, status_dict)
+        self._update_status(clear_cache=True)
+
+    def get_statuses_by_short_name(self):
+        return self._status_by_short_name
+
+    def prod_tracker_name(self):
+        """
+        Name of prod tracker
+        :return: name
+        :rtype: str
+        """
+        return "Kitsu"
+
+    def all_assets_for_project(self):
+        return gazu.asset.all_assets_for_project(self.project)
+
+    def clear_episodes_caches(self):
+        """
+        Call this every time you create a new episode in Kitsu
+        """
+        gazu.shot.all_episodes_for_project.clear_cache()
+        gazu.shot.get_episode_by_name.clear_cache()
+        gazu.shot.get_episode.clear_cache()
+        gazu.shot.get_episode_url.clear_cache()
+        gazu.shot.get_episode_from_sequence.clear_cache()
+
+    def clear_sequences_caches(self):
+        """
+        Call this every time you create a new sequence in Kitsu
+        """
+        gazu.shot.all_sequences_for_episode.clear_cache()
+        gazu.shot.get_sequence_from_shot.clear_cache()
+        gazu.shot.get_sequence_by_name.clear_cache()
+        gazu.shot.get_sequence.clear_cache()
+
+    def clear_shots_caches(self):
+        """
+        Call this every time you create a new shot in Kitsu
+        """
+        gazu.shot.all_shots_for_sequence.clear_cache()
+        gazu.shot.get_shot.clear_cache()
+        gazu.shot.get_shot_url.clear_cache()
+        gazu.shot.get_shot_by_name.clear_cache()
+
+    def get_task_by_id(self):
+        gazu.task.get_task_by_entity
+
+
+

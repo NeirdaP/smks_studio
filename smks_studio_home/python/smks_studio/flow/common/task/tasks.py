@@ -7,15 +7,16 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.utils import find_attr_in_parents
-from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksAction
+from smks_kabaret.flow import indexed_relation
 
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
 
+from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerValue
+
 from . import Task
-from ..jobs.local_job import RunJobAction
 
 
 class TaskTypes(flow.values.ChoiceValue):
@@ -72,6 +73,7 @@ class AddTask(SmksAction):
 
     task_type = flow.Param("", TaskTypes)
     task_name = flow.Param("", TaskName)
+    connect_to_prod_tracker = indexed_relation(flow.Param(True, ConnectToProdTrackerValue), 10)
 
     def needs_dialog(self):
         return True
@@ -101,10 +103,16 @@ class AddTask(SmksAction):
                 task = tasks.add(task_name, self.task_type.get_task_type())
             tasks.touch()
 
+        # Prod tracker
+        if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+            prod_tracker = self.root().project().production_tracker_client()
+            # TODO: prod_tracker.ensure_asset_exists
         if button is self.OK:
             return self.get_result(close=True)
         else:
             return self.get_result(close=False)
+
+
 
 
 class ToggleShowDoneAction(flow.Action):
@@ -464,7 +472,6 @@ class Tasks(SmksMap, FolderMixin):
 
     with flow.group("filter"):
         toggle_show_done = flow.Child(ToggleShowDoneAction)
-        toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
         toggle_show_omit = flow.Child(ToggleShowOmitAction)
 
     with flow.group("Files"):
@@ -472,9 +479,9 @@ class Tasks(SmksMap, FolderMixin):
 
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)
-        self._show_done = False
-        self._show_assigned = False
-        self._show_omit = False
+        self._show_done = True
+        self._show_assigned = True
+        self._show_omit = True
 
     @classmethod
     def mapped_type(cls):
@@ -637,6 +644,7 @@ class TasksGroupTask(Task):
 
     TYPENAME = "Group"
 
+    status = flow.Param("").ui(hidden=True)
     tasks = flow.Child(Tasks).ui(expanded=True,
                                  columns_width=(20, 20, 10, 20),
                                  default_height=400, auto_fit=False)

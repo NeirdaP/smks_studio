@@ -39,6 +39,23 @@ class FilterChoices(flow.Action):
         self._choices.touch()
 
 
+class SmksChoiceValue(flow.values.ChoiceValue):
+    COLORS = []
+
+    def _fill_ui(self, ui):
+        ui["choice_colors"] = self.colors()
+
+    def colors(self):
+        colors = dict()
+        for i, col in enumerate(self.__class__.COLORS):
+            try:
+                colors[self.choices()[i]] = col
+            except IndexError:
+                continue
+
+        return colors
+
+
 class SmksMultiChoice(flow.values.MultiChoiceValue):
     clear_selection = flow.Child(ClearChoices).ui(hidden=True)
     select_all = flow.Child(SelectAllChoices).ui(hidden=True)

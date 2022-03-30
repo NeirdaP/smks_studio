@@ -2,7 +2,7 @@ import os
 
 import kabaret.flow as flow
 
-from smks_kabaret.flow import SmksObject, SmksMap, SmksAction, SmksConnection
+from smks_kabaret.flow import SmksObject, SmksMap, SmksAction
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 
 from smks_studio.flow.common.file.path import FolderMixin
@@ -13,8 +13,9 @@ from smks_studio.flow.burrow.project.shot import Montage
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
+from smks_kabaret.flow import indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
-from smks_studio.flow.burrow.project.asset import CameraAsset
+from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerValue
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -161,7 +162,9 @@ class MakeMayaCamerasJob(MayaLocalJob):
         cam = self.root().project().assets.get_default_cam()
         shots = self._sequence.shots.mapped_items()
 
-        cam_actor = cam.get_maya_cam_actor()
+        cam_actor_task = cam.get_task_of_type(ActorizationTask)
+
+        cam_actor = cam_actor_task.get_product_of_type(MayaAnimActor, create=True)
         cam_actor_path = cam_actor.get_direct_read_path()
         cam_actor_date = file_modification_date(cam_actor_path)
 
@@ -210,13 +213,14 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
         from smks_studio.utils.file import file_modification_date
         from ..asset.actors import MayaAnimActor
         from ..shot.anim.camera import CameraMayaProduct
+
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
 
-        cam = self.root().project().assets.get_default_cam()  # type:  CameraAsset
+        cam = self.root().project().assets.get_default_cam()
         shots = self._sequence.shots.mapped_items()
 
-        cam_actor = cam.get_task_of_type(ActorizationTask, create=True)  # type: ActorizationTask
-        cam_product = cam_actor.get_product_of_type(MayaAnimActor, create=True)  # type: MayaAnimActor
+        cam_actor = cam.get_task_of_type(ActorizationTask)
+        cam_product = cam_actor.get_product_of_type(MayaAnimActor, create=True)
         source_path = cam_product.get_direct_read_path()
         last_source_update = file_modification_date(source_path)
 
@@ -276,15 +280,6 @@ class Sequence(TasksGroupTask):
 
     with flow.group("Pipe Stuff"):
         make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
-        sequence_camera = SmksConnection(CameraAsset)
-
-    def __init__(self, parent, name):
-        super(Sequence, self).__init__(parent, name)
-        if not self.sequence_camera.get():
-            self.sequence_camera.set(self.root().project().assets.get_default_cam())
-
-    def get_sequence_camera(self):
-        return self.sequence_camera.get()
 
     def get_task_order(self, task):
         return Shot.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
@@ -348,6 +343,7 @@ class Sequence(TasksGroupTask):
                     'first': shot.montage.first.get(),
                     'last': shot.montage.last.get(),
                     'casting': shot.get_casting_info(base_casting),
+                    'cameras': shot.get_cameras(),
                     'anim_scene': shot.path(),
                 }
             )
@@ -408,20 +404,8 @@ class Sequence(TasksGroupTask):
         return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name(),
                 "*%s*:camera*" % self.name()]
 
-    def scene_description_id_matching(self, for_asset_parent=None):
-        """
-        :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
-        """
-        id_matching = dict()
-        for item in self.casting.mapped_items():
-            if for_asset_parent and item.parent.get() is not for_asset_parent:
-                continue
-            child_id = item.child_id.get()
-            asset_name, id = self.casting.split_namespace(item.name())
-            if child_id:
-                id_matching[self.casting.make_namespace(asset_name, child_id)] = item.name()
-        print("ID matching", id_matching)
-        return id_matching
+    def get_film(self):
+        return self.film
 
 
 class CreateSequenceAction(SmksAction):
@@ -430,7 +414,7 @@ class CreateSequenceAction(SmksAction):
     _sequences = flow.Parent()
 
     sequence_name = flow.Param('SEQ0001')
-
+    connect_to_prod_tracker = indexed_relation(flow.Param(True, ConnectToProdTrackerValue), 10)
     OK = 'Create'
     DEFAULT_MESSAGE = "Create a new sequence:"
 
@@ -451,7 +435,19 @@ class CreateSequenceAction(SmksAction):
         new_seq = self._sequences.add(seq_name)
         project = self.root().project()
 
+        # Connect to prod tracker
+        # We add a shot in the corresponding prod tracker's sequence with the name
+        # contained in self.root().project().admin.production_tracker.sequence_name
+
+        if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+            prod_tracker = self.root().project().production_tracker_client()
+            shot_name = self.root().project().admin.production_tracker.sequence_name.get()
+            film = self._sequences.get_film()
+            print(film.name(), seq_name, shot_name)
+            prod_tracker.ensure_shot_exists(film.name(), seq_name, shot_name)
+
         self.message.set('Sequence %r created.' % (seq_name,))
+
         self._sequences.touch()
 
 
@@ -489,4 +485,5 @@ class Sequences(SmksMap, FolderMixin):
     def path_basename(self):
         return super(Sequences, self).path_basename().upper()
 
-
+    def get_film(self):
+        return self.film

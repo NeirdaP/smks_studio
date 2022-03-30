@@ -279,7 +279,6 @@ class ProductTask(Task):
     def __init__(self, parent, name):
         super(ProductTask, self).__init__(parent, name)
         self.products = self.outputs
-        self.head.set("<h2>%s %s</h2>" % (self.__class__.TYPENAME, self.title()))
 
     @classmethod
     def register_work_file_class(cls, work_file_class):

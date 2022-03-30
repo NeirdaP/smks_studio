@@ -33,6 +33,8 @@ from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, 
     MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 from smks_studio.flow.burrow.work_files.maya import MayaWork
+from smks_studio.flow.common.task import SmksTaskStatusChoice
+from smks_kabaret.flow import indexed_relation
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -711,6 +713,107 @@ class MayaAnimWork(MayaWork):
         self._shot.set_scene_range(first, last)
 
 
+class AnimBlockingTaskStatusChoice(SmksTaskStatusChoice):
+
+    def prod_tracker_task_dict(self):
+        """
+        Get the anim blocking task id from prod tracker
+        :return: blocking task id
+        :rtype: str
+        """
+        prod_tracker = self.root().project().production_tracker_client()
+        task_name = self.root().project().admin.production_tracker.anim_blocking_task_name.get()
+
+        task = self.get_task()
+        shot = task.get_shot()
+        if shot.is_sequence():
+            sequence = shot
+            episode = sequence.get_film()
+            shot_name = self.root().project().admin.production_tracker.sequence_name.get()
+            task = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                       episode.name(),
+                                                                       sequence.name(),
+                                                                       shot_name,
+                                                                       True)
+        else:
+            sequence = shot.get_sequence()
+            episode = sequence.get_film()
+            task = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                       episode.name(),
+                                                                       sequence.name(),
+                                                                       shot.name(),
+                                                                       True)
+        return task
+
+
+class AnimSplineTaskStatusChoice(SmksTaskStatusChoice):
+
+    def prod_tracker_task_dict(self):
+        """
+        Get the anim spline task id from prod tracker
+        :return: blocking task id
+        :rtype: str
+        """
+        prod_tracker = self.root().project().production_tracker_client()
+        task_name = self.root().project().admin.production_tracker.anim_spline_task_name.get()
+
+        task = self.get_task()
+        shot = task.get_shot()
+        if shot.is_sequence():
+            sequence = shot
+            episode = sequence.get_film()
+            shot_name = self.root().project().admin.production_tracker.sequence_name.get()
+            task = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                       episode.name(),
+                                                                       sequence.name(),
+                                                                       shot_name,
+                                                                       True)
+        else:
+            sequence = shot.get_sequence()
+
+            episode = sequence.get_film()
+            task = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                       episode.name(),
+                                                                       sequence.name(),
+                                                                       shot.name(),
+                                                                       True)
+        return task
+
+
+class AnimPolishTaskStatusChoice(SmksTaskStatusChoice):
+
+    def prod_tracker_task_dict(self):
+        """
+        Get the anim polish task id from prod tracker
+        :return: blocking task id
+        :rtype: str
+        """
+        prod_tracker = self.root().project().production_tracker_client()
+        task_name = self.root().project().admin.production_tracker.anim_polish_task_name.get()
+
+        task = self.get_task()
+        shot = task.get_shot()
+        if shot.is_sequence():
+            sequence = shot
+            episode = sequence.get_film()
+            shot_name = self.root().project().admin.production_tracker.sequence_name.get()
+            task = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                       episode.name(),
+                                                                       sequence.name(),
+                                                                       shot_name,
+                                                                       True)
+        else:
+            sequence = shot.get_sequence()
+
+            episode = sequence.get_film()
+            task = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                       episode.name(),
+                                                                       sequence.name(),
+                                                                       shot.name(),
+                                                                       True)
+        return task
+
+
 class BaseAnimTask(ShotProductTask):
     TYPENAME = 'Animation'
     ICON = 'anim'
@@ -741,6 +844,11 @@ class BaseAnimTask(ShotProductTask):
 class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
+    blocking = indexed_relation(flow.Param([], AnimBlockingTaskStatusChoice), 1).watched()
+    spline = indexed_relation(flow.Param([], AnimSplineTaskStatusChoice), 2).watched()
+    polish = indexed_relation(flow.Param([], AnimPolishTaskStatusChoice), 3).watched()
+    status = flow.Param("").ui(hidden=True)
+
     with flow.group("Export Stuff"):
         export_anim_data = flow.Child(ExportAnimData)
         muster_bake_anim_data = flow.Child(AnimBakeMusterGroup)
@@ -749,6 +857,10 @@ class AnimTask(BaseAnimTask):
 
     def __init__(self, parent, name):
         super(AnimTask, self).__init__(parent, name)
+        for status_param in (self.blocking, self.spline, self.polish):
+            if isinstance(status_param, SmksTaskStatusChoice):
+                if status_param.is_task_connected():
+                    status_param.set_task_status_from_prod_tracker()
 
         anim_baked = self.products.get_product_of_type(MayaAnimBaked, strict=True)
         if anim_baked:
@@ -758,6 +870,11 @@ class AnimTask(BaseAnimTask):
         anim_product = self.get_product_of_type(MayaAnimProduct, strict=True)
         if anim_product:
             anim_product.main_source.set(None)
+
+    def child_value_changed(self, child_value):
+        if child_value in (self.blocking, self.spline, self.polish):
+            if child_value.is_task_connected():
+                child_value.send_task_status_to_prod_tracker()
 
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,

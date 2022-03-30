@@ -18,7 +18,7 @@ from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.file.path import FolderMixin
-
+from smks_studio.flow.common.task.status import PublishTaskStatusChoiceOption
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 
 
@@ -1046,7 +1046,7 @@ class PublishWorkAction(VersioningAction):
     _file = flow.Parent()
 
     publish_message = flow.Param('')
-    validate = flow.Param(True).ui(editor='bool')
+    validate = flow.Param(True).ui(editor='bool', icon="ok", label="", tooltip="Validate")
     on_validate_options = smks_flow.SmksRelative(cached=True)
 
     _PUBLISH_BUTTON = 'Publish'
@@ -1228,6 +1228,7 @@ class PublishAll(smks_flow.SmksAction):
     _parent = flow.Parent()
 
     publish_message = flow.Param("First version")
+    set_status = flow.Param([], PublishTaskStatusChoiceOption)
     validate = flow.BoolParam(False)
     on_validate_options = smks_flow.SmksRelative("")
 
@@ -1315,6 +1316,9 @@ class PublishAll(smks_flow.SmksAction):
                     if value is not None:
                         result[key] = value
         return result
+
+    def get_task(self):
+        return self._parent.get_task()
 
 
 class Versionable(smks_flow.SmksObject):

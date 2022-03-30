@@ -15,7 +15,7 @@ from smks_studio.flow.common.file.reviewable import ReviewableFolder
 
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from smks_studio.flow.burrow.project.admin import ProdTrackerStatusChoiceOption
+from smks_studio.flow.common.task import SmksTaskStatusChoice
 
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 
@@ -256,7 +256,7 @@ class SendToProdTracker(ProdTrackerAction):
 
     force_conversion = flow.BoolParam(False).ui(tooltip="Param useful if the movie has been already made but "
                                                         "comport some bug in the conversion process")
-    task_status = flow.Param(ProdTrackerStatusChoiceOption.DEFAULT, ProdTrackerStatusChoiceOption)
+    task_status = flow.Param(SmksTaskStatusChoice.DEFAULT, SmksTaskStatusChoice)
 
     # Hidden by default
     anim_type = flow.Param(AnimChoiceOption.DEFAULT, AnimChoiceOption)
@@ -269,7 +269,7 @@ class SendToProdTracker(ProdTrackerAction):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
-        if not self.task_status.get():
+        if not self.task_status.get_status():
             self.task_status.set(self.task_status.default())
 
     def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, preset=None):

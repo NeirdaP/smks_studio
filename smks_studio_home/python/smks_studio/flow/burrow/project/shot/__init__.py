@@ -461,8 +461,8 @@ class Shot(TasksGroupTask):
 
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
     TASK_TYPES = {
-        # "Layout": LayoutTask, Didn't work for shot now
-        # "Confo_Layout": ConfoLayoutTask, Also the same for this one
+        "Layout": LayoutTask,
+        "Confo_Layout": ConfoLayoutTask,
         "Camera": CameraTask,
         "Animation": AnimTask,
         "Confo_Anim": ConfoAnimTask,
@@ -491,7 +491,6 @@ class Shot(TasksGroupTask):
     _shots = flow.Parent()
     _sequence = flow.Parent(2)
     _film = flow.Parent(4)
-    status = flow.Child(ShotStatus)
 
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
@@ -513,7 +512,7 @@ class Shot(TasksGroupTask):
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
 
-    def scene_description_id_matching(self, for_asset_parent=None):
+    def sd_id_matching(self, for_asset_parent=None):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
         """
@@ -536,6 +535,9 @@ class Shot(TasksGroupTask):
 
     def get_shots(self):
         return self._shots
+
+    def get_film(self):
+        return self._film
 
     def get_casting_info(self, base_casting=None):
         '''
@@ -751,17 +753,13 @@ class Shot(TasksGroupTask):
         self.reset_tasks_types()
 
     def get_cameras(self):
-        if not self._film.settings.global_settings.use_one_cam_per_sequence.get():
-            cameras = ["*{}*:CM*".format(self.name()),
-                       "*{}*:*:CM*".format(self.name()),
-                       "*{}*:supa_cam*".format(self.name())
-                       ]
-        else:
-            cameras = ["CM_{}:camShape".format(self._sequence.name()),
-                       "CM_{}:cam".format(self._sequence.name())]
         camera_task = self.get_task_of_type(CameraTask)
         registered_cams = camera_task.scene_cameras.get()
-        cameras += [
+        cameras = [
+            "*%s*:CM*" % self.name(),
+            "*%s*:*:CM*" % self.name(),
+            "*%s*:supa_cam*" % self.name(),
+        ] + [
             "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
         ] + [
             "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
@@ -1331,7 +1329,7 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
         self.file.pull_empty()
         product_file = self.file.working_path()
 
-        worker.set_progress(0.5, 2, 'Opening Scene.')
+        worker.set_progress(0, 2, 'Opening Scene.')
         maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.file.working_path())
         first, last = self._asset.montage.get_scene_range()
@@ -1985,7 +1983,7 @@ class AddShot(AddTask):
     ICON = 'add'
     _shots = flow.Parent()
 
-    CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add shot", "Add shot and keep going"
+    CANCEL, OK, OK_GO_TO = "Cancel", "Add shot", "Add shot and Open it"
 
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
     task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
@@ -1995,7 +1993,7 @@ class AddShot(AddTask):
         :return: list of button name
         """
         self.message.set("<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
-        return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
+        return [self.CANCEL, self.OK, self.OK_GO_TO]
 
     def get_shots(self):
         """
@@ -2018,10 +2016,20 @@ class AddShot(AddTask):
                 self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
-                shots.add(shot_name)
+                shot = shots.add(shot_name)
             shots.touch()
 
-        if button is self.OK_N_KEEP_GOING:
+            # Connect to prod tracker
+            if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+                prod_tracker = self.root().project().production_tracker_client()
+                sequence = self._shots.get_sequence()
+                film = sequence.get_film()
+
+                prod_tracker.ensure_shot_exists(film.name(), sequence.name(), shot_name)
+
+        if button is self.OK_GO_TO:
+            return self.get_result(close=True, goto=shot.oid())  # Will enter in the last shot
+        else:
             return self.get_result(close=False)
 
 
@@ -2144,7 +2152,7 @@ class Shots(Tasks):
         'User',
         "Camera", "Lens",
     ]
-
+    _sequence = flow.Parent()
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
     sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
@@ -2861,7 +2869,7 @@ class Shots(Tasks):
                                            frames=duration.value)
             seq.montage.last.set(duration.value)
             seq._prod_tracker_id.set(seq_id)
-            seq.update_from_prod_tracker()
+            # seq.update_from_prod_tracker()
 
         shot_count = 0
         for track in tl.video_tracks():
@@ -2903,9 +2911,12 @@ class Shots(Tasks):
                         )
                         data["1-edit-order"] = i + 1
                         shot._prod_tracker_id.set(prod_tracker.add_shot(seq_name, shot_name, **data))
-                        shot.update_from_prod_tracker()
+                        # shot.update_from_prod_tracker()
                         shot.touch()
                         shot_count += 1
             if prod_tracker and seq_id:
                 prod_tracker.update_shot_metadata(seq_id, **{"2-shot-count": shot_count})
             self.touch()
+
+    def get_sequence(self):
+        return self._sequence
