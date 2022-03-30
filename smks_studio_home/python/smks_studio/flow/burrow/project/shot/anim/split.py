@@ -45,7 +45,6 @@ class SplitJob(MayaLocalJob):
     _sequence = flow.Parent(5)
     destination = flow.Param(None, DestinationChoiceValue).ui(editable=False)
     split_only_shots = flow.Param(None).ui(editable=False)
-    split_only_blasts = flow.BoolParam().ui(editable=False)
     skip_confo_blasts = flow.BoolParam().ui(editable=False)
 
     def split_blast(self, worker, sequence_blast, shot):
@@ -115,29 +114,25 @@ class SplitJob(MayaLocalJob):
         original_first, original_last = sequence.montage.get_scene_range()
         sequence_name = sequence.name().lower()
 
-        if not self.split_only_blasts.get():
-            utils.open_scene(layout_scene)
+        utils.open_scene(layout_scene)
 
-            # Get all objects relatives to sequence/shot (e.g. sounds and cameras)
-            sequence_elements = []  # TODO: LAYOUT CAMERA
-            for object in cmds.ls(["*", "*::*"]):
-                object_l = object.lower()
-                if sequence_name in object_l:
-                    sequence_elements.append(object)
+        for shot in (cmds.sequenceManager(listShots=True) or []):
+            cmds.lockNode(shot, l=False)
+            cmds.delete(shot)
 
-            # Delete seq manager and Trash objects
-            if not cmds.sequenceManager(listShots=True):
-                raise ValueError('The Maya Layout Product has not been generated correctly. '
-                                 'Check the outputs of the Layout Sequence')
-            for shot in cmds.sequenceManager(listShots=True):
-                cmds.lockNode(shot, l=False)
-                cmds.delete(shot)
+        for object in cmds.ls("TRASH"):
+            cmds.lockNode(object, l=False)
+            cmds.delete(object)
 
-            for object in cmds.ls("TRASH"):
-                cmds.lockNode(object, l=False)
-                cmds.delete(object)
+        utils.repath_all_with_smart_paths()
 
-            utils.repath_all_with_smart_paths()
+        reference_namespaces = set()
+        for ref in cmds.ls(rf=True):
+            try:
+                reference_namespaces.add(cmds.referenceQuery(ref, namespace=True).replace(':', ''))
+            except Exception as e:
+                print(e)
+        worker.message("Namespaces in layout: {}".format(reference_namespaces))
 
         for i, shot in enumerate(shots):
             destination_task = shot.get_task_of_type(self.destination.get_task_type(), create=True)
@@ -147,40 +142,33 @@ class SplitJob(MayaLocalJob):
             first, last = shot.montage.get_range()
             first, last = first + original_first, last + original_first
 
-            layout_casting_namespaces = set()
-            for ref in cmds.ls(rf=True):
-                try:
-                    layout_casting_namespaces.add(cmds.referenceQuery(ref, namespace=True).replace(':', ''))
-                except Exception as e:
-                    print(e)
-            worker.message("Namespaces in layout: {}".format(layout_casting_namespaces))
-            if not self.split_only_blasts.get():
-                shot_name = shot.name().lower()
-                anim_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
+            shot_name = shot.name().lower()
+            shot_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
 
-                references = dict()
-                for namespace in layout_casting_namespaces:
-                    references[namespace] = namespace in anim_casting or shot_name in namespace.lower()
+            # saying if reference namespace should be loaded or unloaded
+            # shot_reference["CM_P020"] = false --> should unload reference with namespace CM_P020
+            shot_references = dict()  # type: dict[str, bool]
 
-                worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
-                work.file.add_to_versioning()
+            for namespace in reference_namespaces:
+                # Get the sequence camera if unique camera option activated otherwise get the shot camera
+                shot_references[namespace] = namespace in shot_casting or\
+                                             shot_name in namespace.lower() or \
+                                             sequence_name in namespace.lower()
 
-                # Keep only elements of this shot  # TODO: LAYOUT CAMERA
-                to_delete = []
-                for object in sequence_elements:
-                    object_l = object.lower()
-                    if shot_name not in object_l:
-                        to_delete.append(object)
+            worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
+            work.file.add_to_versioning()
 
-                shot.load_shot_sounds_in_maya()
-                rigging_anim.split_layout(
-                    layout_scene, work.file.path(), shots_start_frame, first, last,
-                    references, original_first, original_last,
-                    to_delete=to_delete, split_visitor=work.synchronize_casting_from_scene, messager=worker.message
-                )
+            # shot.load_shot_sounds_in_maya() Disabled until prod need sound, maybe it will need some refacto
+            rigging_anim.split_layout(
+                layout_scene, work.file.path(), shots_start_frame, first, last,
+                shot_references, original_first, original_last,
+                to_delete=[],
+                split_visitor=work.synchronize_casting_from_scene,
+                messager=worker.message
+            )
 
-                worker.message("Publish %s" % work.file.path())
-                work.file.do_publish('Split %s' % layout_scene, False)
+            worker.message("Publish %s" % work.file.path())
+            work.file.do_publish('Split %s' % layout_scene, False)
 
             if sequence_blast and os.path.exists(sequence_blast.get_direct_read_path()):
                 worker.set_progress((i * 2) + 1.5, nb_steps, 'Copying Blast')
@@ -232,8 +220,6 @@ class SubmitSplitAction(RunJobAction):
 
     destination = flow.Param([], DestinationChoiceValue)
     shots = flow.Param([], ShotsChoiceValue).ui(default_height=200)
-    only_blasts = flow.BoolParam()
-    skip_confo_blasts = flow.BoolParam()
 
     CANCEL, OK, SPLIT_ALL = 'Cancel', 'Split Magueule', 'SPLIT ALL'
 
@@ -247,8 +233,6 @@ class SubmitSplitAction(RunJobAction):
 
     def _configure_job(self, job, button):
         job.destination.set(self.destination.get())
-        job.split_only_blasts.set(self.only_blasts.get())
-        job.skip_confo_blasts.set(self.skip_confo_blasts.get())
 
         if button == self.OK:
             job.split_only_shots.set(self.shots.get())
@@ -276,8 +260,6 @@ class SplitMirror(ActionMirror):
     destination = flow.Param([], DestinationChoiceValue)
     _layout = flow.Parent()
     shots = flow.Param([], ShotsChoiceValueMirror).ui(default_height=200)
-    only_blasts = flow.BoolParam()
-    skip_confo_blasts = flow.BoolParam()
 
     def __init__(self, parent, name):
         super(SplitMirror, self).__init__(parent, name)
@@ -288,6 +270,4 @@ class SplitMirror(ActionMirror):
 
     def run(self, button):
         self._mirrored.shots.set(self.shots.get())
-        self._mirrored.only_blasts.set(self.only_blasts.get())
-        self._mirrored.skip_confo_blasts.set(self.skip_confo_blasts.get())
         return super(SplitMirror, self).run(button)
