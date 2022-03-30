@@ -70,16 +70,48 @@ def remove_transforms(objects):
                 pass
 
 
+def list_connections(object, **kwargs):
+    """
+    :param object: Maya object name
+    :param kwargs: cmds.listConnections extra options (except connections and plugs)
+    :return: dict of connections (keys are destination attributes, values are list of sources attrs)
+    """
+    connections = cmds.listConnections(object, c=True, plugs=True, **kwargs) or []
+    i = 0
+    result = dict()
+    while i < len(connections):
+        if connections[i] not in result:
+            result[connections[i]] = []
+        result[connections[i]].append(connections[i + 1])
+        i += 2
+    return result
+
+
+def remove_all_incoming_connections(obj_attr):
+    """
+    :param obj_attr: maya attribute ("obj.attr_name")
+    """
+    connections = list_connections(obj_attr, source=True)
+    for destination, sources in connections.items():
+        for s in sources:
+            try:
+                cmds.disconnectAttr(s, destination)
+            except RuntimeError as e:
+                print(obj_attr, s, destination, "\n", e)
+                try:
+                    cmds.disconnectAttr(destination, s)
+                except RuntimeError as e:
+                    print(e)
+
+
 def unlock_transforms(object, remove_connections=False, recursive=True):
     for attr in AXES_TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
             continue
         obj_attr = "%s.%s" % (object, attr)
-        if remove_connections:
-            connections = cmds.listConnections(obj_attr)
-            if connections:
-                cmds.delete(connections)
         cmds.setAttr(obj_attr, lock=False)
+        if remove_connections:
+            remove_all_incoming_connections(obj_attr)
 
     for attr in TRANSFORM_ATTRS:
         if not cmds.attributeQuery(attr, node=object, exists=True):
@@ -1339,9 +1371,18 @@ def handle_baked_assignations(messager):
 
 
 def bake_constrained_ctrls(*args, **kwargs):
-    """It will bake all controllers connected to a constraint not referenced.
-    May not work if a constraint is not directly connected to the attribute constraintParentInverseMatrix (How can we make it more robust?)
     """
+    It will bake all controllers connected to a constraint not referenced.
+    May not work if a constraint is not directly connected to the attribute
+    constraintParentInverseMatrix (How can we make it more robust?)
+
+    UPDATE: maybe obsolete, too dangerous to bake all constraints before a real bake
+    """
+    try:
+        messager = kwargs.pop("messager")
+    except KeyError:
+        messager = print_message
+
     ctrls = []
     start = cmds.playbackOptions(query=True, animationStartTime=True)
     end = cmds.playbackOptions(query=True, animationEndTime=True)
@@ -1355,6 +1396,7 @@ def bake_constrained_ctrls(*args, **kwargs):
     ctrls = [i for i in ctrls if i]  # Remove empty constraints
 
     if ctrls:
+        messager("Baking {} controllers".format(len(ctrls)))
         cmds.bakeResults(ctrls, t=(start, end), *args, **kwargs)
         cmds.delete(constraints)
 

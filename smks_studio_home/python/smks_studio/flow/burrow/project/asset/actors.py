@@ -520,8 +520,9 @@ class MayaLayoutActor(MayaActor):
 
         from smks_core.rigging.actor import actorize
         try:
-            from smks_core.rigging.naming import get_convention
-        except ImportError:
+            from smks_core.naming_conventions import get_convention
+        except ImportError as e:
+            print(e)
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -669,8 +670,9 @@ class MayaGPUActor(MayaActor):
 
         from smks_core.rigging.actor import actorize
         try:
-            from smks_core.rigging.naming import get_convention
-        except ImportError:
+            from smks_core.naming_conventions import get_convention
+        except ImportError as e:
+            print(e)
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -777,7 +779,7 @@ class MayaGPUCacheActor(MayaActor):
         source = self.main_source.get()
         self.file.pull_empty()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
         self.pre_configure_scene(job, worker)

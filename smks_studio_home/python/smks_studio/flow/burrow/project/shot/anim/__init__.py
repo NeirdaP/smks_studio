@@ -138,6 +138,7 @@ class UpdateCamerasAction(flow.Action):
 
     ICON = 'camera'
 
+    _task = flow.Parent(4)
     _work = flow.Parent(2)
 
     CANCEL, OK = 'Cancel', 'Update'
@@ -149,13 +150,23 @@ class UpdateCamerasAction(flow.Action):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
-        if button is self.CANCEL:
-            return
         from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
 
-        worker = FakeMayaWorker()
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        if button is self.CANCEL:
+            return
 
-        self._work.post_configure_scene(worker, is_update=False)
+        worker = FakeMayaWorker()
+        shot = self._task.get_shot()
+
+        camera_parent = utils.ls("ASSETS|CM") or utils.make_transforms("ASSETS|CM")
+        if isinstance(camera_parent, list):
+            camera_parent = camera_parent[0]
+
+        if not shot.is_sequence():  # If Anim Shot
+            self._work.load_shot_camera(shot, camera_parent, worker.message)
+        else:
+            self._work.post_configure_scene(worker, is_update=False)
 
 
 class UpdateSoundsAction(SmksAction):
@@ -608,7 +619,8 @@ class MayaAnimWork(MayaWork):
 
         i = 0
         camera_path = ''
-        while i < 5 and (not camera_path or not os.path.isfile(camera_path)):  # tweak cause camera path isn't yet ready
+        while i < 5 and (not camera_path or not os.path.isfile(camera_path)):
+            # tweak cause camera path isn't yet ready
             camera_path = camera_product.get_direct_read_path()
             i += 1
             time.sleep(0.2)
@@ -679,9 +691,13 @@ class MayaAnimWork(MayaWork):
         first, last = self._shot.montage.get_scene_range()
 
         maya_utils.set_range(first, last, messager)
+        camera_parent = maya_utils.ls("ASSETS|CM") or maya_utils.make_transforms("ASSETS|CM")
+        if isinstance(camera_parent, list):
+            camera_parent = camera_parent[0]
 
         if not self._shot.is_sequence():  # If Anim Shot
             self.load_shot_sounds()
+            self.load_shot_camera(self._shot, camera_parent, worker.message)
         else:
             cameras_job = self._shot.make_maya_cameras.create_job(force=True)
             cameras_job.submit()
@@ -690,7 +706,6 @@ class MayaAnimWork(MayaWork):
             maya_utils.clean_sequencer()
             maya_utils.clear_sound_files()
 
-            camera_parent = cmds.ls("ASSETS|CM") or maya_utils.make_transforms("ASSETS|CM")
             if isinstance(camera_parent, list):
                 camera_parent = camera_parent[0]
             if not self._shot.is_sequence():  # Anim
