@@ -412,6 +412,21 @@ class Sequence(TasksGroupTask):
         return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name(),
                 "*%s*:camera*" % self.name()]
 
+    def sd_id_matching(self, for_asset_parent=None):
+        """
+        :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
+        """
+        id_matching = dict()
+        for item in self.casting.mapped_items():
+            if for_asset_parent and item.parent.get() is not for_asset_parent:
+                continue
+            child_id = item.child_id.get()
+            asset_name, id = self.casting.split_namespace(item.name())
+            if child_id:
+                id_matching[self.casting.make_namespace(asset_name, child_id)] = item.name()
+        print("ID mathcing", id_matching)
+        return id_matching
+
 
 class CreateSequenceAction(SmksAction):
     ICON = 'add'
@@ -477,3 +492,5 @@ class Sequences(SmksMap, FolderMixin):
 
     def path_basename(self):
         return super(Sequences, self).path_basename().upper()
+
+
