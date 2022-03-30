@@ -219,7 +219,7 @@ class SmksTaskStatusChoice(SmksChoiceValue):
                         task_name=task.name(),
                         episode_name=film.name(),
                         sequence_name=sequence.name(),
-                        shot_name="_SEQ"
+                        shot_name=self.root().project().admin.production_tracker.sequence_name.get()
                     )
                     return task_dict
                 except InvalidIDError as e:
