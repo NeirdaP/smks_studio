@@ -434,7 +434,7 @@ class ProductTask(Task):
             work = self.default_work()
         new_product = self.products.get_product_of_type(product_type, create=True)
 
-        if new_product.main_source.get():
+        if not new_product.main_source.get():
             new_product.main_source.set(work)
         elif new_product.main_source.get() != work and force_source:
             new_product.main_source.set(work)
