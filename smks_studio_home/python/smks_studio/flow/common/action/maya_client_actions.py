@@ -12,6 +12,7 @@ from .images import PDPlayer
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
 from smks_kabaret.flow import SmksRelative
+from smks_kabaret.flow import SmksAction
 
 def _do_add_selection_to_set(name):
     import sys
@@ -886,9 +887,9 @@ class SupaSaveClientAction(flow.Action):
         validate.set(self.validate.get())
 
         result = publish_action.run(publish_action.OK)
-        # Send status to prod tracker if connected
-        if self.status.is_task_connected():
-            self.status.send_task_status_to_prod_tracker()
+        # Change status
+        self._context.get_work().get_task().status.set(self.set_status.get())
+
         self.message.set(publish_action.message.get())
         print(result, self.message.get())
         return result
@@ -897,12 +898,25 @@ class SupaSaveClientAction(flow.Action):
         return self._context.get_task()
 
 
+class SetStatusToWipAction(SmksAction):
+    _context = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
+
+
 class MayaContext(flow.Object):
     _work = flow.Parent()
     ICON = 'maya_tools'
 
     _parent = flow.Parent()
     status = SmksRelative()
+    set_status_to_wip = flow.Child(SetStatusToWipAction)
     init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
