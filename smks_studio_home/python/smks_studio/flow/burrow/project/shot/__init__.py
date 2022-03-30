@@ -513,7 +513,7 @@ class Shot(TasksGroupTask):
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
 
-    def sd_id_matching(self, for_asset_parent=None):
+    def scene_description_id_matching(self, for_asset_parent=None):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
         """
