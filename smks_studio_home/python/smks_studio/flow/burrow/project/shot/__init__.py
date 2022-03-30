@@ -491,7 +491,6 @@ class Shot(TasksGroupTask):
     _shots = flow.Parent()
     _sequence = flow.Parent(2)
     _film = flow.Parent(4)
-    status = flow.Child(ShotStatus)
 
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
@@ -536,6 +535,9 @@ class Shot(TasksGroupTask):
 
     def get_shots(self):
         return self._shots
+
+    def get_film(self):
+        return self._film
 
     def get_casting_info(self, base_casting=None):
         '''
@@ -2017,6 +2019,14 @@ class AddShot(AddTask):
                 shot = shots.add(shot_name)
             shots.touch()
 
+            # Connect to prod tracker
+            if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+                prod_tracker = self.root().project().production_tracker_client()
+                sequence = self._shots.get_sequence()
+                film = sequence.get_film()
+
+                prod_tracker.ensure_shot_exists(film.name(), sequence.name(), shot_name)
+
         if button is self.OK_GO_TO:
             return self.get_result(close=True, goto=shot.oid())  # Will enter in the last shot
         else:
@@ -2142,7 +2152,7 @@ class Shots(Tasks):
         'User',
         "Camera", "Lens",
     ]
-
+    _sequence = flow.Parent()
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
     sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
@@ -2907,3 +2917,6 @@ class Shots(Tasks):
             if prod_tracker and seq_id:
                 prod_tracker.update_shot_metadata(seq_id, **{"2-shot-count": shot_count})
             self.touch()
+
+    def get_sequence(self):
+        return self._sequence

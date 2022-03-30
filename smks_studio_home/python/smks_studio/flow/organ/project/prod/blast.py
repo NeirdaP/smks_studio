@@ -72,6 +72,7 @@ class RenderFolderOption(flow.values.ChoiceValue):
         else:
             ui["hidden"] = True
 
+
 class SendToProdTrackerAction(SmksAction):
     """
     This action will send the blast or the layer inside the production tracker (available only for Kitsu now) to the

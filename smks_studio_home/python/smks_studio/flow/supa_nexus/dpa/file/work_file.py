@@ -500,6 +500,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_scarf_test_types(self):
         return [NoQATest]
 
+    def get_task(self):
+        return self._task
+
 
 class Work(BaseWork):
 

@@ -57,7 +57,6 @@ class GlobalSettings(SmksObject):
         self.bake_samples.set(settings.bake_samples.get())
 
 
-
 class SyncFilmsFromProdTracker(ProdTrackerAction):
     """
     Action that will synchronize all films of the production tracker
