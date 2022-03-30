@@ -564,7 +564,7 @@ class ShotProductTask(ProductTask):
     outputs = copy_child(ProductTask.outputs).ui(show_filter=True)
 
     bab = flow.Child(BABGroup)
-    
+
     def __init__(self, parent, name):
         super(ShotProductTask, self).__init__(parent, name)
         if not self.works.mapped_names():
@@ -616,7 +616,14 @@ class ShotProductTask(ProductTask):
         return "%s %s" % (self.get_shot().name().title(), self.name().title())
 
     def get_shot(self):
+        """
+        :return: Get the parent shot
+        :rtype: smks_studio.flow.burrow.project.shot.Shot
+        """
         return self._shot
+
+    def get_settings(self):
+        return self.get_shot().get_settings()
 
     def get_casting_info(self, base_casting=None):
         return self.get_shot().get_casting_info()

@@ -328,6 +328,13 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         from smks_studio.utils.python.string import titlelized
         return titlelized(cls.__name__)
 
+    def get_task(self):
+        """
+        :return: Get the parent task
+        :rtype: smks_studio.flow.common.task.product_task.ProductTask
+        """
+        return self._task
+
     def get_child_relative_oid(self, relation):
         if relation is BaseWork.open_history:
             return self.file.open_history.oid()

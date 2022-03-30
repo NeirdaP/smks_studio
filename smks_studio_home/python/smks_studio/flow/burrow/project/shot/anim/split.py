@@ -119,7 +119,7 @@ class SplitJob(MayaLocalJob):
             utils.open_scene(layout_scene)
 
             # Get all objects relatives to sequence/shot (e.g. sounds and cameras)
-            sequence_elements = []
+            sequence_elements = []  # TODO: LAYOUT CAMERA
             for object in cmds.ls(["*", "*::*"]):
                 object_l = object.lower()
                 if sequence_name in object_l:
@@ -168,7 +168,7 @@ class SplitJob(MayaLocalJob):
                 worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
                 work.file.add_to_versioning()
 
-                # Keep only elements of this shot
+                # Keep only elements of this shot  # TODO: LAYOUT CAMERA
                 to_delete = []
                 for object in sequence_elements:
                     object_l = object.lower()
