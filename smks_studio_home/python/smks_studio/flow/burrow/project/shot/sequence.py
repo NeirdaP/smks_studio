@@ -412,7 +412,7 @@ class Sequence(TasksGroupTask):
         return ["*%s*:CM*" % self.name(), "*%s*:*:CM*" % self.name(), "*%s*:supa_cam*" % self.name(),
                 "*%s*:camera*" % self.name()]
 
-    def sd_id_matching(self, for_asset_parent=None):
+    def scene_description_id_matching(self, for_asset_parent=None):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
         """
@@ -424,7 +424,7 @@ class Sequence(TasksGroupTask):
             asset_name, id = self.casting.split_namespace(item.name())
             if child_id:
                 id_matching[self.casting.make_namespace(asset_name, child_id)] = item.name()
-        print("ID mathcing", id_matching)
+        print("ID matching", id_matching)
         return id_matching
 
 

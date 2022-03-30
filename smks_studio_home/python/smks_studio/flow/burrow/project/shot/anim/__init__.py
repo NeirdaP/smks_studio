@@ -478,8 +478,8 @@ class MayaAnimWork(MayaWork):
     def get_casting(self):
         return self._shot.get_casting()
 
-    def sd_id_matching(self, for_asset_parent=None):
-        return self._shot.sd_id_matching(for_asset_parent)
+    def scene_description_id_matching(self, for_asset_parent=None):
+        return self._shot.scene_description_id_matching(for_asset_parent)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import make_smart_path
@@ -555,7 +555,7 @@ class MayaAnimWork(MayaWork):
                     anim_input.read_and_apply(MayaSceneDescription,
                                               sd_version=input.version.get(),
                                               asset_visitor=reparent_asset,
-                                              id_matching=self.sd_id_matching(asset_parent))
+                                              id_matching=self.scene_description_id_matching(asset_parent))
                     for group in cmds.listRelatives("ASSETS", children=True):
                         children = cmds.listRelatives(group, children=True)
                         if children:
