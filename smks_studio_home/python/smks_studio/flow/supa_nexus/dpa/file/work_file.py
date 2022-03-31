@@ -329,6 +329,10 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         return titlelized(cls.__name__)
 
     def get_task(self):
+        """
+        :return: Gets the parent task
+        :rtype: smks_studio.flow.common.task.product_task.ProductTask
+        """
         return self._task
 
     def get_child_relative_oid(self, relation):
