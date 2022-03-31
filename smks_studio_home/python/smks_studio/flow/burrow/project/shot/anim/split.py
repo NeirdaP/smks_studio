@@ -130,7 +130,7 @@ class SplitJob(MayaLocalJob):
         for ref in cmds.ls(rf=True):
             try:
                 reference_namespaces.add(cmds.referenceQuery(ref, namespace=True).replace(':', ''))
-            except Exception as e:
+            except Exception as e:  # Todo: Check what exception could be catch
                 print(e)
         worker.message("Namespaces in layout: {}".format(reference_namespaces))
 
@@ -142,7 +142,7 @@ class SplitJob(MayaLocalJob):
             first, last = shot.montage.get_range()
             first, last = first + original_first, last + original_first
 
-            shot_name = shot.name().lower()
+            shot_name = shot.name()
             shot_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())
 
             # saying if reference namespace should be loaded or unloaded
@@ -152,8 +152,8 @@ class SplitJob(MayaLocalJob):
             for namespace in reference_namespaces:
                 # Get the sequence camera if unique camera option activated otherwise get the shot camera
                 shot_references[namespace] = namespace in shot_casting or\
-                                             shot_name in namespace.lower() or \
-                                             sequence_name in namespace.lower()
+                                             shot_name in namespace or \
+                                             sequence_name in namespace
 
             worker.set_progress((i*2) + 1, nb_steps, 'Split to %s' % shot.name())
             work.file.add_to_versioning()
@@ -182,8 +182,10 @@ class SplitJob(MayaLocalJob):
             if not self.skip_confo_blasts.get():
                 shot_blast = destination_task.get_product_of_type(MayaBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
-                job = shot_blast.generate(force=True, do_publish=True, do_validate=True,
-                                    publish_message="Auto Blast from Split")
+                job = shot_blast.generate(force=True,
+                                          do_publish=True,
+                                          do_validate=True,
+                                          publish_message="Auto Blast from Split")
                 blast_jobs.append(job)
 
         for job in blast_jobs:

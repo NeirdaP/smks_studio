@@ -149,8 +149,8 @@ def init_setup_with_body_template(maya_settings, body_template, setup_filename, 
 
 def offset_animation_range(start, end, time_offset, messager=None):
     """
-    Offset animation and simulation times by time_offset into the given range.
-    Also offset Alembic Bake, Particle Simulation (nParticle), Point Emitter
+    Offsets animation and simulation times by time_offset into the given range.
+    Also offsets Alembic Bake, Particle Simulation (nParticle), Point Emitter
     :param start:
     :param end:
     """
@@ -204,7 +204,7 @@ def split_layout(layout_scene, anim_scene, shots_start_frame, first, last,
     """
     Cut a scene according to given range and send it to a new scene.
     The animations are shifted to bring the given range to the start of the scene.
-    It Also unload references that are not used.
+    It Also unloads references that are not used.
 
     :param layout_scene: source scene file to split
     :param anim_scene: destination scene

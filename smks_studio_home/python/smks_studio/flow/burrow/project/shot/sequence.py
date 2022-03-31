@@ -161,9 +161,7 @@ class MakeMayaCamerasJob(MayaLocalJob):
         cam = self.root().project().assets.get_default_cam()
         shots = self._sequence.shots.mapped_items()
 
-        cam_actor_task = cam.get_task_of_type(ActorizationTask)
-
-        cam_actor = cam_actor_task.get_product_of_type(MayaAnimActor, create=True)
+        cam_actor = cam.get_maya_cam_actor()
         cam_actor_path = cam_actor.get_direct_read_path()
         cam_actor_date = file_modification_date(cam_actor_path)
 
@@ -212,14 +210,13 @@ class MakeMayaCamerasJobs(SingleRunningJobs):
         from smks_studio.utils.file import file_modification_date
         from ..asset.actors import MayaAnimActor
         from ..shot.anim.camera import CameraMayaProduct
-
         from smks_studio.flow.burrow.project.asset.actors import ActorizationTask
 
-        cam = self.root().project().assets.get_default_cam()
+        cam = self.root().project().assets.get_default_cam()  # type:  CameraAsset
         shots = self._sequence.shots.mapped_items()
 
-        cam_actor = cam.get_task_of_type(ActorizationTask)
-        cam_product = cam_actor.get_product_of_type(MayaAnimActor, create=True)
+        cam_actor = cam.get_task_of_type(ActorizationTask, create=True)  # type: ActorizationTask
+        cam_product = cam_actor.get_product_of_type(MayaAnimActor, create=True)  # type: MayaAnimActor
         source_path = cam_product.get_direct_read_path()
         last_source_update = file_modification_date(source_path)
 
