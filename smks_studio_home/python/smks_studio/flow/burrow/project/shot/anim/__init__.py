@@ -615,6 +615,9 @@ class MayaAnimWork(MayaWork):
             if os.path.isfile(camera_path):
                 camera_product = out
 
+        if not camera_product or not os.path.isfile(camera_product.file_path()):
+            shot_camera_task.reset_camera(True)
+
         i = 0
         camera_path = ''
         while i < 5 and (not camera_path or not os.path.isfile(camera_path)):
