@@ -35,6 +35,10 @@ class ShowKabaretEditShotAction(SmksAction):
 
 
 class MayaLayoutWork(MayaAnimWork):
+    """
+    Maya Layout Work that override post_configure_scene to have one camera or
+    multiple camera using the global param use_one_cam_per_sequence.
+    """
 
     _sequence = flow.Parent(4)
 

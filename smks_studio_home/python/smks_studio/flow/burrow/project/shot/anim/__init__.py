@@ -381,9 +381,6 @@ class BaseMayaContextTools(MayaContext):
 
 
 class MayaAnimWork(MayaWork):
-    """
-    TODO: Make a MayaLayoutWork
-    """
 
     _shot = flow.Parent(4)
     _maya_context = flow.Child(BaseMayaContextTools)
