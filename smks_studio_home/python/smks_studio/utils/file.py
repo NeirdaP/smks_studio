@@ -444,7 +444,7 @@ def open_file_manager(filepath):
 
 def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
     """
-    Replace some parts of the path with matching environment variables (with $)
+    Replaces some parts of the path with matching environment variables (with $)
 
     Example:
     path = "P:/all_projects/YoloProject/my_asset.ma"

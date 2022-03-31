@@ -330,7 +330,7 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def get_task(self):
         """
-        :return: Get the parent task
+        :return: Gets the parent task
         :rtype: smks_studio.flow.common.task.product_task.ProductTask
         """
         return self._task

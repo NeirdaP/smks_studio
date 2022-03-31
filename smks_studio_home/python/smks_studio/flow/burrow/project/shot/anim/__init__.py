@@ -149,7 +149,7 @@ class UpdateCamerasAction(flow.Action):
 
     def run(self, button):
         from smks_studio.flow.burrow.work_files.maya import FakeMayaWorker
-
+        from smks_studio.flow.burrow.project.asset import CameraAsset
         from smks_studio.flow.common.dcc_scripts.maya import utils
         if button is self.CANCEL:
             return
@@ -157,7 +157,9 @@ class UpdateCamerasAction(flow.Action):
         worker = FakeMayaWorker()
         shot = self._task.get_shot()
 
-        camera_parent = utils.ls("ASSETS|CM") or utils.make_transforms("ASSETS|CM")
+        camera_short_name = CameraAsset.ASSET_SHORT_TYPE
+        camera_group_name = "ASSETS|{}".format(camera_short_name)
+        camera_parent = utils.ls(camera_group_name) or utils.make_transforms(camera_group_name)
         if isinstance(camera_parent, list):
             camera_parent = camera_parent[0]
 
