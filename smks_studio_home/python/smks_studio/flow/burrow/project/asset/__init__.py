@@ -1498,9 +1498,9 @@ class Assets(Tasks):
 
     def get_default_cam(self, create=True):
         """
-        Get the default asset camera (first CameraAsset founded in the bank if not defined)
+        Gets the default asset camera (first CameraAsset founded in the bank if not defined)
         and create a Camera Asset named "Camera" if the option create is True.
-        :param create: Option that create the camera if it doesn't exists
+        :param creates: Option that create the camera if it doesn't exists
         :return: Camera asset
         :rtype: CameraAsset
         """
