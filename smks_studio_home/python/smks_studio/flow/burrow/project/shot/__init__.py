@@ -461,8 +461,8 @@ class Shot(TasksGroupTask):
 
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
     TASK_TYPES = {
-        "Layout": LayoutTask,
-        "Confo_Layout": ConfoLayoutTask,
+        # "Layout": LayoutTask, Didn't work for shot now
+        # "Confo_Layout": ConfoLayoutTask, Also the same for this one
         "Camera": CameraTask,
         "Animation": AnimTask,
         "Confo_Anim": ConfoAnimTask,
