@@ -443,6 +443,21 @@ def open_file_manager(filepath):
 
 
 def make_smart_path(path, environ=None, path_key_suffix="_PATH"):
+    """
+    Replaces some parts of the path with matching environment variables (with $)
+
+    Example:
+    path = "P:/all_projects/YoloProject/my_asset.ma"
+    env = {"PROJECTS_ROOT_PATH": "P:/all_projects", "PROJECT_BASENAME_PATH": "YoloProject"}
+    smart_path = make_smart_path(path, env)
+    print(smart_path)  >>> "$PROJECT_ROOT_PATH/$PROJECT_BASENAME_PATH/my_asset.ma"
+
+    :param path:
+    :param environ: Environment dict if None it will use current system environment (os.environ)
+    :param path_key_suffix: Suffix of the environment variables to use for the reformatted path
+    :return: Reformatted path
+    :rtype: str
+    """
     if environ is None:
         environ = os.environ
     path = path.replace('\\', '/')

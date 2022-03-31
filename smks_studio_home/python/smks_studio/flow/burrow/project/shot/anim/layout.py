@@ -3,6 +3,7 @@
 # """
 
 import os
+import logging
 
 from kabaret import flow
 # smks_studio.flow.organ imports
@@ -16,10 +17,10 @@ from smks_studio.flow.burrow.products.maya.baked import (
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaContextTools
+from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaContextTools, MayaAnimWork
 from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
 from smks_studio.flow.burrow.work_files.maya import MayaWork
-
+from smks_studio.flow.burrow.project.asset import CameraAsset
 
 class ShowKabaretEditShotAction(SmksAction):
 
@@ -31,6 +32,108 @@ class ShowKabaretEditShotAction(SmksAction):
         from smks_studio.flow.common.dcc_scripts.maya.gui.edit_shot_gui import create_panel
         editor = create_panel(self._task)
         editor.show()
+
+
+class MayaLayoutWork(MayaAnimWork):
+    """
+    Maya Layout Work that override post_configure_scene to have one camera or
+    multiple camera using the global param use_one_cam_per_sequence.
+    """
+
+    _sequence = flow.Parent(4)
+
+    @staticmethod
+    def get_camera_parent():
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        camera_short_name = CameraAsset.ASSET_SHORT_TYPE
+        camera_group_name = "ASSETS|{}".format(camera_short_name)
+        camera_parent = maya_utils.ls(camera_group_name) or maya_utils.make_transforms(camera_group_name)
+        if isinstance(camera_parent, list):
+            camera_parent = camera_parent[0]
+        return camera_parent
+
+    def create_n_import_cameras(self, camera_parent, sequence_in,  worker):
+        """
+        Run a job that initialize/reset all shots cameras, get the project default camera and make a scene with this for
+        each shot. It will create a CameraTask and a CameraMayaProduct in each shot.
+        Then add all cameras as reference in the scene.
+        :param camera_parent: Camera parent group
+        :param sequence_in: First frame of the sequence
+        :param worker: Worker
+        """
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from maya import cmds
+
+        # Create cameras in every shots
+        cameras_job = self._sequence.make_maya_cameras.create_job(force=True)
+        cameras_job.submit()
+        cameras_job.wait()
+        shot_list = self._sequence.get_sequence_shots()
+
+        for shot in shot_list:
+            # self.load_shot_sounds(shot, sequence_in) They make it manually maybe reimplement it later
+            nodes = self.load_shot_camera(shot, camera_parent, worker.message)
+
+            shot_in = sequence_in + int(shot.montage.first.get()) - 1
+            shot_out = sequence_in + int(shot.montage.last.get()) - 1
+            cameras = cmds.ls(nodes, type='camera')
+            if cameras:
+                utils.organize_sequencer(cameras[0], shot_in, shot_out)
+            else:
+                logging.getLogger("kabaret.smks_studio").warning("Cannot find cameras for {}".format(shot.name()))
+
+        for shot in cmds.sequenceManager(listShots=True) or []:
+            cmds.shot(shot, edit=True, lock=True)
+
+    def create_n_import_camera(self, camera_parent, messager):
+        from smks_studio.utils.file import make_smart_path
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+        from maya import cmds
+
+        sequence = self._sequence
+        camera = sequence.get_sequence_camera().get_maya_cam_actor()
+        camera_path = camera.get_direct_read_path()
+        messager("Camera path: %s" % camera_path)
+
+        camera_short_name = CameraAsset.ASSET_SHORT_TYPE
+        namespace = ':{}_{}'.format(camera_short_name, sequence.name())
+
+        camera_smart_path = make_smart_path(camera_path)
+        ref_node = None
+        try:
+            ref_node = cmds.referenceQuery(camera_smart_path, referenceNode=True)
+        except RuntimeError:  # No corresponding reference
+            pass
+        if ref_node:
+            utils.reload_reference(camera_smart_path, namespace=namespace, messager=messager)
+        else:
+            utils.add_reference(camera_smart_path, namespace=namespace, parent=camera_parent, messager=messager)
+
+        # Add into dependencies list
+        self.file.dependencies.list.add_item_from(camera_smart_path, camera.file)
+        # Todo: Build sequencer with the lonely camera
+
+    def post_configure_scene(self, worker, is_update):
+        from smks_studio.flow.common.dcc_scripts.maya import utils
+
+        messager = worker.message
+
+        first, last = self._sequence.montage.get_scene_range()
+        sequence_in = first
+
+        utils.set_range(first, last, messager)
+
+        camera_parent = self.get_camera_parent()
+
+        if is_update:
+            utils.clean_sequencer()
+            utils.clear_sound_files()
+
+        if not self.get_task().get_settings().global_settings.use_one_cam_per_sequence.get():
+            self.create_n_import_cameras(camera_parent, sequence_in,  worker)
+        else:
+            self.create_n_import_camera(camera_parent, messager)
 
 
 class LayoutTask(BaseAnimTask):
@@ -45,6 +148,12 @@ class LayoutTask(BaseAnimTask):
     def available_product_types(self):
         return [MayaLayoutProduct, MayaAnimBaked, MayaBlastProduct,
                 MayaSceneDescription, AttributesJsonProduct]
+
+    def available_work_types(self):
+        return [MayaLayoutWork]
+
+    def get_default_work_type(self, for_basename=''):
+        return MayaLayoutWork
 
     def get_default_product_type(self):
         return MayaLayoutProduct
