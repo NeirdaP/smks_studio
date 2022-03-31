@@ -22,7 +22,11 @@ class CameraMayaProduct(MayaProduct):
     def _process_scene(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         utils.reap_references(worker.message)
-        for camera in utils.ls(cameras=True):
+        cameras = utils.get_user_cameras()
+        if not cameras:
+            self._task.scene_cameras.set([])
+            raise RuntimeError("Cannot find any cameras !")
+        for camera in cameras:
             cam_parents = utils.cmds.listRelatives(camera, parent=True)
             if cam_parents:
                 worker.message("Finding camera {}".format(camera))
@@ -116,6 +120,7 @@ class CameraTask(BaseAnimTask):
         self.inputs.clear()
 
         cam = self.root().project().assets.get_default_cam()
+        cam.make_cam_jobs.wait_current_job()  # camera may be currently building
         cam = cam.get_task_of_type(ActorizationTask)
         if not cam:
             raise RuntimeError("Cannot make camera for shot, there is no camera asset !")
