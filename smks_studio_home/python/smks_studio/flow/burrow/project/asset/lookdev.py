@@ -96,7 +96,8 @@ class LookdevTask(AssetProductTask):
             lookdev_set.namespace.set("Lookdev Set")
             if len(self.outputs.mapped_names()) < 2:
                 self.get_product_of_type(LookdevBlenderProduct, create=True)
-                self.get_product_of_type(BlenderModellingFBX, create=True)
+                # Didn't create the FBX Modelling automatically, it will be reimplement with templates
+                # self.get_product_of_type(BlenderModellingFBX, create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
