@@ -193,6 +193,9 @@ class KitsuClient(ProdTrackerClient):
         :return: Id of the shot
         :rtype: (str) or None
         """
+        if not self.is_connected():
+            return None
+
         if episode_name:
             episode = gazu.shot.get_episode_by_name(self.project, episode_name=episode_name)
             sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode)
