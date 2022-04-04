@@ -114,6 +114,11 @@ def error_message_box(title, message):
                        button=['Ok'], defaultButton='Ok', dismissString='Ok')
 
 
+def info_message_box(title, message):
+    cmds.confirmDialog(title=title, message=message,
+                       button=['Ok'], defaultButton='Ok', dismissString='Ok')
+
+
 def find_main_window():
     try:
         from shiboken import wrapInstance
