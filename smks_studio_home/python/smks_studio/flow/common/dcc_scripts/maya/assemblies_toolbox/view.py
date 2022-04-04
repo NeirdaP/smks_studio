@@ -8,7 +8,7 @@ import sys
 
 from qtpy import QtWidgets, QtCore
 from .ui import assemblies_toolbox_ui as main_ui_py_file
-from . import maya_functions as mf
+from . import maya_functions
 
 from .controller import AssemblyController
 
@@ -16,7 +16,7 @@ from .controller import AssemblyController
 class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
 
     ################################################################################
-    def __init__(self, controller, parent=None, name=None):
+    def __init__(self, controller, parent=None):
         """
         :param (AssemblyController) controller:
         :param parent:
@@ -54,30 +54,36 @@ class ViewInterface(QtWidgets.QMainWindow, main_ui_py_file.Ui_MainWindow):
             return
 
         errors = []
-        for ref in mf.get_reference(selection=is_selection):
+        refs = maya_functions.get_reference(selection=is_selection)
+        for ref in refs:
             namespace = cmds.referenceQuery(ref, namespace=True)
             available_actors = self.controller.available_actors_types_for(namespace)
-            try:
-                if actor in available_actors:
-                    self.controller.switch_actor(ref, namespace, actor)
-                else:
-                    errors.append("Cannot find this actor for %s" % namespace)
-            except Exception as e:
-                errors.append("Error when changing actor %s: %s" % (namespace, str(e)))
+            if available_actors:
+                try:
+                    if actor in available_actors:
+                        self.controller.switch_actor(ref, namespace, actor)
+                    else:
+                        errors.append("Cannot find this actor for %s" % namespace)
+                except Exception as e:
+                    errors.append("Error when changing actor %s: %s" % (namespace, str(e)))
+            else:
+                print("No actors for {}".format(namespace))
         if errors:
-            mf.error_message_box("Error", '\n'.join(errors))
+            maya_functions.error_message_box("Error", '\n'.join(errors))
+        else:
+            maya_functions.info_message_box("Success", "{} Actor(s) changed.".format(len(refs)))
 
     def switch_visibility(self):
         get_all = self.rb_all.isChecked()
-        shape_selection, curve_selection = mf.get_selection(all=get_all)
+        shape_selection, curve_selection = maya_functions.get_selection(all=get_all)
 
-        mf.switch_viewport_visibility(curve_selection)
+        maya_functions.switch_viewport_visibility(curve_selection)
 
     def switch_selectability(self):
         get_all = self.rb_all.isChecked()
-        shape_selection, curve_selection = mf.get_selection(all=get_all)
+        shape_selection, curve_selection = maya_functions.get_selection(all=get_all)
 
-        mf.switch_selectability(shape_selection)
+        maya_functions.switch_selectability(shape_selection)
 
     def switch_select_help_text(self):
         _translate = QtCore.QCoreApplication.translate

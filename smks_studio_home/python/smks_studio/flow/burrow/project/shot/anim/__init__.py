@@ -73,11 +73,16 @@ class KabaretAssemblyController(controller.AssemblyController):
                 if isinstance(input, AssetActorInput)]
 
     def available_actors_types_for(self, actor_namespace):
+        """
+        return actors types names for the giving actor
+        :param actor_namespace:
+        :return: list of available Actor type for given actor
+        """
         try:
             return self._task.inputs.get_mapped(actor_namespace.replace(':', '')).actor.choices()
         except flow.MappedNameError as e:
             print(e)
-            return self.available_actors_type()
+        return []
 
     def switch_actor(self, ref, actor_namespace, target_type):
         from smks_studio.flow.common.dcc_scripts.maya.utils import change_reference
