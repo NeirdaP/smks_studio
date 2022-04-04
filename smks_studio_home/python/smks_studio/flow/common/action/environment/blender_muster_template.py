@@ -19,16 +19,17 @@ def install_python_environment(job=None):
     import os
     import sys
 
-    system_python_dir = r"C:\software\PythonMuster" if os.path.isdir(r"C:\software\PythonMuster") else DEFAULT_PYTHON_DIR
-    virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
-    if not os.path.isdir(virtual_env_path):
-        virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
-    activate_this = os.path.join(virtual_env_path, "activate_this.py")
+    if not os.getenv("VIRTUAL_ENV"):
+        system_python_dir = r"C:\software\PythonMuster" if os.path.isdir(r"C:\software\PythonMuster") else DEFAULT_PYTHON_DIR
+        virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
+        if not os.path.isdir(virtual_env_path):
+            virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
+        activate_this = os.path.join(virtual_env_path, "activate_this.py")
 
-    if not os.path.isfile(activate_this):
-        print("Cannot find %s !" % activate_this)
-        return ""
-    exec(open(activate_this).read(), {'__file__': activate_this})
+        if not os.path.isfile(activate_this):
+            print("Cannot find %s !" % activate_this)
+            return ""
+        exec(open(activate_this).read(), {'__file__': activate_this})
 
     smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
@@ -42,8 +43,6 @@ def install_python_environment(job=None):
 
 
 ''' Define a new class derived from MTemplateAPI.MTemplate base class , override required methods '''
-
-
 class SmksBlenderTemplate(MTemplateAPI.MTemplate):
     def __init__(self):
         MTemplateAPI.MTemplate.__init__(self)

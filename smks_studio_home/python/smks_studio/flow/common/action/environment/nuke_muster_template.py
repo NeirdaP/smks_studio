@@ -18,22 +18,27 @@ def install_python_environment(job=None):
     import os
     import sys
 
-    system_python_dir = os.getenv("PYTHON3DIR", DEFAULT_PYTHON_DIR)
-    virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
-    if not os.path.isdir(virtual_env_path):
-        virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
-    activate_this = os.path.join(virtual_env_path, "activate_this.py")
-    exec(open(activate_this).read(), {'__file__': activate_this})
+    if not os.getenv("VIRTUAL_ENV"):
+        system_python_dir = r"C:\software\PythonMuster" if os.path.isdir(
+            r"C:\software\PythonMuster") else DEFAULT_PYTHON_DIR
+        virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
+        if not os.path.isdir(virtual_env_path):
+            virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
+        activate_this = os.path.join(virtual_env_path, "activate_this.py")
 
-    smks_path = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
+        if not os.path.isfile(activate_this):
+            print("Cannot find %s !" % activate_this)
+            return ""
+        exec(open(activate_this).read(), {'__file__': activate_this})
+
+    smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
-        smks_python_path = job.attributeGetString("SMKS_PYTHON_PATH")
-        if smks_python_path and os.path.isdir(smks_python_path):
-            smks_path = smks_python_path
-            for path in list(sys.path):
-                if 'smks_studio' in path:
-                    sys.path.remove(path)
-            sys.path.append(smks_path)
+        if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
+            smks_path = job.attributeGetString("SMKS_PYTHON_PATH")
+        for path in list(sys.path):
+            if 'smks_studio' in path:
+                sys.path.remove(path)
+        sys.path.append(smks_path)
     return smks_path
 
 
