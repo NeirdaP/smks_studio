@@ -188,6 +188,8 @@ def install_kabaret_ui_client():
             self.kabaret_context = None
             self._message_box_handler = None
 
+            self.fix_windows_timer_s = 2000
+
         def save_reminder(self, delay, message, next_reminder):
             import maya.cmds as cmds
             import time
@@ -303,7 +305,7 @@ def install_kabaret_ui_client():
 
         def start(self):
             from qtpy import QtCore
-            clean_maya_covid()
+            # clean_maya_covid() Not useful anymore
             unload_useless_plugins()
 
             if not self.main_window_manager:
@@ -324,9 +326,24 @@ def install_kabaret_ui_client():
             timer.timeout.connect(self.tick)
             timer.start(self.tick_every_ms)
 
+            # Fix the display problem of the Kabaret Context at the init
+            windows_fix_timer = QtCore.QTimer(view)
+            windows_fix_timer.setSingleShot(True)
+            windows_fix_timer.timeout.connect(self.fix_windows_kabaret_context)
+            windows_fix_timer.start(self.fix_windows_timer_s)
+
             current_user = getpass.getuser()
             if current_user not in self.REMINDER_BLACK_LIST:
                 self.call_save_reminder(0)
+
+        @staticmethod
+        def fix_windows_kabaret_context():
+            """
+            Author: Anys Bouchafra.
+            This is a fix for humanity. This function is called by a timer to fix the Kabaret context.
+            """
+            view = show_kabaret_context()
+            view.resize(view.height(), view.width() + 20)
 
         def tick(self):
             super(SmksMayaSession, self).tick()
@@ -368,7 +385,8 @@ def install_kabaret_ui_client():
         debug = UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
 
     _SESSION.start_log(debug)
-    maya.utils.executeDeferred('import %s as startup;startup._SESSION.start();' % __name__)
+    maya.utils.executeDeferred('import {} as startup;startup._SESSION.start();' .format(__name__))
+
 
 
 def install_kabaret_batch_client():
@@ -446,7 +464,6 @@ def show_kabaret_context(*args):
     session = _SESSION
     if not _SESSION:
         install_kabaret_ui_client()
-    _SESSION.cmds.Flow.ls(os.environ['KABARET_ENVIRONMENT_OID'], context='Flow.details')
     view = session.find_view(FlowView.view_type_name(), create=True)
     if view:
         view.show()

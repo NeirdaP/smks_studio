@@ -759,6 +759,7 @@ def get_existing_set(suffix="", prefix=""):
     """
     return cmds.ls("{}*{}".format(prefix, suffix), sets=True)
 
+
 def set_transformations(object, translates, rotates, scales):
     cmds.xform(object, t=translates)
     cmds.xform(object, ro=rotates)
