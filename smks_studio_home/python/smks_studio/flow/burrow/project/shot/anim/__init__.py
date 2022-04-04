@@ -599,6 +599,7 @@ class MayaAnimWork(MayaWork):
         import time
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.shot.anim.camera import CameraMayaProduct
         from .camera import CameraTask
         from maya import cmds
 
@@ -616,14 +617,9 @@ class MayaAnimWork(MayaWork):
 
         if not camera_product or not os.path.isfile(camera_product.file_path()):
             shot_camera_task.reset_camera(True)
+            camera_product = shot_camera_task.get_product_of_type(CameraMayaProduct)
 
-        i = 0
-        camera_path = ''
-        while i < 5 and (not camera_path or not os.path.isfile(camera_path)):
-            # Tweak cause camera path isn't yet ready
-            camera_path = camera_product.get_direct_read_path()
-            i += 1
-            time.sleep(0.2)
+        camera_path = camera_product.get_direct_read_path()
         messager("Camera path: %s" % camera_path)
 
         ns = 'CM_{0}'.format(shot.name())
