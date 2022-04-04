@@ -1465,6 +1465,9 @@ class Assets(Tasks):
         make_delivery = flow.Child(MakeAnimaDelivery)
         make_ubi_delivery = flow.Child(MakeUbiDelivery)
 
+    def mapped_type(cls):
+        return Asset
+
     def _filter_item(self, item_name, filters, extra_filters):
         for filter in filters:
             if 'check:' in filter:
