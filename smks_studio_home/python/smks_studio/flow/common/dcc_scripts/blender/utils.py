@@ -7,7 +7,10 @@ try:
     import bpy
     from bpy_types import Collection
 except ImportError:
-    logging.getLogger("kabaret.smks_studio.blender").warning("Cannot import bpy ! You should use this module in Blender")
+    import traceback
+    logging.getLogger("kabaret.smks_studio.blender").debug(traceback.format_exc())
+    logging.getLogger("kabaret.smks_studio.blender").warning("Cannot import bpy ! "
+                                                             "You should use this module in Blender")
     bpy = None
 
 logger = logging.getLogger('kabaret.smks_studio.blender')
