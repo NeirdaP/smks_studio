@@ -307,7 +307,7 @@ class Get_Mapped_Rows(Cmd):
 
 
 class UsersRoot(Root):
-    users = flow.Child(Users)
+    users = flow.Child(Users)  # type: Users
 
     def __init__(self, value_store):
         super(UsersRoot, self).__init__(value_store)
@@ -599,15 +599,15 @@ class Settings(flow.Object):
 
 class SmksHome(button_home.ButtonHome):
     back = flow.Child(flow.Action).ui(hidden=True)
-    switch_display = flow.Child(SwitchDisplayAction)
+    switch_display = flow.Child(SwitchDisplayAction)  # type: SwitchDisplayAction
     go_to_users = flow.Child(GoToUsersAction).ui(label="Users")
-    go_to_workspace = flow.Child(GoToCurrentUser)
+    go_to_workspace = flow.Child(GoToCurrentUser)  # type: GoToCurrentUser
 
     welcome = flow.Label("<h3>Welcome in Kabaret %s !</h3>" % getpass.getuser())
     projects = flow.Child(OrganProjectMap).ui(expanded=True)
     projects_settings = flow.Child(ProjectsSettings).ui(hidden=True)
     users = flow.Child(UsersMap).ui(expanded=True)
-    settings = flow.Child(Settings)
+    settings = flow.Child(Settings)  # type: Settings
 
     def _fill_ui(self, ui):
         from smks_studio.gui.smks_home_widget import SmksButtonHomePage
@@ -620,7 +620,7 @@ class SmksHome(button_home.ButtonHome):
 
 
 class SmksHomeRoot(AbstractHomeRoot):
-    Home = flow.Child(SmksHome)
+    Home = flow.Child(SmksHome)  # type: SmksHome
 
 
 class SmksFlow(Flow):

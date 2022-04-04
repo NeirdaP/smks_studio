@@ -45,7 +45,7 @@ class Variable(flow.Object):
 
 class EnvironmentVariables(flow.Map):
 
-    add = flow.Child(AddVariableAction)
+    add = flow.Child(AddVariableAction)  # type: AddVariableAction
 
     @classmethod
     def mapped_type(cls):
@@ -65,7 +65,7 @@ class Launcher(flow.Action):
     args = flow.Param("")
     icon = flow.Param()
     group = flow.Param()
-    env_variables = flow.Child(EnvironmentVariables)
+    env_variables = flow.Child(EnvironmentVariables)  # type: EnvironmentVariables
 
     def _fill_ui(self, ui):
         icon = self.icon.get()
@@ -130,7 +130,7 @@ class AddLauncher(flow.Action):
 
 class Launchers(flow.Map):
 
-    add_application = flow.Child(AddLauncher)
+    add_application = flow.Child(AddLauncher)  # type: AddLauncher
 
     @classmethod
     def mapped_type(cls):
