@@ -100,6 +100,6 @@ class SupaSaveClientAction(flow.Action):
 class HoudiniContext(flow.Object):
     ICON = "houdini"
 
-    supa_save = flow.Child(SupaSaveClientAction)
+    supa_save = flow.Child(SupaSaveClientAction)  # type: SupaSaveClientAction
 
 

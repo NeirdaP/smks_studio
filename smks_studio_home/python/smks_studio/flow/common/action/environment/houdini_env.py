@@ -137,7 +137,7 @@ class AddHoudiniEnvironment(flow.Action):
 class HoudiniEnvironments(EditorEnvironments):
 
     NAMESPACE = "Houdini"
-    create_environment = flow.Child(AddHoudiniEnvironment)
+    create_environment = flow.Child(AddHoudiniEnvironment)  # type: AddHoudiniEnvironment
 
     def __init__(self, parent, name):
         super(HoudiniEnvironments, self).__init__(parent, name)

@@ -655,7 +655,7 @@ class EditorEnvironments(flow.Object):
 
     environments = flow.Child(Environments).ui(expanded=True)
     common_environment = VirtualChild(Environments.mapped_type()).ui(label='Common (not yet available)')
-    _remove_env = flow.Child(RemoveEnvironmentsAction)
+    _remove_env = flow.Child(RemoveEnvironmentsAction)  # type: RemoveEnvironmentsAction
 
     def __init__(self, parent, name):
         super(EditorEnvironments, self).__init__(parent, name)

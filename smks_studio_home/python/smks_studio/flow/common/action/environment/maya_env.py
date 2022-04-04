@@ -601,7 +601,7 @@ class AddPluginEnvironment(flow.Action):
 class MayaPlugins(PluginEnvironments):
 
     _maya_env = flow.Parent()
-    add_plugin = flow.Child(AddPluginEnvironment)
+    add_plugin = flow.Child(AddPluginEnvironment)  # type: AddPluginEnvironment
 
     def columns(self):
         return ['Name', 'Status']
@@ -628,7 +628,7 @@ class MayaEnvironments(EditorEnvironments):
 
     NAMESPACE = "Maya"
 
-    create_environment = flow.Child(AddMayaEnvironment)
+    create_environment = flow.Child(AddMayaEnvironment)  # type: AddMayaEnvironment
 
     def environment_type(self):
         return MayaEnvironment
@@ -665,7 +665,7 @@ class MayaEnvironment(Environment):
     maya_project_path = flow.Computed()
     user_away_path = flow.Computed()
 
-    plugins = flow.Child(MayaPlugins)
+    plugins = flow.Child(MayaPlugins)  # type: MayaPlugins
 
     def __init__(self, parent, name):
         super(MayaEnvironment, self).__init__(parent, name)

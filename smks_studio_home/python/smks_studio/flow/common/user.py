@@ -144,8 +144,8 @@ class GoToAction(flow.Action):
 
 class CrossProjectRef(flow.values.Ref):
 
-    remove = flow.Child(RemoveRefAction)
-    go_to = flow.Child(GoToAction)
+    remove = flow.Child(RemoveRefAction)  # type: RemoveRefAction
+    go_to = flow.Child(GoToAction)  # type: GoToAction
 
     def _assert_source_compatible(self, object):
         pass
@@ -187,12 +187,12 @@ class CrossProjectRef(flow.values.Ref):
 
 class WorkingProjects(flow.Map):
     _parent = flow.Parent()
-    assign_project = flow.Child(SetProjectsProject)
+    assign_project = flow.Child(SetProjectsProject)  # type: SetProjectsProject
 
     PERMANENT_PROJECTS = ['SupaLab', 'SupaPractice']
 
-    _add_project = flow.Child(AddProjectConnectAction)
-    _remove_project = flow.Child(RemoveProjectConnectAction)
+    _add_project = flow.Child(AddProjectConnectAction)  # type: AddProjectConnectAction
+    _remove_project = flow.Child(RemoveProjectConnectAction)  # type: RemoveProjectConnectAction
 
     def __init__(self, parent, name):
         super(WorkingProjects, self).__init__(parent, name)
@@ -447,8 +447,8 @@ class ClearTasksAction(SmksAction):
 class AssignedTasks(SmksDynamicMap):
 
     done_are_hidden = flow.Param(True).ui(editor="bool", hidden=True)
-    toggle_hide_done = flow.Child(ToggleHideDoneAction)
-    clear_tasks = flow.Child(ClearTasksAction)
+    toggle_hide_done = flow.Child(ToggleHideDoneAction)  # type: ToggleHideDoneAction
+    clear_tasks = flow.Child(ClearTasksAction)  # type: ClearTasksAction
 
     def __init__(self, parent, name):
         super(AssignedTasks, self).__init__(parent, name)
@@ -545,12 +545,12 @@ class User(flow.Object):
     _profile_picture = flow.Param("L:/IMAGESBANK/_SUPA_LOGO/SUPAMONKS-PICTO_black.png")
     _full_name = flow.Param("")
     _email = flow.Param("")
-    edit_info = flow.Child(EditUserInfoAction)
-    refresh = flow.Child(RefreshAction)
+    edit_info = flow.Child(EditUserInfoAction)  # type: EditUserInfoAction
+    refresh = flow.Child(RefreshAction)  # type: RefreshAction
     sum_up = flow.Computed(cached=False).ui(editor='label', label='')
 
     assign_project = flow.Child(AddProjectsProjectMirror).ui(hidden=True)
-    working_projects = flow.Child(WorkingProjects)
+    working_projects = flow.Child(WorkingProjects)  # type: WorkingProjects
     assigned_tasks = flow.Child(AssignedTasks).ui(expanded=True, columns_width=(40, 25, 10),
                                                   auto_fit=False, default_height=300)
 
@@ -873,7 +873,7 @@ class ReferencedUsers(flow.DynamicMap):
 
     ICON = ('icons.gui', 'group-profile-users')
 
-    _add_people_action = flow.Child(AddPeopleConnectAction)
+    _add_people_action = flow.Child(AddPeopleConnectAction)  # type: AddPeopleConnectAction
 
     def __init__(self, parent, name):
         super(ReferencedUsers, self).__init__(parent, name)
@@ -937,8 +937,8 @@ class ReferencedUsers(flow.DynamicMap):
 class Team(SmksMap):
     ICON = ('icons.gui', 'group-profile-users')
 
-    add_everyone = flow.Child(AddEveryoneAction)
-    _add_people_action = flow.Child(AddPeopleConnectAction)
+    add_everyone = flow.Child(AddEveryoneAction)  # type: AddEveryoneAction
+    _add_people_action = flow.Child(AddPeopleConnectAction)  # type: AddPeopleConnectAction
 
     def __init__(self, parent, name):
         super(Team, self).__init__(parent, name)
