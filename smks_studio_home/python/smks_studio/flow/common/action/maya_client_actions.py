@@ -6,6 +6,7 @@ import os
 
 import kabaret.flow as flow
 from smks_kabaret import flow as smks_flow
+from smks_kabaret.flow import SmksAction
 from smks_kabaret.values.choices import SmksMultiChoice
 
 from .video import VLC, QuickTime
@@ -932,25 +933,6 @@ class MayaContext(flow.Object):
         except AttributeError:
             pass
 
-class RemoveFromBakingSetAction(flow.Action):
-    # Todo: Refacto to make it works properly
-    ICON = 'selection_set_remove'
-
-    _scene = flow.Parent(2)
-
-    def needs_dialog(self):
-        return False
-
-    def run(self, button):
-        if self.get_bksn_set_name():
-            _do_remove_selection_from_set(self.get_bksn_set_name())
-        else:
-            self.message.set("This asset is not bakable")
-            return self.get_result(close=False)
-        return self.get_result(close=True)
-
-    def get_bksn_set_name(self):
-        return self._scene.asset.get_bksn_set_name()
 
 class ExistingBakingSetList(SmksMultiChoice):
 
@@ -968,18 +950,18 @@ class ExistingBakingSetList(SmksMultiChoice):
         return sorted(self._choices)
 
 
-class AddToBakingSetAction(flow.Action):
+class RemoveFromBakingSetAction(SmksAction):
     """
-    Action that permit to add a selection into an existing set or a new set that will be baked
+    Remove selection from the baking set selected
     """
-    ICON = 'selection_set_add'
+    ICON = 'selection_set_remove'
+
     _scene = flow.Parent(2)
 
-    CANCEL, OK = "Cancel", "Add to baking set(s)"
+    DEFAULT_MESSAGE = "Remove selection from the selected baking set(s)"
+    CANCEL, OK = "Cancel", "Remove from selected baking set(s)"
 
-    select_existing_baking_set = flow.Param([], ExistingBakingSetList).ui(editor='multichoice')
-    new_baking_set_name = flow.Param("")
-    # Todo: Add default message that explain that a baking set is needed for the pipeline
+    existing_baking_set = flow.Param([], ExistingBakingSetList).ui(editor='multichoice')
 
     def needs_dialog(self):
         return True
@@ -988,21 +970,55 @@ class AddToBakingSetAction(flow.Action):
         return [self.CANCEL, self.OK]
 
     def run(self, button):
-        """
-        :param button:
-        :return:
-        """
-        if self.CANCEL:
+        if button == self.CANCEL:
+            return self.get_result(close=True)
+
+        for set_name in self.existing_baking_set.get():
+            _do_remove_selection_from_set(set_name)
+
+        return self.get_result(close=True)
+
+    def get_baking_set_basename(self):
+        return self._scene.asset.get_baking_set_basename()
+
+
+class AddToBakingSetAction(SmksAction):
+    """
+    Action that permit to add a selection into an existing set or a new set that will be baked
+    """
+    ICON = 'selection_set_add'
+    _scene = flow.Parent(2)
+
+    DEFAULT_MESSAGE = "Add selection into selected baking set(s). </br>" \
+                      "You can also create new baking set by filling in 'New Baking Set Name' text input. </br>" \
+                      "Each set will be bake in different meshes."
+    CANCEL, OK = "Cancel", "Add to baking set(s)"
+
+    existing_baking_set = flow.Param([], ExistingBakingSetList).ui(editor='multichoice')
+    new_baking_set_name = flow.Param("").ui(tooltip="If not empty, it will create a new baking set")
+    # Todo: Add default message that explain that a baking set is needed for the pipeline
+
+    def _fill_ui(self, ui):
+        self.new_baking_set_name.set("")
+
+    def needs_dialog(self):
+        return True
+
+    def get_buttons(self):
+        return [self.CANCEL, self.OK]
+
+    def run(self, button):
+        if button == self.CANCEL:
             return self.get_result(close=True)
 
         if self.get_baking_set_basename():
             suffix = self.get_baking_set_basename()
-            for set_name in self.select_existing_baking_set.get():
+            for set_name in self.existing_baking_set.get():
                 _do_add_selection_to_set(set_name)
             if self.new_baking_set_name.get():
                 _do_add_selection_to_set("{}_{}".format(self.new_baking_set_name.get(), suffix))
         else:
-            self.message.set("This asset is not bakable")
+            self.message.set("This type of asset has not baking set basename")
             return self.get_result(close=False)
         return self.get_result(close=True)
 

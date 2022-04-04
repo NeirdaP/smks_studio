@@ -116,7 +116,7 @@ class NukeEnvironment(Environment):
         return "TheFoundry/Nuke"
 
     def executable_name(self):
-        return 'nuke%s.exe' % self.version.get().split('v',1)[0]
+        return 'nuke%s.exe' % self.version.get().split('v', 1)[0]
 
     def setup_project_tools_path(self):
         self._env['SMKS_PROJECT_TOOLS_PATH'] = str(self.project_tools_path.get())
