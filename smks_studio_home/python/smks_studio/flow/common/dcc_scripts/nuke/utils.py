@@ -205,6 +205,17 @@ def backdrop_children(backdrop, type=None):
     return children
 
 
-def save_file(scene_path):
+def open_file(scene_path):
+    nuke.scriptOpen(scene_path)
 
+
+def save_file(scene_path):
     nuke.scriptSave(scene_path)
+
+
+def repath_paths(to_replace_path, replacing_path):
+    nodes = nuke.allNodes('Read')
+    for node in nodes:
+        new_path = os.path.abspath(node['file'].value()).replace(to_replace_path, replacing_path)
+        print("Replace ", node['file'].value(), " By ", new_path)
+        node['file'].setValue(new_path.replace('\\', '/'))
