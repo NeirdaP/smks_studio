@@ -7,30 +7,42 @@ import MTemplateAPI
 ''' Import Python base lib modules '''
 import os.path
 import re
+import os
+import sys
+
 
 ''' Get the template manager singleton '''
 manager = MTemplateAPI.MManager.getUniqueClass()
+
+
 SMKS_PYTHON_PATH = r"P:\DEV\dev\smks_studio\smks_studio_home\python"
 DEFAULT_PYTHON_DIR = r"I:\bin\PythonMuster"
+LOCAL_PYTHON_DIR = r"C:\software\PythonMuster"
 
 
 def install_python_environment(job=None):
-    import os
-    import sys
+    """
+    install python environment to run kabaret and add smks_studio to modules path
+    :param MClientAPI.MJob job:
+    """
 
-    if not os.getenv("VIRTUAL_ENV"):
-        system_python_dir = r"C:\software\PythonMuster" if os.path.isdir(
-            r"C:\software\PythonMuster") else DEFAULT_PYTHON_DIR
+    if not os.getenv("VIRTUAL_ENV"):  # if virtualenv has not been already installed
+        # get python directory and use maya_env virtualenv (without qt)
+        system_python_dir = LOCAL_PYTHON_DIR if os.path.isdir(LOCAL_PYTHON_DIR) else DEFAULT_PYTHON_DIR
         virtual_env_path = os.path.join(system_python_dir, "maya_env", "Scripts")
         if not os.path.isdir(virtual_env_path):
             virtual_env_path = os.path.join(DEFAULT_PYTHON_DIR, "maya_env", "Scripts")
-        activate_this = os.path.join(virtual_env_path, "activate_this.py")
 
+        # activate_this is a python script coming from virtualenv which activate the environment
+        activate_this = os.path.join(virtual_env_path, "activate_this.py")
         if not os.path.isfile(activate_this):
             print("Cannot find %s !" % activate_this)
             return ""
+
         exec(open(activate_this).read(), {'__file__': activate_this})
 
+    # install smks_studio path, if job has the option SMKS_PYTHON_PATH, then use it for
+    # the installation --> useful for debugging
     smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
         if os.path.isdir(job.attributeGetString("SMKS_PYTHON_PATH")):
@@ -43,8 +55,6 @@ def install_python_environment(job=None):
 
 
 ''' Define a new class derived from MTemplateAPI.MTemplate base class , override required methods '''
-
-
 class NukeSmksTemplate(MTemplateAPI.MTemplate):
 
     def __init__(self):
