@@ -258,13 +258,13 @@ class RenderProduct(FolderProduct):
     FAMILY = 'Rendered'
 
     publish = SmksRelative(default_type=flow.Action)
-    open_with = flow.Child(OpenWithAction)
-    play_video = flow.Child(OpenVideoWithAction)
-    initialize_folder = flow.Child(InitializeRenderProductFolderAction)
+    open_with = flow.Child(OpenWithAction)  # type: OpenWithAction
+    play_video = flow.Child(OpenVideoWithAction)  # type: OpenVideoWithAction
+    initialize_folder = flow.Child(InitializeRenderProductFolderAction)  # type: InitializeRenderProductFolderAction
     update_action = flow.Child(flow.Object).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
-    send_to_prod_tracker = flow.Child(SendRenderToProdTracker)
-    movie = flow.Child(RenderVideo)
+    send_to_prod_tracker = flow.Child(SendRenderToProdTracker)  # type: SendRenderToProdTracker
+    movie = flow.Child(RenderVideo)  # type: RenderVideo
 
     def _injection_provider(self, slot_name, default_type):
         if default_type is Versionable:
@@ -323,7 +323,7 @@ class SendBlenderRenderToProdTracker(SendRenderToProdTracker):
 
 class BlenderRenderProduct(RenderProduct):
 
-    send_to_prod_tracker = flow.Child(SendBlenderRenderToProdTracker)
+    send_to_prod_tracker = flow.Child(SendBlenderRenderToProdTracker)  # type: SendBlenderRenderToProdTracker
 
     def __init__(self, parent, name):
         super(BlenderRenderProduct, self).__init__(parent, name)

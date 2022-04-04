@@ -38,7 +38,7 @@ class SubstanceWorkContext(SubstanceContext):
 
 class SubstanceWork(Work):
 
-    _substance_context = flow.Child(SubstanceWorkContext)
+    _substance_context = flow.Child(SubstanceWorkContext)  # type: SubstanceWorkContext
 
     def _injection_provider(self, slot_name, default_type):
         return SubstanceProject

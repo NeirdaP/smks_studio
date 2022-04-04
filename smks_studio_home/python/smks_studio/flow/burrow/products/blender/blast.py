@@ -86,11 +86,11 @@ class BlenderBlastProduct(BlenderProduct):
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
 
-    play = flow.Child(BlastPlayAction)
-    _publish_blast = flow.Child(PublishBlastAction)
-    send_to_prod_tracker = flow.Child(SendBlastToProdTracker)
+    play = flow.Child(BlastPlayAction)  # type: BlastPlayAction
+    _publish_blast = flow.Child(PublishBlastAction)  # type: PublishBlastAction
+    send_to_prod_tracker = flow.Child(SendBlastToProdTracker)  # type: SendBlastToProdTracker
 
-    movie = flow.Child(BlastVideo)
+    movie = flow.Child(BlastVideo)  # type: BlastVideo
 
 
 

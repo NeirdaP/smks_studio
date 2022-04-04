@@ -237,10 +237,10 @@ class AssetInputs(Inputs):
     _task = flow.Parent()
     _asset = flow.Parent(3)
 
-    _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
+    _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)  # type: AddAssetAsInputConnectAction
 
-    _add_product_connect_action = flow.Child(AddAssetProductConnectAction)
-    add_geometry_input = flow.Child(AddGeometryInput)
+    _add_product_connect_action = flow.Child(AddAssetProductConnectAction)  # type: AddAssetProductConnectAction
+    add_geometry_input = flow.Child(AddGeometryInput)  # type: AddGeometryInput
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting...")
 
     def __init__(self, parent, name):

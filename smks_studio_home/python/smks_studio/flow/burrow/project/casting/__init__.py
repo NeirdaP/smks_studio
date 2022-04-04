@@ -578,12 +578,12 @@ class Casting(SmksMap):
 
     _group = flow.Parent()
 
-    _add_set_and_content = flow.Child(AddSetAndContentToCasting)
-    _add_asset = flow.Child(AddAssetToCasting)
-    _remove_asset = flow.Child(RemoveAssetFromCasting)
-    _add_missing = flow.Child(AddMissingAssetToCasting)
+    _add_set_and_content = flow.Child(AddSetAndContentToCasting)  # type: AddSetAndContentToCasting
+    _add_asset = flow.Child(AddAssetToCasting)  # type: AddAssetToCasting
+    _remove_asset = flow.Child(RemoveAssetFromCasting)  # type: RemoveAssetFromCasting
+    _add_missing = flow.Child(AddMissingAssetToCasting)  # type: AddMissingAssetToCasting
 
-    clean_casting = flow.Child(CleanCastingAction)
+    clean_casting = flow.Child(CleanCastingAction)  # type: CleanCastingAction
     remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
     force_usable = flow.Param(False).ui(editor='bool')

@@ -106,8 +106,8 @@ class MayaProduct(Product):
     FAMILY = "Maya"
 
     with flow.group("Synchro Casting"):
-        synchro_casting_jobs = flow.Child(SynchroCastingJobs)
-        synchro_casting = flow.Child(SynchroCastingAction)
+        synchro_casting_jobs = flow.Child(SynchroCastingJobs)  # type: SynchroCastingJobs
+        synchro_casting = flow.Child(SynchroCastingAction)  # type: SynchroCastingAction
 
     def pre_make_product(self):
         super(MayaProduct, self).pre_make_product()

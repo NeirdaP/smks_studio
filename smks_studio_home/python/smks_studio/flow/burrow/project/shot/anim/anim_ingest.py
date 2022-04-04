@@ -25,4 +25,4 @@ class AnimaBlastProduct(MayaBlastProduct):
     """
     FAMILY = "AnimaBlast"
 
-    send_to_prod_tracker = flow.Child(SendAnimaBlastToProdTracker)
+    send_to_prod_tracker = flow.Child(SendAnimaBlastToProdTracker)  # type: SendAnimaBlastToProdTracker

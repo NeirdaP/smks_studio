@@ -335,12 +335,12 @@ class HoudiniFxCache(Folder):
     _work = flow.Parent()
     local_path = flow.Computed()
     valid_path = flow.Computed()
-    pull_cache = flow.Child(PullCacheAction)
-    push_cache = flow.Child(PushCacheAction)
-    validate_cache = flow.Child(ValidateHoudiniCacheAction)
-    explore_local_cache = flow.Child(ExploreLocalFolderEditAction)
+    pull_cache = flow.Child(PullCacheAction)  # type: PullCacheAction
+    push_cache = flow.Child(PushCacheAction)  # type: PushCacheAction
+    validate_cache = flow.Child(ValidateHoudiniCacheAction)  # type: ValidateHoudiniCacheAction
+    explore_local_cache = flow.Child(ExploreLocalFolderEditAction)  # type: ExploreLocalFolderEditAction
     explore = flow.Child(ExploreEditAction).ui(label="Explore Server Cache")
-    explore_valid_cache = flow.Child(ExploreServerValidFolderAction)
+    explore_valid_cache = flow.Child(ExploreServerValidFolderAction)  # type: ExploreServerValidFolderAction
 
     def compute_child_value(self, child_value):
         if child_value is self.local_path:
@@ -475,13 +475,13 @@ class HoudiniFxContext(HoudiniContext):
     Houdini Tools for Fxs in houdini
     """
     _work = flow.Parent()
-    update_scene = flow.Child(UpdateSceneAction)
-    pull_cache = flow.Child(PullCacheActionMirror)
-    push_cache = flow.Child(PushCacheActionMirror)
-    validate_cache = flow.Child(ValidateHoudiniCacheActionMirror)
-    explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror)
-    explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror)
-    explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror)
+    update_scene = flow.Child(UpdateSceneAction)  # type: UpdateSceneAction
+    pull_cache = flow.Child(PullCacheActionMirror)  # type: PullCacheActionMirror
+    push_cache = flow.Child(PushCacheActionMirror)  # type: PushCacheActionMirror
+    validate_cache = flow.Child(ValidateHoudiniCacheActionMirror)  # type: ValidateHoudiniCacheActionMirror
+    explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror)  # type: ExploreLocalFolderEditActionMirror
+    explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror)  # type: ExploreServerFolderEditActionMirror
+    explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror)  # type: ExploreServerValidFolderActionMirror
 
     def get_work(self):
         return self._work
@@ -518,7 +518,7 @@ class HoudiniFXWork(HoudiniWork):
     Contains a houdini cache system to pull/push/validate caches
     """
     _shot = flow.Parent(2)
-    cache = flow.Child(HoudiniFxCache)
+    cache = flow.Child(HoudiniFxCache)  # type: HoudiniFxCache
     tools = flow.Child(HoudiniFxContext).ui(hidden=True)
     pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
     push_cache = flow.Child(PushCacheActionMirror).ui(hidden=True)

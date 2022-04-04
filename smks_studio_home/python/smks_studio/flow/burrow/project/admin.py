@@ -28,7 +28,7 @@ class ProjectMonkeyPatch(File):
     
     _admin = flow.Parent()
 
-    edit = flow.Child(TextEditorsAction)
+    edit = flow.Child(TextEditorsAction)  # type: TextEditorsAction
     
     def path_extension(self):
         return 'py'
@@ -197,8 +197,8 @@ class VersioningSystemChoice(flow.values.ChoiceValue):
 class VersioningSettings(SmksObject):
 
     system = flow.Param(VersioningSystemChoice.DEFAULT, VersioningSystemChoice)
-    reversion_system = flow.Child(ReversionSystem)
-    versa_system = flow.Child(VersaSystem)
+    reversion_system = flow.Child(ReversionSystem)  # type: ReversionSystem
+    versa_system = flow.Child(VersaSystem)  # type: VersaSystem
 
 
 class ProdTrackerClientChoice(flow.values.ChoiceValue):
@@ -234,8 +234,8 @@ class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
 class ProdTrackerSettings(SmksObject):
 
     system = flow.Param(VersioningSystemChoice.DEFAULT, ProdTrackerClientChoice)
-    aquarium = flow.Child(AquariumClient)
-    kitsu = flow.Child(KitsuClient)
+    aquarium = flow.Child(AquariumClient)  # type: AquariumClient
+    kitsu = flow.Child(KitsuClient)  # type: KitsuClient
 
     auto_send_blender_blast_to_prod_tracker = flow.BoolParam(True).ui(tooltip="This option permit to automaticaly send "
                                                                               "Blender blast to the production tracker"
@@ -271,11 +271,11 @@ class Admin(SmksObject):
 
     project = flow.Parent()
 
-    home_settings = flow.Child(HomeSettings)
-    initialize_project = flow.Child(InitializeProject)
-    versioning_system = flow.Child(VersioningSettings)
-    server_settings = flow.Child(ServerSettings)
-    production_tracker = flow.Child(ProdTrackerSettings)
+    home_settings = flow.Child(HomeSettings)  # type: HomeSettings
+    initialize_project = flow.Child(InitializeProject)  # type: InitializeProject
+    versioning_system = flow.Child(VersioningSettings)  # type: VersioningSettings
+    server_settings = flow.Child(ServerSettings)  # type: ServerSettings
+    production_tracker = flow.Child(ProdTrackerSettings)  # type: ProdTrackerSettings
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType

@@ -200,7 +200,7 @@ class SubmitMayaCamerasJob(RunJobAction):
 
 class MakeMayaCamerasJobs(SingleRunningJobs):
     _sequence = flow.Parent()
-    submit = flow.Child(SubmitMayaCamerasJob)
+    submit = flow.Child(SubmitMayaCamerasJob)  # type: SubmitMayaCamerasJob
 
     @classmethod
     def mapped_type(cls):
@@ -258,24 +258,24 @@ class Sequence(TasksGroupTask):
     shot = flow.Param("").ui(hidden=True)
 
     index = flow.Param(0).ui(hidden=True)
-    montage = flow.Child(Montage)
-    status = flow.Child(ShotStatus)
+    montage = flow.Child(Montage)  # type: Montage
+    status = flow.Child(ShotStatus)  # type: ShotStatus
 
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
 
-    explore = flow.Child(ExploreEditAction)
+    explore = flow.Child(ExploreEditAction)  # type: ExploreEditAction
 
     with flow.group("Seq Actions"):
         remove_sequence = flow.Child(RemoveThisSequenceAction).ui(hidden=True)
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)
-        sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)
+        sync_from_prod_tracker = flow.Child(SyncSequenceFromProdTracker)  # type: SyncSequenceFromProdTracker
 
     with flow.group("Pipe Stuff"):
-        make_maya_cameras = flow.Child(MakeMayaCamerasJobs)
+        make_maya_cameras = flow.Child(MakeMayaCamerasJobs)  # type: MakeMayaCamerasJobs
         sequence_camera = SmksConnection(CameraAsset)
 
     def __init__(self, parent, name):
@@ -463,7 +463,7 @@ class Sequences(SmksMap, FolderMixin):
     FOLDER = 'SHOTS'
     film = flow.Parent()
 
-    create_sequence = flow.Child(CreateSequenceAction)
+    create_sequence = flow.Child(CreateSequenceAction)  # type: CreateSequenceAction
 
     @classmethod
     def mapped_type(cls):

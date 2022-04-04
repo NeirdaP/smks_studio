@@ -158,7 +158,7 @@ class ForSetupInput(VersionableInput):
 
     source = flow.Connection(Product)
 
-    _maya_context = flow.Child(MayaContext)
+    _maya_context = flow.Child(MayaContext)  # type: MayaContext
 
     def get_context_node(self):
         return self._maya_context
@@ -272,7 +272,7 @@ class AddForSetupInput(SmksAction):
 
 
 class SetupInputs(AssetInputs):
-    add_for_setup_input = flow.Child(AddForSetupInput)
+    add_for_setup_input = flow.Child(AddForSetupInput)  # type: AddForSetupInput
 
 
 

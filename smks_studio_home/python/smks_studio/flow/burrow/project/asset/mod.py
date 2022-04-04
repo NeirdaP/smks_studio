@@ -271,19 +271,19 @@ class AddForModInput(SmksAction):
 
 
 class ModInputs(AssetInputs):
-    add_for_setup_input = flow.Child(AddForModInput)
+    add_for_setup_input = flow.Child(AddForModInput)  # type: AddForModInput
 
 
 class MayaModContext(MayaContext):
 
-    supa_save = flow.Child(SupaSaveClientAction)
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
+    supa_save = flow.Child(SupaSaveClientAction)  # type: SupaSaveClientAction
+    add_to_BKSN = flow.Child(AddToBKSNAction)  # type: AddToBKSNAction
+    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)  # type: RemoveFromBKSNAction
 
 
 class MayaModWork(MayaWork):
 
-    _maya_context = flow.Child(MayaModContext)
+    _maya_context = flow.Child(MayaModContext)  # type: MayaModContext
     asset = flow.Parent(4).ui(hidden=True)
 
     def get_context_node(self):

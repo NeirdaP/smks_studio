@@ -20,7 +20,7 @@ class SendCompToProdTracker(SendRenderToProdTracker):
 
 
 class CompRenderProduct(RenderProduct):
-    send_to_prod_tracker = flow.Child(SendCompToProdTracker)
+    send_to_prod_tracker = flow.Child(SendCompToProdTracker)  # type: SendCompToProdTracker
 
     def on_validate(self, file):
         if file is self.file:

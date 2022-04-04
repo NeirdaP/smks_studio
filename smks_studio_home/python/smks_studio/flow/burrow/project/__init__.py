@@ -118,8 +118,8 @@ class AnimLib(Folder):
 
 class Library(SmksObject, FolderMixin):
     ICON = 'folder'
-    textures_lib = flow.Child(TexturesLib)
-    anim = flow.Child(AnimLib)
+    textures_lib = flow.Child(TexturesLib)  # type: TexturesLib
+    anim = flow.Child(AnimLib)  # type: AnimLib
 
 
 class LookdevRenderSet(BlenderScene):
@@ -189,7 +189,7 @@ class HookScript(File):
     ICON = 'python'
 
     product_types = flow.Param([], ProductTypes)
-    edit = flow.Child(HookEdit)
+    edit = flow.Child(HookEdit)  # type: HookEdit
 
     def path_extension(self):
         return 'py'
@@ -238,7 +238,7 @@ class HookScriptsMap(SmksMap, FolderMixin):
 
     ICON = 'python'
 
-    add_hook = flow.Child(AddHookAction)
+    add_hook = flow.Child(AddHookAction)  # type: AddHookAction
 
     @classmethod
     def mapped_type(cls):
@@ -264,22 +264,22 @@ class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
     with flow.group("Lookdev"):
-        lookdev_render_set = flow.Child(BlenderCommonResource)
-        lookdev_render_set_character = flow.Child(BlenderCommonResource)
-        surfacing_base_file = flow.Child(SubstanceCommonProject)
+        lookdev_render_set = flow.Child(BlenderCommonResource)  # type: BlenderCommonResource
+        lookdev_render_set_character = flow.Child(BlenderCommonResource)  # type: BlenderCommonResource
+        surfacing_base_file = flow.Child(SubstanceCommonProject)  # type: SubstanceCommonProject
 
     with flow.group("Lighting"):
-        aov_library = flow.Child(BlenderCommonResource)
-        render_settings = flow.Child(JsonCommonResource)
-        render_layers = flow.Child(JsonCommonResource)
+        aov_library = flow.Child(BlenderCommonResource)  # type: BlenderCommonResource
+        render_settings = flow.Child(JsonCommonResource)  # type: JsonCommonResource
+        render_layers = flow.Child(JsonCommonResource)  # type: JsonCommonResource
 
     with flow.group("Actors"):
-        maya_missing_actor = flow.Child(MayaMissingActor)
+        maya_missing_actor = flow.Child(MayaMissingActor)  # type: MayaMissingActor
 
     with flow.group("Scripts"):
-        hook_scripts = flow.Child(HookScriptsMap)
+        hook_scripts = flow.Child(HookScriptsMap)  # type: HookScriptsMap
 
-    library = flow.Child(Library)
+    library = flow.Child(Library)  # type: Library
 
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
@@ -432,11 +432,11 @@ class BurrowImageSettings(ImageSettings):
 
 class Settings(BaseSettings):
 
-    image = flow.Child(BurrowImageSettings)
+    image = flow.Child(BurrowImageSettings)  # type: BurrowImageSettings
     maya = flow.Child(MayaSettings).ui(hidden=True)
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
-    rendering = flow.Child(RenderingSettings)
-    compositing = flow.Child(CompositingSettings)
+    rendering = flow.Child(RenderingSettings)  # type: RenderingSettings
+    compositing = flow.Child(CompositingSettings)  # type: CompositingSettings
 
     def set_settings(self, settings):
         super(Settings, self).set_settings(settings)
@@ -474,14 +474,14 @@ class BurrowProject(SmksProject):
                                    default_height=250, auto_fit=False)
 
     films = flow.Child(Films).ui(expanded=True, show_filter=True)
-    common_resources = flow.Child(CommonResources)
+    common_resources = flow.Child(CommonResources)  # type: CommonResources
 
     with flow.group('Tech'):
-        batches = flow.Child(Batches)
-        muster = flow.Child(Muster)
-        conversion_presets = flow.Child(ConversionPresets)
-        settings = flow.Child(Settings)
-        admin = flow.Child(Admin)
+        batches = flow.Child(Batches)  # type: Batches
+        muster = flow.Child(Muster)  # type: Muster
+        conversion_presets = flow.Child(ConversionPresets)  # type: ConversionPresets
+        settings = flow.Child(Settings)  # type: Settings
+        admin = flow.Child(Admin)  # type: Admin
 
     def __init__(self, parent, name):
         super(BurrowProject, self).__init__(parent, name)

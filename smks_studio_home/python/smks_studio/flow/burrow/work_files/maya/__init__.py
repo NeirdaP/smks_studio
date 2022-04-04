@@ -178,18 +178,18 @@ class RepathTexturesGroup(flow.Object):
 
     done = flow.BoolParam()
     jobs = flow.Child(RepathTexturesJobs).ui(expanded=True)
-    submit = flow.Child(SubmitRepathJob)
+    submit = flow.Child(SubmitRepathJob)  # type: SubmitRepathJob
 
 
 class MayaWork(Work):
 
-    _maya_context = flow.Child(MayaContext)
+    _maya_context = flow.Child(MayaContext)  # type: MayaContext
 
     def get_environment_namespace(self):
         return self._task.get_environment_namespace()
 
     with flow.group("Special"):
-        repath_jobs = flow.Child(RepathTexturesGroup)
+        repath_jobs = flow.Child(RepathTexturesGroup)  # type: RepathTexturesGroup
 
     def _injection_provider(self, slot_name, default_type):
         return MayaScene

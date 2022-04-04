@@ -1022,7 +1022,7 @@ class BuildActorsAction(SmksAction):
 
     _task = flow.Parent()
 
-    actors = flow.Param(None, ExistingActorsChoices)
+    actors = flow.Param(None, ExistingActorsChoices)  # type: ExistingActorsChoices
 
     DEFAULT_MESSAGE = "Build Actors:"
     OK = "Build"
@@ -1079,8 +1079,8 @@ class ActorOutputs(Products):
 class ActorSanityCheckJob(PythonLocalJob):
 
     _actor = flow.Parent(2)
-    show_warnings = flow.Child(ShowWarning)
-    show_formatted_log = flow.Child(ShowFormattedLog)
+    show_warnings = flow.Child(ShowWarning)  # type: ShowWarning
+    show_formatted_log = flow.Child(ShowFormattedLog)  # type: ShowFormattedLog
 
     def run_job(self, worker):
         import time
@@ -1143,8 +1143,8 @@ class ActorSanityCheckJobs(SingleRunningJobs):
 
     _actor = flow.Parent()
 
-    submit = flow.Child(SubmitSanityCheck)
-    report = flow.Child(HTMLFile)
+    submit = flow.Child(SubmitSanityCheck)  # type: SubmitSanityCheck
+    report = flow.Child(HTMLFile)  # type: HTMLFile
 
     @classmethod
     def mapped_type(cls):
@@ -1166,7 +1166,7 @@ class ActorizationTask(AssetProductTask):
 
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
-    sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
+    sanity_check_jobs = flow.Child(ActorSanityCheckJobs)  # type: ActorSanityCheckJobs
     alembic_from_double_export = flow.BoolParam().ui(icon="actor")
 
     def __init__(self, parent, name):

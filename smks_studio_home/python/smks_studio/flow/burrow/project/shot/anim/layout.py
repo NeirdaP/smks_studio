@@ -139,11 +139,11 @@ class MayaLayoutWork(MayaAnimWork):
 class LayoutTask(BaseAnimTask):
     TYPENAME = 'Layout'
 
-    edit_shot = flow.Child(ShowKabaretEditShotAction)
-    split = flow.Child(SplitMirror)
+    edit_shot = flow.Child(ShowKabaretEditShotAction)  # type: ShowKabaretEditShotAction
+    split = flow.Child(SplitMirror)  # type: SplitMirror
 
     with flow.group("Pipe Stuff"):
-        split_group = flow.Child(SplitGroup)
+        split_group = flow.Child(SplitGroup)  # type: SplitGroup
 
     def available_product_types(self):
         return [MayaLayoutProduct, MayaAnimBaked, MayaBlastProduct,

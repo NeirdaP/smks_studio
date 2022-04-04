@@ -98,9 +98,9 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 
     _work = flow.Parent(4)
 
-    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
+    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)  # type: UpdateNukeRenderNodeNamesAction
     reset_list = flow.Child(ResetNukeRenderNodeNamesAction).ui(label='Use Default')
-    add_node_name = flow.Child(AddNukeRenderNodeNameAction)
+    add_node_name = flow.Child(AddNukeRenderNodeNameAction)  # type: AddNukeRenderNodeNameAction
 
     @classmethod
     def get_default(cls):
@@ -169,7 +169,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
         ))
 
 
-class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
+class NukeJobSettingsGroup(muster_submit.MusterJobSettingsGroup):
     pool = flow.Param('NUKE', muster_submit.PoolValue)
     paused = flow.Param(False, muster_submit.PausedValue).ui(editor="bool")
 
@@ -229,11 +229,11 @@ You can change the following Job parameters:
  * Image Settings which  override the sequence format such as the resolution
     """
 
-    job_settings = flow.Child(NukeJobSettingsGroup)
-    render_settings = flow.Child(NukeRenderSettingsGroup)
+    job_settings = flow.Child(NukeJobSettingsGroup)  # type: NukeJobSettingsGroup
+    render_settings = flow.Child(NukeRenderSettingsGroup)  # type: NukeRenderSettingsGroup
 
-    sequence_settings = flow.Child(CompSequenceSettings)
-    image_settings = flow.Child(ImageSettingsGroup)
+    sequence_settings = flow.Child(CompSequenceSettings)  # type: CompSequenceSettings
+    image_settings = flow.Child(ImageSettingsGroup)  # type: ImageSettingsGroup
 
     sep = flow.Separator()
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
@@ -289,8 +289,8 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
     _task = flow.Parent(3)
     _work = flow.Parent()
 
-    goto_settings = flow.Child(GoToRenderSettingsAction)
-    submit = flow.Child(CompSubmitAction)
+    goto_settings = flow.Child(GoToRenderSettingsAction)  # type: GoToRenderSettingsAction
+    submit = flow.Child(CompSubmitAction)  # type: CompSubmitAction
 
     def get_dept(self):
         return 'Comp'
@@ -428,7 +428,7 @@ class NukeWork(Work):
 
     initialize_action = flow.Child(InitializeNukeAction).ui(label="Initialize...")
 
-    muster = flow.Child(CompMusterGroup)
+    muster = flow.Child(CompMusterGroup)  # type: CompMusterGroup
     muster_submit = SmksRelative(default_type=flow.Action)
 
     tools = flow.Child(NukeContextTools).ui(hidden=True)

@@ -437,16 +437,16 @@ class SelectionToCustom(SelectionToViewLayerAction):
 
 class ViewLayerManager(flow.Object):
     with flow.group("View Layer Manager"):
-        update_view_layers = flow.Child(UpdateViewLayersAction)
-        remove_empty = flow.Child(RemoveEmptyViewLayersAction)
-        exclude_from_view_layer = flow.Child(ExcludeFromViewLayerAction)
+        update_view_layers = flow.Child(UpdateViewLayersAction)  # type: UpdateViewLayersAction
+        remove_empty = flow.Child(RemoveEmptyViewLayersAction)  # type: RemoveEmptyViewLayersAction
+        exclude_from_view_layer = flow.Child(ExcludeFromViewLayerAction)  # type: ExcludeFromViewLayerAction
     with flow.group("Selection to"):
-        master = flow.Child(SelectionToMaster)
-        glass = flow.Child(SelectionToGlass)
-        holo = flow.Child(SelectionToHolo)
+        master = flow.Child(SelectionToMaster)  # type: SelectionToMaster
+        glass = flow.Child(SelectionToGlass)  # type: SelectionToGlass
+        holo = flow.Child(SelectionToHolo)  # type: SelectionToHolo
     with flow.group("Selection to custom"):
         custom_name = flow.Param("")
-        custom = flow.Child(SelectionToCustom)
+        custom = flow.Child(SelectionToCustom)  # type: SelectionToCustom
 
 
 class SwitchActorAction(flow.Action):
@@ -583,12 +583,12 @@ class ShowActorsManager(flow.Object):
     _work = flow.Parent(2)
 
     with flow.group("Switch actor"):
-        # from_camera_distance = flow.Child(UpdateActorFromCamera)
+        # from_camera_distance = flow.Child(UpdateActorFromCamera)  # type: UpdateActorFromCamera
         selected_asset = flow.BoolParam(True)
-        switch_to_high = flow.Child(SwitchToActorHigh)
-        switch_to_mid = flow.Child(SwitchToActorMid)
-        switch_to_low = flow.Child(SwitchToActorLow)
-        switch_to_proxy = flow.Child(SwitchToActorProxy)
+        switch_to_high = flow.Child(SwitchToActorHigh)  # type: SwitchToActorHigh
+        switch_to_mid = flow.Child(SwitchToActorMid)  # type: SwitchToActorMid
+        switch_to_low = flow.Child(SwitchToActorLow)  # type: SwitchToActorLow
+        switch_to_proxy = flow.Child(SwitchToActorProxy)  # type: SwitchToActorProxy
 
 
 class ConstraintsObjectAction(SmksAction):
@@ -1191,28 +1191,28 @@ class LightingContext(BlenderContext):
     _work = flow.Parent()
     _shot = flow.Parent(2)
 
-    update_inputs = flow.Child(UpdateInputsAction)
-    synchro_casting = flow.Child(SynchronizeCasting)
-    view_layer_manager = flow.Child(ViewLayerManager)
-    import_lighting_keyshot = flow.Child(ImportLightingKeyshot)
+    update_inputs = flow.Child(UpdateInputsAction)  # type: UpdateInputsAction
+    synchro_casting = flow.Child(SynchronizeCasting)  # type: SynchronizeCasting
+    view_layer_manager = flow.Child(ViewLayerManager)  # type: ViewLayerManager
+    import_lighting_keyshot = flow.Child(ImportLightingKeyshot)  # type: ImportLightingKeyshot
 
     with flow.group("FX"):
-        import_fx = flow.Child(ImportFxAction)
-        use_fx_locally = flow.Child(UseFxLocallyAction)
+        import_fx = flow.Child(ImportFxAction)  # type: ImportFxAction
+        use_fx_locally = flow.Child(UseFxLocallyAction)  # type: UseFxLocallyAction
 
     with flow.group("Muster"):
-        muster = flow.Child(LightingContextMusterGroup)
-        submit_muster = flow.Child(SubmitBlenderRenderMirror)
+        muster = flow.Child(LightingContextMusterGroup)  # type: LightingContextMusterGroup
+        submit_muster = flow.Child(SubmitBlenderRenderMirror)  # type: SubmitBlenderRenderMirror
 
     with flow.group("Utils"):
-        switch_actors = flow.Child(ShowActorsManager)
-        constraints_objects = flow.Child(ConstraintsObjectAction)
+        switch_actors = flow.Child(ShowActorsManager)  # type: ShowActorsManager
+        constraints_objects = flow.Child(ConstraintsObjectAction)  # type: ConstraintsObjectAction
         # lock_asset_for_export = flow.Child(LockAssetForExport)  # check if relevant
 
     with flow.group("Settings"):
-        init_settings = flow.Child(InitSettingsAction)
-        render_settings_json_export = flow.Child(RenderSettingJsonExport)
-        render_layers_settings = flow.Child(RenderLayersIOAction)
+        init_settings = flow.Child(InitSettingsAction)  # type: InitSettingsAction
+        render_settings_json_export = flow.Child(RenderSettingJsonExport)  # type: RenderSettingJsonExport
+        render_layers_settings = flow.Child(RenderLayersIOAction)  # type: RenderLayersIOAction
 
     def __init__(self, parent, name):
         super(LightingContext, self).__init__(parent, name)
@@ -1415,15 +1415,15 @@ class MakeInstanceRealAction(SmksAction):
 class ConfoAnimContext(LightingContext):
 
     with flow.group("Utils"):
-        select_assets = flow.Child(SelectAsset)
-        exclude_assets = flow.Child(ExcludeAsset)
-        make_instance_real = flow.Child(MakeInstanceRealAction)
-        update_alembic = flow.Child(UpdateAlembicAction)
-        correct_smoke = flow.Child(CorrectSmokeAction)
-        hall_anim_lights_ctrl = flow.Child(CreateCtrlForAnimLight)
+        select_assets = flow.Child(SelectAsset)  # type: SelectAsset
+        exclude_assets = flow.Child(ExcludeAsset)  # type: ExcludeAsset
+        make_instance_real = flow.Child(MakeInstanceRealAction)  # type: MakeInstanceRealAction
+        update_alembic = flow.Child(UpdateAlembicAction)  # type: UpdateAlembicAction
+        correct_smoke = flow.Child(CorrectSmokeAction)  # type: CorrectSmokeAction
+        hall_anim_lights_ctrl = flow.Child(CreateCtrlForAnimLight)  # type: CreateCtrlForAnimLight
 
-    muster = flow.Child(ConfoAnimContextMusterGroup)
-    local_blast = flow.Child(ConfoAnimLocalBlastAction)
+    muster = flow.Child(ConfoAnimContextMusterGroup)  # type: ConfoAnimContextMusterGroup
+    local_blast = flow.Child(ConfoAnimLocalBlastAction)  # type: ConfoAnimLocalBlastAction
 
 
 class AddBlenderCache(SmksAction):
@@ -1452,10 +1452,10 @@ class BlenderLightingWork(BlenderWork):
 
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
-    _context = flow.Child(LightingContext)
-    muster = flow.Child(LightingMusterGroup)
+    _context = flow.Child(LightingContext)  # type: LightingContext
+    muster = flow.Child(LightingMusterGroup)  # type: LightingMusterGroup
 
-    # add_blender_cache = flow.Child(AddBlenderCache)
+    # add_blender_cache = flow.Child(AddBlenderCache)  # type: AddBlenderCache
     muster_submit = SmksRelative(default_type=flow.Action)
 
     def __init__(self, parent, name):
@@ -2222,8 +2222,8 @@ class BlenderLightingWork(BlenderWork):
 
 
 class BlenderConfoAnimWork(BlenderLightingWork):
-    _context = flow.Child(ConfoAnimContext)
-    muster = flow.Child(ConfoAnimMusterGroup)
+    _context = flow.Child(ConfoAnimContext)  # type: ConfoAnimContext
+    muster = flow.Child(ConfoAnimMusterGroup)  # type: ConfoAnimMusterGroup
 
     def get_default_actor_resolution(self):
         return "Actor Render MD"

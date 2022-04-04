@@ -72,7 +72,7 @@ class ShotInputs(Inputs):
     _task = flow.Parent()
     _shot = flow.Parent(3)
 
-    _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)
+    _add_input_from_asset_connection = flow.Child(AddAssetAsInputConnectAction)  # type: AddAssetAsInputConnectAction
     update_from_casting_action = flow.Child(UpdateInputsFromCastingAction).ui(label="Update From Casting")
 
     def __init__(self, parent, name):
@@ -318,8 +318,8 @@ class BABGroup(Video):
     _task = flow.Parent()
     _sequence = flow.Parent(3)
 
-    burned = flow.Child(BurnedBAB)
-    make_bab = flow.Child(MakeBAB)
+    burned = flow.Child(BurnedBAB)  # type: BurnedBAB
+    make_bab = flow.Child(MakeBAB)  # type: MakeBAB
 
     def path_basename(self):
         basename = self._basename.get()
@@ -563,7 +563,7 @@ class ShotProductTask(ProductTask):
     inputs = copy_child(ProductTask.inputs, ShotInputs).ui(show_filter=True)
     outputs = copy_child(ProductTask.outputs).ui(show_filter=True)
 
-    bab = flow.Child(BABGroup)
+    bab = flow.Child(BABGroup)  # type: BABGroup
 
     def __init__(self, parent, name):
         super(ShotProductTask, self).__init__(parent, name)

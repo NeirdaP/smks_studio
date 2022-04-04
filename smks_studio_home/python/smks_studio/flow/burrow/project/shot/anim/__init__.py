@@ -365,25 +365,25 @@ class SaveRangeClientAction(flow.Action):
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
-    pull_range = flow.Child(UpdateRangeClientAction)
-    push_range = flow.Child(SaveRangeClientAction)
-    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
+    pull_range = flow.Child(UpdateRangeClientAction)  # type: UpdateRangeClientAction
+    push_range = flow.Child(SaveRangeClientAction)  # type: SaveRangeClientAction
+    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)  # type: CreateAdditionalBksnClientAction
     playblast_manager = flow.Child(ShowAnimPlayBlastManager).ui(label='PlayBlast Manager')
-    update_inputs = flow.Child(UpdateInputsAction)
-    synchro_casting = flow.Child(SynchronizeCasting)
-    actors_manager = flow.Child(ShowActorsManager)
-    update_cameras = flow.Child(UpdateCamerasAction)
-    update_sounds = flow.Child(UpdateSoundsAction)
-    fix_refs_path = flow.Child(FixRefPathsAction)
-    import_board = flow.Child(ImportStoryboardAction)
-    import_previz = flow.Child(ImportPrevizAction)
-    edit_shot = flow.Child(ShowMayaEditShotAction)
+    update_inputs = flow.Child(UpdateInputsAction)  # type: UpdateInputsAction
+    synchro_casting = flow.Child(SynchronizeCasting)  # type: SynchronizeCasting
+    actors_manager = flow.Child(ShowActorsManager)  # type: ShowActorsManager
+    update_cameras = flow.Child(UpdateCamerasAction)  # type: UpdateCamerasAction
+    update_sounds = flow.Child(UpdateSoundsAction)  # type: UpdateSoundsAction
+    fix_refs_path = flow.Child(FixRefPathsAction)  # type: FixRefPathsAction
+    import_board = flow.Child(ImportStoryboardAction)  # type: ImportStoryboardAction
+    import_previz = flow.Child(ImportPrevizAction)  # type: ImportPrevizAction
+    edit_shot = flow.Child(ShowMayaEditShotAction)  # type: ShowMayaEditShotAction
 
 
 class MayaAnimWork(MayaWork):
 
     _shot = flow.Parent(4)
-    _maya_context = flow.Child(BaseMayaContextTools)
+    _maya_context = flow.Child(BaseMayaContextTools)  # type: BaseMayaContextTools
 
     def get_maya_settings(self):
         settings = self._task.get_settings().maya.as_dict()
@@ -734,10 +734,10 @@ class AnimTask(BaseAnimTask):
     TYPENAME = 'Animation'
 
     with flow.group("Export Stuff"):
-        export_anim_data = flow.Child(ExportAnimData)
-        muster_bake_anim_data = flow.Child(AnimBakeMusterGroup)
-        actors_anim_to_bake = flow.Child(BakeAssetAnimGroup)
-        export_anim_data_jobs = flow.Child(ExportAnimDataJobs)
+        export_anim_data = flow.Child(ExportAnimData)  # type: ExportAnimData
+        muster_bake_anim_data = flow.Child(AnimBakeMusterGroup)  # type: AnimBakeMusterGroup
+        actors_anim_to_bake = flow.Child(BakeAssetAnimGroup)  # type: BakeAssetAnimGroup
+        export_anim_data_jobs = flow.Child(ExportAnimDataJobs)  # type: ExportAnimDataJobs
 
     def __init__(self, parent, name):
         super(AnimTask, self).__init__(parent, name)

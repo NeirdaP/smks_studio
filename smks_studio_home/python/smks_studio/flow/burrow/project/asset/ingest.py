@@ -85,8 +85,8 @@ class IngestTask(AssetProductTask):
     _assets = flow.Parent(3)
 
     source_folder = flow.Param("").ui(editable=False)
-    ingest_folder = flow.Child(IngestAction)
-    explore_source = flow.Child(ExploreIngestSource)
+    ingest_folder = flow.Child(IngestAction)  # type: IngestAction
+    explore_source = flow.Child(ExploreIngestSource)  # type: ExploreIngestSource
 
     inputs = copy_child(AssetProductTask.inputs).ui(hidden=True)
     works = copy_child(AssetProductTask.works).ui(hidden=True)

@@ -15,7 +15,7 @@ class MayaSetupContext(MayaModContext):
 
 class MayaSetupWork(MayaWork):
     asset = flow.Parent(4).ui(hidden=True)
-    _maya_context = flow.Child(MayaSetupContext)
+    _maya_context = flow.Child(MayaSetupContext)  # type: MayaSetupContext
 
     def get_valid_versions(self):
         return self.file.get_valid_versions()

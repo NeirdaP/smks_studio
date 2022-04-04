@@ -23,7 +23,7 @@ class InitRenderAction(flow.Action):
 
 class FXRenderProduct(RenderProduct):
 
-    init = flow.Child(InitRenderAction)
+    init = flow.Child(InitRenderAction)  # type: InitRenderAction
 
     @classmethod
     def type_name(cls):

@@ -265,10 +265,10 @@ class SetShotCancelledAction(SetCancelledAction):
 class ShotStatus(TaskStatusValue):
 
     with flow.group("Set Status"):
-        to_do = flow.Child(SetShotTodoAction)
-        in_progress = flow.Child(SetShotInProgressAction)
-        done = flow.Child(SetShotDoneAction)
-        cancelled = flow.Child(SetShotCancelledAction)
+        to_do = flow.Child(SetShotTodoAction)  # type: SetShotTodoAction
+        in_progress = flow.Child(SetShotInProgressAction)  # type: SetShotInProgressAction
+        done = flow.Child(SetShotDoneAction)  # type: SetShotDoneAction
+        cancelled = flow.Child(SetShotCancelledAction)  # type: SetShotCancelledAction
 
     def update_from_prod_tracker(self):
         try:
@@ -491,16 +491,16 @@ class Shot(TasksGroupTask):
     _shots = flow.Parent()
     _sequence = flow.Parent(2)
     _film = flow.Parent(4)
-    status = flow.Child(ShotStatus)
+    status = flow.Child(ShotStatus)  # type: ShotStatus
 
-    montage = flow.Child(Montage)
+    montage = flow.Child(Montage)  # type: Montage
     casting = flow.Child(ShotCasting).ui(show_filter=True)
     tasks = flow.Child(ShotTasks).ui(inline_view=True, default_height=130, expanded=True)
-    explore = flow.Child(ExploreEditAction)
-    update_all_inputs = flow.Child(UpdateAllInputs)
+    explore = flow.Child(ExploreEditAction)  # type: ExploreEditAction
+    update_all_inputs = flow.Child(UpdateAllInputs)  # type: UpdateAllInputs
     related_shots = flow.Child(ShotsFromRelatedSequence).ui(expanded=True)
-    extra_resources = flow.Child(ExtraResources)
-    clone_shot = flow.Child(CloneShotAction)
+    extra_resources = flow.Child(ExtraResources)  # type: ExtraResources
+    clone_shot = flow.Child(CloneShotAction)  # type: CloneShotAction
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenShotProdTracker).ui(tooltip="Open the shot in the current production tracker")
@@ -2143,30 +2143,30 @@ class Shots(Tasks):
         "Camera", "Lens",
     ]
 
-    settings = flow.Child(ShotsSettings)
-    edit_settings = flow.Child(GoToSettings)
+    settings = flow.Child(ShotsSettings)  # type: ShotsSettings
+    edit_settings = flow.Child(GoToSettings)  # type: GoToSettings
     sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
     import_timeline_action = flow.Child(ImportTimelineFile).ui(label="Import Timeline File...")
 
-    _clone_shot = flow.Child(CloneShotConnectAction)
+    _clone_shot = flow.Child(CloneShotConnectAction)  # type: CloneShotConnectAction
     add_task = flow.Child(AddShot).ui(label="Add Shot")  # Override of AddTask to use the proper adding action
-    add_multi_shots = flow.Child(AddMultiShots)
+    add_multi_shots = flow.Child(AddMultiShots)  # type: AddMultiShots
 
     with flow.group("Ingest"):
-        ingest_ubisoft = flow.Child(IngestUbisoftAction)
-        ingest_anima = flow.Child(IngestAnimaAction)
+        ingest_ubisoft = flow.Child(IngestUbisoftAction)  # type: IngestUbisoftAction
+        ingest_anima = flow.Child(IngestAnimaAction)  # type: IngestAnimaAction
 
     with flow.group("BAB"):
-        make_babs = flow.Child(MakeBABsAction)
+        make_babs = flow.Child(MakeBABsAction)  # type: MakeBABsAction
 
     with flow.group("Delivery"):
-        make_anima_delivery = flow.Child(MakeAnimaDelivery)
-        make_ubi_delivery = flow.Child(MakeUbiDelivery)
+        make_anima_delivery = flow.Child(MakeAnimaDelivery)  # type: MakeAnimaDelivery
+        make_ubi_delivery = flow.Child(MakeUbiDelivery)  # type: MakeUbiDelivery
 
     # copy_files_to = flow.Child(SmksAction).ui(hidden=True)
 
     with flow.group("filter"):
-        toggle_show_sequence = flow.Child(ToggleSequenceAction)
+        toggle_show_sequence = flow.Child(ToggleSequenceAction)  # type: ToggleSequenceAction
         _show_sequences = flow.Param(None, UserValue).ui(hidden=True)
 
     @classmethod

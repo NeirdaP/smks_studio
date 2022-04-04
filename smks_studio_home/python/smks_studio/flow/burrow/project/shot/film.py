@@ -187,8 +187,8 @@ class SyncFilmsFromProdTracker(ProdTrackerAction):
 class FilmSettings(Settings):
 
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
-    lighting_render = flow.Child(LightingRenderSettings)
-    compo_render = flow.Child(CompoRenderSettings)
+    lighting_render = flow.Child(LightingRenderSettings)  # type: LightingRenderSettings
+    compo_render = flow.Child(CompoRenderSettings)  # type: CompoRenderSettings
 
     def set_settings(self, settings):
         super(FilmSettings, self).set_settings(settings)
@@ -211,7 +211,7 @@ class Film(SmksObject, FolderMixin):
     project = flow.Parent(2)
 
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
-    settings = flow.Child(FilmSettings)
+    settings = flow.Child(FilmSettings)  # type: FilmSettings
 
     _prod_tracker_id = flow.Param()  # Not implemented in Kitsu yet but can be useful for another prod tracker
 
@@ -264,7 +264,7 @@ class CreateFilmAction(SmksAction):
     film_name = flow.Param('Frouti_Vegui_Saison_05')
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
 
-    global_settings = flow.Child(GlobalSettings)
+    global_settings = flow.Child(GlobalSettings)  # type: GlobalSettings
 
 
     def get_buttons(self):
@@ -313,7 +313,7 @@ class RemoveFilmAction(flow.Action):
 class ChangeFilmTypeAction(flow.Action):
     _films = flow.Parent()
 
-    film = flow.Param(None, FilmChoice)
+    film = flow.Param(None, FilmChoice)  # type: FilmChoice
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
     CANCEL, OK = 'Cancel', 'Change'
 
@@ -338,11 +338,11 @@ class Films(SmksMap, FolderMixin):
     FOLDER = 'FILMS'
     project = flow.Parent()
 
-    create_film = flow.Child(CreateFilmAction)
-    change_film_type = flow.Child(ChangeFilmTypeAction)
-    remove_film = flow.Child(RemoveFilmAction)
+    create_film = flow.Child(CreateFilmAction)  # type: CreateFilmAction
+    change_film_type = flow.Child(ChangeFilmTypeAction)  # type: ChangeFilmTypeAction
+    remove_film = flow.Child(RemoveFilmAction)  # type: RemoveFilmAction
 
-    _sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)
+    _sync_films_from_prod_tracker = flow.Child(SyncFilmsFromProdTracker)  # type: SyncFilmsFromProdTracker
 
     @classmethod
     def mapped_type(cls):

@@ -196,16 +196,16 @@ class Asset(TasksGroupTask):
     status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
 
-    sources = flow.Child(AssetSourcesFolder)
+    sources = flow.Child(AssetSourcesFolder)  # type: AssetSourcesFolder
     casting = flow.Child(Casting).ui(show_filter=True)
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
 
     with flow.group("Prod Tracker"):
-        open_prod_tracker = flow.Child(OpenAssetProdTracker)
-        _sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)
+        open_prod_tracker = flow.Child(OpenAssetProdTracker)  # type: OpenAssetProdTracker
+        _sync_from_prod_tracker = flow.Child(UpdateFromProdTracker)  # type: UpdateFromProdTracker
 
     with flow.group("Tech"):
-        change_type = flow.Child(ChangeAssetTypeAction)
+        change_type = flow.Child(ChangeAssetTypeAction)  # type: ChangeAssetTypeAction
 
     def __init__(self, parent, name):
         super(Asset, self).__init__(parent, name)
@@ -1449,21 +1449,21 @@ class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
 
-    settings = flow.Child(AssetsSettings)
+    settings = flow.Child(AssetsSettings)  # type: AssetsSettings
     default_cam = SmksConnection(CameraAsset)
 
     display_limits = flow.Param(30)
 
-    edit_settings = flow.Child(GoToSettings)
-    ingest = flow.Child(IngestAssets)
+    edit_settings = flow.Child(GoToSettings)  # type: GoToSettings
+    ingest = flow.Child(IngestAssets)  # type: IngestAssets
     add_task = copy_child(Tasks.add_task).ui(label="Add Asset")  # Redefine to override the label
     _sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
     _prod_tracker_id = flow.Param()
 
     with flow.group("Delivery"):
-        make_delivery = flow.Child(MakeAnimaDelivery)
-        make_ubi_delivery = flow.Child(MakeUbiDelivery)
+        make_delivery = flow.Child(MakeAnimaDelivery)  # type: MakeAnimaDelivery
+        make_ubi_delivery = flow.Child(MakeUbiDelivery)  # type: MakeUbiDelivery
 
     def mapped_type(cls):
         return Asset

@@ -223,10 +223,10 @@ class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
 
-    reinit_render_products = flow.Child(ReinitRenderProductsAction)
+    reinit_render_products = flow.Child(ReinitRenderProductsAction)  # type: ReinitRenderProductsAction
 
     with flow.group("Pipe Stuff"):
-        get_keylight = flow.Child(GetKeyLights)
+        get_keylight = flow.Child(GetKeyLights)  # type: GetKeyLights
 
     def available_work_types(self):
         return [BlenderLightingWork]
