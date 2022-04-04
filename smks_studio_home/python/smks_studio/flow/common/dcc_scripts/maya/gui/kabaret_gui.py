@@ -102,11 +102,6 @@ class MayaDock(MayaQWidgetDockableMixin, QtWidgets.QWidget):
                 if sibling_workspace:
                     cmds.workspaceControl(self.workspace_control, e=True,
                                           tabToControl=[sibling_workspace, -1])
-
-        # settings = QtCore.QSettings()
-        # showRepr = str(settings.value("kabaret/%s/showRepr" % self.workspace_control, ''))
-        # if showRepr and 'left' not in showRepr:
-        #     exec_instruction('self.' + showRepr, {'self': self})
         return self
 
     def moveEvent(self, event):
@@ -303,3 +298,4 @@ class MayaFlowContextView(_FlowContextView):
 
         main_parent.setLayout(lo)
         self.flow_page.refresh()
+
