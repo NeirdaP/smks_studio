@@ -335,7 +335,7 @@ class QuickTimeVideo(File):
     ICON = 'quicktime'
 
     full_path = flow.Computed().ui(hidden=True)
-    open = flow.Child(QuickTime)
+    open = flow.Child(QuickTime)  # type: QuickTime
 
     def compute_child_value(self, child_value):
         if child_value is self.full_path:
@@ -465,12 +465,12 @@ class BABBlenderGroup(SmksObject, FolderMixin):
 
     _sequence = flow.Parent()
 
-    # settings = flow.Child(SettingsGroup)
-    make_bab = flow.Child(SubmitMakeBABJobs)
-    open_bab = flow.Child(OpenBlenderBAB)
-    blender_bab = flow.Child(BlenderBAB)
-    make_mov = flow.Child(SubmitMakeMovFromBAB)
-    bab_movie = flow.Child(QuickTimeVideo)
+    # settings = flow.Child(SettingsGroup)  # type: SettingsGroup
+    make_bab = flow.Child(SubmitMakeBABJobs)  # type: SubmitMakeBABJobs
+    open_bab = flow.Child(OpenBlenderBAB)  # type: OpenBlenderBAB
+    blender_bab = flow.Child(BlenderBAB)  # type: BlenderBAB
+    make_mov = flow.Child(SubmitMakeMovFromBAB)  # type: SubmitMakeMovFromBAB
+    bab_movie = flow.Child(QuickTimeVideo)  # type: QuickTimeVideo
 
     with flow.group("Pipe Stuff"):
         make_bab_jobs = flow.Child(MakeBABJobs).ui(hidden=True)
@@ -563,22 +563,22 @@ class Sequence(SmksObject, FolderMixin):
 
     film = flow.Parent(2).ui(hidden=True)
 
-    montage = flow.Child(SequenceMontage)
-    casting = flow.Child(Casting)
-    layout = flow.Child(Layout)
-    split = flow.Child(SplitGroup)
+    montage = flow.Child(SequenceMontage)  # type: SequenceMontage
+    casting = flow.Child(Casting)  # type: Casting
+    layout = flow.Child(Layout)  # type: Layout
+    split = flow.Child(SplitGroup)  # type: SplitGroup
     shots = flow.Child(Shots).ui(expanded=True, default_height=300)
 
     with flow.group("Extra Files"):
-        override_stage = flow.Child(SeqVrakStage)
-        blender_bab = flow.Child(BABBlenderGroup)
+        override_stage = flow.Child(SeqVrakStage)  # type: SeqVrakStage
+        blender_bab = flow.Child(BABBlenderGroup)  # type: BABBlenderGroup
 
     with flow.group("Seq Actions"):
-        set_range = flow.Child(SetRangeFromSheetAction)
-        open_report = flow.Child(OpenSequenceReport)
-        export_casting_info = flow.Child(ExportCastingInfoAction)
-        remove_sequence = flow.Child(RemoveThisSequenceAction)
-        open_bab = flow.Child(SequenceBABPDPlayer)
+        set_range = flow.Child(SetRangeFromSheetAction)  # type: SetRangeFromSheetAction
+        open_report = flow.Child(OpenSequenceReport)  # type: OpenSequenceReport
+        export_casting_info = flow.Child(ExportCastingInfoAction)  # type: ExportCastingInfoAction
+        remove_sequence = flow.Child(RemoveThisSequenceAction)  # type: RemoveThisSequenceAction
+        open_bab = flow.Child(SequenceBABPDPlayer)  # type: SequenceBABPDPlayer
 
     report = flow.Child(SequenceReport).ui(hidden=True)
     index = flow.Param(0).ui(hidden=True)
@@ -639,7 +639,7 @@ class Sequence(SmksObject, FolderMixin):
 
 
 class PrintSequence(Sequence):
-    shots = flow.Child(PrintShots)
+    shots = flow.Child(PrintShots)  # type: PrintShots
 
 
 class RumbaSequence(Sequence):
@@ -693,7 +693,7 @@ class Sequences(SmksMap, FolderMixin):
 
     film = flow.Parent()
 
-    create_sequence = flow.Child(CreateSequenceAction)
+    create_sequence = flow.Child(CreateSequenceAction)  # type: CreateSequenceAction
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 
     @classmethod

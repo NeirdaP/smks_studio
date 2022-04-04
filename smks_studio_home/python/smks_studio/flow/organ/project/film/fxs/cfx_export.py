@@ -116,7 +116,7 @@ class ExportCFXGroup(SmksObject):
 
     cfx_task = flow.Parent()
     
-    submit = flow.Child(SubmitExportCFXAction)
+    submit = flow.Child(SubmitExportCFXAction)  # type: SubmitExportCFXAction
     jobs = flow.Child(ExportCFXJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 

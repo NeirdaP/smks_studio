@@ -48,7 +48,7 @@ class CreateExtraVrakAction(flow.Action):
 
 class ExtraVrakStages(flow.Map, FolderMixin):
 
-    create_stage = flow.Child(CreateExtraVrakAction)
+    create_stage = flow.Child(CreateExtraVrakAction)  # type: CreateExtraVrakAction
 
     @classmethod
     def mapped_type(cls):
@@ -64,7 +64,7 @@ class SharedVraks(SmksObject, FolderMixin):
 
     ICON = 'vrak'
 
-    film_vrak = flow.Child(FilmVrak)
+    film_vrak = flow.Child(FilmVrak)  # type: FilmVrak
 
     extra = flow.Child(ExtraVrakStages).ui(sort_by="name")
 

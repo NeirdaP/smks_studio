@@ -111,7 +111,7 @@ class InitForCFXSceneGroup(SmksObject):
 
     cfx_task = flow.Parent()
     
-    submit = flow.Child(SubmitInitForCFXSceneAction)
+    submit = flow.Child(SubmitInitForCFXSceneAction)  # type: SubmitInitForCFXSceneAction
     jobs = flow.Child(InitForCFXSceneJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 

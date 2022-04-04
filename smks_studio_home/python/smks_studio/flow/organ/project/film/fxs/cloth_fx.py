@@ -234,9 +234,9 @@ class CFXSupaSaveClientAction(SupaSaveClientAction):
 
 class CFXSceneTools(MayaContext):
     playblast_manager = flow.Child(ShowCFXPlayBlastManager).ui(label='PlayBlast Manager')
-    apply_casting = flow.Child(ApplyCastingAction)
-    create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
-    supa_save = flow.Child(CFXSupaSaveClientAction)
+    apply_casting = flow.Child(ApplyCastingAction)  # type: ApplyCastingAction
+    create_cfx_export_set = flow.Child(CreateCFXExportSetAction)  # type: CreateCFXExportSetAction
+    supa_save = flow.Child(CFXSupaSaveClientAction)  # type: CFXSupaSaveClientAction
 
 
 class CFXPlayBlastGroup(OrganPlayBlastGroup):
@@ -266,18 +266,18 @@ class ClothFX(FXTask):
         preroll = flow.Param(50)
 
     with flow.group("Pipe stuff"):
-        for_cfx = flow.Child(ForCFXScene)
+        for_cfx = flow.Child(ForCFXScene)  # type: ForCFXScene
 
     init_cfx_action = flow.Child(InitCFXAction).ui(label="Init CFX")
     open_cfx = flow.Child(OpenSceneAction).ui(hidden=True)
     update_cfx = flow.Child(UpdateCFXAction).ui(hidden=True)
     update_cfx_cache = flow.Child(UpdateCFXCacheAction).ui(label="Export CFX")
 
-    cfx = flow.Child(CFXScene)
-    blast = flow.Child(CFXPlayBlastGroup)
+    cfx = flow.Child(CFXScene)  # type: CFXScene
+    blast = flow.Child(CFXPlayBlastGroup)  # type: CFXPlayBlastGroup
     maya_tools = flow.Child(CFXSceneTools).ui(hidden=True)
-    cfx_export = flow.Child(CFXExportCache)
-    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)
+    cfx_export = flow.Child(CFXExportCache)  # type: CFXExportCache
+    on_validate_cfx_options = flow.Child(OnValidateCfxSceneParams)  # type: OnValidateCfxSceneParams
 
     last_init_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
     last_export_job = flow.Child(GoToLastExportJobAction).ui(hidden=True)
@@ -329,7 +329,7 @@ class AddCFXAction(SmksAction):
 class ClothFXMap(SmksMap, FolderMixin):
     ICON = 'cfx'
 
-    add_cfx = flow.Child(AddCFXAction)
+    add_cfx = flow.Child(AddCFXAction)  # type: AddCFXAction
 
     @classmethod
     def mapped_type(cls):

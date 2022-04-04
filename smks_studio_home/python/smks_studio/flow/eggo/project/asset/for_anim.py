@@ -92,7 +92,7 @@ class InitializeGroup(SmksObject):
 
     shad_anim = flow.Parent()
     
-    submit = flow.Child(SubmitInitializeAction)
+    submit = flow.Child(SubmitInitializeAction)  # type: SubmitInitializeAction
     jobs = flow.Child(InitializeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
@@ -214,7 +214,7 @@ class BuildActorGroup(SmksObject):
 
     shad_anim = flow.Parent()
 
-    submit = flow.Child(SubmitBuildActorAction)
+    submit = flow.Child(SubmitBuildActorAction)  # type: SubmitBuildActorAction
     jobs = flow.Child(BuildActorJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
@@ -306,7 +306,7 @@ class CheckSceneClientAction(flow.Action):
 class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
-    check_scene = flow.Child(CheckSceneClientAction)
+    check_scene = flow.Child(CheckSceneClientAction)  # type: CheckSceneClientAction
 
 
 class ActorStaticCache(AlembicArchive):
@@ -359,15 +359,15 @@ class ForAnim(AssetTask):
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
     
-    scene = flow.Child(ForAnimScene)
+    scene = flow.Child(ForAnimScene)  # type: ForAnimScene
     rumba_node = flow.Child(ForAnimRumbaNode).ui(hidden=True)
-    static_cache = flow.Child(ActorStaticCache)
-    publish = flow.Child(PublishAll)
+    static_cache = flow.Child(ActorStaticCache)  # type: ActorStaticCache
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     with flow.group("Pipe Stuff"):
         on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
         use_static_cache = flow.Param(False).ui(editable=False, hidden=True, editor='bool')
-        build_actor_group = flow.Child(BuildActorGroup)
+        build_actor_group = flow.Child(BuildActorGroup)  # type: BuildActorGroup
         log = flow.Child(EventLog).ui(hidden=True)
         last_job = flow.Child(GoToLastUpdateJobAction).ui(hidden=True)
 

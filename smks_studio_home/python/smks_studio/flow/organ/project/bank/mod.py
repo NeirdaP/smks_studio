@@ -68,11 +68,11 @@ class InitializeModAction(flow.Action):
 
 class MayaContextTools(MayaContext):
 
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
-    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
-    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
-    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
+    add_to_BKSN = flow.Child(AddToBKSNAction)  # type: AddToBKSNAction
+    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)  # type: RemoveFromBKSNAction
+    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)  # type: AddToStaticBKSNAction
+    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)  # type: RemoveFromStaticBKSNAction
+    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)  # type: AddVRAYSelectionSet
 
 
 class OnValidateParams(OnValidateOptions):
@@ -97,7 +97,7 @@ class OpenSceneAction(ActionMirror):
 class ModMayaTaskScene(MayaTaskScene):
 
     ICON = 'maya_mod'
-    initialize = flow.Child(InitializeModAction)
+    initialize = flow.Child(InitializeModAction)  # type: InitializeModAction
 
 
 class InitializeShortcut(ActionMirror):
@@ -144,15 +144,15 @@ class Mod(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
-    scene = flow.Child(ModMayaTaskScene)
-    publish = flow.Child(PublishAll)
+    scene = flow.Child(ModMayaTaskScene)  # type: ModMayaTaskScene
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     with flow.group("Pipe Stuff"):
-        on_validate_options = flow.Child(OnValidateParams)
+        on_validate_options = flow.Child(OnValidateParams)  # type: OnValidateParams
         log = flow.Child(EventLog).ui(hidden=True)
-    _unit_test = flow.Child(ModUnitTest)
+    _unit_test = flow.Child(ModUnitTest)  # type: ModUnitTest
 
     def get_context_node(self):
         return self.tools

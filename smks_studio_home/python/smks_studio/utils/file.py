@@ -116,7 +116,8 @@ def file_size(path):
 
 
 def copy_file(source, destination, destination_name='',
-              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False, skip_pattern=None):
+              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False,
+              skip_pattern=None):
     """
     Copy a source file into a folder
     :param (str) source: Source path

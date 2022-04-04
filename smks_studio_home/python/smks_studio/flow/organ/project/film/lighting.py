@@ -796,17 +796,17 @@ class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
     asset = flow.Parent().ui(hidden=True)
-    _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)
-    pull_range = flow.Child(UpdateRangeClientAction)
-    push_range = flow.Child(SaveRangeClientAction)
-    switch_gpu_cache = flow.Child(SwitchGpuCacheAction)
-    check_licences = flow.Child(CheckSceneLicense)
-    # update_inputs = flow.Child(UpdateInputsAction) TODO: Check this action
-    import_crowd = flow.Child(ImportCrowdAction)
+    _export_vray_attributes = flow.Child(ExportVRayAttributesToAsset)  # type: ExportVRayAttributesToAsset
+    pull_range = flow.Child(UpdateRangeClientAction)  # type: UpdateRangeClientAction
+    push_range = flow.Child(SaveRangeClientAction)  # type: SaveRangeClientAction
+    switch_gpu_cache = flow.Child(SwitchGpuCacheAction)  # type: SwitchGpuCacheAction
+    check_licences = flow.Child(CheckSceneLicense)  # type: CheckSceneLicense
+    # update_inputs = flow.Child(UpdateInputsAction)  # type: UpdateInputsAction TODO: Check this action
+    import_crowd = flow.Child(ImportCrowdAction)  # type: ImportCrowdAction
 
     with flow.group("Vrak"):
-        open_vrak = flow.Child(OpenVrak)
-        reboot_vrak = flow.Child(RebootVrak)
+        open_vrak = flow.Child(OpenVrak)  # type: OpenVrak
+        reboot_vrak = flow.Child(RebootVrak)  # type: RebootVrak
 
     def on_maya_load(self):
         os.environ["GLMCROWD_LAYOUTSAVE_ENABLE"] = "0"
@@ -817,12 +817,12 @@ class MayaWorkCaseContextTools(MayaContextTools):
     _lighting = flow.Parent()
 
     with flow.group("Shading WCase Tools"):
-        send_vrak_to_bank = flow.Child(SendVrakToBank)
-        export_to_shad_render = flow.Child(ExportToShadRender)
+        send_vrak_to_bank = flow.Child(SendVrakToBank)  # type: SendVrakToBank
+        export_to_shad_render = flow.Child(ExportToShadRender)  # type: ExportToShadRender
 
     with flow.group("Hair WCase Tools"):
-        create_hair_sets = flow.Child(CreateHairSetsAction)
-        export_to_asset = flow.Child(ExportHairToAssetAction)
+        create_hair_sets = flow.Child(CreateHairSetsAction)  # type: CreateHairSetsAction
+        export_to_asset = flow.Child(ExportHairToAssetAction)  # type: ExportHairToAssetAction
 
 
 class InitCastingVrakStageAction(flow.Action):
@@ -848,7 +848,7 @@ class CastingVrakStage(VrakStage):
     
     _lighting = flow.Parent()
     
-    initialize = flow.Child(InitCastingVrakStageAction)
+    initialize = flow.Child(InitCastingVrakStageAction)  # type: InitCastingVrakStageAction
 
     def do_initialize(self, messager):
         self.add_to_versioning()
@@ -922,7 +922,7 @@ class LightingVrakStage(VrakStage):
     _lighting = flow.Parent()
     _shot = flow.Parent(2)
 
-    initialize = flow.Child(InitVrakStageAction)
+    initialize = flow.Child(InitVrakStageAction)  # type: InitVrakStageAction
     
     def path(self): 
         """Use path of the lighting scene, with .vrak extension."""
@@ -1134,7 +1134,7 @@ class OnValidateOptions(SmksObject):
 
 class LightingRenderFolder(RenderFolder):
 
-    on_validate_options = flow.Child(OnValidateOptions)
+    on_validate_options = flow.Child(OnValidateOptions)  # type: OnValidateOptions
     export_camera_action = flow.Child(ExportCameraData).ui(label='Generate Camera From EXR')
 
     @classmethod
@@ -1315,7 +1315,7 @@ class LightingMayaShotTaskScene(MayaShotTaskScene):
 
     ICON = 'maya_lighting'
 
-    initialize = flow.Child(InitializeLightingScene)
+    initialize = flow.Child(InitializeLightingScene)  # type: InitializeLightingScene
     initialize_from_anim = flow.Child(InitializeFromAnimAction).ui(hidden=True)
     _export_vray_attributes = flow.Child(ExportVrayAttributesAction)
     export_vray_attributes_jobs = flow.Child(ExportVrayAttributesJobs).ui(hidden=True)

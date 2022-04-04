@@ -51,7 +51,7 @@ class CreateExtraVSLAction(flow.Action):
 
 class ExtraVSLFiles(flow.Map, FolderMixin):
 
-    create_vsl = flow.Child(CreateExtraVSLAction)
+    create_vsl = flow.Child(CreateExtraVSLAction)  # type: CreateExtraVSLAction
 
     @classmethod
     def mapped_type(cls):
@@ -97,8 +97,8 @@ class SharedVSL(SmksObject, FolderMixin):
     HELP_LINK = "https://sites.google.com/supamonks.com/vrak/vsl"
     ICON = 'vrak'
 
-    bank_vsl = flow.Child(BankVSL)
-    bank_folder = flow.Child(BankVSLFolder)
+    bank_vsl = flow.Child(BankVSL)  # type: BankVSL
+    bank_folder = flow.Child(BankVSLFolder)  # type: BankVSLFolder
 
     extra = flow.Child(ExtraVSLFiles).ui(sort_by="name")
 

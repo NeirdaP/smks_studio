@@ -121,7 +121,7 @@ class InitCFXSCeneGroup(SmksObject):
 
     cfx_task = flow.Parent()
     
-    submit = flow.Child(SubmitInitCFXSceneAction)
+    submit = flow.Child(SubmitInitCFXSceneAction)  # type: SubmitInitCFXSceneAction
     jobs = flow.Child(InitCFXSceneJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
@@ -221,8 +221,8 @@ class CFXSupaSaveClientAction(SupaSaveClientAction):
 class CFXSceneTools(MayaContext):
 
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
-    create_cfx_export_set = flow.Child(CreateCFXExportSetAction)
-    supa_save = flow.Child(CFXSupaSaveClientAction)
+    create_cfx_export_set = flow.Child(CreateCFXExportSetAction)  # type: CreateCFXExportSetAction
+    supa_save = flow.Child(CFXSupaSaveClientAction)  # type: CFXSupaSaveClientAction
 
 
 class CFXPlayBlastGroup(OrganPlayBlastGroup):

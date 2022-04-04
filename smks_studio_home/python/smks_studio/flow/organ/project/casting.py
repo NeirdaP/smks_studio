@@ -332,8 +332,8 @@ class CastingItem(SmksObject):
 class SimulatedCastingItem(CastingItem):
 
     with flow.group('Simulation'):
-        hair = flow.Child(CastedAssetHairTask)
-        cfx = flow.Child(CastedAssetCFXTask)
+        hair = flow.Child(CastedAssetHairTask)  # type: CastedAssetHairTask
+        cfx = flow.Child(CastedAssetCFXTask)  # type: CastedAssetCFXTask
 
     def get_shad_hair_stages(self):
         asset = self.asset.get()
@@ -523,10 +523,10 @@ class BaseCasting(SmksMap):
 
     shot = flow.Parent()
 
-    _add_asset = flow.Child(AddAssetToCasting)
-    _remove_asset = flow.Child(RemoveAssetFromCasting)
-    _add_missing = flow.Child(AddMissingAssetToCasting)
-    _add_casting = flow.Child(AddCastingToCasting)
+    _add_asset = flow.Child(AddAssetToCasting)  # type: AddAssetToCasting
+    _remove_asset = flow.Child(RemoveAssetFromCasting)  # type: RemoveAssetFromCasting
+    _add_missing = flow.Child(AddMissingAssetToCasting)  # type: AddMissingAssetToCasting
+    _add_casting = flow.Child(AddCastingToCasting)  # type: AddCastingToCasting
 
     remove_assets_action = flow.Child(RemoveAssetsAction).ui(hidden=True, label='Remove many assets')
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)

@@ -228,7 +228,7 @@ class BakeGroup(SmksObject):
 
     bake_task = flow.Parent()
 
-    submit = flow.Child(SubmitBakeAction)
+    submit = flow.Child(SubmitBakeAction)  # type: SubmitBakeAction
     jobs = flow.Child(BakeJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
@@ -427,7 +427,7 @@ class CookGroup(SmksObject):
 
     bake_task = flow.Parent()
 
-    submit = flow.Child(SubmitCookAction)
+    submit = flow.Child(SubmitCookAction)  # type: SubmitCookAction
     jobs = flow.Child(CookJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
@@ -507,12 +507,12 @@ class RumbaInputs(ShotTask):
     ICON = 'alembic'
     root_namespace = flow.Param("_ASSETS_")
 
-    cam = flow.Child(RumbaInput)
-    actors = flow.Child(RumbaInput)
-    decors = flow.Child(RumbaInput)
+    cam = flow.Child(RumbaInput)  # type: RumbaInput
+    actors = flow.Child(RumbaInput)  # type: RumbaInput
+    decors = flow.Child(RumbaInput)  # type: RumbaInput
 
     with flow.group("Pipe Stuff"):
-        on_validate_options = flow.Child(OnValidateRumbaInputsParams)
+        on_validate_options = flow.Child(OnValidateRumbaInputsParams)  # type: OnValidateRumbaInputsParams
 
     def on_validate(self, rvs_file):
         if rvs_file == self.actors:
@@ -541,13 +541,13 @@ class AnimBake(ShotTask):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/films/plans"
     ICON = 'alembic'
 
-    open_archive = flow.Child(OpenCacheAction)
+    open_archive = flow.Child(OpenCacheAction)  # type: OpenCacheAction
 
     update_archive_action = flow.Child(SubmitBakeActionMirror).ui(label="Update Bake")
     update_cook_action = flow.Child(SubmitCookActionMirror).ui(label="Cook")
 
-    archive = flow.Child(AnimCacheArchive)
-    extra_anim = flow.Child(AnimMayaExtraAnim)
+    archive = flow.Child(AnimCacheArchive)  # type: AnimCacheArchive
+    extra_anim = flow.Child(AnimMayaExtraAnim)  # type: AnimMayaExtraAnim
     scene = flow.Child(MayaShotTaskScene).ui(label='Cooked')
 
     with flow.group("Pipe Stuff"):

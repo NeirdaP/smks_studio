@@ -114,7 +114,7 @@ class InitForCrowdActionShortcut(ActionMirror):
 class ForCrowdScene(MayaTaskScene):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-setup?authuser=3"
     asset = flow.Parent(4).ui(hidden=True)
-    initialize = flow.Child(InitForCrowdAction)
+    initialize = flow.Child(InitForCrowdAction)  # type: InitForCrowdAction
     init_jobs = flow.Child(InitForCrowdSceneJobs).ui(hidden=True)
 
 
@@ -132,9 +132,9 @@ class ForCrowd(AssetTask):
     ICON = "for_crowd"
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-setup?authuser=3"
     asset = flow.Parent(3)
-    scene = flow.Child(ForCrowdScene)
-    open_for_crowd = flow.Child(OpenSceneAction)
-    init_shortcut = flow.Child(InitForCrowdActionShortcut)
+    scene = flow.Child(ForCrowdScene)  # type: ForCrowdScene
+    open_for_crowd = flow.Child(OpenSceneAction)  # type: OpenSceneAction
+    init_shortcut = flow.Child(InitForCrowdActionShortcut)  # type: InitForCrowdActionShortcut
     build_golaem_files_jobs = flow.Child(InitForCrowdSceneJobs).ui(hidden=True)
     tools = flow.Child(ForCrowdContext).ui(hidden=True)
 

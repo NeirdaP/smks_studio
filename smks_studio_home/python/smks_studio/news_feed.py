@@ -226,11 +226,11 @@ class OpenNewsAction(ExploreEditAction):
     
 class NewsUtils(flow.Object):
     
-    open_news = flow.Child(OpenNewsAction)
-    add_news = flow.Child(AddNewsAction)
-    edit_news = flow.Child(EditNewsAction)
-    enable_news = flow.Child(EnableNews)
-    disable_news = flow.Child(DisableNews)
+    open_news = flow.Child(OpenNewsAction)  # type: OpenNewsAction
+    add_news = flow.Child(AddNewsAction)  # type: AddNewsAction
+    edit_news = flow.Child(EditNewsAction)  # type: EditNewsAction
+    enable_news = flow.Child(EnableNews)  # type: EnableNews
+    disable_news = flow.Child(DisableNews)  # type: DisableNews
 
     NEWS_FOLDER = 'L:\\NEWS'
     STYLE_FILE = 'L:\\NEWS\\style\\news.css'

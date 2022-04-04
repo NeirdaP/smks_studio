@@ -112,7 +112,7 @@ class OpenSceneAction(ActionMirror):
 
 class ModMayaTaskScene(MayaTaskScene):
     ICON = 'maya_mod'
-    initialize = flow.Child(InitializeModAction)
+    initialize = flow.Child(InitializeModAction)  # type: InitializeModAction
 
 
 class InitializeShortcut(ActionMirror):
@@ -314,20 +314,20 @@ class Mod(AssetTask):
     open_mod = flow.Child(OpenSceneAction).ui(hidden=True, default=True)
 
     ztl_files = flow.Child(ZTLFile).ui(label='Ztl files')
-    high_poly_from_zbrush = flow.Child(OBJFromZbrushFile)
-    scene = flow.Child(ModMayaTaskScene)
-    fbx_from_maya = flow.Child(FBXFromMayaFile)
-    base_rotopology = flow.Child(BaseRotopoFile)
-    cage_bake = flow.Child(CageBakeFile)
-    publish = flow.Child(PublishAll)
+    high_poly_from_zbrush = flow.Child(OBJFromZbrushFile)  # type: OBJFromZbrushFile
+    scene = flow.Child(ModMayaTaskScene)  # type: ModMayaTaskScene
+    fbx_from_maya = flow.Child(FBXFromMayaFile)  # type: FBXFromMayaFile
+    base_rotopology = flow.Child(BaseRotopoFile)  # type: BaseRotopoFile
+    cage_bake = flow.Child(CageBakeFile)  # type: CageBakeFile
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     init_mod_jobs = flow.Child(InitModJobs).ui(hidden=True)
 
     with flow.group("Pipe Stuff"):
-        on_validate_options = flow.Child(OnValidateParams)
+        on_validate_options = flow.Child(OnValidateParams)  # type: OnValidateParams
         log = flow.Child(EventLog).ui(hidden=True)
 
-    _unit_test = flow.Child(ModUnitTest)
+    _unit_test = flow.Child(ModUnitTest)  # type: ModUnitTest
 
     def on_validate(self, rvs_file):
         from .setup import Setup

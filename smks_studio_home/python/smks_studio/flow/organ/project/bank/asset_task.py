@@ -24,7 +24,7 @@ class MayaContextForRevision(MayaContext):
     _revision = flow.Parent()
 
     revision_date = flow.Computed().ui(editor="label", label="")
-    use_current_scene_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)
+    use_current_scene_as_work = flow.Child(TaskUseCurrentSceneAsWorkAction)  # type: TaskUseCurrentSceneAsWorkAction
     supa_save = flow.Child(MayaContext.supa_save.related_type).ui(hidden=True)
 
     def compute_child_value(self, child_value):
@@ -39,7 +39,7 @@ class MayaContextForRevision(MayaContext):
 class AssetVersionHistoryEntry(VersionHistoryEntry):
 
     _file = flow.Parent(3)
-    _maya_context = flow.Child(MayaContextForRevision)
+    _maya_context = flow.Child(MayaContextForRevision)  # type: MayaContextForRevision
 
     def get_context_node(self):
         return self._maya_context

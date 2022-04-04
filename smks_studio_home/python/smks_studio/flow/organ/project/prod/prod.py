@@ -21,12 +21,12 @@ class Prod(SmksObject, FolderMixin):
     full_path = flow.Computed()
 
     create_folders = flow.Child(CreateFoldersAction).ui(hidden=True)
-    explore = flow.Child(FolderExploreAction)
+    explore = flow.Child(FolderExploreAction)  # type: FolderExploreAction
 
-    mof = flow.Child(ProdFolder)
-    planning = flow.Child(WorkFolder)
-    prez = flow.Child(ProdFolder)
-    reception = flow.Child(ProdFolder)
+    mof = flow.Child(ProdFolder)  # type: ProdFolder
+    planning = flow.Child(WorkFolder)  # type: WorkFolder
+    prez = flow.Child(ProdFolder)  # type: ProdFolder
+    reception = flow.Child(ProdFolder)  # type: ProdFolder
     scenario = flow.Child(ProdFolder)
 
     def __init__(self, parent, name):

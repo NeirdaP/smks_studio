@@ -36,7 +36,7 @@ class CrowdAssetSimMap(SmksMap, FolderMixin):
     ICON = "crowd"
     asset = flow.Parent(2)
 
-    add_simulation = flow.Child(AddCrowdSimAction)
+    add_simulation = flow.Child(AddCrowdSimAction)  # type: AddCrowdSimAction
 
     @classmethod
     def mapped_type(cls):

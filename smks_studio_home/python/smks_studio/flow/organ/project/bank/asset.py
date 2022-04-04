@@ -137,7 +137,7 @@ class ExtraFile(File):
 
     departments = flow.Param([], DepartmentsChoices)
 
-    open = flow.Child(EditExtraFileAction)
+    open = flow.Child(EditExtraFileAction)  # type: EditExtraFileAction
 
     remove = flow.Child(RemoveExtraFileAction).ui(hidden=True)
 
@@ -189,7 +189,7 @@ class ExtraSourcesFolder(SmksMap, FolderMixin):
     _asset = flow.Parent()
     _next_id = flow.IntParam(1)
 
-    add_extra = flow.Child(ImportExtraFileAction)
+    add_extra = flow.Child(ImportExtraFileAction)  # type: ImportExtraFileAction
 
     @classmethod
     def mapped_type(cls):
@@ -380,7 +380,7 @@ class FxFile(File):
     _fxs = flow.Parent(1)
     _shot = flow.Parent(4)
 
-    open = flow.Child(ExtensionBasedEditAction)
+    open = flow.Child(ExtensionBasedEditAction)  # type: ExtensionBasedEditAction
 
     def path_dirname(self):
         # Add an extra folder as requested by Niels:
@@ -417,7 +417,7 @@ class AEComp(FxFile):
     ICON = 'after_effects'
     NAME = 'After Effect'
 
-    # open = flow.Child(AfterEffectsEdit)
+    # open = flow.Child(AfterEffectsEdit)  # type: AfterEffectsEdit
 
     def path_extension(self):
         return 'aep'
@@ -473,8 +473,8 @@ class RemoveFx(flow.Action):
 
 
 class FxScenes(flow.Map, FolderMixin):
-    add_new_fx = flow.Child(AddFxAction)
-    remove_fx = flow.Child(RemoveFx)
+    add_new_fx = flow.Child(AddFxAction)  # type: AddFxAction
+    remove_fx = flow.Child(RemoveFx)  # type: RemoveFx
 
     @classmethod
     def mapped_type(cls):
@@ -638,22 +638,22 @@ class PullFxFolderAction(SmksAction):
 
 class ExtraFxs(SmksObject, FolderMixin):
 
-    create_local_fx_folder = flow.Child(CreateLocalFxFolderAction)
-    push_local_fx_to_kabaret = flow.Child(PushLocalFxFolderAction)
-    pull_fx_to_local = flow.Child(PullFxFolderAction)
+    create_local_fx_folder = flow.Child(CreateLocalFxFolderAction)  # type: CreateLocalFxFolderAction
+    push_local_fx_to_kabaret = flow.Child(PushLocalFxFolderAction)  # type: PushLocalFxFolderAction
+    pull_fx_to_local = flow.Child(PullFxFolderAction)  # type: PullFxFolderAction
 
-    in_files = flow.Child(FolderBrowser)
-    scenes = flow.Child(FxScenes)
-    out_files = flow.Child(FolderBrowser)
+    in_files = flow.Child(FolderBrowser)  # type: FolderBrowser
+    scenes = flow.Child(FxScenes)  # type: FxScenes
+    out_files = flow.Child(FolderBrowser)  # type: FolderBrowser
 
 
 class FXSetup(SmksObject, FolderMixin):
     ICON = 'fx'
 
-    extra_fx = flow.Child(ExtraFxs)
-    facial = flow.Child(Facial)
-    hair = flow.Child(Hair)
-    cfx_setup = flow.Child(CFXSetup)
+    extra_fx = flow.Child(ExtraFxs)  # type: ExtraFxs
+    facial = flow.Child(Facial)  # type: Facial
+    hair = flow.Child(Hair)  # type: Hair
+    cfx_setup = flow.Child(CFXSetup)  # type: CFXSetup
 
 
 class Crowd(SmksObject, FolderMixin):
@@ -669,9 +669,9 @@ class Crowd(SmksObject, FolderMixin):
     ICON = "golaem"
     asset = flow.Parent().ui(hidden=True)
 
-    crowd_setup = flow.Child(CrowdSetup)
-    crowd_anims = flow.Child(CrowdAnims)
-    crowd_simulations = flow.Child(CrowdAssetSimMap)
+    crowd_setup = flow.Child(CrowdSetup)  # type: CrowdSetup
+    crowd_anims = flow.Child(CrowdAnims)  # type: CrowdAnims
+    crowd_simulations = flow.Child(CrowdAssetSimMap)  # type: CrowdAssetSimMap
 
     def _fill_ui(self, ui):
         ui["hidden"] = type(self.asset) not in (Char, Set)
@@ -777,23 +777,23 @@ class Asset(SmksObject, FolderMixin):
     animated_asset = flow.Param(False).ui(editor='bool')
     comment = flow.Param('')
 
-    mod = flow.Child(Mod)
-    setup = flow.Child(Setup)
-    fx_setup = flow.Child(FXSetup)
-    crowd = flow.Child(Crowd)
+    mod = flow.Child(Mod)  # type: Mod
+    setup = flow.Child(Setup)  # type: Setup
+    fx_setup = flow.Child(FXSetup)  # type: FXSetup
+    crowd = flow.Child(Crowd)  # type: Crowd
 
     # Maybe create an "Open scene group" by using with flow.group
     open_mod = flow.Child(OpenModMirrorAction).ui(hidden=True, label="Open Modelisation")
     open_setup = flow.Child(OpenSetupMirrorAction).ui(hidden=True, label="Open Setup")
 
     with flow.group("Actors"):
-        shad_anim = flow.Child(ShadAnim)
-        shad_render = flow.Child(ShadRender)
+        shad_anim = flow.Child(ShadAnim)  # type: ShadAnim
+        shad_render = flow.Child(ShadRender)  # type: ShadRender
 
     extras = flow.Child(ExtraSourcesFolder).ui(hidden=True)
     asset_config = flow.Child(flow.Object).ui(hidden=True)  # overriden
 
-    sources = flow.Child(AssetSourcesFolder)
+    sources = flow.Child(AssetSourcesFolder)  # type: AssetSourcesFolder
 
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
@@ -1020,17 +1020,17 @@ class SetAssetConfig(BakableAssetConfig):
 
 class Char(Asset):
 
-    asset_config = flow.Child(CharAssetConfig)
+    asset_config = flow.Child(CharAssetConfig)  # type: CharAssetConfig
 
 
 class Prop(Asset):
 
-    asset_config = flow.Child(BakableAssetConfig)
+    asset_config = flow.Child(BakableAssetConfig)  # type: BakableAssetConfig
 
 
 class Set(Asset):
 
-    asset_config = flow.Child(SetAssetConfig)
+    asset_config = flow.Child(SetAssetConfig)  # type: SetAssetConfig
 
 
 class NoHairAssetConfig(AssetConfig):
@@ -1041,7 +1041,7 @@ class NoHairAssetConfig(AssetConfig):
 
 class LightSet(Asset):
 
-    asset_config = flow.Child(NoHairAssetConfig)
+    asset_config = flow.Child(NoHairAssetConfig)  # type: NoHairAssetConfig
 
 
 class ResetRenderCamName(flow.Action):
@@ -1074,7 +1074,7 @@ You can use some special tokens:
 class CamAssetConfig(BakableAssetConfig):
 
     render_cam_name = flow.Param('AnimBake:%(AssetName)s')
-    reset_render_cam_name = flow.Child(ResetRenderCamName)
+    reset_render_cam_name = flow.Child(ResetRenderCamName)  # type: ResetRenderCamName
 
     has_hair = flow.Param(False).ui(editor='bool').ui(editable=False)
     has_cfx = flow.Param(False).ui(editor='bool').ui(editable=False)
@@ -1149,4 +1149,4 @@ class Cam(Asset):
 
     make_cam_jobs = flow.Child(MakeCameraJobs).ui(hidden=True)
     make_cam_action = flow.Child(SubmitMakeCameraJob).ui(label="Initialise Camera")
-    asset_config = flow.Child(CamAssetConfig)
+    asset_config = flow.Child(CamAssetConfig)  # type: CamAssetConfig

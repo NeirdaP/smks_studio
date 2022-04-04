@@ -369,10 +369,10 @@ class Assets(SmksMap, FolderMixin):
 
     ICON = 'asset'
 
-    create_asset = flow.Child(CreateOneAssetAction)
-    create_multi = flow.Child(CreateMultiAction)
+    create_asset = flow.Child(CreateOneAssetAction)  # type: CreateOneAssetAction
+    create_multi = flow.Child(CreateMultiAction)  # type: CreateMultiAction
 
-    send_to_unity = flow.Child(SendMultiToUnity)
+    send_to_unity = flow.Child(SendMultiToUnity)  # type: SendMultiToUnity
 
     anim_bank = flow.Child(AnimBankFolder).ui(hidden=True)
 

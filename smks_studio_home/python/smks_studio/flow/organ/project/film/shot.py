@@ -143,9 +143,9 @@ class GenericShot(SmksObject, FolderMixin):
 
 
     explore = flow.Child(ExploreEditAction).ui(hidden=True)
-    montage = flow.Child(Montage)
+    montage = flow.Child(Montage)  # type: Montage
 
-    # status = flow.Child(Status)
+    # status = flow.Child(Status)  # type: Status
     casting = flow.Child(Casting).ui(sort_by="name")
 
     with flow.group("Tech"):
@@ -336,8 +336,8 @@ class Crowd(SmksObject, FolderMixin):
 
     _shot = flow.Parent()
     crowd_simulations = flow.Child(CrowdShotSimMap).ui(expanded=True)
-    crowd_polish = flow.Child(CrowdPolish)
-    crowd_for_lighting = flow.Child(CrowdForLighting)
+    crowd_polish = flow.Child(CrowdPolish)  # type: CrowdPolish
+    crowd_for_lighting = flow.Child(CrowdForLighting)  # type: CrowdForLighting
 
     def __init__(self, parent, name):
         super(Crowd, self).__init__(parent, name)
@@ -376,15 +376,15 @@ class Shot(GenericShot):
     Default Shot Object for Organ Project
     """
 
-    summaries = flow.Child(Summaries)
+    summaries = flow.Child(Summaries)  # type: Summaries
     
-    anim = flow.Child(Anim)
-    bake = flow.Child(AnimBake)
-    fx = flow.Child(Fxs)
-    crowd = flow.Child(Crowd)
-    lighting = flow.Child(Lighting)
-    comp = flow.Child(Comp)
-    polish = flow.Child(Polish)
+    anim = flow.Child(Anim)  # type: Anim
+    bake = flow.Child(AnimBake)  # type: AnimBake
+    fx = flow.Child(Fxs)  # type: Fxs
+    crowd = flow.Child(Crowd)  # type: Crowd
+    lighting = flow.Child(Lighting)  # type: Lighting
+    comp = flow.Child(Comp)  # type: Comp
+    polish = flow.Child(Polish)  # type: Polish
     casting = flow.Child(Casting).ui(sort_by="name")
 
     # Maybe create an "Open scene group" by using with flow.group
@@ -454,8 +454,8 @@ class Shot(GenericShot):
 
 
 class PrintShot(GenericShot):
-    montage = flow.Child(Montage)
-    summaries = flow.Child(Summaries)
+    montage = flow.Child(Montage)  # type: Montage
+    summaries = flow.Child(Summaries)  # type: Summaries
 
     anim = flow.Child(Anim)
     bake = flow.Child(AnimBake)

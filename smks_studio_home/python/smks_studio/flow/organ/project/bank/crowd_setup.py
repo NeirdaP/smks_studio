@@ -126,7 +126,7 @@ class CrowdSetupMayaScene(MayaTaskScene):
     Imports in reference For Anim scene when initialized
     """
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-setup?authuser=3"
-    initialize = flow.Child(InitializeCrowdSetupAction)
+    initialize = flow.Child(InitializeCrowdSetupAction)  # type: InitializeCrowdSetupAction
     init_jobs = flow.Child(InitCrowdSetupJobs).ui(hidden=True)
 
 
@@ -144,15 +144,15 @@ class CrowdSetup(AssetTask):
     ICON = "crowd_setup"
 
     asset = flow.Parent(2).ui(hidden=True)
-    scene = flow.Child(CrowdSetupMayaScene)
-    for_crowd = flow.Child(ForCrowd)
+    scene = flow.Child(CrowdSetupMayaScene)  # type: CrowdSetupMayaScene
+    for_crowd = flow.Child(ForCrowd)  # type: ForCrowd
     with flow.group("Golaem Files"):
-        golaem_character = flow.Child(GolaemChar)
-        golaem_model = flow.Child(GolaemMod)
-        golaem_mapping = flow.Child(GolaemMotionMapping)
+        golaem_character = flow.Child(GolaemChar)  # type: GolaemChar
+        golaem_model = flow.Child(GolaemMod)  # type: GolaemMod
+        golaem_mapping = flow.Child(GolaemMotionMapping)  # type: GolaemMotionMapping
 
     open_scene_shortcut = flow.Child(OpenSceneAction).ui(label="Open Scene")
-    init_shortcut = flow.Child(InitializeCrowdActionShortcut)
+    init_shortcut = flow.Child(InitializeCrowdActionShortcut)  # type: InitializeCrowdActionShortcut
     tools = flow.Child(CrowdSetupContext).ui(hidden=True)
 
     @classmethod

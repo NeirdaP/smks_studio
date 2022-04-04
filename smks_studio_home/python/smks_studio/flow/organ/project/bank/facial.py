@@ -111,7 +111,7 @@ class OpenSceneAction(ActionMirror):
 
 
 class MayaFacialScene(MayaTaskScene):
-    initialize = flow.Child(InitializeFacialAction)
+    initialize = flow.Child(InitializeFacialAction)  # type: InitializeFacialAction
 
 
 class InitializeShortcut(ActionMirror):
@@ -126,10 +126,10 @@ class InitializeShortcut(ActionMirror):
 
 class MayaContextTools(MayaContext):
 
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
-    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
-    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
+    add_to_BKSN = flow.Child(AddToBKSNAction)  # type: AddToBKSNAction
+    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)  # type: RemoveFromBKSNAction
+    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)  # type: AddToStaticBKSNAction
+    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)  # type: RemoveFromStaticBKSNAction
 
 
 class Facial(AssetTask):
@@ -140,8 +140,8 @@ class Facial(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_facial = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
-    scene = flow.Child(MayaFacialScene)
-    publish = flow.Child(PublishAll)
+    scene = flow.Child(MayaFacialScene)  # type: MayaFacialScene
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 

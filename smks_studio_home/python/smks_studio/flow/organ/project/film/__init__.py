@@ -107,7 +107,7 @@ class MakeMovContext(BABBlenderContext):
 class MakeMovFromBlenderBAB(FilmBABBlenderEdit):
 
     _bab_group = flow.Parent()
-    _blender_context = flow.Child(MakeMovContext)
+    _blender_context = flow.Child(MakeMovContext)  # type: MakeMovContext
 
     OK = "Make MOV"
 
@@ -117,7 +117,7 @@ class QuickTimeVideo(File):
     ICON = 'quicktime'
 
     full_path = flow.Computed().ui(hidden=True)
-    open = flow.Child(QuickTime)
+    open = flow.Child(QuickTime)  # type: QuickTime
 
     def compute_child_value(self, child_value):
         if child_value is self.full_path:
@@ -131,10 +131,10 @@ class QuickTimeVideo(File):
 
 class BABBlenderGroup(SmksObject, FolderMixin):
 
-    make_bab = flow.Child(FilmBABBlenderEdit)
-    blender_bab = flow.Child(BlenderScene)
+    make_bab = flow.Child(FilmBABBlenderEdit)  # type: FilmBABBlenderEdit
+    blender_bab = flow.Child(BlenderScene)  # type: BlenderScene
     make_mov = flow.Child(MakeMovFromBlenderBAB).ui(hidden=True)
-    bab_movie = flow.Child(QuickTimeVideo)
+    bab_movie = flow.Child(QuickTimeVideo)  # type: QuickTimeVideo
 
     def path_basename(self):
         return "BAB"
@@ -179,9 +179,9 @@ class GlobalSettings(SmksObject):
 class FilmSettings(Settings):
 
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
-    lighting_render = flow.Child(LightingRenderSettings)
-    compo_render = flow.Child(CompoRenderSettings)
-    crowd = flow.Child(CrowdSettings)
+    lighting_render = flow.Child(LightingRenderSettings)  # type: LightingRenderSettings
+    compo_render = flow.Child(CompoRenderSettings)  # type: CompoRenderSettings
+    crowd = flow.Child(CrowdSettings)  # type: CrowdSettings
 
     def set_settings(self, settings):
         super(FilmSettings, self).set_settings(settings)
@@ -236,7 +236,7 @@ class FilmCrowdFXs(SmksMap, FolderMixin):
 
     ICON = 'golaem'
 
-    add_simulation = flow.Child(AddCrowdSimAction)
+    add_simulation = flow.Child(AddCrowdSimAction)  # type: AddCrowdSimAction
 
     @classmethod
     def mapped_type(cls):
@@ -251,17 +251,17 @@ class Film(SmksObject, FolderMixin):
 
     project = flow.Parent(2)
     
-    bank = flow.Child(FilmBank)
+    bank = flow.Child(FilmBank)  # type: FilmBank
     sequences = flow.Child(Sequences).ui(expanded=True, default_height=300)
-    settings = flow.Child(FilmSettings)
+    settings = flow.Child(FilmSettings)  # type: FilmSettings
 
     with flow.group("Extra Files"):
-        shared_vrak = flow.Child(SharedVraks)
-        # blender_bab = flow.Child(BABBlenderGroup) Not Yet Available
+        shared_vrak = flow.Child(SharedVraks)  # type: SharedVraks
+        # blender_bab = flow.Child(BABBlenderGroup)  # type: BABBlenderGroup Not Yet Available
 
     with flow.group("Film Actions"):
         create_edit_cut = flow.Child(CreateEditCutAction).ui(label="Create Edit Cut From Film")
-        remove = flow.Child(RemoveFilmAction)
+        remove = flow.Child(RemoveFilmAction)  # type: RemoveFilmAction
 
     def get_task_file_prefix(self):
         return self.name() + '-'
@@ -329,12 +329,12 @@ class CreateFilmAction(SmksAction):
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
     film_name = flow.Param('Film01')
 
-    global_settings = flow.Child(GlobalSettings)
+    global_settings = flow.Child(GlobalSettings)  # type: GlobalSettings
     image = flow.Child(ImageSettings).ui(label="Image Settings")
     lighting_render = flow.Child(LightingRenderSettings).ui(label="Lighting Settings")
     compo_render = flow.Child(CompoRenderSettings).ui(label="Compo Settings")
 
-    _create_print = flow.Child(CreatePrintAction)
+    _create_print = flow.Child(CreatePrintAction)  # type: CreatePrintAction
 
     CANCEL, OK = 'Cancel', 'Create'
     DEFAULT_MESSAGE = "Create new film:"
@@ -378,7 +378,7 @@ class FilmChoice(flow.values.ChoiceValue):
 class ChangeFilmTypeAction(flow.Action):
     _films = flow.Parent()
 
-    film = flow.Param(None, FilmChoice)
+    film = flow.Param(None, FilmChoice)  # type: FilmChoice
     film_type = flow.Param(FilmTypeChoice.default_value(), FilmTypeChoice)
     CANCEL, OK = 'Cancel', 'Change'
 
@@ -405,8 +405,8 @@ class Films(SmksMap, FolderMixin):
 
     project = flow.Parent()
 
-    create_film = flow.Child(CreateFilmAction)
-    _change_film_type = flow.Child(ChangeFilmTypeAction)  # Seems to be obsolete so I hide it
+    create_film = flow.Child(CreateFilmAction)  # type: CreateFilmAction
+    _change_film_type = flow.Child(ChangeFilmTypeAction)  # type: ChangeFilmTypeAction  # Seems to be obsolete so I hide it
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 

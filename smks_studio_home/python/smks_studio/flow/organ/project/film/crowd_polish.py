@@ -157,7 +157,7 @@ class InitCrowdPolishSceneShortcut(ActionMirror):
 class CrowdPolishScene(CrowdShotSimScene):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-polish?authuser=1"
     shot = flow.Parent(3)
-    initialize = flow.Child(InitCrowdPolishSceneAction)
+    initialize = flow.Child(InitCrowdPolishSceneAction)  # type: InitCrowdPolishSceneAction
     init_jobs = flow.Child(InitCrowdPolishSceneJobs).ui(hidden=True)
 
 
@@ -199,8 +199,8 @@ class GolaemLayouts(SmksMap, FolderMixin):
     HELP_LINK = "https://golaem.com/content/doc/golaem-crowd-documentation/file-formats_0"
     ICON = "crowd_layout"
     shot = flow.Parent(3).ui(hidden=True)
-    publish_layouts = flow.Child(PublishAllLayouts)
-    clear_layouts = flow.Child(ClearLayoutsAction)
+    publish_layouts = flow.Child(PublishAllLayouts)  # type: PublishAllLayouts
+    clear_layouts = flow.Child(ClearLayoutsAction)  # type: ClearLayoutsAction
 
     def columns(self):
         return ["Origin", "Name", "Type", "Summary"]
@@ -277,7 +277,7 @@ class OpenCacheLibrary(SmksAction):
 
 class CrowdPolishContext(CrowdContext):
     pass
-    #open_cache_library = flow.Child(OpenCacheLibrary) TODO: Check this action
+    #open_cache_library = flow.Child(OpenCacheLibrary)  # type: OpenCacheLibrary TODO: Check this action
 
 
 class CrowdPolish(Task):
@@ -292,12 +292,12 @@ class CrowdPolish(Task):
 
     shot = flow.Parent(2).ui(hidden=True)
 
-    initialize = flow.Child(InitCrowdPolishSceneShortcut)
-    open = flow.Child(OpenCrowdPolishSceneShortcut)
-    scene = flow.Child(CrowdPolishScene)
+    initialize = flow.Child(InitCrowdPolishSceneShortcut)  # type: InitCrowdPolishSceneShortcut
+    open = flow.Child(OpenCrowdPolishSceneShortcut)  # type: OpenCrowdPolishSceneShortcut
+    scene = flow.Child(CrowdPolishScene)  # type: CrowdPolishScene
     layouts = flow.Child(GolaemLayouts).ui(expanded=True)
 
-    _tools = flow.Child(CrowdPolishContext)
+    _tools = flow.Child(CrowdPolishContext)  # type: CrowdPolishContext
 
     def get_crowd_caches_infos(self):
         """

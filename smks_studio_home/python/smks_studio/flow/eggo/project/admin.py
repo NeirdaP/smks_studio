@@ -77,7 +77,7 @@ class ReversionAdmin(SmksObject):
     no_threads = flow.Param(False).ui(editor='bool')
     
     mount_command = flow.Computed().ui(editor='textarea', wrap=False)
-    create_mount_script = flow.Child(CreateMountScriptAction)
+    create_mount_script = flow.Child(CreateMountScriptAction)  # type: CreateMountScriptAction
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
@@ -258,7 +258,7 @@ class ReloadEggoAction(flow.Action):
 
 class EggoActions(SmksObject):
     
-    reload = flow.Child(ReloadEggoAction)
+    reload = flow.Child(ReloadEggoAction)  # type: ReloadEggoAction
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
@@ -273,7 +273,7 @@ class ProjectMonkeyPatch(File):
     
     _admin = flow.Parent()
 
-    edit = flow.Child(TextEditorsAction)
+    edit = flow.Child(TextEditorsAction)  # type: TextEditorsAction
     
     def path_extension(self):
         return 'py'
@@ -491,13 +491,13 @@ class Admin(SmksObject):
 
     project = flow.Parent()
 
-    project_settings = flow.Child(ProjectSettings)
-    home_settings = flow.Child(HomeSettings)
-    initialize_project = flow.Child(InitializeProject)
-    reversion = flow.Child(ReversionAdmin)
-    eggo = flow.Child(EggoActions)
-    conversion_presets = flow.Child(ConversionPresets)
-    versioning_system = flow.Child(VersioningSettings)
+    project_settings = flow.Child(ProjectSettings)  # type: ProjectSettings
+    home_settings = flow.Child(HomeSettings)  # type: HomeSettings
+    initialize_project = flow.Child(InitializeProject)  # type: InitializeProject
+    reversion = flow.Child(ReversionAdmin)  # type: ReversionAdmin
+    eggo = flow.Child(EggoActions)  # type: EggoActions
+    conversion_presets = flow.Child(ConversionPresets)  # type: ConversionPresets
+    versioning_system = flow.Child(VersioningSettings)  # type: VersioningSettings
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType

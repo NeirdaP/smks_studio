@@ -234,9 +234,9 @@ class AssetTasks(SmksDynamicMap, FolderMixin):
     _asset = flow.Parent()
 
     with flow.group("filter"):  # TODO: check if needed and if it is, take it there
-        '''toggle_show_done = flow.Child(ToggleShowDoneAction)
-        toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
-        toggle_show_omit = flow.Child(ToggleShowOmitAction)'''
+        '''toggle_show_done = flow.Child(ToggleShowDoneAction)  # type: ToggleShowDoneAction
+        toggle_show_assigned = flow.Child(ToggleShowAssignedAction)  # type: ToggleShowAssignedAction
+        toggle_show_omit = flow.Child(ToggleShowOmitAction)  # type: ToggleShowOmitAction'''
 
     def __init__(self, parent, name):
         super(AssetTasks, self).__init__(parent, name)
@@ -355,7 +355,7 @@ class Asset(SmksObject, FolderMixin):
     category = flow.Param('', AssetCategoryChoice)
 
     tasks = flow.Child(AssetTasks).ui(inline_view=True, default_height=130, expanded=True)
-    send_to_unity = flow.Child(SendToUnityAction)
+    send_to_unity = flow.Child(SendToUnityAction)  # type: SendToUnityAction
 
     grab_from_asset = flow.Child(GrabAction).ui(hidden=True)
     publish_all = flow.Child(PublishAllAction).ui(hidden=True)
@@ -451,7 +451,7 @@ class SetAssetConfig(BakableAssetConfig):
 
 
 class Char(Asset):
-    asset_config = flow.Child(CharAssetConfig)
+    asset_config = flow.Child(CharAssetConfig)  # type: CharAssetConfig
 
     def get_tasks_types(self):
         tasks = OrderedDict([
@@ -467,15 +467,15 @@ class Char(Asset):
 
 
 class Prop(Asset):
-    asset_config = flow.Child(BakableAssetConfig)
+    asset_config = flow.Child(BakableAssetConfig)  # type: BakableAssetConfig
 
 
 class Env(Asset):
-    asset_config = flow.Child(SetAssetConfig)
+    asset_config = flow.Child(SetAssetConfig)  # type: SetAssetConfig
 
 
 class Item(Asset):
-    asset_config = flow.Child(BakableAssetConfig)
+    asset_config = flow.Child(BakableAssetConfig)  # type: BakableAssetConfig
 
 
 class NoHairAssetConfig(AssetConfig):

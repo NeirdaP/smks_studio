@@ -667,14 +667,14 @@ class CreateExtraAnimSetAction(SmksAction):
 class BaseMayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
-    pull_range = flow.Child(UpdateRangeClientAction)
-    push_range = flow.Child(SaveRangeClientAction)
-    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)
-    create_extra_anim_set = flow.Child(CreateExtraAnimSetAction)
-    edit_casting = flow.Child(EditCastingAction)
-    apply_casting = flow.Child(ApplyCastingAction)
+    pull_range = flow.Child(UpdateRangeClientAction)  # type: UpdateRangeClientAction
+    push_range = flow.Child(SaveRangeClientAction)  # type: SaveRangeClientAction
+    create_additional_bksn = flow.Child(CreateAdditionalBksnClientAction)  # type: CreateAdditionalBksnClientAction
+    create_extra_anim_set = flow.Child(CreateExtraAnimSetAction)  # type: CreateExtraAnimSetAction
+    edit_casting = flow.Child(EditCastingAction)  # type: EditCastingAction
+    apply_casting = flow.Child(ApplyCastingAction)  # type: ApplyCastingAction
     playblast_manager = flow.Child(ShowPlayBlastManager).ui(label='PlayBlast Manager')
-    export_to_asset_mod = flow.Child(ExportToAssetMod)
+    export_to_asset_mod = flow.Child(ExportToAssetMod)  # type: ExportToAssetMod
 
 
 class CFXHelpAction(flow.Action):
@@ -691,7 +691,7 @@ class CFXContextTools(flow.Object):
     ICON = 'cfx'
 
     create_cfx_export_sets = flow.Child(CreateCFXExportSetsAction).ui(label='Make CFX Set')
-    help = flow.Child(CFXHelpAction)
+    help = flow.Child(CFXHelpAction)  # type: CFXHelpAction
 
 
 class CameraChoice(flow.values.ChoiceValue):
@@ -816,10 +816,10 @@ class ExportMayaDecorsAction(SmksAction):
 
 
 class MayaContextTools(BaseMayaContextTools):
-    cfx = flow.Child(CFXContextTools)
-    export_cam = flow.Child(ExportMayaCamAction)
-    export_actors = flow.Child(ExportMayaActorsAction)
-    export_decors = flow.Child(ExportMayaDecorsAction)
+    cfx = flow.Child(CFXContextTools)  # type: CFXContextTools
+    export_cam = flow.Child(ExportMayaCamAction)  # type: ExportMayaCamAction
+    export_actors = flow.Child(ExportMayaActorsAction)  # type: ExportMayaActorsAction
+    export_decors = flow.Child(ExportMayaDecorsAction)  # type: ExportMayaDecorsAction
 
 
 class OpenSceneAction(ActionMirror):
@@ -866,7 +866,7 @@ class InitializeAnimAction(ActionMirror):
 class AnimMayaShotTaskScene(MayaShotTaskScene):
     ICON = 'maya_anim'
 
-    initialize = flow.Child(InitializeAnimAction)
+    initialize = flow.Child(InitializeAnimAction)  # type: InitializeAnimAction
 
 
 
@@ -913,23 +913,23 @@ class Anim(ShotTask):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/animation/anim"
     ICON = 'anim'
 
-    initialize = flow.Child(SubmitInitializeAction)
+    initialize = flow.Child(SubmitInitializeAction)  # type: SubmitInitializeAction
 
-    open_anim = flow.Child(OpenSceneAction)
-    open_blast = flow.Child(OpenBlastAction)
+    open_anim = flow.Child(OpenSceneAction)  # type: OpenSceneAction
+    open_blast = flow.Child(OpenBlastAction)  # type: OpenBlastAction
 
-    scene = flow.Child(AnimMayaShotTaskScene)
+    scene = flow.Child(AnimMayaShotTaskScene)  # type: AnimMayaShotTaskScene
 
-    blast = flow.Child(OrganPlayBlastGroup)
+    blast = flow.Child(OrganPlayBlastGroup)  # type: OrganPlayBlastGroup
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
-    publish = flow.Child(PublishAll)
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
-    bab = flow.Child(ShotBABPDPlayer)
+    bab = flow.Child(ShotBABPDPlayer)  # type: ShotBABPDPlayer
 
     with flow.group("Pipe Stuff"):
         init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
-        on_validate_options = flow.Child(OnValidateParams)
+        on_validate_options = flow.Child(OnValidateParams)  # type: OnValidateParams
         last_job = flow.Child(GoToLastInitJobAction).ui(hidden=True)
         submit_blast = flow.Child(BlastSubmitJobs).ui(hidden=True)
 
@@ -1031,13 +1031,13 @@ class RumbaAnimScene(RumbaScene):
 class RumbaAnim(Anim):
     ICON = 'rumba'
 
-    initialize = flow.Child(RumbaSubmitInitializeAction)
+    initialize = flow.Child(RumbaSubmitInitializeAction)  # type: RumbaSubmitInitializeAction
     initialize_rumba = flow.Child(SubmitInitializeRumbaAction).ui(hidden=True)
     init_rumba_scene_jobs = flow.Child(InitRumbaSceneJobs).ui(hidden=True)
     scene = flow.Child(Anim.scene.related_type)
-    rumba_inputs = flow.Child(RumbaInputs)
-    rumba_scene = flow.Child(RumbaAnimScene)
-    last_job = flow.Child(GoToLastRumbaJobAction)
+    rumba_inputs = flow.Child(RumbaInputs)  # type: RumbaInputs
+    rumba_scene = flow.Child(RumbaAnimScene)  # type: RumbaAnimScene
+    last_job = flow.Child(GoToLastRumbaJobAction)  # type: GoToLastRumbaJobAction
 
     def get_film_seq_shot_dept(self):
         shot = self.shot

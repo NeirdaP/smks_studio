@@ -40,7 +40,7 @@ class SupValue(CustomizableValue):
 class CommonResources(SmksObject, FolderMixin):
     ICON = 'bank'
 
-    surfacing_base_file = flow.Child(SubstanceProject)
+    surfacing_base_file = flow.Child(SubstanceProject)  # type: SubstanceProject
 
     def path_basename(self):
         return super(CommonResources, self).path_basename().upper()
@@ -57,18 +57,18 @@ class EggoProject(SmksProject):
         show_filter=True, columns_width=(40, 20, 20), auto_fit=False, sort_by="Name", expanded=True
     )
 
-    common_resources = flow.Child(CommonResources)
-    batches_map = flow.Child(BatchesMap)
+    common_resources = flow.Child(CommonResources)  # type: CommonResources
+    batches_map = flow.Child(BatchesMap)  # type: BatchesMap
 
     with flow.group('Hook'):
         for_anim_script = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
         for_anim_script_override = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
 
     with flow.group('Tech'):
-        admin = flow.Child(Admin)
+        admin = flow.Child(Admin)  # type: Admin
 
-        _reversion_system = flow.Child(ReversionSystem)
-        _versa_system = flow.Child(VersaSystem)
+        _reversion_system = flow.Child(ReversionSystem)  # type: ReversionSystem
+        _versa_system = flow.Child(VersaSystem)  # type: VersaSystem
 
     def __init__(self, parent, name):
         super(EggoProject, self).__init__(parent, name)

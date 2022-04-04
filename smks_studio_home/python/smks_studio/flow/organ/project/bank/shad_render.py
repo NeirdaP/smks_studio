@@ -241,7 +241,7 @@ class ShadingMayaTaskScene(MayaTaskScene):
     ICON = 'maya_shad'
 
     active = indexed_relation(flow.BoolParam(False), 0).ui(label="Import It in Lighting")
-    initialize = flow.Child(InitializeShadingAction)
+    initialize = flow.Child(InitializeShadingAction)  # type: InitializeShadingAction
     jobs = flow.Child(InitializeJobs).ui(hidden=True)
 
 
@@ -278,14 +278,14 @@ class ShadRender(AssetTask):
     ICON = 'shad'
 
     initialize = flow.Child(InitializeShadRenderAction).ui(label="Initialize All").ui(hidden=True)
-    stage = flow.Child(VrakTaskStage)
-    vsl = flow.Child(VSLFile)
-    shading_scene = flow.Child(ShadingMayaTaskScene)
+    stage = flow.Child(VrakTaskStage)  # type: VrakTaskStage
+    vsl = flow.Child(VSLFile)  # type: VSLFile
+    shading_scene = flow.Child(ShadingMayaTaskScene)  # type: ShadingMayaTaskScene
 
-    maps = flow.Child(ShadMapsFolder)
+    maps = flow.Child(ShadMapsFolder)  # type: ShadMapsFolder
     log = flow.Child(EventLog).ui(hidden=True)
 
-    goto_work_case = flow.Child(GotoWorkCaseAction)
+    goto_work_case = flow.Child(GotoWorkCaseAction)  # type: GotoWorkCaseAction
     goto_use_case = flow.Child(GotoUseCaseAction).ui(hidden=True)
 
     def get_work_file(self):

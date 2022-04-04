@@ -111,7 +111,7 @@ class Task(_Task):
 
     environment_namespace = flow.Computed().ui(hidden=True)
     maya_context = flow.Child(EmptyMayaContext).ui(hidden=True)
-    publish = flow.Child(PublishAll)
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     with flow.group("Tech"):
         trash = flow.Child(TrashFolder).ui(hidden=True)

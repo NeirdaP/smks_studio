@@ -91,7 +91,7 @@ class MayaSettings(SmksObject):
 class Settings(BaseSettings):
     ICON = 'settings'
 
-    image = flow.Child(ImageSettings)
+    image = flow.Child(ImageSettings)  # type: ImageSettings
     maya = flow.Child(MayaSettings).ui(hidden=True)
 
     def get_maya_settings_dict(self):

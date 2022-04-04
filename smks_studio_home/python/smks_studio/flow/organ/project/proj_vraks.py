@@ -33,9 +33,9 @@ class ProjVraks(SmksObject, FolderMixin):
 
     ICON = 'vrak'
 
-    default_shading = flow.Child(DefaultShadingVrak)
-    default_lighting = flow.Child(DefaultLightingVrak)
-    render_settings = flow.Child(RenderSettingsVrak)
+    default_shading = flow.Child(DefaultShadingVrak)  # type: DefaultShadingVrak
+    default_lighting = flow.Child(DefaultLightingVrak)  # type: DefaultLightingVrak
+    render_settings = flow.Child(RenderSettingsVrak)  # type: RenderSettingsVrak
 
     def get_all_stage_paths(self):
         return [

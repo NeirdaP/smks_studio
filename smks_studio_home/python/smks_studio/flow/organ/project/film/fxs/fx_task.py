@@ -11,7 +11,7 @@ class FXTask(Task):
     shot = flow.Parent(4).ui(hidden=True)
 
     active = flow.Param(False).ui(editor='bool')
-    casting = flow.Child(FXCasting)
+    casting = flow.Child(FXCasting)  # type: FXCasting
 
     def __init__(self, parent, name):
         super(FXTask, self).__init__(parent, name)

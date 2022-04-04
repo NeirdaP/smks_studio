@@ -147,7 +147,7 @@ class InitHairSceneGroup(SmksObject):
 
     hair_task = flow.Parent()
 
-    submit = flow.Child(SubmitInitHairSceneAction)
+    submit = flow.Child(SubmitInitHairSceneAction)  # type: SubmitInitHairSceneAction
     jobs = flow.Child(InitHairSceneJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
@@ -164,4 +164,4 @@ class ShowHairPlayBlastManager(ShowPlayBlastManager):
 
 class HairSceneTools(MayaContext):
     playblast_manager = flow.Child(ShowHairPlayBlastManager).ui(label='PlayBlast Manager')
-    # apply_casting = flow.Child(ApplyCastingAction)
+    # apply_casting = flow.Child(ApplyCastingAction)  # type: ApplyCastingAction

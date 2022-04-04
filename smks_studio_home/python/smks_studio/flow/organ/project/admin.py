@@ -84,7 +84,7 @@ class ReversionAdmin(SmksObject):
     no_threads = flow.Param(False).ui(editor='bool')
     
     mount_command = flow.Computed().ui(editor='textarea', wrap=False)
-    create_mount_script = flow.Child(CreateMountScriptAction)
+    create_mount_script = flow.Child(CreateMountScriptAction)  # type: CreateMountScriptAction
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
@@ -265,7 +265,7 @@ class ReloadOrganAction(flow.Action):
 
 class OrganActions(SmksObject):
     
-    reload = flow.Child(ReloadOrganAction)
+    reload = flow.Child(ReloadOrganAction)  # type: ReloadOrganAction
 
     def _fill_ui(self, ui):
         from smks_studio.flow.common.user import UserType
@@ -280,7 +280,7 @@ class ProjectMonkeyPatch(File):
     
     _admin = flow.Parent()
 
-    edit = flow.Child(TextEditorsAction)
+    edit = flow.Child(TextEditorsAction)  # type: TextEditorsAction
     
     def path_extension(self):
         return 'py'
@@ -501,8 +501,8 @@ class ProdTrackerStatusChoiceOption(flow.values.ChoiceValue):
 class ProdTrackerSettings(SmksObject):
 
     system = flow.Param(ProdTrackerClientChoice.DEFAULT, ProdTrackerClientChoice)
-    aquarium = flow.Child(AquariumClient)
-    kitsu = flow.Child(KitsuClient)
+    aquarium = flow.Child(AquariumClient)  # type: AquariumClient
+    kitsu = flow.Child(KitsuClient)  # type: KitsuClient
 
     layout_task_name = flow.Param("")
     anim_task_name = flow.Param("")
@@ -519,13 +519,13 @@ class Admin(SmksObject):
 
     project = flow.Parent()
 
-    home_settings = flow.Child(HomeSettings)
-    initialize_project = flow.Child(InitializeProject)
-    reversion = flow.Child(ReversionAdmin)
-    organ = flow.Child(OrganActions)
-    conversion_presets = flow.Child(ConversionPresets)
-    versioning_system = flow.Child(VersioningSettings)
-    production_tracker = flow.Child(ProdTrackerSettings)
+    home_settings = flow.Child(HomeSettings)  # type: HomeSettings
+    initialize_project = flow.Child(InitializeProject)  # type: InitializeProject
+    reversion = flow.Child(ReversionAdmin)  # type: ReversionAdmin
+    organ = flow.Child(OrganActions)  # type: OrganActions
+    conversion_presets = flow.Child(ConversionPresets)  # type: ConversionPresets
+    versioning_system = flow.Child(VersioningSettings)  # type: VersioningSettings
+    production_tracker = flow.Child(ProdTrackerSettings)  # type: ProdTrackerSettings
 
 
     def _fill_ui(self, ui):

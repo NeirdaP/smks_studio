@@ -27,8 +27,8 @@ from smks_studio.flow.common.file.versioning import PublishAll
 class CompInputChoices(flow.values.MultiChoiceValue):
 
     _document = flow.Parent(2)
-    clear_selection = flow.Child(ClearChoices)
-    select_all = flow.Child(SelectAllChoices)
+    clear_selection = flow.Child(ClearChoices)  # type: ClearChoices
+    select_all = flow.Child(SelectAllChoices)  # type: SelectAllChoices
     filter = flow.Child(FilterChoices).ui(label='Filter...')
     _filter = flow.SessionParam('')
 
@@ -178,7 +178,7 @@ class AddInputChoices(CompInputChoices):
     _run_action = flow.Parent()
 
     _show_existing = flow.Param(False)
-    show_existing = flow.Child(ShowExistingInputsAction)
+    show_existing = flow.Child(ShowExistingInputsAction)  # type: ShowExistingInputsAction
 
     def choices(self):
         choices = super(AddInputChoices, self).choices()
@@ -293,7 +293,7 @@ class ShotTaskPSDocument(PhotoshopDocument):
 
     initialize = flow.Child(InitializePrintCompAction).ui(hidden=True)
     add_input = flow.Child(AddInputInCompAction).ui(hidden=True)
-    init_jobs = flow.Child(InitializeJobs)
+    init_jobs = flow.Child(InitializeJobs)  # type: InitializeJobs
 
     def get_on_validate_options(self):
         return self._shot_task.on_validate_options
@@ -351,10 +351,10 @@ class PrintComp(ShotTask):
     open_comp = flow.Child(OpenPSDocument).ui(default=True, hidden=True)
     open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
 
-    document = flow.Child(ShotTaskPSDocument)
+    document = flow.Child(ShotTaskPSDocument)  # type: ShotTaskPSDocument
 
     layers = flow.Child(CompRenderFolders).ui(expanded=False)
-    publish = flow.Child(PublishAll)
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     log = flow.Child(EventLog).ui(hidden=True)
     

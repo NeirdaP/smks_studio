@@ -31,8 +31,8 @@ from smks_studio.flow.common.file.versioning import PublishAll
 class CompInputChoices(flow.values.MultiChoiceValue):
 
     _nuke_script = flow.Parent(2)
-    clear_selection = flow.Child(ClearChoices)
-    select_all = flow.Child(SelectAllChoices)
+    clear_selection = flow.Child(ClearChoices)  # type: ClearChoices
+    select_all = flow.Child(SelectAllChoices)  # type: SelectAllChoices
     filter = flow.Child(FilterChoices).ui(label='Filter...')
     _filter = flow.SessionParam('')
 
@@ -224,9 +224,9 @@ class NukeRenderNodeNamesSettingsValue(flow.values.MultiChoiceValue):
 
     _comp_task = flow.Parent(4)
 
-    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)
+    update_list = flow.Child(UpdateNukeRenderNodeNamesAction)  # type: UpdateNukeRenderNodeNamesAction
     reset_list = flow.Child(ResetNukeRenderNodeNamesAction).ui(label='Use Default')
-    add_node_name = flow.Child(AddNukeRenderNodeNameAction)
+    add_node_name = flow.Child(AddNukeRenderNodeNameAction)  # type: AddNukeRenderNodeNameAction
 
     @classmethod
     def get_default(cls):
@@ -284,7 +284,7 @@ class NukeRenderSettingsGroup(muster_submit.SettingsGroup):
         ))
 
 
-class NukeJobSettingsGroup(muster_submit.JobSettingsGroup):
+class NukeJobSettingsGroup(muster_submit.MusterJobSettingsGroup):
 
     pool = flow.Param('NUKE', muster_submit.PoolValue)
 
@@ -342,11 +342,11 @@ You can change the following Job parameters:
  * Image Settings which  override the sequence format such as the resolution
     """
 
-    job_settings = flow.Child(NukeJobSettingsGroup)
-    render_settings = flow.Child(NukeRenderSettingsGroup)
+    job_settings = flow.Child(NukeJobSettingsGroup)  # type: NukeJobSettingsGroup
+    render_settings = flow.Child(NukeRenderSettingsGroup)  # type: NukeRenderSettingsGroup
 
-    sequence_settings = flow.Child(CompSequenceSettings)
-    image_settings = flow.Child(ImageSettingsGroup)
+    sequence_settings = flow.Child(CompSequenceSettings)  # type: CompSequenceSettings
+    image_settings = flow.Child(ImageSettingsGroup)  # type: ImageSettingsGroup
 
     sep = flow.Separator()
     version = flow.Param(muster_submit.SubmitVersion.DEFAULT, muster_submit.SubmitVersion)
@@ -400,8 +400,8 @@ class CompMusterSubmit(muster_submit.MusterSubmitGroup):
 
     comp = flow.Parent()
 
-    goto_settings = flow.Child(GoToRenderSettingsAction)
-    submit = flow.Child(CompSubmitAction)
+    goto_settings = flow.Child(GoToRenderSettingsAction)  # type: GoToRenderSettingsAction
+    submit = flow.Child(CompSubmitAction)  # type: CompSubmitAction
 
     def get_settings(self):
         return self.submit
@@ -577,8 +577,8 @@ class AddInputInCompAction(InitializeCompAction):
 class NukeShotTaskScript(NukeScript):
     _shot_task = flow.Parent()
 
-    initialize = flow.Child(InitializeCompAction)
-    add_input = flow.Child(AddInputInCompAction)
+    initialize = flow.Child(InitializeCompAction)  # type: InitializeCompAction
+    add_input = flow.Child(AddInputInCompAction)  # type: AddInputInCompAction
 
     def get_on_validate_options(self):
         return self._shot_task.on_validate_options
@@ -652,8 +652,8 @@ class ShowReadManagerAction(NukeToolActionScript):
 
 class CompContextTools(NukeContextTools):
 
-    update_range = flow.Child(UpdateRangeAction)
-    read_manager = flow.Child(ShowReadManagerAction)
+    update_range = flow.Child(UpdateRangeAction)  # type: UpdateRangeAction
+    read_manager = flow.Child(ShowReadManagerAction)  # type: ShowReadManagerAction
 
 
 class InitCompJob(NukeLocalJob):
@@ -994,17 +994,17 @@ class Comp(ShotTask):
     open_comp = flow.Child(OpenNukeScriptAction).ui(hidden=True)
     open_render = flow.Child(OpenRenderShortcut).ui(hidden=True)
 
-    script = flow.Child(NukeShotTaskScript)
+    script = flow.Child(NukeShotTaskScript)  # type: NukeShotTaskScript
     init_jobs = flow.Child(InitializeJobs).ui(hidden=True)
 
     # You can activate the automatic muster submit on validation
-    on_validate_options = flow.Child(OnValidateParams)
+    on_validate_options = flow.Child(OnValidateParams)  # type: OnValidateParams
 
     layers = flow.Child(CompRenderFolders).ui(expanded=False)
-    publish = flow.Child(PublishAll)
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     submit = flow.Child(SubmitMusterShortcut).ui(label="Submit With Last Params", hidden=True)
-    muster_render_jobs = flow.Child(CompMusterSubmit)
+    muster_render_jobs = flow.Child(CompMusterSubmit)  # type: CompMusterSubmit
 
     tools = flow.Child(CompContextTools).ui(hidden=True)
 

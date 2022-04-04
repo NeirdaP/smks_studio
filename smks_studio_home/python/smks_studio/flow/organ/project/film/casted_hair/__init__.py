@@ -30,7 +30,7 @@ class CastedAssetHairTask(CastedTask):
     obsolete = flow.Label("<h3><b> Obsolete Task </b></h3>")
     
     initialize_scene = flow.Child(InitHairSceneGroup).ui(hidden=True)
-    scene = flow.Child(HairScene)
+    scene = flow.Child(HairScene)  # type: HairScene
     maya_tools = flow.Child(HairSceneTools).ui(hidden=True)
     on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
     

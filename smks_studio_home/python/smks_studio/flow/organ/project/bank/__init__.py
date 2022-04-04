@@ -338,10 +338,10 @@ class Assets(SmksMap, FolderMixin):
 
     bank = flow.Parent()
     
-    create_asset = flow.Child(CreateOneAssetAction)
-    create_cam = flow.Child(CreateCamAction)
-    create_multi = flow.Child(CreateMultiAction)
-    create_from = flow.Child(CreateFromAction)
+    create_asset = flow.Child(CreateOneAssetAction)  # type: CreateOneAssetAction
+    create_cam = flow.Child(CreateCamAction)  # type: CreateCamAction
+    create_multi = flow.Child(CreateMultiAction)  # type: CreateMultiAction
+    create_from = flow.Child(CreateFromAction)  # type: CreateFromAction
 
     remove_assets = flow.Child(RemoveAssetsAction).ui(group='Admin')
 
@@ -429,7 +429,7 @@ class Sources(SmksObject, FolderMixin):
     ICON = 'folder'
     _bank = flow.Parent()
 
-    folder = flow.Child(BankSourcesFolder)
+    folder = flow.Child(BankSourcesFolder)  # type: BankSourcesFolder
 
 
 class BankReport(InGridConfig):
@@ -523,7 +523,7 @@ class OpenBankReport(ShowInGridDialogAction):
 
     new_inGrid = flow.Param(False).ui(editor='bool', hidden=True)
     departments = flow.Param([], UserDepartments)
-    _report = flow.Child(BankReport)
+    _report = flow.Child(BankReport)  # type: BankReport
 
     def _fill_ui(self, ui):
         if not ui.get('tooltip'):
@@ -555,7 +555,7 @@ class GlobalSettings(SmksObject):
 class BankSettings(Settings):
 
     global_settings = flow.Child(GlobalSettings).ui(label="Global")
-    crowd = flow.Child(CrowdSettings)
+    crowd = flow.Child(CrowdSettings)  # type: CrowdSettings
 
     def set_settings(self, settings):
         super(BankSettings, self).set_settings(settings)
@@ -585,12 +585,12 @@ class Bank(SmksObject, FolderMixin):
     _banks = flow.Parent()
     
     shared_vsl = flow.Child(SharedVSL).ui(hidden=True)
-    settings = flow.Child(BankSettings)
+    settings = flow.Child(BankSettings)  # type: BankSettings
     assets = flow.Child(Assets).ui(show_filter=True, columns_width=(60, 40), auto_fit=False, sort_by="Name", expanded=True)
-    anim_bank = flow.Child(AnimBankFolder)
-    open_report = flow.Child(OpenBankReport)
+    anim_bank = flow.Child(AnimBankFolder)  # type: AnimBankFolder
+    open_report = flow.Child(OpenBankReport)  # type: OpenBankReport
 
-    sources = flow.Child(Sources)
+    sources = flow.Child(Sources)  # type: Sources
 
     with flow.group('Hook'):
         for_anim_script = CustomizableParam('', SupValue).ui(editor='path', mode='r', filters='*.py;')
@@ -659,7 +659,7 @@ class CreateBankAction(SmksAction):
     bank_name = flow.Param('Bank')
     create_camera = flow.Param(True).ui(editor='bool')
     image = flow.Child(ImageSettings).ui(label="Image Settings")
-    global_settings = flow.Child(GlobalSettings)
+    global_settings = flow.Child(GlobalSettings)  # type: GlobalSettings
 
     def needs_dialog(self):
         return True
@@ -758,8 +758,8 @@ class Banks(SmksMap, FolderMixin):
     default_bank = SmksConnection(Bank)
     default_cam = SmksConnection(Cam)
     
-    create_bank = flow.Child(CreateBankAction)
-    remove_bank = flow.Child(RemoveBankAction)
+    create_bank = flow.Child(CreateBankAction)  # type: CreateBankAction
+    remove_bank = flow.Child(RemoveBankAction)  # type: RemoveBankAction
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 

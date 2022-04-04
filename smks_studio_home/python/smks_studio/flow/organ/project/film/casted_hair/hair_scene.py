@@ -155,7 +155,7 @@ class InitHairSceneGroup(SmksObject):
     
     hair_task = flow.Parent()
 
-    submit = flow.Child(SubmitInitHairSceneAction)
+    submit = flow.Child(SubmitInitHairSceneAction)  # type: SubmitInitHairSceneAction
     jobs = flow.Child(InitHairSceneJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 
@@ -165,4 +165,4 @@ class HairScene(CastedTaskMayaScene):
 
 class HairSceneTools(SmksObject):
     
-    supa_save = flow.Child(SupaSaveClientAction)
+    supa_save = flow.Child(SupaSaveClientAction)  # type: SupaSaveClientAction

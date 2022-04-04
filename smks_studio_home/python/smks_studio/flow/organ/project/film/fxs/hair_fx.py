@@ -82,14 +82,14 @@ class HairFX(FXTask):
     initialize_scene = flow.Child(InitHairSceneGroup).ui(hidden=True)
     open_hair = flow.Child(OpenSceneAction).ui(hidden=True)
 
-    scene = flow.Child(HairScene)
+    scene = flow.Child(HairScene)  # type: HairScene
     maya_tools = flow.Child(HairSceneTools).ui(hidden=True)
 
-    blast = flow.Child(HairPlayBlastGroup)
+    blast = flow.Child(HairPlayBlastGroup)  # type: HairPlayBlastGroup
     bake_action = flow.Child(BakeHairAction).ui(label="Bake Hair")
     bake_hair = flow.Child(BakeHairGroup).ui(hidden=True)
-    hair_cache = flow.Child(HairCacheFolder)
-    on_validate_options = flow.Child(OnValidateParams)
+    hair_cache = flow.Child(HairCacheFolder)  # type: HairCacheFolder
+    on_validate_options = flow.Child(OnValidateParams)  # type: OnValidateParams
 
     def get_context_node(self):
         return self.maya_tools
@@ -131,7 +131,7 @@ class AddHairAction(SmksAction):
 class HairFXMap(SmksMap, FolderMixin):
     ICON = 'hair'
 
-    add_hair = flow.Child(AddHairAction)
+    add_hair = flow.Child(AddHairAction)  # type: AddHairAction
 
     @classmethod
     def mapped_type(cls):

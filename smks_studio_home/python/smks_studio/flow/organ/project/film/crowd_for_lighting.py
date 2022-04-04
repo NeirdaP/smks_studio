@@ -134,7 +134,7 @@ class InitCrowdForLightingSceneJobs(SingleRunningJobs):
 class CrowdForLightingScene(CrowdPolishScene):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-simulation?authuser=1"
     shot = flow.Parent(3)
-    initialize = flow.Child(InitCrowdForLightingSceneAction)
+    initialize = flow.Child(InitCrowdForLightingSceneAction)  # type: InitCrowdForLightingSceneAction
     init_jobs = flow.Child(InitCrowdForLightingSceneJobs).ui(hidden=True)
 
 
@@ -163,11 +163,11 @@ class CrowdForLighting(Task):
 
     shot = flow.Parent(2).ui(hidden=True)
 
-    initialize = flow.Child(InitCrowdForLightingSceneShortcut)
-    open = flow.Child(OpenCrowdForLightingSceneActionShortcut)
-    scene = flow.Child(CrowdForLightingScene)
+    initialize = flow.Child(InitCrowdForLightingSceneShortcut)  # type: InitCrowdForLightingSceneShortcut
+    open = flow.Child(OpenCrowdForLightingSceneActionShortcut)  # type: OpenCrowdForLightingSceneActionShortcut
+    scene = flow.Child(CrowdForLightingScene)  # type: CrowdForLightingScene
 
-    _tools = flow.Child(CrowdForLightingContext)
+    _tools = flow.Child(CrowdForLightingContext)  # type: CrowdForLightingContext
 
     def get_settings(self):
         return self.shot.get_settings()

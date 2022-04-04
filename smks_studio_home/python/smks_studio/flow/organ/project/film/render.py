@@ -185,10 +185,10 @@ class RenderFolders(flow.Map, FolderMixin):
 
     render = flow.Parent()
 
-    explore = flow.Child(ExploreRenderLayersAction)
+    explore = flow.Child(ExploreRenderLayersAction)  # type: ExploreRenderLayersAction
     open_render = flow.Child(OpenRenderLayer).ui(hidden=True)
-    send_to_prod_tracker = flow.Child(SendToProdTrackerAction)
-    validate_all_layers = flow.Child(ValidateAllRenderFolders)
+    send_to_prod_tracker = flow.Child(SendToProdTrackerAction)  # type: SendToProdTrackerAction
+    validate_all_layers = flow.Child(ValidateAllRenderFolders)  # type: ValidateAllRenderFolders
 
     @classmethod
     def mapped_type(cls):
@@ -372,8 +372,8 @@ class LightingVersionChoice(muster_submit.SubmitVersion):
 
 class RenderSubmitAction(muster_submit.SubmitAction):
 
-    job_settings = flow.Child(muster_submit.JobSettingsGroup)
-    render_settings = flow.Child(RenderSettings)
+    job_settings = flow.Child(muster_submit.MusterJobSettingsGroup)
+    render_settings = flow.Child(RenderSettings)  # type: RenderSettings
 
     sequence_settings = flow.Child(muster_submit.SequenceSettingsGroup)
     image_settings = flow.Child(muster_submit.ImageSettingsGroup)
@@ -428,8 +428,8 @@ class LightingMusterSubmit(muster_submit.MusterSubmitGroup):
 
     render = flow.Parent()
 
-    goto_settings = flow.Child(GoToRenderSettingsAction)
-    submit = flow.Child(RenderSubmitAction)
+    goto_settings = flow.Child(GoToRenderSettingsAction)  # type: GoToRenderSettingsAction
+    submit = flow.Child(RenderSubmitAction)  # type: RenderSubmitAction
 
     def get_settings(self):
         return self.submit

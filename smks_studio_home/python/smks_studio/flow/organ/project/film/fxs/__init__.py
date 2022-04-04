@@ -41,7 +41,7 @@ class FxFile(File):
     _fxs = flow.Parent(1)
     _shot = flow.Parent(4)
 
-    open = flow.Child(ExtensionBasedEditAction)
+    open = flow.Child(ExtensionBasedEditAction)  # type: ExtensionBasedEditAction
 
     def path_dirname(self):
         # Add an extra folder as requested by Niels:
@@ -74,7 +74,7 @@ class AEComp(FxFile):
     ICON = 'after_effects'
     NAME = 'After Effect'
 
-    # open = flow.Child(AfterEffectsEdit)
+    # open = flow.Child(AfterEffectsEdit)  # type: AfterEffectsEdit
 
     def path_extension(self):
         return 'aep'
@@ -248,7 +248,7 @@ class MayaPyJobs(Jobs):
 class MayaPyScript(FxFile):
     ICON = 'mayapy'
 
-    execute = flow.Child(SubmitMayaPyAction)
+    execute = flow.Child(SubmitMayaPyAction)  # type: SubmitMayaPyAction
     jobs = flow.Child(MayaPyJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
     def path_extension(self):
@@ -413,8 +413,8 @@ class RemoveFx(flow.Action):
 
 
 class FxScenes(flow.Map, FolderMixin):
-    add_new_fx = flow.Child(AddFxAction)
-    remove_fx = flow.Child(RemoveFx)
+    add_new_fx = flow.Child(AddFxAction)  # type: AddFxAction
+    remove_fx = flow.Child(RemoveFx)  # type: RemoveFx
 
     @classmethod
     def mapped_type(cls):
@@ -578,13 +578,13 @@ class PullFxFolderAction(SmksAction):
 
 class ExtraFxs(SmksObject, FolderMixin):
 
-    create_local_fx_folder = flow.Child(CreateLocalFxFolderAction)
-    push_local_fx_to_kabaret = flow.Child(PushLocalFxFolderAction)
-    pull_fx_to_local = flow.Child(PullFxFolderAction)
+    create_local_fx_folder = flow.Child(CreateLocalFxFolderAction)  # type: CreateLocalFxFolderAction
+    push_local_fx_to_kabaret = flow.Child(PushLocalFxFolderAction)  # type: PushLocalFxFolderAction
+    pull_fx_to_local = flow.Child(PullFxFolderAction)  # type: PullFxFolderAction
 
-    in_files = flow.Child(FolderBrowser)
-    scenes_folder = flow.Child(FxScenes)
-    out_files = flow.Child(FolderBrowser)
+    in_files = flow.Child(FolderBrowser)  # type: FolderBrowser
+    scenes_folder = flow.Child(FxScenes)  # type: FxScenes
+    out_files = flow.Child(FolderBrowser)  # type: FolderBrowser
 
 
 class ClothFXGroup(SmksObject, FolderMixin):
@@ -604,9 +604,9 @@ class HairFXGroup(SmksObject, FolderMixin):
 class Fxs(ShotTask, FolderMixin):
     ICON = 'fxs'
 
-    extra_fx = flow.Child(ExtraFxs)
-    cloth_fx = flow.Child(ClothFXGroup)
-    hair_fx = flow.Child(HairFXGroup)
+    extra_fx = flow.Child(ExtraFxs)  # type: ExtraFxs
+    cloth_fx = flow.Child(ClothFXGroup)  # type: ClothFXGroup
+    hair_fx = flow.Child(HairFXGroup)  # type: HairFXGroup
 
     @classmethod
     def departments(cls):

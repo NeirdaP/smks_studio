@@ -122,7 +122,7 @@ class InitializeAnimAction(RunJobAction):
 class AnimMayaTaskScene(MayaTaskScene):
 
     ICON = 'maya_anim'
-    initialize = flow.Child(InitializeAnimAction)
+    initialize = flow.Child(InitializeAnimAction)  # type: InitializeAnimAction
 
 
 class InitializeShortcut(ActionMirror):
@@ -170,8 +170,8 @@ class Anim(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_anim = flow.Child(OpenSceneAction).ui(default=True)
 
-    scene = flow.Child(AnimMayaTaskScene)
-    publish = flow.Child(PublishAll)
+    scene = flow.Child(AnimMayaTaskScene)  # type: AnimMayaTaskScene
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     # TODO: choose maya tools
     # tools = flow.Child(MayaContextTools).ui(hidden=True)
@@ -179,7 +179,7 @@ class Anim(AssetTask):
     init_with_for_anim_jobs = flow.Child(InitAnimWithForAnimJobs).ui(hidden=True)
 
     log = flow.Child(EventLog).ui(hidden=True)
-    _unit_test = flow.Child(AnimUnitTest)
+    _unit_test = flow.Child(AnimUnitTest)  # type: AnimUnitTest
 
     def on_validate(self, rvs_file):
         from.outputs import Outputs

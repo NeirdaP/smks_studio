@@ -193,8 +193,8 @@ class CreateSkipAutoBSSetAction(SmksAction):
 
 
 class MayaContextTools(MayaContext):
-    add_to_export = flow.Child(CreateCFXExportSetAction)
-    add_to_skip_auto_bs = flow.Child(CreateSkipAutoBSSetAction)
+    add_to_export = flow.Child(CreateCFXExportSetAction)  # type: CreateCFXExportSetAction
+    add_to_skip_auto_bs = flow.Child(CreateSkipAutoBSSetAction)  # type: CreateSkipAutoBSSetAction
 
 
 class OpenSceneAction(ActionMirror):
@@ -209,7 +209,7 @@ class OpenSceneAction(ActionMirror):
 
 
 class CFXMayaScene(MayaTaskScene):
-    initialize = flow.Child(InitializeCFXAction)
+    initialize = flow.Child(InitializeCFXAction)  # type: InitializeCFXAction
     init_with_mod_jobs = flow.Child(InitCFXSetupWithModJobs).ui(hidden=True, expanded=True)
 
 
@@ -236,12 +236,12 @@ class CFXSetup(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_cfx = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
-    scene = flow.Child(CFXMayaScene)
-    publish = flow.Child(PublishAll)
+    scene = flow.Child(CFXMayaScene)  # type: CFXMayaScene
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    goto_use_case = flow.Child(GotoUseCaseAction)
+    goto_use_case = flow.Child(GotoUseCaseAction)  # type: GotoUseCaseAction
 
     log = flow.Child(EventLog).ui(hidden=True)
 

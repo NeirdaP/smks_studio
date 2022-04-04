@@ -32,7 +32,7 @@ class ProdFolder(Browser):
 
     _parent = flow.Parent()
 
-    explore = flow.Child(ProdFolderExploreAction)
+    explore = flow.Child(ProdFolderExploreAction)  # type: ProdFolderExploreAction
     _show_sequences = flow.Param(False).ui(editor="bool")
 
     def get_root_path(self):
@@ -59,7 +59,7 @@ class WorkFolderItem(BrowserItem):
 
     ICON = 'folder'
 
-    explore = flow.Child(ProdFolderExploreAction)
+    explore = flow.Child(ProdFolderExploreAction)  # type: ProdFolderExploreAction
 
     def initialize(self):
         path = self.path()
@@ -106,7 +106,7 @@ class CreateWorkFolderAction(flow.Action):
 
 class WorkFolders(ProdFolder):
 
-    create_subfolder = flow.Child(CreateWorkFolderAction)
+    create_subfolder = flow.Child(CreateWorkFolderAction)  # type: CreateWorkFolderAction
 
     def _get_mapped_item_type(self, mapped_name):
         if self._entry_cache[mapped_name].is_dir():

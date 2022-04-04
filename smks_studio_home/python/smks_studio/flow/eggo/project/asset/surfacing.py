@@ -38,4 +38,4 @@ class Surfacing(AssetTask):
 
     asset = flow.Parent(2)
 
-    maps = flow.Child(SurfacingMapsFolder)  # TODO: versionner les fichiers
+    maps = flow.Child(SurfacingMapsFolder)  # type: SurfacingMapsFolder  # TODO: versionner les fichiers

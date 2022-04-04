@@ -61,7 +61,7 @@ class EditShotsStandaloneAction(EditShotsMayaClientAction):
 
 
 class MayaContextTools(BaseMayaContextTools):
-    edit_shots = flow.Child(EditShotsMayaClientAction)
+    edit_shots = flow.Child(EditShotsMayaClientAction)  # type: EditShotsMayaClientAction
 
 
 class LayoutPlayBlastGroup(OrganPlayBlastGroup):
@@ -130,7 +130,7 @@ class Layout(Anim):
     sequence = flow.Parent().ui(hidden=True)
     initialize = flow.Child(SubmitInitializeAction).ui(hidden=True)
 
-    scene = flow.Child(LayoutScene)
+    scene = flow.Child(LayoutScene)  # type: LayoutScene
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     submit_blast = flow.Child(Anim.submit_blast.related_type).ui(hidden=True)
@@ -138,7 +138,7 @@ class Layout(Anim):
 
     on_validate_options = flow.Child(OnValidateParams).ui(hidden=True)
 
-    edit_shots = flow.Child(EditShotsStandaloneAction)
+    edit_shots = flow.Child(EditShotsStandaloneAction)  # type: EditShotsStandaloneAction
 
     log = flow.Child(EventLog).ui(hidden=True)
     bab = flow.Child(EmptyObject).ui(hidden=True)

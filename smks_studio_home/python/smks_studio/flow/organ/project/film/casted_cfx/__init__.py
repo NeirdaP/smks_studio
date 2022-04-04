@@ -121,13 +121,13 @@ class CastedAssetCFXTask(CastedTask):
         cfx_set_name = OverridableComputed(None)
 
     with flow.group("Pipe stuff"):
-        for_cfx = flow.Child(ForCFXScene)
+        for_cfx = flow.Child(ForCFXScene)  # type: ForCFXScene
 
     init_cfx_action = flow.Child(InitCFXAction).ui(hidden=True, label="Init CFX")
     update_cfx = flow.Child(UpdateCFXAction).ui(hidden=True)
     update_cfx_cache = flow.Child(UpdateCFXAction).ui(hidden=True)
 
-    cfx = flow.Child(CFXScene)
+    cfx = flow.Child(CFXScene)  # type: CFXScene
     blast = flow.Child(CFXPlayBlastGroup).ui(hidden=True)
     maya_tools = flow.Child(CFXSceneTools).ui(hidden=True)
     cfx_export = flow.Child(CFXExportCache).ui(hidden=True)

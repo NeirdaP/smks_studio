@@ -229,12 +229,12 @@ class InitializeTemplateAction(InitializeSetupAction):
 class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
-    add_to_BKSN = flow.Child(AddToBKSNAction)
-    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)
-    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)
-    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)
-    open_library = flow.Child(OpenLibraryBrowserAction)
-    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)
+    add_to_BKSN = flow.Child(AddToBKSNAction)  # type: AddToBKSNAction
+    remove_from_BKSN = flow.Child(RemoveFromBKSNAction)  # type: RemoveFromBKSNAction
+    add_to_Static_BKSN = flow.Child(AddToStaticBKSNAction)  # type: AddToStaticBKSNAction
+    remove_from_Static_BKSN = flow.Child(RemoveFromStaticBKSNAction)  # type: RemoveFromStaticBKSNAction
+    open_library = flow.Child(OpenLibraryBrowserAction)  # type: OpenLibraryBrowserAction
+    add_VRay_selection_set = flow.Child(AddVRAYSelectionSet)  # type: AddVRAYSelectionSet
 
 
 class OnSetupValidateParams(OnValidateOptions):
@@ -315,13 +315,13 @@ class ExportIntoSetupAction(RunJobAction):
 
 class BodyTemplateContextTools(MayaContextTools):
 
-    export_into_setup = flow.Child(ExportIntoSetupAction)
+    export_into_setup = flow.Child(ExportIntoSetupAction)  # type: ExportIntoSetupAction
 
 
 class BodyTemplateTaskScene(MayaTaskScene):
 
     ICON = 'maya_setup'
-    initialize = flow.Child(InitializeTemplateAction)
+    initialize = flow.Child(InitializeTemplateAction)  # type: InitializeTemplateAction
 
 
 class BodyTemplateTask(AssetTask):
@@ -335,8 +335,8 @@ class BodyTemplateTask(AssetTask):
     open_body_template = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
     tools = flow.Child(BodyTemplateContextTools).ui(hidden=True)
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
-    scene = flow.Child(BodyTemplateTaskScene)
-    on_validate_options = flow.Child(OnBodyTemplateValidateParams)
+    scene = flow.Child(BodyTemplateTaskScene)  # type: BodyTemplateTaskScene
+    on_validate_options = flow.Child(OnBodyTemplateValidateParams)  # type: OnBodyTemplateValidateParams
 
     log = flow.Child(EventLog).ui(hidden=True)
 
@@ -373,7 +373,7 @@ class BodyTemplateTask(AssetTask):
 class SetupMayaTaskScene(MayaTaskScene):
 
     ICON = 'maya_setup'
-    initialize = flow.Child(InitializeSetupAction)
+    initialize = flow.Child(InitializeSetupAction)  # type: InitializeSetupAction
 
 
 class InitializeShortcut(ActionMirror):
@@ -429,20 +429,20 @@ class Setup(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_setup = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
-    body_template = flow.Child(BodyTemplateTask)
-    scene = flow.Child(SetupMayaTaskScene)
-    publish = flow.Child(PublishAll)
+    body_template = flow.Child(BodyTemplateTask)  # type: BodyTemplateTask
+    scene = flow.Child(SetupMayaTaskScene)  # type: SetupMayaTaskScene
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
     init_with_body_template_jobs = flow.Child(InitWithBodyTemplateJobs).ui(hidden=True)
-    on_validate_options = flow.Child(OnSetupValidateParams)
+    on_validate_options = flow.Child(OnSetupValidateParams)  # type: OnSetupValidateParams
 
-    goto_use_case = flow.Child(GotoUseCaseAction)
+    goto_use_case = flow.Child(GotoUseCaseAction)  # type: GotoUseCaseAction
 
     log = flow.Child(EventLog).ui(hidden=True)
-    _unit_test = flow.Child(SetupUnitTest)
+    _unit_test = flow.Child(SetupUnitTest)  # type: SetupUnitTest
 
     def get_context_node(self):
         return self.tools

@@ -174,7 +174,7 @@ class InitializeTemplateAction(InitializeSetupAction):
 class MayaContextTools(MayaContext):
     ICON = 'maya_tools'
 
-    open_library = flow.Child(OpenLibraryBrowserAction)
+    open_library = flow.Child(OpenLibraryBrowserAction)  # type: OpenLibraryBrowserAction
 
 
 class OpenSceneAction(ActionMirror):
@@ -233,7 +233,7 @@ class ExportIntoSetupAction(RunJobAction):
 class SetupMayaTaskScene(MayaTaskScene):
 
     ICON = 'maya_setup'
-    initialize = flow.Child(InitializeSetupAction)
+    initialize = flow.Child(InitializeSetupAction)  # type: InitializeSetupAction
 
 
 class InitializeShortcut(ActionMirror):
@@ -290,15 +290,15 @@ class Setup(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_setup = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
-    scene = flow.Child(SetupMayaTaskScene)
-    publish = flow.Child(PublishAll)
+    scene = flow.Child(SetupMayaTaskScene)  # type: SetupMayaTaskScene
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
     init_with_mod_jobs = flow.Child(InitSetupWithModJobs).ui(hidden=True)
 
     log = flow.Child(EventLog).ui(hidden=True)
-    _unit_test = flow.Child(SetupUnitTest)
+    _unit_test = flow.Child(SetupUnitTest)  # type: SetupUnitTest
 
     def get_context_node(self):
         return self.tools

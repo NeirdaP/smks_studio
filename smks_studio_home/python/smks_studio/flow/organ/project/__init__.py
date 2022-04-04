@@ -42,8 +42,8 @@ class OrganProject(SmksProject):
 
     with flow.group('Common Ressources'):
 
-        vraks = flow.Child(ProjVraks)
-        nuke_templates = flow.Child(NukeTemplates)
+        vraks = flow.Child(ProjVraks)  # type: ProjVraks
+        nuke_templates = flow.Child(NukeTemplates)  # type: NukeTemplates
 
     preprods = flow.Child(Refs).ui(columns_width=(30, 70), auto_fit=False, hidden=True)
     prods = flow.Child(Prods).ui(columns_width=(30, 70), auto_fit=False, hidden=True)
@@ -51,15 +51,15 @@ class OrganProject(SmksProject):
     banks = flow.Child(Banks).ui(columns_width=(30, 70), auto_fit=False, expanded=True)
     films = flow.Child(Films).ui(sort_by="Name").ui(expanded=True)
 
-    edith = flow.Child(Edith)
-    batches_map = flow.Child(BatchesMap)
+    edith = flow.Child(Edith)  # type: Edith
+    batches_map = flow.Child(BatchesMap)  # type: BatchesMap
 
     with flow.group('Tech'):
-        muster = flow.Child(Muster)
-        admin = flow.Child(Admin)
+        muster = flow.Child(Muster)  # type: Muster
+        admin = flow.Child(Admin)  # type: Admin
 
-        _reversion_system = flow.Child(ReversionSystem)
-        _versa_system = flow.Child(VersaSystem)
+        _reversion_system = flow.Child(ReversionSystem)  # type: ReversionSystem
+        _versa_system = flow.Child(VersaSystem)  # type: VersaSystem
 
     def __init__(self, parent, name):
         import smks_studio.flow.organ.project.film as film

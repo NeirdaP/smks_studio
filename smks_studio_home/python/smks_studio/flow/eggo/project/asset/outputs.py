@@ -84,9 +84,9 @@ class StudioLibJson(AnimExports):
 class AnimCycle(SmksObject, FolderMixin):
     ICON = 'anim'
 
-    fbx = flow.Child(AnimFbx)
-    studio_lib_ma = flow.Child(StudioLibMa)
-    studio_lib_json = flow.Child(StudioLibJson)
+    fbx = flow.Child(AnimFbx)  # type: AnimFbx
+    studio_lib_ma = flow.Child(StudioLibMa)  # type: StudioLibMa
+    studio_lib_json = flow.Child(StudioLibJson)  # type: StudioLibJson
 
 
 class AnimOutputMap(SmksMap, FolderMixin):
@@ -180,7 +180,7 @@ class MakeOutputsJobs(SingleRunningJobs):
 class MakeOutputsGroup(SmksObject):
     ICON = 'job'
 
-    submit = flow.Child(SubmitMakeOutputsAction)
+    submit = flow.Child(SubmitMakeOutputsAction)  # type: SubmitMakeOutputsAction
     jobs = flow.Child(MakeOutputsJobs).ui(sort_by='Date', sort_order='desc', expanded=True)
 
 
@@ -196,12 +196,12 @@ class Outputs(AssetTask):
 
     asset = flow.Parent(2)
 
-    fbx = flow.Child(FbxOutput)
-    obj = flow.Child(ObjOutput)
+    fbx = flow.Child(FbxOutput)  # type: FbxOutput
+    obj = flow.Child(ObjOutput)  # type: ObjOutput
     anim = flow.Child(AnimOutputMap).ui(columns_width=(40, 20), auto_fit=False, sort_by="Name", expanded=True)
 
     with flow.group("Pipe Stuff"):
-        make_outputs_group = flow.Child(MakeOutputsGroup)
+        make_outputs_group = flow.Child(MakeOutputsGroup)  # type: MakeOutputsGroup
         log = flow.Child(EventLog).ui(hidden=True)
         last_job = flow.Child(GoToLastUpdateJobAction).ui(hidden=True)
 

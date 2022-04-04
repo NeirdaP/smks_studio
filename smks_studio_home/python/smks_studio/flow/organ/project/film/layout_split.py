@@ -85,8 +85,8 @@ class ShotsChoiceValue(flow.values.MultiChoiceValue):
 
     _split_action = flow.Parent()
 
-    select_all = flow.Child(SelectAllShot)
-    select_none = flow.Child(SelectNoShot)
+    select_all = flow.Child(SelectAllShot)  # type: SelectAllShot
+    select_none = flow.Child(SelectNoShot)  # type: SelectNoShot
 
     def choices(self):
         return self._split_action._sequence.shots.mapped_names()
@@ -137,5 +137,5 @@ class SplitGroup(SmksObject):
 
     bake_task = flow.Parent()
 
-    submit = flow.Child(SubmitSplitAction)
+    submit = flow.Child(SubmitSplitAction)  # type: SubmitSplitAction
     jobs = flow.Child(SplitJobs).ui(sort_by="Date", sort_order="desc", expanded=True)

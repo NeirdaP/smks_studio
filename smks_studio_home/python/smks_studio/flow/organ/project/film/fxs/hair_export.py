@@ -225,7 +225,7 @@ class BakeHairGroup(SmksObject):
 
     hair_task = flow.Parent()
 
-    submit = flow.Child(SubmitBakeHairAction)
+    submit = flow.Child(SubmitBakeHairAction)  # type: SubmitBakeHairAction
     jobs = flow.Child(BakeHairJobs).ui(sort_by="Date", sort_order="desc", expanded=True)
 
 

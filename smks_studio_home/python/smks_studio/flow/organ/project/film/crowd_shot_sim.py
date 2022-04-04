@@ -135,7 +135,7 @@ class InitCrowdShotSimSceneJobs(SingleRunningJobs):
 class CrowdShotSimScene(MayaScene):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/crowd/crowd-simulation?authuser=1"
     task = flow.Parent().ui(hidden=True)
-    initialize = flow.Child(InitCrowdShotSimSceneAction)
+    initialize = flow.Child(InitCrowdShotSimSceneAction)  # type: InitCrowdShotSimSceneAction
     init_jobs = flow.Child(InitCrowdShotSimSceneJobs).ui(hidden=True)
 
     def path_basename(self):
@@ -164,7 +164,7 @@ class InitCrowdShotSimSceneActionShortcut(ActionMirror):
 class CrowdShotSimContext(MayaContext):
 
     task = flow.Parent().ui(hidden=True)
-    export_cache = flow.Child(ExportCrowdCacheAction)
+    export_cache = flow.Child(ExportCrowdCacheAction)  # type: ExportCrowdCacheAction
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -180,12 +180,12 @@ class CrowdShotSim(Task):
     ICON = "crowd"
     shot = flow.Parent(3).ui(hidden=True)
 
-    casting = flow.Child(FXCasting)
-    scene = flow.Child(CrowdShotSimScene)
+    casting = flow.Child(FXCasting)  # type: FXCasting
+    scene = flow.Child(CrowdShotSimScene)  # type: CrowdShotSimScene
     init_scene = flow.Child(InitCrowdShotSimSceneActionShortcut).ui(hidden=True)
     open_scene = flow.Child(OpenCrowdShotSimSceneActionShortcut).ui(hidden=True)
-    crowd_cache = flow.Child(GolaemCacheFolder)
-    crowd_layout = flow.Child(GolaemLayout)
+    crowd_cache = flow.Child(GolaemCacheFolder)  # type: GolaemCacheFolder
+    crowd_layout = flow.Child(GolaemLayout)  # type: GolaemLayout
     cache_jobs = flow.Child(ExportCrowdCacheJobs).ui(hidden=True)
     tools = flow.Child(CrowdSimulationContext).ui(hidden=True)
 

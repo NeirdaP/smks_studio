@@ -83,7 +83,7 @@ class InitCrowdAnimJobs(SingleRunningJobs):
 
 
 class CrowdAnimMayaScene(MayaTaskScene):
-    initialize = flow.Child(InitializeCrowdAnimAction)
+    initialize = flow.Child(InitializeCrowdAnimAction)  # type: InitializeCrowdAnimAction
     init_jobs = flow.Child(InitCrowdAnimJobs).ui(hidden=True)
 
     def file_type(self):
@@ -195,10 +195,10 @@ class CrowdAnimContext(CrowdContext):
     task = flow.Parent().ui(hidden=True)
     asset = flow.Parent(4).ui(hidden=True)
 
-    open_motion = flow.Child(OpenMotionAction)
-    save_motion = flow.Child(SaveMotionAction)
-    open_gcha = flow.Child(OpenGolaemCharAction)
-    save_gcha = flow.Child(SaveGlmCharAction)
+    open_motion = flow.Child(OpenMotionAction)  # type: OpenMotionAction
+    save_motion = flow.Child(SaveMotionAction)  # type: SaveMotionAction
+    open_gcha = flow.Child(OpenGolaemCharAction)  # type: OpenGolaemCharAction
+    save_gcha = flow.Child(SaveGlmCharAction)  # type: SaveGlmCharAction
 
 
 class InitializeCrowdAnimShortcut(ActionMirror):
@@ -252,7 +252,7 @@ class CrowdAnims(SmksMap, FolderMixin):
 
     asset = flow.Parent(2).ui(hidden=True)
     bank = flow.Parent(4).ui(hidden=True)
-    add_animation = flow.Child(AddAnimAction)
+    add_animation = flow.Child(AddAnimAction)  # type: AddAnimAction
 
     @classmethod
     def mapped_type(cls):
@@ -283,9 +283,9 @@ class CrowdAnimTask(AssetTask):
     ICON = "anim"
 
     asset = flow.Parent(3).ui(hidden=True)
-    scene = flow.Child(CrowdAnimMayaScene)
+    scene = flow.Child(CrowdAnimMayaScene)  # type: CrowdAnimMayaScene
     open_scene_shortcut = flow.Child(OpenSceneActionShortcut).ui(label="Open Scene", hidden=True)
-    golaem_motion = flow.Child(GolaemMotion)
+    golaem_motion = flow.Child(GolaemMotion)  # type: GolaemMotion
     init_shortcut = flow.Child(InitializeCrowdAnimShortcut).ui(hidden=True)
     tools = flow.Child(CrowdAnimContext).ui(hidden=True)
 

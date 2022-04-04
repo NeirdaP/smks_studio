@@ -125,7 +125,7 @@ class CrowdAssetSimScene(MayaScene):
     asset = flow.Parent(4).ui(hidden=True)
     map = flow.Parent(2).ui(hidden=True)
     task = flow.Parent().ui(hidden=True)
-    initialize = flow.Child(InitCrowdAssetSimSceneAction)
+    initialize = flow.Child(InitCrowdAssetSimSceneAction)  # type: InitCrowdAssetSimSceneAction
     init_jobs = flow.Child(InitCrowdAssetSimSceneJobs).ui(hidden=True)
 
     def path_basename(self):
@@ -157,7 +157,7 @@ class CrowdAssetSimContext(MayaContext):
     Tools for Crowd Simulations in Assets
     """
     task = flow.Parent().ui(hidden=True)
-    export_cache = flow.Child(ExportCrowdCacheAction)
+    export_cache = flow.Child(ExportCrowdCacheAction)  # type: ExportCrowdCacheAction
 
     def on_maya_load(self):
         from smks_studio.flow.common.dcc_scripts.maya import utils
@@ -175,12 +175,12 @@ class CrowdAssetSim(Task):
 
     assets = flow.Parent(4).ui(hidden=True)
     asset = flow.Parent(3).ui(hidden=True)
-    casting = flow.Child(Casting)
-    scene = flow.Child(CrowdAssetSimScene)
+    casting = flow.Child(Casting)  # type: Casting
+    scene = flow.Child(CrowdAssetSimScene)  # type: CrowdAssetSimScene
     init_scene = flow.Child(InitCrowdAssetSimSceneActionShortcut).ui(hidden=True)
     open_scene = flow.Child(OpenCrowdAssetSimSceneActionShortcut).ui(hidden=True)
-    crowd_cache = flow.Child(GolaemCacheFolder)
-    crowd_layout = flow.Child(GolaemLayout)
+    crowd_cache = flow.Child(GolaemCacheFolder)  # type: GolaemCacheFolder
+    crowd_layout = flow.Child(GolaemLayout)  # type: GolaemLayout
     cache_jobs = flow.Child(ExportCrowdCacheJobs).ui(hidden=True)
     maya_tools = flow.Child(CrowdSimulationContext).ui(hidden=True)
 

@@ -18,12 +18,12 @@ class FilmFolder(SmksObject, FolderMixin):
     _parent = flow.Parent()
 
     create_folders = flow.Child(CreateFoldersAction).ui(hidden=True)
-    explore = flow.Child(FolderExploreAction)
+    explore = flow.Child(FolderExploreAction)  # type: FolderExploreAction
 
-    color_script = flow.Child(WorkFolder)
-    shootingboard = flow.Child(WorkFolder)
-    sound = flow.Child(ProdFolder)
-    storyboard = flow.Child(WorkFolder)
+    color_script = flow.Child(WorkFolder)  # type: WorkFolder
+    shootingboard = flow.Child(WorkFolder)  # type: WorkFolder
+    sound = flow.Child(ProdFolder)  # type: ProdFolder
+    storyboard = flow.Child(WorkFolder)  # type: WorkFolder
 
 
 class CreateRefFoldersAction(CreateFoldersAction):

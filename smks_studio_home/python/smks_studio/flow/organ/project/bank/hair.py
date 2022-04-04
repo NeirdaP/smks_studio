@@ -111,8 +111,8 @@ class MayaContextTools(MayaContext):
 
     ICON = 'maya_tools'
 
-    supa_save = flow.Child(SupaSaveClientAction)
-    open_library = flow.Child(OpenLibraryBrowserAction)
+    supa_save = flow.Child(SupaSaveClientAction)  # type: SupaSaveClientAction
+    open_library = flow.Child(OpenLibraryBrowserAction)  # type: OpenLibraryBrowserAction
 
 
 class OpenSceneAction(ActionMirror):
@@ -128,7 +128,7 @@ class OpenSceneAction(ActionMirror):
 
 class HairMayaScene(MayaTaskScene):
 
-    initialize = flow.Child(InitializeHairAction)
+    initialize = flow.Child(InitializeHairAction)  # type: InitializeHairAction
 
 
 class InitializeShortcut(ActionMirror):
@@ -150,12 +150,12 @@ class Hair(AssetTask):
     initialize = flow.Child(InitializeShortcut).ui(hidden=True)
     open_hair = flow.Child(OpenSceneAction).ui(default=True, hidden=True)
 
-    scene = flow.Child(HairMayaScene)
-    publish = flow.Child(PublishAll)
+    scene = flow.Child(HairMayaScene)  # type: HairMayaScene
+    publish = flow.Child(PublishAll)  # type: PublishAll
 
     tools = flow.Child(MayaContextTools).ui(hidden=True)
 
-    goto_work_case = flow.Child(GotoWorkCaseAction)
+    goto_work_case = flow.Child(GotoWorkCaseAction)  # type: GotoWorkCaseAction
     goto_use_case = flow.Child(GotoUseCaseAction).ui(hidden=True)
     
     log = flow.Child(EventLog).ui(hidden=True)

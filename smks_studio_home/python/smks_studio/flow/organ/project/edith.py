@@ -290,8 +290,8 @@ class ClearCastingAction(flow.Action):
 class LayerChoices(flow.values.MultiChoiceValue):
 
     _casting_item = flow.Parent(2)
-    clear_selection = flow.Child(ClearChoices)
-    select_all = flow.Child(SelectAllChoices)
+    clear_selection = flow.Child(ClearChoices)  # type: ClearChoices
+    select_all = flow.Child(SelectAllChoices)  # type: SelectAllChoices
     filter = flow.Child(FilterChoices).ui(label='Filter...')
     _filter = flow.SessionParam('')
 
@@ -330,8 +330,8 @@ class LayerChoices(flow.values.MultiChoiceValue):
 class CastingLayerChoices(flow.values.MultiChoiceValue):
 
     _casting = flow.Parent(2)
-    clear_selection = flow.Child(ClearChoices)
-    select_all = flow.Child(SelectAllChoices)
+    clear_selection = flow.Child(ClearChoices)  # type: ClearChoices
+    select_all = flow.Child(SelectAllChoices)  # type: SelectAllChoices
     filter = flow.Child(FilterChoices).ui(label='Filter...')
     _filter = flow.SessionParam('')
 
@@ -497,14 +497,14 @@ class LayerCasting(flow.Map):
 
     _next_id = flow.IntParam(1)
 
-    _add_lighting = flow.Child(AddShotLightingToCasting)
-    _add_comp = flow.Child(AddShotCompToCasting)
-    _add_anim = flow.Child(AddShotAnimToCasting)
-    _add_all = flow.Child(AddShotAllToCasting)
-    _remove_asset = flow.Child(RemoveShotTaskFromCasting)
-    _add_casting = flow.Child(AddCastingToCasting)
+    _add_lighting = flow.Child(AddShotLightingToCasting)  # type: AddShotLightingToCasting
+    _add_comp = flow.Child(AddShotCompToCasting)  # type: AddShotCompToCasting
+    _add_anim = flow.Child(AddShotAnimToCasting)  # type: AddShotAnimToCasting
+    _add_all = flow.Child(AddShotAllToCasting)  # type: AddShotAllToCasting
+    _remove_asset = flow.Child(RemoveShotTaskFromCasting)  # type: RemoveShotTaskFromCasting
+    _add_casting = flow.Child(AddCastingToCasting)  # type: AddCastingToCasting
 
-    set_layers = flow.Child(CastingSetLayers)
+    set_layers = flow.Child(CastingSetLayers)  # type: CastingSetLayers
 
     remove_assets_action = flow.Child(RemoveShotTasksAction).ui(hidden=True, label='Remove many asset')
     clear_casting = flow.Child(ClearCastingAction).ui(hidden=True)
@@ -567,12 +567,12 @@ class Cut(SmksObject, FolderMixin):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/edith"
     edit = flow.Parent(2).ui(hidden=True)
 
-    # explore = flow.Child(ExploreFolderMixinEditAction)
-    layer_casting = flow.Child(LayerCasting)
-    comp = flow.Child(CutComp)
-    render = flow.Child(FolderBrowser)
-    source_files = flow.Child(FolderBrowser)
-    sound_files = flow.Child(FolderBrowser)
+    # explore = flow.Child(ExploreFolderMixinEditAction)  # type: ExploreFolderMixinEditAction
+    layer_casting = flow.Child(LayerCasting)  # type: LayerCasting
+    comp = flow.Child(CutComp)  # type: CutComp
+    render = flow.Child(FolderBrowser)  # type: FolderBrowser
+    source_files = flow.Child(FolderBrowser)  # type: FolderBrowser
+    sound_files = flow.Child(FolderBrowser)  # type: FolderBrowser
     
     def _get_path_folder_object(self):
         return self.edit
@@ -619,8 +619,8 @@ class Cuts(flow.Map, FolderMixin):
 
     edit = flow.Parent()
     
-    explore = flow.Child(ExploreFolderMixinEditAction)
-    create_cut = flow.Child(CreateCutAction)
+    explore = flow.Child(ExploreFolderMixinEditAction)  # type: ExploreFolderMixinEditAction
+    create_cut = flow.Child(CreateCutAction)  # type: CreateCutAction
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 
@@ -754,14 +754,14 @@ class Edit(SmksObject, FolderMixin):
     HELP_LINK = "https://sites.google.com/supamonks.com/kabaret/organ/edith"
     ICON = 'supa_prod'
 
-    open_last = flow.Child(OpenLastRender)
-    open_last_with = flow.Child(OpenLastRenderWith)
+    open_last = flow.Child(OpenLastRender)  # type: OpenLastRender
+    open_last_with = flow.Child(OpenLastRenderWith)  # type: OpenLastRenderWith
     edith = flow.Parent(2)
-    cuts = flow.Child(Cuts)
-    settings = flow.Child(Settings)
+    cuts = flow.Child(Cuts)  # type: Cuts
+    settings = flow.Child(Settings)  # type: Settings
 
     with flow.group("Edit Actions"):
-        remove = flow.Child(RemoveEditAction)
+        remove = flow.Child(RemoveEditAction)  # type: RemoveEditAction
 
 #    def _get_path_folder_object(self):
 #        return self.edith
@@ -798,7 +798,7 @@ class Edith(SmksMap, FolderMixin):
     
     project = flow.Parent()
 
-    create_edit = flow.Child(CreateEditAction)
+    create_edit = flow.Child(CreateEditAction)  # type: CreateEditAction
 
     sync_with_disk = flow.Child(SyncWithDiskAction).ui(group='Admin')
 

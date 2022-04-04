@@ -122,7 +122,7 @@ class PolishRenderFolder(RenderFolder):
     polish = flow.Parent()
     create_new_version_action = flow.Child(CreateNewRenderVersionAction).ui(hidden=True)
 
-    show_path = flow.Child(ShowPathAction)
+    show_path = flow.Child(ShowPathAction)  # type: ShowPathAction
     
     def path_dirname(self):
         return os.path.join(super(PolishRenderFolder, self).path_dirname(), 'render')
@@ -147,8 +147,8 @@ class PolishRenderFolder(RenderFolder):
 class PolishInputChoices(flow.values.MultiChoiceValue):
 
     _ae_script = flow.Parent(2)
-    clear_selection = flow.Child(ClearChoices)
-    select_all = flow.Child(SelectAllChoices)
+    clear_selection = flow.Child(ClearChoices)  # type: ClearChoices
+    select_all = flow.Child(SelectAllChoices)  # type: SelectAllChoices
     filter = flow.Child(FilterChoices).ui(label='Filter...')
     _filter = flow.SessionParam('')
 
@@ -205,8 +205,8 @@ class PolishTaskScript(AfterEffectsScript):
 
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
 
-    initialize = flow.Child(InitializePolishAction)
-    add_input = flow.Child(AddPolishInputsAction)
+    initialize = flow.Child(InitializePolishAction)  # type: InitializePolishAction
+    add_input = flow.Child(AddPolishInputsAction)  # type: AddPolishInputsAction
 
     def path_basename(self):
         ext = self.path_extension()
@@ -263,12 +263,12 @@ class Polish(ShotTask):
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/polish"
 
     open_polish = flow.Child(OpenAEScriptAction).ui(default="True", hidden=True)
-    open_render = flow.Child(OpenRenderShortcut)
+    open_render = flow.Child(OpenRenderShortcut)  # type: OpenRenderShortcut
 
-    script = flow.Child(PolishTaskScript)
-    on_validate_options = flow.Child(OnValidateParams)
+    script = flow.Child(PolishTaskScript)  # type: PolishTaskScript
+    on_validate_options = flow.Child(OnValidateParams)  # type: OnValidateParams
 
-    publish = flow.Child(PublishAll)
+    publish = flow.Child(PublishAll)  # type: PublishAll
     render = flow.Child(PolishRenderFolder).ui(label='Render Folder')
 
     log = flow.Child(EventLog).ui(hidden=True)
