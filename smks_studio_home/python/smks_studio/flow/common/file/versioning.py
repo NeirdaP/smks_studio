@@ -1225,7 +1225,7 @@ class PublishAll(smks_flow.SmksAction):
     _parent = flow.Parent()
 
     publish_message = flow.Param("First version")
-    set_status = flow.Param([], PublishTaskStatusChoiceOption)
+    set_status = flow.Param("", PublishTaskStatusChoiceOption)
     validate = flow.BoolParam(False)
     on_validate_options = smks_flow.SmksRelative("")
 
