@@ -10,6 +10,8 @@ hardcoded)
 Usage:
     >> python -m repather
 TODO: add command line options
+TODO: Make it work with Versa
+TODO: Make it work with Burrow
 """
 import sys
 import os
