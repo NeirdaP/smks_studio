@@ -20,10 +20,13 @@ def alembic_progress(percent_progress):
     
 _ALEMBIC_PROGRESS = alembic_progress
 
-
 def get_bksn_name(asset_name):
     bksn = "%s_BKSN" % asset_name
     return bksn
+
+def get_baking_sets_basename(asset_name):
+    baking_sets_basename = "{}_BakingSet".format(asset_name)
+    return baking_sets_basename
 
 
 def get_shapes_to_export(objects, messager, selection_set_patterns=[]):
