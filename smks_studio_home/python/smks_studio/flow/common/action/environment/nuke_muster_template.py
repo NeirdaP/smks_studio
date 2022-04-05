@@ -24,6 +24,7 @@ def install_python_environment(job=None):
     """
     install python environment to run kabaret and add smks_studio to modules path
     :param MClientAPI.MJob job:
+    :return: smks_studio path
     """
 
     if not os.getenv("VIRTUAL_ENV"):  # if virtualenv has not been already installed
@@ -41,7 +42,7 @@ def install_python_environment(job=None):
 
         exec(open(activate_this).read(), {'__file__': activate_this})
 
-    # install smks_studio path, if job has the option SMKS_PYTHON_PATH, then use it for
+    # install smks_studio path, if the job attribute SMKS_PYTHON_PATH is activated, then use it for
     # the installation --> useful for debugging
     smks_path = SMKS_PYTHON_PATH
     if job and job.attributeIsEnabled("SMKS_PYTHON_PATH"):
