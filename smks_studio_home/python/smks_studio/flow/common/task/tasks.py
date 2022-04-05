@@ -9,12 +9,10 @@ from smks_kabaret.flow import SmksMap
 from smks_kabaret.utils import find_attr_in_parents
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_kabaret.flow import SmksAction
-from smks_kabaret.flow import indexed_relation
 
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
 
-from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerValue
 
 from . import Task
 
@@ -73,7 +71,6 @@ class AddTask(SmksAction):
 
     task_type = flow.Param("", TaskTypes)
     task_name = flow.Param("", TaskName)
-    connect_to_prod_tracker = indexed_relation(flow.Param(True, ConnectToProdTrackerValue), 10)
 
     def needs_dialog(self):
         return True
@@ -103,10 +100,6 @@ class AddTask(SmksAction):
                 task = tasks.add(task_name, self.task_type.get_task_type())
             tasks.touch()
 
-        # Prod tracker
-        if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
-            prod_tracker = self.root().project().production_tracker_client()
-            # TODO: prod_tracker.ensure_asset_exists
         if button is self.OK:
             return self.get_result(close=True, goto=task.oid())
         else:
