@@ -86,7 +86,6 @@ class ModProduct(MayaProduct):
         from smks_studio.utils.file import compute_smart_path, make_smart_path
         utils.reap_references(worker.message)
 
-
         textures_path_cache = dict()
         for texture_attr, path in shading.textures_path():
             path = compute_smart_path(path)
@@ -98,57 +97,63 @@ class ModProduct(MayaProduct):
                 path = self.find_texture_path(path, textures_path_cache, worker.message) or path
             cmds.setAttr(texture_attr, make_smart_path(path), type="string")
 
-        # self.delete_non_deformer_history(worker)
-        self.set_bksn()
+        self.add_meshes_to_baking_set()
         utils.fix_broken_shader()
-        utils.reap_references(worker.message)
         utils.save_scene(self.file.path())
 
-    def set_bksn(self):
-
+    def add_meshes_to_baking_set(self):
+        """
+        Add all meshes from group 'GEO' into a baking set
+        """
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya import bake
 
         geo_group = 'GEO'
-        bksn_name = bake.get_bksn_name(self._asset.name())
+        baking_set_name = bake.get_baking_sets_basename(self._asset.name())
 
-        if not cmds.objExists(bksn_name):
-            bksn_objects = self._get_all_bksn_objects([geo_group])
+        if not cmds.objExists(baking_set_name):
+            meshes_list = self._get_all_mesh_from_group([geo_group])
 
-            maya_utils.add_objects_to_set(bksn_objects, bksn_name)
+            maya_utils.add_objects_to_set(meshes_list, baking_set_name)
 
-    def _get_all_bksn_objects(self, grps):
+    def _get_all_mesh_from_group(self, group_list):
+        """
+        Get the list of all meshes from given groups
+        :param list[str] group_list: List of all group name
+        :return: List of all meshes name that are child of given groups
+        :rtype: list[str]
+        """
         import maya.cmds as cmds
 
-        obj_list = []
+        mesh_list = []
         errors = []
 
-        for grp in grps:
-
+        for grp in group_list:
             if not cmds.objExists(grp):
                 continue
 
-            child_list = cmds.listRelatives(grp, f=1)
+            child_list = cmds.listRelatives(grp, fullPath=1)
             if not child_list:
                 continue
 
             for child in child_list:
                 try:
-                    is_mesh = cmds.objectType(child, i='mesh')
+                    is_mesh = cmds.objectType(child, isType='mesh')
                 except Exception as e:
+                    # Todo: Catch the specific exception
                     errors.append('Cannot check {}: {}'.format(child, e))
                     continue
 
                 if is_mesh:
-                    obj_list.append(grp)
+                    mesh_list.append(grp)
                 else:
-                    obj_list.extend(self._get_all_bksn_objects(grps=[child]))
+                    mesh_list.extend(self._get_all_mesh_from_group(group_list=[child]))
 
         if errors:
             logging.getLogger('kabaret.smks_studio.maya').error('\n'.join(errors))
 
-        return obj_list
+        return mesh_list
 
 
 class ForModInput(VersionableInput):
