@@ -414,7 +414,9 @@ class CreateSequenceAction(SmksAction):
     _sequences = flow.Parent()
 
     sequence_name = flow.Param('SEQ0001')
-    connect_to_prod_tracker = indexed_relation(flow.Param(True, ConnectToProdTrackerValue), 10)
+    connect_to_prod_tracker = indexed_relation(flow.Param(True, ConnectToProdTrackerValue), 10).ui(
+        tooltip="Creates the sequence in production tracker if it does not already exist"
+    )
     OK = 'Create'
     DEFAULT_MESSAGE = "Create a new sequence:"
 
@@ -443,7 +445,6 @@ class CreateSequenceAction(SmksAction):
             prod_tracker = self.root().project().production_tracker_client()
             shot_name = self.root().project().admin.production_tracker.sequence_name.get()
             film = self._sequences.get_film()
-            print(film.name(), seq_name, shot_name)
             prod_tracker.ensure_shot_exists(film.name(), seq_name, shot_name)
 
         self.message.set('Sequence %r created.' % (seq_name,))
