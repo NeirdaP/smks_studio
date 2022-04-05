@@ -217,5 +217,4 @@ def repath_paths(to_replace_path, replacing_path):
     nodes = nuke.allNodes('Read')
     for node in nodes:
         new_path = os.path.abspath(node['file'].value()).replace(to_replace_path, replacing_path)
-        print("Replace ", node['file'].value(), " By ", new_path)
         node['file'].setValue(new_path.replace('\\', '/'))
