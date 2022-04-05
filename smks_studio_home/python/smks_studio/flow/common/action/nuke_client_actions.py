@@ -69,7 +69,11 @@ class SupaSaveAction(NukeToolActionScript):
         return [self.CANCEL, self.OK]
 
     def _get_publish_action(self, ):
-        return self._comp_parent.script.publish
+        try:
+            return self._comp_parent.script.publish
+        except AttributeError:
+            # It means that we are in Burrow and comp_parent is the comp work
+            return self._comp_parent.publish
 
     def run(self, button):
         if button == self.CANCEL:
