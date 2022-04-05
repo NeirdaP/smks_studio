@@ -16,9 +16,9 @@ from smks_studio.utils.file import (
 try:
     import maya.cmds as cmds
     import maya.mel as mel
-except ImportError as e:
+except ImportError:
     logging.getLogger("kabaret.smks_studio.maya").error(
-        "Cannot import cmds ! You should use this module in Maya", exc_info=1,
+        "Cannot import cmds ! You should use this module in Maya", exc_info=True
     )
     cmds = None
     mel = None
@@ -404,7 +404,7 @@ def open_scene(scene_filename, maya_settings=None, messager=None, **kwargs):
             messager('Current Scene: %r' % cmds.file(sn=True, q=True))
         else:
             messager('Current Scene is already %r' % scene_filename)
-    except Exception:
+    except Exception as e:
         import traceback
         message = str(e)
         if "Unrecognized" in message:
@@ -2467,6 +2467,17 @@ def switch_eval_mode(mode):
 
 def retarget_attribute_path(maya_object, attribute, new_path,
                             if_exists_behavior=UPDATE_IF_EXISTS, messager=None):
+    """
+    Get the referenced file/folder from the given maya attribute, copy it in another location and
+    change the attribute with the new path
+    :param str maya_object: maya object path
+    :param str attribute: maya attribute
+    :param str new_path: new location
+    :param if_exists_behavior: behavior if the new location already exists, see constants like
+    smks_studio.utils.file.UPDATE_IF_EXISTS (default value)
+    :return: the new path (it can change from the given new_path according to the if_exists_behavior
+    parameter
+    """
 
     if not messager:
         messager = print_message
