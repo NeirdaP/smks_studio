@@ -790,19 +790,17 @@ class OpenLibraryBrowserAction(flow.Action):
 
 class SupaSaveClientAction(flow.Action):
 
-    ICON = 'rvs_publish'
+    ICON = "rvs_publish"
 
     _task = flow.Parent(2)
     _context = flow.Parent()
 
-    publish_message = flow.Param('').ui(editor='textarea',
+    publish_message = flow.Param("").ui(editor="textarea",
                                         wrap=True,
                                         editable=True,
-                                        icon="message",
-                                        label="",
-                                        tooltip="Publish message")
+                                        icon="message")
     set_status = SmksRelative()
-    validate = flow.Param(True).ui(editor='bool', icon="ok", label="", tooltip="Validate")
+    validate = flow.Param(True).ui(editor="bool", tooltip="Validate")
 
     # TODO: use SmksRelative to use directly Publish action of the corresponding task
     on_validate_options = smks_flow.SmksRelative(cached=True)
@@ -822,7 +820,6 @@ class SupaSaveClientAction(flow.Action):
 
     def get_child_relative_oid(self, relation):
         # use on_validate_options of targeted publish action
-        print(relation)
         if relation is SupaSaveClientAction.on_validate_options:
             try:
                 self._get_publish_action()
@@ -899,6 +896,7 @@ class SupaSaveClientAction(flow.Action):
 
 
 class SetStatusToWipAction(SmksAction):
+    ICON = "safety_helmet"
     _context = flow.Parent()
 
     def needs_dialog(self):
@@ -915,7 +913,7 @@ class MayaContext(flow.Object):
     ICON = 'maya_tools'
 
     _parent = flow.Parent()
-    status = SmksRelative()
+    status = SmksRelative().ui(hidden=True)
     set_status_to_wip = flow.Child(SetStatusToWipAction)
     init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
