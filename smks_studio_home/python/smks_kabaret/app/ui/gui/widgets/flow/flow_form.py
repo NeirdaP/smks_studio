@@ -135,23 +135,22 @@ class SmksParamField(ParamField):
         """
         We override build to allow having an empty label and just the icon displayed
         This is crap cause only one line is changed from the super.build()
-        :return:
         """
         self.setFlags(QtCore.Qt.ItemIsEnabled)  # not selectable
 
         tree = self.treeWidget()
 
-        w = QtWidgets.QWidget(tree)
+        widget = QtWidgets.QWidget(tree)
         resizer = event_filters.MouseResizer(
-            w, self.update_height, horizontal=False)
-        w.installEventFilter(resizer)
+            widget, self.update_height, horizontal=False)
+        widget.installEventFilter(resizer)
 
-        lo = QtWidgets.QHBoxLayout()
-        w.setLayout(lo)
+        layout = QtWidgets.QHBoxLayout()
+        widget.setLayout(layout)
 
         editor_type = self.ui_config.get('editor_type', None)
         self._editor = editor_factory().create(
-            w, editor_type, self.ui_config
+            widget, editor_type, self.ui_config
         )
 
         getter = self._get_value
@@ -163,25 +162,25 @@ class SmksParamField(ParamField):
 
         self._editor.setToolTip(self.ui_config.get('tooltip', None))
 
-        w.layout().addWidget(self._editor, stretch=100)
+        widget.layout().addWidget(self._editor, stretch=100)
 
         actions_menu = ObjectActionsMenu(
-            self.session, w, tree.show_action_dialog, 'Flow.inline'
+            self.session, widget, tree.show_action_dialog, 'Flow.inline'
         )
-        w.layout().addWidget(actions_menu)
-        w.layout().addStretch()
+        widget.layout().addWidget(actions_menu)
+        widget.layout().addStretch()
         actions_menu.load_actions(self.oid)
 
         if self._label:
-            lo.setContentsMargins(2, 4, 2, 4)
+            layout.setContentsMargins(2, 4, 2, 4)
             self.setText(0, self._label)
             self.setIcon(0, self._get_config_icon())
-            self.setItemWidget(1, w)
+            self.setItemWidget(1, widget)
 
         else:
             self.setText(0, '')
             self.setIcon(0, self._get_config_icon())
-            self.setItemWidget(0, w)
+            self.setItemWidget(0, widget)
 
         self._editor.update()
 
