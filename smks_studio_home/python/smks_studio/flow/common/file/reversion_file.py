@@ -10,6 +10,8 @@ import os
 import time
 import getpass
 
+from six import string_types as basestring
+
 import kabaret.flow as flow
 
 import reversion3.client
@@ -80,7 +82,11 @@ class ReversionSystem(VersioningSystem):
 
         if file is not self.file or not self._rvs_client.is_reversioned:
             self.file = file
-            self._rvs_client.set_path(file.path())
+            if isinstance(file, basestring):
+                file_path = file
+            else:
+                file_path = file.path()
+            self._rvs_client.set_path(file_path)
         return self._rvs_client
 
     def is_up(self):
@@ -220,19 +226,23 @@ class ReversionSystem(VersioningSystem):
 
     def can_publish(self, file):
         rvs = self.get_client(file)
+        file_path = file if isinstance(file, basestring) else file.path()
+
         if not rvs.get_locker():
             return False, "No Work is publishable"
-        if not rvs.has_lock() and not os.path.isdir(file.path()):
+        if not rvs.has_lock() and not os.path.isdir(file_path):
             return False, "You don't have the lock"
         return True, ""
 
     def publish(self, file, message, also_validate):
         rvs = self.get_client(file)
 
+        file_path = file if isinstance(file, basestring) else file.path()
+
         if not rvs.is_reversioned:
             rvs.add_to_reversion()
         else:
-            if os.path.isdir(file.path()):
+            if os.path.isdir(file_path):
                 err_msg, ok = rvs.grab_empty()
                 if not ok:
                     raise Exception('Error while Grabbing empty:\n%s' % err_msg)
