@@ -1770,7 +1770,7 @@ class BlenderLightingWork(BlenderWork):
             product.read_and_apply(BlenderSceneDescription,
                                  sd_version=input.version.get(),
                                  asset_visitor=None,
-                                 id_matching=self._shot.sd_id_matching())
+                                 id_matching=self._shot.scene_description_id_matching())
 
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)

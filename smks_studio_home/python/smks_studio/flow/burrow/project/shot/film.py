@@ -28,6 +28,8 @@ class GlobalSettings(SmksObject):
     """
     ICON = "settings"
 
+    use_one_cam_per_sequence = flow.BoolParam(True).ui(tooltip="When this param is activated, the layout will"
+                                                                "be initialized with one camera. ")
     shots_start_frame = flow.Param(None)
     bake_start_frame = flow.Param(None)
     bake_samples = flow.Param(1)

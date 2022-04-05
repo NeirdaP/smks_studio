@@ -1,15 +1,19 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import logging
+
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import copy_child
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
-from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction
+from smks_studio.flow.supa_nexus.dpa.file.input import Inputs, AddProductConnectAction, ProductRefInput
 
 from smks_studio.flow.common.task.product_task import ProductTask
 from smks_studio.flow.supa_nexus.dpa.file.product import BaseProduct
+
+
 
 
 class AddAssetAsInputConnectAction(flow.ConnectAction):
@@ -99,6 +103,46 @@ class TaskChoice(flow.values.ChoiceValue):
             return next(iter(self._tasks_dict.values()))
 
 
+class GeometryOutputChoice(flow.values.ChoiceValue):
+    """
+    Choice Value of all Geometry Outputs of type MayaModAlembic, ModAlembic, BlenderModellingFBX
+    of the selected source task in ``AddGeometryInput``
+    """
+    CHOICES = []
+    add_geometry_input = flow.Parent()  # type: AddGeometryInput
+
+    def __init__(self, parent, name):
+        super(GeometryOutputChoice, self).__init__(parent, name)
+        self._outputs_dict = dict()
+
+    def source_task(self):
+        return self.add_geometry_input.source_task.get_task()
+
+    def _compute_ouputs(self):
+        from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
+        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+        from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
+
+        self._outputs_dict = dict()
+        task = self.source_task()
+        for output in task.outputs.mapped_items():
+            if isinstance(output, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+                self._outputs_dict[output.name()] = output
+
+    def choices(self):
+        self._compute_ouputs()
+        if self._outputs_dict.keys():
+            return self._outputs_dict.keys()
+        else:
+            return []
+
+    def get_output(self):
+        try:
+            return self._outputs_dict[self.get()]
+        except KeyError:
+            return next(iter(self._outputs_dict.values()))
+
+
 class AddGeometryInput(SmksAction):
 
     ICON = "model"
@@ -106,26 +150,44 @@ class AddGeometryInput(SmksAction):
     _inputs = flow.Parent()
     _tasks = flow.Parent(3)
 
-    source_task = flow.Param('', TaskChoice)
+    source_task = flow.Param('', TaskChoice).watched()  # type: TaskChoice
+    geometry = flow.Param('', GeometryOutputChoice)  # type: GeometryOutputChoice
+    namespace = flow.Param('')
 
     DEFAULT_MESSAGE = "Add Geometry Input from the choosen task :"
     OK = "Add"
 
-    def run(self, button):
-        from ...products.cross_dcc.modelling import ModAlembic
-        from ...products.blender.modelling import BlenderModellingFBX
-        from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
+    def child_value_changed(self, child_value):
+        if child_value is self.source_task:
+            self.geometry.touch()
 
+            # Auto namespace increment proposition : Very weak because it only search the name of the task in namespaces
+            id_number = 1
+            task_name = self.source_task.get_task().name().lower()
+            for input_object in self._inputs.mapped_items():
+                if task_name in input_object.namespace.get():
+                    id_number += 1
+            self.namespace.set("{}{:03d}".format(task_name, id_number))
+
+
+
+    def run(self, button):
         if button is self.CANCEL:
             return
 
-        source_task = self.source_task.get_task()
+        # Check if the input already exists
+        for object_input in self._inputs.mapped_items():
+            if isinstance(object_input, ProductRefInput):
+                if object_input.product.get() == self.geometry.get_output():
+                    self.message.set("{} <br/> <font color='orange'>  "
+                                     "<b> Output {} already exists in your"
+                                     "task inputs</b></font>".format(self.DEFAULT_MESSAGE,
+                                                                    self.geometry.get()))
+                    return self.get_result(close=False)
 
-        for product in source_task.products.mapped_items():
-            if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
-                input = self._inputs.add_input_from_product(product)
-                input.namespace.set(source_task.name().lower())
-                break
+        input = self._inputs.add_input_from_product(self.geometry.get_output())
+        input.namespace.set(self.namespace.get())
+
         self._inputs.touch()
 
 
@@ -134,17 +196,35 @@ class AddAssetProductConnectAction(AddProductConnectAction):
     Override of the Inputs connection action for MayaModAlembic, ModAlembic, BlenderModellingFBX.
     """
 
-    def run(self, objects, urls):
+    def run(self, drag_n_drop_objects, urls):
         from smks_studio.flow.burrow.project.asset.setup import MayaModAlembic
         from smks_studio.flow.burrow.products.cross_dcc.modelling import ModAlembic
         from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
 
-        for product in objects:
+        for product in drag_n_drop_objects:
             if isinstance(product, (MayaModAlembic, ModAlembic, BlenderModellingFBX)):
+
+                # Auto namespace increment : Very weak because it only search the name of the task in namespaces
+                id_number = 1
+                task_name = product._task.name().lower()
+                already_exists = False
+                for input_object in self._inputs.mapped_items():
+                    if isinstance(input_object, ProductRefInput):
+                        if input_object.product.get() == product:
+                            logging.getLogger("kabaret.smks_studio")\
+                                .info("{} has not been added because "
+                                      "it already exists in inputs".format(product.name()))
+                            already_exists = True
+                            break
+                        if task_name in input_object.namespace.get():
+                            id_number += 1
+                if already_exists:
+                    continue
+
                 input = self._inputs.add_input_from_product(product)
-                source_task = product._task
-                input.namespace.set(source_task.name().lower())
+                input.namespace.set("{}{:03d}".format(task_name, id_number))
                 continue
+
             if isinstance(product, BaseProduct.ref_type()):
                 product = product.get()
             if not isinstance(product, BaseProduct):

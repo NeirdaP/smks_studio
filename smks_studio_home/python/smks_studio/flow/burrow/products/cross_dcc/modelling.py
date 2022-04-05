@@ -48,7 +48,7 @@ class ModAlembic(Product):
         worker.set_progress(1, 2, 'Baking Scene.')
 
         bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.get_shapes(maya_utils.list_set_content(bksn_name))
+        objects = maya_utils.list_set_content(bksn_name)
 
         if not objects:
             raise RuntimeError("The selection set {} does not contain valid shapes".format(bksn_name))
