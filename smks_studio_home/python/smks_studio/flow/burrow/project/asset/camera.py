@@ -37,7 +37,7 @@ class MakeCameraJob(MayaLocalJob):
         worker.set_progress(2, 5, "Create Camera")
         cam, cam_shape = cameras.create_default_camera(cam_name)
         cam_rigging.rig_cam(self._cam, cam_name)
-        rigging_anim.add_to_bksn([cam], bake.get_bksn_name(self._cam.name()))
+        utils.add_objects_to_set([cam], bake.get_baking_sets_basename(self._cam.name()))
 
         worker.set_progress(4, 5, "Save & Publish")
         utils.save_scene(setup_scene.path())
