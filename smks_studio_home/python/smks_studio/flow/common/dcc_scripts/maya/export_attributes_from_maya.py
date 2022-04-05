@@ -287,7 +287,6 @@ def export_camera_attributes(camera, json_path, start, end):
             data[attr] = dict()
 
         if key_values:
-            print("{}: {} keys".format(cam_attr, len(key_values)))
             for frame, value in enumerate(key_values):
                 data[attr][int(start + frame)] = value
         else:
@@ -295,7 +294,6 @@ def export_camera_attributes(camera, json_path, start, end):
                 data[attr][int(start)] = cmds.getAttr(cam_attr)
             except (RuntimeError, ValueError):
                 continue
-        print("{}={}".format(cam_attr, cmds.getAttr(cam_attr)))
 
     with open(json_path, "w") as file:
         json.dump(data, file)

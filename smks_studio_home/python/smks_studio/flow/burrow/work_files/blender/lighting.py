@@ -1770,7 +1770,7 @@ class BlenderLightingWork(BlenderWork):
             product.read_and_apply(BlenderSceneDescription,
                                  sd_version=input.version.get(),
                                  asset_visitor=None,
-                                 id_matching=self._shot.sd_id_matching())
+                                 id_matching=self._shot.scene_description_id_matching())
 
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)
@@ -1827,9 +1827,13 @@ class BlenderLightingWork(BlenderWork):
         import json
         from smks_studio.flow.common.dcc_scripts.blender.utils import set_file_outputs_from_dict
         render_layers = self.root().project().common_resources.render_layers
+        render_layers_path = render_layers.get_direct_read_path()
 
+        if not render_layers_path or not os.path.isfile(render_layers_path):
+            worker.warning("Cannot apply file outputs, cannot find Render Layers JSON")
+            return
         worker.message("Apply file outputs from {}".format(render_layers.path()))
-        with open(render_layers.get_direct_read_path(), 'r') as layers_file:
+        with open(render_layers_path, 'r') as layers_file:
             file_outputs = json.load(layers_file)
 
         set_file_outputs_from_dict(file_outputs)

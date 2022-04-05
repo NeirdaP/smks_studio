@@ -461,8 +461,8 @@ class Shot(TasksGroupTask):
 
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
     TASK_TYPES = {
-        "Layout": LayoutTask,
-        "Confo_Layout": ConfoLayoutTask,
+        # "Layout": LayoutTask, Didn't work for shot now
+        # "Confo_Layout": ConfoLayoutTask, Also the same for this one
         "Camera": CameraTask,
         "Animation": AnimTask,
         "Confo_Anim": ConfoAnimTask,
@@ -513,7 +513,7 @@ class Shot(TasksGroupTask):
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
 
-    def sd_id_matching(self, for_asset_parent=None):
+    def scene_description_id_matching(self, for_asset_parent=None):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
         """
@@ -1327,7 +1327,7 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
         self.file.pull_empty()
         product_file = self.file.working_path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.file.working_path())
         first, last = self._asset.montage.get_scene_range()

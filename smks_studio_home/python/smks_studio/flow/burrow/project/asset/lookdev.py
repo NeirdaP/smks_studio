@@ -96,7 +96,8 @@ class LookdevTask(AssetProductTask):
             lookdev_set.namespace.set("Lookdev Set")
             if len(self.outputs.mapped_names()) < 2:
                 self.get_product_of_type(LookdevBlenderProduct, create=True)
-                self.get_product_of_type(BlenderModellingFBX, create=True)
+                # Didn't create the FBX Modelling automatically, it will be reimplement with templates
+                # self.get_product_of_type(BlenderModellingFBX, create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -149,11 +150,13 @@ class LookdevTask(AssetProductTask):
             if isinstance(validated, BlenderLookdevWork):
                 thread = threading.Thread(target=self._create_lookdev_outputs, args=[validated])
                 thread.start()
-            elif isinstance(validated, BlenderModellingFBX):
-                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
             elif isinstance(validated, LookdevBlenderProduct):
                 self.ensure_product_from_work(validated, BlenderAssetDescription)
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
                 actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])
+            """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
+            elif isinstance(validated, BlenderModellingFBX):
+                actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
+                actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
+            """
         self.works.touch()

@@ -42,13 +42,13 @@ class ModAlembic(Product):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
 
         bksn_name = get_bksn_name(self._asset.name())
-        objects = maya_utils.get_shapes(maya_utils.list_set_content(bksn_name))
+        objects = maya_utils.list_set_content(bksn_name)
 
         if not objects:
             raise RuntimeError("The selection set {} does not contain valid shapes".format(bksn_name))

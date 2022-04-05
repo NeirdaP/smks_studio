@@ -20,11 +20,11 @@ class AssemblyController(object):
 
     def available_actors_types_for(self, actor_namespace):
         """
+        return actors types names for the giving actor
         :param actor_namespace:
         :return: list of available Actor type for given actor
         """
         raise NotImplementedError()
-
 
     def switch_actor(self, ref, actor_namespace, target_type):
         """

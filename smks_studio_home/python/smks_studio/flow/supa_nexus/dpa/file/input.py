@@ -383,7 +383,7 @@ class ImportProductsAction(SmksAction):
     pass
 
 
-class AddFileAsInputsAction(SmksAction):
+class AddExternalFileAsInputsAction(SmksAction):
 
     _inputs = flow.Parent()
 
@@ -392,6 +392,14 @@ class AddFileAsInputsAction(SmksAction):
 
     DEFAULT_MESSAGE = 'Add new inputs'
     CANCEL, OK = 'Cancel', 'Add'
+
+    def allow_context(self, context):
+        from smks_studio.flow.common.user import UserType
+        try:
+            current_user = self.root().session().cmds.Flow.current_user()
+        except AttributeError:
+            return False
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.SUP)
 
     def run(self, button):
         if button is self.CANCEL:
@@ -593,7 +601,7 @@ class Inputs(SmksMap, FolderMixin):
 
     ICON = "input"
 
-    add_files_as_input = flow.Child(AddFileAsInputsAction)
+    add_external_file_as_input = flow.Child(AddExternalFileAsInputsAction)
     import_directory = flow.Child(ImportDirectory)
     clear_inputs = flow.Child(ClearInputs)
     clean_dirty_inputs = flow.Child(CleanDirtyInputs)

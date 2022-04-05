@@ -28,7 +28,7 @@ from ...work_files.maya.setup import MayaSetupWork
 class MayaModAlembic(MayaAlembicBaked):
     FAMILY = 'MeshExport'
 
-    origin_export = flow.Param("Maya").ui(editable=False)
+    export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(0.1).ui(editable=False)
 
 

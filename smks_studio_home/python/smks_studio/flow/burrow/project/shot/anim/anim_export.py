@@ -39,7 +39,7 @@ class ExportAnimData(SmksAction):
     _task = flow.Parent(1)
     _shot = flow.Parent(3)
 
-    send_to_muster = flow.Param(True).ui(editor="bool")
+    send_to_muster = flow.Param(False).ui(editor="bool", hidden=True)
     run_blast = flow.BoolParam(False)
     make_confo_anim = flow.BoolParam(False)
 
@@ -174,25 +174,13 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
 
-        do_pre_bake = False
         source = self._task.get_product_of_type(MayaPreBakeProduct)
-        if not source:
-            source = self._task.get_product_of_type(MayaAnimProduct)
-            do_pre_bake = True
 
         max = 1 + len(self.anim_actor.get())
 
         worker.set_progress(0, max, 'Opening Scene')
         maya_utils.open_scene(source.get_direct_read_path(), maya_settings=None, messager=worker.message)
         range = self._task._shot.get_range_with_preroll()
-
-        if do_pre_bake:
-            worker.set_progress(0.5, max, 'Baking Constraints')
-            maya_utils.bake_constrained_ctrls()
-
-            worker.set_progress(1, max, 'Unloading References')
-            for ref in cmds.ls(rf=True):
-                maya_utils.unload_reference(ref)
 
         if self.parallel.get():
             maya_utils.switch_eval_mode("parallel")
@@ -217,19 +205,9 @@ class AssetAnimBakedJob(MayaLocalJob):
                 worker.warning("%s : cannot find asset from" % namespace)
                 continue
 
-            # LOAD REFERENCE
-            # ref_path = make_smart_path(self._task.inputs.get_mapped(namespace).get_direct_read_path())
-            # maya_utils.reload_reference(ref_path, namespace)
-
             asset_name = product.asset_from.get().name()
             maya_name = "%s:%s" % (namespace, asset_name)
             filepath = product.file.path().replace("\\", "/")
-
-            # SET EVAL MODE
-            if self.parallel.get():
-                maya_utils.switch_eval_mode("dg")
-            else:
-                maya_utils.switch_eval_mode("parallel")
 
             # EXPORT ABC
             worker.set_progress(1+n, max, 'exporting alembic {} from {} to {}.'.format(namespace, range[0], range[1]))
@@ -556,48 +534,22 @@ class MayaPreBakeProduct(MayaAnimProduct):
 
     parallel = flow.BoolParam(True)
 
-    def build(self, job, worker):
-        import maya.cmds as cmds
+    def export_camera(self, worker, shot, camera):
+        """
+        Export all cameras works/products:
+         * MayaAnimCamWork
+         * CameraAnimMayaProduct,
+         * CameraBaked
+         * CameraAttributesJsonProduct
+        :return: produced works and products (cam_work, cam_product, cam_bake, cam_attributes)
+        :rtype: tuple[MayaAnimCamWork, CameraAnimMayaProduct, CameraBaked, CameraAttributesJsonProduct]
+        """
         from .camera import (
             CameraTask, MayaAnimCamWork, CameraAnimMayaProduct,
             CameraBaked, CameraAttributesJsonProduct
         )
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from smks_studio.flow.common.dcc_scripts.maya.generate_alembic import export_alembic_camera
-
-        source = self.main_source.get()
-
-        STEPS = 4
-
-        worker.set_progress(0, STEPS, 'Initializing Scene')
-        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
-
-        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
-        maya_utils.save_scene(anim_product.file.path(), worker.message)
-
-        worker.set_progress(1, STEPS, 'Bake Constraints')
-        if self.parallel.get():
-            maya_utils.switch_eval_mode("parallel")
-        else:
-            maya_utils.switch_eval_mode("dg")
-        maya_utils.bake_constrained_ctrls()
-
-        worker.set_progress(2, STEPS, 'Unloading References')
-
-        for ref in cmds.ls(rf=True):
-            if not ref.startswith('CM'):
-                maya_utils.unload_reference(ref)
-
-        worker.set_progress(3, STEPS, 'Save')
-        maya_utils.save_scene(self.file_path(), worker.message)
-
-        shot = self._task.get_shot()
-
-        try:
-            camera = maya_utils.get_camera(shot.get_cameras())
-        except IndexError:
-            camera = maya_utils.get_user_cameras()[0]
-        worker.set_progress(3, STEPS, 'Export Camera {}'.format(camera))
 
         ref = maya_utils.get_reference_of([camera])[0]
         maya_utils.reap_reference(ref, False)
@@ -614,8 +566,59 @@ class MayaPreBakeProduct(MayaAnimProduct):
                                 messager=worker.message)
         export_alembic_camera(camera, cam_bake.file_path(), scale=0.1, messager=worker.message)
         cam_attributes.export(cam_attributes.file_path(), worker)
-        cam_task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
+        cam_task.scene_cameras.set([camera] + maya_utils.cmds.listRelatives(camera, parent=True))
+        return cam_work, cam_product, cam_bake, cam_attributes
 
+    def build(self, job, worker):
+        import maya.cmds as cmds
+        from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+
+        source = self.main_source.get()
+
+        STEPS = 4
+
+        worker.set_progress(0, STEPS, 'Initializing Scene')
+        maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
+
+        anim_product = self._task.get_product_of_type(MayaAnimProduct, strict=True)
+        maya_utils.save_scene(anim_product.file.path(), worker.message)
+
+        worker.set_progress(1, STEPS, 'Bake Constraints')
+        if self.parallel.get():
+            maya_utils.switch_eval_mode("parallel")
+        else:
+            maya_utils.switch_eval_mode("dg")
+
+        # maya_utils.bake_constrained_ctrls()
+        # created into anim scene, but maybe too dangerous or not accurate anymore
+        # let's see if someone is complaining
+
+        shot = self._task.get_shot()
+        camera = None
+        cam_work = cam_product = cam_bake = cam_attrs = None
+
+        # EXPORT CAM
+        try:
+            camera = maya_utils.get_camera(shot.get_cameras())
+        except IndexError:
+            try:
+                camera = maya_utils.get_user_cameras()[0]
+            except IndexError:
+                worker.warning("Cannot find any camera to export !")
+        if camera:
+            worker.set_progress(2, STEPS, 'Export Camera {}'.format(camera))
+            cam_work, cam_product, cam_bake, cam_attrs = self.export_camera(worker, shot, camera)
+
+        # UNLOADING REFS
+        worker.set_progress(3, STEPS, 'Unloading References')
+        for ref in cmds.ls(rf=True):
+            if not ref.startswith('CM'):
+                maya_utils.unload_reference(ref)
+
+        worker.set_progress(3, STEPS, 'Save')
+        maya_utils.save_scene(self.file_path(), worker.message)
+
+        # PUBLISH
         worker.set_progress(STEPS, STEPS, 'Publish')
         if job.do_publish.get():
             validate = job.do_validate.get()
@@ -625,12 +628,13 @@ class MayaPreBakeProduct(MayaAnimProduct):
                 message = ""
             if not message:
                 message = "Export Product From {}".format(self.name())
-            for product in (cam_work, cam_product):
-                product.file.do_publish(message, False)
-                product.file.touch()
-            for product in (anim_product, cam_bake, cam_attributes):
-                product.file.do_publish(message, validate)
-                product.file.touch()
+            if cam_product:
+                for product in (cam_work, cam_product):
+                    product.file.do_publish(message, False)
+                    product.file.touch()
+                for product in (anim_product, cam_bake, cam_attrs):
+                    product.file.do_publish(message, validate)
+                    product.file.touch()
             self.do_publish(message, validate)
 
 
