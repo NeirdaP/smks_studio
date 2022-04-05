@@ -5,6 +5,11 @@ Actually it is bullshit because these parameters are hardcoded but let's pretend
 this
 Currently the repather can analyse Maya scenes, Nuke Scripts and Vrak text files.
 It analyses the files recursively from the working directory
+Use Reversion System to unlock and publish files if needed (for now this behavior is
+hardcoded)
+Usage:
+    >> python -m repather
+TODO: add command line options
 """
 import sys
 import os
