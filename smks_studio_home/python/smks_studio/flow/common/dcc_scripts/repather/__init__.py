@@ -172,7 +172,7 @@ def main(working_dir):
     i = 0
 
     logger.setLevel(logging.INFO)
-    handler = logging.FileHandler("%s_%s.log" % (getpass.getuser(), int(time.time())))
+    handler = logging.FileHandler("{}_{}.log".format(getpass.getuser(), int(time.time())))
     logger.addHandler(handler)
     handler = logging.StreamHandler(sys.stdout)
     logger.addHandler(handler)

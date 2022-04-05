@@ -1,5 +1,9 @@
 """
 Utils to run a script with mayapy
+This module can be executed as a script, this script is a light worker which initialize
+maya and execute the script file passed in command line
+Usage:
+    >> python -m script_executor my_script [arg1] [arg2] ...
 """
 import os
 import sys
