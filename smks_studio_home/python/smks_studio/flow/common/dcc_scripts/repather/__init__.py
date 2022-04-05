@@ -1,3 +1,11 @@
+"""
+Module which analyses files and change referenced files by replacing their path
+according to given parameters
+Actually it is bullshit because these parameters are hardcoded but let's pretend it's like
+this
+Currently the repather can analyse Maya scenes, Nuke Scripts and Vrak text files.
+It analyses the files recursively from the working directory
+"""
 import sys
 import os
 import shutil
@@ -9,7 +17,7 @@ import logging
 logger = logging.getLogger("repather")
 
 MAYAPY = {
-    2018: r"C:\software\Autodesk\Maya2018\bin\mayapy.exe"
+    "2018": r"C:\software\Autodesk\Maya2018\bin\mayapy.exe"
 }
 
 NUKE = {
@@ -18,16 +26,17 @@ NUKE = {
 
 
 processes = []  # type: list[subprocess.Popen]
+MAX_PROCESSES = 3
 
 
-def run_repath_maya(file_path):
+def run_repath_maya(file_path, maya_version="2018"):
     import repath_maya
     from smks_studio.flow.common.dcc_scripts.maya.script_executor import run_script_with_mayapy
-    if len(processes) > 2:
+    if len(processes) >= MAX_PROCESSES:
         processes.pop(0).wait(240)
         time.sleep(0.1)
     logger.info("Exec maya repath on {}".format(file_path))
-    processes.append(run_script_with_mayapy(MAYAPY[2018], repath_maya.__file__,
+    processes.append(run_script_with_mayapy(MAYAPY[maya_version], repath_maya.__file__,
                                             [file_path, "P:", "M:"]))
     time.sleep(0.1)
     return processes[-1]
@@ -45,9 +54,9 @@ def run_repath_nuke(file_path):
     time.sleep(0.01)
 
 
-def repath_text_file(file_path):
+def repath_text_file(file_path, to_replace="P:", replacing="M:"):
     """
-    :param replacements: dict of (file position, iterable replacements (old, new))
+    analyse text file file_path and modify all paths according to parameters
     """
     import codecs
     import re
@@ -55,9 +64,9 @@ def repath_text_file(file_path):
     logger.info("Exec text repath on {}".format(file_path))
 
     if sys.platform == "win32":
-        matcher = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"
-                             r"(\w[\w&=\-. \[\]]*[\\/]+)+"
-                             r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")
+        path_matcher = re.compile(r"([a-zA-Z]:([\\/]+)|\$)"  # disk or env variable C:/$(machin)
+                             r"(\w[\w&=\-. \[\]]*[\\/]+)+"  # path parts loul/coucou
+                             r"\w[\w& =#\-]+[\w&.#\-\[\]%]*\w(\.\w+)?")  # filename VALID=coucou.txt
     else:
         raise NotImplementedError("Replacer for {} was not implemented".format(sys.platform))
 
@@ -66,19 +75,38 @@ def repath_text_file(file_path):
     with codecs.open(file_path, "r", "latin1") as src,\
             codecs.open(tmp_file, "w", "latin1") as dst:
         for line in src:
+            # if path separator --> avoid regex execution if not needed
             if '/' in line or '\\' in line:
                 replacements = []
-                for match in matcher.finditer(line):
+                for match in path_matcher.finditer(line):
                     path = match.group()
-                    replacements.append((path, path.replace('P:', 'M:')))
+                    replacements.append((path, path.replace(to_replace, replacing)))
                 for old_path, new_path in replacements:
                     line = line.replace(old_path, new_path)
             dst.write(line)
-    shutil.move(tmp_file, file_path)
+    shutil.move(tmp_file, file_path)  # replace file once it's fulfilled
     time.sleep(0.01)
 
 
-def walk_files(directory):
+def skip_version_and_hidden_directory(directory_name):
+    if "=" in directory_name:
+        return False
+    if directory_name.startswith('.'):
+        return False
+    return True
+
+
+def walk_files(directory, skip_directory=skip_version_and_hidden_directory):
+    """
+    Generator which finds and returns all files recursively
+    For each directory containing files it yields the directory path and its files
+    :param (str) -> bool skip_directory: function taking a directory name and returns True if
+    directory should not be traveled, False otherwise. If the parameter is None all directories
+    are traveled. By default, it skips hidden directories (starting with '.')
+    and versioned ones (with '=')
+    :param str directory:
+    :rtype: typing.Generator[tuple[str, list[str]]]
+    """
     items_queues = [directory]  # type: list[str]
     exception = None
     while items_queues:
@@ -93,11 +121,8 @@ def walk_files(directory):
             path = child.path
             name = child.name
             if child.is_dir():
-                if ".rvs" in name or "=" in name:
-                    continue
-                if name.startswith('.'):
-                    continue
-                items_queues.append(path)
+                if not skip_directory or not skip_directory(name):
+                    items_queues.append(path)
             else:
                 files.append(name)
         if files:
@@ -108,6 +133,34 @@ def walk_files(directory):
                 items_queues = []
     if exception:
         raise exception
+
+
+def repath_file(file_path, rvs_client):
+    ext = os.path.splitext(file_path)[-1]
+
+    if ext not in (".ma", ".vrak", ".nk"):
+        return
+
+    # ensure file is editable
+    if rvs_client.is_versioned(file_path):
+        locker, is_you = rvs_client.get_locker(file_path)
+        if locker and not is_you:
+            rvs_client.steal(file_path)
+
+    if ext == ".ma":
+        run_repath_maya(file_path)
+    elif ext == ".vrak":
+        repath_text_file(file_path)
+    elif ext == ".nk":
+        run_repath_nuke(file_path)
+
+    # publish only assets, let shots scenes be locked to notify
+    # which scenes have been modified
+    if 'banks' in file_path:
+        if rvs_client.is_versioned(file_path):
+            if rvs_client.can_publish(file_path)[0]:
+                logger.info("Publish {}".format(file_path))
+                rvs_client.publish(file_path, "REPATH", True)
 
 
 def main(working_dir):
@@ -124,37 +177,22 @@ def main(working_dir):
     handler = logging.StreamHandler(sys.stdout)
     logger.addHandler(handler)
 
-    # TODO: make it work with Versa
+    # fake Kabaret Root to get VersioningSystem without connecting to a KabaretSession
+    # NOTE: should we use a KabaretSession to get flow information ?
     root = Root(MemoryValueStore())
+
+    # TODO: make it work with Versa
     rvs_client = ReversionSystem(root, "reversion")
 
     for root, files in walk_files(working_dir):
         logger.info("Walking on {}".format(root))
         for file in files:
-            if '=' in file:
+            if '=' in file:  # skip version file VALID=yolo.ma
                 continue
-            if '.0' in file:
+            if '.0' in file:  # skip incremented files yolo.001.ma
                 continue
             file_path = os.path.abspath(os.path.join(root, file))
-            ext = os.path.splitext(file)[-1]
-            if ext in (".ma", ".vrak", ".nk"):
-                if time.time() - file_modification_date(file_path) < 800000:
-                    continue
-                if rvs_client.is_versioned(file_path):
-                    locker, is_you = rvs_client.get_locker(file_path)
-                    if locker and not is_you:
-                        rvs_client.steal(file_path)
-                if ext == ".ma":
-                    run_repath_maya(file_path)
-                elif ext == ".vrak":
-                    repath_text_file(file_path)
-                elif ext == ".nk":
-                    run_repath_nuke(file_path)
-                if 'banks' in file_path:
-                    if rvs_client.is_versioned(file_path):
-                        if rvs_client.can_publish(file_path)[0]:
-                            logger.info("Publish {}".format(file_path))
-                            rvs_client.publish(file_path, "REPATH", True)
+            repath_file(file_path, rvs_client)
             i += 1
 
 

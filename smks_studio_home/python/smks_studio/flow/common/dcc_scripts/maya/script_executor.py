@@ -1,9 +1,21 @@
+"""
+Utils to run a script with mayapy
+"""
 import os
 import sys
 import logging
 
+LOGGER = logging.getLogger('kabaret.smks_studio.maya')
+
 
 def run_script_with_mayapy(mayapy, script, script_args):
+    """
+    Run mayapy with a light worker which initialize maya context and run the
+    given script
+    :param mayapy: mayapy executable path
+    :param script: python script to run
+    :param script_args: script arguments
+    """
     import subprocess
     process = subprocess.Popen([mayapy, "-s", __file__, script] + script_args)
     return process
@@ -39,31 +51,29 @@ if __name__ == '__main__':
     # NOTE: if you need pymel in your script, you have to import it as soon as
     # possible because it reset the current scene
 
+    # install python env to get packages to have for running smks_studio
     install_maya_python_environment()
     import six
 
     script_path = sys.argv[1]
 
-    with open(script_path) as fp:
-        script_code = fp.read()
-
-    logging.getLogger('kabaret.smks_studio.maya').addHandler(logging.StreamHandler(
-        sys.stdout
-    ))
-    logging.getLogger('kabaret.smks_studio.maya').setLevel(logging.DEBUG)
+    LOGGER.addHandler(logging.StreamHandler(sys.stdout))
+    LOGGER.setLevel(logging.DEBUG)
 
     exception = None
     return_code = 0
     sys.argv = sys.argv[1:]
+    with open(script_path) as fp:
+        script_code = fp.read()
+
     try:
         six.exec_(
             script_code,
             dict(  # globals
-                __name__="__main__"
+                __name__="__main__",
+                __file__=script_path
             ),
-            dict(  # locals
-
-            )
+            dict()  # locals
         )
     except SystemExit as e:
         return_code = e.code
