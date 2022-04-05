@@ -299,7 +299,7 @@ class Task(SmksObject, FolderMixin):
 
     _thumbnail = flow.Child(TaskThumbnail)
 
-    status = flow.Param([], SmksTaskStatusChoice).watched()
+    status = flow.Param("", SmksTaskStatusChoice).watched().ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     assigned = flow.Child(AssignedUser).ui(hidden=True)
 
@@ -434,4 +434,49 @@ class Task(SmksObject, FolderMixin):
                 prod_tracker.post_task_comment(self._prod_tracker_id.get(), message, status=status)
             except InvalidIDError:
                 print("Cannot post comment !")
+
+    def get_prod_tracker_task(self):
+
+        """
+        Gets the task infos from prod tracker, if it can't find anything, returns None
+        :return: prod tracker's task dict, if nothing was found in prod tracker, returns None
+        :rtype: dict or None
+        """
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+        from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+
+        prod_tracker = self.root().project().production_tracker_client()
+        if isinstance(self, ShotProductTask):
+            shot = self.get_shot()
+            if shot.is_sequence():
+                sequence = shot
+                film = sequence.get_film()
+                try:
+                    task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
+                        task_name=self.name(),
+                        episode_name=film.name(),
+                        sequence_name=sequence.name(),
+                        shot_name=self.root().project().admin.production_tracker.sequence_name.get()
+                    )
+                    return task_dict
+                except InvalidIDError as e:
+                    logger.debug(e)
+                    return
+
+            else:
+                film = shot.get_film()
+                sequence = shot.get_sequence()
+                try:
+                    task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
+                        task_name=self.name(),
+                        episode_name=film.name(),
+                        sequence_name=sequence.name(),
+                        shot_name=shot.name()
+                    )
+                    return task_dict
+                except InvalidIDError as e:
+                    logger.debug(e)
+                    return
 

@@ -40,12 +40,29 @@ class FilterChoices(flow.Action):
 
 
 class SmksChoiceValue(flow.values.ChoiceValue):
+    """
+    Adds the possibility to have a background color on your choices
+    Fill the COLORS list with the colors you want
+    choices()[i] will have a background color of COLORS[i] if the color index exists,
+    otherwise no background color will be displayed for this choice.
+    You can change this behavior by overriding the colors() method
+    """
+
     COLORS = []
 
     def _fill_ui(self, ui):
         ui["choice_colors"] = self.colors()
 
     def colors(self):
+        """
+        This will be used by the editor to get the associated color of the choice
+        If no color is associated to a choice, no background color will be displayed
+        You can override this method by returning a dict associating colors to choices as so:
+        dict[choice] = color
+        :return: dict of colors associated with choices
+        :rtype: dict
+        """
+
         colors = dict()
         for i, col in enumerate(self.__class__.COLORS):
             try:
