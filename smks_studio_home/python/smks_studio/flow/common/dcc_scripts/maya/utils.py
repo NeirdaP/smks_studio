@@ -569,6 +569,11 @@ def reap_reference(namespace, rmv_namespace=True):
 
 
 def reap_references(rmv_namespace=True, messager=None):
+    """
+    Import reference in the scene
+    :param rmv_namespace: Option that remove and merge the namespace in the ROOT
+    :param func messager: function that get the log
+    """
     messager = messager or print_message
     messager('Reaping scene references')
 
@@ -1430,7 +1435,7 @@ def remove_selection_from_set(name, messager=None):
     messager = messager or print_message
     messager('Ensuring the %s set exists.' % name)
     try:
-        selected = cmds.ls(sl=True) or []
+        selected = cmds.ls(selection=True) or []
         assert_selection_set_exists(name, messager)
         cmds.sets(selected, remove=name)
     except:
@@ -2121,12 +2126,12 @@ def fix_broken_shader(messager=None):
         messager("Making new lambert")
         material = cmds.shadingNode('lambert', name="default_lambert", asShader=True)
 
-    for my_referenced_object in cmds.ls(type='mesh'):
-        shadingGrps = shading.get_shaders_from_objects([my_referenced_object])
-        if not shadingGrps:
-            messager("Fix %s shader" % my_referenced_object)
+    for mesh in cmds.ls(type='mesh'):
+        shading_groups = shading.get_shaders_from_objects([mesh])
+        if not shading_groups:
+            messager("Fix %s shader" % mesh)
             try:
-                shading.assign_shader(material, [my_referenced_object])
+                shading.assign_shader(material, [mesh])
             except Exception as e:
                 messager("\tCannot fix it ! %r" % e)
 
