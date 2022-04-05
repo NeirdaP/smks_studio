@@ -148,7 +148,7 @@ class KitsuClient(ProdTrackerClient):
         else:
             self._update_status()
 
-        gazu.cache.enable() # This SUCKS
+        gazu.cache.enable()
 
         try:
             current_user = self.root().session().cmds.Flow.current_user()
@@ -159,7 +159,6 @@ class KitsuClient(ProdTrackerClient):
 
     def is_connected(self):
         return bool(self.project)
-
 
     def find_user(self, email='', full_name=''):
         """ Get kitsu user info from email of full_name
@@ -222,8 +221,7 @@ class KitsuClient(ProdTrackerClient):
         try:
             shot = self.get_shot(shot_id)
         except (AttributeError, KeyError):
-            logging.getLogger("kabaret.smks_studio.kitsu").warning("Cannot find shot in Kitsu")
-            raise InvalidIDError
+            raise InvalidIDError("Cannot find shot id {} in Kitsu".format(shot_id))
         try:
             is_keyshot = shot["data"].get("keyshot")
             keyshot_override_param = shot["data"].get("keyshot_override")
@@ -742,17 +740,9 @@ class KitsuClient(ProdTrackerClient):
 
     def add_shot(self, seq_name, shot_name, tasks=None, frame_in=None, frame_out=None, **metadata):
         """
-        Obsolete, don't use this, ever, really.
-
-        Nooooo stop
-
-        Don't you dare
-
-        I see you thinking about it
-
-        I know the name of this function is attractive but this will only bring suffering.
-
-        You have been warned...
+        Obsolete, use the ensure_shot_exists method instead
+        We don't use this anymore as this is the format for Short Film in Kitsu
+        We use the TV/SHOW format now with Burrow
         """
 
         sequence = gazu.shot.get_sequence_by_name(self.project, seq_name)
@@ -868,7 +858,7 @@ class KitsuClient(ProdTrackerClient):
 
     def _update_status(self, clear_cache=False):
         """
-        Sync Kabaret dicts from kitsu infos
+        Sync intern Kabaret dicts from kitsu infos
         This function is made to avoid requesting kitsu too much
         :param bool clear_cache: Set to True if you just updated Kitsu to have the very last infos
         """
@@ -1104,6 +1094,7 @@ class KitsuClient(ProdTrackerClient):
     def clear_episodes_caches(self):
         """
         Call this every time you create a new episode in Kitsu
+        to ensure we have the very last infos from kitsu
         """
         gazu.shot.all_episodes_for_project.clear_cache()
         gazu.shot.get_episode_by_name.clear_cache()
@@ -1114,6 +1105,7 @@ class KitsuClient(ProdTrackerClient):
     def clear_sequences_caches(self):
         """
         Call this every time you create a new sequence in Kitsu
+        to ensure we have the very last infos from kitsu
         """
         gazu.shot.all_sequences_for_episode.clear_cache()
         gazu.shot.get_sequence_from_shot.clear_cache()
@@ -1123,6 +1115,7 @@ class KitsuClient(ProdTrackerClient):
     def clear_shots_caches(self):
         """
         Call this every time you create a new shot in Kitsu
+        to ensure we have the very last infos from kitsu
         """
         gazu.shot.all_shots_for_sequence.clear_cache()
         gazu.shot.get_shot.clear_cache()
