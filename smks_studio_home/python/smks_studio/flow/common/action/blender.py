@@ -86,6 +86,7 @@ class BlenderContext(SmksObject):
             logger.info("Set viewports to Solid")
             current_shading_types = utils.get_viewports_shading_type()
             utils.set_viewports_shading_type(len(current_shading_types) * ['SOLID'])
+            utils.load_addons()
 
 
 class DefaultBlenderContext(BlenderContext):
