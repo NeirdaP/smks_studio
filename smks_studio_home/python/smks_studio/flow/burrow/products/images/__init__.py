@@ -261,7 +261,7 @@ class SendToProdTracker(ProdTrackerAction):
     _shot = flow.Parent(5)
     _sequence = flow.Parent(7)
     _film = flow.Parent(9)
-    publish_message = SmksRelative()
+    publish_message = SmksRelative().ui(icon="message")
     conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
 
     force_conversion = flow.BoolParam(False).ui(tooltip="Param useful if the movie has been already made but "
