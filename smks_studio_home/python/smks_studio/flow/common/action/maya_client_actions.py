@@ -795,7 +795,7 @@ class SupaSaveClientAction(flow.Action):
     _work = flow.Parent(2)
     _context = flow.Parent()
 
-    publish_message = SmksRelative()
+    publish_message = SmksRelative().ui(icon="message")
     status = SmksRelative()
     validate = flow.Param(True).ui(editor="bool", tooltip="Validate")
 
