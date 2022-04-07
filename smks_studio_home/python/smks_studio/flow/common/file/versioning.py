@@ -881,6 +881,9 @@ class AddToVersioningAction(VersioningAction):
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
 
+        if self._file.is_versioned():
+            return False
+
         try:
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
