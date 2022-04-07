@@ -16,7 +16,7 @@ from smks_studio.flow.common.file.reviewable import ReviewableFolder
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task import SmksTaskStatusChoice
-
+from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 
 
@@ -57,50 +57,57 @@ class TexturesFolder(ReviewableFolder):
         from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS
 
         vs_system = self.root().project().versioning_system()
-        head_version = vs_system.get_head_version()
-        current_version_path = ''
+        logger = logging.getLogger("kabaret.smks_studio.dev")
+        old_work_version = ''
 
+        # if inherit_previous_version is True, super().create_new_version will already copy previous valid textures,
+        # skip copy if this parameters is set to True
         if not inherit_previous_version:
-            # inherit_previous_version already copy previous valid textures, skip copy if this parameters is set to True
-            current_version_path = vs_system.get_path(self, version="WORK", in_repo=True)
+            old_work_version = vs_system.get_path(self, version="WORK", in_repo=True)
+            old_work_version = old_work_version if os.path.isdir(old_work_version) else ""
 
-        super(TexturesFolder, self).create_new_version(version, also_validate, in_repo, inherit_previous_version, message)
-
+        # make a new work
+        super(TexturesFolder, self).create_new_version(version, also_validate,
+                                                       in_repo, inherit_previous_version, message)
+        # publish it, is it necessary ?
         vs_system.publish(self, message or "New Version", also_validate)
 
-        if not inherit_previous_version:
-            head_version_path = vs_system.get_path(self, version="WORK", in_repo=True)
+        # otherwise force copy to keep textures
+        if old_work_version:
+            new_work_path = vs_system.get_path(self, version="WORK", in_repo=True)
 
-            if os.path.isdir(current_version_path):
-                # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
-                copy_folder(current_version_path, head_version_path,
-                            logger=logging.getLogger("kabaret.smks_studio.files").info,
-                            if_exists_behavior=REPLACE_IF_EXISTS)
-                logging.getLogger("kabaret.smks_studio.dev"). \
-                    debug('Copied folder : {} to {}'.format(current_version_path, head_version_path))
+            # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
+            copy_folder(old_work_version, new_work_path,
+                        logger=logging.getLogger("kabaret.smks_studio.files").info,
+                        if_exists_behavior=REPLACE_IF_EXISTS)
+            logger.debug('Copied folder : {} to {}'.format(old_work_version, new_work_path))
 
     def do_publish(self, publish_message, also_validate=False):
+        """
+        Publish and get the current textures into the new work folder
+        :return: an action result which define what to do after publishing
+        :rtype: dict
+        """
         from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS
         vs_system = self.root().project().versioning_system()
         work_rev = vs_system.get_version_revision(self, "WORK")
+        logger = logging.getLogger("kabaret.smks_studio.files")
 
-        current_version_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
+        old_work_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
 
         if not vs_system.is_versioned(self):
             vs_system.add_to_versioning(self)
         else:
             vs_system.publish(self, publish_message, also_validate)
 
-        work_rev = vs_system.get_version_revision(self, "WORK")
-        new_version_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
+        if os.path.isdir(old_work_path):
+            work_rev = vs_system.get_version_revision(self, "WORK")
+            new_work_path = vs_system.get_revision_path(self, work_rev, in_repo=True)
 
-        if os.path.isdir(current_version_path):
             # Here we put a filter pattern ".*" to not copy hidden files because Samba didn't allow it
-            copy_folder(current_version_path, new_version_path,
-                        logger=logging.getLogger("kabaret.smks_studio.files").info,
-                        if_exists_behavior=REPLACE_IF_EXISTS)
-            logging.getLogger("kabaret.smks_studio.dev"). \
-                debug('Copied folder : {} to {}'.format(current_version_path, new_version_path))
+            copy_folder(old_work_path, new_work_path, logger=logger.info, if_exists_behavior=REPLACE_IF_EXISTS,
+                        skip_pattern='.*')
+            logger.debug('Copied folder : {} to {}'.format(old_work_path, new_work_path))
 
         if also_validate:
             return self.trigger_on_validate()
@@ -119,6 +126,9 @@ class TexturesFolderProduct(FolderProduct):
     files_list = flow.HashParam().ui(hidden=True)
 
     def _injection_provider(self, slot_name, default_type):
+        """
+        method used by kabaret to override a child type
+        """
         if default_type == Versionable:
             return TexturesFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
@@ -144,7 +154,7 @@ class TexturesFolderProduct(FolderProduct):
                 pass
         return texture_path
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         return
 
     def on_validate(self, file):
@@ -251,26 +261,31 @@ class SendToProdTracker(ProdTrackerAction):
     _shot = flow.Parent(5)
     _sequence = flow.Parent(7)
     _film = flow.Parent(9)
-
-    conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset).watched()
+    publish_message = SmksRelative()
+    conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
 
     force_conversion = flow.BoolParam(False).ui(tooltip="Param useful if the movie has been already made but "
                                                         "comport some bug in the conversion process")
-    task_status = flow.Param(SmksTaskStatusChoice.DEFAULT, SmksTaskStatusChoice)
+    task_status = SmksRelative()
 
     # Hidden by default
-    anim_type = flow.Param(AnimChoiceOption.DEFAULT, AnimChoiceOption)
+    anim_type = SmksRelative()
     layout_option = flow.Param(LayoutChoiceOption.DEFAULT, LayoutChoiceOption)
 
-    OK = "Launch the rabbid !"
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
+
+    def get_child_relative_oid(self, relation):
+        if relation is SendToProdTracker.task_status:
+            return self._task.get_default_work().publish.status.oid()
+        if relation is SendToProdTracker.anim_type:
+            return self._task.get_default_work().publish.task.oid()
+        if relation is SendToProdTracker.publish_message:
+            return self._task.get_default_work().publish.publish_message.oid()
 
     def _fill_ui(self, ui):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
-        if not self.task_status.get_status():
-            self.task_status.set(self.task_status.default())
 
     def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, preset=None):
 
@@ -349,10 +364,14 @@ class SendToProdTracker(ProdTrackerAction):
 
             status_name = self.task_status.get()
 
-            # Remove sequence_image_folder=directory because it wasn't relevant for CoC
-            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, comment_path=False)
+            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
-    def send_to_prod_tracker(self, project, prod_tracker_id, force_conversion=False, preset=None, status=None):
+    def send_to_prod_tracker(self, project,
+                             prod_tracker_id,
+                             force_conversion=False,
+                             preset=None,
+                             status=None,
+                             comment=""):
         import glob
         import json
         import shutil
@@ -437,12 +456,10 @@ class SendToProdTracker(ProdTrackerAction):
         if status:  # Case if the function is directly trigger by the pipeline
             task_status = status
         else:
-            task_status = self.task_status.get()
+            task_status = self.task_status.get_status()
 
             prod_tracker.add_preview(prod_tracker_id, movie_path,
-                                     task_status=task_status,
-                                     sequence_image_folder=directory,
-                                     comment_path=False)
+                                     task_status=task_status, comment=comment)
 
     def get_product_images_info(self):
         """
@@ -562,7 +579,7 @@ class SendToProdTracker(ProdTrackerAction):
         if isinstance(self._shot, Sequence):
             film_name = self._sequence.name()
             sequence_name = self._shot.name()
-            shot_name = "_SEQ"  # Todo: Can be a settings param for production manager
+            shot_name = self.root().sequence().admin.production_tracker.sequence_name.get()
             task_name = prod_settings.layout_task_name.get()
         elif isinstance(self._shot, Asset):
             asset_name = self._shot.name()
@@ -573,24 +590,19 @@ class SendToProdTracker(ProdTrackerAction):
             sequence_name = self._sequence.name()
             shot_name = self._shot.name()
 
-            # Here we get the task name
-            if isinstance(self._task, AnimTask):
-                if self.anim_type.get() == self.SPLINE:
-                    task_name = prod_settings.anim_spline_task_name.get()
-                elif self.anim_type.get() == self.POLISH:
-                    task_name = prod_settings.anim_polish_task_name.get()
-                elif self.anim_type.get() == self.BLOCKING:
-                    task_name = prod_settings.anim_blocking_task_name.get()
-                elif self.anim_type.get() == self.NORMAL_ANIM:
-                    task_name = prod_settings.anim_task_name.get()
-            elif isinstance(self._task, CompTask):
-                task_name = prod_settings.compositing_task_name.get()
-            elif isinstance(self._task, LightingTask):
-                task_name = prod_settings.lighting_task_name.get()
-            elif isinstance(self._task, ConfoAnimTask):
-                task_name = prod_settings.confo_anim_task_name.get()
-            elif isinstance(self._task, LayoutTask):
-                task_name = prod_settings.confo_layout_task_name.get()
+            tasks = dict({
+                AnimTask: lambda: self.anim_type.get(),
+                CompTask: lambda: prod_settings.compositing_task_name.get(),
+                LightingTask: lambda: prod_settings.lighting_task_name.get(),
+                ConfoAnimTask: lambda: prod_settings.confo_anim_task_name.get(),
+                LayoutTask: lambda: prod_settings.confo_layout_task_name.get()
+            })
+
+            task_name = ''
+            for task_type, name_getter in tasks.items():
+                if isinstance(self._task, task_type):
+                    task_name = name_getter()
+                    break
 
         # Not a Layout with split option and not an Asset
 
@@ -618,10 +630,11 @@ class SendToProdTracker(ProdTrackerAction):
             project = self.root().project()
             preset = self.conversion_preset.get_preset()
 
-
             # Then upload it with right status and check if it works with layer maybe add a parameter for it
             try:
-                self.send_to_prod_tracker(project, id, force_conversion=self.force_conversion.get(), preset=preset)
+                self.send_to_prod_tracker(project, id,
+                                          force_conversion=self.force_conversion.get(),
+                                          preset=preset, comment=self.publish_message.get())
             except Exception as e:
                 logging.getLogger("kabaret.smks_studio.image").error(str(e))
             else:
