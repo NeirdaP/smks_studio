@@ -97,6 +97,7 @@ class BlenderContext(SmksObject):
             module_name = os.path.basename(file.path).split(".")[0]
             bpy.ops.preferences.addon_enable(module=module_name)
 
+
 class DefaultBlenderContext(BlenderContext):
 
     def configure_blender(self):
