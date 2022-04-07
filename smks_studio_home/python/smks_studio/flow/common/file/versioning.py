@@ -1224,8 +1224,12 @@ class PublishAll(smks_flow.SmksAction):
 
     _parent = flow.Parent()
 
-    publish_message = flow.Param("First version")
-    set_status = flow.Param("", PublishTaskStatusChoiceOption)
+    publish_message = flow.Param("").ui(editor="textarea",
+                                        wrap=True,
+                                        editable=True,
+                                        icon="message",
+                                        label="Comment")
+    status = flow.Param("", PublishTaskStatusChoiceOption).ui(label="Set Status")
     validate = flow.BoolParam(False)
     on_validate_options = smks_flow.SmksRelative("")
 
@@ -1312,10 +1316,21 @@ class PublishAll(smks_flow.SmksAction):
                 for key, value in sub_result.items():
                     if value is not None:
                         result[key] = value
+
+        self.apply_status()
+
         return result
 
     def get_task(self):
         return self._parent.get_task()
+
+    def apply_status(self):
+        try:
+            task = self._parent.get_task()
+            task.status.publish_status(self.status.get(), self.publish_message.get())
+        except AttributeError as e:
+            logger = logging.getLogger("kabaret.smks_studio")
+            logger.debug(e)
 
 
 class Versionable(smks_flow.SmksObject):
