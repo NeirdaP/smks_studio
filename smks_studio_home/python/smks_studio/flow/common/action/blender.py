@@ -74,9 +74,6 @@ class BlenderContext(SmksObject):
         function called when blender is kabaret session is loaded
         """
         import bpy
-        # if not self._blender_edit.is_batch_mode(''):
-        #     session = self.root().session()
-        #     session.create_view(bl_space_type="SEQUENCE_EDITOR")
         from smks_studio.flow.common.dcc_scripts.blender import utils
 
         if not bpy.app.background:
