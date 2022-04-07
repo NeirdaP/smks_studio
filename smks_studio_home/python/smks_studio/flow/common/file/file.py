@@ -1709,7 +1709,10 @@ class File(Versionable, FileMixin):
         self.filename.touch()
 
 
-class CreateFolderAction(flow.Action):
+class CreateFolderAction(SmksAction):
+    """
+    Create new folder and add it to versioning
+    """
 
     SHOW_IN_PARENT_INLINE = False
 
@@ -1719,21 +1722,13 @@ class CreateFolderAction(flow.Action):
     def allow_context(self, context):
         return not os.path.exists(self._folder.path())
     
-    def get_buttons(self):
-        if os.path.exists(self._folder.path()):
-            self.message.set('Folder already exists!')
-            return ['Close']
-        self.message.set('Folder does not exists.')
-        return [self._CREATE_BUTTON]
-    
     def run(self, button):
-        if button != self._CREATE_BUTTON:
-            return self.get_result(close=True)
-        
         self.message.set('Creating Path %r' % (self._folder.path()))
         self._folder.path_ensure_exists()
-        self.message.set('Path created')
+        self._folder.add_to_versioning()
+        self.message.set('Path created and added to versioning')
         self._folder.touch()
+
         return self.get_result(close=True)
 
 
@@ -1747,6 +1742,9 @@ class ExploreFolderEditAction(ExploreEditAction):
 
 
 class CreateNewVersionAction(SmksAction):
+    """
+    Create a new version of the folder and also add it to versioning if it's not already done
+    """
 
     _task = flow.Parent(2)
     _folder = flow.Parent()
@@ -1754,9 +1752,11 @@ class CreateNewVersionAction(SmksAction):
     OK = 'Create'
     DEFAULT_MESSAGE = "Create a new version"
 
+    def allow_context(self, context):
+        return bool(self._folder.is_versioned())
+
     def run(self, button):
         version = self._folder.compute_new_version()
-        self._folder.add_to_versioning()
         self._folder.create_new_version(version, False)
 
 
@@ -1877,6 +1877,7 @@ class Folder(Versionable, FolderMixin):
                 vs_system.add_version_to_revision(self, version, work_rev)
 
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
+
             self.ensure_folder_usable(versioned_path)
 
         return versioned_path
