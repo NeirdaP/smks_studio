@@ -28,7 +28,7 @@ from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
 from smks_studio.flow.burrow.project.casting import Casting
-from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerValue
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 
 from smks_kabaret.flow import indexed_relation
 
@@ -1990,7 +1990,7 @@ class AddShot(AddTask):
 
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
     task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
-    connect_to_prod_tracker = indexed_relation(flow.Param(True, ConnectToProdTrackerValue), 10).ui(
+    connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
         tooltip="Creates the shot in production tracker if it does not already exist")
 
     def get_buttons(self):
