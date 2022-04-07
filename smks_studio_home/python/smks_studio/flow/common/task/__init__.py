@@ -9,6 +9,7 @@ import random
 from kabaret import flow
 
 from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.values import SmksValue
 from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType, AssignedUser
@@ -292,10 +293,20 @@ class ChangeTaskTypeAction(SmksAction):
 
 
 class Task(SmksObject, FolderMixin):
+    """
+    Task base class. A task represent something to do by a user and has a status to
+    notify the current state of the work.
+    A task has also a tag which can be used by the parent to index it
+    To do so, the parent should have these methods
+     * register_task_tags(self, task, tags) callback when some tags has been added
+     * unregister_task_tags(self, task, tags) callback when some tags has been removed
+    """
 
     DEFAULT_ORDER = 100
 
     TYPENAME = "Standard"
+
+    _parent = flow.Parent()
 
     _thumbnail = flow.Child(TaskThumbnail)
 
@@ -305,21 +316,20 @@ class Task(SmksObject, FolderMixin):
     assigned = flow.Child(AssignedUser).ui(hidden=True)
 
     _order = flow.Param(0)
-    _comment = flow.Param("").ui(editor="textarea")
+    # _comment = flow.Param("").ui(editor="textarea")  # not used for now
 
     with flow.group("Prod Tracker"):
         open_prod_tracker = flow.Child(OpenProdTracker).ui(hidden=True)  # Hidden by default
-        _sync_with_prod_tracker = flow.Child(UpdateFromProdTracker).ui(hidden=True)  # Hidden by default
-
-    with flow.group("production"):
-        planning = flow.Child(Planning)
+        _sync_with_prod_tracker = flow.Child(UpdateFromProdTracker).ui(hidden=True)   # Hidden by default
+        # planning = flow.Child(Planning)  # not used for now
         _prod_tracker_id = flow.Param(0)
 
-    with flow.group("Actions"):
+    with flow.group("Admin"):
+        change_type = flow.Child(ChangeTaskTypeAction)
         remove_task = flow.Child(RemoveTask).ui(hidden=True)
 
-    with flow.group("Tech"):
-        change_type = flow.Child(ChangeTaskTypeAction)
+    with flow.group("Properties"):
+        tags = flow.Param([], SmksValue).watched().ui(editor='tags')
 
     def update_from_prod_tracker(self):
         """
@@ -347,13 +357,30 @@ class Task(SmksObject, FolderMixin):
                         "</td></tr>" %
                         (self.status.get_status_color(), self.status.get() or "No Status"))
 
-            comment = self._comment.get()
-            if comment:
-                head.append("<tr><td><font style=\"font-size:12px\">%s</font></td></tr>" % comment)
+            # comment = self._comment.get()
+            # if comment:
+            #     head.append("<tr><td><font style=\"font-size:12px\">%s</font></td></tr>" % comment)
             head.append("</table>")
             self.head.set('\n'.join(head))
         else:
             return super(Task, self).compute_child_value(child_value)
+
+    def child_value_changed(self, child_value, *args, **kwargs):
+        """
+        *args and **kwargs are here to be compatible with both original Kabaret Value
+        and Smks version of Value. The new version give old and the new value set
+        """
+        if child_value is self.tags:
+            old_value = set(kwargs.get("old_value") or args[0])
+            new_value = set(kwargs.get("new_value") or args[1])
+            obsolete_tags = old_value - new_value
+            new_tags = new_value - old_value
+            if hasattr(self._parent, "unregister_task_tags") and obsolete_tags:
+                self._parent.unregister_task_tags(self, list(obsolete_tags))
+            if hasattr(self._parent, "register_task_tags") and new_tags:
+                self._parent.register_task_tags(self, list(new_tags))
+        else:
+            return super(Task, self).child_value_changed(child_value)
 
     def get_environment_namespace(self):
         return 'Default'

@@ -6,6 +6,8 @@ from six import string_types as basestring
 
 from qtpy import QtWidgets, QtGui, QtCore
 
+from guibedos.widgets.tag_bar import TagBar
+
 from kabaret.app.ui.gui.widgets.flow.map_field import MapField, MapFieldFilterLineEdit, MapFieldTree, MapFieldTreeItem
 from kabaret.app.ui.gui.widgets.flow.flow_field import FormField, ObjectSummary
 from kabaret.app.ui.gui.widgets import event_filters
@@ -376,6 +378,22 @@ class _Widget(QtWidgets.QWidget):
         self.setLayout(lo)
 
 
+class SmksFilterEdit(TagBar):
+
+    def __init__(self, parent, map_tree):
+        super(SmksFilterEdit, self).__init__(parent)
+        self.map_tree = map_tree
+        # self._editor.textEdited.connect(self._on_edit)
+
+        self.setToolTip(
+            'Filter list (not case sensitive)\n'
+            'Use "1:blah" to match only first column.'
+        )
+
+    def _on_edit(self, text):
+        pass
+
+
 class SmksMapField(MapField):
 
     def __init__(self, parent, session, oid, ui_config=None):
@@ -405,20 +423,24 @@ class SmksMapField(MapField):
         actions_menu = SmksActionsMenuButton(
             self.session, self.oid, top_widget, tree.show_action_dialog, 'Flow.menu'
         )
-        top_layout.addWidget(actions_menu)
+        top_layout.addWidget(actions_menu, 10)
 
         self._item_menu = ActionsMenu(self.treeWidget())
         self._item_menu.hide()
 
         self._summary = ObjectSummary(self.session, top_widget)
         self._summary.load_summary(self.oid)
-        top_layout.addWidget(self._summary)
+        top_layout.addWidget(self._summary, 20)
         top_layout.addStretch()
         if self.ui_config.get('show_filter', False):
-            self._filter_edit = MapFieldFilterLineEdit(top_widget, self)
-            self._filter_edit.setVisible(False)
-            self._filter_edit.setPlaceholderText("Filter...")
-            top_layout.addWidget(self._filter_edit)
+            self._filter_edit = SmksFilterEdit(top_widget, self)
+            self._filter_edit._editor.setPlaceholderText("Filter...")
+            try:
+                self._filter_edit.autocompletables = self.session.cmds.Flow.call(self.oid, "filter_presets", [], dict())
+            except AttributeError:
+                pass
+            top_layout.addWidget(self._filter_edit, 50)
+            self._filter_edit.setStyleSheet("")
 
         self.setIcon(0, self._get_config_icon())
         self.setText(0, self._label)

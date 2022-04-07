@@ -7,15 +7,14 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.utils import find_attr_in_parents
-from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
+from smks_kabaret.values.set_value import SetValue, MultiSetValue
 from smks_kabaret.flow import SmksObject, SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
 
 from . import Task
-from ..jobs.local_job import RunJobAction
 
 
 class TaskTypes(flow.values.ChoiceValue):
@@ -459,6 +458,7 @@ class Tasks(SmksMap, FolderMixin):
 
     _parent = flow.Parent()
     _tasks_group = flow.Parent()
+    _tasks_per_tags = flow.Param([], MultiSetValue)  # type: MultiSetValue
 
     add_task = flow.Child(AddTask)
 
@@ -632,6 +632,23 @@ class Tasks(SmksMap, FolderMixin):
         except AttributeError as e:
             logging.getLogger('kabaret.smks_studio.burrow').debug(str(e))
         return item
+
+    def register_task_tags(self, task, tags):
+        """
+        callback when new tags has been added to task
+        """
+        for tag in tags:
+            self._tasks_per_tags.add_set_member(tag, task.name())
+
+    def unregister_task_tags(self, task, tags):
+        """
+        callback when some tags has been removed from task
+        """
+        for tag in tags:
+            self._tasks_per_tags.remove_set_member(tag, task.name())
+
+    def filter_presets(self):
+        return list(self._tasks_per_tags.set_names())
 
 
 class TasksGroupTask(Task):

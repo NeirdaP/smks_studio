@@ -11,5 +11,5 @@ python -m smks_autodoc %SMKS_STUDIO_HOME%\python\smks_kabaret
 python -m smks_autodoc %SMKS_STUDIO_HOME%\python\sfr
 python -m smks_autodoc %~dp0smks_autodoc.py
 make html
-make
+make latexpdf
 call %PYTHONDIR%\smks_env\Scripts\deactivate

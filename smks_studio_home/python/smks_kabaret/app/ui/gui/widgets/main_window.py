@@ -8,6 +8,7 @@ from kabaret.app.ui.gui.styles import StylesManager
 
 from .editors.path_editor import PathEditor
 from .editors.smks_choice_editor import SmksChoiceEditor
+from .editors.tags_editor import TagsEditor
 
 from .subtitlebar import SmksTitleBar
 
@@ -74,6 +75,7 @@ class SmksWindowManager(MainWindowManager):
         self._messages = []
 
         editor_factory().register_editor_type(PathEditor)
+        editor_factory().register_editor_type(TagsEditor)
         editor_factory().register_editor_type(SmksChoiceEditor)
 
     def create_docked_view_dock(self, view, hidden=False, area=None):

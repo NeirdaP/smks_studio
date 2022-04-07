@@ -23,6 +23,7 @@ from kabaret.app.ui import gui
 
 from smks_kabaret.app.ui.gui.widgets.main_window import SmksWindowManager
 from smks_kabaret.flow.actors import SmksFlow
+from third_party import install_guibedos
 
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
@@ -404,6 +405,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         # Init GUI
         app = QtWidgets.QApplication(sys.argv)
+        install_guibedos()
 
         QtWidgets.QApplication.setOrganizationName("Supamonks")
         QtWidgets.QApplication.setApplicationName("Kabaret")

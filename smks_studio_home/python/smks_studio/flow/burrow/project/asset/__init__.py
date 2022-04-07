@@ -1449,6 +1449,7 @@ class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
 
+    _assets_by_tags = flow.HashParam()
     settings = flow.Child(AssetsSettings)
     default_cam = SmksConnection(CameraAsset)
 

@@ -18,3 +18,5 @@ def install_smks_core():
 
 def install_guibedos():
     sys.path.append(os.path.join(os.path.dirname(__file__), "guibedos"))
+    import guibedos
+    return guibedos

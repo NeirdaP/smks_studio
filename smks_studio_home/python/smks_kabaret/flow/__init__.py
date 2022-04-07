@@ -441,6 +441,13 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
                 return False
             ui["hidden"] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(self.USER_RESTRICTION)
 
+    def filter_presets(self):
+        """
+        :return: list of predefined filters
+        :rtype: list[str]
+        """
+        return []
+
 
 class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)):
     """
@@ -902,13 +909,12 @@ class SmksRelative(flow.Relative):
         if oid in self._cache_dict and self._cached:
             return self._cache_dict[oid]
 
-        try:
-            self._relative_oid = owner.get_child_relative_oid(self)
-        except (AttributeError, TypeError):
-            import traceback
-            traceback.print_exc()
+        if not hasattr(owner, "get_child_relative_oid") \
+                or not callable(owner.get_child_relative_oid):
             raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
                                       "def get_child_relative_oid(self, relation): -> str".format(owner))
+        self._relative_oid = owner.get_child_relative_oid(self)
+
         if self._cached:
             self._cache_dict[oid] = self._relative_oid
         return self._relative_oid
