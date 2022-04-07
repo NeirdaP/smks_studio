@@ -17,10 +17,11 @@ from smks_studio.flow.burrow.products.maya.baked import (
 )
 from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
-from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaContextTools, MayaAnimWork
+from smks_studio.flow.burrow.project.shot.anim import BaseAnimTask, AnimTask, BaseMayaAnimWork
 from smks_studio.flow.burrow.project.shot.anim.split import SplitMirror, SplitGroup
 from smks_studio.flow.burrow.work_files.maya import MayaWork
 from smks_studio.flow.burrow.project.asset import CameraAsset
+
 
 class ShowKabaretEditShotAction(SmksAction):
 
@@ -34,7 +35,7 @@ class ShowKabaretEditShotAction(SmksAction):
         editor.show()
 
 
-class MayaLayoutWork(MayaAnimWork):
+class MayaLayoutWork(BaseMayaAnimWork):
     """
     Maya Layout Work that override post_configure_scene to have one camera or
     multiple camera using the global param use_one_cam_per_sequence.

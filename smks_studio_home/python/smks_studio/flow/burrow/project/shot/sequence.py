@@ -15,7 +15,7 @@ from smks_studio.flow.common.task.tasks import TasksGroupTask
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
 from smks_kabaret.flow import indexed_relation
 from smks_studio.utils.flow_utils import ActionMirror
-from smks_studio.flow.burrow.project.admin import ConnectToProdTrackerValue
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 
 
 class RemoveThisSequenceAction(SmksAction):
@@ -414,7 +414,7 @@ class CreateSequenceAction(SmksAction):
     _sequences = flow.Parent()
 
     sequence_name = flow.Param('SEQ0001')
-    connect_to_prod_tracker = indexed_relation(flow.Param(True, ConnectToProdTrackerValue), 10).ui(
+    connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
         tooltip="Creates the sequence in production tracker if it does not already exist"
     )
     OK = 'Create'

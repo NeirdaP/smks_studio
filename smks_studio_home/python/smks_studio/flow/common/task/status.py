@@ -137,9 +137,9 @@ class SmksTaskStatusChoice(SmksChoiceValue):
 
         return self.choices_dict.get(self.get())
 
-    def send_task_status_to_prod_tracker(self):
+    def send_task_status_to_prod_tracker(self, comment=""):
         """
-        Sends task status to prod tracker
+        Sends task status to prod tracker with the given status and comment
         If task does not exist, does nothing
         """
         prod_tracker = self.root().project().production_tracker_client()
@@ -161,9 +161,10 @@ class SmksTaskStatusChoice(SmksChoiceValue):
             task_id = task_dict["id"]
 
         try:
-            prod_tracker_current_status = prod_tracker.get_task_status(task_dict)
-            if self.get() != prod_tracker_current_status:
-                prod_tracker.set_task_status(task_id, self.get_status())
+            # TODO : Commented until we have connection with kitsu
+            # prod_tracker_current_status = prod_tracker.get_task_status(task_dict)
+            # if self.get() != prod_tracker_current_status:
+            prod_tracker.set_task_status(task_id, self.get_status(), comment)
         except InvalidIDError:
             # Here we double check if the task exists in prod tracker,
             # as the stored id in the task.get_prod_tracker_id may be outdated
@@ -178,9 +179,10 @@ class SmksTaskStatusChoice(SmksChoiceValue):
                 logger.debug("Successfully updated task id")
                 task_id = task_dict["id"]
                 self.get_task().set_prod_tracker_id(task_id)
-                prod_tracker_current_status = prod_tracker.get_task_status(task_dict)
-                if self.get() != prod_tracker_current_status:
-                    prod_tracker.set_task_status(task_id, self.get_status())
+                # TODO : Commented until we have connection with kitsu
+                # prod_tracker_current_status = prod_tracker.get_task_status(task_dict)
+                # if self.get() != prod_tracker_current_status:
+                prod_tracker.set_task_status(task_id, self.get_status(), comment)
 
     def get_task(self):
         return self._parent
@@ -261,6 +263,16 @@ class SmksTaskStatusChoice(SmksChoiceValue):
         :rtype: list(str)
         """
         return statuses
+
+    def publish_status(self, status, comment=""):
+        """
+        Set the smks status with given status
+        If a prod tracker is connected, sends the status with the given comment
+        :param status: str
+        :param comment: str
+        """
+        self.set(status)
+        self.send_task_status_to_prod_tracker(comment)
 
 
 class PublishTaskStatusChoiceOption(SmksTaskStatusChoice):

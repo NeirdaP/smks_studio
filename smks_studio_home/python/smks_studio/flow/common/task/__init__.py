@@ -299,7 +299,7 @@ class Task(SmksObject, FolderMixin):
 
     _thumbnail = flow.Child(TaskThumbnail)
 
-    status = flow.Param("", SmksTaskStatusChoice).watched().ui(hidden=True)
+    status = flow.Param("", SmksTaskStatusChoice).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     assigned = flow.Child(AssignedUser).ui(hidden=True)
 
@@ -325,11 +325,6 @@ class Task(SmksObject, FolderMixin):
         if isinstance(self.status, SmksTaskStatusChoice):
             if self.status.is_task_connected():
                 self.status.set_task_status_from_prod_tracker()
-
-    def child_value_changed(self, child_value):
-        if child_value is self.status:
-            if self.status.is_task_connected():
-                self.status.send_task_status_to_prod_tracker()
 
     def update_from_prod_tracker(self):
         """
@@ -479,4 +474,5 @@ class Task(SmksObject, FolderMixin):
                 except InvalidIDError as e:
                     logger.debug(e)
                     return
+
 

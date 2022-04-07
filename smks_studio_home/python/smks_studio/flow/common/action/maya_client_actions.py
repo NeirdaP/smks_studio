@@ -792,14 +792,11 @@ class SupaSaveClientAction(flow.Action):
 
     ICON = "rvs_publish"
 
-    _task = flow.Parent(2)
+    _work = flow.Parent(2)
     _context = flow.Parent()
 
-    publish_message = flow.Param("").ui(editor="textarea",
-                                        wrap=True,
-                                        editable=True,
-                                        icon="message")
-    set_status = SmksRelative()
+    publish_message = SmksRelative()
+    status = SmksRelative()
     validate = flow.Param(True).ui(editor="bool", tooltip="Validate")
 
     # TODO: use SmksRelative to use directly Publish action of the corresponding task
@@ -829,8 +826,10 @@ class SupaSaveClientAction(flow.Action):
                 options = self._get_publish_action().on_validate_options
                 if options:
                     return options.oid()
-        if relation is SupaSaveClientAction.set_status:
-            return self._context.get_work().publish.set_status.oid()
+        if relation is SupaSaveClientAction.status:
+            return self._get_publish_action().status.oid()
+        if relation is SupaSaveClientAction.publish_message:
+            return self._get_publish_action().publish_message.oid()
         return None
 
     def needs_dialog(self):
@@ -864,7 +863,7 @@ class SupaSaveClientAction(flow.Action):
 
     def _get_publish_action(self):
         try:
-            return self._task.publish
+            return self._work.publish
         except AttributeError:
             return self._context.get_edited_object().publish
 
@@ -885,7 +884,7 @@ class SupaSaveClientAction(flow.Action):
 
         result = publish_action.run(publish_action.OK)
         # Change status
-        self._context.get_work().get_task().status.set(self.set_status.get())
+        self._context.get_work().get_task().status.set(self.status.get())
 
         self.message.set(publish_action.message.get())
         print(result, self.message.get())
@@ -914,7 +913,6 @@ class MayaContext(flow.Object):
 
     _parent = flow.Parent()
     status = SmksRelative().ui(hidden=True)
-    set_status_to_wip = flow.Child(SetStatusToWipAction)
     init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)

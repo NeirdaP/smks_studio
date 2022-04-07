@@ -539,8 +539,8 @@ class KitsuClient(ProdTrackerClient):
         return list_path
 
     @handle_route_error
-    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None, sequence_image_folder=None,
-                    comment_path=True):
+    def add_preview(self, task, preview_file, is_main_preview=False, task_status=None,
+                    comment=""):
         """
         :param task: task kitsu id
         :param preview_file: path of the file to upload to kitsu
@@ -561,14 +561,7 @@ class KitsuClient(ProdTrackerClient):
             task_status = self._status_by_short_name.get(task_status)
             task_status = task_status['id'] if task_status else task['task_status_id']
 
-        comment_message = ""
-        if comment_path:
-            if not sequence_image_folder:
-                comment_message = "Post new preview from file %s" % preview_file
-            else:
-                comment_message = "Post new preview from file:</br> <b>%s</b></br></br>From the image sequence:</br> <b>%s</b>" % (
-                                            preview_file, sequence_image_folder)
-        comment = gazu.task.add_comment(task, task_status, comment_message, self._current_user)
+        comment = gazu.task.add_comment(task, task_status, comment, self._current_user)
         preview_file = gazu.task.add_preview(task, comment, preview_file)
         if is_main_preview:
             gazu.task.set_main_preview(preview_file)
@@ -903,18 +896,19 @@ class KitsuClient(ProdTrackerClient):
             self.add_task_status(short_name)
 
     @handle_route_error
-    def set_task_status(self, task_id, status_short_name):
+    def set_task_status(self, task_id, status_short_name, comment=""):
         """
         Set a task's status and add a comment with the current user.
         :param task_id: ID of the task
         :param status_short_name: Status short name
+        :param comment: comment to add to status change
         """
         status_dict = gazu.task.get_task_status_by_short_name(status_short_name)
         if not status_dict:
             raise InvalidIDError("Status {} not found in task {} in Kitsu".format(status_short_name, task_id))
-        gazu.task.add_comment(task_id, status_dict, "%s change the status" % getpass.getuser())
+        gazu.task.add_comment(task_id, status_dict, comment, self._current_user)
 
-    def set_shot_task_status(self, sequence_name, shot_name, task_name, status):
+    def set_shot_task_status(self, sequence_name, shot_name, task_name, status, comment=None):
         shot_id = self.find_shot_id(sequence_name, shot_name)
         tasks = self.get_shot_tasks(shot_id)
         for task in tasks:

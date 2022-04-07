@@ -155,8 +155,10 @@ class SessionProjectStatusChoiceValue(ProjectStatusChoiceValue):
         return self._value
 
 
-class ConnectToProdTrackerValue(flow.values.BoolValue):
-
+class SendToProdTrackerValue(flow.values.BoolValue):
+    """
+    This will be hidden if prod tracker is not enabled
+    """
     def _fill_ui(self, ui):
         prod_tracker_enabled = self.root().project().admin.production_tracker.is_enabled()
         ui["hidden"] = not prod_tracker_enabled
@@ -233,6 +235,7 @@ class ProdTrackerSettings(SmksObject):
     anim_blocking_task_name = flow.Param("Blocking")
     anim_spline_task_name = flow.Param("Spline")
     anim_polish_task_name = flow.Param("Polish anim")
+    anim_clean_task_name = flow.Param("Clean anim")
     compositing_task_name = flow.Param("Compositing")
     confo_anim_task_name = flow.Param("Confo anim")
     lookdev_task_name = flow.Param("Lookdev")

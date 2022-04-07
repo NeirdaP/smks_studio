@@ -138,7 +138,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
         self.initStyleOption(option)
 
         # Text Margin
-        text_margin = 15
+        text_margin = 10
 
         # Draw combo box
         painter.drawComplexControl(QtWidgets.QStyle.CC_ComboBox, option)
@@ -147,6 +147,9 @@ class SmksChoiceEditor(ChoiceValueEditor):
         text_background_color = self.currentData(QtCore.Qt.BackgroundRole)
 
         draw_text(painter, option, self.currentText(), text_background_color, text_margin)
+
+    def sizeHint(self):
+        return QtCore.QSize(100, 35)
 
 
 def draw_text(painter, option, text, background_color=None, text_margin=0):

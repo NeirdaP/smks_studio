@@ -23,6 +23,7 @@ from . import MakeMayaProductJob, MayaProduct
 
 class SendBlastToProdTracker(SendToProdTracker):
 
+    _task = flow.Parent(3)
     _blast = flow.Parent()
     burn_in = flow.BoolParam(True)
 
@@ -80,6 +81,9 @@ class SendBlastToProdTracker(SendToProdTracker):
         logger.info("Burning metadata\nprogress:100")
 
         return os.path.join(burned_path, source_pattern), start, duration
+
+    def get_task(self):
+        return self._task
 
 
 class BlastFolder(ReviewableFolder):
