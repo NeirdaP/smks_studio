@@ -565,8 +565,10 @@ class MayaLayoutActor(MayaActor):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True) +
-                      cmds.listRelatives(meshes, allDescendents=True, f=True))
+        shapes_to_keep = cmds.listRelatives(to_keep, shapes=True, f=True) or []
+        meshes_to_keep = cmds.listRelatives(meshes, allDescendents=True, f=True) or []
+        to_keep = set(shapes_to_keep + meshes_to_keep)
+
 
         for existing in cmds.ls("::*", l=True, geometry=True, transforms=True):
             if all(existing not in tk for tk in to_keep):
