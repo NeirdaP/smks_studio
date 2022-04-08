@@ -72,7 +72,7 @@ class OpenShelfAction(ExploreEditAction):
 
 class SubstanceEnvironment(Environment):
 
-    DEFAULT_VERSION = "6.1.1"
+    DEFAULT_VERSION = ""
 
     shelf_name = flow.Param("SupaShelf")
     shelf_path = flow.Computed()
