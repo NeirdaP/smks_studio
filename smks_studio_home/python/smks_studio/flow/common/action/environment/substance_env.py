@@ -94,10 +94,21 @@ class SubstanceEnvironment(Environment):
             return super(SubstanceEnvironment, self).compute_child_value(child_value)
 
     def executable_name(self):
+        if not self.version.get():
+            return "Adobe Substance 3D Painter"
         return "Substance Painter"
 
     def install_folder_name(self):
+        if not self.version.get():
+            return "Adobe/Adobe Substance 3D Painter"
         return "Allegorithmic/SubstancePainter"
+
+    def get_plugins_path(self):
+        if not self.version.get():
+            return os.path.join(os.path.expanduser('~'), "Documents", "Adobe",
+                                "Adobe Substance 3D Painter", "plugins")
+        return os.path.join(os.path.expanduser('~'), "Documents", "Allegorithmic",
+                            "Substance Painter", "plugins")
 
     def install(self):
         logging.getLogger('kabaret.organ.substance').debug("Nothing to install")

@@ -49,7 +49,6 @@ class CreateKitsuProject(flow.Action):
     info = flow.Label("<i style='font-size: 10px; color=#F05656 '> Short Film and Feature film has been disable because"
                          " Kabaret function has been made around TV Show </i>")
 
-
     def __init__(self, parent, name):
         production_tracker = self.root().project().admin.production_tracker.system
         if production_tracker.get() == production_tracker.KITSU:
@@ -193,6 +192,9 @@ class KitsuClient(ProdTrackerClient):
         :return: Id of the shot
         :rtype: (str) or None
         """
+        if not self.is_connected():
+            return None
+
         if episode_name:
             episode = gazu.shot.get_episode_by_name(self.project, episode_name=episode_name)
             sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode)
