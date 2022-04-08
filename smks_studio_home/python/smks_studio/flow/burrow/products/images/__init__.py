@@ -18,6 +18,7 @@ from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_studio.flow.common.task import SmksTaskStatusChoice
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
+from smks_studio.flow.common.prod_trackers import InvalidIDError
 
 
 SUPA_LOGO = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
@@ -527,10 +528,15 @@ class SendToProdTracker(ProdTrackerAction):
         :param asset_name: Name of the asset
         :return: Return the production tracker id of the task, return False if it didn't found it
         """
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         prod_tracker = self.root().project().production_tracker_client()
-        asset = prod_tracker.get_task_of_asset_by_name(task_name, asset_name)
-        if not asset:
-            return False
+        try:
+            asset = prod_tracker.get_task_of_asset_by_name(task_name, asset_name)
+
+        except InvalidIDError as e:
+            logger.debug(e)
+            return
+
         return asset["id"]
 
     def _get_prod_tracker_shot_task_id_by_name(self, task_name, film_name, sequence_name, shot_name):
@@ -542,9 +548,13 @@ class SendToProdTracker(ProdTrackerAction):
         :return: Return the production tracker id of the task, return False if it didn't found it
         """
         prod_tracker = self.root().project().production_tracker_client()
-        shot = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)
-        if not id:
-            return False
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+        try:
+            shot = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)
+        except InvalidIDError as e:
+            logger.debug(e)
+            return
+
         return shot["id"]
 
     def _get_prod_tracker_id(self):

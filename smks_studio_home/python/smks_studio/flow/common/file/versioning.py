@@ -18,7 +18,7 @@ from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.file.path import FolderMixin
-from smks_studio.flow.common.task.status import PublishTaskStatusChoiceOption
+from smks_studio.flow.common.task.status import PublishTaskStatusChoice
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
 
 
@@ -1231,9 +1231,11 @@ class PublishAll(smks_flow.SmksAction):
                                         wrap=True,
                                         editable=True,
                                         icon="message",
-                                        label="Comment")
-    status = flow.Param("", PublishTaskStatusChoiceOption).ui(label="Set Status")
-    validate = flow.BoolParam(False)
+                                        label="Comment",
+                                        tooltip="Comment added to your publish"
+                                        )
+    status = flow.Param("", PublishTaskStatusChoice)
+    validate = flow.BoolParam(False).ui(tooltip="Validates your work and sends it to next task")
     on_validate_options = smks_flow.SmksRelative("")
 
     _PUBLISH_BUTTON = 'Publish'
