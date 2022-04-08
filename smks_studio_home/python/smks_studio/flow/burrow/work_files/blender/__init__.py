@@ -8,6 +8,7 @@ import logging
 
 from kabaret import flow
 
+from smks_kabaret.flow import SmksAction
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.common.file.blender import BlenderScene
 
@@ -77,6 +78,17 @@ def configure_blender_from_env_and_project_settings(env, project_settings, scene
                 setattr(applier[2], applier[3], applier[4](setting_value))
             except Exception as e:
                 print("Cannot apply it", e)
+
+
+class InitSettingsAction(SmksAction):
+
+    _work = flow.Parent(2)
+
+    def run(self, button):
+        import logging
+        self._work.configure_blender()
+        logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
+
 
 
 class BuildBlenderWorkJob(BlenderJob):
@@ -170,6 +182,7 @@ class BlenderWork(Work):
         scene.render.use_stamp_filename = True
 
         scene.render.use_placeholder = False
+
 
     def apply_cycles_settings(self, settings, scene):
         """
@@ -352,10 +365,17 @@ class BlenderWork(Work):
 
     def configure_blender(self, scene=None):
         import bpy
+        from smks_studio.flow.common.dcc_scripts.blender.lighting import apply_render_settings_from_json_file
         if not scene:
             scene = bpy.context.scene or bpy.data.scenes[0]
         self.configure_blender_render_from_project(scene)
         self.configure_cycles_default_settings(scene)
+
+        scene.view_layers[0].name = "All"
+
+        project = self.root().project()
+        json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
+        apply_render_settings_from_json_file(json_file.path(), create_comp_tree=False)
 
     def _ingest_input(self, worker, main_source_path, input, is_update):
         from smks_studio.utils.file import is_image
@@ -435,6 +455,21 @@ class BlenderWork(Work):
     def default_collection_name(self):
         return self.default_namespace() + "MODEL"
 
+    def post_configure_scene(self, job, worker):
+        import json
+        from smks_studio.flow.common.dcc_scripts.blender.utils import set_file_outputs_from_dict
+        render_layers = self.root().project().common_resources.render_layers
+        render_layers_path = render_layers.get_direct_read_path()
+
+        if not render_layers_path or not os.path.isfile(render_layers_path):
+            worker.warning("Cannot apply file outputs, cannot find Render Layers JSON")
+            return
+        worker.message("Apply file outputs from {}".format(render_layers.path()))
+        with open(render_layers_path, 'r') as layers_file:
+            file_outputs = json.load(layers_file)
+
+        set_file_outputs_from_dict(file_outputs)
+
     def build(self, job, worker):
         """
         Generic build of a blender work
@@ -482,3 +517,4 @@ class BlenderWork(Work):
         if job.do_publish.get():
             job.set_progress(80, 100, "Publishing")
             self.file.do_publish(job.publish_message.get() or "Build Work", job.do_validate.get())
+
