@@ -201,32 +201,42 @@ class SmksTaskStatusChoice(SmksChoiceValue):
 
     def get_prod_tracker_task_from_name(self, name):
         """
-        Gets the prod tracker task from given name
-        :return: task dict
-        :rtype: dict
+        Gets the prod tracker task from given name, returns None if it did not find it on prod tracker
+        :return: task dict or None
+        :rtype: dict or None
         """
         prod_tracker = self.root().project().production_tracker_client()
-
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         task = self.get_task()
         shot = task.get_shot()
         if shot.is_sequence():
             sequence = shot
             episode = sequence.get_film()
             shot_name = self.root().project().admin.production_tracker.sequence_name.get()
-            task = prod_tracker.get_task_by_episode_sequence_shot_name(name,
-                                                                       episode.name(),
-                                                                       sequence.name(),
-                                                                       shot_name,
-                                                                       True)
+            try:
+                task = prod_tracker.get_task_by_episode_sequence_shot_name(name,
+                                                                           episode.name(),
+                                                                           sequence.name(),
+                                                                           shot_name,
+                                                                           True)
+            except InvalidIDError as e:
+                logger.debug(e)
+                return
+
         else:
             sequence = shot.get_sequence()
 
             episode = sequence.get_film()
-            task = prod_tracker.get_task_by_episode_sequence_shot_name(name,
-                                                                       episode.name(),
-                                                                       sequence.name(),
-                                                                       shot.name(),
-                                                                       True)
+            try:
+                task = prod_tracker.get_task_by_episode_sequence_shot_name(name,
+                                                                           episode.name(),
+                                                                           sequence.name(),
+                                                                           shot.name(),
+                                                                           True)
+            except InvalidIDError as e:
+                logger.debug(e)
+                return
+
         return task
 
     def _get_prod_tracker_task(self):
