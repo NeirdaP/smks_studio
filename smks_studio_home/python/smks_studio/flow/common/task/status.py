@@ -285,7 +285,7 @@ class SmksTaskStatusChoice(SmksChoiceValue):
         self.send_task_status_to_prod_tracker(comment)
 
 
-class PublishTaskStatusChoiceOption(SmksTaskStatusChoice):
+class PublishTaskStatusChoice(SmksTaskStatusChoice):
     _parent = flow.Parent()
 
     def filter_statuses(self, statuses):
@@ -314,7 +314,7 @@ class PublishTaskStatusChoiceOption(SmksTaskStatusChoice):
         return statuses.work_in_progress.get().upper()
 
     def _fill_ui(self, ui):
-        super(PublishTaskStatusChoiceOption, self)._fill_ui(ui)
+        super(PublishTaskStatusChoice, self)._fill_ui(ui)
         ui["editable"] = True
 
 

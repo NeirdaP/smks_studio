@@ -40,6 +40,7 @@ from smks_kabaret.values.choices import SmksChoiceValue
 from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+from smks_studio.flow.common.task.status import PublishTaskStatusChoice
 
 
 class ShowAnimPlayBlastManager(ShowPlayBlastManager):
@@ -392,7 +393,7 @@ class BaseMayaContextTools(MayaContext):
     edit_shot = flow.Child(ShowMayaEditShotAction)
 
 
-class AnimTaskChoices(SmksChoiceValue):
+class AnimTaskTypeChoices(SmksChoiceValue):
 
     _parent = flow.Parent()
 
@@ -404,10 +405,18 @@ class AnimTaskChoices(SmksChoiceValue):
                 prod_tracker_task_names.anim_clean_task_name.get()]
 
     def _fill_ui(self, ui):
-        ui["icon"] = "clipboard"
+        from smks_studio.utils.color import VALID_COLOR, SECONDARY_COLOR
+
         if self._parent.status.is_task_connected():
             prod_tracker = self.root().project().production_tracker_client()
             ui["icon"] = prod_tracker.ICON
+            ui["tooltip"] = "Task type<br> <font style='color:{}'> " \
+                            "Connected to <b >{}</b></font>".format(VALID_COLOR, prod_tracker.prod_tracker_name())
+
+        else:
+            ui["icon"] = "clipboard"
+            ui["tooltip"] = "Task type<br> <font style='color:{}'> " \
+                            "Not connected to prod tracker".format(SECONDARY_COLOR)
 
 
 class AnimSupaSave(SupaSaveClientAction):
@@ -434,7 +443,7 @@ class AnimSupaSave(SupaSaveClientAction):
             send_blast_action.run(send_blast_action.OK)
 
 class SetAnimStatusToWipAction(SetStatusToWipAction):
-    task = flow.Param("", AnimTaskChoices)
+    task = flow.Param("", AnimTaskTypeChoices)
 
     def needs_dialog(self):
         return True
@@ -786,10 +795,34 @@ class BaseMayaAnimWork(MayaWork):
         self._shot.set_scene_range(first, last)
 
 
+class AnimPublishTaskStatusChoice(PublishTaskStatusChoice):
+
+    def prod_tracker_task_dict(self):
+        """
+        Here we track the spline task in prod tracker as it is supposedly always needed
+        It's dirty but meh
+        :return: spline prod tracker task dict
+        :rtype: dict()
+        """
+        task_name = self.root().project().admin.production_tracker.anim_spline_task_name.get()
+        return self.get_prod_tracker_task_from_name(task_name)
+
+
+class SendBlastToProdTrackerValue(SendToProdTrackerValue):
+    _parent = flow.Parent()
+
+    def _fill_ui(self, ui):
+        super(SendBlastToProdTrackerValue, self)._fill_ui(ui)
+        if not self._parent.status.is_task_connected():
+            ui["hidden"] = True
+
+
 class AnimPublishAction(PublishAll):
 
-    task = indexed_relation(flow.Param("", AnimTaskChoices).ui(tooltip="Task to change the status"), 4)
-    send_blast = indexed_relation(flow.Param(False, SendToProdTrackerValue).ui(tooltip="Send last valid blast to prod tracker"), 4)
+    status = indexed_relation(flow.Param("", AnimPublishTaskStatusChoice), 4)
+    task = indexed_relation(flow.Param("", AnimTaskTypeChoices).ui(tooltip="Task to change the status"), 4)
+    send_blast = indexed_relation(flow.Param(False, SendBlastToProdTrackerValue).ui(
+        tooltip="Sends last valid blast to prod tracker"), 4)
 
     def apply_status(self):
 
@@ -818,6 +851,7 @@ class AnimPublishAction(PublishAll):
     def run(self, button):
         super(AnimPublishAction, self).run(button)
         if self.send_blast.get():
+
             send_blast_action = self._parent.get_task().outputs.get_product_of_type(MayaBlastProduct,
                                                                              create=True).send_to_prod_tracker
             send_blast_action.task_status.set(self.status.get())
@@ -826,6 +860,7 @@ class AnimPublishAction(PublishAll):
             send_blast_action.force_conversion.set(True)
             send_blast_action.conversion_preset.set("H264_1920_1080")
             send_blast_action.publish_message.set(self.publish_message.get())
+
             send_blast_action.run(send_blast_action.OK)
 
 
