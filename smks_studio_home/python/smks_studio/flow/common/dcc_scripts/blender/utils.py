@@ -19,7 +19,7 @@ logger = logging.getLogger('kabaret.smks_studio.blender')
 def print_message(text, *args):
     logger.debug(text, *args)
 
-
+ADDON_FOLDER = 'T:\TOOLZ\SCRIPT\Blender\Addon'
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
 blender_id_suffix_regex = re.compile(r"\.(\d{3})$")
 
@@ -82,7 +82,6 @@ def set_render_settings(gpu=True, cpu=False, tile_size=256):
     """
     https://blender.stackexchange.com/questions/187962/blender-2-82-does-not-appear-to-be-using-gpu
     """
-
 
     preferences = bpy.context.preferences
     cycles_preferences = preferences.addons["cycles"].preferences

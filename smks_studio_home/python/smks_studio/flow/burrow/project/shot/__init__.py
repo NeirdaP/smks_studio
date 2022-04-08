@@ -1986,7 +1986,7 @@ class AddShot(AddTask):
     ICON = 'add'
     _shots = flow.Parent()
 
-    CANCEL, OK, OK_GO_TO = "Cancel", "Add shot", "Add shot and Open it"
+    CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add shot", "Add shot and keep going"
 
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
     task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
@@ -1998,7 +1998,7 @@ class AddShot(AddTask):
         :return: list of button name
         """
         self.message.set("<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
-        return [self.CANCEL, self.OK, self.OK_GO_TO]
+        return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
 
     def get_shots(self):
         """
@@ -2021,7 +2021,7 @@ class AddShot(AddTask):
                 self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
-                shot = shots.add(shot_name)
+                shots.add(shot_name)
             shots.touch()
 
             # Connect to prod tracker
@@ -2032,9 +2032,7 @@ class AddShot(AddTask):
 
                 prod_tracker.ensure_shot_exists(film.name(), sequence.name(), shot_name)
 
-        if button is self.OK_GO_TO:
-            return self.get_result(close=True, goto=shot.oid())  # Will enter in the last shot
-        else:
+        if button is self.OK_N_KEEP_GOING:
             return self.get_result(close=False)
 
 

@@ -67,7 +67,7 @@ class AddTask(SmksAction):
     ICON = 'add'
     _tasks = flow.Parent()
 
-    CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add and Open It", "Add and Keep Going"
+    CANCEL, OK, OK_N_CONTINUE = "Cancel", "Add", "Add and Keep Going"
 
     task_type = flow.Param("", TaskTypes)
     task_name = flow.Param("", TaskName)
@@ -101,7 +101,7 @@ class AddTask(SmksAction):
             tasks.touch()
 
         if button is self.OK:
-            return self.get_result(close=True, goto=task.oid())
+            return self.get_result(close=True)
         else:
             return self.get_result(close=False)
 
