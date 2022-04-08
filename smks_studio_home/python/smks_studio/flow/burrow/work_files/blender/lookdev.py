@@ -6,7 +6,8 @@ import re
 import logging
 
 from smks_kabaret.flow import SmksAction
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
+from smks_studio.flow.burrow.work_files.blender.lighting import RenderLayersIOAction
 
 try:
     from sqarf import QATest
@@ -566,7 +567,11 @@ class LookdevContext(BlenderContext):
     with flow.group("Check"):
         sanity_checks = flow.Child(SanityChecks)
         QA = flow.Child(BlenderQARun).ui(label='QA')
+    with flow.group("Settings"):
+        init_settings = flow.Child(InitSettingsAction)
+        render_layers_settings = flow.Child(RenderLayersIOAction)
     add_to_shot_casting = flow.Child(SynchronizeShotCasting)
+
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
