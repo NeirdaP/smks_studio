@@ -751,7 +751,6 @@ class Shot(TasksGroupTask):
         self.reset_tasks_types()
 
     def get_cameras(self):
-        print(self)
         camera_task = self.get_task_of_type(CameraTask)
         registered_cams = camera_task.scene_cameras.get()
         cameras = [
