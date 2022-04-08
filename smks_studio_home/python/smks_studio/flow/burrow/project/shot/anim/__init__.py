@@ -796,7 +796,7 @@ class BaseMayaAnimWork(MayaWork):
 class AnimPublishAction(PublishAll):
 
     task = indexed_relation(flow.Param("", AnimTaskChoices).ui(tooltip="Task to change the status"), 4)
-    send_blast = indexed_relation(flow.Param(False, SendToProdTrackerValue).ui(tooltip="Send blast to prod tracker"), 4)
+    send_blast = indexed_relation(flow.Param(False, SendToProdTrackerValue).ui(tooltip="Send last valid blast to prod tracker"), 4)
 
     def apply_status(self):
 
