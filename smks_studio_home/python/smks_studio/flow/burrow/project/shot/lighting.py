@@ -23,11 +23,9 @@ from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
 from smks_studio.flow.burrow.products.maya.attributes_json import ActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
-
-from smks_kabaret.utils import copy_child
-
-from smks_studio.flow.supa_nexus.dpa.file.work_file import Works, AddWorkAction
-from smks_studio.flow.supa_nexus.dpa.file.work_file import AvailableWorkType
+from smks_studio.flow.common.task.status import SmksTaskStatusChoice
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
 
 
 class GetKeyLights(SmksAction):
@@ -219,11 +217,29 @@ class ReinitRenderProductsAction(SmksAction):
         self._task.outputs.touch()
 
 
+class LightingTaskStatusChoice(SmksTaskStatusChoice):
+
+    def prod_tracker_task_dict(self):
+
+        task_name = self.root().project().admin.production_tracker.lighting_task_name.get()
+        return self.get_prod_tracker_task_from_name(task_name)
+
+
+class RenderTaskStatusChoice(SmksTaskStatusChoice):
+
+    def prod_tracker_task_dict(self):
+
+        task_name = self.root().project().admin.production_tracker.lighting_render_task_name.get()
+        return self.get_prod_tracker_task_from_name(task_name)
+
+
 class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
-
+    status = indexed_relation(flow.Param("", LightingTaskStatusChoice).ui(label="Lighting"), 1)
+    render_status = indexed_relation(flow.Param("", RenderTaskStatusChoice).ui(label="Render"), 1)
     reinit_render_products = flow.Child(ReinitRenderProductsAction)
+
 
     with flow.group("Pipe Stuff"):
         get_keylight = flow.Child(GetKeyLights)

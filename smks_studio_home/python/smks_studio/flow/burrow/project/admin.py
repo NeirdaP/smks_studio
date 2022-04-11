@@ -232,6 +232,7 @@ class ProdTrackerSettings(SmksObject):
     layout_task_name = flow.Param("Layout")
     anim_task_name = flow.Param("Animation")
     lighting_task_name = flow.Param("Lighting")
+    lighting_render_task_name = flow.Param("Render Lighting")
     anim_blocking_task_name = flow.Param("Blocking")
     anim_spline_task_name = flow.Param("Spline")
     anim_polish_task_name = flow.Param("Polish anim")
