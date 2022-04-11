@@ -420,6 +420,9 @@ class AnimTaskTypeChoices(SmksChoiceValue):
 
 
 class AnimSupaSave(SupaSaveClientAction):
+    """
+    We override supa save as we need to specify what status task to change as Anim has multiple task trackers
+    """
     task = indexed_relation(SmksRelative(), 5)
     send_blast = indexed_relation(SmksRelative(), 5)
 
@@ -430,17 +433,6 @@ class AnimSupaSave(SupaSaveClientAction):
             return self._work.publish.send_blast.oid()
         return super(AnimSupaSave, self).get_child_relative_oid(relation)
 
-    def run(self, button):
-        super(AnimSupaSave, self).run(button)
-        if self.send_blast.get():
-            send_blast_action = self._context.get_task().outputs.get_product_of_type(MayaBlastProduct,
-                                                                                     create=True).send_to_prod_tracker
-            send_blast_action.task_status.set(self.status.get())
-            send_blast_action.anim_type.set(self.task.get())
-            send_blast_action.burn_in.set(True)
-            send_blast_action.force_conversion.set(True)
-            send_blast_action.conversion_preset.set("H264_1920_1080")
-            send_blast_action.run(send_blast_action.OK)
 
 class SetAnimStatusToWipAction(SetStatusToWipAction):
     task = flow.Param("", AnimTaskTypeChoices)
@@ -851,7 +843,7 @@ class AnimPublishAction(PublishAll):
     def run(self, button):
         super(AnimPublishAction, self).run(button)
         if self.send_blast.get():
-
+            print("OLALA L'ENCHAINEMENT")
             send_blast_action = self._parent.get_task().outputs.get_product_of_type(MayaBlastProduct,
                                                                              create=True).send_to_prod_tracker
             send_blast_action.task_status.set(self.status.get())
