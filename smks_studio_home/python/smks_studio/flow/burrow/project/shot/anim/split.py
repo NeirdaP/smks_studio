@@ -112,7 +112,7 @@ class SplitJob(MayaLocalJob):
         worker.set_progress(1, nb_steps, 'Split Layout.')
         shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
         original_first, original_last = sequence.montage.get_scene_range()
-        sequence_name = sequence.name().lower()
+        sequence_name = sequence.name()
 
         utils.open_scene(layout_scene)
 
