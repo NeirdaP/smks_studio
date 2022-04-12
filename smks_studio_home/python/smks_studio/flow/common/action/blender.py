@@ -8,6 +8,7 @@ from smks_kabaret.flow import SmksObject, SmksAction
 
 from .edit_action import EditAction, ExtensionBasedEditAction, AbstractEditor
 
+
 class SupaSaveAction(SmksAction):
     """
     Action that save the blender scene and publish the scene (and validate if the param is True)
@@ -17,6 +18,7 @@ class SupaSaveAction(SmksAction):
 
     publish_message = flow.Param('')
     validate = flow.Param(True).ui(editor='bool')
+    supervisor_review = flow.BoolParam(False).ui("Sets Status to SUP REV")
 
     def needs_dialog(self):
         return True
@@ -36,7 +38,6 @@ class SupaSaveAction(SmksAction):
             logger.info("No work file has been founded in {}, are you out of the pipeline ?", self._work)
         else:
             return work_file
-
 
     def run(self, button):
         from smks_studio.flow.common.dcc_scripts.blender import utils
@@ -60,6 +61,14 @@ class SupaSaveAction(SmksAction):
             work_file.do_publish(publish_message=self.publish_message.get(), also_validate=self.validate.get())
 
             self._work.touch()
+
+        smks_task_statuses = self.root().project().admin.task_statuses
+        task_tracker = self._work.get_task().status
+        status = smks_task_statuses.work_in_progress.get().upper()
+        if self.supervisor_review.get():
+            status = smks_task_statuses.supervisor_review.get().upper()
+
+        task_tracker.publish_status(status, self.publish_message.get())
 
 
 class BlenderContext(SmksObject):
