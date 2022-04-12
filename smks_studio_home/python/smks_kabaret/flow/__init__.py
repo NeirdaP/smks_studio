@@ -349,6 +349,12 @@ class SmksObject(six.with_metaclass(SmksObjectType, flow.Object, SmksDocumented)
                     import traceback
                     traceback.print_exc()
 
+    def add_new_relation(self, relation_type, relation_name, *relation_args, **relation_kwargs):
+        new_relation = relation_type(*relation_args, **relation_kwargs)
+        new_relation.name = relation_name
+        setattr(self.__class__, relation_name, new_relation)
+        self._relations.append(new_relation)
+
     def _destroy(self):
         for rel in self._mng.relations():
             if not isinstance(rel, flow.Child) and not isinstance(rel, flow.Param):
@@ -663,9 +669,13 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
         :param (dict) extra_filters: extra dict defined by rows_extra_filters method
         :return:
         """
-        if not filters or '*' in filters or all(filter in item_name.lower() for filter in filters):
-            return self.get_mapped(item_name)
-        return None
+        return self.get_mapped(item_name)
+
+    def _filter_names(self, names, filters, extra_filters):
+        if not filters or '*' in filters:
+            return names
+        name_filers = [f for f in filters if ':' not in f]
+        return filter(lambda x: all(f in x.lower() for f in name_filers), names)
 
     def rows_extra_filters(self):
         """
@@ -690,7 +700,8 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
             while count < page_size:
                 if page_num * page_size > map_length:
                     return
-                for name in self.mapped_names(page_num, page_size):
+                for name in self._filter_names(self.mapped_names(page_num, page_size),
+                                               filters, extra_filters):
                     item = self._filter_item(name, filters, extra_filters)
                     if item:
                         yield self.row(item)
@@ -700,7 +711,8 @@ class SmksMap(six.with_metaclass(SmksObjectType, flow.Map, SmksDocumented)):
                     i += 1
                 page_num += 1
         else:
-            for name in self.mapped_names(page_num, page_size):
+            for name in self._filter_names(self.mapped_names(page_num, page_size),
+                                           filters, extra_filters):
                 item = self._filter_item(name, filters, extra_filters)
                 if item:
                     yield self.row(item)
@@ -799,9 +811,13 @@ class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDoc
         :param (dict) extra_filters: extra dict defined by rows_extra_filters method
         :return:
         """
-        if not filters or any(filter in item_name.lower() for filter in filters):
-            return self.get_mapped(item_name)
-        return None
+        return self.get_mapped(item_name)
+
+    def _filter_names(self, names, filters, extra_filters):
+        if not filters or '*' in filters:
+            return names
+        name_filers = [f for f in filters if ':' not in f]
+        return filter(lambda x: all(f in x.lower() for f in name_filers), names)
 
     def rows_extra_filters(self):
         return dict()
@@ -821,14 +837,14 @@ class SmksDynamicMap(six.with_metaclass(SmksObjectType, flow.DynamicMap, SmksDoc
             while count < page_size:
                 if page_num * page_size > map_length:
                     return
-                for name in self.mapped_names(page_num, page_size):
+                for name in self._filter_names(self.mapped_names(page_num, page_size), filters, extra_filters):
                     item = self._filter_item(name, filters, extra_filters)
                     if item:
                         yield self.row(item)
                         count += 1
                 page_num += 1
         else:
-            for name in self.mapped_names(page_num, page_size):
+            for name in self._filter_names(self.mapped_names(page_num, page_size), filters, extra_filters):
                 item = self._filter_item(name, filters, extra_filters)
                 if item:
                     yield self.row(item)

@@ -524,6 +524,23 @@ class Tasks(SmksMap, FolderMixin):
             object_type = mapped_type
         return object_type
 
+    def _filter_names(self, names, filters, extra_filters):
+        _tagged_names = set(names)
+        _tags = self._tasks_per_tags.set_names()
+        for f in filters:
+            if f in _tags:
+                _tagged_names.intersection(self._tasks_per_tags.get_set_members(f))
+
+        filtered_names = set(super(Tasks, self)._filter_names(names, filters, extra_filters))
+
+        result = []
+        # reiterate names to keep original order
+        for name in names:
+            if name in _tagged_names or name in filtered_names:
+                result.append(name)
+
+        return result
+
     def _filter_item(self, item_name, filters, extra_filters):
         item = super(Tasks, self)._filter_item(item_name, filters, extra_filters)
         if item:
@@ -648,7 +665,7 @@ class Tasks(SmksMap, FolderMixin):
             self._tasks_per_tags.remove_set_member(tag, task.name())
 
     def filter_presets(self):
-        return list(self._tasks_per_tags.set_names())
+        return {"tags": list(self._tasks_per_tags.set_names())}
 
 
 class TasksGroupTask(Task):

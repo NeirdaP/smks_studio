@@ -6,6 +6,7 @@ from six import string_types as basestring
 
 from qtpy import QtWidgets, QtGui, QtCore
 
+import guibedos.css
 from guibedos.widgets.tag_bar import TagBar
 
 from kabaret.app.ui.gui.widgets.flow.map_field import MapField, MapFieldFilterLineEdit, MapFieldTree, MapFieldTreeItem
@@ -383,15 +384,44 @@ class SmksFilterEdit(TagBar):
     def __init__(self, parent, map_tree):
         super(SmksFilterEdit, self).__init__(parent)
         self.map_tree = map_tree
-        # self._editor.textEdited.connect(self._on_edit)
+        self._editor.lineEdit().setPlaceholderText("Filter...")
 
         self.setToolTip(
             'Filter list (not case sensitive)\n'
             'Use "1:blah" to match only first column.'
         )
+        self.setStyleSheet(guibedos.css.parse_images("""
+        QPushButton {
+            padding: 3px 17px 3px 8px;
+            margin: 0px 0px;
+            background-image: url(qss:images/close_light.png);
+            background-position: right;
+            background-repeat: none;
+        }
+        """))
+        self._settings = QtCore.QSettings()
+        self.set_tags(self._settings.value(self.map_tree.oid + '/filter_tags', []))
+        self._editor.lineEdit().setText(self._settings.value(self.map_tree.oid + '/filter_text', ""))
+
+        self._editor.editTextChanged.connect(self._on_edit)
+        self.tags_changed.connect(self._on_tags_changed)
+
+    def _apply_filter(self, tags, text):
+        if text:
+            tags.append(text)
+        self.map_tree.apply_filter(' '.join(tags))
+
+    def showEvent(self, event):
+        super(SmksFilterEdit, self).showEvent(event)
+        self._apply_filter(self.tags, self._editor.lineEdit().text())
 
     def _on_edit(self, text):
-        pass
+        self._apply_filter(self.tags, text)
+        self._settings.setValue(self.map_tree.oid + '/filter_text', text)
+
+    def _on_tags_changed(self, tags):
+        self._apply_filter(tags, self._editor.lineEdit().text())
+        self._settings.setValue(self.map_tree.oid + '/filter_tags', tags)
 
 
 class SmksMapField(MapField):
@@ -402,6 +432,7 @@ class SmksMapField(MapField):
         self._filter_edit = None
         self._children_builder = None
         self._filter = ''
+        self._filter_presets = dict()
         self._build_timer = QtCore.QTimer()
         self._build_timer.setSingleShot(True)
         super(SmksMapField, self).__init__(parent, session, oid, ui_config)
@@ -436,11 +467,13 @@ class SmksMapField(MapField):
             self._filter_edit = SmksFilterEdit(top_widget, self)
             self._filter_edit._editor.setPlaceholderText("Filter...")
             try:
-                self._filter_edit.autocompletables = self.session.cmds.Flow.call(self.oid, "filter_presets", [], dict())
+                self._filter_presets = self.session.cmds.Flow.call(self.oid, "filter_presets", [], dict())
             except AttributeError:
                 pass
+            else:
+                self._filter_edit.autocompletables = sum(self._filter_presets.values(), start=[])
+
             top_layout.addWidget(self._filter_edit, 50)
-            self._filter_edit.setStyleSheet("")
 
         self.setIcon(0, self._get_config_icon())
         self.setText(0, self._label)
@@ -457,7 +490,16 @@ class SmksMapField(MapField):
                 self._build_timer.start(5)
 
     def apply_filter(self, filter):
-        self._filter = filter
+        filter_list = filter.split(' ')
+        # formatted_filter = ""
+        # for f in filter_list:
+        #     formatted_f = f
+        #     for attribute, presets in self._filter_presets.items():
+        #         if f in presets:
+        #             formatted_f = "{}|{}:{}".format(f, attribute, f)
+        #             break
+        #     formatted_filter += formatted_f
+        self._filter = filter  # formatted_filter
         self.update_content()
 
     def build_children(self):
