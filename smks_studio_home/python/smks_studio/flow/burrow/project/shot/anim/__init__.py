@@ -853,7 +853,7 @@ class AnimPublishAction(PublishAll):
     def run(self, button):
         super(AnimPublishAction, self).run(button)
         if self.send_blast.get():
-            print("OLALA L'ENCHAINEMENT")
+
             send_blast_action = self._parent.get_task().outputs.get_product_of_type(MayaBlastProduct,
                                                                              create=True).send_to_prod_tracker
             send_blast_action.task_status.set(self.status.get())
