@@ -1075,10 +1075,11 @@ def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export
                               end=end, selected=True)
 
 
-def apply_pipeline_scale(objects, ext, export_origin, scale_info):
+def apply_pipeline_scale(objects, ext, export_origin, scale_info, apply_transform=True):
     """
     Apply the proper scale considering the export origin and the scale that has already been applied.
     Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param apply_transform: Apply transforms (freeze transform for Maya guys)
     :param list objects: Objects imported which the scale will be apply
     :param str ext: Extension of the import (can be .abc, .fbx)
     :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
@@ -1097,7 +1098,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
         else:
             scale = 1 * (1 / scale_info)
 
-    apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=True)
+    apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=apply_transform)
     return scale, objects
 
 
