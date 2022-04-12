@@ -520,8 +520,9 @@ class MayaLayoutActor(MayaActor):
 
         from smks_core.rigging.actor import actorize
         try:
-            from smks_core.rigging.naming import get_convention
-        except ImportError:
+            from smks_core.naming_conventions import get_convention
+        except ImportError as e:
+            print(e)
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -564,8 +565,10 @@ class MayaLayoutActor(MayaActor):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True) +
-                      cmds.listRelatives(meshes, allDescendents=True, f=True))
+        shapes_to_keep = cmds.listRelatives(to_keep, shapes=True, f=True) or []
+        meshes_to_keep = cmds.listRelatives(meshes, allDescendents=True, f=True) or []
+        to_keep = set(shapes_to_keep + meshes_to_keep)
+
 
         for existing in cmds.ls("::*", l=True, geometry=True, transforms=True):
             if all(existing not in tk for tk in to_keep):
@@ -669,8 +672,9 @@ class MayaGPUActor(MayaActor):
 
         from smks_core.rigging.actor import actorize
         try:
-            from smks_core.rigging.naming import get_convention
-        except ImportError:
+            from smks_core.naming_conventions import get_convention
+        except ImportError as e:
+            print(e)
             from smks_core.naming import get_convention
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
@@ -777,7 +781,7 @@ class MayaGPUCacheActor(MayaActor):
         source = self.main_source.get()
         self.file.pull_empty()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
         self.pre_configure_scene(job, worker)

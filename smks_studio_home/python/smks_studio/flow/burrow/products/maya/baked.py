@@ -29,7 +29,7 @@ class MayaAlembicGPUCache(MayaProduct):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.get_direct_read_path())
         maya_utils.reap_references(worker.message)
@@ -48,7 +48,7 @@ class MayaAlembicBaked(MayaProduct):
     # Scale maya scene to transform dm into meter,
     # see https://www.fevrierdorian.com/blog/post/2020/05/16/La-ferme-de-rendu-seconde-partie-Les-jobs
     # also see https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
-    origin_export = flow.Param("Maya").ui(editable=False)
+    export_origin = flow.Param("Maya").ui(editable=False)
     scale_info = flow.Param(0.1).ui(editable=False)
 
     def _injection_provider(self, slot_name, default_type):
@@ -66,7 +66,7 @@ class MayaAlembicBaked(MayaProduct):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         maya_utils.reap_references(worker.message)
         worker.set_progress(1, 2, 'Baking Scene.')
@@ -109,7 +109,7 @@ class CameraBaked(MayaAnimBaked):
         source = self.main_source.get()
         product_file = self.file.path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
         range = self._shot.get_range_with_preroll()
 
@@ -163,9 +163,9 @@ class MayaActorAnimBaked(MayaAnimBaked):
         namespace = self.namespace.get()
         asset_name = self.asset_from.get().name()
         filepath = self.file_path()
-        scale = self.SCALE
+        scale = self.scale_info.get()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_scene(source.get_direct_read_path(), self.get_maya_settings(), worker.message)
 
         root = maya_utils.reference_roots(namespace)

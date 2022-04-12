@@ -461,8 +461,8 @@ class Shot(TasksGroupTask):
 
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
     TASK_TYPES = {
-        "Layout": LayoutTask,
-        "Confo_Layout": ConfoLayoutTask,
+        # "Layout": LayoutTask, Didn't work for shot now
+        # "Confo_Layout": ConfoLayoutTask, Also the same for this one
         "Camera": CameraTask,
         "Animation": AnimTask,
         "Confo_Anim": ConfoAnimTask,
@@ -513,7 +513,7 @@ class Shot(TasksGroupTask):
     def get_task_order(self, task):
         return self.TASKS_ORDER.get(task.__class__, 50) + (1 if 'confo' in task.name().lower() else 0)
 
-    def sd_id_matching(self, for_asset_parent=None):
+    def scene_description_id_matching(self, for_asset_parent=None):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
         """
@@ -1327,7 +1327,7 @@ class UbiPrevizGPUIngest(MayaAlembicGPUCache):
         self.file.pull_empty()
         product_file = self.file.working_path()
 
-        worker.set_progress(0, 2, 'Opening Scene.')
+        worker.set_progress(0.5, 2, 'Opening Scene.')
         maya_utils.open_new_scene('', self.get_maya_settings(), worker.message)
         maya_utils.import_file(source.file.working_path())
         first, last = self._asset.montage.get_scene_range()
@@ -1981,7 +1981,7 @@ class AddShot(AddTask):
     ICON = 'add'
     _shots = flow.Parent()
 
-    CANCEL, OK, OK_GO_TO = "Cancel", "Add shot", "Add shot and Open it"
+    CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add shot", "Add shot and keep going"
 
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
     task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
@@ -1991,7 +1991,7 @@ class AddShot(AddTask):
         :return: list of button name
         """
         self.message.set("<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
-        return [self.CANCEL, self.OK, self.OK_GO_TO]
+        return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
 
     def get_shots(self):
         """
@@ -2014,12 +2014,10 @@ class AddShot(AddTask):
                 self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
-                shot = shots.add(shot_name)
+                shots.add(shot_name)
             shots.touch()
 
-        if button is self.OK_GO_TO:
-            return self.get_result(close=True, goto=shot.oid())  # Will enter in the last shot
-        else:
+        if button is self.OK_N_KEEP_GOING:
             return self.get_result(close=False)
 
 

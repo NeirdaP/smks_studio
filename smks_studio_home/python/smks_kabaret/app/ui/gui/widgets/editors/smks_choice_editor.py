@@ -40,7 +40,7 @@ class SmksChoiceEditor(ChoiceValueEditor):
                 self.setCurrentIndex(i)
                 choice_undefined = False
 
-        if choice_undefined:
+        if choice_undefined and self.currentText() in choices:
             self.apply()
             logger = logging.getLogger("kabaret")
             logger.debug("Warning : Default value has been set automatically. \n"

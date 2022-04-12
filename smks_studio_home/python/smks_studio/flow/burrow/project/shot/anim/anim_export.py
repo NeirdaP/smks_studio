@@ -544,7 +544,6 @@ class MayaPreBakeProduct(MayaAnimProduct):
         :return: produced works and products (cam_work, cam_product, cam_bake, cam_attributes)
         :rtype: tuple[MayaAnimCamWork, CameraAnimMayaProduct, CameraBaked, CameraAttributesJsonProduct]
         """
-        import maya.cmds as cmds
         from .camera import (
             CameraTask, MayaAnimCamWork, CameraAnimMayaProduct,
             CameraBaked, CameraAttributesJsonProduct
