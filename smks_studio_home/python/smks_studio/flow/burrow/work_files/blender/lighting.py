@@ -2046,12 +2046,15 @@ class BlenderLightingWork(BlenderWork):
                 bpy.ops.outliner.orphans_purge()  # Delete camera cache file
 
         product = input.product.get()
+        product_path = product.get_direct_read_path()
+        ext = os.path.splitext(product_path)[-1]
 
         root_col = create_collection(self.default_collection_name(), suffix=False)
         cam_col = create_collection("CM", suffix=False, parent=root_col)
         set_active_collection(cam_col.name)
-        import_alembic(product.get_direct_read_path(), "", SKIP_IF_EXISTS,
-                       set_frame_range=False)
+        imported = import_alembic(product_path, "", SKIP_IF_EXISTS, set_frame_range=False)
+        blender_utils.apply_pipeline_scale([bpy.context.object], ext, product.export_origin.get(),
+                                           product.scale_info.get(), apply_transform=False)
 
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
