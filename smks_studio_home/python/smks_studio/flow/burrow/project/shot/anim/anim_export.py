@@ -174,7 +174,7 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
 
-        source = self._task.get_product_of_type(MayaPreBakeProduct)
+        source = self._task.get_product_of_type(MayaPreBakeProduct, create=True)
 
         max = 1 + len(self.anim_actor.get())
 
