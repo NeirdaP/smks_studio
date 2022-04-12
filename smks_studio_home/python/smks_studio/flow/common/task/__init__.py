@@ -431,48 +431,12 @@ class Task(SmksObject, FolderMixin):
                 print("Cannot post comment !")
 
     def get_prod_tracker_task(self):
-
         """
-        Gets the task infos from prod tracker, if it can't find anything, returns None
-        :return: prod tracker's task dict, if nothing was found in prod tracker, returns None
+        Override this by returning the prod tracker dict you want to associate with this task
+        Returning an empty dict or NoneType will make the task disconnected from prod tracker
+        :return: prod tracker's task dict
         :rtype: dict or None
         """
-        from smks_studio.flow.common.prod_trackers import InvalidIDError
-        from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
-
-        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
-
-        prod_tracker = self.root().project().production_tracker_client()
-        if isinstance(self, ShotProductTask):
-            shot = self.get_shot()
-            if shot.is_sequence():
-                sequence = shot
-                film = sequence.get_film()
-                try:
-                    task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
-                        task_name=self.name(),
-                        episode_name=film.name(),
-                        sequence_name=sequence.name(),
-                        shot_name=self.root().project().admin.production_tracker.sequence_name.get()
-                    )
-                    return task_dict
-                except InvalidIDError as e:
-                    logger.debug(e)
-                    return
-
-            else:
-                film = shot.get_film()
-                sequence = shot.get_sequence()
-                try:
-                    task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
-                        task_name=self.name(),
-                        episode_name=film.name(),
-                        sequence_name=sequence.name(),
-                        shot_name=shot.name()
-                    )
-                    return task_dict
-                except InvalidIDError as e:
-                    logger.debug(e)
-                    return
+        return dict()
 
 

@@ -810,6 +810,9 @@ class SendBlastToProdTrackerValue(SendToProdTrackerValue):
 
 
 class AnimPublishAction(PublishAll):
+    """
+    We override Publish action as we need to specify what status task to change as Anim has multiple task trackers
+    """
 
     status = indexed_relation(flow.Param("", AnimPublishTaskStatusChoice), 4)
     task = indexed_relation(flow.Param("", AnimTaskTypeChoices).ui(tooltip="Task to change the status"), 4)
