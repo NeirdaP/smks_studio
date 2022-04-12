@@ -21,7 +21,6 @@ class Launchers(SmksObject):
 
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
     rumba = flow.Child(OpenEmptyRumbaAction).ui(group='3D')
-    max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
     guerilla = flow.Child(OpenGuerillaAction).ui(group='3D', hidden=OpenGuerillaAction.get_default_executable('') is None)
     z_brush = flow.Child(OpenZbrushAction).ui(group='3D', hidden=OpenZbrushAction.get_default_executable('') is None)
     substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.get_default_executable('') is None)
@@ -61,3 +60,9 @@ class Launchers(SmksObject):
 
     def get_library(self):
         return get_default_library(self.root())
+
+    def path(self):  # compatibility for certain Editors which need edition path
+        logging.getLogger("kabaret.smks_studio.appz").warning(
+            "This function Launchers.path() should not be called."
+        )
+        return os.path.expanduser("~")
