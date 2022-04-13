@@ -568,8 +568,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             messager("Collection {} already exists".format(collection_name))
             continue
 
-        col.name = collection_name
-
         if instanciate:
             print("Search for %s" % collection_name)
             try:
@@ -590,13 +588,13 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             else:
                 print("FOUND {}".format(instance))
 
-            print("INSTANTIATE {}".format(collection_name))
+            print("INSTANTIATE {} with {}".format(collection_name, col.name))
             if not instance or instance.instance_type != "COLLECTION":
                 instance = bpy.data.objects.new(collection_name, None)
                 instance.instance_type = "COLLECTION"
 
             try:
-                existing_collection = bpy.data.collections[col.name]
+                existing_collection = bpy.data.collections[collection_name]
             except KeyError:
                 pass
             else:
@@ -618,11 +616,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             cols.add(instance)
 
         else:
+            col.name = collection_name
             print("LINK Collection {}".format(col))
             destination.children.link(col)
 
             col.make_local()
-            col.name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
             for child in col.children:
                 child.make_local()
