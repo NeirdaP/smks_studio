@@ -236,10 +236,9 @@ class RenderTaskStatusChoice(SmksTaskStatusChoice):
 class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
-    status = indexed_relation(flow.Param("", LightingTaskStatusChoice).ui(label="Lighting"), 1)
-    render_status = indexed_relation(flow.Param("", RenderTaskStatusChoice).ui(label="Render"), 1)
+    status = indexed_relation(flow.Param("", LightingTaskStatusChoice).ui(label="Lighting", hidden=True), 1)
+    render_status = indexed_relation(flow.Param("", RenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
     reinit_render_products = flow.Child(ReinitRenderProductsAction)
-
 
     with flow.group("Pipe Stuff"):
         get_keylight = flow.Child(GetKeyLights)

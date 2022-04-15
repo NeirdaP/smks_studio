@@ -537,7 +537,7 @@ class BurrowProject(SmksProject):
         else:
             client = self.admin.production_tracker.kitsu
 
-        if self._prod_tracker_attempt < 2 and auto_connect and not client.is_connected():
+        if self._prod_tracker_attempt < 1 and auto_connect and not client.is_connected():
             try:
                 client.connect()
             except Exception:
