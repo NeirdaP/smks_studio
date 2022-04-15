@@ -118,18 +118,13 @@ class KitsuClient(ProdTrackerClient):
         self._persons = dict()
         self._current_user = None
         self.logger = logging.getLogger("kabaret.smks_studio.kitsu")
-        self.failed_connection_attempt = 0
 
     def connect(self):
+
         gazu.client.set_host("%s/api" % self.kitsu_url.get())
 
-        if self.failed_connection_attempt > 0:
-            return
-
         if not gazu.client.host_is_up():
-            self.logger.warning("Cannot access to Kitsu. Restart Kabaret if you want to retry the connection")
-            self.failed_connection_attempt += 1
-            return
+            raise ConnectionError("Cannot access to Kitsu. Restart Kabaret if you want to retry the connection")
 
         if self._token.get():
             gazu.client.set_tokens(self._token.get())
@@ -144,7 +139,7 @@ class KitsuClient(ProdTrackerClient):
 
         self.project = gazu.project.get_project_by_name(self.project_name.get())
         if not self.project:
-            raise ConnectionError("Cannot found project %s in Kitsu" % self.project_name.get())
+            raise ConnectionError("Cannot find project %s in Kitsu" % self.project_name.get())
         else:
             self._update_status()
 
