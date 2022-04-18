@@ -212,7 +212,7 @@ class Muster(SmksObject):
     MAX_JOBS = 2
 
     open_console = flow.Child(OpenMusterConsoleAction)
-    config = flow.Child(MusterConfig)
+    config = flow.Child(MusterConfig)  # type: MusterConfig
     log = flow.Child(Log)
 
     _pools = flow.Param(['SUPA_ALL', 'SUPAFARM', 'NUKE'])
@@ -227,6 +227,29 @@ class Muster(SmksObject):
 
     def _log(self, event_name, details):
         self.log.add_entry(event_name, details)
+        
+    def install_muster_api(self):
+        import sys
+        sys.path.append(self.config.sdk_path.get())
+        os.environ["PATH"] += ";" + self.config.install_path.get()
+        import MClientAPI
+        err = MClientAPI.InitializeLibrary("")
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+        session = MClientAPI.InitializeSession()
+
+        address = str(self.config.server_address.get())
+        port = int(self.config.server_port.get())
+
+        err = MClientAPI.Connect(session, address, port)
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+
+        username, password = "trobin", "supamonk09,"
+        err = MClientAPI.Authenticate(session, username, password)
+        if err.getErrorCode() != 0:
+            raise RuntimeError(err.getDescription())
+        return MClientAPI, session
 
     def fetch_pools(self, update=False):
         from smks_studio.flow.muster.worker import fetch_pools
