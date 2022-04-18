@@ -1397,9 +1397,7 @@ def bake_constrained_ctrls(*args, **kwargs):
     """
     It will bake all controllers connected to a constraint not referenced.
     May not work if a constraint is not directly connected to the attribute
-    constraintParentInverseMatrix (How can we make it more robust?)
-
-    UPDATE: maybe obsolete, too dangerous to bake all constraints before a real bake
+    con/straintParentInverseMatrix (How can we make it more robust?)
     """
     try:
         messager = kwargs.pop("messager")
