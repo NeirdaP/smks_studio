@@ -371,6 +371,7 @@ class BlenderWork(Work):
         self.configure_blender_render_from_project(scene)
         self.configure_cycles_default_settings(scene)
 
+        # Old copy pasta, maybe we need to clean it because it's already done
         scene.view_layers[0].name = "All"
 
         project = self.root().project()
