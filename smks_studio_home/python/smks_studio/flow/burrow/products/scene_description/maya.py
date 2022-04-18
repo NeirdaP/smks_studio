@@ -71,6 +71,7 @@ class MayaSceneDescription(SceneDescriptionJson):
 
         assetRoot = assetRoot[0]
         for rel in maya_utils.get_relatives(assetRoot):
+            # TODO: use a clean system to take the main position controller
             if rel.endswith('%s:c_traj_anim*' % scene_reference_id):
                 assetRoot = rel
                 break
@@ -88,6 +89,7 @@ class MayaSceneDescription(SceneDescriptionJson):
                 continue
             if namespace == scene_reference_id:
                 continue
+            # TODO: use a clean system to take the main position controller
             world = cmds.ls("%s:c_traj_anim*" % namespace)
             if world:
                 world = world[0]
