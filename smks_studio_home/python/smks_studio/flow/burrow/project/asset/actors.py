@@ -1169,7 +1169,8 @@ class ActorizationTask(AssetProductTask):
     add_actors_action = flow.Child(AddActorsAction).ui(label="Add Actors...")
     build_actors_action = flow.Child(BuildActorsAction).ui(label="Build Actors...")
     sanity_check_jobs = flow.Child(ActorSanityCheckJobs)
-    alembic_from_double_export = flow.BoolParam().ui(icon="actor")
+    alembic_from_double_export = flow.BoolParam().ui(icon="actor", tooltip="This option allow to make a double alembic export by geocache "
+                                                                           "before exporting meshes into the Maya GPU Actor")
 
     def __init__(self, parent, name):
         super(ActorizationTask, self).__init__(parent, name)
