@@ -471,6 +471,9 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
     def get_project_path(self):
         return ''
 
+    def get_on_render_start_callback_oid(self):
+        return "{}/on_render_start".format(self._task.oid())
+
     def get_on_render_end_callback_oid(self):
         return "{}/on_render_end".format(self._task.oid())
 
