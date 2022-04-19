@@ -51,7 +51,7 @@ def install_python_environment(job=None):
         for path in list(sys.path):
             if 'smks_studio' in path:
                 sys.path.remove(path)
-        sys.path.append(smks_path)
+    sys.path.append(smks_path)
     return smks_path
 
 
@@ -132,6 +132,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                 # execute the script
                 self.env_oid = job.attributeGetString("ENV_OID")
                 self.env = self.get_actor('Flow').get_object(self.env_oid)
+
                 try:
                     executable = self.env.get_editor()
                     return executable
@@ -147,8 +148,8 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         self.WorkerSession = WorkerSession
         self.session = None
-        self.setID(2045)
-        self.setName("SMKS Blender")
+        self.setID(44449)
+        self.setName("SMKS Blender TEST")
         self.setIconFilename("blender.png")
         self.setDescription("Blender render")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
@@ -190,16 +191,41 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         self.addMapping("BLENDEROUTPUT", "output_folder")
 
         ''' Additional flags '''
-        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS","Custom flags","Specify additional flags to concatenate to the command line","",1,0,0)
-        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
-        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
-        cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
-                                                             "Specify the arguments to send to cluster", "0", 1, 0, 0)
+        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS",
+                                                       "Custom flags",
+                                                       "Specify additional flags to concatenate to the command line",
+                                                       "",
+                                                       1, 0, 0)
+
+        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH",
+                                                     "smks_studio path",
+                                                     "Specify smks_studio module path",
+                                                     SMKS_PYTHON_PATH,
+                                                     1, 0, 0)
+
+        end_callback_oid = MTemplateAPI.MTemplateItemString("END_CALLBACK_OID",
+                                                                "End callback oid",
+                                                                "End callback oid",
+                                                                "",
+                                                                1, 0, 0)
+
+        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID",
+                                                        "Environment oid",
+                                                        "Specify the Environment oid",
+                                                        "0",
+                                                        1, 0, 0)
+
+        cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS",
+                                                             "Cluster arguments",
+                                                             "Specify the arguments to send to cluster",
+                                                             "0",
+                                                             1, 0, 0)
 
         self.addSubmissionAdditionalItem("Custom flags",customFlags)
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
+        self.addSubmissionItem(end_callback_oid)
 
         ''' Windows support '''
         self.platformWindows.setPlatformEnabled(True)
@@ -306,6 +332,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         renderOutpath = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUT"))
         renderOutFilename = job.attributeGetString(manager.resolveMappingToJob(self.getID(), "BLENDEROUTPUTFILE"))
+
         if renderOutFilename:
             renderOutpath = os.path.join(renderOutpath, renderOutFilename)
 

@@ -249,15 +249,13 @@ class LightingTask(BaseLightingTask):
     def get_default_work_type(self, for_basename=''):
         return BlenderLightingWork
 
-    def handle_render_end(self, job_id):
-        print(job_id)
+    def on_render_end(self, job_id):
         muster = self.root().project().muster
         MClientAPI, session = muster.install_muster_api()
         from smks_studio.flow.muster.worker.utils import get_job_path
         job = MClientAPI.MJob()
         err = MClientAPI.GetJob(session, job, job_id)
         self.status.publish_status("TO CHECK", "YAY")
-        print(job_id, get_job_path(session, job))
 
     def on_validate(self, product):
         """

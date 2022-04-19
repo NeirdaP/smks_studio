@@ -1115,6 +1115,14 @@ class MusterSubmitGroup(flow.Object):
         '''
         raise NotImplementedError()
 
+    def get_on_render_end_callback(self):
+        """
+        Must return the callback launched when render ends
+        :return: callback
+        :rtype: func
+        """
+        raise NotImplementedError()
+
     def get_maya_settings(self):
         parent = self._mng.parent
         while parent:
@@ -1147,10 +1155,11 @@ class MusterSubmitGroup(flow.Object):
         environment = self.get_environment(scene_object)
 
         template_params = {
-            'KABARET_CLUSTER_ARGS':
-                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-            'ENV_OID': ('string', environment.oid() if environment else ''),
-            'JOBS_OID': ('string', self.jobs.oid()),
+            "KABARET_CLUSTER_ARGS":
+                ("string", json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+            "ENV_OID": ("string", environment.oid() if environment else ""),
+            "JOBS_OID": ("string", self.jobs.oid()),
+            "END_CALLBACK_OID": ("string", self.get_on_render_end_callback().oid())
         }
 
         job_ids = self._submit_job(
