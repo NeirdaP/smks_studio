@@ -71,7 +71,8 @@ class MayaSceneDescription(SceneDescriptionJson):
 
         assetRoot = assetRoot[0]
         for rel in maya_utils.get_relatives(assetRoot):
-            if rel.endswith('%s:WORLD' % scene_reference_id):
+            # TODO: use a clean system to take the main position controller
+            if rel.endswith('%s:c_traj_anim*' % scene_reference_id):
                 assetRoot = rel
                 break
 
@@ -88,7 +89,8 @@ class MayaSceneDescription(SceneDescriptionJson):
                 continue
             if namespace == scene_reference_id:
                 continue
-            world = cmds.ls("%s:WORLD" % namespace)
+            # TODO: use a clean system to take the main position controller
+            world = cmds.ls("%s:c_traj_anim*" % namespace)
             if world:
                 world = world[0]
                 similar_transforms = maya_utils.get_world_transformations(world)
@@ -97,6 +99,8 @@ class MayaSceneDescription(SceneDescriptionJson):
                 if maya_utils.compare_transformations(similar_transforms, transform):
                     maya_utils.unload_reference(scene_reference_id)
                     return
+            else:
+                logger.warning("Cannot find main controller for {}".format(namespace))
 
         maya_utils.move_to_matrix_position(
             assetRoot,

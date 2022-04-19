@@ -387,7 +387,7 @@ class BaseMayaContextTools(MayaContext):
 
 class MayaAnimWork(MayaWork):
 
-    _shot = flow.Parent(4)
+    _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
 
     def get_maya_settings(self):
@@ -690,7 +690,8 @@ class MayaAnimWork(MayaWork):
         if isinstance(camera_parent, list):
             camera_parent = camera_parent[0]
 
-        if not self._shot.is_sequence():  # If Anim Shot
+        if not self._shot.is_sequence() and \
+                not self._shot._film.settings.global_settings.use_one_cam_per_sequence.get():  # If Anim Shot and not cam per shot
             self.load_shot_sounds()
             self.load_shot_camera(self._shot, camera_parent, worker.message)
 
