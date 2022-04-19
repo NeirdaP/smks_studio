@@ -203,6 +203,12 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                                                      SMKS_PYTHON_PATH,
                                                      1, 0, 0)
 
+        start_callback_oid = MTemplateAPI.MTemplateItemString("START_CALLBACK_OID",
+                                                              "Start callback oid",
+                                                              "Start callback oid",
+                                                              "",
+                                                              1, 0, 0)
+
         end_callback_oid = MTemplateAPI.MTemplateItemString("END_CALLBACK_OID",
                                                             "End callback oid",
                                                             "End callback oid",
@@ -225,6 +231,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
+        self.addSubmissionItem(start_callback_oid)
         self.addSubmissionItem(end_callback_oid)
 
         ''' Windows support '''

@@ -230,6 +230,33 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
         return MTemplateAPI.MTemplateError()
 
     def onJobStart(self, job):
+        import subprocess
+        import json
+
+        smks_path = muster_install_python_environment(job)
+        python_env = os.environ.copy()
+        python_env["PYTHONPATH"] = smks_path
+        cluster_args = job.attributeGetString("KABARET_CLUSTER_ARGS")
+        cluster_args = json.loads(cluster_args)
+
+        python_env.update(dict(
+            KABARET_HOST=cluster_args[0],
+            KABARET_PORT=cluster_args[1],
+            KABARET_CLUSTER_NAME=cluster_args[2],
+            KABARET_DB=cluster_args[3],
+            KABARET_PASS=cluster_args[4] if len(cluster_args) > 4 else "",
+        ))
+
+        start_callback = job.attributeGetString("START_CALLBACK_OID")
+        python2dir = os.getenv("PYTHON2DIR", "C:/software/PythonKBR")
+        if not os.path.isdir(python2dir):
+            python2dir = "I:/bin/PythonKBR"
+        subprocess.Popen([
+            "{}/{}".format(python2dir, "python"), "-m",
+            "smks_studio.bash.execute_flow_method",
+            "{}".format(start_callback), json.dumps([job.getJobId()])
+        ], env=python_env)
+
         return MTemplateAPI.MTemplateError()
 
     def onJobCompleted(self, job):

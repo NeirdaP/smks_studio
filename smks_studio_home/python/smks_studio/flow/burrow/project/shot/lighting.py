@@ -249,6 +249,9 @@ class LightingTask(BaseLightingTask):
     def get_default_work_type(self, for_basename=''):
         return BlenderLightingWork
 
+    def on_render_start(self, job_id):
+        self.status.publish_status(self.root().project().admin.task_statuses.render.get().upper())
+
     def on_render_end(self, job_id):
         muster = self.root().project().muster
         MClientAPI, session = muster.install_muster_api()
@@ -256,8 +259,6 @@ class LightingTask(BaseLightingTask):
         job = MClientAPI.MJob()
         err = MClientAPI.GetJob(session, job, job_id)
         error_code = err.getErrorCode()
-        print("AAAAAAAAAAAAAAA")
-        print(error_code)
         task_statuses = self.root().project().admin.task_statuses
         if error_code == 0:
             self.status.publish_status(task_statuses.to_check.get().upper())

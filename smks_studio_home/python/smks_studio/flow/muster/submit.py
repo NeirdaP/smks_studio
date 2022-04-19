@@ -1115,6 +1115,15 @@ class MusterSubmitGroup(flow.Object):
         '''
         raise NotImplementedError()
 
+    def get_on_render_start_callback_oid(self):
+        """
+        Must return the callback oid launched when render starts
+        :return: callback oid
+        :rtype: str
+        """
+
+        raise NotImplementedError()
+
     def get_on_render_end_callback_oid(self):
         """
         Must return the callback oid launched when render ends
@@ -1159,6 +1168,7 @@ class MusterSubmitGroup(flow.Object):
                 ("string", json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
             "ENV_OID": ("string", environment.oid() if environment else ""),
             "JOBS_OID": ("string", self.jobs.oid()),
+            "START_CALLBACK_OID": ("string", self.get_on_render_start_callback_oid()),
             "END_CALLBACK_OID": ("string", self.get_on_render_end_callback_oid())
         }
 
