@@ -117,7 +117,6 @@ class CameraBaked(MayaAnimBaked):
             camera = maya_utils.get_camera(self._shot.get_cameras())
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
-
         self._task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
 
         worker.set_progress(1, 2, 'Baking Camera %s' % camera)
