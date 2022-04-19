@@ -23,16 +23,14 @@ from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRende
 from smks_studio.flow.common.action.blender import SupaSaveAction
 
 
-
 def repath_broken_textures(job, messager=None):
     import tempfile
     import shutil
     from smks_studio.utils.file import is_image
 
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
-    from smks_studio.utils.file import compute_smart_path, make_smart_path
     import bpy
-
+    logger = logging.getLogger('kabaret.smks_studio.blender')
     project_disk, project_folder = os.path.splitdrive(bpy.data.filepath)
     project_disk = project_disk + '\\'
 
@@ -55,7 +53,7 @@ def repath_broken_textures(job, messager=None):
                 try:
                     surfacing = asset.get_task("Surfacing")
                 except flow.MappedNameError:
-                    pass
+                    logger.error("There are no Surfacing task")
                 else:
                     for output in surfacing.outputs.mapped_items():
                         if output.folder.can_publish()[0]:
@@ -67,7 +65,7 @@ def repath_broken_textures(job, messager=None):
                                             ignore=lambda dir, files:
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
-                            print("COPY !", path, copy_dir)
+                            logger.debug("COPY !", path, copy_dir)
                             output.file.do_publish("Auto Publish", True)
                             shutil.rmtree(path)
                             shutil.copytree(copy_dir, path,
@@ -75,10 +73,10 @@ def repath_broken_textures(job, messager=None):
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
                         else:
-                            textures_path = output.get_direct_read_path("hi")
+                            textures_path = output.get_direct_read_path()
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
                                 output.generate_multi_resolutions(asynchrone=False)
-                                textures_path = output.get_direct_read_path("hi")
+                                textures_path = output.get_direct_read_path()
                             if basename in os.listdir(textures_path):
                                 new_path = os.path.join(textures_path, basename)
 
