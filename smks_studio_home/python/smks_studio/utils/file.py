@@ -14,6 +14,12 @@ ENV_VAR_MATCHER = None
 
 
 def is_image(file):
+    """
+    Check if the given file is an image by checking the extension
+    :param (str) file: File name with its extension
+    :return: True if the file is an image
+    :rtype: bool
+    """
     return any(file[-6:].lower().endswith(ext) for ext in IMG_EXTS)
 
 
