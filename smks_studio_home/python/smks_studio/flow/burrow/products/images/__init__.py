@@ -117,9 +117,11 @@ class TexturesFolder(ReviewableFolder):
 class TexturesFolderProduct(FolderProduct):
     FAMILY = 'Textures'
 
-    LOW_DIR = "lo"
-    MIDDLE_DIR = "md"
-    HIGH_DIR = "hi"
+    LOW_DIR = "512"
+    MIDDLE_LOW_DIR = "1024"
+    MIDDLE_DIR = "2048"
+    MIDDLE_HIGH_DIR = "3072"
+    HIGH_DIR = "4096"
 
     update_action = flow.Child(flow.Action).ui(hidden=True)
     generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
@@ -158,39 +160,22 @@ class TexturesFolderProduct(FolderProduct):
         return
 
     def on_validate(self, file):
-        import time
         super(TexturesFolderProduct, self).on_validate(file)
-        if os.path.isdir(self.folder.get_direct_read_path()):
-            self.generate_multi_resolutions(asynchrone=True)
-            time.sleep(4)
-        self.files_list.set(dict())
-        for root, folders, files in os.walk(self.path()):
-            ok = True
-            for part in root.split(os.path.sep):
-                if part == 'VERSIONS' or part.startswith('.'):
-                    ok = False
-                    break
-            if not ok:
-                continue
-            for file in files:
-                if file.startswith('.'):
-                    continue
-                self.files_list.set_key(file, os.path.join(root, file))
 
-    def generate_multi_resolutions(self, asynchrone=False):
+        if os.path.isdir(self.folder.get_direct_read_path()):
+            self.clean_channel_for_gray_image()
+            self.ensure_resolution_folder()
+            self.generate_multi_resolutions(asynchrone=True)
+
+    def ensure_resolution_folder(self):
+        """
+        Ensure the folder HIGH DIR (the original one) have all the image, if not, it will move
+        all images of the source root into it
+        """
         import shutil
         from smks_studio.utils.file import is_image
 
-        if asynchrone:
-            threading.Thread(target=self.generate_multi_resolutions, args=[]).start()
-            return
-
-        from smks_studio.utils.image import reduce_images_from_folder
         src_path = self.folder.get_version_path("VALID")
-        if not src_path or not os.path.isdir(src_path):
-            return
-        logger = logging.getLogger("kabaret.smks_studio.image")
-
         sources_path = os.path.join(src_path, self.HIGH_DIR)
         if not os.path.exists(sources_path):
             os.makedirs(sources_path)
@@ -198,11 +183,56 @@ class TexturesFolderProduct(FolderProduct):
                 if is_image(image):
                     shutil.move(os.path.join(src_path, image), os.path.join(sources_path, image))
 
-        reduce_images_from_folder(sources_path, os.path.join(src_path, self.MIDDLE_DIR),
-                                  2048, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
-        reduce_images_from_folder(sources_path, os.path.join(src_path, self.LOW_DIR),
-                                  512, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50+progress * 50)))
+    def clean_channel_for_gray_image(self):
+        logger = logging.getLogger("kabaret.smks_studio.image")
+
+        src_path = self.folder.get_version_path("VALID")
+        if not src_path or not os.path.isdir(src_path):
+            logger.warning("There are no source path for generate resolutions")
+            return
+        from smks_studio.utils.file import is_image
+        from qtpy import QtCore, QtGui
+
+        source_path = os.path.join(src_path, self.HIGH_DIR)
+        images = os.listdir(source_path)
+        for i, src_file in enumerate(images):
+            image_path = os.path.join(source_path, src_file)
+            if os.path.isfile(image_path) and is_image(image_path):
+                img = QtGui.QImage(image_path)
+                if img.isGrayscale():
+                    img.save(image_path)
+
+    def generate_multi_resolutions(self, asynchrone=False):
+        if asynchrone:
+            threading.Thread(target=self.generate_multi_resolutions, args=[]).start()
+            return
+        from smks_studio.utils.image import reduce_images_from_folder
+        logger = logging.getLogger("kabaret.smks_studio.image")
+        src_path = self.folder.get_version_path("VALID")
+        if not src_path or not os.path.isdir(src_path):
+            logger.warning("There are no source path for generate resolutions")
+            return
+
+        sources_path = os.path.join(src_path, self.HIGH_DIR)
+
+        reduce_images_from_folder(sources_path,
+                                  destination_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
+                                  new_resolution=int(self.MIDDLE_LOW_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
+        reduce_images_from_folder(sources_path,
+                                  destination_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
+                                  new_resolution=int(self.MIDDLE_HIGH_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
+        reduce_images_from_folder(sources_path,
+                                  destination_path=os.path.join(src_path, self.MIDDLE_DIR),
+                                  new_resolution=int(self.MIDDLE_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 25 + progress * 50)))
+        reduce_images_from_folder(sources_path,
+                                  destination_path=os.path.join(src_path, self.LOW_DIR),
+                                  new_resolution=int(self.LOW_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50 + progress * 50)))
         logger.info("Multi resolution textures created\nprogress:100")
+
 
 
 class AnimChoiceOption(flow.values.ChoiceValue):
