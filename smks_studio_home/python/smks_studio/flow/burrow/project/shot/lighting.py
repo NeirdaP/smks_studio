@@ -225,7 +225,7 @@ class LightingTaskStatusChoice(SmksTaskStatusChoice):
         return self.get_prod_tracker_task_from_name(task_name)
 
 
-class RenderTaskStatusChoice(SmksTaskStatusChoice):
+class LightingRenderTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
 
@@ -237,7 +237,7 @@ class LightingTask(BaseLightingTask):
     TYPENAME = 'Lighting'
     ICON = 'lighting'
     status = indexed_relation(flow.Param("", LightingTaskStatusChoice).ui(label="Lighting", hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", RenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
+    render_status = indexed_relation(flow.Param("", LightingRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
     reinit_render_products = flow.Child(ReinitRenderProductsAction)
 
     with flow.group("Pipe Stuff"):
@@ -250,7 +250,7 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def on_render_start(self, job_id):
-        self.status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+        self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
     def on_render_end(self, job_id):
         muster = self.root().project().muster
@@ -261,9 +261,9 @@ class LightingTask(BaseLightingTask):
         error_code = err.getErrorCode()
         task_statuses = self.root().project().admin.task_statuses
         if error_code == 0:
-            self.status.publish_status(task_statuses.to_check.get().upper())
+            self.render_status.publish_status(task_statuses.to_check.get().upper())
         else:
-            self.status.publish_status(task_statuses.to_check.get().upper())
+            self.render_status.publish_status(task_statuses.to_check.get().upper())
 
     def on_validate(self, product):
         """

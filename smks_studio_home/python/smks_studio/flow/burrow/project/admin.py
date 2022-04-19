@@ -238,6 +238,7 @@ class ProdTrackerSettings(SmksObject):
     anim_polish_task_name = flow.Param("Polish anim")
     anim_clean_task_name = flow.Param("Clean anim")
     compositing_task_name = flow.Param("Compositing")
+    compositing_render_task_name = flow.Param("Render Compositing")
     confo_anim_task_name = flow.Param("Confo anim")
     lookdev_task_name = flow.Param("Lookdev")
     confo_layout_task_name = flow.Param("Layout")
