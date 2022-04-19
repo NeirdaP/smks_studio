@@ -1007,7 +1007,8 @@ class BlenderLookdevWork(BlenderWork):
                 print("Import Alembic {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(alembic_path=input_path)
-                blender_utils.apply_pipeline_scale([bpy.context.object],
+                root_objects = [new_object for new_object in new_objects if not new_object.parent]
+                blender_utils.apply_pipeline_scale(root_objects,
                                                    ext,
                                                    input.product.get().export_origin.get(),
                                                    input.product.get().scale_info.get())
