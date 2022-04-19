@@ -466,6 +466,9 @@ class BlenderMusterGroup(muster_submit.MusterSubmitGroup):
     def get_project_path(self):
         return ''
 
+    def get_on_render_end_callback(self):
+        return self._task.on_render_end
+
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             scene_object, vrak_object, render_folders, project_path,

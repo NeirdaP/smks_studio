@@ -601,14 +601,14 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
             KABARET_PASS=cluster_args[4] if len(cluster_args) > 4 else "",
         ))
 
-        task_oid = job.attributeGetString("TASK_OID")
+        end_callback = job.attributeGetString("END_CALLBACK_OID")
         python2dir = os.getenv("PYTHON2DIR", "C:/software/PythonKBR")
         if not os.path.isdir(python2dir):
             python2dir = "I:/bin/PythonKBR"
         subprocess.Popen([
             "{}/{}".format(python2dir, "python"), "-m",
             "smks_studio.bash.execute_flow_method",
-            "{}/{}".format(task_oid, "handle_render_end"), json.dumps([job.getJobId()])
+            "{}".format(end_callback), json.dumps([job.getJobId()])
         ], env=python_env)
 
         return MTemplateAPI.MTemplateError()
