@@ -204,10 +204,10 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                                                      1, 0, 0)
 
         end_callback_oid = MTemplateAPI.MTemplateItemString("END_CALLBACK_OID",
-                                                                "End callback oid",
-                                                                "End callback oid",
-                                                                "",
-                                                                1, 0, 0)
+                                                            "End callback oid",
+                                                            "End callback oid",
+                                                            "",
+                                                            1, 0, 0)
 
         env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID",
                                                         "Environment oid",

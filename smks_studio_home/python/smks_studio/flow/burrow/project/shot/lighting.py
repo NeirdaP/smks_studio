@@ -255,7 +255,14 @@ class LightingTask(BaseLightingTask):
         from smks_studio.flow.muster.worker.utils import get_job_path
         job = MClientAPI.MJob()
         err = MClientAPI.GetJob(session, job, job_id)
-        self.status.publish_status("TO CHECK", "YAY")
+        error_code = err.getErrorCode()
+        print("AAAAAAAAAAAAAAA")
+        print(error_code)
+        task_statuses = self.root().project().admin.task_statuses
+        if error_code == 0:
+            self.status.publish_status(task_statuses.to_check.get().upper())
+        else:
+            self.status.publish_status(task_statuses.to_check.get().upper())
 
     def on_validate(self, product):
         """
