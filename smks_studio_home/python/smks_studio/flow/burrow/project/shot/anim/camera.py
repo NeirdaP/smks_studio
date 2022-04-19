@@ -128,6 +128,11 @@ class CameraTask(BaseAnimTask):
         input = self.inputs.add_input_from_product(cam.get_product_of_type(MayaAnimActor, create=True))
         self.works.clear()
         self.products.clear()
+
+        if self.get_shot().get_settings().global_settings.use_one_cam_per_sequence.get():
+            self.scene_cameras.set([])
+            return
+
         work = self.works.add_work_from(input, MayaCamWork)
         output = self.products.add_product_from(work, CameraMayaProduct)
         output.main_source.set(work)
