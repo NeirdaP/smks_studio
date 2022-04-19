@@ -16,6 +16,7 @@
 
 '''
 # lib imports
+import logging
 import time
 import os
 import getpass
@@ -1121,16 +1122,19 @@ class MusterSubmitGroup(flow.Object):
         :return: callback oid
         :rtype: str
         """
-
-        raise NotImplementedError()
+        logger = logging.getLogger("kabaret.smks_studio.muster")
+        logger.debug("No render start callback given")
+        return ""
 
     def get_on_render_end_callback_oid(self):
         """
-        Must return the callback oid launched when render ends
+        Return the callback oid launched when render ends
         :return: callback oid
         :rtype: str
         """
-        raise NotImplementedError()
+        logger = logging.getLogger("kabaret.smks_studio.muster")
+        logger.debug("No render end callback given")
+        return ""
 
     def get_maya_settings(self):
         parent = self._mng.parent
