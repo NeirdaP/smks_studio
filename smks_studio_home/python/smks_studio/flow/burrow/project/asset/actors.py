@@ -23,7 +23,7 @@ from smks_studio.flow.burrow.products.asset_description.blender import BlenderAs
 from smks_studio.flow.burrow.products.asset_description.maya import MayaAssetDescription
 
 from .asset_task import AssetProductTask
-
+from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 REPATH_REGEX = None
 
 
@@ -48,7 +48,7 @@ def repair_texture_path(path, low=False, environ=None):
         textures_outputs = os.path.join(texture_root, 'OUTPUTS')
         if os.path.isdir(textures_outputs):
             for texture_folder in os.listdir(textures_outputs):
-                texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, 'lo' if low else 'hi')
+                texture_folder = 'VERSIONS/%s.VALID/%s' % (texture_folder, TexturesFolderProduct.LOW_DIR if low else TexturesFolderProduct.HIGH_DIR)
                 texture_folder = '%s/OUTPUTS/%s' % (texture_root, texture_folder)
                 if os.path.isfile(os.path.join(texture_folder, texture_basename)):
                     new_path = os.path.join(texture_folder, texture_basename)
@@ -57,15 +57,15 @@ def repair_texture_path(path, low=False, environ=None):
     new_path = new_path.replace('\\', '/')
     if not REPATH_REGEX.findall(new_path):
         if low:
-            new_path = new_path.replace('.VALID/', '.VALID/lo/')
+            new_path = new_path.replace('.VALID/', '.VALID/{}/'.format(TexturesFolderProduct.LOW_DIR))
         else:
-            new_path = new_path.replace('.VALID/', '.VALID/hi/')
+            new_path = new_path.replace('.VALID/', '.VALID/{}/'.format(TexturesFolderProduct.HIGH_DIR))
     else:
         if low:
-            if '/lo/' not in new_path:
-                new_path = REPATH_REGEX.sub('.VALID/lo/', new_path)
-        elif '/hi/' not in new_path:
-            new_path = REPATH_REGEX.sub('.VALID/hi/', new_path)
+            if '/{}/'.format(TexturesFolderProduct.LOW_DIR) not in new_path:
+                new_path = REPATH_REGEX.sub('.VALID/{}/'.format(TexturesFolderProduct.LOW_DIR), new_path)
+        elif '/{}/'.format(TexturesFolderProduct.HIGH_DIR) not in new_path:
+            new_path = REPATH_REGEX.sub('.VALID/{}/'.format(TexturesFolderProduct.HIGH_DIR), new_path)
     return new_path
 
 
@@ -75,8 +75,8 @@ class BlenderActor(BlenderProduct):
     especially it takes AOV library to define custom render pass ()
     """
 
-    MATERIALS_OUTPUT_NAMES = ['hi']
-    TEXTURES_MAP_QUALITY = 'hi'
+    MATERIALS_OUTPUT_NAMES = [TexturesFolderProduct.HIGH_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolderProduct.HIGH_DIR
 
     def _update_main_source(self):
         pass
@@ -116,8 +116,8 @@ class BlenderActor(BlenderProduct):
                 # And imported turn images must not be repath
                 continue
             new_path = image.filepath.replace('\\', '/')\
-                .replace("/hi/", "/%s/" % self.TEXTURES_MAP_QUALITY) \
-                .replace("/lo/", "/%s/" % self.TEXTURES_MAP_QUALITY)
+                .replace("/{}/".format(TexturesFolderProduct.HIGH_DIR), "/%s/" % self.TEXTURES_MAP_QUALITY) \
+                .replace("/{}/".format(TexturesFolderProduct.LOW_DIR), "/%s/" % self.TEXTURES_MAP_QUALITY)
             if not os.path.exists(new_path):
                 raise RuntimeError("There is no image for {} into {} folder resolution texture.<br/>"
                                    "Please validate your texture folders to generate other "
@@ -213,8 +213,8 @@ class BlenderActorRenderHI(BlenderActor):
 
 class BlenderActorRenderMD(BlenderActor):
     FAMILY = 'ActorRenderMD'
-    MATERIALS_OUTPUT_NAMES = ['md', 'lo']
-    TEXTURES_MAP_QUALITY = 'md'
+    MATERIALS_OUTPUT_NAMES = [TexturesFolderProduct.MIDDLE_DIR, TexturesFolderProduct.LOW_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolderProduct.MIDDLE_DIR
 
     @classmethod
     def type_name(cls):
@@ -223,8 +223,8 @@ class BlenderActorRenderMD(BlenderActor):
 
 class BlenderActorRenderLO(BlenderActor):
     FAMILY = 'ActorRenderLO'
-    MATERIALS_OUTPUT_NAMES = ['lo', 'md']
-    TEXTURES_MAP_QUALITY = 'lo'
+    MATERIALS_OUTPUT_NAMES = [TexturesFolderProduct.LOW_DIR, TexturesFolderProduct.MIDDLE_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolderProduct.LOW_DIR
 
     @classmethod
     def type_name(cls):
@@ -247,8 +247,8 @@ class BlenderActorRenderLO(BlenderActor):
 
 class BlenderActorRenderProxy(BlenderActor):
     FAMILY = 'ActorRenderProxy'
-    MATERIALS_OUTPUT_NAMES = ['lo', 'md']
-    TEXTURES_MAP_QUALITY = 'lo'
+    MATERIALS_OUTPUT_NAMES = [TexturesFolderProduct.LOW_DIR, TexturesFolderProduct.MIDDLE_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolderProduct.LOW_DIR
 
     @classmethod
     def type_name(cls):
@@ -320,7 +320,8 @@ class MayaActor(MayaProduct):
             if os.path.exists(os.path.dirname(new_path)):
                 path = new_path
 
-        new_path = path.replace("/hi/", "/lo/")
+        new_path = path.replace("/{}/".format(TexturesFolderProduct.HIGH_DIR),
+                                "/{}/".format(TexturesFolderProduct.LOW_DIR))
         if not os.path.exists(new_path):
             dir_path = os.path.dirname(new_path)
             if os.path.isdir(dir_path):
