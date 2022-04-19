@@ -250,7 +250,7 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def on_render_start(self, job_id):
-        self.status.publish_status(self.root().project().admin.task_statuses.render.get().upper())
+        self.status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
     def on_render_end(self, job_id):
         muster = self.root().project().muster
