@@ -67,7 +67,8 @@ def reduce_images_from_folder(source_path, destination_path, new_resolution, pro
 
                 oiio.ImageBufAlgo.resize(resized_image_buf, image_buf)
 
-                progress_vistor("Resize %s into %sx%s -> %s" % (src_file, new_resolution, new_resolution, dst_file),
+                progress_vistor("Resize %s into %sx%s -> %s" % (src_file, new_resolution, new_resolution,
+                                                                destination_image_path),
                                 float(i) / files_count)
 
                 if not resized_image_buf.write(destination_image_path):
