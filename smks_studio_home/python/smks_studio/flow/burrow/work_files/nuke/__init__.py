@@ -334,6 +334,12 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
     def get_project_path(self):
         return ''
 
+    def get_on_render_start_callback_oid(self):
+        return "{}/on_render_start".format(self._task.oid())
+
+    def get_on_render_end_callback_oid(self):
+        return "{}/on_render_end".format(self._task.oid())
+
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,
             script_object, vrak_object, render_folders, project_path,

@@ -227,7 +227,7 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
                                                              "0",
                                                              1, 0, 0)
 
-        self.addSubmissionAdditionalItem("Custom flags",customFlags)
+        self.addSubmissionAdditionalItem("Custom flags", customFlags)
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
