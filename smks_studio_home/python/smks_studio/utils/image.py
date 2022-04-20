@@ -9,10 +9,12 @@ def default_progress_visitor(message, progress):
     print(message, "%s%%" % (progress*100))
 
 
-def resize_images_from_folder(source_path, destination_path, new_resolution, progress_vistor=None):
-    """get_product_images_info
-    :param source_path: folder which contains images to resize
-    :param destination_path: destination folder
+def resize_images_from_folder(source_folder_path, destination_folder_path, new_resolution, progress_vistor=None):
+    """
+    Resize all images from a given folder into a destination with the given resolution by using
+    OpenImageIO.
+    :param source_folder_path: folder which contains images to resize
+    :param destination_folder_path: destination folder
     :param new_resolution: destination resolution
     :param progress_vistor: visitor function
     :type new_resolution: int
@@ -24,25 +26,25 @@ def resize_images_from_folder(source_path, destination_path, new_resolution, pro
         progress_vistor = default_progress_visitor
 
     # Creation des dossiers destinations
-    if not os.path.exists(destination_path):
+    if not os.path.exists(destination_folder_path):
         try:
-            os.makedirs(destination_path)
+            os.makedirs(destination_folder_path)
         except FileExistsError as e:  # get Exception or OSError
             raise
 
-    elements = os.listdir(source_path)
+    elements = os.listdir(source_folder_path)
     files_count = float(len(elements))
     for i, src_file in enumerate(elements):
-        full_image_path = os.path.join(source_path, src_file)
+        full_image_path = os.path.join(source_folder_path, src_file)
         if os.path.isfile(full_image_path) and is_image(full_image_path):
-            destination_image_path = os.path.join(destination_path, src_file)
+            destination_image_path = os.path.join(destination_folder_path, src_file)
 
-            image_input = oiio.ImageInput.open(full_image_path)  # Needed to get channels infos
+            image_input = oiio.ImageInput.open(full_image_path)  # Needed to get channels info
             image_buf = oiio.ImageBuf(full_image_path)  # Needed to use ImageBufAlgo function
 
             image_info = image_input.spec()
             if new_resolution < image_info.width:
-                # Specify all channels info into the new image spec info
+                # Specify all channels info into the new image spec info object
                 resized_spec_info = oiio.ImageSpec(new_resolution, new_resolution, image_info.nchannels, oiio.UNKNOWN)
                 resized_spec_info.channelformats = image_info.channelformats
                 resized_spec_info.format = image_info.format
@@ -50,7 +52,7 @@ def resize_images_from_folder(source_path, destination_path, new_resolution, pro
                 resized_image_buf = oiio.ImageBuf(resized_spec_info)
 
                 oiio.ImageBufAlgo.resize(resized_image_buf, image_buf)
-
+                oiio.ImageInput.close(image_input)
                 progress_vistor("Resize %s into %sx%s -> %s" % (src_file, new_resolution, new_resolution,
                                                                 destination_image_path),
                                 float(i) / files_count)
