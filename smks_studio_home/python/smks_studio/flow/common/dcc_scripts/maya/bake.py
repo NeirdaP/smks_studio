@@ -356,3 +356,11 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
     cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=cache_path)
 
     messager('Static Bake done in {}'.format(cache_path))
+
+
+def reload_gpu_caches():
+    """
+    Reload all gpu caches
+    """
+    for cache in cmds.ls(type="gpuCache"):
+        cmds.gpuCache(cache, e=True, refresh=True)

@@ -131,10 +131,12 @@ class UpdateInputsAction(SmksAction):
     DEFAULT_MESSAGE = "Update Inputs"
 
     def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import reload_gpu_caches
         if button is self.CANCEL:
             return
         self._task.inputs.update_from_casting()
         self._work.update(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
+        reload_gpu_caches()
 
 
 class UpdateCamerasAction(flow.Action):
