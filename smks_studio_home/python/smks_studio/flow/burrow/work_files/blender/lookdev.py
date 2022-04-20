@@ -378,9 +378,10 @@ class OpenSelectedAssetAction(SmksAction):
 
     def run(self, button):
         import bpy
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         logger = logging.getLogger('kabaret.smks_studio.blender')
         selected_objects = bpy.context.selected_objects
-        if selected_objects == []:
+        if not selected_objects:
             logger.info("Nothing selected")
             return
 
@@ -391,11 +392,11 @@ class OpenSelectedAssetAction(SmksAction):
             return
 
         asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
-        lookdev_task = asset.get_task("Lookdev")
+        lookdev_task = asset.get_task_of_type(LookdevTask)
         asset_work = lookdev_task.default_work()
         asset_work.edit.run(asset_work.edit.OK)
 
-        #Switching asset to the Work to get modification without publishing
+        # Switching asset to the Work to get modification without publishing
         obj.instance_collection.library.filepath = asset_work.get_work_file().path()
 
         # Add to open assets for being reload when we need the scene to be update
@@ -506,7 +507,8 @@ class PublishSelectedAssetsAction(SmksAction):
         :param asset: Asset we want to publish
         :param logger:
         """
-        lookdev_task = asset.get_task("Lookdev")
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        lookdev_task = asset.get_task_of_type(LookdevTask)
         asset_work = lookdev_task.default_work().file
         asset_work.do_publish(publish_message=self.publish_message.get(), also_validate=True)
         logger.info("Asset {} as been publish".format(asset.name()))
