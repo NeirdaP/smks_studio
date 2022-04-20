@@ -88,8 +88,9 @@ class BlenderActor(BlenderProduct):
         super(BlenderActor, self).update_from_source(source, wait_timeout)
 
     def pre_make_product(self):
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         try:
-            product = self._asset.get_task("Lookdev").default_product()
+            product = self._asset.get_task_of_type(LookdevTask).default_product()
         except flow.MappedNameError:
             return
         if product:
@@ -167,19 +168,23 @@ class BlenderActor(BlenderProduct):
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils
-
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         super(BlenderProduct, self).build(job, worker)
         main_source = self.main_source.get()
+
+        if not main_source:
+            try:
+                main_source = self._asset.get_task_of_type(LookdevTask).default_product()
+            except flow.MappedNameError:
+                raise RuntimeError("Cannot make Actor: there is no Lookdev work possible as main source !")
+            else:
+                self.main_source.set(main_source)
 
         job.set_progress(0, 100, "Initialize")
         utils.remove_all()
 
-        if main_source:
-            utils.append_blender_objects(main_source.get_direct_read_path(),
-                                         collection_pattern="*%s*:MODEL*" % self._asset.name())
-        else:
-            raise RuntimeError("Cannot make Actor: there is no main source !")
-
+        utils.append_blender_objects(main_source.get_direct_read_path(),
+                                     collection_pattern="*%s*:MODEL*" % self._asset.name())
         self.switch_material_quality()
         self.configure_actor(worker)
 
