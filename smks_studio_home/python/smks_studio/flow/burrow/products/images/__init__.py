@@ -164,7 +164,7 @@ class TexturesFolderProduct(FolderProduct):
         super(TexturesFolderProduct, self).on_validate(file)
 
         if os.path.isdir(self.folder.get_direct_read_path()):
-            self.clean_channel_for_gray_image()
+            self.clean_channel_for_gray_images()
             self.ensure_resolution_folder()
             self.generate_multi_resolutions(asynchrone=True)
 
@@ -184,7 +184,43 @@ class TexturesFolderProduct(FolderProduct):
                 if is_image(image):
                     shutil.move(os.path.join(src_path, image), os.path.join(sources_path, image))
 
-    def clean_channel_for_gray_image(self):
+    @staticmethod
+    def is_image_grayscaled(image_path):
+        import OpenImageIO as oiio
+        img = oiio.ImageBuf(image_path)
+
+        pixels = img.get_pixels()
+        is_gray = True
+        for pixel_line in pixels:
+            for pixel in pixel_line:
+                if pixel[0] != pixel[1] != pixel[2]:
+                    is_gray = False
+                if is_gray:
+                    break
+            if is_gray:
+                break
+        return is_gray
+
+    @staticmethod
+    def keep_only_first_channel(image_path, channel_name='Gray'):
+        import OpenImageIO as oiio
+        image_input = oiio.ImageInput.open(image_path)  # Needed to get channels infos
+        image_buf = oiio.ImageBuf(image_path)  # Needed to use ImageBufAlgo function
+
+        original_spec = image_input.spec()
+        mono_channel_spec = oiio.ImageSpec(original_spec.width,
+                                           original_spec.height,
+                                           1,
+                                           oiio.UNKNOWN)
+        mono_channel_spec.channelformats = original_spec.channelformats
+        mono_channel_spec.format = original_spec.format
+        mono_channel_spec.channelnames = channel_name
+        mono_channel_img = oiio.ImageBuf(mono_channel_spec)
+        oiio.ImageBufAlgo.copy(mono_channel_img, image_buf)
+        oiio.ImageInput.close(image_path)
+        mono_channel_img.write(image_path)
+
+    def clean_channel_for_gray_images(self):
         logger = logging.getLogger("kabaret.smks_studio.image")
 
         src_path = self.folder.get_version_path("VALID")
@@ -199,15 +235,14 @@ class TexturesFolderProduct(FolderProduct):
         for i, src_file in enumerate(images):
             image_path = os.path.join(source_path, src_file)
             if os.path.isfile(image_path) and is_image(image_path):
-                img = QtGui.QImage(image_path)
-                if img.isGrayscale():
-                    img.save(image_path)
+                if self.is_image_grayscaled(image_path):
+                    self.keep_only_first_channel(image_path)
 
     def generate_multi_resolutions(self, asynchrone=False):
         if asynchrone:
             threading.Thread(target=self.generate_multi_resolutions, args=[]).start()
             return
-        from smks_studio.utils.image import reduce_images_from_folder
+        from smks_studio.utils.image import resize_images_from_folder
         logger = logging.getLogger("kabaret.smks_studio.image")
         src_path = self.folder.get_version_path("VALID")
         if not src_path or not os.path.isdir(src_path):
@@ -216,19 +251,19 @@ class TexturesFolderProduct(FolderProduct):
 
         sources_path = os.path.join(src_path, self.HIGH_DIR)
 
-        reduce_images_from_folder(sources_path,
+        resize_images_from_folder(sources_path,
                                   destination_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
                                   new_resolution=int(self.MIDDLE_LOW_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
-        reduce_images_from_folder(sources_path,
+        resize_images_from_folder(sources_path,
                                   destination_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
                                   new_resolution=int(self.MIDDLE_HIGH_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
-        reduce_images_from_folder(sources_path,
+        resize_images_from_folder(sources_path,
                                   destination_path=os.path.join(src_path, self.MIDDLE_DIR),
                                   new_resolution=int(self.MIDDLE_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 25 + progress * 50)))
-        reduce_images_from_folder(sources_path,
+        resize_images_from_folder(sources_path,
                                   destination_path=os.path.join(src_path, self.LOW_DIR),
                                   new_resolution=int(self.LOW_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50 + progress * 50)))

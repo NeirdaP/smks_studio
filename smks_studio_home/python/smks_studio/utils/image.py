@@ -8,24 +8,8 @@ SUPA_LOGO = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-PICTO_whitesmall.png"
 def default_progress_visitor(message, progress):
     print(message, "%s%%" % (progress*100))
 
-def is_monochrome(filepath):
-    import OpenImageIO as oiio
 
-    img = oiio.ImageBuf(filepath)
-    pixels = img.get_pixels()
-    is_gray = True
-    for pixel_line in pixels:
-        for pixel in pixel_line:
-            if pixel[0] != pixel[1] != pixel[2]:
-                is_gray = False
-            if is_gray:
-                break
-        if is_gray:
-            break
-    return is_gray
-
-
-def reduce_images_from_folder(source_path, destination_path, new_resolution, progress_vistor=None):
+def resize_images_from_folder(source_path, destination_path, new_resolution, progress_vistor=None):
     """get_product_images_info
     :param source_path: folder which contains images to resize
     :param destination_path: destination folder
