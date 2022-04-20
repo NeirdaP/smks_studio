@@ -1560,7 +1560,9 @@ def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
         cmds.setAttr("{}.scale".format(asset), *scaleValues, type="float3")
     except RuntimeError:
         # if cannot scale with ordinary attrs, try a rigging special attribute
+        cmds.setAttr(asset + ".lineupSize", lock=False)
         cmds.setAttr(asset + ".lineupSize", sum(scaleValues)/len(scaleValues))
+        cmds.setAttr(asset + ".lineupSize", lock=True)
 
 
 def remove_smooth_preview():
