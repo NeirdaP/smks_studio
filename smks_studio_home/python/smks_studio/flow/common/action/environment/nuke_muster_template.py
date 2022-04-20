@@ -148,8 +148,8 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         self.session = None
 
         MTemplateAPI.MTemplate.__init__(self)
-        self.setID(4099)
-        self.setName("SMKS Nuke TEST")
+        self.setID(4096)
+        self.setName("SMKS Nuke")
         self.setIconFilename("nuke.png")
         self.setDescription("Nuke render")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
@@ -183,16 +183,48 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
         self.addMapping("NUKEFILENAME", "job_file")
 
         ''' Additional flags '''
-        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS","Custom flags","Specify additional flags to concatenate to the command line","",1,0,0)
-        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID", "Environment oid", "Specify the Environment oid", "0", 1, 0, 0)
-        cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS", "Cluster arguments",
-                                                             "Specify the arguments to send to cluster", "0", 1, 0, 0)
-        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH","smks_studio path","Specify smks_studio module path", SMKS_PYTHON_PATH,1,0,0)
+        customFlags = MTemplateAPI.MTemplateItemString("CUSTOM_FLAGS",
+                                                       "Custom flags",
+                                                       "Specify additional flags to concatenate to the command line",
+                                                       "",
+                                                       1, 0, 0)
+
+        env_oid_item = MTemplateAPI.MTemplateItemString("ENV_OID",
+                                                        "Environment oid",
+                                                        "Specify the Environment oid",
+                                                        "0",
+                                                        1, 0, 0)
+
+        cluster_args_item = MTemplateAPI.MTemplateItemString("KABARET_CLUSTER_ARGS",
+                                                             "Cluster arguments",
+                                                             "Specify the arguments to send to cluster",
+                                                             "0",
+                                                             1, 0, 0)
+
+        smks_path = MTemplateAPI.MTemplateItemString("SMKS_PYTHON_PATH",
+                                                     "smks_studio path",
+                                                     "Specify smks_studio module path",
+                                                     SMKS_PYTHON_PATH,
+                                                     1, 0, 0)
+
+        start_callback_oid = MTemplateAPI.MTemplateItemString("START_CALLBACK_OID",
+                                                              "Start callback oid",
+                                                              "Start callback oid",
+                                                              "",
+                                                              1, 0, 0)
+
+        end_callback_oid = MTemplateAPI.MTemplateItemString("END_CALLBACK_OID",
+                                                            "End callback oid",
+                                                            "End callback oid",
+                                                            "",
+                                                            1, 0, 0)
 
         self.addSubmissionAdditionalItem("Custom flags",customFlags)
         self.addSubmissionItem(env_oid_item)
         self.addSubmissionItem(cluster_args_item)
         self.addSubmissionItem(smks_path)
+        self.addSubmissionItem(start_callback_oid)
+        self.addSubmissionItem(end_callback_oid)
 
         ''' Windows support '''
         self.platformWindows.setPlatformEnabled(True)
