@@ -1209,9 +1209,9 @@ class LightingContext(BlenderContext):
         if not bpy.app.background:
             self.render_handler(bpy.context.scene)
         else:
+            raise RuntimeError
             @persistent
             def render_handler(scene):
-                raise RuntimeError
                 self.render_handler(scene)
 
             bpy.app.handlers.render_init.append(render_handler)
