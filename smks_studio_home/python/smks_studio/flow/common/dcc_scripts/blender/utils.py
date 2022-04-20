@@ -568,8 +568,6 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             messager("Collection {} already exists".format(collection_name))
             continue
 
-        col.name = collection_name
-
         if instanciate:
             print("Search for %s" % collection_name)
             try:
@@ -590,13 +588,13 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             else:
                 print("FOUND {}".format(instance))
 
-            print("INSTANTIATE {}".format(collection_name))
+            print("INSTANTIATE {} with {}".format(collection_name, col.name))
             if not instance or instance.instance_type != "COLLECTION":
                 instance = bpy.data.objects.new(collection_name, None)
                 instance.instance_type = "COLLECTION"
 
             try:
-                existing_collection = bpy.data.collections[col.name]
+                existing_collection = bpy.data.collections[collection_name]
             except KeyError:
                 pass
             else:
@@ -618,11 +616,11 @@ def reference_external_scene(blender_path, library_override=False, collection_pa
             cols.add(instance)
 
         else:
+            col.name = collection_name
             print("LINK Collection {}".format(col))
             destination.children.link(col)
 
             col.make_local()
-            col.name = col.name.rsplit('.', 1)[0] + ".%03d" % int_id
 
             for child in col.children:
                 child.make_local()
@@ -1077,10 +1075,11 @@ def export_alembic(destination_file, objects_to_export, start=-1, end=-1, export
                               end=end, selected=True)
 
 
-def apply_pipeline_scale(objects, ext, export_origin, scale_info):
+def apply_pipeline_scale(objects, ext, export_origin, scale_info, apply_transform=True):
     """
     Apply the proper scale considering the export origin and the scale that has already been applied.
     Also see : https://www.notion.so/supamonks/Scale-Rescale-Burrow-Inter-DCC-82860f3a463449ea85028830b1ac4a1b
+    :param apply_transform: Apply transforms (freeze transform for Maya guys)
     :param list objects: Objects imported which the scale will be apply
     :param str ext: Extension of the import (can be .abc, .fbx)
     :param str export_origin: Origin of the export (can be "Maya", "Blender", "Houdini"
@@ -1099,7 +1098,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
         else:
             scale = 1 / scale_info
 
-    apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=True)
+    apply_scale(object_list=objects, scale=(scale, scale, scale), apply_transform=apply_transform)
     return scale, objects
 
 

@@ -93,6 +93,8 @@ class CameraBaked(MayaAnimBaked):
     INGEST_PRIORITY = 100
     FAMILY = 'CameraBaked'
 
+    scale_info = flow.Param(1).ui(editable=False)
+
     def update_from_source(self, source, wait_timeout=0):
         pass  # temporary tweak to avoid double generation
 
@@ -115,12 +117,10 @@ class CameraBaked(MayaAnimBaked):
             camera = maya_utils.get_camera(self._shot.get_cameras())
         except IndexError:
             camera = maya_utils.get_user_cameras()[0]
-
         self._task.scene_cameras.set([camera]+maya_utils.cmds.listRelatives(camera, parent=True))
 
         worker.set_progress(1, 2, 'Baking Camera %s' % camera)
-        export_alembic_camera(camera, product_file, start=range[0], end=range[1],
-                              scale=0.1)
+        export_alembic_camera(camera, product_file, start=range[0], end=range[1])
 
         worker.set_progress(2, 2, 'Publishing Bake.')
         self._publish_from_job(worker, job)

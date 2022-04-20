@@ -350,7 +350,6 @@ class Sequence(TasksGroupTask):
                     'first': shot.montage.first.get(),
                     'last': shot.montage.last.get(),
                     'casting': shot.get_casting_info(base_casting),
-                    'cameras': shot.get_cameras(),
                     'anim_scene': shot.path(),
                 }
             )

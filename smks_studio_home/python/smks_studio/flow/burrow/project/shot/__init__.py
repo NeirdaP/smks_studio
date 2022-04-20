@@ -759,14 +759,19 @@ class Shot(TasksGroupTask):
         camera_task = self.get_task_of_type(CameraTask)
         registered_cams = camera_task.scene_cameras.get()
         cameras = [
-            "*%s*:CM*" % self.name(),
-            "*%s*:*:CM*" % self.name(),
-            "*%s*:supa_cam*" % self.name(),
-        ] + [
             "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
         ] + [
             "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
         ]
+        if not self._film.settings.global_settings.use_one_cam_per_sequence.get():
+            cameras += [
+            "*{}*:CM*".format(self.name()),
+            "*{}*:*:CM*".format(self.name()),
+            "*{}*:supa_cam*".format(self.name()),
+            ]
+        else:
+            cameras += ['CM_{}:camShape'.format(self._sequence.name()),
+                        'CM_{}:cam'.format(self._sequence.name())]
         return cameras
 
     def reset_tasks_types(self):
