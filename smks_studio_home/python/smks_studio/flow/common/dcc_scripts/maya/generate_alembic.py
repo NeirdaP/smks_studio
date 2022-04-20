@@ -47,7 +47,7 @@ def export_alembic(alembic_filepath, root=None, objects_list=[], start=0, end=0,
             cmds.setAttr("%s.scaleX" % root, scale)
             cmds.setAttr("%s.scaleY" % root, scale)
             cmds.setAttr("%s.scaleZ" % root, scale)
-            utils.clean_transforms([root])
+            utils.apply_transforms([root])
         else:
             all_obj = cmds.ls("|*|")
             messager("Rescale {}".format(all_obj))
@@ -121,7 +121,7 @@ def export_animated_alembic(alembic_filepath, objects_list, start=0, end=0, scal
         cmds.setAttr("%s.scaleX" % locator, scale)
         cmds.setAttr("%s.scaleY" % locator, scale)
         cmds.setAttr("%s.scaleZ" % locator, scale)
-        utils.clean_transforms([locator])
+        utils.apply_transforms([locator])
 
     cmds.select(objects_list, replace=True)
     cmd = "-file %s -frameRange %s %s -uvWrite " \
@@ -165,7 +165,7 @@ def export_static_alembic(alembic_filepath, objects_list, scale=1.0, messager=No
     cmds.setAttr("%s.scaleY" % locator, scale)
     cmds.setAttr("%s.scaleZ" % locator, scale)
 
-    utils.clean_transforms([locator])
+    utils.apply_transforms([locator])
     new_roots = cmds.parent(new_roots, world=True)
 
     objects_list = new_roots + cmds.ls(cmds.listRelatives(new_roots, allDescendents=True, f=True),
@@ -318,7 +318,7 @@ def double_alembic_export_by_geocache(objects_list, alembic_path, start=1, end=1
         messager("Deleting History of {}".format(root))
         # utils.delete_history([root], remove_connections=True, constraints=True, icn=True)
         utils.unlock_transforms(root, remove_connections=True, recursive=True)
-        utils.clean_transforms([root])
+        utils.apply_transforms([root])
         utils.remove_transforms([root])
 
     objects_list = cmds.ls(cmds.listRelatives(roots, allDescendents=True, f=True),
@@ -522,7 +522,7 @@ def unlockChildrenOf(root, filters=None):
                 continue
         delete_history(mesh)
         unlock_assets_from_list([mesh])
-        utils.clean_transforms(mesh)
+        utils.apply_transforms(mesh)
 
 
 def generateAlembic(asset_name, objects, path):
@@ -549,9 +549,9 @@ def generateAlembic(asset_name, objects, path):
     for mesh in get_group_children(assetGroup, allDescendents=False):
         if 'specu' in str(mesh):
             delete_history(mesh)
-            utils.clean_transforms(mesh)
+            utils.apply_transforms(mesh)
         unlock_assets_from_list([mesh])
         utils.unlock_transforms(mesh)
-        utils.clean_transforms([mesh])
+        utils.apply_transforms([mesh])
 
     export_alembic_to_path(path, assetGroup, object_list=meshList)

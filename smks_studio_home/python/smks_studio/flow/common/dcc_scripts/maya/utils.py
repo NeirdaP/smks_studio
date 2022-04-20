@@ -219,7 +219,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     return scale, objects
 
 
-def clean_transforms(objects):
+def apply_transforms(objects):
     for object in objects:
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
             unlock_transforms(child)
@@ -230,6 +230,11 @@ def clean_transforms(objects):
             translate=True, rotate=True, scale=True,
             normal=True, preserveNormals=True
         )
+
+
+def clear_transforms(objects):
+    for object in objects:
+        set_transformations(object, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(1, 1, 1))
 
 
 def ls(filter='', **kwargs):
