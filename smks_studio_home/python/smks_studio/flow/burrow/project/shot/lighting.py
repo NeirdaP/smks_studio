@@ -255,27 +255,22 @@ class LightingTask(BaseLightingTask):
     def on_render_end(self, job_id):
         muster = self.root().project().muster
         MClientAPI, session = muster.install_muster_api()
+        from smks_studio.flow.muster.worker.utils import get_job_path
         job = MClientAPI.MJob()
+        MClientAPI.GetJob(session, job, job_id)
         task_statuses = self.root().project().admin.task_statuses
 
         job_frames = job.attributeGetInt("frames_range")
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         folder_output = job.attributeGetString("output_folder")
-        print("AAAAAAAAAA")
-        print(output_file)
-        print(job_frames)
-        print(basename)
-        print(folder_output)
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
-
         if rendered_frame_count == 0:
             status = task_statuses.error.get().upper()
         elif rendered_frame_count % job_frames == 0:
             status = task_statuses.to_check.get().upper()
         else:
             status = task_statuses.error.get().upper()
-
         self.render_status.publish_status(status)
 
     def on_validate(self, product):
