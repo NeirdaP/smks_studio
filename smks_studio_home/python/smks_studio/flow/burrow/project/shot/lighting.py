@@ -261,10 +261,10 @@ class LightingTask(BaseLightingTask):
         error_code = err.getErrorCode()
         task_statuses = self.root().project().admin.task_statuses
 
-        job_frames = job.attributeGetInt("BLENDERFRAMES")
+        job_frames = job.attributeGetInt("frames_range")
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
-        folder_output = job.attributeGetString("BLENDEROUTPUT")
+        folder_output = job.attributeGetString("output_folder")
 
         print("AAAAAAAAAAAAAAAA")
         print(folder_output)
