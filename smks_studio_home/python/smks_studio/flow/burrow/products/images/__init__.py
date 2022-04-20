@@ -163,8 +163,8 @@ class TexturesFolderProduct(FolderProduct):
         super(TexturesFolderProduct, self).on_validate(file)
 
         if os.path.isdir(self.folder.get_direct_read_path()):
-            self.clean_channel_for_gray_images()
             self.ensure_resolution_folder()
+            self.optimize_images()
             self.generate_multi_resolutions(asynchrone=True)
 
     def ensure_resolution_folder(self):
@@ -184,25 +184,48 @@ class TexturesFolderProduct(FolderProduct):
                     shutil.move(os.path.join(src_path, image), os.path.join(sources_path, image))
 
     @staticmethod
+    def is_image_solid_color(image_path):
+        import OpenImageIO as oiio
+        img = oiio.ImageBuf(image_path)
+
+        reference_pixel = img.getpixel(0, 0)
+        pixels = img.get_pixels()
+        is_solid_color = True
+        for pixel_line in pixels:
+            for pixel in pixel_line:
+                if not (pixel == reference_pixel).all():
+                    is_solid_color = False
+                if not is_solid_color:
+                    break
+            if not is_solid_color:
+                break
+        return is_solid_color
+
+    @staticmethod
     def is_image_grayscaled(image_path):
         import OpenImageIO as oiio
         img = oiio.ImageBuf(image_path)
+
+        if img.spec().nchannels < 3:
+            return True
 
         pixels = img.get_pixels()
         is_gray = True
         for pixel_line in pixels:
             for pixel in pixel_line:
-                if pixel[0] != pixel[1] != pixel[2]:
+                if not (pixel[0] == pixel[1] == pixel[2]):
                     is_gray = False
-                if is_gray:
+                if not is_gray:
                     break
-            if is_gray:
+            if not is_gray:
                 break
         return is_gray
+
 
     @staticmethod
     def keep_only_first_channel(image_path, channel_name='Gray'):
         import OpenImageIO as oiio
+
         image_input = oiio.ImageInput.open(image_path)  # Needed to get channels infos
         image_buf = oiio.ImageBuf(image_path)  # Needed to use ImageBufAlgo function
 
@@ -216,10 +239,31 @@ class TexturesFolderProduct(FolderProduct):
         mono_channel_spec.channelnames = channel_name
         mono_channel_img = oiio.ImageBuf(mono_channel_spec)
         oiio.ImageBufAlgo.copy(mono_channel_img, image_buf)
-        oiio.ImageInput.close(image_path)
-        mono_channel_img.write(image_path)
+        oiio.ImageInput.close(image_input)
+        return mono_channel_img.write(image_path)
 
-    def clean_channel_for_gray_images(self):
+    @staticmethod
+    def transform_image_into_one_pixel(image_path):
+        import OpenImageIO as oiio
+
+        image_input = oiio.ImageInput.open(image_path)  # Needed to get channels infos
+        image_buf = oiio.ImageBuf(image_path)  # Needed to use ImageBufAlgo function
+
+        original_spec = image_input.spec()
+        mono_channel_spec = oiio.ImageSpec(1, 1, original_spec.nchannels, oiio.UNKNOWN)
+        mono_channel_spec.channelformats = original_spec.channelformats
+        mono_channel_spec.format = original_spec.format
+        mono_channel_spec.channelnames = original_spec.channelnames
+        mono_channel_img = oiio.ImageBuf(mono_channel_spec)
+        oiio.ImageBufAlgo.resize(mono_channel_img, image_buf)
+        oiio.ImageInput.close(image_input)
+        return mono_channel_img.write(image_path)
+
+    def optimize_images(self):
+        """
+        Remove useless channel for grayscale images
+        And resize image to 1 pixel if images are solid color
+        """
         logger = logging.getLogger("kabaret.smks_studio.image")
 
         src_path = self.folder.get_version_path("VALID")
@@ -227,14 +271,15 @@ class TexturesFolderProduct(FolderProduct):
             logger.warning("There are no source path for generate resolutions")
             return
         from smks_studio.utils.file import is_image
-        from qtpy import QtCore, QtGui
 
         source_path = os.path.join(src_path, self.HIGH_DIR)
         images = os.listdir(source_path)
         for i, src_file in enumerate(images):
             image_path = os.path.join(source_path, src_file)
             if os.path.isfile(image_path) and is_image(image_path):
-                if self.is_image_grayscaled(image_path):
+                if self.is_image_solid_color(image_path):
+                    self.transform_image_into_one_pixel(image_path)
+                elif self.is_image_grayscaled(image_path):
                     self.keep_only_first_channel(image_path)
 
     def generate_multi_resolutions(self, asynchrone=False):
@@ -251,19 +296,19 @@ class TexturesFolderProduct(FolderProduct):
         sources_path = os.path.join(src_path, self.HIGH_DIR)
 
         resize_images_from_folder(sources_path,
-                                  destination_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
+                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
                                   new_resolution=int(self.MIDDLE_LOW_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
         resize_images_from_folder(sources_path,
-                                  destination_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
+                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
                                   new_resolution=int(self.MIDDLE_HIGH_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
         resize_images_from_folder(sources_path,
-                                  destination_path=os.path.join(src_path, self.MIDDLE_DIR),
+                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_DIR),
                                   new_resolution=int(self.MIDDLE_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 25 + progress * 50)))
         resize_images_from_folder(sources_path,
-                                  destination_path=os.path.join(src_path, self.LOW_DIR),
+                                  destination_folder_path=os.path.join(src_path, self.LOW_DIR),
                                   new_resolution=int(self.LOW_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50 + progress * 50)))
         logger.info("Multi resolution textures created\nprogress:100")
