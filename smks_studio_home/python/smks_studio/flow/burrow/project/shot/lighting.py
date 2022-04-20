@@ -265,6 +265,7 @@ class LightingTask(BaseLightingTask):
         basename = os.path.splitext(output_file)[0]
         folder_output = job.attributeGetString("output_folder")
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
+        print(job_frames)
         if rendered_frame_count == 0:
             status = task_statuses.error.get().upper()
         elif rendered_frame_count % job_frames == 0:
