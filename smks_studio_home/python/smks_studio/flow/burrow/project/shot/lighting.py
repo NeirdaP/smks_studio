@@ -262,6 +262,11 @@ class LightingTask(BaseLightingTask):
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         folder_output = job.attributeGetString("output_folder")
+        print("AAAAAAAAAA")
+        print(output_file)
+        print(job_frames)
+        print(basename)
+        print(folder_output)
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
 
         if rendered_frame_count == 0:
