@@ -250,12 +250,19 @@ class LightingTask(BaseLightingTask):
         return BlenderLightingWork
 
     def on_render_start(self, job_id):
+        """
+        Function called when dispatcher starts rendering
+        :param int job_id: dispatcher's job id
+        """
         self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
     def on_render_end(self, job_id):
+        """
+        Function called when render ends on dispatcher
+        :param int job_id: dispatcher's job id
+        """
         muster = self.root().project().muster
         MClientAPI, session = muster.install_muster_api()
-        from smks_studio.flow.muster.worker.utils import get_job_path
         job = MClientAPI.MJob()
         MClientAPI.GetJob(session, job, job_id)
         task_statuses = self.root().project().admin.task_statuses
@@ -268,13 +275,14 @@ class LightingTask(BaseLightingTask):
         basename = os.path.splitext(output_file)[0]
         folder_output = job.attributeGetString("output_folder")
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
-        print(job_frames)
+
         if rendered_frame_count == 0:
             status = task_statuses.error.get().upper()
         elif rendered_frame_count % total_frames == 0:
             status = task_statuses.to_check.get().upper()
         else:
             status = task_statuses.error.get().upper()
+
         self.render_status.publish_status(status)
 
     def on_validate(self, product):
