@@ -274,7 +274,7 @@ class LightingTask(BaseLightingTask):
             end_frame = int(frame_range.GetEndFrame())
             total = end_frame - start_frame + 1
             total_frames += total
-        print(total_frames)
+
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         folder_output = job.attributeGetString("output_folder")
