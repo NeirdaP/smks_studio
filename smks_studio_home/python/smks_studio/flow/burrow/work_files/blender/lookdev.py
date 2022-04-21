@@ -543,7 +543,23 @@ class PublishSelectedAssetsAction(SmksAction):
                 self.publish_asset_lookdev(asset, logger)
             logger.info("All opened assets has been publish")
 
+class FixTextureAction(SmksAction):
 
+    def run(self, button):
+        import bpy
+        import os
+        import shutil
+        for image in bpy.data.images:
+            if "ASSETS" in image.filepath:
+                dir = os.path.dirname(image.filepath)
+                basename = os.path.basename(image.filepath)
+                hi_dir = os.path.join(dir, "hi")
+                new_filepath = os.path.join(hi_dir, basename)
+                if not os.path.isfile(new_filepath):
+                    if not os.path.exists(hi_dir):
+                        os.makedirs(hi_dir)
+                    shutil.move(image.filepath, new_filepath)
+                image.filepath = new_filepath
 
 class LookdevContext(BlenderContext):
 
@@ -564,6 +580,7 @@ class LookdevContext(BlenderContext):
         muster = flow.Child(LookdevContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
     with flow.group("Check"):
+        repath_broken_texture = flow.Child(FixTextureAction)
         sanity_checks = flow.Child(SanityChecks)
         QA = flow.Child(BlenderQARun).ui(label='QA')
     add_to_shot_casting = flow.Child(SynchronizeShotCasting)

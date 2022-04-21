@@ -63,7 +63,6 @@ class LookdevBlenderProduct(BlenderProduct):
 
 
 class LookdevTask(AssetProductTask):
-
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
@@ -130,6 +129,7 @@ class LookdevTask(AssetProductTask):
     def _create_lookdev_outputs(self, from_work):
         self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
+
 
     def on_validate(self, validated):
         import threading
