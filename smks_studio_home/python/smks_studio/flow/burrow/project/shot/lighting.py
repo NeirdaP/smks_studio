@@ -266,7 +266,8 @@ class LightingTask(BaseLightingTask):
         job = MClientAPI.MJob()
         MClientAPI.GetJob(session, job, job_id)
         task_statuses = self.root().project().admin.task_statuses
-
+        frame = job.GetFrameRanges().GetStartFrame()
+        print(frame)
         job_frames = job.attributeGetString("frames_range")
         start_frame = int(job_frames[0])
         end_frame = int(job_frames[2])
