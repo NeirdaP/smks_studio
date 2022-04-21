@@ -260,7 +260,7 @@ class LightingTask(BaseLightingTask):
         MClientAPI.GetJob(session, job, job_id)
         task_statuses = self.root().project().admin.task_statuses
 
-        job_frames = job.GetFrameRanges().GetByFrame()
+        job_frames = job.GetFrameRanges().GetNumberBy()
 
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
