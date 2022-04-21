@@ -270,8 +270,8 @@ class LightingTask(BaseLightingTask):
         total_frames = 0
 
         for frame_range in frame_ranges:
-            start_frame = frame_range.GetStartFrame()
-            end_frame = frame_range.GetEndFrame()
+            start_frame = int(frame_range.GetStartFrame())
+            end_frame = int(frame_range.GetEndFrame())
             total = end_frame - start_frame + 1
             total_frames += total
         print(total_frames)
