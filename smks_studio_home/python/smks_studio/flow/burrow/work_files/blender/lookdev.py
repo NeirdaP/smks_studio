@@ -544,6 +544,10 @@ class PublishSelectedAssetsAction(SmksAction):
             logger.info("All opened assets has been publish")
 
 class FixTextureAction(SmksAction):
+    """
+    Fix texture problem because some artists set a la mano
+    Todo: Remove this action when new texture function is release
+    """
 
     def run(self, button):
         import bpy
