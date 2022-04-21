@@ -186,6 +186,12 @@ class TexturesFolderProduct(FolderProduct):
 
     @staticmethod
     def is_image_solid_color(image_path):
+        """
+        Check all pixel of an image by using OpenImageIO and
+        check if they all have the same info .
+        :param image_path: Path of the image
+        :return: True if the image is a solid color
+        """
         import OpenImageIO as oiio
         img = oiio.ImageBuf(image_path)
 
@@ -204,6 +210,12 @@ class TexturesFolderProduct(FolderProduct):
 
     @staticmethod
     def is_image_grayscaled(image_path):
+        """
+        Check all pixel of an image by using OpenImageIO and
+        check if the first 3 channels have the same value.
+        :param image_path: Path of the image
+        :return: True if the image is gray
+        """
         import OpenImageIO as oiio
         img = oiio.ImageBuf(image_path)
 
@@ -225,6 +237,15 @@ class TexturesFolderProduct(FolderProduct):
 
     @staticmethod
     def keep_only_first_channel(image_path, channel_name='Gray'):
+        """
+        Remove all channels of a given image and keep only the first channel by using OpenImageIO.
+        The function take all info of the original ImageInput, and copy it into an ImageBuf that
+        have only 1 channel.
+        It will erase the original image for the image with one channel.
+        :param image_path: Path of the image
+        :param channel_name: Optional param to set a new name for the first channel
+        :return: True if the image as been write corretly
+        """
         import OpenImageIO as oiio
 
         image_input = oiio.ImageInput.open(image_path)  # Needed to get channels infos
@@ -245,6 +266,12 @@ class TexturesFolderProduct(FolderProduct):
 
     @staticmethod
     def transform_image_into_one_pixel(image_path):
+        """
+        Transform the image into a resolution of 1 by 1 using OpenImageIO.
+        It will erase the original image for the pixel image.
+        :param image_path: Path of the image
+        :return: True if the image as been write correctly
+        """
         import OpenImageIO as oiio
 
         image_input = oiio.ImageInput.open(image_path)  # Needed to get channels infos
@@ -284,6 +311,11 @@ class TexturesFolderProduct(FolderProduct):
                     self.keep_only_first_channel(image_path)
 
     def generate_multi_resolutions(self, asynchrone=False):
+        """
+        Generation multi resolution by using resolution of the folder
+        :param asynchrone: Asynchrone option to run the function as a thread
+        """
+
         if asynchrone:
             threading.Thread(target=self.generate_multi_resolutions, args=[]).start()
             return
