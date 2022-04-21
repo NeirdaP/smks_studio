@@ -25,7 +25,7 @@ def resize_images_from_folder(source_folder_path, destination_folder_path, new_r
     if not progress_vistor:
         progress_vistor = default_progress_visitor
 
-    # Creation des dossiers destinations
+    # Creation of destination folder
     if not os.path.exists(destination_folder_path):
         try:
             os.makedirs(destination_folder_path)
