@@ -260,17 +260,18 @@ class LightingTask(BaseLightingTask):
         MClientAPI.GetJob(session, job, job_id)
         task_statuses = self.root().project().admin.task_statuses
 
-        job_frames = job.GetByFrame()
-
+        job_frames = job.attributeGetString("frames_range")
+        start_frame = int(job_frames[0])
+        end_frame = int(job_frames[2])
+        total_frames = end_frame - start_frame + 1
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
         folder_output = job.attributeGetString("output_folder")
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
-        print("AAAAAA")
         print(job_frames)
         if rendered_frame_count == 0:
             status = task_statuses.error.get().upper()
-        elif rendered_frame_count % job_frames == 0:
+        elif rendered_frame_count % total_frames == 0:
             status = task_statuses.to_check.get().upper()
         else:
             status = task_statuses.error.get().upper()
