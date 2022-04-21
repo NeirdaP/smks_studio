@@ -545,8 +545,14 @@ class PublishSelectedAssetsAction(SmksAction):
 
 class FixTextureAction(SmksAction):
     """
-    Fix texture problem because some artists set a la mano
-    Todo: Remove this action when new texture function is release
+    Fix the texture problems bellow:
+    With the new functionality that takes folder name "4096" (not hardcode) instead of "hi"
+    if somebody validate texture folder in an old asset it will export images into the folder "4096"
+    so we need to change the path from "hi" to "4096" in all images
+
+    And and also the old problem that was due to some artists that have put texture directly
+    into valid folder without creating a "hi" folder so we create now a 4096 folder to correct it
+    Todo: Remove this action when the problem is definitively outdated in all assets
     """
 
     def run(self, button):
@@ -554,10 +560,19 @@ class FixTextureAction(SmksAction):
         import os
         import shutil
         for image in bpy.data.images:
-            if "ASSETS" in image.filepath:
+            image_path = os.path.normpath(image.filepath)
+            if "ASSETS" in image.filepath and "hi" == image_path.split(os.sep)[-2]:
+                split_path = image_path.split(os.sep)
+                split_path[-2] = "4096"
+                image.filepath = os.sep.join(split_path)
+            elif "ASSETS" in image.filepath:
+                """
+                Old problem that was due to some artists that have put texture directly into valid folder 
+                without creating a "hi" folder so we create now a 4096 folder to correct it
+                """
                 dir = os.path.dirname(image.filepath)
                 basename = os.path.basename(image.filepath)
-                hi_dir = os.path.join(dir, "hi")
+                hi_dir = os.path.join(dir, "4096")
                 new_filepath = os.path.join(hi_dir, basename)
                 if not os.path.isfile(new_filepath):
                     if not os.path.exists(hi_dir):
