@@ -6,8 +6,7 @@ import re
 import logging
 
 from smks_kabaret.flow import SmksAction
-from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
-from smks_studio.flow.burrow.work_files.blender.lighting import RenderLayersIOAction
+from smks_studio.flow.burrow.work_files.blender import BlenderWork
 
 try:
     from sqarf import QATest
@@ -546,30 +545,39 @@ class PublishSelectedAssetsAction(SmksAction):
 
 class FixTextureAction(SmksAction):
     """
-    Fix texture problem because some artists set a la mano
-    Todo: Remove this action when new texture function is release
-    """
+    Fix the texture problems bellow:
+    With the new functionality that takes folder name "4096" (not hardcode) instead of "hi"
+    if somebody validate texture folder in an old asset it will export images into the folder "4096"
+    so we need to change the path from "hi" to "4096" in all images
 
-    _context = flow.Parent() # type: LookdevContext
+    And and also the old problem that was due to some artists that have put texture directly
+    into valid folder without creating a "hi" folder so we create now a 4096 folder to correct it
+    Todo: Remove this action when the problem is definitively outdated in all assets
+    """
 
     def run(self, button):
         import bpy
         import os
         import shutil
-        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
-        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         for image in bpy.data.images:
-            if "ASSETS" in image.filepath:
-                surfacing_task = self._context._asset.get_task_of_type(SurfacingTask)
-                valid_dir = surfacing_task.outputs.get_product_of_type(TexturesFolderProduct).get_direct_read_path()
+            image_path = os.path.normpath(image.filepath)
+            if "ASSETS" in image.filepath and "hi" == image_path.split(os.sep)[-2]:
+                split_path = image_path.split(os.sep)
+                split_path[-2] = "4096"
+                image.filepath = os.sep.join(split_path)
+            elif "ASSETS" in image.filepath:
+                """
+                Old problem that was due to some artists that have put texture directly into valid folder 
+                without creating a "hi" folder so we create now a 4096 folder to correct it
+                """
+                dir = os.path.dirname(image.filepath)
                 basename = os.path.basename(image.filepath)
-                hi_dir = os.path.join(valid_dir, "hi")
+                hi_dir = os.path.join(dir, "4096")
                 new_filepath = os.path.join(hi_dir, basename)
                 if not os.path.isfile(new_filepath):
-                    logging.getLogger('kabaret.smks_studio.blender').warning("There are no hi texture "
-                                                                             "please validate your texture folder and"
-                                                                             "be sure that you export your texture into"
-                                                                             "a folder named 'hi'")
+                    if not os.path.exists(hi_dir):
+                        os.makedirs(hi_dir)
+                    shutil.move(image.filepath, new_filepath)
                 image.filepath = new_filepath
 
 class LookdevContext(BlenderContext):
@@ -594,11 +602,7 @@ class LookdevContext(BlenderContext):
         repath_broken_texture = flow.Child(FixTextureAction)
         sanity_checks = flow.Child(SanityChecks)
         QA = flow.Child(BlenderQARun).ui(label='QA')
-    with flow.group("Settings"):
-        init_settings = flow.Child(InitSettingsAction)
-        render_layers_settings = flow.Child(RenderLayersIOAction)
     add_to_shot_casting = flow.Child(SynchronizeShotCasting)
-
 
     def __init__(self, parent, name):
         super(LookdevContext, self).__init__(parent, name)
@@ -621,7 +625,6 @@ class LookdevContext(BlenderContext):
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
-            session.create_view(bl_space_type="NODE_EDITOR")
 
 
 class RescaleJob(BlenderJob):
