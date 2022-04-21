@@ -757,8 +757,7 @@ class Shot(TasksGroupTask):
                        "*{}*:supa_cam*".format(self.name())
                        ]
         else:
-            cameras = ["CM_{}:camShape".format(self._sequence.name()),
-                       "CM_{}:cam".format(self._sequence.name())]
+            cameras = ["CM_{}:cam".format(self._sequence.name())]
         camera_task = self.get_task_of_type(CameraTask)
         registered_cams = camera_task.scene_cameras.get()
         cameras += [
