@@ -352,7 +352,7 @@ def get_id(id):
     try:
         int_id = int(re.findall(r"\d+$", id)[0])
     except Exception as e:
-        print("Cannot find id number in %s: %s" % (id, e))
+        print("Cannot find id number in {}: {}".format(id, e))
 
     return int_id
 
