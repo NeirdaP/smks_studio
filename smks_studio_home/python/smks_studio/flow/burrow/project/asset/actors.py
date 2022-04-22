@@ -115,13 +115,9 @@ class BlenderActor(BlenderProduct):
                 .replace("/hi/", "/%s/" % self.TEXTURES_MAP_QUALITY) \
                 .replace("/lo/", "/%s/" % self.TEXTURES_MAP_QUALITY)
             if not os.path.exists(new_path):
-                dir_path = os.path.dirname(new_path)
-                if os.path.isdir(dir_path):
-                    basename = os.path.splitext(os.path.basename(new_path))[0]
-                    for element in os.listdir(dir_path):
-                        if os.path.splitext(element)[0] == basename:
-                            image.filepath = os.path.join(dir_path, element)
-                            continue
+                raise RuntimeError("There is no image into {} folder resolution texture.<br/>"
+                                   "Please validate your texture folder to generate other "
+                                   "resolutions".format(self.TEXTURES_MAP_QUALITY))
             else:
                 image.filepath = new_path
 
