@@ -549,20 +549,25 @@ class FixTextureAction(SmksAction):
     Todo: Remove this action when new texture function is release
     """
 
+    _context = flow.Parent() # type: LookdevContext
+
     def run(self, button):
         import bpy
         import os
         import shutil
+        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
         for image in bpy.data.images:
             if "ASSETS" in image.filepath:
-                dir = os.path.dirname(image.filepath)
+                surfacing_task = self._context._asset.get_task_of_type(SurfacingTask)
+                valid_dir = surfacing_task.outputs.get_product_of_type(TexturesFolderProduct).get_direct_read_path()
                 basename = os.path.basename(image.filepath)
-                hi_dir = os.path.join(dir, "hi")
-                new_filepath = os.path.join(hi_dir, basename)
+                new_filepath = os.path.join(valid_dir, basename)
                 if not os.path.isfile(new_filepath):
-                    if not os.path.exists(hi_dir):
-                        os.makedirs(hi_dir)
-                    shutil.move(image.filepath, new_filepath)
+                    logging.getLogger('kabaret.smks_studio.blender').warning("There are no hi texture "
+                                                                             "please validate your texture folder and"
+                                                                             "be sure that you export your texture into"
+                                                                             "a folder named 'hi'")
                 image.filepath = new_filepath
 
 class LookdevContext(BlenderContext):
