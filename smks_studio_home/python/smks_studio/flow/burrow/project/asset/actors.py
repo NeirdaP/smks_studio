@@ -111,13 +111,17 @@ class BlenderActor(BlenderProduct):
                     break
 
         for image in bpy.data.images:
+            if not image.filepath or image.is_library_indirect:
+                # Render Result and Viewer Node stock some images without filepath
+                # And imported turn images must not be repath
+                continue
             new_path = image.filepath.replace('\\', '/')\
                 .replace("/hi/", "/%s/" % self.TEXTURES_MAP_QUALITY) \
                 .replace("/lo/", "/%s/" % self.TEXTURES_MAP_QUALITY)
             if not os.path.exists(new_path):
-                raise RuntimeError("There is no image into {} folder resolution texture.<br/>"
-                                   "Please validate your texture folder to generate other "
-                                   "resolutions".format(self.TEXTURES_MAP_QUALITY))
+                raise RuntimeError("There is no image for {} into {} folder resolution texture.<br/>"
+                                   "Please validate your texture folders to generate other "
+                                   "resolutions".format(new_path, self.TEXTURES_MAP_QUALITY))
             else:
                 image.filepath = new_path
 
