@@ -98,7 +98,7 @@ class BlenderActor(BlenderProduct):
             if not self.main_source.get():
                 self.main_source.set(input)
 
-    def switch_material_quality(self):
+    def switch_material_quality(self, worker):
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import shading
 
@@ -116,13 +116,10 @@ class BlenderActor(BlenderProduct):
                 .replace("/{}/".format(TexturesFolderProduct.HIGH_DIR), "/%s/" % self.TEXTURES_MAP_QUALITY) \
                 .replace("/{}/".format(TexturesFolderProduct.LOW_DIR), "/%s/" % self.TEXTURES_MAP_QUALITY)
             if not os.path.exists(new_path):
-                dir_path = os.path.dirname(new_path)
-                if os.path.isdir(dir_path):
-                    basename = os.path.splitext(os.path.basename(new_path))[0]
-                    for element in os.listdir(dir_path):
-                        if os.path.splitext(element)[0] == basename:
-                            image.filepath = os.path.join(dir_path, element)
-                            continue
+                # Todo: Check with Steeve how to make a Error with message in a Job
+                raise RuntimeError("There is no image into {} folder resolution texture.<br/>"
+                                   "Please validate your texture folder to generate other "
+                                   "resolutions".format(self.TEXTURES_MAP_QUALITY))
             else:
                 image.filepath = new_path
 
@@ -185,7 +182,7 @@ class BlenderActor(BlenderProduct):
 
         utils.append_blender_objects(main_source.get_direct_read_path(),
                                      collection_pattern="*%s*:MODEL*" % self._asset.name())
-        self.switch_material_quality()
+        self.switch_material_quality(worker)
         self.configure_actor(worker)
 
         utils.save_scene(self.file.working_path())
