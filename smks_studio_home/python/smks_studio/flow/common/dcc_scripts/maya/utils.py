@@ -8,13 +8,17 @@ import logging
 import contextlib
 
 from math import floor
+from smks_studio.utils.file import (
+    copy_file, REPLACE_IF_EXISTS, RENAME_IF_EXISTS, SKIP_IF_EXISTS,
+    UPDATE_IF_EXISTS
+)
 
 try:
     import maya.cmds as cmds
     import maya.mel as mel
-except ImportError as e:
+except ImportError:
     logging.getLogger("kabaret.smks_studio.maya").error(
-        "Cannot import cmds ! You should use this module in Maya", exc_info=1,
+        "Cannot import cmds ! You should use this module in Maya", exc_info=True
     )
     cmds = None
     mel = None
@@ -215,7 +219,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     return scale, objects
 
 
-def clean_transforms(objects):
+def apply_transforms(objects):
     for object in objects:
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
             unlock_transforms(child)
@@ -226,6 +230,11 @@ def clean_transforms(objects):
             translate=True, rotate=True, scale=True,
             normal=True, preserveNormals=True
         )
+
+
+def clear_transforms(objects):
+    for object in objects:
+        set_transformations(object, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(1, 1, 1))
 
 
 def ls(filter='', **kwargs):
@@ -387,7 +396,7 @@ def open_new_scene(scene_filename, maya_settings, messager=None):
     apply_maya_settings(maya_settings, messager)
 
 
-def open_scene(scene_filename, maya_settings=None, messager=None):
+def open_scene(scene_filename, maya_settings=None, messager=None, **kwargs):
     """
     Opens the scene and apply settings (unless maya_settings is None)
     """
@@ -396,14 +405,17 @@ def open_scene(scene_filename, maya_settings=None, messager=None):
     messager('Opening Scene %r' % scene_filename)
     try:
         if os.path.realpath(cmds.file(sn=True, q=True)) != os.path.realpath(scene_filename):
-            cmds.file(scene_filename, open=True, force=True)
+            cmds.file(scene_filename, open=True, force=True, **kwargs)
             messager('Current Scene: %r' % cmds.file(sn=True, q=True))
         else:
             messager('Current Scene is already %r' % scene_filename)
-    except Exception:
+    except Exception as e:
         import traceback
+        message = str(e)
+        if "Unrecognized" in message:
+            raise
         messager(traceback.format_exc())
-    cmds.file(rename=scene_filename)
+    cmds.file(rename=os.path.abspath(scene_filename))
     if maya_settings is not None:
         apply_maya_settings(maya_settings, messager)
 
@@ -1139,7 +1151,12 @@ def load_reference(ref, messager=None):
         except Exception as e:
             messager("ERROR when loading %r: %r" % (node, e))
             return
-    cmds.file(ref_scene_path, loadReference=node)
+    try:
+        cmds.file(ref_scene_path, loadReference=node)
+    except RuntimeError as e:
+        raise RuntimeError("Cannot load reference {}:{} : {}".format(
+            node, ref_scene_path, e
+        ))
 
 
 def remove_reference(ref, messager=None):
@@ -1378,9 +1395,7 @@ def bake_constrained_ctrls(*args, **kwargs):
     """
     It will bake all controllers connected to a constraint not referenced.
     May not work if a constraint is not directly connected to the attribute
-    constraintParentInverseMatrix (How can we make it more robust?)
-
-    UPDATE: maybe obsolete, too dangerous to bake all constraints before a real bake
+    con/straintParentInverseMatrix (How can we make it more robust?)
     """
     try:
         messager = kwargs.pop("messager")
@@ -1540,7 +1555,14 @@ def get_relatives(o):
 
 
 def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
-    cmds.xform(asset, absolute=True, translation=translateValues, rotation=rotateValues, scale=scaleValues)
+    cmds.xform(asset, absolute=True, translation=translateValues, rotation=rotateValues)
+    try:
+        cmds.setAttr("{}.scale".format(asset), *scaleValues, type="float3")
+    except RuntimeError:
+        # if cannot scale with ordinary attrs, try a rigging special attribute
+        cmds.setAttr(asset + ".lineupSize", lock=False)
+        cmds.setAttr(asset + ".lineupSize", sum(scaleValues)/len(scaleValues))
+        cmds.setAttr(asset + ".lineupSize", lock=True)
 
 
 def remove_smooth_preview():
@@ -2446,8 +2468,19 @@ def switch_eval_mode(mode):
     cmds.currentTime(start_frame)
 
 
-def retarget_attribute_path(maya_object, attribute, layout_path, default_content="", messager=None):
-    import shutil
+def retarget_attribute_path(maya_object, attribute, new_path,
+                            if_exists_behavior=UPDATE_IF_EXISTS, messager=None):
+    """
+    Get the referenced file/folder from the given maya attribute, copy it in another location and
+    change the attribute with the new path
+    :param str maya_object: maya object path
+    :param str attribute: maya attribute
+    :param str new_path: new location
+    :param if_exists_behavior: behavior if the new location already exists, see constants like
+    smks_studio.utils.file.UPDATE_IF_EXISTS (default value)
+    :return: the new path (it can change from the given new_path according to the if_exists_behavior
+    parameter
+    """
 
     if not messager:
         messager = print_message
@@ -2455,20 +2488,55 @@ def retarget_attribute_path(maya_object, attribute, layout_path, default_content
     maya_attribute = "{}.{}".format(maya_object, attribute)
 
     try:
-        current_layout = cmds.getAttr(maya_attribute)
+        current_path = cmds.getAttr(maya_attribute)
     except RuntimeError:
-        current_layout = ''
+        current_path = ''
 
-    try:
-        os.makedirs(os.path.dirname(layout_path))
-    except OSError:
-        pass
+    new_path = copy_file(current_path, new_path, if_exists_behavior=if_exists_behavior,
+                         logger=messager, ensure_dir_exists=True)
 
-    if current_layout and os.path.isfile(current_layout):
-        shutil.copyfile(current_layout, layout_path)
-    elif not os.path.isfile(layout_path) and default_content:
-        with open(layout_path, 'w') as fp:
-            fp.write(default_content)
+    cmds.setAttr(maya_attribute, new_path, type="string")
+    return new_path
 
-    cmds.setAttr(maya_attribute, layout_path, type="string")
-    messager("%s has been updated" % maya_object)
+
+def repath_paths(to_replace_path, replacing_path):
+
+    unloaded = []
+    ref_paths = cmds.file(query=True, reference=True)
+    for path in ref_paths:
+        node = cmds.referenceQuery(path, referenceNode=True)
+        if cmds.referenceQuery(node, isLoaded=True):
+            unload_reference(node)
+            unloaded.append(node)
+
+    files = get_all_scene_path_objects()
+    if files:
+        cmds.filePathEditor(files, replaceField="pathOnly",
+                            replaceString=(to_replace_path, replacing_path),
+                            replaceAll=True)
+    for node in unloaded:
+        try:
+            load_reference(node)
+        except Exception:
+            logging.getLogger('kabaret.smks_studio.maya').exception("Cannot reload {}".format(node),
+                                                                    exc_info=True)
+    return files
+
+
+def get_all_scene_paths():
+    dirs = cmds.filePathEditor(query=True, listDirectories="") or []
+    files = []
+    for directory in dirs:
+        items = cmds.filePathEditor(query=True, listFiles=directory, withAttribute=True)
+        for i in range(len(items)-1):
+            files.append((items[i+1], items[i]))
+            i += 1
+    return files
+
+
+def get_all_scene_path_objects():
+    dirs = cmds.filePathEditor(query=True, listDirectories="") or []
+    files = []
+    for directory in dirs:
+        files += cmds.filePathEditor(query=True, listFiles=directory, attributeOnly=True)
+    return files

@@ -150,7 +150,7 @@ class PullCacheAction(AbstractCopyFolderAction):
     _folder = flow.Parent()
 
     def source_folder_path(self):
-        return self._folder.get_server_path()
+        return self._folder.get_valid_read_path()
 
     def destination_folder_path(self):
         return self._folder.get_local_path()
@@ -180,7 +180,7 @@ class PushCacheAction(AbstractCopyFolderAction):
         return self._folder.get_local_path()
 
     def destination_folder_path(self):
-        return self._folder.get_server_path()
+        return self._folder.get_valid_write_path()
 
     def get_buttons(self):
         # can't use self.files.get() in condition cause it's evaluated after get_buttons
@@ -337,9 +337,9 @@ class HoudiniFxCache(Folder):
     valid_path = flow.Computed()
     pull_cache = flow.Child(PullCacheAction)
     push_cache = flow.Child(PushCacheAction)
-    validate_cache = flow.Child(ValidateHoudiniCacheAction)
+    # validate_cache = flow.Child(ValidateHoudiniCacheAction)
     explore_local_cache = flow.Child(ExploreLocalFolderEditAction)
-    explore = flow.Child(ExploreEditAction).ui(label="Explore Server Cache")
+    # explore = flow.Child(ExploreEditAction).ui(label="Explore Server Cache")
     explore_valid_cache = flow.Child(ExploreServerValidFolderAction)
 
     def compute_child_value(self, child_value):
@@ -478,9 +478,9 @@ class HoudiniFxContext(HoudiniContext):
     update_scene = flow.Child(UpdateSceneAction)
     pull_cache = flow.Child(PullCacheActionMirror)
     push_cache = flow.Child(PushCacheActionMirror)
-    validate_cache = flow.Child(ValidateHoudiniCacheActionMirror)
+    # validate_cache = flow.Child(ValidateHoudiniCacheActionMirror)
     explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror)
-    explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror)
+    # explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror)
     explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror)
 
     def get_work(self):
@@ -522,9 +522,9 @@ class HoudiniFXWork(HoudiniWork):
     tools = flow.Child(HoudiniFxContext).ui(hidden=True)
     pull_cache = flow.Child(PullCacheActionMirror).ui(hidden=True)
     push_cache = flow.Child(PushCacheActionMirror).ui(hidden=True)
-    validate_cache = flow.Child(ValidateHoudiniCacheActionMirror).ui(hidden=True)
+    # validate_cache = flow.Child(ValidateHoudiniCacheActionMirror).ui(hidden=True)
     explore_local_cache = flow.Child(ExploreLocalFolderEditActionMirror).ui(hidden=True)
-    explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror).ui(hidden=True)
+    # explore_server_cache = flow.Child(ExploreServerFolderEditActionMirror).ui(hidden=True)
     explore_valid_cache = flow.Child(ExploreServerValidFolderActionMirror).ui(hidden=True)
 
     def __init__(self, parent, name):

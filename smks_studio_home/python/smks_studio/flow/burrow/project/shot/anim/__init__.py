@@ -73,11 +73,16 @@ class KabaretAssemblyController(controller.AssemblyController):
                 if isinstance(input, AssetActorInput)]
 
     def available_actors_types_for(self, actor_namespace):
+        """
+        return actors types names for the giving actor
+        :param actor_namespace:
+        :return: list of available Actor type for given actor
+        """
         try:
             return self._task.inputs.get_mapped(actor_namespace.replace(':', '')).actor.choices()
         except flow.MappedNameError as e:
             print(e)
-            return self.available_actors_type()
+        return []
 
     def switch_actor(self, ref, actor_namespace, target_type):
         from smks_studio.flow.common.dcc_scripts.maya.utils import change_reference
@@ -126,10 +131,12 @@ class UpdateInputsAction(SmksAction):
     DEFAULT_MESSAGE = "Update Inputs"
 
     def run(self, button):
+        from smks_studio.flow.common.dcc_scripts.maya.bake import reload_gpu_caches
         if button is self.CANCEL:
             return
         self._task.inputs.update_from_casting()
         self._work.update(only_missing=self.only_missing.get(), apply_set_dress=self.apply_set_dress.get())
+        reload_gpu_caches()
 
 
 class UpdateCamerasAction(flow.Action):
@@ -153,6 +160,11 @@ class UpdateCamerasAction(flow.Action):
         from smks_studio.flow.common.dcc_scripts.maya import utils
         if button is self.CANCEL:
             return
+
+        settings = self._task.get_shot().get_settings()
+        sequence_cam = settings.global_settings.use_one_cam_per_sequence.get()
+        if sequence_cam:
+            raise NotImplementedError("Not Yet Implemented for Sequence Cam")
 
         worker = FakeMayaWorker()
         shot = self._task.get_shot()
@@ -382,7 +394,7 @@ class BaseMayaContextTools(MayaContext):
 
 class MayaAnimWork(MayaWork):
 
-    _shot = flow.Parent(4)
+    _shot = flow.Parent(4)  # type: smks_studio.flow.burrow.project.shot.Shot
     _maya_context = flow.Child(BaseMayaContextTools)
 
     def get_maya_settings(self):
@@ -599,6 +611,7 @@ class MayaAnimWork(MayaWork):
         import time
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
+        from smks_studio.flow.burrow.project.shot.anim.camera import CameraMayaProduct
         from .camera import CameraTask
         from maya import cmds
 
@@ -616,14 +629,9 @@ class MayaAnimWork(MayaWork):
 
         if not camera_product or not os.path.isfile(camera_product.file_path()):
             shot_camera_task.reset_camera(True)
+            camera_product = shot_camera_task.get_product_of_type(CameraMayaProduct)
 
-        i = 0
-        camera_path = ''
-        while i < 5 and (not camera_path or not os.path.isfile(camera_path)):
-            # Tweak cause camera path isn't yet ready
-            camera_path = camera_product.get_direct_read_path()
-            i += 1
-            time.sleep(0.2)
+        camera_path = camera_product.get_direct_read_path()
         messager("Camera path: %s" % camera_path)
 
         ns = 'CM_{0}'.format(shot.name())
@@ -676,9 +684,7 @@ class MayaAnimWork(MayaWork):
         return cameras
 
     def post_configure_scene(self, worker, is_update):
-        from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
-        from maya import cmds
 
         messager = worker.message
 
@@ -689,9 +695,11 @@ class MayaAnimWork(MayaWork):
         if isinstance(camera_parent, list):
             camera_parent = camera_parent[0]
 
-        if not self._shot.is_sequence():  # If Anim Shot
+        if not self._shot.is_sequence():  # If Anim Shot and not cam per shot
             self.load_shot_sounds()
-            self.load_shot_camera(self._shot, camera_parent, worker.message)
+            sequence_cam = self._shot.get_settings().global_settings.use_one_cam_per_sequence.get()
+            if not sequence_cam:
+                self.load_shot_camera(self._shot, camera_parent, worker.message)
 
     def update_is_available(self):
         return True

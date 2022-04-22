@@ -63,7 +63,6 @@ class LookdevBlenderProduct(BlenderProduct):
 
 
 class LookdevTask(AssetProductTask):
-
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
@@ -96,7 +95,8 @@ class LookdevTask(AssetProductTask):
             lookdev_set.namespace.set("Lookdev Set")
             if len(self.outputs.mapped_names()) < 2:
                 self.get_product_of_type(LookdevBlenderProduct, create=True)
-                self.get_product_of_type(BlenderModellingFBX, create=True)
+                # Didn't create the FBX Modelling automatically, it will be reimplement with templates
+                # self.get_product_of_type(BlenderModellingFBX, create=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -129,6 +129,7 @@ class LookdevTask(AssetProductTask):
     def _create_lookdev_outputs(self, from_work):
         self.ensure_product_from_work(from_work, LookdevBlenderProduct, wait_timeout=7)
         self.ensure_product_from_work(from_work, BlenderModellingFBX, wait_timeout=8)
+
 
     def on_validate(self, validated):
         import threading

@@ -69,11 +69,18 @@ class MayaSceneDescription(SceneDescriptionJson):
         if not assetRoot:
             return
 
-        assetRoot = assetRoot[0]
-        for rel in maya_utils.get_relatives(assetRoot):
-            if rel.endswith('%s:WORLD' % scene_reference_id):
-                assetRoot = rel
-                break
+        try:
+            maya_utils.clear_transforms([assetRoot])
+        except RuntimeError:
+            logger.warning("Cannot reset transform for %s" % scene_reference_id)
+
+        # TODO: use a clean system to take the main position controller
+        ctrls = cmds.ls('{}:c_position_anim*'.format(scene_reference_id))
+        if not ctrls:
+            logger.warning("Cannot find position controller for %s" % scene_reference_id)
+            assetRoot = cmds.listRelatives(assetRoot, children=True)[0]
+        else:
+            assetRoot = ctrls[0]
 
         try:
             transform = asset_dict['translation'], asset_dict['rotation'], asset_dict['scale']
@@ -88,7 +95,8 @@ class MayaSceneDescription(SceneDescriptionJson):
                 continue
             if namespace == scene_reference_id:
                 continue
-            world = cmds.ls("%s:WORLD" % namespace)
+            # TODO: use a clean system to take the main position controller
+            world = cmds.ls("%s:c_position_anim*" % namespace)
             if world:
                 world = world[0]
                 similar_transforms = maya_utils.get_world_transformations(world)

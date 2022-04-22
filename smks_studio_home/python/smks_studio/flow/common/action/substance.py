@@ -18,18 +18,20 @@ from .edit_action import EditAction
 class SubstanceContext(flow.Object):
 
     def install_context(self, env):
+        """
+        :param smks_studio.flow.common.action.environment.Environment env:
+        """
         logging.getLogger("kabaret.smks_studio.substance").debug("Nothing to install")
 
-    def install_plugin(self, plugin_folder, parameters=None):
+    def install_plugin(self, environment, plugin_folder, parameters=None):
         """
-        :type plugin_folder: str
-        :type parameters: dict
-        :param parameters: parameters to send to the plugin
-        :param plugin_folder: plugin folder path
+        :param smks_studio.flow.common.action.environment.substance_env.SubstanceEnvironment environment:
+        :param str parameters: parameters to send to the plugin
+        :param dict plugin_folder: plugin folder path
         """
         import shutil
-        dst_path = os.path.join(os.path.expanduser('~'), "Documents", "Allegorithmic",
-                                "Substance Painter", "plugins", os.path.basename(plugin_folder))
+
+        dst_path = os.path.join(environment.get_plugins_path(), os.path.basename(plugin_folder))
         try:
             shutil.copytree(plugin_folder, dst_path, dirs_exist_ok=True)
         except TypeError:  # python < 3.8

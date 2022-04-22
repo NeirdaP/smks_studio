@@ -461,8 +461,8 @@ class Shot(TasksGroupTask):
 
     # Matching dict to synchro kitsu tasks name with kabaret tasks type
     TASK_TYPES = {
-        "Layout": LayoutTask,
-        "Confo_Layout": ConfoLayoutTask,
+        # "Layout": LayoutTask, Didn't work for shot now
+        # "Confo_Layout": ConfoLayoutTask, Also the same for this one
         "Camera": CameraTask,
         "Animation": AnimTask,
         "Confo_Anim": ConfoAnimTask,
@@ -756,13 +756,17 @@ class Shot(TasksGroupTask):
         self.reset_tasks_types()
 
     def get_cameras(self):
+        if not self._film.settings.global_settings.use_one_cam_per_sequence.get():
+            cameras = ["*{}*:CM*".format(self.name()),
+                       "*{}*:*:CM*".format(self.name()),
+                       "*{}*:supa_cam*".format(self.name())
+                       ]
+        else:
+            cameras = ["CM_{}:camShape".format(self._sequence.name()),
+                       "CM_{}:cam".format(self._sequence.name())]
         camera_task = self.get_task_of_type(CameraTask)
         registered_cams = camera_task.scene_cameras.get()
-        cameras = [
-            "*%s*:CM*" % self.name(),
-            "*%s*:*:CM*" % self.name(),
-            "*%s*:supa_cam*" % self.name(),
-        ] + [
+        cameras += [
             "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
         ] + [
             "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
@@ -1986,7 +1990,7 @@ class AddShot(AddTask):
     ICON = 'add'
     _shots = flow.Parent()
 
-    CANCEL, OK, OK_GO_TO = "Cancel", "Add shot", "Add shot and Open it"
+    CANCEL, OK, OK_N_KEEP_GOING = "Cancel", "Add shot", "Add shot and keep going"
 
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
     task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
@@ -1996,7 +2000,7 @@ class AddShot(AddTask):
         :return: list of button name
         """
         self.message.set("<div style='text-align: center' > Please enter the shot name  <br/> Separate with spaces to add several shots </div> ")
-        return [self.CANCEL, self.OK, self.OK_GO_TO]
+        return [self.CANCEL, self.OK, self.OK_N_KEEP_GOING]
 
     def get_shots(self):
         """
@@ -2019,12 +2023,10 @@ class AddShot(AddTask):
                 self.set_warning_message("%s already exists" % shot_name)
                 return self.get_result(close=False)
             else:
-                shot = shots.add(shot_name)
+                shots.add(shot_name)
             shots.touch()
 
-        if button is self.OK_GO_TO:
-            return self.get_result(close=True, goto=shot.oid())  # Will enter in the last shot
-        else:
+        if button is self.OK_N_KEEP_GOING:
             return self.get_result(close=False)
 
 

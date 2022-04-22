@@ -111,17 +111,17 @@ class BlenderActor(BlenderProduct):
                     break
 
         for image in bpy.data.images:
+            if not image.filepath or image.is_library_indirect:
+                # Render Result and Viewer Node stock some images without filepath
+                # And imported turn images must not be repath
+                continue
             new_path = image.filepath.replace('\\', '/')\
                 .replace("/hi/", "/%s/" % self.TEXTURES_MAP_QUALITY) \
                 .replace("/lo/", "/%s/" % self.TEXTURES_MAP_QUALITY)
             if not os.path.exists(new_path):
-                dir_path = os.path.dirname(new_path)
-                if os.path.isdir(dir_path):
-                    basename = os.path.splitext(os.path.basename(new_path))[0]
-                    for element in os.listdir(dir_path):
-                        if os.path.splitext(element)[0] == basename:
-                            image.filepath = os.path.join(dir_path, element)
-                            continue
+                raise RuntimeError("There is no image for {} into {} folder resolution texture.<br/>"
+                                   "Please validate your texture folders to generate other "
+                                   "resolutions".format(new_path, self.TEXTURES_MAP_QUALITY))
             else:
                 image.filepath = new_path
 
@@ -464,9 +464,9 @@ class MayaActor(MayaProduct):
             utils.import_file(main_source.get_direct_read_path())
 
             if main_source.get_direct_read_path().endswith(".fbx"):
-                utils.clean_transforms(utils.ls("|*"))
+                utils.apply_transforms(utils.ls("|*"))
                 utils.remove_transforms(utils.ls("*"))
-                utils.clean_transforms(utils.ls("*"))
+                utils.apply_transforms(utils.ls("*"))
                 utils.conform_objects_names(messager=worker.message)
         else:
             raise RuntimeError("No setup source found")
@@ -565,8 +565,10 @@ class MayaLayoutActor(MayaActor):
         import maya.cmds as cmds
         from smks_studio.flow.common.dcc_scripts.maya import utils
 
-        to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True) +
-                      cmds.listRelatives(meshes, allDescendents=True, f=True))
+        shapes_to_keep = cmds.listRelatives(to_keep, shapes=True, f=True) or []
+        meshes_to_keep = cmds.listRelatives(meshes, allDescendents=True, f=True) or []
+        connected = cmds.listConnections(to_keep, d=True, s=False)
+        to_keep = set(shapes_to_keep + meshes_to_keep + connected)
 
         for existing in cmds.ls("::*", l=True, geometry=True, transforms=True):
             if all(existing not in tk for tk in to_keep):
@@ -683,6 +685,7 @@ class MayaGPUActor(MayaActor):
             world_ctrl += cmds.ls(ctrl, l=True)
 
         if world_ctrl:
+            worker.message("Use found controllers {}".format(world_ctrl[0]))
             for ctrl in world_ctrl:
                 try:
                     cmds.setAttr("%s.visibility" % ctrl, 1)
@@ -691,6 +694,7 @@ class MayaGPUActor(MayaActor):
             parent = world_ctrl[-1]
             cmds.parent(cache_node, parent)
         else:
+            worker.message("Cannot find controllers, use SMKS Core Actorization")
             dimension = self.process_actor_dimension(source_path, worker)
             world_ctrl = actorize([cache_node], size=max(dimension[0], dimension[2]),
                                   add_anim_grp=False, add_root_grp=True,
@@ -702,7 +706,8 @@ class MayaGPUActor(MayaActor):
     def delete_others(self, to_keep, cache_node):
         import maya.cmds as cmds
         to_keep = set(cmds.listRelatives(to_keep, shapes=True, f=True) +
-                      cmds.listRelatives(cache_node, allDescendents=True, f=True))
+                      cmds.listRelatives(cache_node, allDescendents=True, f=True) +
+                      cmds.listConnections(to_keep, d=True, s=False))
 
         for existing in cmds.ls("::*", l=True):
             if all(existing not in tk for tk in to_keep):

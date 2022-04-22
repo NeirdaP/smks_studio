@@ -543,7 +543,32 @@ class PublishSelectedAssetsAction(SmksAction):
                 self.publish_asset_lookdev(asset, logger)
             logger.info("All opened assets has been publish")
 
+class FixTextureAction(SmksAction):
+    """
+    Fix texture problem because some artists set a la mano
+    Todo: Remove this action when new texture function is release
+    """
 
+    _context = flow.Parent() # type: LookdevContext
+
+    def run(self, button):
+        import bpy
+        import os
+        import shutil
+        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+        for image in bpy.data.images:
+            if "ASSETS" in image.filepath:
+                surfacing_task = self._context._asset.get_task_of_type(SurfacingTask)
+                valid_dir = surfacing_task.outputs.get_product_of_type(TexturesFolderProduct).get_direct_read_path()
+                basename = os.path.basename(image.filepath)
+                new_filepath = os.path.join(valid_dir, basename)
+                if not os.path.isfile(new_filepath):
+                    logging.getLogger('kabaret.smks_studio.blender').warning("There are no hi texture "
+                                                                             "please validate your texture folder and"
+                                                                             "be sure that you export your texture into"
+                                                                             "a folder named 'hi'")
+                image.filepath = new_filepath
 
 class LookdevContext(BlenderContext):
 
@@ -564,6 +589,7 @@ class LookdevContext(BlenderContext):
         muster = flow.Child(LookdevContextMusterGroup)
         submit_muster = flow.Child(SubmitBlenderRenderMirror)
     with flow.group("Check"):
+        repath_broken_texture = flow.Child(FixTextureAction)
         sanity_checks = flow.Child(SanityChecks)
         QA = flow.Child(BlenderQARun).ui(label='QA')
     add_to_shot_casting = flow.Child(SynchronizeShotCasting)
