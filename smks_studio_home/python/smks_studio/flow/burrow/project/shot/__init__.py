@@ -27,7 +27,7 @@ from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
-from smks_studio.flow.burrow.project.casting import Casting
+from smks_studio.flow.burrow.project.casting import Casting, CastingItem
 
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
 from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
@@ -519,13 +519,18 @@ class Shot(TasksGroupTask):
         """
         id_matching = dict()
         for item in self.casting.mapped_items():
-            if for_asset_parent and item.parent.get() is not for_asset_parent:
-                continue
+            print(item.parent.get(), for_asset_parent)
+            if for_asset_parent:
+                parent = item.parent.get()
+                if isinstance(parent, CastingItem):
+                    parent = parent.casted.get()
+                if parent is not for_asset_parent:
+                    continue
             child_id = item.child_id.get()
             asset_name, id = self.casting.split_namespace(item.name())
             if child_id:
                 id_matching[self.casting.make_namespace(asset_name, child_id)] = item.name()
-        print("ID mathcing", id_matching)
+        print("ID matching", id_matching)
         return id_matching
 
     def get_casting(self):

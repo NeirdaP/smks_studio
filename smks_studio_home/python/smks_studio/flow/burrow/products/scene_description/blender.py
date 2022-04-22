@@ -74,6 +74,7 @@ class BlenderSceneDescription(SceneDescriptionJson):
         asset_col = blender_utils.get_root_from_reference(scene_reference_id, get_type="collection")
 
         if "translation" in asset_dict:
+            print("Apply asset transforms of {} into {}".format(sd_reference_id, scene_reference_id))
             btransforms = cls.transforms_to_blender(asset_dict.get("translation", (0, 0, 0)),
                                                     asset_dict.get("rotation", (0, 0, 0)),
                                                     asset_dict.get("scale", (0, 0, 0)))
