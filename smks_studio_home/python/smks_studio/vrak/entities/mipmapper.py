@@ -18,7 +18,8 @@ class GuardedError(ValueError):
 
 @SmksVrakEntityFactory.register
 class MipMapper(Util):
-    MIPMAP_STORE = 'E:/LOCAL_MIPMAP_STORE'
+    from smks_core.utils.file import get_user_disk
+    MIPMAP_STORE = os.path.join(get_user_disk(), '/LOCAL_MIPMAP_STORE')
     MIPMAP_SUFFIX = '_MIPMAP.exr'
     IMG2TILEDEXR = None
     

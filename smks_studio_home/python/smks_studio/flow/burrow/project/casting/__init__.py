@@ -480,14 +480,7 @@ class CastingChoice(flow.values.MultiChoiceValue):
         self._choices = {}
 
     def choices(self):
-        try:
-            self._choices = {i.namespace.get(): i.name() for i in self._casting.mapped_items()}
-        except:
-            return ['Error in choice list !']
-        return self._choices.keys()
-
-    def get_items_names(self):
-        return [self._choices[namespace] for namespace in self.get()]
+        return self._casting.mapped_names()
 
 
 class RemoveAssetsAction(flow.Action):
@@ -517,7 +510,7 @@ class RemoveAssetsAction(flow.Action):
             if not self.confirm_param.get():
                 self.message.set("<font color='orange'>Please confirm the removing.</font>")
                 return self.get_result(close=False)
-            self._casting.remove_assets(self.assets_to_delete.get_items_names())
+            self._casting.remove_assets(self.assets_to_delete.get())
             return self.get_result()
 
 
