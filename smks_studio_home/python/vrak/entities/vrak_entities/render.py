@@ -9,7 +9,7 @@ from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param, 
 from .._base_entities import Render as _Render, EntityWithTargets
 
 from .factory import VRAKRenderFactory
-
+from smks_core.utils.file import get_user_disk
 
 def get_user_disk():
     try:
