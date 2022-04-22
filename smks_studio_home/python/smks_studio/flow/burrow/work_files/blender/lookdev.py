@@ -562,7 +562,8 @@ class FixTextureAction(SmksAction):
                 surfacing_task = self._context._asset.get_task_of_type(SurfacingTask)
                 valid_dir = surfacing_task.outputs.get_product_of_type(TexturesFolderProduct).get_direct_read_path()
                 basename = os.path.basename(image.filepath)
-                new_filepath = os.path.join(valid_dir, basename)
+                hi_dir = os.path.join(valid_dir, "hi")
+                new_filepath = os.path.join(hi_dir, basename)
                 if not os.path.isfile(new_filepath):
                     logging.getLogger('kabaret.smks_studio.blender').warning("There are no hi texture "
                                                                              "please validate your texture folder and"
