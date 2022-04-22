@@ -116,7 +116,6 @@ class BlenderActor(BlenderProduct):
                 .replace("/{}/".format(TexturesFolderProduct.HIGH_DIR), "/%s/" % self.TEXTURES_MAP_QUALITY) \
                 .replace("/{}/".format(TexturesFolderProduct.LOW_DIR), "/%s/" % self.TEXTURES_MAP_QUALITY)
             if not os.path.exists(new_path):
-                # Todo: Check with Steeve how to make a Error with message in a Job
                 raise RuntimeError("There is no image into {} folder resolution texture.<br/>"
                                    "Please validate your texture folder to generate other "
                                    "resolutions".format(self.TEXTURES_MAP_QUALITY))
