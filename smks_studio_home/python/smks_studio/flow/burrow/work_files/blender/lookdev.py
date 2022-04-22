@@ -559,6 +559,9 @@ class FixTextureAction(SmksAction):
         import bpy
         import os
         import shutil
+        from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
+        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+
         for image in bpy.data.images:
             image_path = os.path.normpath(image.filepath)
             if "ASSETS" in image.filepath and "hi" == image_path.split(os.sep)[-2]:
@@ -570,14 +573,13 @@ class FixTextureAction(SmksAction):
                 Old problem that was due to some artists that have put texture directly into valid folder 
                 without creating a "hi" folder so we create now a 4096 folder to correct it
                 """
-                dir = os.path.dirname(image.filepath)
+                surfacing_task = self._context._asset.get_task_of_type(SurfacingTask)
+                valid_dir = surfacing_task.outputs.get_product_of_type(TexturesFolderProduct).get_direct_read_path()
                 basename = os.path.basename(image.filepath)
-                hi_dir = os.path.join(dir, "4096")
-                new_filepath = os.path.join(hi_dir, basename)
+                new_filepath = os.path.join(valid_dir, basename)
                 if not os.path.isfile(new_filepath):
-                    if not os.path.exists(hi_dir):
-                        os.makedirs(hi_dir)
-                    shutil.move(image.filepath, new_filepath)
+                    logging.getLogger("kabaret.smks_studio").warning("There are no valid texture, "
+                                                                     "please valid your texture folder")
                 image.filepath = new_filepath
 
 class LookdevContext(BlenderContext):
