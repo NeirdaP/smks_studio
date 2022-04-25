@@ -272,7 +272,7 @@ class LightingTask(BaseLightingTask):
         results = ""
         for chunk in chunk_list:
             result = chunk.getResult()
-            results += "{}\n".format(result)
+            results += "<b>-<b/> {}<br/>".format(result)
 
         print(chunk_list)
 
