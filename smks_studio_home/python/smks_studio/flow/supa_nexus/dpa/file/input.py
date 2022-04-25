@@ -635,13 +635,16 @@ class Inputs(SmksMap, FolderMixin):
             path = os.path.dirname(item.file_path())
             date = file_modification_date(item.path())
 
-        path_from_project = os.path.relpath(path, project_path)
-        path_from_asset = os.path.relpath(path, asset_path)
+        if path:
+            path_from_project = os.path.relpath(path, project_path)
+            path_from_asset = os.path.relpath(path, asset_path)
 
-        if len(path_from_asset) > len(path_from_project):
-            row["Path"] = path_from_project
+            if len(path_from_asset) > len(path_from_project):
+                row["Path"] = path_from_project
+            else:
+                row["Path"] = path_from_asset
         else:
-            row["Path"] = path_from_asset
+            row["Path"] = "?"
 
         if date:
             row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')

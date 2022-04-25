@@ -27,7 +27,7 @@ from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
-from smks_studio.flow.burrow.project.casting import Casting
+from smks_studio.flow.burrow.project.casting import Casting, CastingItem
 from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 
 from smks_kabaret.flow import indexed_relation
@@ -521,13 +521,18 @@ class Shot(TasksGroupTask):
         """
         id_matching = dict()
         for item in self.casting.mapped_items():
-            if for_asset_parent and item.parent.get() is not for_asset_parent:
-                continue
+            print(item.parent.get(), for_asset_parent)
+            if for_asset_parent:
+                parent = item.parent.get()
+                if isinstance(parent, CastingItem):
+                    parent = parent.casted.get()
+                if parent is not for_asset_parent:
+                    continue
             child_id = item.child_id.get()
             asset_name, id = self.casting.split_namespace(item.name())
             if child_id:
                 id_matching[self.casting.make_namespace(asset_name, child_id)] = item.name()
-        print("ID mathcing", id_matching)
+        print("ID matching", id_matching)
         return id_matching
 
     def get_casting(self):
@@ -756,13 +761,17 @@ class Shot(TasksGroupTask):
         self.reset_tasks_types()
 
     def get_cameras(self):
+        if not self._film.settings.global_settings.use_one_cam_per_sequence.get():
+            cameras = ["*{}*:CM*".format(self.name()),
+                       "*{}*:*:CM*".format(self.name()),
+                       "*{}*:supa_cam*".format(self.name())
+                       ]
+        else:
+            cameras = ["CM_{}:camShape".format(self._sequence.name()),  # for Maya
+                       "CM_{}:cam".format(self._sequence.name())]  # for Blender
         camera_task = self.get_task_of_type(CameraTask)
         registered_cams = camera_task.scene_cameras.get()
-        cameras = [
-            "*%s*:CM*" % self.name(),
-            "*%s*:*:CM*" % self.name(),
-            "*%s*:supa_cam*" % self.name(),
-        ] + [
+        cameras += [
             "*%s*:%s" % (self.name(), camera.split(':')[-1]) for camera in registered_cams  # maya cam
         ] + [
             "%s" % (camera.split(':')[-1]) for camera in registered_cams  # blender cam
@@ -952,6 +961,8 @@ class Shot(TasksGroupTask):
         :return: Shot of the keyshot or itself if it has no keyshot
         :rtype: `Shot`
         """
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         logger = logging.getLogger("kabaret.smks_studio.kitsu")
@@ -963,7 +974,11 @@ class Shot(TasksGroupTask):
                                       episode_name=self._film.name())
             self._prod_tracker_id.set(prod_id)
 
-        keyshot_name = prod_tracker.find_shot_keyshot(prod_id)
+        try:
+            keyshot_name = prod_tracker.find_shot_keyshot(prod_id)
+        except InvalidIDError:
+            keyshot_name = None
+
         if keyshot_name is None:  # If no information has been found or the shot is a Keyshot
             return self
 

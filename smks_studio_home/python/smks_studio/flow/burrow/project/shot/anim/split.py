@@ -112,7 +112,7 @@ class SplitJob(MayaLocalJob):
         worker.set_progress(1, nb_steps, 'Split Layout.')
         shots_start_frame = self._layout.get_settings().global_settings.shots_start_frame.get()
         original_first, original_last = sequence.montage.get_scene_range()
-        sequence_name = sequence.name().lower()
+        sequence_name = sequence.name()
 
         utils.open_scene(layout_scene)
 
@@ -140,7 +140,10 @@ class SplitJob(MayaLocalJob):
             work = destination_task.default_work()
             destination_task.inputs.add_input_from_product(product)
             first, last = shot.montage.get_range()
-            first, last = first + original_first, last + original_first
+
+            # we start frames from 1 so we have to substract 1 to the actual range in layout
+            # e.g. shot range = 1 -> 52, this shot in the layout is at range [1001 + 1 - 1, 1001 + 52 - 1]
+            first, last = first + original_first - 1, last + original_first - 1
 
             shot_name = shot.name()
             shot_casting = dict((item.namespace.get(), item) for item in shot.casting.mapped_items())

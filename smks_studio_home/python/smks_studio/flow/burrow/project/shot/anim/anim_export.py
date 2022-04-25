@@ -174,7 +174,7 @@ class AssetAnimBakedJob(MayaLocalJob):
 
         worker.set_log_filename(self.get_log_filename())
 
-        source = self._task.get_product_of_type(MayaPreBakeProduct)
+        source = self._task.get_product_of_type(MayaPreBakeProduct, create=True)
 
         max = 1 + len(self.anim_actor.get())
 
@@ -564,7 +564,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
                                 messager=worker.message)
         maya_utils.export_scene(cam_product.file_path(), objects=[camera], keep_reference=False,
                                 messager=worker.message)
-        export_alembic_camera(camera, cam_bake.file_path(), scale=0.1, messager=worker.message)
+        export_alembic_camera(camera, cam_bake.file_path(), messager=worker.message)
         cam_attributes.export(cam_attributes.file_path(), worker)
         cam_task.scene_cameras.set([camera] + maya_utils.cmds.listRelatives(camera, parent=True))
         return cam_work, cam_product, cam_bake, cam_attributes
@@ -589,7 +589,7 @@ class MayaPreBakeProduct(MayaAnimProduct):
         else:
             maya_utils.switch_eval_mode("dg")
 
-        # maya_utils.bake_constrained_ctrls()
+        maya_utils.bake_constrained_ctrls()
         # created into anim scene, but maybe too dangerous or not accurate anymore
         # let's see if someone is complaining
 

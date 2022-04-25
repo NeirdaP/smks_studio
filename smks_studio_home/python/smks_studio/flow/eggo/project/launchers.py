@@ -20,7 +20,6 @@ class Launchers(SmksObject):
     help__ = flow.Child(SmksObject).ui(hidden=True)
 
     maya = flow.Child(OpenEmptyMayaAction).ui(group='3D')
-    # max = flow.Child(OpenEmptyMaxAction).ui(group='3D')
     z_brush = flow.Child(OpenZbrushAction).ui(group='3D', hidden=OpenZbrushAction.get_default_executable('') is None)
     substance = flow.Child(OpenSubstanceAction).ui(group='3D', hidden=OpenSubstanceAction.get_default_executable('') is None)
     blender = flow.Child(OpenBlenderAction).ui(group='3D', hidden=OpenBlenderAction.get_default_executable('') is None)

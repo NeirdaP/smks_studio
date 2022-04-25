@@ -219,7 +219,7 @@ def apply_pipeline_scale(objects, ext, export_origin, scale_info):
     return scale, objects
 
 
-def clean_transforms(objects):
+def apply_transforms(objects):
     for object in objects:
         for child in (cmds.listRelatives(object, allDescendents=True, fullPath=True) or []):
             unlock_transforms(child)
@@ -230,6 +230,11 @@ def clean_transforms(objects):
             translate=True, rotate=True, scale=True,
             normal=True, preserveNormals=True
         )
+
+
+def clear_transforms(objects):
+    for object in objects:
+        set_transformations(object, translates=(0, 0, 0), rotates=(0, 0, 0), scales=(1, 1, 1))
 
 
 def ls(filter='', **kwargs):
@@ -1390,9 +1395,7 @@ def bake_constrained_ctrls(*args, **kwargs):
     """
     It will bake all controllers connected to a constraint not referenced.
     May not work if a constraint is not directly connected to the attribute
-    constraintParentInverseMatrix (How can we make it more robust?)
-
-    UPDATE: maybe obsolete, too dangerous to bake all constraints before a real bake
+    con/straintParentInverseMatrix (How can we make it more robust?)
     """
     try:
         messager = kwargs.pop("messager")
@@ -1552,7 +1555,14 @@ def get_relatives(o):
 
 
 def move_to_matrix_position(asset, translateValues, rotateValues, scaleValues):
-    cmds.xform(asset, absolute=True, translation=translateValues, rotation=rotateValues, scale=scaleValues)
+    cmds.xform(asset, absolute=True, translation=translateValues, rotation=rotateValues)
+    try:
+        cmds.setAttr("{}.scale".format(asset), *scaleValues, type="float3")
+    except RuntimeError:
+        # if cannot scale with ordinary attrs, try a rigging special attribute
+        # cmds.setAttr(asset + ".lineupSize", lock=False)
+        cmds.setAttr(asset + ".lineupSize", sum(scaleValues)/len(scaleValues))
+        # cmds.setAttr(asset + ".lineupSize", lock=True)
 
 
 def remove_smooth_preview():

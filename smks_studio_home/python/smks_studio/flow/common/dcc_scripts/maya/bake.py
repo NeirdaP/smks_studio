@@ -327,8 +327,8 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
 
     start, end, step = 1, 1, 1
 
-    static_shapes = get_shapes(list_set_content(bksn_static_set_name), messager)
-    bake_shapes = get_shapes(list_set_content(bksn_set_name), messager)
+    static_shapes = set(get_shapes(list_set_content(bksn_static_set_name), messager))
+    bake_shapes = set(get_shapes(list_set_content(bksn_set_name), messager))
 
     shapes = list(static_shapes | bake_shapes)  # Set union between static and normal bksn shapes
 
@@ -356,3 +356,11 @@ def bake_all_bksn(bksn_static_set_name, bksn_set_name, cache_path, messager):
     cmds.AbcExport(jobArg=' '.join(jobArgs), verbose=False, file=cache_path)
 
     messager('Static Bake done in {}'.format(cache_path))
+
+
+def reload_gpu_caches():
+    """
+    Reload all gpu caches
+    """
+    for cache in cmds.ls(type="gpuCache"):
+        cmds.gpuCache(cache, e=True, refresh=True)

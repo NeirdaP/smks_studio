@@ -597,10 +597,11 @@ class ShadAnim(AssetTask):
         worker.set_progress(4, NB_STEPS, 'Update Static Bake')
         has_static_stuff = self.make_static_bake(worker, bksn_set_name, bksn_static_set_name, static_cache_write_path)
 
-        worker.set_progress(5, NB_STEPS, 'Update All Render Bake')
-        self.all_render_cache.add_to_versioning()
-        self.make_all_render_bake(worker, bksn_set_name, bksn_static_set_name, all_render_cache_path)
-        self.all_render_cache.do_publish('Publishing All Render Bake', also_validate)
+        if has_static_stuff or has_bake_stuff:
+            worker.set_progress(5, NB_STEPS, 'Update All Render Bake')
+            self.all_render_cache.add_to_versioning()
+            self.make_all_render_bake(worker, bksn_set_name, bksn_static_set_name, all_render_cache_path)
+            self.all_render_cache.do_publish('Publishing All Render Bake', also_validate)
 
         if not has_bake_stuff and not has_static_stuff:
             if self.for_anim_scene.is_versioned():
