@@ -305,7 +305,7 @@ class LightingTask(BaseLightingTask):
         else:
             status = task_statuses.error.get().upper()
 
-        self.render_status.publish_status(status, comment=results)
+        self.render_status.publish_status(status, comment=message)
 
     def on_validate(self, product):
         """
