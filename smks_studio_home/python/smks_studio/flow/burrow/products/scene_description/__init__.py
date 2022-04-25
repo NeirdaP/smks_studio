@@ -116,21 +116,20 @@ class SceneDescriptionJson(Product):
                        messager=None):
         """
         TODO: you did shit with that Steeve, why didn't you use classmethod ?? (a message from Firegreen)
-        :param SceneDescriptionJson reader: SceneDescription Reader implementing apply functions for a specific DCC
+        :param Type[BlenderSceneDescription, MayaSceneDescription, HoudiniSceneDescription] reader: SceneDescription
+        Reader implementing apply functions for a specific DCC
         :param asset_visitor: function called for each asset
         :param dict id_matching: dict of matching ids (id_in_scene_description -> real_id)
         """
-        from smks_studio.flow.common.dcc_scripts.maya import utils
         if not id_matching:
             id_matching = dict()
 
-        messager = messager if messager is not None else utils.print_message
-
         scene_description = self.read_sd(sd_version)
         reader.apply_scene_info(scene_description["scene_info"])
-        messager("Apply Scene Description from {} including {} assets".format(
-            self.get_direct_read_path(), len(scene_description["casting"])
-        ))
+        if messager:
+            messager("Apply Scene Description from {} including {} assets".format(
+                self.get_direct_read_path(), len(scene_description["casting"])
+            ))
         for reference_id, asset in scene_description["casting"].items():
             reader.apply_asset_info(reference_id, id_matching.get(reference_id, reference_id),
                                     asset)

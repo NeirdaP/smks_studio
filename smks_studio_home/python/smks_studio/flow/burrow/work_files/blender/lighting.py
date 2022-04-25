@@ -1761,18 +1761,18 @@ class BlenderLightingWork(BlenderWork):
             self._task.inputs.remove(input.name())
 
         elif isinstance(product, BlenderActor):
-            if not isinstance(product, BlenderSceneDescription):
-                self.ingest_actor_render(input, worker)
+            self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
-            if isinstance(input, AssetActorInput):
+            if isinstance(input, AssetActorInput):  # For asset of type Set
                 asset = input.asset.get()
             else:
                 asset = None
             product.read_and_apply(BlenderSceneDescription,
-                                 sd_version=input.version.get(),
-                                 asset_visitor=None,
-                                 id_matching=self._shot.scene_description_id_matching(asset))
+                                   sd_version=input.version.get(),
+                                   asset_visitor=None,
+                                   id_matching=self._shot.scene_description_id_matching(asset),
+                                   messager=worker.message)
 
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)
@@ -1801,21 +1801,10 @@ class BlenderLightingWork(BlenderWork):
                         blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
                         blender_fx.bake_particles(emitters)
 
+        # Very weak condition but allow to drag and drop blend file into the input as Keyshot
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
                 and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
-
-        """
-        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
-            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
-            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
-                              and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
-
-            focal_animation = camera_json.get_value("focalLength")
-            max_focal = max(focal_animation.values())
-
-            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
-        """
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         pass
