@@ -283,11 +283,11 @@ class LightingTask(BaseLightingTask):
         warning_count = chunks_statuses.count(warning_int)
         error_count = chunks_statuses.count(error_int)
         if completed_count:
-            message += "- <font <b>{}<b/><font/> chunks <font color={}> <b> Successful <b/> <font/> <br/>".format(completed_count, color.VALID_COLOR)
+            message += "- <font> <b>{}<b/><font/> chunks <font color={}> <b> Successful <b/> <font/> <br/>".format(completed_count, color.VALID_COLOR)
         if warning_count:
-            message += "- <font <b>{}<b/><font/> chunks <font color={}> <b> Completed with warnings </b> <font/> <br/>".format(warning_count, color.WARNING_COLOR)
+            message += "- <font> <b>{}<b/><font/> chunks <font color={}> <b> Completed with warnings </b> <font/> <br/>".format(warning_count, color.WARNING_COLOR)
         if error_count:
-            message += "- <font <b>{}<b/><font/> chunks <font color={}> <b> Completed with errors <b/> <font/> <br/>".format(error_count, color.ERROR_COLOR)
+            message += "- <font> <b>{}<b/><font/> chunks <font color={}> <b> Completed with errors <b/> <font/> <br/>".format(error_count, color.ERROR_COLOR)
         print(chunks_statuses)
 
         for frame_range in frame_ranges:
