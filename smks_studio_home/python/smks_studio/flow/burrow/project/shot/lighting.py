@@ -275,9 +275,9 @@ class LightingTask(BaseLightingTask):
         for chunk in chunk_list:
             status = chunk.getStatus()
             chunks_statuses.append(status)
-        completed_int = MClientAPI.kChunksStatus.kChunkStatusCompleted
-        warning_int = MClientAPI.kChunksStatus.kChunkStatusWarning
-        error_int = MClientAPI.kChunksStatus.kChunkStatusError
+        completed_int = 4
+        warning_int = 8
+        error_int = 16
         completed_count = chunks_statuses.count(completed_int)
         warning_count = chunks_statuses.count(warning_int)
         error_count = chunks_statuses.count(error_int)
