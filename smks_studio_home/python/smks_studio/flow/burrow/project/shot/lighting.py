@@ -256,6 +256,7 @@ class LightingTask(BaseLightingTask):
         self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
     def on_render_end(self, job_id):
+        from smks_studio.utils import color
         """
         Function called when render ends on dispatcher
         :param int job_id: dispatcher's job id
@@ -269,11 +270,21 @@ class LightingTask(BaseLightingTask):
         total_frames = 0
         chunk_list = MClientAPI.MChunks()
         err = MClientAPI.GetChunks(session, job_id, 0, chunk_list)
-        results = ""
+        chunks_statuses = []
+        message = ""
         for chunk in chunk_list:
-            result = chunk.getResult()
-            results += "<b>-<b/> {}<br/>".format(result)
-
+            status = chunk.getStatus()
+            chunks_statuses.append(status)
+        complete_count = chunks_statuses.count(3)
+        warning_count = chunks_statuses.count(4)
+        error_count = chunks_statuses.count(5)
+        if complete_count:
+            message += "{} chunks <font color={}> Successful <font/> <br/>".format(complete_count, color.VALID_COLOR)
+        if warning_count:
+            message += "{} chunks <font color={}> Completed with warnings <font/> <br/>".format(warning_count, color.WARNING_COLOR)
+        if error_count:
+            message += "{} chunks <font color={}> Completed with errors <font/> <br/>".format(error_count, color.ERROR_COLOR)
+        chunks_statuses.count()
         print(chunk_list)
 
         for frame_range in frame_ranges:
