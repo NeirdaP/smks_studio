@@ -319,12 +319,6 @@ class Task(SmksObject, FolderMixin):
 
     with flow.group("Tech"):
         change_type = flow.Child(ChangeTaskTypeAction)
-    
-    def __init__(self, parent, name):
-        super(Task, self).__init__(parent, name)
-        if isinstance(self.status, SmksTaskStatusChoice):
-            if self.status.is_task_connected():
-                self.status.set_task_status_from_prod_tracker()
 
     def update_from_prod_tracker(self):
         """
