@@ -269,7 +269,12 @@ class LightingTask(BaseLightingTask):
         frame_ranges = job.GetFrameRanges()
         total_frames = 0
         chunk_list = []
-        err = MClientAPI.GetChunks(session, job_id, 0, chunk_list)
+        err = MClientAPI.GetChunks(session, job_id, 0, MClientAPI.MChunks(), chunk_list)
+        results = ""
+        for chunk in chunk_list:
+            result = chunk.getResult()
+            results += "{}\n".format(result)
+
         print(chunk_list)
 
         for frame_range in frame_ranges:
@@ -290,7 +295,7 @@ class LightingTask(BaseLightingTask):
         else:
             status = task_statuses.error.get().upper()
 
-        self.render_status.publish_status(status)
+        self.render_status.publish_status(status, comment=results)
 
     def on_validate(self, product):
         """
