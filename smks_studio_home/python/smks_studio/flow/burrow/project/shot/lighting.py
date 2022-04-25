@@ -269,7 +269,7 @@ class LightingTask(BaseLightingTask):
         frame_ranges = job.GetFrameRanges()
         total_frames = 0
         chunk_list = []
-        err = MClientAPI.GetChunks(session, job_id, 0, MClientAPI.MChunks(), chunk_list)
+        err = MClientAPI.GetChunks(session, job_id, 0, chunk_list)
         results = ""
         for chunk in chunk_list:
             result = chunk.getResult()
