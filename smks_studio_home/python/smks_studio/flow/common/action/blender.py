@@ -102,7 +102,8 @@ class BlenderContext(SmksObject):
         # Todo: Get the folder in an other way if we wants other Blender env
         addon_folder = self.root().project().get_environment("Blender").addon_folder.get()
         for file in os.scandir(addon_folder):  # type: os.DirEntry
-            bpy.ops.preferences.addon_install(os.path.normpath(file.path))
+            # Need the option overwrite set to True to not have operator error
+            bpy.ops.preferences.addon_install(overwrite=True, filepath=os.path.normpath(file.path))
             module_name = os.path.basename(file.path).split(".")[0]
             bpy.ops.preferences.addon_enable(module=module_name)
 
