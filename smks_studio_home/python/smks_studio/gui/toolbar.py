@@ -2,8 +2,8 @@ import logging
 import os
 import getpass
 
-from PySide2.QtGui import QCursor
-from PySide2.QtWidgets import QMenu, QHBoxLayout, QLabel, QPushButton, QApplication
+from qtpy.QtGui import QCursor
+from qtpy.QtWidgets import QMenu, QHBoxLayout, QLabel, QPushButton, QApplication
 
 try:
     from importlib import reload
@@ -11,13 +11,20 @@ except ImportError:
     from imp import reload
 
 from kabaret import flow
-from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+
 from kabaret.app import resources
 from kabaret.app.ui.gui.styles import StylesManager
 from kabaret.app.ui.gui.widgets.session_toolbar import SessionToolBar
 from qtpy import QtWidgets, QtGui, QtCore
-from smks_kabaret.app.ui.sound import VolumeSlider, MuteButton, SoundThemeComboBox
 
+try:
+    from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
+    from smks_kabaret.app.ui.sound import VolumeSlider, MuteButton, SoundThemeComboBox
+except ImportError:
+    JobStatusSoundPlayer = QtCore.QObject
+    VolumeSlider = QtWidgets.QSlider
+    MuteButton = QtWidgets.QPushButton
+    SoundThemeComboBox = QtWidgets.QComboBox
 
 from .style import SmksStyle, StyleDialog
 import json
@@ -120,8 +127,9 @@ class SmksSessionToolBar(SessionToolBar):
         self.insertWidget(self.insertSeparator(actions[4]), self.sound_themes)
 
         self.setMinimumHeight(30)
+        self.setMaximumHeight(50)
         message_handler_actor = self.session.get_actor("MessageHandlerActor")
-        if message_handler_actor:
+        if message_handler_actor and type(self.volume_slider) != QtWidgets.QSlider:
             message_handler_actor.set_volume(self.volume_slider.value())
             message_handler_actor.set_mute_value(self.mute_btn.is_sound_muted)
 

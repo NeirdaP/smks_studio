@@ -755,7 +755,7 @@ class MakeUbiDelivery(CopyAssetsAction):
     REPORT_HEADER = ["Name", "Sequence", "Asset", "Scene Work", "Casting/Dependencies"]
 
     def __init__(self, parent, name):
-        super().__init__(parent, name)
+        super(MakeUbiDelivery, self).__init__(parent, name)
 
     def get_different_texture_levels(self, texture_path, list_path):
         """
