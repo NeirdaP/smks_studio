@@ -288,7 +288,6 @@ class LightingTask(BaseLightingTask):
             message += "- {} chunks <font color={}> <b> Completed with warnings </b> <font/> <br/>".format(warning_count, color.WARNING_COLOR)
         if error_count:
             message += "- {} chunks <font color={}> <b> Completed with errors <b/> <font/> <br/>".format(error_count, color.ERROR_COLOR)
-        print(chunks_statuses)
 
         for frame_range in frame_ranges:
             start_frame = int(frame_range.GetStartFrame())
