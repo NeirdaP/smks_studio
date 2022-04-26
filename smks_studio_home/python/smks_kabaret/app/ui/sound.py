@@ -5,8 +5,8 @@ import os
 import logging
 from collections import defaultdict
 
-from qtpy.QtMultimedia import QMediaPlayer, QMediaContent, QSound
 from qtpy import QtWidgets, QtGui, QtCore
+from qtpy.QtMultimedia import QMediaPlayer, QMediaContent, QSound
 
 from smks_studio.resources import sounds
 from smks_studio.utils import file
@@ -359,27 +359,3 @@ class SoundThemeComboBox(QtWidgets.QComboBox):
 
                 return icon
         return None
-
-
-        
-        
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

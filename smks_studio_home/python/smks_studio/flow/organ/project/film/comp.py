@@ -380,9 +380,14 @@ You can change the following Job parameters:
 
     @contextlib.contextmanager
     def configure_draft(self):
+        """
+        Context which override render settings for configuring a draft render
+        for instance, it configure steps to render only 1/10 frames
+        The context should restore the configuration before quitting
+        """
         current_job = self.job_settings.values()
         current_seq = self.sequence_settings.values()
-        self.sequence_settings.step.set(int(self.sequence_settings.duration() * 0.1))
+        self.sequence_settings.step.set(max(int(self.sequence_settings.duration() * 0.1), 1))
         self.job_settings.packet_size.set(1)
         error = None
         try:

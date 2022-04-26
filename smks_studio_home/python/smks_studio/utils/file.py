@@ -496,3 +496,11 @@ def find_common_dirs(files, depth_lower_limit=3):
         if ok:
             commons.append(root)
     return commons
+
+
+def get_user_disk():
+    try:
+        user_path = os.environ["USERPROFILE"]
+    except KeyError:
+        user_path = os.path.expanduser('~')
+    return os.path.splitdrive(user_path)[0]
