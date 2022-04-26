@@ -468,8 +468,8 @@ def reap_references(rmv_namespace=True, messager=None):
                 except RuntimeError as e:
                     messager("Cannot find namespace for {}: {}".format(path, e))
                     namespace = ""
-                if rmv_namespace and len(namespace) > 1:
-                    namespace = namespace[1:]
+                if rmv_namespace and len(namespace) > 1:  # if namespace is not root ':'
+                    namespace = namespace[1:]  # remove root ':'
                     cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
             else:  # if not loaded, consider it is not used
                 remove_reference(node)
