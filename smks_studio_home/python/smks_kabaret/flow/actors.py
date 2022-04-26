@@ -182,8 +182,9 @@ class Run_Action(Cmd):
         """
         save analytics data to store the data collect
         """
-        with open(cls.ANALYTICS_DATA_FILE, 'w') as fp:
-            json.dump(cls.ANALYTICS_DATA, fp=fp)
+        if cls.ANALYTICS_DATA_FILE:
+            with open(cls.ANALYTICS_DATA_FILE, 'w') as fp:
+                json.dump(cls.ANALYTICS_DATA, fp=fp)
 
     def _decode(self, oid, button):
         self.oid = oid

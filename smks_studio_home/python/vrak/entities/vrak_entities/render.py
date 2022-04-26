@@ -9,7 +9,15 @@ from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param, 
 from .._base_entities import Render as _Render, EntityWithTargets
 
 from .factory import VRAKRenderFactory
-from smks_core.utils.file import get_user_disk
+
+
+def get_user_disk():
+    try:
+        user_path = os.environ["USERPROFILE"]
+    except KeyError:
+        user_path = os.path.expanduser('~')
+    return os.path.splitdrive(user_path)[0]
+
 
 @VRAKRenderFactory.register
 class Render(_Render):
@@ -228,7 +236,6 @@ class Render(_Render):
         collection.extend(connected_plugins)
         for connected_plugin in connected_plugins:
             self._collect_upstream_plugins(vray, connected_plugin, collection)
-
 
 
 @VRAKRenderFactory.register

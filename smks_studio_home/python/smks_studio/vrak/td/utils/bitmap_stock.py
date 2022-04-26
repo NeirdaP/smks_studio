@@ -11,7 +11,7 @@ import glob
 
 from vrak.entities._base_entities import Geom, Light, Shader, Util
 from vrak.entities._base_entities import Param, ChoiceParam, BoolParam
-from smks_core.utils.file import get_user_disk
+from smks_studio.utils.file import get_user_disk
 
 class BitmapStock(Geom):
     path = Param(get_user_disk())
