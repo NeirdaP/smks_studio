@@ -25,7 +25,7 @@ from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
+from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
 
 
 class GetKeyLights(SmksAction):
@@ -306,8 +306,12 @@ class LightingTask(BaseLightingTask):
             status = task_statuses.to_check.get().upper()
         else:
             status = task_statuses.error.get().upper()
-
-        self.render_status.publish_status(status, comment=message)
+        send_render_action = self.outputs.get_product_of_type(BlenderRenderProduct,
+                                                              create=True).send_to_prod_tracker
+        send_render_action.burn_in.set(True)
+        send_render_action.publish_message.set(message)
+        send_render_action.task_status.set(status)
+        send_render_action.run(send_render_action.OK)
 
     def on_validate(self, product):
         """
