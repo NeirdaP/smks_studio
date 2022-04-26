@@ -299,12 +299,14 @@ class TexturesFolderProduct(FolderProduct):
             logger.warning("There are no source path for generate resolutions")
             return
         from smks_studio.utils.file import is_image
-
+        logger = logging.getLogger("kabaret.smks_studio.image")
         source_path = os.path.join(src_path, self.HIGH_DIR)
         images = os.listdir(source_path)
+        file_number = len(images)
         for i, src_file in enumerate(images):
             image_path = os.path.join(source_path, src_file)
             if os.path.isfile(image_path) and is_image(image_path):
+                logger.info("Analysing {}\nprogress:{}".format(image_path, (float(i)/file_number)*100))
                 if self.is_image_solid_color(image_path):
                     self.transform_image_into_one_pixel(image_path)
                 elif self.is_image_grayscaled(image_path):
@@ -331,19 +333,23 @@ class TexturesFolderProduct(FolderProduct):
         resize_images_from_folder(sources_path,
                                   destination_folder_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
                                   new_resolution=int(self.MIDDLE_LOW_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 50)))
         resize_images_from_folder(sources_path,
                                   destination_folder_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
                                   new_resolution=int(self.MIDDLE_HIGH_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 50)))
         resize_images_from_folder(sources_path,
                                   destination_folder_path=os.path.join(src_path, self.MIDDLE_DIR),
                                   new_resolution=int(self.MIDDLE_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 25 + progress * 50)))
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 50)))
         resize_images_from_folder(sources_path,
                                   destination_folder_path=os.path.join(src_path, self.LOW_DIR),
                                   new_resolution=int(self.LOW_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50 + progress * 50)))
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 50)))
         logger.info("Multi resolution textures created\nprogress:100")
 
 
