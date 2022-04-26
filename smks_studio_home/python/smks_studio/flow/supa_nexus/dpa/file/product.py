@@ -161,6 +161,25 @@ class RemoveProductAction(SmksAction):
         return self.get_result(goto=task.oid())
 
 
+class ChangeProductTypeChoices(AvailableProductType):
+    _task = flow.Parent(4)
+
+
+class ChangeTypeAction(flow.Action):
+    ICON = "disguise"
+    types = flow.Param("", ChangeProductTypeChoices)
+    _product = flow.Parent()
+    _map = flow.Parent(2)
+
+    def get_buttons(self):
+        self.message.set("Choose a type to change the product to")
+        return ["Change"]
+
+    def run(self, button):
+        self._map.change_type(self._product.name(), self.types.get_type())
+        self._map.touch()
+
+
 class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     # defines when this product should be handled in a build, a higher value makes it handled later
@@ -180,6 +199,7 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
 
     with flow.group("More Actions"):
         remove_product = flow.Child(RemoveProductAction)
+        change_type = flow.Child(ChangeTypeAction)
 
     with flow.group("Pipe Stuff"):
         make_product_jobs = flow.Child(MakeProductJobs)

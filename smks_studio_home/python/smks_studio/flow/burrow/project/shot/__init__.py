@@ -1642,7 +1642,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
             to_copy.add(output.get_direct_read_path())
 
     def _add_tasks_movies(self, task, to_copy):
-        from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+        from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
         from smks_studio.utils.file import is_video
 
         # get all pertinent files from task
@@ -1652,7 +1652,7 @@ class MakeAnimaDelivery(CopyAssetsAction):
 
         # if type = MayaBlastProduct recup attribut movie
         for output in task.outputs.mapped_items():
-            if isinstance(output, MayaBlastProduct):
+            if isinstance(output, MayaAnimBlastProduct):
                 print('OUTPUT READ_PATH: ', output.get_direct_read_path())
                 to_copy.add(output.get_direct_read_path())
                 basename = os.path.basename(output.file_path())
@@ -2563,8 +2563,8 @@ class Shots(Tasks):
         task.export_anim_data.run('')
 
     def make_anima_blast(self, shot, task, generate_now=True):
-        from smks_studio.flow.burrow.project.shot.anim.anim_ingest import AnimaBlastProduct
-        product = task.get_product_of_type(AnimaBlastProduct, create=True, strict=True)
+        from smks_studio.flow.burrow.project.shot.anim.anim_ingest import AnimaAnimBlastProduct
+        product = task.get_product_of_type(AnimaAnimBlastProduct, create=True, strict=True)
         if generate_now:
             job = product.generate(force=True, do_publish=True, do_validate=True,
                                    update_prod_tracker=False)
@@ -2582,7 +2582,7 @@ class Shots(Tasks):
         """Import color blast then SSAO blast in Kabaret"""
         import errno
         import shutil
-        from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+        from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
         logger = logging.getLogger('kabaret.smks_studio.ingest')
 
         blasts_folder = os.path.join(folder, 'Animation', 'OUTPUTS')
@@ -2592,7 +2592,7 @@ class Shots(Tasks):
             logger.error('Some blasts are missing for shot "{}"'.format(asset))
         self.add_previews_to_kitsu(sequence_name, shot_name, blasts, task_name='Anima Delivery', is_main_preview=True, status='REV TECH', force=True)
 
-        product = task.outputs.get_product_of_type(MayaBlastProduct, strict=True, create=True)
+        product = task.outputs.get_product_of_type(MayaAnimBlastProduct, strict=True, create=True)
         try:
             os.makedirs(os.path.dirname(product.movie.path()))  # ??? Dossier pas cree par Kabaret ?
         except OSError as exception:

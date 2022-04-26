@@ -172,7 +172,6 @@ class SendRenderToProdTracker(SendToProdTracker):
         import tempfile
         import shutil
         import datetime
-        import logging
 
         from smks_studio.utils.image import burn_text_blender_rendered
 
@@ -279,18 +278,14 @@ class RenderProduct(FolderProduct):
         import threading
         import time
 
-        print("ON VALIDATE")
-
         if file is self.folder:
             super(RenderProduct, self).on_validate(file)
-            self.send_to_prod_tracker.force_conversion.set(True)
             threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
             time.sleep(2)
             threading.Thread(target=self.folder.update_products_list).start()
             time.sleep(2)
         elif file is self.movie:
             if not os.path.isdir(self.folder.path()):
-                self.send_to_prod_tracker.force_conversion.set(False)
                 threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
                 time.sleep(2)
 
