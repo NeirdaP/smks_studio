@@ -9,7 +9,7 @@ from smks_kabaret.flow import SmksObject, SmksAction
 
 from smks_kabaret.values.choices import SmksMultiChoice
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 
 from smks_studio.utils.flow_utils import ActionMirror
 
@@ -59,7 +59,7 @@ class SplitJob(MayaLocalJob):
         if not shot_layout:
             shot_layout = shot.add_task("Layout", LayoutTask)
 
-        shot_blast = shot_layout.get_product_of_type(MayaBlastProduct, create=True)
+        shot_blast = shot_layout.get_product_of_type(MayaAnimBlastProduct, create=True)
         worker.message("Split blast to %s" % shot_blast.folder.path())
         original_first, original_last = self._layout.get_shot().montage.get_scene_range()
         first, last = shot.montage.get_range()
@@ -99,7 +99,7 @@ class SplitJob(MayaLocalJob):
         layout_scene = product.get_direct_read_path()
         sequence = self._layout.get_shot()
         layout_casting = sequence.casting
-        sequence_blast = self._layout.get_product_of_type(MayaBlastProduct)
+        sequence_blast = self._layout.get_product_of_type(MayaAnimBlastProduct)
         blast_jobs = []
 
         shots = dict((shot.name(), shot) for shot in self._layout.get_sequence_shots())
@@ -180,7 +180,7 @@ class SplitJob(MayaLocalJob):
                 blast_jobs[-1].wait(sleep_time)
 
             if not self.skip_confo_blasts.get():
-                shot_blast = destination_task.get_product_of_type(MayaBlastProduct, create=True)
+                shot_blast = destination_task.get_product_of_type(MayaAnimBlastProduct, create=True)
                 worker.set_progress((i*2) + 2, nb_steps, 'Blast %s' % shot_blast.folder.path())
                 job = shot_blast.generate(force=True,
                                           do_publish=True,

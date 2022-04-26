@@ -31,7 +31,7 @@ class CompRenderProduct(RenderProduct):
             super(CompRenderProduct, self).on_validate(file)
 
 
-class LightingTaskStatusChoice(SmksTaskStatusChoice):
+class CompTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
 
@@ -39,7 +39,7 @@ class LightingTaskStatusChoice(SmksTaskStatusChoice):
         return self.get_prod_tracker_task_from_name(task_name)
 
 
-class LightingRenderTaskStatusChoice(SmksTaskStatusChoice):
+class CompRenderTaskStatusChoice(SmksTaskStatusChoice):
 
     def prod_tracker_task_dict(self):
 
@@ -51,8 +51,8 @@ class CompTask(ShotProductTask):
     TYPENAME = 'Compositing'
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
-    status = indexed_relation(flow.Param("", LightingTaskStatusChoice).ui(label="Compositing", hidden=True), 1)
-    render_status = indexed_relation(flow.Param("", LightingRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
+    status = indexed_relation(flow.Param("", CompTaskStatusChoice).ui(label="Compositing", hidden=True), 1)
+    render_status = indexed_relation(flow.Param("", CompRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
 
     def available_work_types(self):
         return [NukeWork]
