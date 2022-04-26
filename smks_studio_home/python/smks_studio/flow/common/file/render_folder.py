@@ -11,7 +11,7 @@ from smks_kabaret.flow import SmksAction
 from smks_kabaret.utils import find_attr_in_parents
 
 # smks_studio.flow.organ imports
-from smks_studio.flow.common.file.reviewable import ReviewableFolder
+from smks_studio.flow.common.file.reviewable import ReviewableFolder, ExportSequenceAction
 from smks_studio.flow.common.action.images import PDPlayer, DJVPlayer, MrViewer
 from smks_studio.flow.common.action.blender import BABBlenderEdit, BABBlenderContext
 from smks_studio.flow.common.action.nuke import NukePlayer
@@ -49,7 +49,7 @@ class FolderChoice(flow.values.ChoiceValue):
         return self._folders_cache[self.get()][1]
 
 
-class RenderLayerPlayer(PDPlayer):
+class RenderFolderPlayer(PDPlayer):
     _render_layer = flow.Parent()
     layer = flow.Param('', FolderChoice)
 
@@ -63,7 +63,7 @@ class RenderLayerPlayer(PDPlayer):
         return len(self.layer.choices()) > 1
 
     def get_buttons(self):
-        buttons = super(RenderLayerPlayer, self).get_buttons()
+        buttons = super(RenderFolderPlayer, self).get_buttons()
         if not len(self.layer.choices(update=True)):
             self.message.set("Cannot find any sequence to open :'(")
             return [self.CANCEL]
@@ -104,16 +104,16 @@ class BlenderAction(flow.Action):
         logger.info("Yolo")
 
 
-class RenderLayerBlenderContext(BABBlenderContext):
+class RenderFolderBlenderContext(BABBlenderContext):
     export = flow.Child(BlenderAction)
     a_param = flow.Param("")
 
 
-class RenderLayerBlenderEdit(BABBlenderEdit):
+class RenderFolderBlenderEdit(BABBlenderEdit):
     _layer = flow.Parent(2)
     _shot_task = flow.Parent(4)
 
-    _blender_context = flow.Child(RenderLayerBlenderContext)
+    _blender_context = flow.Child(RenderFolderBlenderContext)
 
     def get_settings_dict(self):
         return self._shot_task.get_settings().as_dict()
@@ -145,7 +145,7 @@ class PlayerProgramChoice(flow.values.ChoiceValue):
         return cls.CHOICES[0]
 
 
-class RenderLayerNukePlayer(NukePlayer):
+class RenderFolderNukePlayer(NukePlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
@@ -158,14 +158,14 @@ class RenderLayerNukePlayer(NukePlayer):
         return images[2], images[3]
 
 
-class RenderLayerDJVPlayer(DJVPlayer):
+class RenderFolderDJVPlayer(DJVPlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
         return self._open_with.get_images()[1]
 
 
-class RenderLayerMRViewer(MrViewer):
+class RenderFolderMRViewer(MrViewer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
@@ -174,7 +174,7 @@ class RenderLayerMRViewer(MrViewer):
         return get_sequence_pattern(path)
 
     def get_environment_dict(self, button, for_rendering=False):
-        env_dict = super(RenderLayerMRViewer, self).get_environment_dict(button, for_rendering)
+        env_dict = super(RenderFolderMRViewer, self).get_environment_dict(button, for_rendering)
 
         try:
             image_settings = self._open_with.get_settings().image.as_dict()
@@ -203,10 +203,10 @@ class OpenRenderWith(SmksAction):
     _layer = flow.Parent()
     _shot_task = flow.Parent(3)
 
-    _nuke_player = flow.Child(RenderLayerNukePlayer)
-    _mr_viewer = flow.Child(RenderLayerMRViewer)
-    _djview = flow.Child(RenderLayerDJVPlayer)
-    _blender = flow.Child(RenderLayerBlenderEdit)
+    _nuke_player = flow.Child(RenderFolderNukePlayer)
+    _mr_viewer = flow.Child(RenderFolderMRViewer)
+    _djview = flow.Child(RenderFolderDJVPlayer)
+    _blender = flow.Child(RenderFolderBlenderEdit)
 
     player = flow.Param(PlayerProgramChoice.get_default(), PlayerProgramChoice)
 
@@ -266,16 +266,27 @@ class ValidateLastVersionNoDialogAction(ValidateLastVersionAction):
     def needs_dialog(self):
         return False
 
+
+class ExportFolderAction(ExportSequenceAction):
+    layer = flow.Param("", FolderChoice)
+
+    def get_images_product(self):
+        layer = self.layer.get()
+        if len(self.layer.choices()) > 1 and layer:
+            return self._folder.products(direct_path=True)[layer]
+        return super(ExportFolderAction, self).get_images_product()
+
+
 class RenderFolder(ReviewableFolder):
     render = flow.Parent(2)
     open_with = flow.Child(OpenRenderWith).ui(label="Open With...")
-    open = flow.Child(RenderLayerPlayer)
+    open = flow.Child(RenderFolderPlayer)
+    export = flow.Child(ExportFolderAction)
     basename = flow.Param('').ui(editable=False)
 
     with flow.group('versioning'):
-        # Overide of the validate_last_version action of Versionable class
+        # Override of the validate_last_version action of Versionable class
         validate_last_version = flow.Child(ValidateLastVersionNoDialogAction)
-
 
     DEFAULT_PASS = ('rgb', 'rgba')
 

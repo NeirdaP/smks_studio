@@ -3,6 +3,7 @@
 # """
 
 import os
+from six import string_types as basestring
 import logging
 import tempfile
 from datetime import datetime
@@ -619,9 +620,12 @@ class ConvertVideo(object):
                                                output_encode_mode="", video_bits_rate=0,
                                                output_audio_codec="", output_audio_samples="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
-                                               double_audio=False, sounds=None, layer=None, gamma=None):
+                                               double_audio=False, sounds=None, layer=None, gamma=None,
+                                               working_directory=""):
         """
-        :param pattern:
+        :param pattern: source path pattern which describe images sequence, it will return a
+         command line with a path relative to the source path directory, you have to run the
+         converter in this directory
         :param start:
         :param destination_path:
         :param output_video_format:
@@ -643,6 +647,8 @@ class ConvertVideo(object):
           "source_start": first frame of sound to take, "source_end": last frame of sound to take)
         :param layer:
         :param gamma:
+        :param str working_directory: if defined, it will return command line with paths relative to
+        this directory
         :return:
         """
         from smks_studio.utils.time import frames_to_timecode, str_timecode
@@ -657,6 +663,8 @@ class ConvertVideo(object):
         args += ['-f', 'image2', '-r', str(frame_rate)]
         if not sound_file and sounds is None:
             sound_file = cls.find_audio_file(directory)
+            if working_directory:
+                sound_file = os.path.relpath(sound_file, working_directory)
         args += ['-start_number', str(start)]
 
         if gamma:
@@ -665,7 +673,13 @@ class ConvertVideo(object):
         if layer:
             args += ['-layer', layer]
 
-        args += ['-i', os.path.relpath(pattern, directory)]
+        if '*' in pattern:
+            args += ["-pattern_type", "glob"]
+
+        if working_directory:
+            pattern = os.path.relpath(pattern, working_directory)
+        args += ['-i', pattern]
+
         maps += ['-map', '0:v']
 
         if input_decode_mode:
@@ -772,7 +786,32 @@ class ConvertVideo(object):
                                                     output_encode_mode="", video_bits_rate=0,
                                                     output_audio_codec="", output_audio_samples="",
                                                     audio_sampling_frequency=0, audio_bits_rate=0,
-                                                    double_audio=False, sounds=None, layer=None, gamma=None):
+                                                    double_audio=False, sounds=None, layer=None, gamma=None,
+                                                    frame_rate=24, working_directory=""):
+        """
+        :param list[dict] sequences:  dict(path, images_start, duration, fps, edit_start)
+        :param destination_path:
+        :param output_video_format:
+        :param duration:
+        :param resolution:
+        :param sound_file:
+        :param input_decode_mode:
+        :param output_video_codec:
+        :param output_pixel_format:
+        :param output_encode_mode:
+        :param video_bits_rate:
+        :param output_audio_codec:
+        :param output_audio_samples:
+        :param audio_sampling_frequency:
+        :param audio_bits_rate:
+        :param double_audio:
+        :param sounds:
+        :param layer:
+        :param gamma:
+        :param str working_directory: if defined, it will return command line with paths relative to
+        this directory
+        :return:
+        """
         from smks_studio.utils.time import frames_to_timecode, str_timecode
         maps = []
         args = [cls.executable(), '-hide_banner']
@@ -781,18 +820,23 @@ class ConvertVideo(object):
             sounds = []
         input_id = 0
 
-        frame_rate = 24
         end = next(iter(sequences)).get("edit_start", 0) - 1
         for sequence in sequences:
-            frame_rate = sequence.get('fps', frame_rate)
+            still_frame = sequence.get("still_frame", False)
+            frame_rate = sequence.get('frame_rate', frame_rate)
             start = sequence.get("edit_start", 0)
-            if start > end + 1:
+            if start > end + 1 and frame_rate:
                 offset = (start - end - 1) / frame_rate
-                args += ['-loop', '1', '-t', str(offset), '-i', cls.get_placeholder_image(resolution)]
+                args += ['-stream_loop', '1', '-t', str(offset), '-i', cls.get_placeholder_image(resolution)]
                 input_id += 1
-            end = start + sequence.get("duration", 1)
-            args += ['-f', 'image2', '-r', str(frame_rate)]
-            args += ['-start_number', str(sequence.get('images_start', 1))]
+
+            sequence_duration = sequence.get("duration", 1)
+            end = start + sequence_duration
+            args += ['-f', 'image2']
+            if frame_rate:
+                args += ["-r", str(frame_rate)]
+            if sequence.get('images_start') is not None:
+                args += ['-start_number', str(sequence.get('images_start', 1))]
 
             if gamma:
                 args += ['-gamma', str(gamma)]
@@ -800,18 +844,26 @@ class ConvertVideo(object):
             if layer:
                 args += ['-layer', layer]
 
-            args += ['-i', sequence.get('path', 24)]
+            path = sequence['path']
+            if working_directory:
+                path = os.path.relpath(path, working_directory)
+
+            # if still_frame and frame_rate:
+            #     args += ['-stream_loop', '1', '-t', str(duration/frame_rate)]
+            args += ['-i', path]
             input_id += 1
 
         videos_params = []
         videos_ids = []
         for i in range(input_id):
             if resolution[0] + resolution[1] > 0:
-                videos_params.append("[%(id)s]scale=w=min(iw*%(h)s/ih\,%(w)s):h=min(%(h)s\,ih*%(w)s/iw), "
-                                     "pad=w=%(w)s:h=%(h)s:x=(%(w)s-iw)/2:y=(%(h)s-ih)/2,setsar=1[v%(id)s]" %
+                videos_params.append("[%(id)s]"
+                                     "scale=w=min(iw*%(h)s/ih\,%(w)s):h=min(%(h)s\,ih*%(w)s/iw), "
+                                     "pad=w=%(w)s:h=%(h)s:x=(%(w)s-iw)/2:y=(%(h)s-ih)/2,setpts=1,setsar=1"
+                                     "[v%(id)s]" %
                                      dict(id=i, w=resolution[0], h=resolution[1]))
             else:
-                videos_params.append("[%s]setsar=1[v%s]" % (i, i))
+                videos_params.append("[%s]setpts=1,setsar=1[v%s]" % (i, i))
             videos_ids.append('[v%s]' % i)
 
         maps += ['-filter_complex', "%s;%sconcat=n=%s:v=1[v]"
@@ -822,6 +874,8 @@ class ConvertVideo(object):
             args += ['-crf', '28']
             args += ['-tune', input_decode_mode]
         if sound_file:
+            if working_directory:
+                sound_file = os.path.relpath(sound_file, working_directory)
             args += ['-i', sound_file]
             if double_audio:
                 args += ["-map", "%s:a:0" % input_id, "-map", "%s:a:0" % input_id]
@@ -836,6 +890,9 @@ class ConvertVideo(object):
             mixout = ''.join('[a%d]' % (input_id + id) for id in range(nb_sounds)) + \
                      "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds + 1)
             for sound in sounds:
+                sound_path = sound["path"]
+                if working_directory:
+                    sound_path = os.path.relpath(sound_path, working_directory)
                 if "source_start" in sound:
                     source_start = frames_to_timecode(sound["source_start"], frame_rate)
                     if sum(source_start) > 1:
@@ -845,7 +902,7 @@ class ConvertVideo(object):
                                                     frame_rate)
                     if sum(source_end) > 1:
                         args += ["-t", str_timecode(source_end)]
-                args += ['-i', sound["path"]]
+                args += ['-i', sound_path]
                 if "offset" in sound:
                     offset = int(1000 * sound["offset"] / frame_rate)
                 else:
@@ -891,7 +948,7 @@ class ConvertVideo(object):
             args += ['-ac', '2']
 
         args += ['-threads', '0', '-y']
-        if duration:
+        if duration and frame_rate:
             args += ['-t', str(str_timecode(frames_to_timecode(duration, frame_rate)))]
         if not destination_path.endswith(output_video_format):
             destination_path += '.' + output_video_format
