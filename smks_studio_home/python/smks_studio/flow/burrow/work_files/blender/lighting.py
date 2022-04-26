@@ -1218,6 +1218,7 @@ class LightingContext(BlenderContext):
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
+            session.create_view(bl_space_type="NODE_EDITOR")
 
 
 class ConfoAnimLocalBlastAction(SmksAction):
