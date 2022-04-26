@@ -280,10 +280,16 @@ class RenderProduct(FolderProduct):
 
         if file is self.folder:
             super(RenderProduct, self).on_validate(file)
+            threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
+            time.sleep(2)
             threading.Thread(target=self.folder.update_products_list).start()
             time.sleep(2)
+        elif file is self.movie:
+            if not os.path.isdir(self.folder.path()):
+                threading.Thread(target=self.send_to_prod_tracker.run, args=['']).start()
+                time.sleep(2)
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         return
 
     def get_main_exr_layer(self):
