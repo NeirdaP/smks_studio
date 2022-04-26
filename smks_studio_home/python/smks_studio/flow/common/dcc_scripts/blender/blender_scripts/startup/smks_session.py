@@ -144,8 +144,11 @@ def install_kabaret_client():
 
         def show(self, bl_space_type="VIEW_3D", **kwargs):
             base_panel_class = KABARET_PT_flow_page.__name__
-            panel_class_name = "%s%s" % (base_panel_class, self.view_id().replace(' ', '').replace('-', ''))
-            exec("class %s(%s): pass" % (panel_class_name, base_panel_class), globals(), locals())
+            panel_class_name = "{}{}{}".format(base_panel_class,
+                                               bl_space_type,
+                                               self.view_id().replace(' ', '').replace('-', ''))
+            exec("class {}({}): pass".format(panel_class_name, base_panel_class),
+                 globals(), locals())
 
             panel_class = eval(panel_class_name)
             panel_class.VIEW = self
