@@ -441,6 +441,11 @@ def reap_reference(namespace, rmv_namespace=True):
 
 
 def reap_references(rmv_namespace=True, messager=None):
+    """
+    Import all references recursively
+    :param rmv_namespace: if True merge namespaces into root
+    :param messager: function taking a string parameter and log it
+    """
     messager = messager or print_message
     messager('Reaping scene references')
 
@@ -451,21 +456,23 @@ def reap_references(rmv_namespace=True, messager=None):
             visited.add(path)
             try:
                 node = cmds.referenceQuery(path, referenceNode=True)
-                cmds.referenceQuery(path, namespace=True)
             except RuntimeError as e:
-                messager(str(e))
-            else:
-                if cmds.referenceQuery(node, isLoaded=True):
-                    namespace = cmds.referenceQuery(path, namespace=True)
-                    messager("Import file %s" % path)
-                    cmds.file(path, importReference=True)
-                    if namespace:
-                        namespace = namespace[1:]
-                        if rmv_namespace:
-                            if namespace:
-                                cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
-                else:
-                    remove_reference(node)
+                messager("Cannot import {}: {}".format(path, e))
+                continue
+
+            if cmds.referenceQuery(node, isLoaded=True):
+                messager("Import file %s" % path)
+                cmds.file(path, importReference=True)
+                try:
+                    namespace = cmds.referenceQuery(path, namespace=True) or ""
+                except RuntimeError as e:
+                    messager("Cannot find namespace for {}: {}".format(path, e))
+                    namespace = ""
+                if rmv_namespace and len(namespace) > 1:
+                    namespace = namespace[1:]
+                    cmds.namespace(mergeNamespaceWithRoot=True, removeNamespace=namespace)
+            else:  # if not loaded, consider it is not used
+                remove_reference(node)
 
         paths = cmds.file(query=True, reference=True) or list()
         ref_paths = [path for path in paths if path not in visited]
