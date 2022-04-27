@@ -31,7 +31,7 @@ class SurfacingProducts(Products):
         else:
             row['Date'] = "?"
         try:
-            row["Last Validate Version Optimized"] = item.file.is_validate_images_optimized.get()
+            row["Last Validate Version Optimized"] = item.file.is_validated_images_optimized.get()
         except AttributeError:
             row["Last Validate Version Optimized"] = ""
 

@@ -52,7 +52,7 @@ def repath_broken_textures(job, messager=None):
                 try:
                     surfacing = asset.get_task("Surfacing")
                 except flow.MappedNameError:
-                    logger.error("There are no Surfacing task")
+                    logger.warning("There are no Surfacing task")
                 else:
                     for output in surfacing.outputs.mapped_items():
                         if output.folder.can_publish()[0]:
