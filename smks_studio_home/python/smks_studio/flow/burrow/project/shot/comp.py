@@ -11,13 +11,13 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
-from smks_studio.flow.burrow.products.images import SendToProdTracker
-from smks_studio.flow.burrow.project.shot.lighting import DispatcherTask
 
 
-class SendCompToProdTracker(SendToProdTracker):
+class SendCompToProdTracker(SendRenderToProdTracker):
     _task = flow.Parent(3)
     _shot = flow.Parent(5)
+
+    burn_in = flow.Param(False).ui(hidden=True)
 
     def get_sounds(self):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
@@ -49,7 +49,7 @@ class CompRenderTaskStatusChoice(SmksTaskStatusChoice):
         return self.get_prod_tracker_task_from_name(task_name)
 
 
-class CompTask(DispatcherTask):
+class CompTask(ShotProductTask):
     TYPENAME = 'Compositing'
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
@@ -108,15 +108,59 @@ class CompTask(DispatcherTask):
     def on_render_start(self, job_id):
         return self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
-    def get_output_basename(self, job):
-        basename = job.attributeGetString("NUKE_OUTPUT_BASENAME")
-        return basename
+    def on_render_end(self, job_id):
+        from smks_studio.utils import color
 
-    def get_prod_tracker_render_task_name(self):
-        return self.root().project().admin.production_tracker.compositing_render_task_name.get()
+        muster = self.root().project().muster
+        MClientAPI, session = muster.install_muster_api()
+        job = MClientAPI.MJob()
+        MClientAPI.GetJob(session, job, job_id)
+        task_statuses = self.root().project().admin.task_statuses
+        frame_ranges = job.GetFrameRanges()
+        total_frames = 0
+        chunk_list = MClientAPI.MChunks()
+        MClientAPI.GetChunks(session, job_id, 0, chunk_list)
+        chunks_statuses = []
+        message = ""
+        for chunk in chunk_list:
+            status = chunk.getStatus()
+            chunks_statuses.append(status)
+        completed_int = 4
+        warning_int = 8
+        error_int = 16
+        completed_count = chunks_statuses.count(completed_int)
+        warning_count = chunks_statuses.count(warning_int)
+        error_count = chunks_statuses.count(error_int)
+        if completed_count:
+            message += "- {} chunks <font color={}> <b> Successful <b/> <font/> <br/>".format(completed_count,
+                                                                                              color.VALID_COLOR)
+        if warning_count:
+            message += "- {} chunks <font color={}> <b> Completed with warnings </b> <font/> <br/>".format(
+                warning_count, color.WARNING_COLOR)
+        if error_count:
+            message += "- {} chunks <font color={}> <b> Completed with errors <b/> <font/> <br/>".format(error_count,
+                                                                                                         color.ERROR_COLOR)
 
-    def get_smks_output_folder(self, job):
-        smks_output_folder_oid = job.attributeGetString("SMKS_FOLDER_OID")
-        smks_folder = self.root().session().get_actor("Flow").get_object(smks_output_folder_oid)
+        for frame_range in frame_ranges:
+            start_frame = int(frame_range.GetStartFrame())
+            end_frame = int(frame_range.GetEndFrame())
+            total = end_frame - start_frame + 1
+            total_frames += total
 
-        return smks_folder
+        render_folder = self.outputs.get_product_of_type(CompRenderProduct, create=True)
+        output_file = render_folder.get_direct_read_path()
+        basename = os.path.splitext(output_file)[0]
+        folder_output = job.attributeGetString("output_folder")
+        rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
+
+        if rendered_frame_count == 0:
+            status = task_statuses.error.get().upper()
+        elif rendered_frame_count % total_frames == 0:
+            status = task_statuses.to_check.get().upper()
+        else:
+            status = task_statuses.error.get().upper()
+        send_render_action = render_folder.send_to_prod_tracker
+        send_render_action.burn_in.set(True)
+        send_render_action.publish_message.set(message)
+        send_render_action.task_status.set(status)
+        send_render_action.run(send_render_action.OK)
