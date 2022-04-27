@@ -266,7 +266,6 @@ class TexturesFolder(ReviewableFolder):
         Modify the image by removing all channels and keep only the first channel by using OpenImageIO.
         The function take all info of the original ImageInput, and copy it into an ImageBuf that
         have only 1 channel.
-        It will erase the original image for the image with one channel.
         :param image_path: Path of the image
         :param channel_name: Optional param to set a new name for the first channel
         :return: True if the image as been write correctly
