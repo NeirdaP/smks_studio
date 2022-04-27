@@ -466,7 +466,7 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
 
-    def send_to_prod_tracker(self, project,
+    def send_to_prod_tracker(self,
                              prod_tracker_task_id,
                              preset=None,
                              status=None,
@@ -480,6 +480,7 @@ class SendToProdTracker(ProdTrackerAction):
         :param str status: Status to set on prod tracker when sending the preview
         :param str comment: Comment to add on prod tracker when sending the preview
         """
+        project = self.root().project()
         prod_tracker = project.production_tracker_client()
         fps = project.get_settings().image.frame_rate.get()
         movie_path = self.create_preview_movie(preset, fps)
@@ -677,13 +678,12 @@ class SendToProdTracker(ProdTrackerAction):
 
     def _process(self):
 
-        project = self.root().project()
         preset = self.conversion_preset.get_preset()
 
         prod_tracker_id = self.get_prod_tracker_task_id()
 
         try:
-            self.send_to_prod_tracker(project, prod_tracker_id,
+            self.send_to_prod_tracker(prod_tracker_id,
                                       preset=preset, comment=self.publish_message.get())
         except Exception as e:
             logging.getLogger("kabaret.smks_studio.image").error(str(e))
