@@ -74,7 +74,7 @@ def repath_broken_textures(job, messager=None):
                         else:
                             textures_path = output.get_direct_read_path()
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
-                                output.generate_multi_resolutions(asynchrone=False, optimize_images=True)
+                                output.generate_multi_resolutions(asynchronous=False, optimize_images=True)
                                 textures_path = output.get_direct_read_path()
                             if basename in os.listdir(textures_path):
                                 new_path = os.path.join(textures_path, basename)
