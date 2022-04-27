@@ -160,7 +160,7 @@ class CompTask(ShotProductTask):
         else:
             status = task_statuses.error.get().upper()
         send_render_action = render_folder.send_to_prod_tracker
-        send_render_action.burn_in.set(True)
+        send_render_action.burn_in.set(False)
         send_render_action.publish_message.set(message)
         send_render_action.task_status.set(status)
         send_render_action.run(send_render_action.OK)
