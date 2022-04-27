@@ -332,7 +332,7 @@ class SendToProdTracker(ProdTrackerAction):
         if data:
             duration = min(data.get("frame_count"), duration)
 
-        movie_format = "mp4"
+        movie_format = "mov"
         if preset:
             parameters = preset.get_parameters()
             if parameters.get("output_video_format"):
@@ -342,7 +342,6 @@ class SendToProdTracker(ProdTrackerAction):
                 del parameters["frame_rate"]
         else:
             parameters = dict()
-            parameters["output_video_format"] = "mov"
             parameters["output_pixel_format"] = "yuv422p"
             parameters["output_video_codec"] = "prores"
             parameters["output_encode_mode"] = "veryslow"
@@ -354,6 +353,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         movie_path = tempfile.NamedTemporaryFile(suffix=".{}".format(movie_format, delete=False)).name
         sounds = self.get_sounds()
+
         ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, movie_format,
                                       sounds=sounds, **parameters)
         try:
