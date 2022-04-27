@@ -18,6 +18,7 @@ if __name__ == '__main__':
         install_python_environment()
 
     from kabaret.app.session import KabaretSession
+    from qtpy import QtCore
 
     class BashKabaretSession(KabaretSession):
         def _create_actors(self):
@@ -26,6 +27,7 @@ if __name__ == '__main__':
 
     session = BashKabaretSession("Kabaret_Executor")
     session.cmds.Cluster.connect_from_env()
+    app = QtCore.QCoreApplication()
 
     oid, method = oid.rsplit('/', 1)
     print("EXECUTE {}.{} with args: {} and kwargs: {}".format(
