@@ -310,7 +310,7 @@ class LightingTask(BaseLightingTask):
                                                               create=True).send_to_prod_tracker
         send_render_action.burn_in.set(True)
         send_render_action.publish_message.set(message)
-        send_render_action.task_status.set(status)
+        send_render_action.task_status.set("APP")
         send_render_action.run(send_render_action.OK)
 
     def on_validate(self, product):
