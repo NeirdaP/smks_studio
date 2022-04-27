@@ -18,7 +18,13 @@ if __name__ == '__main__':
         install_python_environment()
 
     from kabaret.app.session import KabaretSession
-    session = KabaretSession("Kabaret_Executor")
+
+    class BashKabaretSession(KabaretSession):
+        def _create_actors(self):
+            from smks_kabaret.flow.actors import SmksFlow
+            SmksFlow(self)
+
+    session = BashKabaretSession("Kabaret_Executor")
     session.cmds.Cluster.connect_from_env()
 
     oid, method = oid.rsplit('/', 1)
@@ -26,3 +32,5 @@ if __name__ == '__main__':
         oid, method, args, kwargs
     ))
     session.cmds.Flow.call(oid, method, args, kwargs)
+
+
