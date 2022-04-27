@@ -556,6 +556,8 @@ class KitsuClient(ProdTrackerClient):
         else:
             if not self._status_by_short_name:
                 self._update_status()
+            elif not self._status_by_short_name.get(task_status):
+                self._update_status()
             task_status = self._status_by_short_name.get(task_status)
             print("DE LA MERDE")
             print(task_status)
