@@ -40,7 +40,7 @@ class GenerateMultiResolutions(SmksAction):
         import time
         if button is self.CANCEL:
             return
-        self._product.generate_multi_resolutions(asynchrone=True)
+        self._product.generate_multi_resolutions(asynchronous=True)
         time.sleep(3)
 
 
@@ -388,7 +388,7 @@ class TexturesFolderProduct(FolderProduct):
 
         if os.path.isdir(self.folder.get_direct_read_path()):
             file.ensure_hi_resolution_folder()
-            file.generate_multi_resolutions(asynchrone=True, optimize_images=file.optimize_validate_images.get())
+            file.generate_multi_resolutions(asynchronous=True, optimize_images=file.optimize_validate_images.get())
             file.is_validated_images_optimized.set(file.optimize_validate_images.get())
 
 

@@ -67,7 +67,7 @@ def repath_broken_textures(job, messager=None):
                         else:
                             textures_path = output.get_direct_read_path(TexturesFolder.LOW_DIR)
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
-                                output.generate_multi_resolutions(asynchrone=False, optimize_images=True)
+                                output.generate_multi_resolutions(asynchronous=False, optimize_images=True)
 
                             if asset.name() not in asset_textures:
                                 asset_textures[asset.name()] = dict()
