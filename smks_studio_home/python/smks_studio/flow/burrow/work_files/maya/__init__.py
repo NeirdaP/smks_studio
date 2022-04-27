@@ -19,7 +19,7 @@ def repath_broken_textures(job, messager=None):
     import tempfile
     import shutil
     from smks_studio.utils.file import is_image
-    from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+    from smks_studio.flow.burrow.products.images import TexturesFolder
 
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
     from smks_studio.utils.file import compute_smart_path, make_smart_path
@@ -65,9 +65,9 @@ def repath_broken_textures(job, messager=None):
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
                         else:
-                            textures_path = output.get_direct_read_path(TexturesFolderProduct.LOW_DIR)
+                            textures_path = output.get_direct_read_path(TexturesFolder.LOW_DIR)
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
-                                output.generate_multi_resolutions(asynchrone=False)
+                                output.generate_multi_resolutions(asynchrone=False, optimize_images=True)
 
                             if asset.name() not in asset_textures:
                                 asset_textures[asset.name()] = dict()

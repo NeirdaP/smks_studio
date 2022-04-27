@@ -7,15 +7,13 @@ import logging
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 
-from smks_studio.flow.common.file.versioning import Versionable
+from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from smks_studio.flow.common.task import SmksTaskStatusChoice
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 from smks_studio.flow.common.prod_trackers import InvalidIDError
@@ -45,11 +43,47 @@ class GenerateMultiResolutions(SmksAction):
         time.sleep(3)
 
 
+class PublishTextureWorkAction(PublishWorkAction):
+
+    versionable_texture = flow.Parent()  # type: TexturesFolder
+
+    optimize_validate_images = flow.BoolParam(False).ui(tooltip="This option will optimize images during the "
+                                                                "validation\n"
+                                                                "of the folder. It will replace solid color image "
+                                                                "by an\n image with 1 pixels of the color and remove "
+                                                                "useless \n channels for grayscaled images.")
+
+
+class ValidateTextureLastVersionAction(ValidateLastVersionAction):
+
+    _versionable_texture = flow.Parent()  # type: TexturesFolder
+    optimize_validate_images = SmksRelative()
+
+    def get_child_relative_oid(self, relation):
+        if relation is ValidateTextureLastVersionAction.optimize_validate_images:
+            return self._versionable_texture.publish.optimize_validate_images.oid()
+
+
 class TexturesFolder(ReviewableFolder):
     """
     This ReviewableFolder duplicates textures when publishing to get a Work version which keeps
     current textures
     """
+
+    LOW_DIR = "512"
+    MIDDLE_LOW_DIR = "1024"
+    MIDDLE_DIR = "2048"
+    MIDDLE_HIGH_DIR = "3072"
+    HIGH_DIR = "4096"
+
+    is_validate_images_optimized = flow.BoolParam(False).ui(editable=False)
+    optimize_validate_images = SmksRelative().ui(hidden=True)
+    publish = flow.Child(PublishTextureWorkAction).ui(hidden=True)  # type: PublishTextureWorkAction
+    validate_last_version = flow.Child(ValidateTextureLastVersionAction)
+
+    def get_child_relative_oid(self, relation):
+        if relation is TexturesFolder.optimize_validate_images:
+            return self.publish.optimize_validate_images.oid()
 
     def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
         """
@@ -114,58 +148,48 @@ class TexturesFolder(ReviewableFolder):
             return self.trigger_on_validate()
         return dict()
 
-
-class TexturesFolderProduct(FolderProduct):
-    FAMILY = 'Textures'
-
-    LOW_DIR = "512"
-    MIDDLE_LOW_DIR = "1024"
-    MIDDLE_DIR = "2048"
-    MIDDLE_HIGH_DIR = "3072"
-    HIGH_DIR = "4096"
-
-    update_action = flow.Child(flow.Action).ui(hidden=True)
-    generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
-    files_list = flow.HashParam().ui(hidden=True)
-
-    def _injection_provider(self, slot_name, default_type):
+    def generate_multi_resolutions(self, asynchrone=False, optimize_images=False):
         """
-        method used by kabaret to override a child type
+        Generation multi resolution by using resolution of the folder
+        :param asynchrone: Asynchrone option to run the function as a thread
         """
-        if default_type == Versionable:
-            return TexturesFolder
-        return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
-    def get_direct_read_path(self, folder=HIGH_DIR):
-        if not folder:
-            return super(TexturesFolderProduct, self).get_direct_read_path()
-        return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(), folder)
+        if asynchrone:
+            threading.Thread(target=self.generate_multi_resolutions, args=[False, optimize_images]).start()
+            return
+        from smks_studio.utils.image import resize_images_from_folder
+        if optimize_images:
+            self.optimize_images()
 
-    def get_direct_write_path(self, folder=HIGH_DIR):
-        if not folder:
-            return self.file.get_direct_write_path()
-        return os.path.join(self.file.get_direct_write_path(), folder)
+        logger = logging.getLogger("kabaret.smks_studio.image")
+        src_path = self.get_version_path("VALID")
+        if not src_path or not os.path.isdir(src_path):
+            logger.warning("There are no source path for generate resolutions")
+            return
 
-    def add_texture(self, texture_basename, quality_dir=HIGH_DIR):
-        originals_dir = os.path.join(self.file.path(), quality_dir)
-        if not os.path.isdir(originals_dir):
-            os.makedirs(originals_dir)
+        sources_path = os.path.join(src_path, self.HIGH_DIR)
 
-        texture_path = os.path.join(originals_dir, texture_basename)
-        if not os.path.exists(texture_path):
-            with open(texture_path, 'w'):
-                pass
-        return texture_path
-
-    def update_from_source(self, source, wait_timeout=0):
-        return
-
-    def on_validate(self, file):
-        super(TexturesFolderProduct, self).on_validate(file)
-
-        if os.path.isdir(self.folder.get_direct_read_path()):
-            self.ensure_resolution_folder()
-            self.generate_multi_resolutions(asynchrone=True)
+        resize_images_from_folder(sources_path,
+                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
+                                  new_resolution=int(self.MIDDLE_LOW_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 50)))
+        resize_images_from_folder(sources_path,
+                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
+                                  new_resolution=int(self.MIDDLE_HIGH_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 50)))
+        resize_images_from_folder(sources_path,
+                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_DIR),
+                                  new_resolution=int(self.MIDDLE_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 50)))
+        resize_images_from_folder(sources_path,
+                                  destination_folder_path=os.path.join(src_path, self.LOW_DIR),
+                                  new_resolution=int(self.LOW_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 50)))
+        logger.info("Multi resolution textures created\nprogress:100")
 
     def ensure_resolution_folder(self):
         """
@@ -175,8 +199,8 @@ class TexturesFolderProduct(FolderProduct):
         import shutil
         from smks_studio.utils.file import is_image
 
-        src_path = self.folder.get_version_path("VALID")
-        sources_path = os.path.join(src_path, self.HIGH_DIR)
+        src_path = self.get_version_path("VALID")
+        sources_path = os.path.join(src_path, TexturesFolder.HIGH_DIR)
         if not os.path.exists(sources_path):
             os.makedirs(sources_path)
             for image in os.listdir(src_path):
@@ -293,7 +317,7 @@ class TexturesFolderProduct(FolderProduct):
         """
         logger = logging.getLogger("kabaret.smks_studio.image")
 
-        src_path = self.folder.get_version_path("VALID")
+        src_path = self.get_version_path("VALID")
         if not src_path or not os.path.isdir(src_path):
             logger.warning("There are no source path for generate resolutions")
             return
@@ -312,48 +336,53 @@ class TexturesFolderProduct(FolderProduct):
                 elif self.is_image_grayscaled(image_path):
                     self.keep_only_first_channel(image_path)
 
-    def generate_multi_resolutions(self, asynchrone=False):
+
+class TexturesFolderProduct(FolderProduct):
+    FAMILY = 'Textures'
+
+    update_action = flow.Child(flow.Action).ui(hidden=True)
+    generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
+    files_list = flow.HashParam().ui(hidden=True)
+
+    def _injection_provider(self, slot_name, default_type):
         """
-        Generation multi resolution by using resolution of the folder
-        :param asynchrone: Asynchrone option to run the function as a thread
+        Method used by kabaret to override a child type
         """
+        if default_type == Versionable:
+            return TexturesFolder
+        return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
-        if asynchrone:
-            threading.Thread(target=self.generate_multi_resolutions, args=[]).start()
-            return
-        from smks_studio.utils.image import resize_images_from_folder
-        self.optimize_images()
+    def get_direct_read_path(self, folder=TexturesFolder.HIGH_DIR):
+        if not folder:
+            return super(TexturesFolderProduct, self).get_direct_read_path()
+        return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(), folder)
 
-        logger = logging.getLogger("kabaret.smks_studio.image")
-        src_path = self.folder.get_version_path("VALID")
-        if not src_path or not os.path.isdir(src_path):
-            logger.warning("There are no source path for generate resolutions")
-            return
+    def get_direct_write_path(self, folder=TexturesFolder.HIGH_DIR):
+        if not folder:
+            return self.file.get_direct_write_path()
+        return os.path.join(self.file.get_direct_write_path(), folder)
 
-        sources_path = os.path.join(src_path, self.HIGH_DIR)
+    def add_texture(self, texture_basename, quality_dir=TexturesFolder.HIGH_DIR):
+        originals_dir = os.path.join(self.file.path(), quality_dir)
+        if not os.path.isdir(originals_dir):
+            os.makedirs(originals_dir)
 
-        resize_images_from_folder(sources_path,
-                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
-                                  new_resolution=int(self.MIDDLE_LOW_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 50)))
-        resize_images_from_folder(sources_path,
-                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
-                                  new_resolution=int(self.MIDDLE_HIGH_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 50)))
-        resize_images_from_folder(sources_path,
-                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_DIR),
-                                  new_resolution=int(self.MIDDLE_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 50)))
-        resize_images_from_folder(sources_path,
-                                  destination_folder_path=os.path.join(src_path, self.LOW_DIR),
-                                  new_resolution=int(self.LOW_DIR),
-                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 50)))
-        logger.info("Multi resolution textures created\nprogress:100")
+        texture_path = os.path.join(originals_dir, texture_basename)
+        if not os.path.exists(texture_path):
+            with open(texture_path, 'w'):
+                pass
+        return texture_path
 
+    def update_from_source(self, source, wait_timeout=0):
+        return
+
+    def on_validate(self, file):
+        super(TexturesFolderProduct, self).on_validate(file)
+
+        if os.path.isdir(self.folder.get_direct_read_path()):
+            file.ensure_resolution_folder()
+            file.generate_multi_resolutions(asynchrone=True, optimize_images=file.optimize_validate_images.get())
+            file.is_validate_images_optimized.set(file.optimize_validate_images.get())
 
 
 class AnimChoiceOption(flow.values.ChoiceValue):
