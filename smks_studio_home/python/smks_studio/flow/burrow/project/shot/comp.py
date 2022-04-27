@@ -1,6 +1,8 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+
 from kabaret import flow
 
 from smks_studio.flow.burrow.work_files.nuke import NukeWork
@@ -107,14 +109,58 @@ class CompTask(ShotProductTask):
         return self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
     def on_render_end(self, job_id):
+        from smks_studio.utils import color
+
         muster = self.root().project().muster
         MClientAPI, session = muster.install_muster_api()
-        from smks_studio.flow.muster.worker.utils import get_job_path
         job = MClientAPI.MJob()
-        err = MClientAPI.GetJob(session, job, job_id)
-        error_code = err.getErrorCode()
+        MClientAPI.GetJob(session, job, job_id)
         task_statuses = self.root().project().admin.task_statuses
-        if error_code == 0:
-            self.render_status.publish_status(task_statuses.to_check.get().upper())
+        frame_ranges = job.GetFrameRanges()
+        total_frames = 0
+        chunk_list = MClientAPI.MChunks()
+        MClientAPI.GetChunks(session, job_id, 0, chunk_list)
+        chunks_statuses = []
+        message = ""
+        for chunk in chunk_list:
+            status = chunk.getStatus()
+            chunks_statuses.append(status)
+        completed_int = 4
+        warning_int = 8
+        error_int = 16
+        completed_count = chunks_statuses.count(completed_int)
+        warning_count = chunks_statuses.count(warning_int)
+        error_count = chunks_statuses.count(error_int)
+        if completed_count:
+            message += "- {} chunks <font color={}> <b> Successful <b/> <font/> <br/>".format(completed_count,
+                                                                                              color.VALID_COLOR)
+        if warning_count:
+            message += "- {} chunks <font color={}> <b> Completed with warnings </b> <font/> <br/>".format(
+                warning_count, color.WARNING_COLOR)
+        if error_count:
+            message += "- {} chunks <font color={}> <b> Completed with errors <b/> <font/> <br/>".format(error_count,
+                                                                                                         color.ERROR_COLOR)
+
+        for frame_range in frame_ranges:
+            start_frame = int(frame_range.GetStartFrame())
+            end_frame = int(frame_range.GetEndFrame())
+            total = end_frame - start_frame + 1
+            total_frames += total
+
+        render_folder = self.outputs.get_product_of_type(CompRenderProduct, create=True)
+        output_file = render_folder.get_direct_read_path()
+        basename = os.path.splitext(output_file)[0]
+        folder_output = job.attributeGetString("output_folder")
+        rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
+
+        if rendered_frame_count == 0:
+            status = task_statuses.error.get().upper()
+        elif rendered_frame_count % total_frames == 0:
+            status = task_statuses.to_check.get().upper()
         else:
-            self.render_status.publish_status(task_statuses.to_check.get().upper())
+            status = task_statuses.error.get().upper()
+        send_render_action = render_folder.send_to_prod_tracker
+        send_render_action.burn_in.set(True)
+        send_render_action.publish_message.set(message)
+        send_render_action.task_status.set(status)
+        send_render_action.run(send_render_action.OK)
