@@ -77,7 +77,7 @@ class TexturesFolder(ReviewableFolder):
     MIDDLE_HIGH_DIR = "3072"
     HIGH_DIR = "4096"
 
-    is_validate_images_optimized = flow.BoolParam(False).ui(editable=False)
+    is_validated_images_optimized = flow.BoolParam(False).ui(editable=False)
     optimize_validate_images = SmksRelative().ui(hidden=True)
     publish = flow.Child(PublishTextureWorkAction).ui(hidden=True)  # type: PublishTextureWorkAction
     validate_last_version = flow.Child(ValidateTextureLastVersionAction)
@@ -149,16 +149,17 @@ class TexturesFolder(ReviewableFolder):
             return self.trigger_on_validate()
         return dict()
 
-    def generate_multi_resolutions(self, asynchrone=False, optimize_images=False):
+    def generate_multi_resolutions(self, asynchronous=False, optimize_images=False):
         """
-        Generation multi resolution by using resolution of the folder
-        :param asynchrone: Asynchrone option to run the function as a thread
+        Generates multi resolutions by using all TextureFolders resolution.
+        :param asynchronous: If True then runs the function as a thread
         """
+        from smks_studio.utils.image import resize_images_from_folder
 
-        if asynchrone:
+        if asynchronous:
             threading.Thread(target=self.generate_multi_resolutions, args=[False, optimize_images]).start()
             return
-        from smks_studio.utils.image import resize_images_from_folder
+
         if optimize_images:
             self.optimize_images()
 
@@ -174,25 +175,25 @@ class TexturesFolder(ReviewableFolder):
                                   destination_folder_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
                                   new_resolution=int(self.MIDDLE_LOW_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 50)))
+                                                                                    format(msg, progress * 25)))
         resize_images_from_folder(sources_path,
                                   destination_folder_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
                                   new_resolution=int(self.MIDDLE_HIGH_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 50)))
+                                                                                    format(msg, progress * 25)))
         resize_images_from_folder(sources_path,
                                   destination_folder_path=os.path.join(src_path, self.MIDDLE_DIR),
                                   new_resolution=int(self.MIDDLE_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 50)))
+                                                                                    format(msg, progress * 25)))
         resize_images_from_folder(sources_path,
                                   destination_folder_path=os.path.join(src_path, self.LOW_DIR),
                                   new_resolution=int(self.LOW_DIR),
                                   progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
-                                                                                    format(msg, progress * 50)))
+                                                                                    format(msg, progress * 25)))
         logger.info("Multi resolution textures created\nprogress:100")
 
-    def ensure_resolution_folder(self):
+    def ensure_hi_resolution_folder(self):
         """
         Ensure the folder HIGH DIR (the original one) have all the image, if not, it will move
         all images of the source root into it
@@ -211,7 +212,7 @@ class TexturesFolder(ReviewableFolder):
     @staticmethod
     def is_image_solid_color(image_path):
         """
-        Check all pixel of an image by using OpenImageIO and
+        Check all pixels of an image by using OpenImageIO and
         check if they all have the same info .
         :param image_path: Path of the image
         :return: True if the image is a solid color
@@ -235,7 +236,7 @@ class TexturesFolder(ReviewableFolder):
     @staticmethod
     def is_image_grayscaled(image_path):
         """
-        Check all pixel of an image by using OpenImageIO and
+        Check all pixels of an image by using OpenImageIO and
         check if the first 3 channels have the same value.
         :param image_path: Path of the image
         :return: True if the image is gray
@@ -262,13 +263,13 @@ class TexturesFolder(ReviewableFolder):
     @staticmethod
     def keep_only_first_channel(image_path, channel_name='Gray'):
         """
-        Remove all channels of a given image and keep only the first channel by using OpenImageIO.
+        Modify the image by removing all channels and keep only the first channel by using OpenImageIO.
         The function take all info of the original ImageInput, and copy it into an ImageBuf that
         have only 1 channel.
         It will erase the original image for the image with one channel.
         :param image_path: Path of the image
         :param channel_name: Optional param to set a new name for the first channel
-        :return: True if the image as been write corretly
+        :return: True if the image as been write correctly
         """
         import OpenImageIO as oiio
 
@@ -280,9 +281,9 @@ class TexturesFolder(ReviewableFolder):
                                            original_spec.height,
                                            1,
                                            oiio.UNKNOWN)
-        mono_channel_spec.channelformats = original_spec.channelformats
-        mono_channel_spec.format = original_spec.format
-        mono_channel_spec.channelnames = channel_name
+        mono_channel_spec.channelformats = original_spec.channelformats[0]
+        mono_channel_spec.format = original_spec.format[0]
+        mono_channel_spec.channelnames = [channel_name]
         mono_channel_img = oiio.ImageBuf(mono_channel_spec)
         oiio.ImageBufAlgo.copy(mono_channel_img, image_buf)
         oiio.ImageInput.close(image_input)
@@ -380,16 +381,16 @@ class TexturesFolderProduct(FolderProduct):
     def on_validate(self, file):
         super(TexturesFolderProduct, self).on_validate(file)
 
-        # Fix old texture folder name "hi"
+        # Fix old texture folder name "hi" Todo: Remove this temporary stuff
         if "hi" in os.listdir(file.working_path()):
             old_folder_name = os.path.join(file.working_path(), "hi")
             new_folder_name = os.path.join(file.working_path(), "4096")
             os.rename(old_folder_name, new_folder_name)
 
         if os.path.isdir(self.folder.get_direct_read_path()):
-            file.ensure_resolution_folder()
+            file.ensure_hi_resolution_folder()
             file.generate_multi_resolutions(asynchrone=True, optimize_images=file.optimize_validate_images.get())
-            file.is_validate_images_optimized.set(file.optimize_validate_images.get())
+            file.is_validated_images_optimized.set(file.optimize_validate_images.get())
 
 
 class AnimChoiceOption(flow.values.ChoiceValue):
