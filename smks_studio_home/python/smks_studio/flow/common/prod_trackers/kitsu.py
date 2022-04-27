@@ -189,6 +189,9 @@ class KitsuClient(ProdTrackerClient):
         :return: Id of the shot
         :rtype: (str) or None
         """
+        if not self.is_connected():
+            return None
+
         if episode_name:
             episode = gazu.shot.get_episode_by_name(self.project, episode_name=episode_name)
             sequence = gazu.shot.get_sequence_by_name(self.project, sequence_name, episode=episode)
@@ -551,15 +554,14 @@ class KitsuClient(ProdTrackerClient):
         if not task_status:
             task_status = task['task_status_id']
         else:
-
             if not self._status_by_short_name:
                 self._update_status()
-            elif not self._status_by_short_name.get(task_status):
-                self._update_status(clear_cache=True)
-
             task_status = self._status_by_short_name.get(task_status)
-
+            print("DE LA MERDE")
+            print(task_status)
             task_status = task_status['id'] if task_status else task['task_status_id']
+            print("HEIN")
+            print(task_status)
 
         comment = gazu.task.add_comment(task, task_status, comment, self._current_user)
         preview_file = gazu.task.add_preview(task, comment, preview_file)
@@ -943,6 +945,8 @@ class KitsuClient(ProdTrackerClient):
         try:
             return self._status[task['task_status_id']]['short_name'].upper()
         except KeyError:
+            self.logger.debug("There is no {} in project status. So we try in all project status"
+                              .format(task['task_status_id']))
             try:
                 return self._all_status[task['task_status_id']]['short_name'].upper()
             except KeyError:
