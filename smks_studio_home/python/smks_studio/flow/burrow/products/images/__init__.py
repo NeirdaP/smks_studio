@@ -281,7 +281,7 @@ class TexturesFolder(ReviewableFolder):
                                            1,
                                            oiio.UNKNOWN)
         mono_channel_spec.channelformats = original_spec.channelformats[0]
-        mono_channel_spec.format = original_spec.format[0]
+        mono_channel_spec.format = original_spec.format
         mono_channel_spec.channelnames = [channel_name]
         mono_channel_img = oiio.ImageBuf(mono_channel_spec)
         oiio.ImageBufAlgo.copy(mono_channel_img, image_buf)
