@@ -88,6 +88,9 @@ class BlenderActor(BlenderProduct):
         super(BlenderActor, self).update_from_source(source, wait_timeout)
 
     def pre_make_product(self):
+        """
+        Add Lookdev product into the input and set it as the main source of the actor
+        """
         from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         try:
             product = self._asset.get_task_of_type(LookdevTask).default_product()
@@ -116,9 +119,13 @@ class BlenderActor(BlenderProduct):
                 # Render Result and Viewer Node stock some images without filepath
                 # And imported turn images must not be repath
                 continue
-            new_path = image.filepath.replace('\\', '/')\
-                .replace("/{}/".format(TexturesFolderProduct.HIGH_DIR), "/%s/" % self.TEXTURES_MAP_QUALITY) \
-                .replace("/{}/".format(TexturesFolderProduct.LOW_DIR), "/%s/" % self.TEXTURES_MAP_QUALITY)
+            new_path = image.filepath.replace('\\', '/')
+            if '/hi/' not in new_path:
+                new_path = new_path.replace("/{}/".format(TexturesFolderProduct.HIGH_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
+                    .replace("/{}/".format(TexturesFolderProduct.LOW_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY))
+            else:  # Condition for old asset with older texture folder name
+                new_path = new_path.replace("/hi/", "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
+                    .replace("/lo/", "/{}/".format(self.TEXTURES_MAP_QUALITY))
             if not os.path.exists(new_path):
                 raise RuntimeError("There is no image into {} folder resolution texture.<br/>"
                                    "Please validate your texture folder to generate other "
@@ -209,31 +216,51 @@ class BlenderActorRenderUHI(BlenderActor):
 
 
 class BlenderActorRenderHI(BlenderActor):
-    FAMILY = 'ActorRenderHI'
+    FAMILY = 'ActorRender{}'.format(TexturesFolderProduct.HIGH_DIR)
 
     @classmethod
     def type_name(cls):
-        return "Actor Render HI"
+        return "Actor Render {}".format(TexturesFolderProduct.HIGH_DIR)
 
 
 class BlenderActorRenderMD(BlenderActor):
-    FAMILY = 'ActorRenderMD'
+    FAMILY = 'ActorRender{}'.format(TexturesFolderProduct.MIDDLE_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolderProduct.MIDDLE_DIR, TexturesFolderProduct.LOW_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolderProduct.MIDDLE_DIR
 
     @classmethod
     def type_name(cls):
-        return "Actor Render MD"
+        return "Actor Render {}".format(TexturesFolderProduct.MIDDLE_DIR)
+
+
+class BlenderActorRenderMDLO(BlenderActor):
+    FAMILY = 'ActorRender{}'.format(TexturesFolderProduct.MIDDLE_LOW_DIR)
+    MATERIALS_OUTPUT_NAMES = [TexturesFolderProduct.MIDDLE_LOW_DIR, TexturesFolderProduct.LOW_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolderProduct.MIDDLE_LOW_DIR
+
+    @classmethod
+    def type_name(cls):
+        return "Actor Render {}".format(TexturesFolderProduct.MIDDLE_LOW_DIR)
+
+
+class BlenderActorRenderMDHI(BlenderActor):
+    FAMILY = "ActorRender{}".format(TexturesFolderProduct.MIDDLE_HIGH_DIR)
+    MATERIALS_OUTPUT_NAMES = [TexturesFolderProduct.MIDDLE_HIGH_DIR, TexturesFolderProduct.MIDDLE_DIR]
+    TEXTURES_MAP_QUALITY = TexturesFolderProduct.MIDDLE_HIGH_DIR
+
+    @classmethod
+    def type_name(cls):
+        return "Actor Render {}".format(TexturesFolderProduct.MIDDLE_HIGH_DIR)
 
 
 class BlenderActorRenderLO(BlenderActor):
-    FAMILY = 'ActorRenderLO'
+    FAMILY = "ActorRender{}".format(TexturesFolderProduct.LOW_DIR)
     MATERIALS_OUTPUT_NAMES = [TexturesFolderProduct.LOW_DIR, TexturesFolderProduct.MIDDLE_DIR]
     TEXTURES_MAP_QUALITY = TexturesFolderProduct.LOW_DIR
 
     @classmethod
     def type_name(cls):
-        return "Actor Render LO"
+        return "Actor Render {}".format(TexturesFolderProduct.LOW_DIR)
 
     def configure_actor(self, worker):
         import bpy
@@ -960,6 +987,8 @@ class ActorsChoices(flow.values.MultiChoiceValue):
         (BlenderActorRenderHI.type_name(), BlenderActorRenderHI),
         (BlenderActorRenderMD.type_name(), BlenderActorRenderMD),
         (BlenderActorRenderLO.type_name(), BlenderActorRenderLO),
+        (BlenderActorRenderMDHI.type_name(), BlenderActorRenderMDHI),
+        (BlenderActorRenderMDLO.type_name(), BlenderActorRenderMDLO),
         (BlenderActorRenderProxy.type_name(), BlenderActorRenderProxy),
         (MayaAnimActor.type_name(), MayaAnimActor),
         (MayaLayoutActor.type_name(), MayaLayoutActor),
@@ -1213,14 +1242,13 @@ class ActorizationTask(AssetProductTask):
         import threading
 
         actors = []
-        for type in actors_type:
-            if isinstance(type, str):
-                type = ActorsChoices.CHOICES.get(type)
-            actor = self.outputs.get_product_of_type(type)
-            if not actor:
-                actor = self.outputs.add("", type)
+        for actor_type in actors_type:
+            if isinstance(actor_type, str):
+                actor_type = ActorsChoices.CHOICES.get(actor_type)
+            actor = self.outputs.get_product_of_type(actor_type, create=True)
             actor.pre_make_product()
             actors.append(actor)
+            print("AAAAAA", build)
         self._thread = threading.Thread(target=self.process_actors, args=[actors, build])
         self._thread.start()
         self.outputs.touch()
