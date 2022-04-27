@@ -309,10 +309,17 @@ class LightingTask(BaseLightingTask):
             status = task_statuses.error.get().upper()
         send_render_action = self.outputs.get_product_of_type(BlenderRenderProduct,
                                                               create=True).send_to_prod_tracker
-        send_render_action.burn_in.set(False)
-        send_render_action.publish_message.set(message)
-        send_render_action.task_status.set(status)
-        send_render_action.run(send_render_action.OK)
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        task_name = prod_tracker.admin.production_tracker.lighting_render_task_name.get()
+        shot = self.get_shot()
+        sequence = shot.get_sequence()
+        film = sequence.get_film()
+        prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                                   shot.name(),
+                                                                                   sequence.name(),
+                                                                                   film.name(),)
+        send_render_action.send_to_prod_tracker(prod_tracker_task_id, None, status, message)
 
     def on_validate(self, product):
         """
