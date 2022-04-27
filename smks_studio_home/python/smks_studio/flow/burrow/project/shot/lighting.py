@@ -316,9 +316,9 @@ class LightingTask(BaseLightingTask):
         sequence = shot.get_sequence()
         film = sequence.get_film()
         prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
-                                                                                   shot.name(),
+                                                                                   film.name(),
                                                                                    sequence.name(),
-                                                                                   film.name(),)
+                                                                                   shot.name(),)
         send_render_action.send_to_prod_tracker(prod_tracker_task_id, None, status, message)
 
     def on_validate(self, product):
