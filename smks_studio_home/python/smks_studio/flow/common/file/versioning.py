@@ -1133,7 +1133,7 @@ class ValidateLastVersionAction(VersioningAction):
     def get_buttons(self):
         buttons = super(ValidateLastVersionAction, self).get_buttons()
         if self._file.can_publish()[0]:
-            self.message.set(self.DEFAULT_MESSAGE + "\nSome works can be published, Do you want publish to it ?")
+            self.message.set(self.DEFAULT_MESSAGE + "\nSome works can be published, Do you want to publish it ?")
             return [self.CANCEL, self.OK, self.PUBLISH]
         return buttons
 

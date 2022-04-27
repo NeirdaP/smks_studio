@@ -165,7 +165,6 @@ class TexturesFolderProduct(FolderProduct):
 
         if os.path.isdir(self.folder.get_direct_read_path()):
             self.ensure_resolution_folder()
-            self.optimize_images()
             self.generate_multi_resolutions(asynchrone=True)
 
     def ensure_resolution_folder(self):
@@ -306,7 +305,8 @@ class TexturesFolderProduct(FolderProduct):
         for i, src_file in enumerate(images):
             image_path = os.path.join(source_path, src_file)
             if os.path.isfile(image_path) and is_image(image_path):
-                logger.info("Analysing {}\nprogress:{}".format(image_path, (float(i)/file_number)*100))
+                logger.info("Analysing {} for optimization"
+                            " \nprogress:{}".format(image_path, 100*(float(i)/file_number)))
                 if self.is_image_solid_color(image_path):
                     self.transform_image_into_one_pixel(image_path)
                 elif self.is_image_grayscaled(image_path):
@@ -322,6 +322,8 @@ class TexturesFolderProduct(FolderProduct):
             threading.Thread(target=self.generate_multi_resolutions, args=[]).start()
             return
         from smks_studio.utils.image import resize_images_from_folder
+        self.optimize_images()
+
         logger = logging.getLogger("kabaret.smks_studio.image")
         src_path = self.folder.get_version_path("VALID")
         if not src_path or not os.path.isdir(src_path):
