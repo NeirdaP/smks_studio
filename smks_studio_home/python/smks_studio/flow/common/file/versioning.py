@@ -14,13 +14,13 @@ from kabaret import flow
 from kabaret.app import resources
 
 from smks_kabaret import flow as smks_flow
+from smks_kabaret.flow import SmksRelative
 from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task.status import PublishTaskStatusChoice
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
-
 
 _TestFile = None
 
@@ -1624,3 +1624,4 @@ class Versionable(smks_flow.SmksObject):
 
         sum_up += "</table>"
         return sum_up
+

@@ -3,18 +3,43 @@
 # """
 
 from kabaret import flow
-
+import os
 from smks_studio.flow.burrow.products.images import TexturesFolderProduct
 
 from smks_studio.flow.burrow.work_files.blender import BlenderWork
 from smks_studio.flow.burrow.work_files.substance import SubstanceWork
+from smks_studio.flow.supa_nexus.dpa.file.product import Products
 
 from .asset_task import AssetProductTask
+
+class SurfacingProducts(Products):
+
+    def columns(self):
+        return ['Name', 'Type', 'Summary', 'Date', "Last Validate Version Optimized"]
+
+    def _fill_row_cells(self, row, item):
+        import datetime
+        try:
+            row['Name'] = os.path.relpath(item.file.path(), self.path())
+        except:
+            row['Name'] = os.path.relpath(item.path(), self.path())
+        row['Type'] = item.type_name()
+        row['Summary'] = item.summary()
+        date = item.file.last_modification.get()
+        if date:
+            row['Date'] = datetime.datetime.fromtimestamp(date).strftime('%Y/%m/%d %Hh%M')
+        else:
+            row['Date'] = "?"
+        try:
+            row["Last Validate Version Optimized"] = item.file.is_validate_images_optimized.get()
+        except AttributeError:
+            row["Last Validate Version Optimized"] = ""
 
 
 class SurfacingTask(AssetProductTask):
     TYPENAME = 'Surfacing'
     ICON = 'shad'
+    outputs = flow.Child(SurfacingProducts)
 
     _asset = flow.Parent(2)
 
