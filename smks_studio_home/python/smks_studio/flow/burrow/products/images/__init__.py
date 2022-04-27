@@ -2,6 +2,7 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import shutil
 import threading
 import logging
 
@@ -378,6 +379,12 @@ class TexturesFolderProduct(FolderProduct):
 
     def on_validate(self, file):
         super(TexturesFolderProduct, self).on_validate(file)
+
+        # Fix old texture folder name "hi"
+        if "hi" in os.listdir(file.working_path()):
+            old_folder_name = os.path.join(file.working_path(), "hi")
+            new_folder_name = os.path.join(file.working_path(), "4096")
+            os.rename(old_folder_name, new_folder_name)
 
         if os.path.isdir(self.folder.get_direct_read_path()):
             file.ensure_resolution_folder()
