@@ -27,7 +27,7 @@ if __name__ == '__main__':
 
     session = BashKabaretSession("Kabaret_Executor")
     session.cmds.Cluster.connect_from_env()
-    app = QtCore.QCoreApplication()
+    app = QtCore.QCoreApplication(sys.argv)
 
     oid, method = oid.rsplit('/', 1)
     print("EXECUTE {}.{} with args: {} and kwargs: {}".format(
