@@ -188,6 +188,46 @@ class ColorSpaceConvertAction(SmksAction):
         else:
             logger.info("Export %s ended\nprogress:100" % source)
 
+    @classmethod
+    def export_files(cls, files, destination_folder, input_space, output_space, environ):
+        """
+        Call ocioconvert to change the colorspace of given file.
+        If destination_path does not exist, it will create it
+        If destination files exist, it will update only if they are older than sources
+        :param list[str] files:
+        :param str destination_folder:
+        :param str input_space: OCIO config name
+        :param str output_space: OCIO config name
+        :param dict environ:
+        """
+        from . import file_modification_date
+
+        logger = logging.getLogger("kabaret.smks_studio.file")
+        errors = []
+        for i, file in enumerate(files):
+            logger.info("Export %s\nprogress:%d" % (file, (100.0 * i) / len(files)))
+            destination_file = os.path.join(destination_folder, os.path.basename(file))
+            destination_file = destination_file.replace('.exr', '.png')
+            try:
+                do_it = True
+                if os.path.isfile(destination_file):
+                    if file_modification_date(file) - file_modification_date(destination_file) > 50:
+                        do_it = True
+                    else:
+                        do_it = False
+                if not do_it:
+                    logger.info("Skip %s\nprogress:%d" % (file, (100.0 * i) / len(files)))
+                    continue
+                cls.convert_color(file, destination_file, input_space, output_space, environ)
+            except subprocess.CalledProcessError as e:
+                errors.append(str(e))
+            else:
+                logger.info("Export %s ended\nprogress:%d" % (destination_file, (100.0 * (i+0.75)) / len(files)))
+        if errors:
+            logger.error("Export ended with %d error(s):\n\n%s" % (len(errors), errors[0]))
+        else:
+            logger.info("Export ended\nprogress:100")
+
     def export_process(self):
         environ = os.environ.copy()
         environ["OCIO"] = self.config.get().replace('\\', '/')

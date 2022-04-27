@@ -26,11 +26,14 @@ class FolderChoice(flow.values.ChoiceValue):
     def __init__(self, parent, name):
         super(FolderChoice, self).__init__(parent, name)
         self._folders_cache = dict()
+        self._folder_path = None
         self.set(None)
         self.set_default_value(None)
 
     def choices(self, update=False):
-        if not self._folders_cache:
+        read_path = self._layer.get_direct_read_path(in_repo=True)
+        if not self._folders_cache or read_path != self._folder_path:
+            self._folder_path = read_path
             self._folders_cache = self._layer.products(update=update)
             if not self._folders_cache:
                 logging.getLogger('kabaret.smks_studio').debug("No available sequence")

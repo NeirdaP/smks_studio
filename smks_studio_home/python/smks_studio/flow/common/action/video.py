@@ -349,6 +349,10 @@ class ConversionPresets(flow.Map):
 
 
 class ConvertVideo(object):
+    """
+    Utils using ffmpeg to convert video
+    Mainly used for converting image sequences to video
+    """
 
     IMG_EXT = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png']
     AUDIO_EXT = ['.wav', '.mp3', '.flac']
@@ -519,11 +523,15 @@ class ConvertVideo(object):
                            output_pixel_format="",
                            output_encode_mode="", video_bits_rate=0, output_audio_codec="", output_audio_samples="",
                            audio_sampling_frequency=0, audio_bits_rate=0, double_audio=False,
-                           crop_width=0, crop_height=0):
+                           crop_width=0, crop_height=0, verbose=False):
         import subprocess
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
         args = [cls.executable(), '-hide_banner']
+
+        if not verbose:
+            args += ["-loglevel", "error"]
+
         if os.path.isdir(source_path):
             args += ['-f', 'image2']
             if frame_rate:
@@ -621,7 +629,7 @@ class ConvertVideo(object):
                                                output_audio_codec="", output_audio_samples="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
                                                double_audio=False, sounds=None, layer=None, gamma=None,
-                                               working_directory=""):
+                                               working_directory="", verbose=False):
         """
         :param pattern: source path pattern which describe images sequence, it will return a
          command line with a path relative to the source path directory, you have to run the
@@ -660,6 +668,13 @@ class ConvertVideo(object):
 
         maps = []
         args = [cls.executable(), '-hide_banner']
+
+        if not verbose:
+            args += ["-loglevel", "error"]
+
+        if pattern.endswith('.exr'):
+            args += ["-apply_trc", "iec61966_2_1"]
+
         args += ['-f', 'image2', '-r', str(frame_rate)]
         if not sound_file and sounds is None:
             sound_file = cls.find_audio_file(directory)
@@ -787,7 +802,7 @@ class ConvertVideo(object):
                                                     output_audio_codec="", output_audio_samples="",
                                                     audio_sampling_frequency=0, audio_bits_rate=0,
                                                     double_audio=False, sounds=None, layer=None, gamma=None,
-                                                    frame_rate=24, working_directory=""):
+                                                    frame_rate=24, working_directory="", verbose=False):
         """
         :param list[dict] sequences:  dict(path, images_start, duration, fps, edit_start)
         :param destination_path:
@@ -816,13 +831,16 @@ class ConvertVideo(object):
         maps = []
         args = [cls.executable(), '-hide_banner']
 
+        if not verbose:
+            args += ["-loglevel", "error"]
+
         if not sounds:
             sounds = []
         input_id = 0
 
         end = next(iter(sequences)).get("edit_start", 0) - 1
         for sequence in sequences:
-            still_frame = sequence.get("still_frame", False)
+            path = sequence['path']
             frame_rate = sequence.get('frame_rate', frame_rate)
             start = sequence.get("edit_start", 0)
             if start > end + 1 and frame_rate:
@@ -832,6 +850,10 @@ class ConvertVideo(object):
 
             sequence_duration = sequence.get("duration", 1)
             end = start + sequence_duration
+
+            if path.endswith('.exr'):
+                args += ["-apply_trc", "iec61966_2_1"]
+
             args += ['-f', 'image2']
             if frame_rate:
                 args += ["-r", str(frame_rate)]
@@ -844,7 +866,6 @@ class ConvertVideo(object):
             if layer:
                 args += ['-layer', layer]
 
-            path = sequence['path']
             if working_directory:
                 path = os.path.relpath(path, working_directory)
 
@@ -857,7 +878,7 @@ class ConvertVideo(object):
         videos_ids = []
         for i in range(input_id):
             if resolution[0] + resolution[1] > 0:
-                videos_params.append("[%(id)s]"
+                videos_params.append("[%(id)s:0]"
                                      "scale=w=min(iw*%(h)s/ih\,%(w)s):h=min(%(h)s\,ih*%(w)s/iw), "
                                      "pad=w=%(w)s:h=%(h)s:x=(%(w)s-iw)/2:y=(%(h)s-ih)/2,setpts=1,setsar=1"
                                      "[v%(id)s]" %
@@ -1254,6 +1275,7 @@ class ConvertVideoAction(EditAction):
     parameters = flow.Child(ConversionParameters)
     export_path = flow.Param("").ui(editor='path', mode='d')
     export_name = flow.Param("")
+    verbose = flow.BoolParam(True).ui(tooltip="disable it to hide process message")
 
     FAIL, CANCEL, OK = "Cancel", "Hmmm finally, Don't do that", "Time to Export !"
 
@@ -1404,7 +1426,8 @@ class ConvertVideoAction(EditAction):
             os.chmod(script_fp.name, 0o770)
             return [script_fp.name]
 
-        args = ConvertVideo.build_command_args(source, export_path, **parameters)
+        args = ConvertVideo.build_command_args(source, export_path, verbose=self.verbose.get(),
+                                               **parameters)
         logging.getLogger('kabaret.organ.file').debug(repr(args))
         return args
 

@@ -94,6 +94,17 @@ class ExportSequenceAction(ConvertVideoAction):
     def get_images_product(self):
         return self._folder.default_product()
 
+    def get_buttons(self):
+        buttons = super(ExportSequenceAction, self).get_buttons()
+        product = self._folder.default_product()
+        if product:
+            source_path = os.path.dirname(product[0])
+            self.message.set("Convert {}:".format(source_path))
+        else:
+            self.set_error_message("Cannot find any images !")
+            return [self.CANCEL]
+        return buttons
+
     def _get_command_args(self, button):
         from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
         from datetime import datetime
@@ -120,6 +131,7 @@ class ExportSequenceAction(ConvertVideoAction):
             args = ConvertVideo.build_sequence_conversion_command_args(source_pattern, start,
                                                                        export_path,
                                                                        duration=duration,
+                                                                       verbose=self.verbose.get(),
                                                                        working_directory=working_dir,
                                                                        **parameters)
         else:
@@ -129,9 +141,9 @@ class ExportSequenceAction(ConvertVideoAction):
                     path=image, images_start=None, duration=1,
                     still_frame=True
                 ))
-            # parameters["frame_rate"] = min(parameters["frame_rate"], len(images))
             args = ConvertVideo.build_multi_sequences_conversion_command_args(sequences, export_path,
                                                                               duration=duration,
+                                                                              verbose=self.verbose.get(),
                                                                               working_directory=working_dir,
                                                                               **parameters)
 
@@ -140,9 +152,10 @@ class ExportSequenceAction(ConvertVideoAction):
 
     def color_spaced_run(self):
         import subprocess
-        from smks_studio.utils.file import get_sequence_pattern
+        from smks_studio.utils.file import get_sequence_pattern, get_sequence_glob_pattern
         from datetime import datetime
         import tempfile
+        import glob
 
         export_converted_path = tempfile.mkdtemp()
         environ = os.environ.copy()
@@ -159,19 +172,41 @@ class ExportSequenceAction(ConvertVideoAction):
 
         product = self._folder.default_product()
         source_path = get_sequence_pattern(product[1])
+        glob_path = get_sequence_glob_pattern(product[1])
         converted_source_path = os.path.join(export_converted_path, os.path.basename(source_path))
         start = product[2]
         duration = product[3] - product[2]
+        images = glob.glob(glob_path)
 
-        ColorSpaceConvertAction.export(os.path.dirname(source_path), export_converted_path,
+        ColorSpaceConvertAction.export_files(images, export_converted_path,
                                        self.colorspace.input_space.get(),
                                        self.colorspace.output_space.get(), environ)
+        images = glob.glob(os.path.join(export_converted_path, os.path.basename(glob_path)))
+        working_dir = export_converted_path
 
-        command_args = ConvertVideo.build_sequence_conversion_command_args(converted_source_path, start, export_path,
-                                                                   duration=duration, **parameters)
-        logging.getLogger('kabaret.organ.file').debug(repr(command_args))
+        if len(images) >= duration:
+            args = ConvertVideo.build_sequence_conversion_command_args(converted_source_path, start,
+                                                                       export_path,
+                                                                       duration=duration,
+                                                                       verbose=self.verbose.get(),
+                                                                       working_directory=working_dir,
+                                                                       **parameters)
+        else:
+            sequences = []
+            for image in sorted(images):
+                sequences.append(dict(
+                    path=image, images_start=None, duration=1,
+                    still_frame=True
+                ))
+            args = ConvertVideo.build_multi_sequences_conversion_command_args(sequences, export_path,
+                                                                              duration=duration,
+                                                                              verbose=self.verbose.get(),
+                                                                              working_directory=working_dir,
+                                                                              **parameters)
 
-        command_args = ['start', 'cmd', '/K'] + command_args  # use /K instead of /C to keep shell open ?
+        logging.getLogger('kabaret.organ.file').debug(repr(args))
+
+        command_args = ['start', 'cmd', '/K'] + args  # use /K instead of /C to keep shell open ?
 
         popen = subprocess.Popen(command_args, shell=True, env=environ)
         popen.wait()
