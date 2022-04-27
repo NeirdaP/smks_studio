@@ -311,7 +311,7 @@ class LightingTask(BaseLightingTask):
                                                               create=True).send_to_prod_tracker
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
-        task_name = prod_tracker.admin.production_tracker.lighting_render_task_name.get()
+        task_name = project.admin.production_tracker.lighting_render_task_name.get()
         shot = self.get_shot()
         sequence = shot.get_sequence()
         film = sequence.get_film()
