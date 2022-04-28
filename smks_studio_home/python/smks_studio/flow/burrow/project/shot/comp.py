@@ -11,13 +11,12 @@ from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
+from smks_studio.flow.burrow.products.images import SendToProdTracker
 
 
-class SendCompToProdTracker(SendRenderToProdTracker):
+class SendCompToProdTracker(SendToProdTracker):
     _task = flow.Parent(3)
     _shot = flow.Parent(5)
-
-    burn_in = flow.Param(False).ui(hidden=True)
 
     def get_sounds(self):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
