@@ -115,14 +115,18 @@ class BlenderActor(BlenderProduct):
                     break
 
         for image in bpy.data.images:
-            if not image.filepath or image.is_library_indirect:
+            if not image.filepath or image.is_library_indirect :
                 # Render Result and Viewer Node stock some images without filepath
                 # And imported turn images must not be repath
+                continue
+            if not os.path.exists(image.filepath):
+                # There are a node using an un-existing texture
                 continue
             new_path = image.filepath.replace('\\', '/')
             if '/hi/' not in new_path:
                 new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
                     .replace("/{}/".format(TexturesFolder.LOW_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY))
+                print(new_path)
             else:  # Condition for old asset with older texture folder name
                 new_path = new_path.replace("/hi/", "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
                     .replace("/lo/", "/{}/".format(self.TEXTURES_MAP_QUALITY))
