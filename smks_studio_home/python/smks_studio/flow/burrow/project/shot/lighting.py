@@ -302,11 +302,11 @@ class LightingTask(BaseLightingTask):
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
 
         if rendered_frame_count == 0:
-            status = task_statuses.error.get().upper()
+            status = task_statuses.error.get()
         elif rendered_frame_count % total_frames == 0:
-            status = task_statuses.to_check.get().upper()
+            status = task_statuses.to_check.get()
         else:
-            status = task_statuses.error.get().upper()
+            status = task_statuses.error.get()
         send_render_action = self.outputs.get_product_of_type(BlenderRenderProduct,
                                                               create=True).send_to_prod_tracker
         project = self.root().project()
