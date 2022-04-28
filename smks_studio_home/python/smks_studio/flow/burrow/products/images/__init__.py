@@ -386,6 +386,11 @@ class TexturesFolderProduct(FolderProduct):
             new_folder_name = os.path.join(file.working_path(), "4096")
             os.rename(old_folder_name, new_folder_name)
 
+            old_folder_name = os.path.join(file.get_direct_read_path(), "hi")
+            new_folder_name = os.path.join(file.get_direct_read_path(), "4096")
+            os.rename(old_folder_name, new_folder_name)
+
+
         if os.path.isdir(self.folder.get_direct_read_path()):
             file.ensure_hi_resolution_folder()
             file.generate_multi_resolutions(asynchronous=True, optimize_images=file.optimize_validate_images.get())
