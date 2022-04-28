@@ -249,6 +249,9 @@ class BaseProduct(SmksObject, flow.InjectionProvider, FileMixin):
     def do_publish(self, message, also_validate=False):
         self.file.do_publish(message, also_validate)
 
+    def do_validate_last_version(self):
+        return self.file.do_validate_last_version()
+
     def get_version_path(self, version, in_repo=True):
         return self.file.get_version_path(version, in_repo=in_repo)
 
