@@ -164,12 +164,12 @@ class TexturesFolder(ReviewableFolder):
             self.optimize_images()
 
         logger = logging.getLogger("kabaret.smks_studio.image")
-        src_path = self.get_version_path("WORK")  # Todo: Change it later
+        src_path = self.get_version_path("VALID")
         if not src_path or not os.path.isdir(src_path):
             logger.warning("There are no source path for generate resolutions")
             return
 
-        sources_path = os.path.join(src_path, self.HIGH_DIR)
+        sources_path = os.path.join(self.get_version_path("WORK"), self.HIGH_DIR)  # Todo: Change it later
 
         resize_images_from_folder(sources_path,
                                   destination_folder_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
