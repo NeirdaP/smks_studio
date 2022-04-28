@@ -136,7 +136,13 @@ class LookdevTask(AssetProductTask):
         from . import SetTask
         from .actors import (
             ActorizationTask, MayaGPUCacheActor, MayaLayoutActor, MayaGPUActor,
-            MayaAnimActor, BlenderActorRenderHI, BlenderActorRenderLO, SceneDescriptionActor
+            MayaAnimActor,
+            BlenderActorRenderHI,
+            BlenderActorRenderMD,
+            BlenderActorRenderLO,
+            BlenderActorRenderMDLO,
+            BlenderActorRenderMDHI
+            , SceneDescriptionActor
         )
 
         super(LookdevTask, self).on_validate(validated)
@@ -153,7 +159,11 @@ class LookdevTask(AssetProductTask):
             elif isinstance(validated, LookdevBlenderProduct):
                 self.ensure_product_from_work(validated, BlenderAssetDescription)
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)
-                actor_task.add_actors([BlenderActorRenderHI, BlenderActorRenderLO])
+                actor_task.add_actors([BlenderActorRenderHI,
+                                       BlenderActorRenderLO,
+                                       BlenderActorRenderMDLO,
+                                       BlenderActorRenderMDHI,
+                                       BlenderActorRenderMD])
             """ # We don't use the modeling of Blender anymore but maybe it will be used with futur template
             elif isinstance(validated, BlenderModellingFBX):
                 actor_task = self._asset.get_task_of_type(ActorizationTask, create=True)

@@ -2,20 +2,19 @@
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
 import os
+import shutil
 import threading
 import logging
 
 from kabaret import flow
 
-from smks_kabaret.utils import copy_child
 from smks_kabaret.flow import SmksAction
 
-from smks_studio.flow.common.file.versioning import Versionable
+from smks_studio.flow.common.file.versioning import Versionable, PublishWorkAction, ValidateLastVersionAction
 from smks_studio.flow.common.file.reviewable import ReviewableFolder
 
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from smks_studio.flow.common.task import SmksTaskStatusChoice
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 from smks_studio.flow.common.prod_trackers import InvalidIDError
@@ -41,8 +40,29 @@ class GenerateMultiResolutions(SmksAction):
         import time
         if button is self.CANCEL:
             return
-        self._product.generate_multi_resolutions(asynchrone=True)
+        self._product.generate_multi_resolutions(asynchronous=True)
         time.sleep(3)
+
+
+class PublishTextureWorkAction(PublishWorkAction):
+
+    versionable_texture = flow.Parent()  # type: TexturesFolder
+
+    optimize_validate_images = flow.BoolParam(False).ui(tooltip="This option will optimize images during the "
+                                                                "validation\n"
+                                                                "of the folder. It will replace solid color image "
+                                                                "by an\n image with 1 pixels of the color and remove "
+                                                                "useless \n channels for grayscaled images.")
+
+
+class ValidateTextureLastVersionAction(ValidateLastVersionAction):
+
+    _versionable_texture = flow.Parent()  # type: TexturesFolder
+    optimize_validate_images = SmksRelative()
+
+    def get_child_relative_oid(self, relation):
+        if relation is ValidateTextureLastVersionAction.optimize_validate_images:
+            return self._versionable_texture.publish.optimize_validate_images.oid()
 
 
 class TexturesFolder(ReviewableFolder):
@@ -50,6 +70,21 @@ class TexturesFolder(ReviewableFolder):
     This ReviewableFolder duplicates textures when publishing to get a Work version which keeps
     current textures
     """
+
+    LOW_DIR = "512"
+    MIDDLE_LOW_DIR = "1024"
+    MIDDLE_DIR = "2048"
+    MIDDLE_HIGH_DIR = "3072"
+    HIGH_DIR = "4096"
+
+    is_validated_images_optimized = flow.BoolParam(False).ui(editable=False)
+    optimize_validate_images = SmksRelative().ui(hidden=True)
+    publish = flow.Child(PublishTextureWorkAction).ui(hidden=True)  # type: PublishTextureWorkAction
+    validate_last_version = flow.Child(ValidateTextureLastVersionAction)
+
+    def get_child_relative_oid(self, relation):
+        if relation is TexturesFolder.optimize_validate_images:
+            return self.publish.optimize_validate_images.oid()
 
     def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
         """
@@ -114,13 +149,197 @@ class TexturesFolder(ReviewableFolder):
             return self.trigger_on_validate()
         return dict()
 
+    def generate_multi_resolutions(self, asynchronous=False, optimize_images=False):
+        """
+        Generates multi resolutions by using all TextureFolders resolution.
+        :param asynchronous: If True then runs the function as a thread
+        """
+        from smks_studio.utils.image import resize_images_from_folder
+
+        if asynchronous:
+            threading.Thread(target=self.generate_multi_resolutions, args=[False, optimize_images]).start()
+            return
+
+        if optimize_images:
+            self.optimize_images()
+
+        logger = logging.getLogger("kabaret.smks_studio.image")
+        src_path = self.get_version_path("VALID")
+        if not src_path or not os.path.isdir(src_path):
+            logger.warning("There are no source path for generate resolutions")
+            return
+
+        sources_path = os.path.join(src_path, self.HIGH_DIR)
+
+        resize_images_from_folder(sources_path,
+                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_LOW_DIR),
+                                  new_resolution=int(self.MIDDLE_LOW_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 25)))
+        resize_images_from_folder(sources_path,
+                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_HIGH_DIR),
+                                  new_resolution=int(self.MIDDLE_HIGH_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 25)))
+        resize_images_from_folder(sources_path,
+                                  destination_folder_path=os.path.join(src_path, self.MIDDLE_DIR),
+                                  new_resolution=int(self.MIDDLE_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 25)))
+        resize_images_from_folder(sources_path,
+                                  destination_folder_path=os.path.join(src_path, self.LOW_DIR),
+                                  new_resolution=int(self.LOW_DIR),
+                                  progress_vistor=lambda msg, progress: logger.info("{}\nprogress:{}".
+                                                                                    format(msg, progress * 25)))
+        logger.info("Multi resolution textures created\nprogress:100")
+
+    def ensure_hi_resolution_folder(self):
+        """
+        Ensure the folder HIGH DIR (the original one) have all the image, if not, it will move
+        all images of the source root into it
+        """
+        import shutil
+        from smks_studio.utils.file import is_image
+
+        src_path = self.get_version_path("VALID")
+        sources_path = os.path.join(src_path, TexturesFolder.HIGH_DIR)
+        if not os.path.exists(sources_path):
+            os.makedirs(sources_path)
+            for image in os.listdir(src_path):
+                if is_image(image):
+                    shutil.move(os.path.join(src_path, image), os.path.join(sources_path, image))
+
+    @staticmethod
+    def is_image_solid_color(image_path):
+        """
+        Check all pixels of an image by using OpenImageIO and
+        check if they all have the same info .
+        :param image_path: Path of the image
+        :return: True if the image is a solid color
+        """
+        import OpenImageIO as oiio
+        img = oiio.ImageBuf(image_path)
+
+        reference_pixel = img.getpixel(0, 0)
+        pixels = img.get_pixels()
+        is_solid_color = True
+        for pixel_line in pixels:
+            for pixel in pixel_line:
+                if not (pixel == reference_pixel).all():
+                    is_solid_color = False
+                if not is_solid_color:
+                    break
+            if not is_solid_color:
+                break
+        return is_solid_color
+
+    @staticmethod
+    def is_image_grayscaled(image_path):
+        """
+        Check all pixels of an image by using OpenImageIO and
+        check if the first 3 channels have the same value.
+        :param image_path: Path of the image
+        :return: True if the image is gray
+        """
+        import OpenImageIO as oiio
+        img = oiio.ImageBuf(image_path)
+
+        if img.spec().nchannels < 3:
+            return True
+
+        pixels = img.get_pixels()
+        is_gray = True
+        for pixel_line in pixels:
+            for pixel in pixel_line:
+                if not (pixel[0] == pixel[1] == pixel[2]):
+                    is_gray = False
+                if not is_gray:
+                    break
+            if not is_gray:
+                break
+        return is_gray
+
+
+    @staticmethod
+    def keep_only_first_channel(image_path, channel_name='Gray'):
+        """
+        Modify the image by removing all channels and keep only the first channel by using OpenImageIO.
+        The function take all info of the original ImageInput, and copy it into an ImageBuf that
+        have only 1 channel.
+        :param image_path: Path of the image
+        :param channel_name: Optional param to set a new name for the first channel
+        :return: True if the image as been write correctly
+        """
+        import OpenImageIO as oiio
+
+        image_input = oiio.ImageInput.open(image_path)  # Needed to get channels infos
+        image_buf = oiio.ImageBuf(image_path)  # Needed to use ImageBufAlgo function
+
+        original_spec = image_input.spec()
+        mono_channel_spec = oiio.ImageSpec(original_spec.width,
+                                           original_spec.height,
+                                           1,
+                                           oiio.UNKNOWN)
+        mono_channel_spec.channelformats = original_spec.channelformats
+        mono_channel_spec.format = original_spec.format
+        mono_channel_spec.channelnames = [channel_name]
+        mono_channel_img = oiio.ImageBuf(mono_channel_spec)
+        oiio.ImageBufAlgo.copy(mono_channel_img, image_buf)
+        oiio.ImageInput.close(image_input)
+        return mono_channel_img.write(image_path)
+
+    @staticmethod
+    def transform_image_into_one_pixel(image_path):
+        """
+        Transform the image into a resolution of 1 by 1 using OpenImageIO.
+        It will erase the original image for the pixel image.
+        :param image_path: Path of the image
+        :return: True if the image as been write correctly
+        """
+        import OpenImageIO as oiio
+
+        image_input = oiio.ImageInput.open(image_path)  # Needed to get channels infos
+        image_buf = oiio.ImageBuf(image_path)  # Needed to use ImageBufAlgo function
+
+        original_spec = image_input.spec()
+        mono_channel_spec = oiio.ImageSpec(1, 1, original_spec.nchannels, oiio.UNKNOWN)
+        mono_channel_spec.channelformats = original_spec.channelformats
+        mono_channel_spec.format = original_spec.format
+        mono_channel_spec.channelnames = original_spec.channelnames
+        mono_channel_img = oiio.ImageBuf(mono_channel_spec)
+        oiio.ImageBufAlgo.resize(mono_channel_img, image_buf)
+        oiio.ImageInput.close(image_input)
+        return mono_channel_img.write(image_path)
+
+    def optimize_images(self):
+        """
+        Remove useless channel for grayscale images
+        And resize image to 1 pixel if images are solid color
+        """
+        logger = logging.getLogger("kabaret.smks_studio.image")
+
+        src_path = self.get_version_path("VALID")
+        if not src_path or not os.path.isdir(src_path):
+            logger.warning("There are no source path for generate resolutions")
+            return
+        from smks_studio.utils.file import is_image
+        logger = logging.getLogger("kabaret.smks_studio.image")
+        source_path = os.path.join(src_path, self.HIGH_DIR)
+        images = os.listdir(source_path)
+        file_number = len(images)
+        for i, src_file in enumerate(images):
+            image_path = os.path.join(source_path, src_file)
+            if os.path.isfile(image_path) and is_image(image_path):
+                logger.info("Analysing {} for optimization"
+                            " \nprogress:{}".format(image_path, 100*(float(i)/file_number)))
+                if self.is_image_solid_color(image_path):
+                    self.transform_image_into_one_pixel(image_path)
+                elif self.is_image_grayscaled(image_path):
+                    self.keep_only_first_channel(image_path)
+
 
 class TexturesFolderProduct(FolderProduct):
     FAMILY = 'Textures'
-
-    LOW_DIR = "lo"
-    MIDDLE_DIR = "md"
-    HIGH_DIR = "hi"
 
     update_action = flow.Child(flow.Action).ui(hidden=True)
     generate_multi_resolutions_action = flow.Child(GenerateMultiResolutions).ui(label="Generate Multi Resolutions...")
@@ -128,23 +347,23 @@ class TexturesFolderProduct(FolderProduct):
 
     def _injection_provider(self, slot_name, default_type):
         """
-        method used by kabaret to override a child type
+        Method used by kabaret to override a child type
         """
         if default_type == Versionable:
             return TexturesFolder
         return super(FolderProduct, self)._injection_provider(slot_name, default_type)
 
-    def get_direct_read_path(self, folder=HIGH_DIR):
+    def get_direct_read_path(self, folder=TexturesFolder.HIGH_DIR):
         if not folder:
             return super(TexturesFolderProduct, self).get_direct_read_path()
         return os.path.join(super(TexturesFolderProduct, self).get_direct_read_path(), folder)
 
-    def get_direct_write_path(self, folder=HIGH_DIR):
+    def get_direct_write_path(self, folder=TexturesFolder.HIGH_DIR):
         if not folder:
             return self.file.get_direct_write_path()
         return os.path.join(self.file.get_direct_write_path(), folder)
 
-    def add_texture(self, texture_basename, quality_dir=HIGH_DIR):
+    def add_texture(self, texture_basename, quality_dir=TexturesFolder.HIGH_DIR):
         originals_dir = os.path.join(self.file.path(), quality_dir)
         if not os.path.isdir(originals_dir):
             os.makedirs(originals_dir)
@@ -159,51 +378,18 @@ class TexturesFolderProduct(FolderProduct):
         return
 
     def on_validate(self, file):
-        import time
         super(TexturesFolderProduct, self).on_validate(file)
+
+        # Fix old texture folder name "hi" Todo: Remove this temporary stuff
+        if "hi" in os.listdir(file.working_path()):
+            old_folder_name = os.path.join(file.working_path(), "hi")
+            new_folder_name = os.path.join(file.working_path(), "4096")
+            os.rename(old_folder_name, new_folder_name)
+
         if os.path.isdir(self.folder.get_direct_read_path()):
-            self.generate_multi_resolutions(asynchrone=True)
-            time.sleep(4)
-        self.files_list.set(dict())
-        for root, folders, files in os.walk(self.path()):
-            ok = True
-            for part in root.split(os.path.sep):
-                if part == 'VERSIONS' or part.startswith('.'):
-                    ok = False
-                    break
-            if not ok:
-                continue
-            for file in files:
-                if file.startswith('.'):
-                    continue
-                self.files_list.set_key(file, os.path.join(root, file))
-
-    def generate_multi_resolutions(self, asynchrone=False):
-        import shutil
-        from smks_studio.utils.file import is_image
-
-        if asynchrone:
-            threading.Thread(target=self.generate_multi_resolutions, args=[]).start()
-            return
-
-        from smks_studio.utils.image import reduce_images_from_folder
-        src_path = self.folder.get_version_path("VALID")
-        if not src_path or not os.path.isdir(src_path):
-            return
-        logger = logging.getLogger("kabaret.smks_studio.image")
-
-        sources_path = os.path.join(src_path, self.HIGH_DIR)
-        if not os.path.exists(sources_path):
-            os.makedirs(sources_path)
-            for image in os.listdir(src_path):
-                if is_image(image):
-                    shutil.move(os.path.join(src_path, image), os.path.join(sources_path, image))
-
-        reduce_images_from_folder(sources_path, os.path.join(src_path, self.MIDDLE_DIR),
-                                  2048, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, progress * 50)))
-        reduce_images_from_folder(sources_path, os.path.join(src_path, self.LOW_DIR),
-                                  512, lambda msg, progress: logger.info("%s\nprogress:%s" % (msg, 50+progress * 50)))
-        logger.info("Multi resolution textures created\nprogress:100")
+            file.ensure_hi_resolution_folder()
+            file.generate_multi_resolutions(asynchronous=True, optimize_images=file.optimize_validate_images.get())
+            file.is_validated_images_optimized.set(file.optimize_validate_images.get())
 
 
 class AnimChoiceOption(flow.values.ChoiceValue):
