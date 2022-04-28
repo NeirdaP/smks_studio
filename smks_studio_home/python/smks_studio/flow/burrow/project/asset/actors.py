@@ -126,7 +126,6 @@ class BlenderActor(BlenderProduct):
             if '/hi/' not in new_path:
                 new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
                     .replace("/{}/".format(TexturesFolder.LOW_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY))
-                print(new_path)
             else:  # Condition for old asset with older texture folder name
                 new_path = new_path.replace("/hi/", "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
                     .replace("/lo/", "/{}/".format(self.TEXTURES_MAP_QUALITY))
