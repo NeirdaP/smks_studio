@@ -160,8 +160,8 @@ class CompTask(ShotProductTask):
         else:
             status = task_statuses.error.get()
 
-        send_render_action = self.outputs.get_product_of_type(CompRenderProduct,
-                                                              create=True).send_to_prod_tracker
+        render_folder.do_validate_last_version()
+        send_render_action = render_folder.send_to_prod_tracker
 
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
