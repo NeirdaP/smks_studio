@@ -319,8 +319,7 @@ class LightingTask(BaseLightingTask):
                                                                                    film.name(),
                                                                                    sequence.name(),
                                                                                    shot.name())
-        print("AAAAAAAAAAAAA")
-        print(status)
+
         send_render_action.send_to_prod_tracker(prod_tracker_task_id=prod_tracker_task_id,
                                                 status=status,
                                                 comment=message)
