@@ -154,13 +154,26 @@ class CompTask(ShotProductTask):
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
 
         if rendered_frame_count == 0:
-            status = task_statuses.error.get().upper()
+            status = task_statuses.error.get()
         elif rendered_frame_count % total_frames == 0:
-            status = task_statuses.to_check.get().upper()
+            status = task_statuses.to_check.get()
         else:
-            status = task_statuses.error.get().upper()
-        send_render_action = render_folder.send_to_prod_tracker
-        send_render_action.burn_in.set(False)
-        send_render_action.publish_message.set(message)
-        send_render_action.task_status.set(status)
-        send_render_action.run(send_render_action.OK)
+            status = task_statuses.error.get()
+
+        send_render_action = self.outputs.get_product_of_type(CompRenderProduct,
+                                                              create=True).send_to_prod_tracker
+
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        task_name = project.admin.production_tracker.compositing_render_task_name.get()
+        shot = self.get_shot()
+        sequence = shot.get_sequence()
+        film = sequence.get_film()
+        prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                                   film.name(),
+                                                                                   sequence.name(),
+                                                                                   shot.name())
+
+        send_render_action.send_to_prod_tracker(prod_tracker_task_id=prod_tracker_task_id,
+                                                status=status,
+                                                comment=message)
