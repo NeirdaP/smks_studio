@@ -293,10 +293,8 @@ class SendToProdTracker(ProdTrackerAction):
         movie_path = self.create_preview_movie(preset, fps)
 
         if status:
-            print("IF")
             task_status = status
         else:
-            print("ELSE")
             # Get the current smks task status if no status is given
             task_status = self.task_status.get_status()
 
