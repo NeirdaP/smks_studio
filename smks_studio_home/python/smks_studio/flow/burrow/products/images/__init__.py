@@ -385,7 +385,7 @@ class TexturesFolderProduct(FolderProduct):
             old_folder_name = os.path.join(file.working_path(), "hi")
             new_folder_name = os.path.join(file.working_path(), "4096")
             os.rename(old_folder_name, new_folder_name)
-
+        if "hi" in os.listdir(file.get_direct_read_path()):
             old_folder_name = os.path.join(file.get_direct_read_path(), "hi")
             new_folder_name = os.path.join(file.get_direct_read_path(), "4096")
             os.rename(old_folder_name, new_folder_name)
