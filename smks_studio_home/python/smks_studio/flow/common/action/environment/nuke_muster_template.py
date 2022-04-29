@@ -208,7 +208,7 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
                                                      1, 0, 0)
 
         output_basename = MTemplateAPI.MTemplateItemString("OUTPUT_BASENAME",
-                                                           "output_basename"
+                                                           "output_basename",
                                                            "output_basename",
                                                            "",
                                                            1, 0, 0)
