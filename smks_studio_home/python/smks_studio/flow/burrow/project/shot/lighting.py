@@ -139,7 +139,7 @@ class DispatcherTask(ShotProductTask):
         send_render_action = self.default_images_product().send_to_prod_tracker
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
-        task_name = project.admin.production_tracker.lighting_render_task_name.get()
+        task_name = self.get_prod_tracker_render_task_name()
         shot = self.get_shot()
         sequence = shot.get_sequence()
         film = sequence.get_film()
@@ -158,6 +158,12 @@ class DispatcherTask(ShotProductTask):
         You can retrieve the output file name from the job's parameters by getting the attribute you want:
         e.g:
         >>> output_file = job.attributeGetString("BLENDEROUTPUTFILE")
+        """
+        raise NotImplementedError()
+
+    def get_prod_tracker_render_task_name(self):
+        """
+        Implement this by returning the prod tracker's task name where to send the render's infos
         """
         raise NotImplementedError()
 
@@ -213,6 +219,9 @@ class BaseLightingTask(DispatcherTask):
             if file_modification_date(os.path.join(work_path, work_fxs[0])) > file_modification_date(product_path):
                 shutil.copytree(work_path, product_path, dirs_exist_ok=True)
                 new_FX_product.file.do_publish('Copy cache from %s' % fx_cache.basename.get(), True)
+
+    def get_prod_tracker_render_task_name(self):
+        return self.root().project().admin.production_tracker.lighting_render_task_name.get()
 
     def on_validate(self, product):
         super(BaseLightingTask, self).on_validate(product)

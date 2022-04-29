@@ -113,3 +113,6 @@ class CompTask(DispatcherTask):
         output_file = render_folder.get_direct_read_path()
         basename = os.path.splitext(output_file)[0]
         return basename
+
+    def get_prod_tracker_render_task_name(self):
+        return self.root().project().admin.production_tracker.compositing_render_task_name.get()
