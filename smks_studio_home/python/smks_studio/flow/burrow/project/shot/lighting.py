@@ -265,15 +265,27 @@ class LightingTask(BaseLightingTask):
         """
         muster = self.root().project().muster
         MClientAPI, session = muster.install_muster_api()
+
+        # Get the job's dispatcher
         job = MClientAPI.MJob()
+        # Here the 'job' parameter will be filled by the GetJob function
+        # (This is a C++ mentality)
         MClientAPI.GetJob(session, job, job_id)
+
         task_statuses = self.root().project().admin.task_statuses
-        frame_ranges = job.GetFrameRanges()
-        total_frames = 0
+
+        # Get job's chunks
+        # Same as the job, we create an empty list of MChunks, that will be filled by the GetChunks function
         chunk_list = MClientAPI.MChunks()
-        err = MClientAPI.GetChunks(session, job_id, 0, chunk_list)
+        MClientAPI.GetChunks(session, job_id, 0, chunk_list)
         chunks_statuses = []
         message = ""
+
+        # Get job's process time and add it to message
+        process_time = job.getProcessingTime()
+        message += "Process time: {}\n".format(process_time)
+
+        # Get the chunks statuses and add them to message
         for chunk in chunk_list:
             status = chunk.getStatus()
             chunks_statuses.append(status)
@@ -290,6 +302,9 @@ class LightingTask(BaseLightingTask):
         if error_count:
             message += "- {} chunks <font color={}> <b> Completed with errors <b/> <font/> <br/>".format(error_count, color.ERROR_COLOR)
 
+        # Check for missing and empty frames
+        frame_ranges = job.GetFrameRanges()
+        total_frames = 0
         for frame_range in frame_ranges:
             start_frame = int(frame_range.GetStartFrame())
             end_frame = int(frame_range.GetEndFrame())
@@ -301,12 +316,15 @@ class LightingTask(BaseLightingTask):
         folder_output = job.attributeGetString("output_folder")
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
 
+        # Adapt production tracker task status
         if rendered_frame_count == 0:
             status = task_statuses.error.get()
         elif rendered_frame_count % total_frames == 0:
             status = task_statuses.to_check.get()
         else:
             status = task_statuses.error.get()
+
+        # Send to production tracker
         send_render_action = self.outputs.get_product_of_type(BlenderRenderProduct,
                                                               create=True).send_to_prod_tracker
         project = self.root().project()
