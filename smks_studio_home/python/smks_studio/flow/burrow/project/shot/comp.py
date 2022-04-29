@@ -110,6 +110,7 @@ class CompTask(DispatcherTask):
 
     def get_output_basename_from_dispatcher_job(self, job):
         render_folder = self.outputs.get_product_of_type(CompRenderProduct, create=True)
+        print(render_folder)
         output_file = render_folder.get_direct_read_path()
         print("OOOOOOOOOOOOOOOOOOOOOO")
         print(output_file)
