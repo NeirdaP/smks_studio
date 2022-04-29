@@ -111,7 +111,10 @@ class CompTask(DispatcherTask):
     def get_output_basename_from_dispatcher_job(self, job):
         render_folder = self.outputs.get_product_of_type(CompRenderProduct, create=True)
         output_file = render_folder.get_direct_read_path()
+        print("OOOOOOOOOOOOOOOOOOOOOO")
+        print(output_file)
         basename = os.path.splitext(output_file)[0]
+        print(basename)
         return basename
 
     def get_prod_tracker_render_task_name(self):
