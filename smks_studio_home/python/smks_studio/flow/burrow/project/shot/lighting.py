@@ -1,7 +1,7 @@
 # """
 #  .. codeauthor:: Florentin LUCE <https://gitlab.com/florentinluce>
 # """
-
+import math
 import os
 import shutil
 import threading
@@ -283,7 +283,17 @@ class LightingTask(BaseLightingTask):
 
         # Get job's process time and add it to message
         process_time = job.getProcessingTime()
-        message += "Process time: {}\n".format(process_time)
+        seconds = process_time % 60
+        minutes = math.floor(process_time / 60)
+        hours = math.floor(minutes / 60)
+
+        message += "Process time: "
+
+        if hours:
+            message += "{:02d}h".format(hours)
+        if minutes:
+            message += "{:02d}m".format(minutes)
+        message += "{:02d}s\n".format(seconds)
 
         # Get the chunks statuses and add them to message
         for chunk in chunk_list:
