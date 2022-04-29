@@ -125,8 +125,11 @@ class DispatcherTask(ShotProductTask):
         basename = self.get_output_basename_from_dispatcher_job(job)
 
         folder_output = job.attributeGetString("output_folder")
+        print("AAAAAA")
+        print(basename)
+        print(total_frames)
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
-
+        print(rendered_frame_count)
         # Adapt production tracker task status
         if rendered_frame_count == 0:
             status = task_statuses.error.get()
@@ -134,7 +137,7 @@ class DispatcherTask(ShotProductTask):
             status = task_statuses.to_check.get()
         else:
             status = task_statuses.error.get()
-
+        print(status)
         # Send to production tracker
         send_render_action = self.default_images_product().send_to_prod_tracker
         project = self.root().project()
