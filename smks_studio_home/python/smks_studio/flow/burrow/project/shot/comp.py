@@ -12,6 +12,7 @@ from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_kabaret.flow import indexed_relation
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from smks_studio.flow.burrow.products.images import SendToProdTracker
+from smks_studio.flow.burrow.project.shot.lighting import DispatcherTask
 
 
 class SendCompToProdTracker(SendToProdTracker):
@@ -48,7 +49,7 @@ class CompRenderTaskStatusChoice(SmksTaskStatusChoice):
         return self.get_prod_tracker_task_from_name(task_name)
 
 
-class CompTask(ShotProductTask):
+class CompTask(DispatcherTask):
     TYPENAME = 'Compositing'
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
