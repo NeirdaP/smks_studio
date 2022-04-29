@@ -283,9 +283,9 @@ class LightingTask(BaseLightingTask):
 
         # Get job's process time and add it to message
         process_time = job.getProcessingTime()
-        seconds = process_time % 60
-        minutes = math.floor(process_time / 60)
-        hours = math.floor(minutes / 60)
+        seconds = int(process_time % 60)
+        minutes = int(process_time / 60)
+        hours = int(minutes / 60)
 
         message += "Process time: "
 
