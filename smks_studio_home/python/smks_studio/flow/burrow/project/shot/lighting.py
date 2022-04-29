@@ -136,8 +136,7 @@ class DispatcherTask(ShotProductTask):
             status = task_statuses.error.get()
 
         # Send to production tracker
-        send_render_action = self.outputs.get_product_of_type(BlenderRenderProduct,
-                                                              create=True).send_to_prod_tracker
+        send_render_action = self.default_images_product().send_to_prod_tracker
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         task_name = project.admin.production_tracker.lighting_render_task_name.get()
