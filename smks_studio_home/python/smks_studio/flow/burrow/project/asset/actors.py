@@ -120,8 +120,14 @@ class BlenderActor(BlenderProduct):
                 # And imported turn images must not be repath
                 continue
             if not os.path.exists(image.filepath):
-                # There are a node using an un-existing texture
-                raise RuntimeError("Used texture {} doesn't exists".format(image.filepath))
+                if TexturesFolder.HIGH_DIR in image.filepath:
+                    # Here we don't allow the generation of the actor if it's a texture inside a resolution folder
+                    raise RuntimeError("Used resolution texture {} that doesn't exists".format(image.filepath))
+                else:
+                    # There are a node using an un-existing texture but it can be intentional
+                    worker.warning("Used texture {} doesn't exists".format(image.filepath))
+                    continue
+
             new_path = image.filepath.replace('\\', '/')
             if '/hi/' not in new_path:
                 new_path = new_path.replace("/{}/".format(TexturesFolder.HIGH_DIR), "/{}/".format(self.TEXTURES_MAP_QUALITY)) \
