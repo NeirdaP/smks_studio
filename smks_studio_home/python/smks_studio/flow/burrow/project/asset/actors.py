@@ -1297,11 +1297,11 @@ class ActorizationTask(AssetProductTask):
                 if 'VERSIONS' not in texture and 'VALID' not in texture:
                     errors.append('Is not VALID')
                 elif check_lo:
-                    if '/lo/' not in texture:
-                        errors.append('Is not LOW')
+                    if '/{}/'.format(TexturesFolder.LOW_DIR) not in texture:
+                        errors.append('{} have not the resolution'.format(texture, TexturesFolder.LOW_DIR))
                 else:
-                    if '/hi/' not in texture:
-                        errors.append('Is not HIGH')
+                    if '/{}/'.format(TexturesFolder.HIGH_DIR) not in texture:
+                        errors.append('{} have not the resolution'.format(texture, TexturesFolder.HIGH_DIR))
                 valid_textures = repair_texture_path(texture, check_lo, environ=environ)
                 if not os.path.exists(compute_smart_path(valid_textures, environ=environ)):
                     errors.append('Cannot find VALID (%s)' % valid_textures)
