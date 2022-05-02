@@ -16,7 +16,7 @@ from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderRenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
-    BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor
+    BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor, BlenderActorRenderMDLO, BlenderActorRenderMDHI
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.products.blender.attributes_json import BlenderActorsAttributesJsonProduct
 from smks_studio.flow.burrow.products.blender.blast import BlenderBlastProduct
@@ -25,7 +25,6 @@ from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.supa_nexus.dpa.file.work_file import PublishAll
 
 
 class GetKeyLights(SmksAction):
@@ -47,8 +46,8 @@ class BaseLightingTask(ShotProductTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
-        return [BlenderActorRenderMD, BlenderActorRenderHI,
-                BlenderActorRenderLO, BlenderActorRenderUHI,
+        return [BlenderActorRenderMD, BlenderActorRenderHI, BlenderActorRenderMDLO,
+                BlenderActorRenderMDHI, BlenderActorRenderLO, BlenderActorRenderUHI,
                 SceneDescriptionActor]
 
     def available_work_types(self):

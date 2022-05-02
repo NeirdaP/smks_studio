@@ -22,16 +22,14 @@ from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRende
 from smks_studio.flow.common.action.blender import SupaSaveAction
 
 
-
 def repath_broken_textures(job, messager=None):
     import tempfile
     import shutil
     from smks_studio.utils.file import is_image
 
     from smks_studio.flow.burrow.project.asset.actors import repair_texture_path
-    from smks_studio.utils.file import compute_smart_path, make_smart_path
     import bpy
-
+    logger = logging.getLogger('kabaret.smks_studio.blender')
     project_disk, project_folder = os.path.splitdrive(bpy.data.filepath)
     project_disk = project_disk + '\\'
 
@@ -54,7 +52,7 @@ def repath_broken_textures(job, messager=None):
                 try:
                     surfacing = asset.get_task("Surfacing")
                 except flow.MappedNameError:
-                    pass
+                    logger.warning("There are no Surfacing task")
                 else:
                     for output in surfacing.outputs.mapped_items():
                         if output.folder.can_publish()[0]:
@@ -66,7 +64,7 @@ def repath_broken_textures(job, messager=None):
                                             ignore=lambda dir, files:
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
-                            print("COPY !", path, copy_dir)
+                            logger.debug("COPY !", path, copy_dir)
                             output.file.do_publish("Auto Publish", True)
                             shutil.rmtree(path)
                             shutil.copytree(copy_dir, path,
@@ -74,10 +72,10 @@ def repath_broken_textures(job, messager=None):
                                             [f for f in files if
                                              not is_image(f) and not os.path.isdir(os.path.join(dir, f))])
                         else:
-                            textures_path = output.get_direct_read_path("hi")
+                            textures_path = output.get_direct_read_path()
                             if not os.path.isdir(textures_path) or not os.listdir(textures_path):
-                                output.generate_multi_resolutions(asynchrone=False)
-                                textures_path = output.get_direct_read_path("hi")
+                                output.generate_multi_resolutions(asynchronous=False, optimize_images=True)
+                                textures_path = output.get_direct_read_path()
                             if basename in os.listdir(textures_path):
                                 new_path = os.path.join(textures_path, basename)
 
@@ -380,9 +378,10 @@ class OpenSelectedAssetAction(SmksAction):
 
     def run(self, button):
         import bpy
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         logger = logging.getLogger('kabaret.smks_studio.blender')
         selected_objects = bpy.context.selected_objects
-        if selected_objects == []:
+        if not selected_objects:
             logger.info("Nothing selected")
             return
 
@@ -393,11 +392,11 @@ class OpenSelectedAssetAction(SmksAction):
             return
 
         asset = self._main_asset.casting.get_mapped(reference_id).casted.get()
-        lookdev_task = asset.get_task("Lookdev")
+        lookdev_task = asset.get_task_of_type(LookdevTask)
         asset_work = lookdev_task.default_work()
         asset_work.edit.run(asset_work.edit.OK)
 
-        #Switching asset to the Work to get modification without publishing
+        # Switching asset to the Work to get modification without publishing
         obj.instance_collection.library.filepath = asset_work.get_work_file().path()
 
         # Add to open assets for being reload when we need the scene to be update
@@ -508,7 +507,8 @@ class PublishSelectedAssetsAction(SmksAction):
         :param asset: Asset we want to publish
         :param logger:
         """
-        lookdev_task = asset.get_task("Lookdev")
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
+        lookdev_task = asset.get_task_of_type(LookdevTask)
         asset_work = lookdev_task.default_work().file
         asset_work.do_publish(publish_message=self.publish_message.get(), also_validate=True)
         logger.info("Asset {} as been publish".format(asset.name()))
@@ -545,8 +545,14 @@ class PublishSelectedAssetsAction(SmksAction):
 
 class FixTextureAction(SmksAction):
     """
-    Fix texture problem because some artists set a la mano
-    Todo: Remove this action when new texture function is release
+    Fix the texture problems bellow:
+    With the new functionality that takes folder name "4096" (not hardcode) instead of "hi"
+    if somebody validate texture folder in an old asset it will export images into the folder "4096"
+    so we need to change the path from "hi" to "4096" in all images
+
+    And and also the old problem that was due to some artists that have put texture directly
+    into valid folder without creating a "hi" folder so we create now a 4096 folder to correct it
+    Todo: Remove this action when the problem is definitively outdated in all assets
     """
 
     _context = flow.Parent() # type: LookdevContext
@@ -557,17 +563,25 @@ class FixTextureAction(SmksAction):
         import shutil
         from smks_studio.flow.burrow.project.asset.surfacing import SurfacingTask
         from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+
         for image in bpy.data.images:
-            if "ASSETS" in image.filepath:
+            image_path = os.path.normpath(image.filepath)
+            if "ASSETS" in image.filepath and "hi" == image_path.split(os.sep)[-2]:
+                split_path = image_path.split(os.sep)
+                split_path[-2] = "4096"
+                image.filepath = os.sep.join(split_path)
+            elif "ASSETS" in image.filepath:
+                """
+                Old problem that was due to some artists that have put texture directly into valid folder 
+                without creating a "hi" folder so we create now a 4096 folder to correct it
+                """
                 surfacing_task = self._context._asset.get_task_of_type(SurfacingTask)
                 valid_dir = surfacing_task.outputs.get_product_of_type(TexturesFolderProduct).get_direct_read_path()
                 basename = os.path.basename(image.filepath)
                 new_filepath = os.path.join(valid_dir, basename)
                 if not os.path.isfile(new_filepath):
-                    logging.getLogger('kabaret.smks_studio.blender').warning("There are no hi texture "
-                                                                             "please validate your texture folder and"
-                                                                             "be sure that you export your texture into"
-                                                                             "a folder named 'hi'")
+                    logging.getLogger("kabaret.smks_studio").warning("There are no valid texture, "
+                                                                     "please valid your texture folder")
                 image.filepath = new_filepath
 
 class LookdevContext(BlenderContext):
@@ -615,6 +629,7 @@ class LookdevContext(BlenderContext):
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
+            session.create_view(bl_space_type="NODE_EDITOR")
 
 
 class RescaleJob(BlenderJob):
@@ -1000,7 +1015,8 @@ class BlenderLookdevWork(BlenderWork):
                 print("Import Alembic {}".format(input_path))
                 existing_objects = list(asset_collection.all_objects)
                 new_objects = alembic.import_alembic(alembic_path=input_path)
-                blender_utils.apply_pipeline_scale([bpy.context.object],
+                root_objects = [new_object for new_object in new_objects if not new_object.parent]
+                blender_utils.apply_pipeline_scale(root_objects,
                                                    ext,
                                                    input.product.get().export_origin.get(),
                                                    input.product.get().scale_info.get())

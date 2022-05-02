@@ -93,7 +93,6 @@ class ExportAnimData(SmksAction):
         from smks_studio.flow.burrow.project.shot.lighting import ConfoAnimTask
 
         for product in self._task.products.mapped_items():
-
             self._task.send_product_to_task(product, task_types=[ConfoAnimTask])
 
         confo_task = self._task.get_shot().get_task_of_type(ConfoAnimTask, create=True, strict=True)
