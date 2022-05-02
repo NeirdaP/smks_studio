@@ -690,7 +690,7 @@ class Muster(SmksObject):
                 jobs.append(job)
 
         specific_params = {
-            'NUKE_OUTPUT_BASENAME': ('str', str(script_basename + '-Render'))
+            'NUKE_OUTPUT_BASENAME': ('string', str(script_basename + '-Render'))
         }
         specific_params.update(template_params)
 
