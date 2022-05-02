@@ -108,7 +108,7 @@ class CompTask(DispatcherTask):
     def on_render_start(self, job_id):
         return self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
-    def get_output_basename_from_dispatcher_job(self, job):
+    def get_output_basename(self, job):
         basename = job.attributeGetString("NUKE_OUTPUT_BASENAME")
         return basename
 
