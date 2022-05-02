@@ -1147,15 +1147,12 @@ class UseFxLocallyAction(SmksAction):
             original_vdb_path = vdb.filepath
 
             try:
-                is_local = self._context._fx_changed_list[vdb.name][3]
+                fx_infos = self._context._fx_changed_list[vdb.name]
             except KeyError:
                 vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
             else:
-                if is_local:
-                    continue
-                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
-                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+                vdb.filepath = fx_infos[2]
 
         for obj in fx_col.all_objects:
             try:
@@ -1167,15 +1164,12 @@ class UseFxLocallyAction(SmksAction):
                 destination_abc_path = original_abc_path.replace(fx_read_server_path, fx_destination_path)
 
                 try:
-                    is_local = self._context._fx_changed_list[obj.name][3]
+                    fx_infos = self._context._fx_changed_list[obj.name]
                 except KeyError:
                     fx_cache.filepath = destination_abc_path
                     self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
                 else:
-                    if is_local:
-                        continue
-                    fx_cache.filepath = destination_abc_path
-                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
+                    fx_cache.filepath = fx_infos[2]
 
         # For switch to server path before saving
         if self.changed_fx_to_server_path not in bpy.app.handlers.save_pre:
