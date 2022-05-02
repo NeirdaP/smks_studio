@@ -114,3 +114,6 @@ class CompTask(DispatcherTask):
 
     def get_prod_tracker_render_task_name(self):
         return self.root().project().admin.production_tracker.compositing_render_task_name.get()
+
+    def get_smks_output_folder(self, job):
+        additional_flags = job.attributeGetString("")
