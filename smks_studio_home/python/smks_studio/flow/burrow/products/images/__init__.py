@@ -281,7 +281,6 @@ class SendToProdTracker(ProdTrackerAction):
         """
         Main function called by the main _process method of this class
         This will create a preview movie and send it to prod tracker with the given status and comment
-        :param SmksProject project: Smks_studio project object
         :param str prod_tracker_task_id: prod tracker task id to send the preview to
         :param ConversionPreset preset: Presets of the created video
         :param str status: Status to set on prod tracker when sending the preview

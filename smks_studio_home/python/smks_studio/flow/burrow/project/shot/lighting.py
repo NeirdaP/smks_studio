@@ -100,12 +100,15 @@ class DispatcherTask(ShotProductTask):
         for chunk in chunk_list:
             status = chunk.getStatus()
             chunks_statuses.append(status)
-        completed_int = 4
-        warning_int = 8
-        error_int = 16
+
+        completed_int = MClientAPI.MChunk.kChunkStatusCompleted
+        warning_int = MClientAPI.MChunk.kChunkStatusWarning
+        error_int = MClientAPI.MChunk.kChunkStatusError
+
         completed_count = chunks_statuses.count(completed_int)
         warning_count = chunks_statuses.count(warning_int)
         error_count = chunks_statuses.count(error_int)
+
         if completed_count:
             message += "- {} chunks <font color={}> <b> Successful <b/> <font/> <br/>".format(completed_count, color.VALID_COLOR)
         if warning_count:
