@@ -103,6 +103,9 @@ class MayaSceneDescription(SceneDescriptionJson):
                 if maya_utils.transform_is_identity(similar_transforms):
                     continue
                 if maya_utils.compare_transformations(similar_transforms, transform):
+                    print("FOUND an asset with the same location: {}:{}  -  {}:{}".format(
+                        scene_reference_id, transform, namespace, similar_transforms
+                    ))
                     maya_utils.unload_reference(scene_reference_id)
                     return
 

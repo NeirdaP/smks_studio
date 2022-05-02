@@ -650,7 +650,7 @@ class BaseMayaAnimWork(MayaWork):
                     anim_input.read_and_apply(MayaSceneDescription,
                                               sd_version=input.version.get(),
                                               asset_visitor=reparent_asset,
-                                              id_matching=self.sd_id_matching(asset_parent))
+                                              id_matching=self.scene_description_id_matching(asset_parent))
                     for group in cmds.listRelatives("ASSETS", children=True):
                         children = cmds.listRelatives(group, children=True)
                         if children:

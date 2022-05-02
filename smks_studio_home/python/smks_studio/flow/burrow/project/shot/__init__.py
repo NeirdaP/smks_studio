@@ -519,14 +519,16 @@ class Shot(TasksGroupTask):
         """
         :return: a dict of (item_child_namespace -> item_real_namespace) for each casting item
         """
+        if isinstance(for_asset_parent, CastingItem):
+            for_asset_parent = for_asset_parent.casted.get()
+
         id_matching = dict()
         for item in self.casting.mapped_items():
-            print(item.parent.get(), for_asset_parent)
             if for_asset_parent:
                 parent = item.parent.get()
                 if isinstance(parent, CastingItem):
                     parent = parent.casted.get()
-                if parent is not for_asset_parent:
+                if not parent or parent.name() != for_asset_parent.name():
                     continue
             child_id = item.child_id.get()
             asset_name, id = self.casting.split_namespace(item.name())
