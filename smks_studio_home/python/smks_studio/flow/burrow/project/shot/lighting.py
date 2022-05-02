@@ -158,11 +158,13 @@ class DispatcherTask(ShotProductTask):
                                                 comment=message)
 
     def get_output_basename(self, job):
+
         """
         Implement this by returning the rendered frames base name as a string
         You can retrieve the output file name from the job's parameters by getting the attribute you want:
         e.g:
         >>> output_file = job.attributeGetString("BLENDEROUTPUTFILE")
+        :param job: dispatcher's job
         """
         raise NotImplementedError()
 
