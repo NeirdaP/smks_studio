@@ -116,4 +116,7 @@ class CompTask(DispatcherTask):
         return self.root().project().admin.production_tracker.compositing_render_task_name.get()
 
     def get_smks_output_folder(self, job):
-        additional_flags = job.attributeGetString("")
+        smks_output_folder_oid = job.attributeGetString("SMKS_FOLDER_OID")
+        smks_folder = self.root().session().get_actor("Flow").get_object(smks_output_folder_oid)
+
+        return smks_folder
