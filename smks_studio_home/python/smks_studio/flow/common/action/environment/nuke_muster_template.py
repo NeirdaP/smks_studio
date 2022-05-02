@@ -207,7 +207,7 @@ class NukeSmksTemplate(MTemplateAPI.MTemplate):
                                                      SMKS_PYTHON_PATH,
                                                      1, 0, 0)
 
-        output_basename = MTemplateAPI.MTemplateItemString("OUTPUT_BASENAME",
+        output_basename = MTemplateAPI.MTemplateItemString("NUKE_OUTPUT_BASENAME",
                                                            "output_basename",
                                                            "output_basename",
                                                            "",
