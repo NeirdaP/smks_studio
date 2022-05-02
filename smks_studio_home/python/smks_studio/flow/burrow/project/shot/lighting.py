@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Florentin LUCE <https://gitlab.com/florentinluce>
 # """
+import logging
 import math
 import os
 import shutil
@@ -122,14 +123,10 @@ class DispatcherTask(ShotProductTask):
             total_frames += total
 
         # We need the base name of rendered frames to check for missing frames
-        basename = self.get_output_basename_from_dispatcher_job(job)
+        basename = self.get_output_basename(job)
 
         folder_output = job.attributeGetString("output_folder")
-        print("AAAAAA")
-        print(basename)
-        print(total_frames)
         rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
-        print(rendered_frame_count)
         # Adapt production tracker task status
         if rendered_frame_count == 0:
             status = task_statuses.error.get()
@@ -137,9 +134,10 @@ class DispatcherTask(ShotProductTask):
             status = task_statuses.to_check.get()
         else:
             status = task_statuses.error.get()
-        print(status)
+
         # Send to production tracker
-        send_render_action = self.default_images_product().send_to_prod_tracker
+        smks_folder = self.get_smks_output_folder(job)
+        send_render_action = smks_folder.send_to_prod_tracker
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         task_name = self.get_prod_tracker_render_task_name()
@@ -155,7 +153,7 @@ class DispatcherTask(ShotProductTask):
                                                 status=status,
                                                 comment=message)
 
-    def get_output_basename_from_dispatcher_job(self, job):
+    def get_output_basename(self, job):
         """
         Implement this by returning the rendered frames base name as a string
         You can retrieve the output file name from the job's parameters by getting the attribute you want:
@@ -169,6 +167,16 @@ class DispatcherTask(ShotProductTask):
         Implement this by returning the prod tracker's task name where to send the render's infos
         """
         raise NotImplementedError()
+
+    def get_smks_output_folder(self, job):
+        try:
+            oid = job.attributeGetString("SMKS_FOLDER_OID")
+            smks_folder = self.root().session().get_actor("Flow").get_object(oid)
+        except Exception as e:
+            logging.getLogger("kabaret.smks_studio.muster").error(e)
+            smks_folder = self.self.default_images_product()
+
+        return smks_folder
 
 
 class BaseLightingTask(DispatcherTask):
@@ -387,7 +395,7 @@ class LightingTask(BaseLightingTask):
         """
         self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
-    def get_output_basename_from_dispatcher_job(self, job):
+    def get_output_basename(self, job):
 
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
