@@ -149,6 +149,7 @@ class DispatcherTask(ShotProductTask):
                                                                                    sequence.name(),
                                                                                    shot.name())
 
+        smks_folder.do_validate_last_version()
         send_render_action.send_to_prod_tracker(prod_tracker_task_id=prod_tracker_task_id,
                                                 status=status,
                                                 comment=message)
