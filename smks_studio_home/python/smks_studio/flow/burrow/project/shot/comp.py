@@ -109,13 +109,7 @@ class CompTask(DispatcherTask):
         return self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
     def get_output_basename_from_dispatcher_job(self, job):
-        render_folder = self.outputs.get_product_of_type(CompRenderProduct, create=True)
-        print(render_folder)
-        output_file = render_folder.get_direct_read_path()
-        print("OOOOOOOOOOOOOOOOOOOOOO")
-        print(output_file)
-        basename = os.path.splitext(output_file)[0]
-        print(basename)
+        basename = job.attributeGetString("NUKE_OUTPUT_BASENAME")
         return basename
 
     def get_prod_tracker_render_task_name(self):
