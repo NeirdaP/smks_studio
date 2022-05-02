@@ -169,14 +169,15 @@ class DispatcherTask(ShotProductTask):
         raise NotImplementedError()
 
     def get_smks_output_folder(self, job):
-        try:
-            oid = job.attributeGetString("SMKS_FOLDER_OID")
-            smks_folder = self.root().session().get_actor("Flow").get_object(oid)
-        except Exception as e:
-            logging.getLogger("kabaret.smks_studio.muster").error(e)
-            smks_folder = self.self.default_images_product()
+        """
+        You can override by returning the smks folder you want to send to prod tracker with if you dont want
+        the default folder to be sent to prod tracker
+        :param job: dispatcher's job
+        :return: folder
+        :rtype: RenderProduct
+        """
 
-        return smks_folder
+        return self.default_images_product()
 
 
 class BaseLightingTask(DispatcherTask):
