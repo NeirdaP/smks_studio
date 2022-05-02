@@ -687,13 +687,17 @@ class Muster(SmksObject):
                 job['env']['SMKS_RENDER_OUT_PATH'] = image_name.replace('=', EQ_TOKEN)
                 job['extra'] = '-X ' + render_node_name
                 jobs.append(job)
+                img_basename = script_basename + '-Render_' + render_node_name
+                output_folder = render_folders.get_folder(img_basename, True)
+                folder_oid = "/".join(str(output_folder.oid()).split("/")[:-1])
+                job["specific_params"] = {"SMKS_FOLDER_OID": ("string", folder_oid)}
 
         basename = str(script_basename + "-Render")
-        smks_output_folder = render_folders.get_folder(basename, True)
+
         specific_params = {
-            "NUKE_OUTPUT_BASENAME": ("string", basename),
-            "SMKS_FOLDER_OID": ("string", str(smks_output_folder.oid()))
+            "NUKE_OUTPUT_BASENAME": ("string", basename)
         }
+
         specific_params.update(template_params)
 
         jobs_id = []
