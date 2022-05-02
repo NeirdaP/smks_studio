@@ -1,9 +1,11 @@
 # """
 #  .. codeauthor:: Florentin LUCE <https://gitlab.com/florentinluce>
 # """
-
+import logging
+import math
 import os
 import shutil
+import threading
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
@@ -42,7 +44,148 @@ class GetKeyLights(SmksAction):
         return True
 
 
-class BaseLightingTask(ShotProductTask):
+class DispatcherTask(ShotProductTask):
+    """
+    Subclass this for tasks that will be rendered on dispatcher
+    Provides methods that will be triggered by dispatcher
+    """
+
+    def on_render_start(self, job_id):
+        """
+        Function called when render starts on dispatcher
+        :param int job_id: dispatcher's job id
+        """
+        return
+
+    def on_render_end(self, job_id):
+        from smks_studio.utils import color
+        """
+        Function called when render ends on dispatcher
+        :param int job_id: dispatcher's job id
+        """
+        muster = self.root().project().muster
+        MClientAPI, session = muster.install_muster_api()
+
+        # Get the job's dispatcher
+        job = MClientAPI.MJob()
+        # Here the 'job' parameter will be filled by the GetJob function
+        # (This is a C++ mentality)
+        MClientAPI.GetJob(session, job, job_id)
+
+        task_statuses = self.root().project().admin.task_statuses
+
+        # Get job's chunks
+        # Same as the job, we create an empty list of MChunks, that will be filled by the GetChunks function
+        chunk_list = MClientAPI.MChunks()
+        MClientAPI.GetChunks(session, job_id, 0, chunk_list)
+        chunks_statuses = []
+        message = ""
+
+        # Get job's process time and add it to message
+        process_time = job.getProcessingTime()
+        seconds = int(process_time % 60)
+        minutes = int(process_time / 60)
+        hours = int(minutes / 60)
+
+        message += "Process time: "
+
+        if hours:
+            message += "{:02d}h".format(hours)
+        if minutes:
+            message += "{:02d}m".format(minutes)
+        message += "{:02d}s\n".format(seconds)
+
+        # Get the chunks statuses and add them to message
+        for chunk in chunk_list:
+            status = chunk.getStatus()
+            chunks_statuses.append(status)
+
+        completed_int = MClientAPI.MChunk.kChunkStatusCompleted
+        warning_int = MClientAPI.MChunk.kChunkStatusWarning
+        error_int = MClientAPI.MChunk.kChunkStatusError
+
+        completed_count = chunks_statuses.count(completed_int)
+        warning_count = chunks_statuses.count(warning_int)
+        error_count = chunks_statuses.count(error_int)
+
+        if completed_count:
+            message += "- {} chunks <font color={}> <b> Successful <b/> <font/> <br/>".format(completed_count, color.VALID_COLOR)
+        if warning_count:
+            message += "- {} chunks <font color={}> <b> Completed with warnings </b> <font/> <br/>".format(warning_count, color.WARNING_COLOR)
+        if error_count:
+            message += "- {} chunks <font color={}> <b> Completed with errors <b/> <font/> <br/>".format(error_count, color.ERROR_COLOR)
+
+        # Check for missing and empty frames
+        frame_ranges = job.GetFrameRanges()
+        total_frames = 0
+        for frame_range in frame_ranges:
+            start_frame = int(frame_range.GetStartFrame())
+            end_frame = int(frame_range.GetEndFrame())
+            total = end_frame - start_frame + 1
+            total_frames += total
+
+        # We need the base name of rendered frames to check for missing frames
+        basename = self.get_output_basename(job)
+
+        folder_output = job.attributeGetString("output_folder")
+        rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
+        # Adapt production tracker task status
+        if rendered_frame_count == 0:
+            status = task_statuses.error.get()
+        elif rendered_frame_count % total_frames == 0:
+            status = task_statuses.to_check.get()
+        else:
+            status = task_statuses.error.get()
+
+        # Send to production tracker
+        smks_folder = self.get_smks_output_folder(job)
+        send_render_action = smks_folder.send_to_prod_tracker
+        project = self.root().project()
+        prod_tracker = project.production_tracker_client()
+        task_name = self.get_prod_tracker_render_task_name()
+        shot = self.get_shot()
+        sequence = shot.get_sequence()
+        film = sequence.get_film()
+        prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name,
+                                                                                   film.name(),
+                                                                                   sequence.name(),
+                                                                                   shot.name())
+
+        smks_folder.do_validate_last_version()
+        send_render_action.send_to_prod_tracker(prod_tracker_task_id=prod_tracker_task_id,
+                                                status=status,
+                                                comment=message)
+
+    def get_output_basename(self, job):
+
+        """
+        Implement this by returning the rendered frames base name as a string
+        You can retrieve the output file name from the job's parameters by getting the attribute you want:
+        e.g:
+        >>> output_file = job.attributeGetString("BLENDEROUTPUTFILE")
+        :param job: dispatcher's job
+        """
+        raise NotImplementedError()
+
+    def get_prod_tracker_render_task_name(self):
+        """
+        Implement this by returning the prod tracker's task name where to send the render's infos
+        """
+        raise NotImplementedError()
+
+    def get_smks_output_folder(self, job):
+        """
+        You can override by returning the smks folder you want to send to prod tracker with if you dont want
+        the default folder to be sent to prod tracker
+        :param job: dispatcher's job
+        :return: folder
+        :rtype: RenderProduct
+        """
+
+        return self.default_images_product()
+
+
+class BaseLightingTask(DispatcherTask):
 
     @classmethod
     def enabled_casting_actor_types(cls):
@@ -93,6 +236,9 @@ class BaseLightingTask(ShotProductTask):
             if file_modification_date(os.path.join(work_path, work_fxs[0])) > file_modification_date(product_path):
                 shutil.copytree(work_path, product_path, dirs_exist_ok=True)
                 new_FX_product.file.do_publish('Copy cache from %s' % fx_cache.basename.get(), True)
+
+    def get_prod_tracker_render_task_name(self):
+        return self.root().project().admin.production_tracker.lighting_render_task_name.get()
 
     def on_validate(self, product):
         super(BaseLightingTask, self).on_validate(product)
@@ -255,40 +401,11 @@ class LightingTask(BaseLightingTask):
         """
         self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
 
-    def on_render_end(self, job_id):
-        """
-        Function called when render ends on dispatcher
-        :param int job_id: dispatcher's job id
-        """
-        muster = self.root().project().muster
-        MClientAPI, session = muster.install_muster_api()
-        job = MClientAPI.MJob()
-        MClientAPI.GetJob(session, job, job_id)
-        task_statuses = self.root().project().admin.task_statuses
-        frame_ranges = job.GetFrameRanges()
-        total_frames = 0
-        chunks = MClientAPI.GetChunks(session, job_id, MClientAPI.MChunk.kChunksStatus.kChunkStatusError)
-        print(chunks)
-
-        for frame_range in frame_ranges:
-            start_frame = int(frame_range.GetStartFrame())
-            end_frame = int(frame_range.GetEndFrame())
-            total = end_frame - start_frame + 1
-            total_frames += total
+    def get_output_basename(self, job):
 
         output_file = job.attributeGetString("BLENDEROUTPUTFILE")
         basename = os.path.splitext(output_file)[0]
-        folder_output = job.attributeGetString("output_folder")
-        rendered_frame_count = len([i for i in os.listdir(folder_output) if i.startswith(basename)])
-
-        if rendered_frame_count == 0:
-            status = task_statuses.error.get().upper()
-        elif rendered_frame_count % total_frames == 0:
-            status = task_statuses.to_check.get().upper()
-        else:
-            status = task_statuses.error.get().upper()
-
-        self.render_status.publish_status(status)
+        return basename
 
     def on_validate(self, product):
         """

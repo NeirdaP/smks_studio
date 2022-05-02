@@ -18,7 +18,7 @@ from smks_studio.flow.burrow.products.maya.baked import (
 )
 from smks_studio.flow.common.jobs.local_job import MayaLocalJob, SingleRunningJobs, RunJobAction, PythonLocalJob
 
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 
 from smks_studio.flow.burrow.project.asset.actors import MayaAnimActor
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
@@ -434,7 +434,7 @@ class ExportAnimDataJob(PythonLocalJob):
         from smks_studio.flow.burrow.project.shot.fx import FXTask
 
         for product in self._task.products.mapped_items():
-            if isinstance(product, MayaBlastProduct) or isinstance(product, MayaAnimProduct) \
+            if isinstance(product, MayaAnimBlastProduct) or isinstance(product, MayaAnimProduct) \
                     or type(product) not in self._task.available_product_types():
                 continue
 
