@@ -27,7 +27,6 @@ from smks_studio.flow.burrow.products.blender.cache import FXCacheProduct
 from smks_studio.flow.burrow.work_files.blender.cache import FXCacheWork
 from smks_studio.flow.common.task.status import SmksTaskStatusChoice
 from smks_kabaret.flow import indexed_relation
-from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
 
 
 class GetKeyLights(SmksAction):
