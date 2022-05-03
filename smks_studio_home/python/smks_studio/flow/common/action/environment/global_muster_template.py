@@ -250,7 +250,7 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
             KABARET_PASS=cluster_args[4] if len(cluster_args) > 4 else "",
         ))
 
-        python2dir = os.getenv("PYTHON2DIR", "C:/software/PythonKBR")
+        python2dir = "C:/software/PythonKBR"
         if not os.path.isdir(python2dir):
             python2dir = "I:/bin/PythonKBR"
         subprocess.Popen([
