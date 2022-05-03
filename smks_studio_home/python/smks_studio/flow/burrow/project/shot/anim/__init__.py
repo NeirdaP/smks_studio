@@ -692,10 +692,10 @@ class BaseMayaAnimWork(MayaWork):
                     continue
 
     def load_shot_camera(self, shot, camera_parent, messager):
-        import time
         from smks_studio.utils.file import make_smart_path
         from smks_studio.flow.common.dcc_scripts.maya import utils as maya_utils
         from .camera import CameraTask
+        from .. import CameraMayaProduct
         from maya import cmds
 
         messager("Load Camera of Shot %s" % shot.name())
@@ -1023,7 +1023,7 @@ class AnimTask(BaseAnimTask):
             task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
             task.inputs.update_from_casting()
 
-            # add as inputs
+            # Add as inputs
             input = task.inputs.add_input_from_product(product)
 
             # write inputs attribute from product
