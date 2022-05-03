@@ -23,6 +23,7 @@ from . import MakeMayaProductJob, MayaProduct
 
 class SendBlastToProdTracker(SendToProdTracker):
 
+    _task = flow.Parent(3)
     _blast = flow.Parent()
     burn_in = flow.BoolParam(True)
 
@@ -80,6 +81,9 @@ class SendBlastToProdTracker(SendToProdTracker):
         logger.info("Burning metadata\nprogress:100")
 
         return os.path.join(burned_path, source_pattern), start, duration
+
+    def get_task(self):
+        return self._task
 
 
 class BlastFolder(ReviewableFolder):
@@ -342,9 +346,7 @@ class MayaBlastProduct(MayaProduct):
 
         print("ON VALIDATE")
 
-        if rvs_file is self.folder and self.auto_send_to_prod_tracker.get():
-            self.send_to_prod_tracker.force_conversion.set(True)
-            self.send_to_prod_tracker.run('')
+        if rvs_file is self.folder:
             time.sleep(2)
             threading.Thread(target=self.update_products).start()
             time.sleep(2)

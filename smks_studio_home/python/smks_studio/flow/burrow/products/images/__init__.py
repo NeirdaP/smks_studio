@@ -15,9 +15,10 @@ from smks_studio.flow.common.file.reviewable import ReviewableFolder
 
 from smks_studio.flow.common.action.video import ConvertVideo, ConversionPreset
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-from smks_studio.flow.burrow.project.admin import ProdTrackerStatusChoiceOption
-
+from smks_studio.flow.common.task import SmksTaskStatusChoice
+from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
+from smks_studio.flow.common.prod_trackers import InvalidIDError
 
 
 SUPA_LOGO = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
@@ -261,26 +262,31 @@ class SendToProdTracker(ProdTrackerAction):
     _shot = flow.Parent(5)
     _sequence = flow.Parent(7)
     _film = flow.Parent(9)
-
-    conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset).watched()
+    publish_message = SmksRelative().ui(icon="message")
+    conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
 
     force_conversion = flow.BoolParam(False).ui(tooltip="Param useful if the movie has been already made but "
                                                         "comport some bug in the conversion process")
-    task_status = flow.Param(ProdTrackerStatusChoiceOption.DEFAULT, ProdTrackerStatusChoiceOption)
+    task_status = SmksRelative()
 
     # Hidden by default
-    anim_type = flow.Param(AnimChoiceOption.DEFAULT, AnimChoiceOption)
+    anim_type = SmksRelative()
     layout_option = flow.Param(LayoutChoiceOption.DEFAULT, LayoutChoiceOption)
 
-    OK = "Launch the rabbid !"
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
+
+    def get_child_relative_oid(self, relation):
+        if relation is SendToProdTracker.task_status:
+            return self._task.get_default_work().publish.status.oid()
+        if relation is SendToProdTracker.anim_type:
+            return self._task.get_default_work().publish.task.oid()
+        if relation is SendToProdTracker.publish_message:
+            return self._task.get_default_work().publish.publish_message.oid()
 
     def _fill_ui(self, ui):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         ui["icon"] = prod_tracker.ICON
-        if not self.task_status.get():
-            self.task_status.set(self.task_status.default())
 
     def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, preset=None):
 
@@ -359,10 +365,14 @@ class SendToProdTracker(ProdTrackerAction):
 
             status_name = self.task_status.get()
 
-            # Remove sequence_image_folder=directory because it wasn't relevant for CoC
-            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, comment_path=False)
+            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
-    def send_to_prod_tracker(self, project, prod_tracker_id, force_conversion=False, preset=None, status=None):
+    def send_to_prod_tracker(self, project,
+                             prod_tracker_id,
+                             force_conversion=False,
+                             preset=None,
+                             status=None,
+                             comment=""):
         import glob
         import json
         import shutil
@@ -447,12 +457,10 @@ class SendToProdTracker(ProdTrackerAction):
         if status:  # Case if the function is directly trigger by the pipeline
             task_status = status
         else:
-            task_status = self.task_status.get()
+            task_status = self.task_status.get_status()
 
             prod_tracker.add_preview(prod_tracker_id, movie_path,
-                                     task_status=task_status,
-                                     sequence_image_folder=directory,
-                                     comment_path=False)
+                                     task_status=task_status, comment=comment)
 
     def get_product_images_info(self):
         """
@@ -520,10 +528,15 @@ class SendToProdTracker(ProdTrackerAction):
         :param asset_name: Name of the asset
         :return: Return the production tracker id of the task, return False if it didn't found it
         """
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         prod_tracker = self.root().project().production_tracker_client()
-        asset = prod_tracker.get_task_by_asset_name(task_name, asset_name)
-        if not asset:
-            return False
+        try:
+            asset = prod_tracker.get_task_of_asset_by_name(task_name, asset_name)
+
+        except InvalidIDError as e:
+            logger.debug(e)
+            return
+
         return asset["id"]
 
     def _get_prod_tracker_shot_task_id_by_name(self, task_name, film_name, sequence_name, shot_name):
@@ -535,9 +548,13 @@ class SendToProdTracker(ProdTrackerAction):
         :return: Return the production tracker id of the task, return False if it didn't found it
         """
         prod_tracker = self.root().project().production_tracker_client()
-        shot = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)
-        if not id:
-            return False
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+        try:
+            shot = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)
+        except InvalidIDError as e:
+            logger.debug(e)
+            return
+
         return shot["id"]
 
     def _get_prod_tracker_id(self):
@@ -572,7 +589,7 @@ class SendToProdTracker(ProdTrackerAction):
         if isinstance(self._shot, Sequence):
             film_name = self._sequence.name()
             sequence_name = self._shot.name()
-            shot_name = "_SEQ"  # Todo: Can be a settings param for production manager
+            shot_name = self.root().sequence().admin.production_tracker.sequence_name.get()
             task_name = prod_settings.layout_task_name.get()
         elif isinstance(self._shot, Asset):
             asset_name = self._shot.name()
@@ -583,15 +600,8 @@ class SendToProdTracker(ProdTrackerAction):
             sequence_name = self._sequence.name()
             shot_name = self._shot.name()
 
-            anim_tasks = dict({
-                AnimChoiceOption.SPLINE: prod_settings.anim_spline_task_name.get(),
-                AnimChoiceOption.POLISH: prod_settings.anim_polish_task_name.get(),
-                AnimChoiceOption.BLOCKING: prod_settings.anim_blocking_task_name.get(),
-                AnimChoiceOption.NORMAL_ANIM: prod_settings.anim_task_name.get(),
-            })
-
             tasks = dict({
-                AnimTask: lambda: anim_tasks[self.anim_type.get()],
+                AnimTask: lambda: self.anim_type.get(),
                 CompTask: lambda: prod_settings.compositing_task_name.get(),
                 LightingTask: lambda: prod_settings.lighting_task_name.get(),
                 ConfoAnimTask: lambda: prod_settings.confo_anim_task_name.get(),
@@ -630,10 +640,11 @@ class SendToProdTracker(ProdTrackerAction):
             project = self.root().project()
             preset = self.conversion_preset.get_preset()
 
-
             # Then upload it with right status and check if it works with layer maybe add a parameter for it
             try:
-                self.send_to_prod_tracker(project, id, force_conversion=self.force_conversion.get(), preset=preset)
+                self.send_to_prod_tracker(project, id,
+                                          force_conversion=self.force_conversion.get(),
+                                          preset=preset, comment=self.publish_message.get())
             except Exception as e:
                 logging.getLogger("kabaret.smks_studio.image").error(str(e))
             else:

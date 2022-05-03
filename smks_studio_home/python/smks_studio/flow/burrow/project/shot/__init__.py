@@ -28,6 +28,9 @@ from smks_studio.flow.common.task import UpdateFromProdTracker, STATUS_DONE
 from smks_studio.flow.burrow.products.blender.baked import BlenderAlembicBaked, BlenderProduct
 from smks_studio.flow.burrow.products.maya.baked import MayaAlembicGPUCache, MayaAlembicBaked
 from smks_studio.flow.burrow.project.casting import Casting
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
+
+from smks_kabaret.flow import indexed_relation
 
 from .shot_task import ShotProductTask, WhichToSend, BurninOptions
 from smks_studio.flow.burrow.project.shot.anim.camera import CameraTask, CameraMayaProduct, CameraBaked
@@ -491,7 +494,6 @@ class Shot(TasksGroupTask):
     _shots = flow.Parent()
     _sequence = flow.Parent(2)
     _film = flow.Parent(4)
-    status = flow.Child(ShotStatus)
 
     montage = flow.Child(Montage)
     casting = flow.Child(ShotCasting).ui(show_filter=True)
@@ -536,6 +538,9 @@ class Shot(TasksGroupTask):
 
     def get_shots(self):
         return self._shots
+
+    def get_film(self):
+        return self._film
 
     def get_casting_info(self, base_casting=None):
         '''
@@ -1989,6 +1994,8 @@ class AddShot(AddTask):
 
     task_type = flow.Param("", TaskTypes).ui(hidden=True)  # Override to hide the param because it's useless here
     task_name = flow.Param("").ui(label="Shot Name")   # Override to change the label
+    connect_to_prod_tracker = indexed_relation(flow.Param(True, SendToProdTrackerValue), 10).ui(
+        tooltip="Creates the shot in production tracker if it does not already exist")
 
     def get_buttons(self):
         """ Override of AddTask function : set the message suitable for shot
@@ -2020,6 +2027,14 @@ class AddShot(AddTask):
             else:
                 shots.add(shot_name)
             shots.touch()
+
+            # Connect to prod tracker
+            if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+                prod_tracker = self.root().project().production_tracker_client()
+                sequence = self._shots.get_sequence()
+                film = sequence.get_film()
+
+                prod_tracker.ensure_shot_exists(film.name(), sequence.name(), shot_name)
 
         if button is self.OK_N_KEEP_GOING:
             return self.get_result(close=False)
@@ -2144,7 +2159,7 @@ class Shots(Tasks):
         'User',
         "Camera", "Lens",
     ]
-
+    _sequence = flow.Parent()
     settings = flow.Child(ShotsSettings)
     edit_settings = flow.Child(GoToSettings)
     sync_from_prod_tracker = flow.Child(SyncShotsFromProdTracker).ui(label="Synchronize Shots From Prod Tracker")
@@ -2909,3 +2924,6 @@ class Shots(Tasks):
             if prod_tracker and seq_id:
                 prod_tracker.update_shot_metadata(seq_id, **{"2-shot-count": shot_count})
             self.touch()
+
+    def get_sequence(self):
+        return self._sequence

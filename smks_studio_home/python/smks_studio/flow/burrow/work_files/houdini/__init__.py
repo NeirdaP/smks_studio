@@ -33,7 +33,6 @@ class BuildHoudiniSceneJob(HoudiniLocalJob):
 
 
 class CopyFolderChoices(flow.values.MultiChoiceValue):
-
     """
     Choices based on files inside a folder
     Implement source_folder_path method in the parent action

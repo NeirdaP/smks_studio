@@ -72,6 +72,7 @@ class RenderFolderOption(flow.values.ChoiceValue):
         else:
             ui["hidden"] = True
 
+
 class SendToProdTrackerAction(SmksAction):
     """
     This action will send the blast or the layer inside the production tracker (available only for Kitsu now) to the
@@ -254,7 +255,7 @@ class SendToProdTrackerAction(SmksAction):
 
         status_name = prod_tracker._status_by_short_name[self.task_status.get()]['name']
 
-        return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
+        return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
     def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, force=False, preset=None):
 
@@ -355,7 +356,7 @@ class SendToProdTrackerAction(SmksAction):
                     movie_path = self._product.movie.path()
 
             status_name = prod_tracker._status_by_short_name[self.task_status.get()]['name']
-            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
+            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
     def get_product_images_info(self, product_name=None):
         """
