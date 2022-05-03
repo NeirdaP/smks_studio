@@ -554,9 +554,14 @@ class KitsuClient(ProdTrackerClient):
         if not task_status:
             task_status = task['task_status_id']
         else:
+
             if not self._status_by_short_name:
                 self._update_status()
+            elif not self._status_by_short_name.get(task_status):
+                self._update_status(clear_cache=True)
+
             task_status = self._status_by_short_name.get(task_status)
+
             task_status = task_status['id'] if task_status else task['task_status_id']
 
         comment = gazu.task.add_comment(task, task_status, comment, self._current_user)
