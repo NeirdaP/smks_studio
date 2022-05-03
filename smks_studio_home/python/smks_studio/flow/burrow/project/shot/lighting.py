@@ -11,12 +11,15 @@ from kabaret import flow
 from smks_kabaret.flow import SmksAction
 
 # Work file
+from smks_kabaret.utils import copy_child
+from smks_studio.flow.burrow.products.maya.baked import CameraBaked
+from smks_studio.flow.burrow.project.shot import CameraTask
 from smks_studio.flow.burrow.work_files.blender.lighting import BlenderLightingWork, BlenderConfoAnimWork
 
 # Product
 from smks_studio.flow.burrow.products.blender import BlenderProduct
 from smks_studio.flow.burrow.products.images.render import RenderProduct, BlenderRenderProduct
-from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask, ShotInputs
 from smks_studio.flow.burrow.project.asset.actors import BlenderActorRenderHI, BlenderActorRenderUHI,\
     BlenderActorRenderLO, BlenderActorRenderMD, SceneDescriptionActor
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
@@ -44,6 +47,27 @@ class GetKeyLights(SmksAction):
     def allow_context(self, context):
         return True
 
+class AddAnimInput(SmksAction):
+    """
+    Add all inputs from task Anim and the camera baked from the task Camera (it also updates the input)
+    """
+    _shot = flow.Parent(4)
+    _task = flow.Parent(2)
+
+    def run(self, button):
+        from smks_studio.flow.burrow.project.shot.anim import AnimTask
+
+        anim_task = self._shot.get_task_of_type(AnimTask)
+        cam_task = self._shot.get_task_of_type(CameraTask)
+        for product in anim_task.products.mapped_items():
+            self._task.send_product_to_task(product, task_types=[type(self._task)])
+        for product in cam_task.products.mapped_items():
+            if isinstance(product, CameraBaked):
+                self._task.send_product_to_task(product, task_types=[type(self._task)])
+
+class BaseLightingInputs(ShotInputs):
+
+    add_anim_input = flow.Child(AddAnimInput)
 
 class DispatcherTask(ShotProductTask):
     """
@@ -187,6 +211,8 @@ class DispatcherTask(ShotProductTask):
 
 
 class BaseLightingTask(DispatcherTask):
+
+    inputs = copy_child(ShotProductTask.inputs, BaseLightingInputs).ui(show_filter=True)
 
     @classmethod
     def enabled_casting_actor_types(cls):

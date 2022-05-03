@@ -685,3 +685,20 @@ class ShotProductTask(ProductTask):
                 logger.debug(e)
                 return
 
+    def send_product_to_task(self, product, task_types=None):
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked
+
+        for task_type in task_types:
+            task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
+            task.inputs.update_from_casting()
+
+            # Add as inputs
+            input = task.inputs.add_input_from_product(product)
+
+            # write inputs attribute from product
+            if isinstance(product, MayaActorAnimBaked):
+                input.namespace.set(product.namespace.get())
+            elif isinstance(product, MayaActorLayoutBaked):
+                input.namespace.set(product.assets_linked.get())
+
