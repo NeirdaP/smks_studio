@@ -4,11 +4,9 @@
 
 import logging
 import os
-import re
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
-# smks_studio.flow.organ imports
 from smks_studio.flow.burrow.products.maya import local_to_server_refpath
 from smks_studio.flow.burrow.products.maya.attributes_json import (
     AttributesJsonProduct, ActorsAttributesJsonProduct,
@@ -17,7 +15,7 @@ from smks_studio.flow.burrow.products.maya.attributes_json import (
 from smks_studio.flow.burrow.products.maya.baked import (
     MayaActorLayoutBaked, MayaActorAnimBaked, MayaAnimBaked
 )
-from smks_studio.flow.burrow.products.maya.blast import MayaBlastProduct
+from smks_studio.flow.burrow.products.maya.blast import MayaAnimBlastProduct
 from smks_studio.flow.burrow.products.scene_description.maya import MayaSceneDescription
 from smks_studio.flow.common.action.maya_client_actions import (
     MayaContext, ShowPlayBlastManager, CreateAdditionalBksnClientAction
@@ -27,7 +25,7 @@ from .anim_export import (
     ExportAnimData, AnimBakeMusterGroup, BakeAssetAnimGroup, ExportAnimDataJobs,
     MayaAnimProduct, MayaPreBakeProduct, ForAfterEffectsProduct
 )
-from .anim_ingest import AnimaBlastProduct
+from .anim_ingest import AnimaAnimBlastProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
 from smks_studio.flow.burrow.project.asset.actors import SceneDescriptionActor, MayaAnimActor, \
     MayaAssemblyActor, MayaGPUActor, MayaLayoutActor
@@ -50,7 +48,7 @@ class ShowAnimPlayBlastManager(ShowPlayBlastManager):
     _work = flow.Parent(2)
 
     def get_publish_blast_action(self):
-        return self._task.get_product_of_type(MayaBlastProduct, create=True)._publish_blast
+        return self._task.get_product_of_type(MayaAnimBlastProduct, create=True)._publish_blast
 
     def get_scene(self):
         return self._work.file
@@ -854,12 +852,11 @@ class AnimPublishAction(PublishAll):
         super(AnimPublishAction, self).run(button)
         if self.send_blast.get():
 
-            send_blast_action = self._parent.get_task().outputs.get_product_of_type(MayaBlastProduct,
-                                                                             create=True).send_to_prod_tracker
+            send_blast_action = self._parent.get_task().outputs.get_product_of_type(MayaAnimBlastProduct,
+                                                                                    create=True).send_to_prod_tracker
             send_blast_action.task_status.set(self.status.get())
             send_blast_action.anim_type.set(self.task.get())
             send_blast_action.burn_in.set(True)
-            send_blast_action.force_conversion.set(True)
             send_blast_action.conversion_preset.set("H264_1920_1080")
             send_blast_action.publish_message.set(self.publish_message.get())
 
@@ -921,7 +918,7 @@ class BaseAnimTask(ShotProductTask):
         return MayaAnimWork
 
     def available_product_types(self):
-        return [MayaAnimBaked, MayaBlastProduct, MayaSceneDescription, AttributesJsonProduct]
+        return [MayaAnimBaked, MayaAnimBlastProduct, MayaSceneDescription, AttributesJsonProduct]
 
     def get_default_product_type(self):
         return MayaAnimBaked
@@ -963,18 +960,18 @@ class AnimTask(BaseAnimTask):
 
     def available_product_types(self):
         return [MayaAnimProduct, MayaActorAnimBaked, MayaActorLayoutBaked,
-                MayaBlastProduct, AnimaBlastProduct, MayaSceneDescription,
+                MayaAnimBlastProduct, AnimaAnimBlastProduct, MayaSceneDescription,
                 ActorsAttributesJsonProduct, CameraDistanceJsonProduct, ForAfterEffectsProduct]
 
     def get_default_product_type(self):
         return MayaAnimProduct
 
     def default_images_product(self):
-        product = self.get_product_of_type(MayaBlastProduct, strict=True)
+        product = self.get_product_of_type(MayaAnimBlastProduct, strict=True)
         if product:
             read_path = product.get_direct_read_path()
             if not read_path or not os.listdir(read_path):
-                return self.get_product_of_type(MayaBlastProduct)
+                return self.get_product_of_type(MayaAnimBlastProduct)
             return product
         return super(AnimTask, self).default_images_product()
 
