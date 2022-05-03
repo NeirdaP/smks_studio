@@ -654,6 +654,7 @@ class Muster(SmksObject):
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_HEIGHT'] = str(height)
         job_env['SMKS_RENDER_OUT_CONFIG_NAME'] = image_extension
         job_env['SMKS_STUDIO_ORGAN_NUKE_RENDER_OUT_COLOR_SPACE'] = color_space
+
         i = 0
         max = len(render_node_names)
 
@@ -686,8 +687,18 @@ class Muster(SmksObject):
                 job['env']['SMKS_RENDER_OUT_PATH'] = image_name.replace('=', EQ_TOKEN)
                 job['extra'] = '-X ' + render_node_name
                 jobs.append(job)
+                img_basename = script_basename + '-Render_' + render_node_name
+                output_folder = render_folders.get_folder(img_basename, True)
+                folder_oid = "/".join(str(output_folder.oid()).split("/")[:-1])
+                job["specific_params"] = {"SMKS_FOLDER_OID": ("string", folder_oid)}
 
-        specific_params = template_params
+        basename = str(script_basename + "-Render")
+
+        specific_params = {
+            "NUKE_OUTPUT_BASENAME": ("string", basename)
+        }
+
+        specific_params.update(template_params)
 
         jobs_id = []
         i = 0
@@ -813,6 +824,7 @@ class Muster(SmksObject):
         job_env['SMKS_BLENDER_RENDER_CAM'] = cam_name
         job_env['SMKS_BLENDER_RENDER_SETTINGS_OVERRIDE'] = json.dumps(settings_override)
         job_env['SMKS_BLENDER_USE_SCENE_SETTINGS'] = str(use_scene_settings)
+        job_env['SMKS_BLENDER_RENDER_METADATA'] = "Version : {}".format(valid_version)
 
         if not layers:
             layers = ['']

@@ -5,7 +5,6 @@ import os
 import tempfile
 import shutil
 import glob
-import json
 import datetime
 import logging
 
@@ -49,10 +48,6 @@ class SendBlastToProdTracker(SendToProdTracker):
         return os.path.join(burned_path, source_pattern), start, duration
 
 
-class BlastFolder(ReviewableFolder):
-    pass
-
-
 class BlastVideo(Video):
 
     _product = flow.Parent()
@@ -91,8 +86,6 @@ class BlenderBlastProduct(BlenderProduct):
     send_to_prod_tracker = flow.Child(SendBlastToProdTracker)
 
     movie = flow.Child(BlastVideo)
-
-
 
     def __init__(self, parent, name):
         super(BlenderBlastProduct, self).__init__(parent, name)
@@ -288,7 +281,6 @@ class BlenderBlastProduct(BlenderProduct):
             # self._task.status.update_from_prod_tracker()
             if self._task.status.get() == 'RND':  # Todo: Maybe add a param to change this status
                 self.send_to_prod_tracker.task_status.set('wts')
-            self.send_to_prod_tracker.force_conversion.set(True)
             self.send_to_prod_tracker.run('')
             time.sleep(2)
             threading.Thread(target=self.update_products).start()
