@@ -824,6 +824,7 @@ class Muster(SmksObject):
         job_env['SMKS_BLENDER_RENDER_CAM'] = cam_name
         job_env['SMKS_BLENDER_RENDER_SETTINGS_OVERRIDE'] = json.dumps(settings_override)
         job_env['SMKS_BLENDER_USE_SCENE_SETTINGS'] = str(use_scene_settings)
+        job_env['SMKS_BLENDER_RENDER_METADATA'] = "Version : {}".format(valid_version)
 
         if not layers:
             layers = ['']
