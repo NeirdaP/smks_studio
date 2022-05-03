@@ -638,18 +638,29 @@ class KitsuClient(ProdTrackerClient):
             raise InvalidIDError("Cannot find shot {} in sequence {} in Kitsu".format(shot_name, sequence_dict['name']))
         return shot
 
-    def get_task_shot_by_name(self, shot_dict, task_name, clear_cache=False):
+    @classmethod
+    def default_name_comparator(cls, name1, name2):
+        return name1 == name2
+
+    def get_task_shot_by_name(self, shot_dict, task_name, clear_cache=False, name_comparator=None):
         """
         :param shot_dict: Dict of the shot
         :param task_name: Name of the task
         :param clear_cache: Set to True if you want to make sure you have the very last task infos
+        :param (str, str) -> bool name_comparator: if given, this parameter must be a function
+        which is used to compare the given task name with the tasks names of the server
         :return: Return the dict of the task or False if it didn't found the task
         """
         tasks = gazu.task.all_task_types_for_shot(shot_dict)
         task = {}
+        task_name = task_name
+
+        if not name_comparator:
+            name_comparator = self.default_name_comparator
+
         for task_type in tasks:
-            if task_type['name'] == task_name:
-                task = task_type
+            if name_comparator(task_type['name'], task_name):
+                task = task
         if task:
             if clear_cache:
                 gazu.task.all_tasks_for_entity_and_task_type.clear_cache()
