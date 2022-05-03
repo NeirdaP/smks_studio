@@ -1186,12 +1186,19 @@ class LightingContext(BlenderContext):
 
     def render_handler(self, scene):
         import sys
+        import bpy
+
         print("\n" * 4, "RENDER INIT {}".format(scene))
         if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
             self._work.configure_compo_outputs(scene)
         else:
             self._work.configure_blender_render_from_project(scene)
         self.print_render_config(scene)
+        metadata = os.environ.get('SMKS_BLENDER_RENDER_METADATA')
+        if metadata:
+            scene.render.use_stamp_note = True
+            bpy.context.scene.render.stamp_note_text = metadata
+
         print("\n" * 4)
         sys.stdout.flush()
 
