@@ -14,7 +14,7 @@ class Grabber(Util):
     path = str(now_time)
 
     def localize(self, cook_context, network_value, hashpath=None):
-        from smks_core.utils.file import get_user_disk
+        from smks_studio.utils.file import get_user_disk
 
         # Check computer name to define directory
         # C: for Omar and E: for the others
@@ -66,7 +66,7 @@ class Grabber(Util):
         return local_value
 
     def post_cook(self, cook_context):
-        from smks_core.utils.file import get_user_disk
+        from smks_studio.utils.file import get_user_disk
 
         dirstock = get_user_disk()
         stockdata = []
