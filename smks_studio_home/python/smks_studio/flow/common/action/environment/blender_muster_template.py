@@ -148,8 +148,8 @@ class SmksBlenderTemplate(MTemplateAPI.MTemplate):
 
         self.WorkerSession = WorkerSession
         self.session = None
-        self.setID(44449)
-        self.setName("SMKS Blender TEST")
+        self.setID(2045)
+        self.setName("SMKS Blender")
         self.setIconFilename("blender.png")
         self.setDescription("Blender render")
         self.setTemplateLogic(MTemplateAPI.kTemplateMultiframe)
