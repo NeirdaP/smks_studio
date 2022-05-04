@@ -474,10 +474,11 @@ class SendToProdTracker(ProdTrackerAction):
             sequence = shot.get_sequence()
             film = sequence.get_film()
 
-            prod_tracker_task_id = prod_tracker.get_task_by_episode_sequence_shot_name(self._task.name(),
-                                                                                       film.name(),
-                                                                                       sequence.name(),
-                                                                                       shot.name())
+            prod_tracker_task = prod_tracker.get_task_by_episode_sequence_shot_name(self._task.name(),
+                                                                                    film.name(),
+                                                                                    sequence.name(),
+                                                                                    shot.name())
+            prod_tracker_task_id = prod_tracker_task.get("id")
             self._task.set_prod_tracker_id(prod_tracker_task_id)
 
         return prod_tracker_task_id
