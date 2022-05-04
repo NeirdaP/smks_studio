@@ -660,7 +660,7 @@ class KitsuClient(ProdTrackerClient):
 
         for task_type in tasks:
             if name_comparator(task_type['name'], task_name):
-                task = task
+                task = task_type
         if task:
             if clear_cache:
                 gazu.task.all_tasks_for_entity_and_task_type.clear_cache()
