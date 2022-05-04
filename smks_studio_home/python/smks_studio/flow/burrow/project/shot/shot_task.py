@@ -661,7 +661,8 @@ class ShotProductTask(ProductTask):
                     task_name=self.name(),
                     episode_name=film.name(),
                     sequence_name=sequence.name(),
-                    shot_name=self.root().project().admin.production_tracker.sequence_name.get()
+                    shot_name=self.root().project().admin.production_tracker.sequence_name.get(),
+                    name_comparator=self.conform_task_name_for_prod_tracker
                 )
                 return task_dict
             except InvalidIDError as e:
@@ -676,7 +677,8 @@ class ShotProductTask(ProductTask):
                     task_name=self.name(),
                     episode_name=film.name(),
                     sequence_name=sequence.name(),
-                    shot_name=shot.name()
+                    shot_name=shot.name(),
+                    name_comparator=self.conform_task_name_for_prod_tracker
                 )
                 return task_dict
             except InvalidIDError as e:
