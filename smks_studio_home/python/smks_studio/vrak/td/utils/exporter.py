@@ -9,7 +9,7 @@ import os
 from vrak.entities.vrak_entities.render import Render
 from vrak.entities.vrak_entities import BoolParam
 from vrak.entities._base_entities import Param, FileParam
-from smks_core.utils.file import get_user_disk
+from smks_studio.utils.file import get_user_disk
 
 
 class TD_Render(Render):

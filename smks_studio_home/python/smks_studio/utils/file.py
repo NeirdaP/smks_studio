@@ -547,3 +547,11 @@ def get_user_folder(folder=""):
     except KeyError:
         user_path = os.path.expanduser('~')
     return os.path.join(user_path, folder)
+
+
+def get_user_disk():
+    try:
+        user_path = os.environ["USERPROFILE"]
+    except KeyError:
+        user_path = os.path.expanduser('~')
+    return os.path.splitdrive(user_path)[0]

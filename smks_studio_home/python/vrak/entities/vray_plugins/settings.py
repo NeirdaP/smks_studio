@@ -9,7 +9,7 @@ from ..value_types import AColor, Color, Matrix, Vector
 from six import iteritems
 from six import string_types
 
-from smks_core.utils.file import get_user_disk
+from smks_studio.utils.file import get_user_disk
 
 
 class _VraySettingEntity(Settings):
