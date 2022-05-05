@@ -659,8 +659,8 @@ class KitsuClient(ProdTrackerClient):
             name_comparator = self.default_name_comparator
 
         for task_type in tasks:
-            if name_comparator(task_type['name'], task_name):
-                task = task
+            if name_comparator(task_name, task_type["name"]):
+                task = task_type
         if task:
             if clear_cache:
                 gazu.task.all_tasks_for_entity_and_task_type.clear_cache()
@@ -708,7 +708,8 @@ class KitsuClient(ProdTrackerClient):
                                                episode_name,
                                                sequence_name,
                                                shot_name,
-                                               clear_cache=False):
+                                               clear_cache=False,
+                                               name_comparator=None):
         """
         Get a task for a specific shot by giving task name, episode name, sequence name, and shot name
         :param (str) episode_name: Episode name
@@ -716,13 +717,15 @@ class KitsuClient(ProdTrackerClient):
         :param (str) shot_name: Shot name
         :param (str) task_name: Task name
         :param (bool) clear_cache: Set to True if you want the very last task infos
+        :param (str, str) -> bool name_comparator: if given, this parameter must be a function
+        which is used to compare the given task name with the tasks names of the server
         :return: Task dict
         :rtype: dict
         """
         episode = self.get_episode_by_name(episode_name)
         sequence = self.get_sequence_by_name(episode, sequence_name)
         shot = self.get_sequence_shot_by_name(sequence, shot_name)
-        task = self.get_task_shot_by_name(shot, task_name, clear_cache)
+        task = self.get_task_shot_by_name(shot, task_name, clear_cache, name_comparator)
         return task
 
     @handle_route_error
@@ -1131,9 +1134,3 @@ class KitsuClient(ProdTrackerClient):
         gazu.shot.get_shot.clear_cache()
         gazu.shot.get_shot_url.clear_cache()
         gazu.shot.get_shot_by_name.clear_cache()
-
-    def get_task_by_id(self):
-        gazu.task.get_task_by_entity
-
-
-
