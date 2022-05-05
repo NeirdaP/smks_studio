@@ -372,3 +372,22 @@ class AssetProductTask(ProductTask):
 
     def title(self):
         return "%s %s" % (self._asset.name().title(), self.name().title())
+
+    def get_prod_tracker_task(self):
+
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+
+        prod_tracker = self.root().project().production_tracker_client()
+        asset = self.get_asset()
+        try:
+            task_dict = prod_tracker.get_task_of_asset_by_name(
+                task_name=self.name(),
+                asset_name=asset.name(),
+                name_comparator=self.conform_task_name_for_prod_tracker
+            )
+            return task_dict
+        except InvalidIDError as e:
+            logger.debug(e)
+            return dict()
