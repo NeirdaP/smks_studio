@@ -679,7 +679,7 @@ class KitsuClient(ProdTrackerClient):
                                  format(sequence_name, episode_dict['name']))
         return sequence
 
-    def get_asset_task_by_name(self, task_name, asset_name, name_comparator=None):
+    def get_task_of_asset_by_name(self, task_name, asset_name, name_comparator=None):
         """
         Get a task of a given asset.
         :param str task_name: Name of the task
@@ -859,7 +859,7 @@ class KitsuClient(ProdTrackerClient):
                     task_type = gazu.task.get_task_type(task_id)
                 except gazu.exception.RouteNotFoundException:
                     continue
-                if task_type.get("for_entity") == "Shot":
+                if task_type.get("for_shots"):
                     gazu.task.new_task(shot, task_type)
         else:
             for task in tasks:
