@@ -65,7 +65,7 @@ class SmksTaskStatusChoice(SmksChoiceValue):
         prod_tracker = project.production_tracker_client()
         if not prod_tracker.is_connected() \
                 or not self._get_prod_tracker_task():
-            logger.debug("{} not connected to prod tracker".format(self.get_task().name()))
+            logger.debug("{} not connected to prod tracker".format(self.get_task().oid()))
             self._task_status_connected = False
             return
 
