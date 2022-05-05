@@ -87,8 +87,9 @@ class SmksTaskStatusChoice(SmksChoiceValue):
         return self.colors_dict
 
     def _fill_ui(self, ui):
-        from smks_studio.utils.color import VALID_COLOR, SECONDARY_COLOR
         super(SmksTaskStatusChoice, self)._fill_ui(ui)
+        from smks_studio.utils.color import VALID_COLOR, SECONDARY_COLOR
+        # Display a tooltip whether a prod tracker is connected or not
         if self.is_task_connected():
             prod_tracker = self.root().project().production_tracker_client()
             ui["icon"] = prod_tracker.ICON
@@ -99,9 +100,16 @@ class SmksTaskStatusChoice(SmksChoiceValue):
             ui["tooltip"] = "Task status<br> <font style='color:{}'> " \
                             "Not connected to prod tracker".format(SECONDARY_COLOR)
 
-        current_user = self.root().session().cmds.Flow.current_user()
-        if current_user["type"] < UserType.PROD:
-            ui["editable"] = False
+        ui["editable"] = self.is_editable()
+
+    def is_editable(self):
+        """
+        You can overwrite this method to make the Combo Box editable by the user, by returning True or False
+        Returning True makes it editable, False makes it not editable.
+        :return: True or False
+        :rtype: bool
+        """
+        return False
 
     def is_task_connected(self):
         return self._task_status_connected
