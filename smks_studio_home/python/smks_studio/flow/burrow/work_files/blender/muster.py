@@ -551,6 +551,9 @@ class LookdevLastFrameValue(muster_submit.MontageValue):
     def get_montage(self):
         return None
 
+    def get_unset_value(self):
+        return None
+
     def get_montage_value(self, montage):
         from smks_studio.flow.burrow.project.asset import CharTask
         if isinstance(self._work._asset, CharTask):
@@ -564,6 +567,9 @@ class LookdevFirstFrameValue(muster_submit.MontageValue):
     def get_montage(self):
         return None
 
+    def get_unset_value(self):
+        return None
+
     def get_montage_value(self, montage):
         return 1
 
@@ -573,8 +579,19 @@ class LookdevSequenceSettingsGroup(SequenceSettingsGroup):
     last = flow.Param(None, LookdevLastFrameValue)
 
 
-class LookdevMusterGroup(BlenderMusterGroup):
+class SubmitLoodevRender(SubmitBlenderRender):
     sequence_settings = flow.Child(LookdevSequenceSettingsGroup)
+
+
+class LookdevMusterGroup(BlenderMusterGroup):
+    """
+    TODO: you did shit man, why did you do this ! little scumbag.
+    Stop to be a dev
+    """
+    submit = flow.Child(SubmitLoodevRender)
+    
+    def get_settings(self):
+        return super(LookdevMusterGroup, self).get_settings()
 
     def get_dept(self):
         return 'Lookdev'
