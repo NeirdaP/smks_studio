@@ -345,3 +345,14 @@ class RenderFolder(ReviewableFolder):
     def get_extension(self):
         return self.render.render.settings.sequence_settings.extension.resolved()
 
+    def get_direct_read_path(self, revision_path=False, in_repo=False):
+        disk_mapping = {
+            "P:\\": "s\\\\supafileserver.supamonks.local\\",
+            "M:\\": "\\\\supafileserver2.supamonks.local\\",
+            "Q:\\": "\\\\supafileserver3.supamonks.local\\"
+        }
+        path = super(RenderFolder, self).get_direct_read_path(revision_path, in_repo)
+        for disk, server_path in disk_mapping.items():
+            path.replace(disk, server_path)
+
+        return path
