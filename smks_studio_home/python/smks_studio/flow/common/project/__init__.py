@@ -132,7 +132,7 @@ class SmksProject(SmksObject, FolderMixin):
         monkey_patch = flow.Child(MonkeyPatch)
         environments = flow.Child(EnvironmentManager)
 
-    def production_tracker_client(self, auto_connect=True):
+    def production_tracker_client(self, auto_connect=False):
         return None
 
     def versioning_system(self):
@@ -179,12 +179,12 @@ class SmksProject(SmksObject, FolderMixin):
         else:
             return store_path
 
-        try:
-            default_path = os.environ["USERPROFILE"]
-        except KeyError:
-            default_path = os.path.expanduser('~')
-        logging.getLogger('kabaret.smks_studio') \
-            .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
+        # try:
+        #     default_path = os.environ["USERPROFILE"]
+        # except KeyError:
+        #     default_path = os.path.expanduser('~')
+        # logging.getLogger('kabaret.smks_studio') \
+        #     .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
 
         return store_path
 
