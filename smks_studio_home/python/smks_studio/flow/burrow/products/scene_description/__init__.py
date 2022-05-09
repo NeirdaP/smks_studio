@@ -78,10 +78,10 @@ class SceneDescriptionJson(Product):
         for item in self._asset.casting.mapped_items():
             casted = item.casted.get()
             reference_id = item.reference_id.get()
-            try :
+            try:
                 sd["casting"][reference_id] = self.get_asset_info(reference_id, casted.name())
             except RuntimeError:
-                raise RuntimeError(reference_id + " is invalid in the scene" )
+                raise RuntimeError(reference_id + " is invalid in the scene")
             
             if not sd["casting"][reference_id]:
                 worker.warning("Cannot find any object corresponding to %s" % reference_id)
