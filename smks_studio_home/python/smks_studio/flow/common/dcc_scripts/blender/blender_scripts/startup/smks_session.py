@@ -77,7 +77,11 @@ class BlenderMessageBoxLogger(logging.Handler):
             self.layout.label(text=message)
 
         print(info_level, cls.LEVEL_TO_ICON[info_level], message)
-        context = bpy.context.copy()
+        try:
+            context = bpy.context.copy()
+        except AttributeError:  # GUI is not available
+            # RestrictContext has no attribute copy
+            return
         try:
             window = bpy.context.window_manager.windows[0]
         except:
