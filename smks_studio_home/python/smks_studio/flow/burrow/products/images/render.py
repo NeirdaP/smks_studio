@@ -319,4 +319,4 @@ class BlenderRenderProduct(RenderProduct):
         self.send_to_prod_tracker.burn_in.set(False)
 
     def get_main_exr_layer(self):
-        return "Master.Combined"
+        return "rgba"

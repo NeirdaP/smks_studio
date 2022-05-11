@@ -503,8 +503,8 @@ class SendToProdTracker(ProdTrackerAction):
         """
         import glob
         import json
-        import shutil
         import tempfile
+        from smks_studio.utils.file import copy_file
 
         source_path = self._product.get_direct_read_path()
         directory = os.path.dirname(source_path)
@@ -549,7 +549,7 @@ class SendToProdTracker(ProdTrackerAction):
         ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, movie_format,
                                       sounds=sounds, **parameters)
         try:
-            shutil.copyfile(movie_path, self._product.movie.path())
+            copy_file(movie_path, self._product.movie.path())
         except AttributeError as e:
             logger.error(e)
         else:

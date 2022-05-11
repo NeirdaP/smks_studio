@@ -528,7 +528,7 @@ class ConvertVideo(object):
         import subprocess
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
-        args = [cls.executable(), '-hide_banner']
+        args = [cls.executable(), '-hide_banner', '-loglevel', 'error']
         if os.path.isdir(source_path):
             args += ['-f', 'image2']
             if frame_rate:
@@ -659,7 +659,8 @@ class ConvertVideo(object):
             sounds = []
 
         maps = []
-        args = [cls.executable(), '-hide_banner']
+        args = [cls.executable(), '-hide_banner', '-loglevel', 'error']
+
         args += ['-f', 'image2', '-r', str(frame_rate)]
         if not sound_file and sounds is None:
             sound_file = cls.find_audio_file(directory)
@@ -781,7 +782,8 @@ class ConvertVideo(object):
                                                     double_audio=False, sounds=None, layer=None, gamma=None):
         from smks_studio.utils.time import frames_to_timecode, str_timecode
         maps = []
-        args = [cls.executable(), '-hide_banner']
+        args = [cls.executable(), '-hide_banner', '-loglevel', 'error']
+
 
         if not sounds:
             sounds = []
