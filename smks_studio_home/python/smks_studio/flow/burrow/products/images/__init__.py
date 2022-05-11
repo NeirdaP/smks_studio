@@ -445,6 +445,9 @@ class SendToProdTracker(ProdTrackerAction):
     _task = flow.Parent(3)
     _tasks = flow.Parent(4)
 
+    _shot = flow.Parent(5)
+    _sequence = flow.Parent(7)
+    _film = flow.Parent(9)
     publish_message = SmksRelative().ui(icon="message")
     conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
 
@@ -479,7 +482,7 @@ class SendToProdTracker(ProdTrackerAction):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
         fps = project.get_settings().image.frame_rate.get()
-        movie_path = self.create_preview_movie(preset, fps, supa_burnin=True)
+        movie_path = self.create_preview_movie(preset, fps)
 
         if status:
             task_status = status
@@ -490,169 +493,9 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker.add_preview(prod_tracker_task_id, movie_path,
                                  task_status=task_status, comment=comment)
 
-    @classmethod
-    def generate_supa_burnin_command(cls,
-                                     date,
-                                     version,
-                                     user,
-                                     project_name,
-                                     sequence_name,
-                                     shot_name,
-                                     task_name,
-                                     fps,
-                                     start_frame,
-                                     end_frame,
-                                     camera_name=None,
-                                     camera_lens=None,
-                                     timecode=False
-                                     ):
-        """
-        WARNING: you need to define the output manually at the end of the command
-        :param timecode:
-        :param camera_lens:
-        :param work_name:
-        :param date:
-        :param version:
-        :param user:
-        :param project_name:
-        :param sequence_name:
-        :param shot_name:
-        :param task_name:
-        :param camera_name:
-        :param fps:
-        :param start_frame:
-        :param end_frame:
-        :return:
-        """
-        from kabaret.app import resources
-        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
-        # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
-        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
-        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
-
-        # Padding
-        # So there are y padding at the top and h-ih-y a the bottom
-        filter = "[0:v]pad=w=iw:h=140+ih:x=0:y=70:color=black[vid]"
-        # Date
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text=date,
-            font=font_bold,
-            font_size=15,
-            x=40,
-            y=11
-        )
-        # Version
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text="Version\\: {}".format(version),
-            font=font_bold,
-            x=40,
-            y=28,
-            font_size=15,
-            font_color="white"
-        )
-        # Username
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text="User\\: {}".format(user),
-            font=font_bold,
-            x=40,
-            y=47,
-            font_size=15,
-            font_color="white"
-        )
-        # Project name
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text=project_name,
-            font=font_extrabold,
-            x="(w/2)-(tw/2)",
-            y=13,
-            font_size=21,
-            font_color="white"
-        )
-        # Task name
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text=task_name,
-            font=font_bold,
-            x="(w/2)-(tw/2)",
-            y=39,
-            font_size=18,
-            font_color="white"
-        )
-        # Frame rate
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text="FPS\\: {}".format(fps),
-            font=font_bold,
-            x="w-w/4",
-            y="h-40",
-            font_size=18,
-            font_color="white"
-        )
-        if timecode:
-            # Timecode
-            filter += "," + ConvertVideo.generate_drawtext_filter(
-                font=font_bold,
-                x="w-300",
-                y="h-35",
-                font_size=18,
-                font_color="white",
-                frame_rate=fps
-            )
-        # Current frame number
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            font=font_bold,
-            x="w-tw-40",
-            y="h-56",
-            font_size=24,
-            font_color="white",
-            text="%{frame_num}",
-            start_number=start_frame
-        )
-        # Start-End frame
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            font=font_bold,
-            x="w-tw-40",
-            y="h-35",
-            font_size=18,
-            font_color="white",
-            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame)
-        )
-        # Sequence name, shot name
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            font=font_bold,
-            x="40",
-            y="h-45",
-            font_size=30,
-            font_color="white",
-            text="{} {}".format(sequence_name, shot_name)
-        )
-        if camera_lens:
-            # Camera lens
-            filter += "," + ConvertVideo.generate_drawtext_filter(
-                font=font_bold,
-                x="w-300",
-                y="40",
-                font_size=18,
-                font_color="white",
-                text="Lens\\: {}".format(camera_lens)
-            )
-        # Camera name
-        if camera_name:
-            filter += "," + ConvertVideo.generate_drawtext_filter(
-                text="Camera\\: {}".format(camera_name),
-                font=font_bold,
-                x="w-300",
-                y="15",
-                font_size=18,
-                font_color="white"
-            )
-        # Scale and overlay of the logo : it must been set as the 2nd input
-        # Here we intentionaly remove the ouput to permit to choose the name after
-        filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
-        return filter
-
-    def create_preview_movie(self, preset, fps, supa_burnin=False):
+    def create_preview_movie(self, preset, fps):
         """
         Creates a preview movie with the images contained in the product folder
-        :param supa_burnin: Option to add supa burnin to the preview (burn into image)
         :param preset: preset to convert the movie to
         :param int fps: fps of the created movie
         :return: path of the created movie
@@ -660,14 +503,13 @@ class SendToProdTracker(ProdTrackerAction):
         """
         import glob
         import json
-        import shutil
         import tempfile
-        from time import strftime
-        from time import gmtime
+        from smks_studio.utils.file import copy_file
 
-        source_path, start, duration = self.get_product_images_info()
+        source_path = self._product.get_direct_read_path()
         directory = os.path.dirname(source_path)
 
+        source_path, start, duration = self.get_product_images_info()
         meta_files = glob.glob1(directory, "*.meta")
         meta_file = os.path.join(directory, meta_files[0]) if meta_files else ''
 
@@ -697,28 +539,17 @@ class SendToProdTracker(ProdTrackerAction):
             parameters["output_encode_mode"] = "veryslow"
 
         ext = os.path.splitext(source_path)[-1]
-        if ext == ".exr":
+        if ext == "exr":
             parameters["layer"] = self._product.get_main_exr_layer()
             parameters["gamma"] = 2.2
 
         movie_path = tempfile.NamedTemporaryFile(suffix=".{}".format(movie_format, delete=False)).name
         sounds = self.get_sounds()
 
-        if supa_burnin:
-            parameters["supa_burnin"] = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
-                                                                          version=self._product.get_valid_versions()[1],
-                                                                          user=self.root().session().cmds.Flow.current_user()['full_name'],
-                                                                          project_name=self._film.name(),
-                                                                          task_name=self._task.name(),
-                                                                          sequence_name=self._sequence.name(),
-                                                                          shot_name=self._shot.name(),
-                                                                          fps=fps,
-                                                                          start_frame=start,
-                                                                          end_frame=start+duration-1)
         ConvertVideo.convert_sequence(source_path, start, duration, fps, movie_path, movie_format,
                                       sounds=sounds, **parameters)
         try:
-            shutil.copyfile(movie_path, self._product.movie.path())
+            copy_file(movie_path, self._product.movie.path())
         except AttributeError as e:
             logger.error(e)
         else:
@@ -728,31 +559,20 @@ class SendToProdTracker(ProdTrackerAction):
         return movie_path
 
     def get_product_images_info(self):
-
         """
         :return: tuple (sequence directory, start frame, duration)
         """
         import shutil
-        import tempfile
         from smks_studio.utils.file import is_image, get_sequence_pattern, get_frame_id
-        from smks_studio.utils.file import copy_file, copy_folder
         folder = self._product.folder
+
         product = folder.default_product(force_update=True)
         if not product: 
             product = folder.products(True, True)
             if not product:
                 raise RuntimeError("Cannot find images !")
             product = product[0]
-
-        # Copy images to a temp folder to not create placeholders in the render folder
-        # in case there are missing frames
-        tmp_folder_path = tempfile.mkdtemp()
-        tmp_folder_path = copy_folder(self._product.get_direct_read_path(), tmp_folder_path)
-
-        product_basename = os.path.basename(product[1])
-        tmp_product_path = "{}/{}".format(tmp_folder_path, product_basename)
-        source_path = get_sequence_pattern(tmp_product_path)
-
+        source_path = get_sequence_pattern(product[1])
         start = product[2]
         duration = product[3] - product[2] + 1
         current_frame = start
@@ -769,7 +589,7 @@ class SendToProdTracker(ProdTrackerAction):
                     if supa_logo:
                         while frame > current_frame + 1:
                             basename = file.split('.')[0]
-                            shutil.copyfile(supa_logo, os.path.join(directory, "%s.%04d%s" %
+                            shutil.copyfile(supa_logo, os.path.join(directory, "%s.%s%s" %
                                                          (basename, current_frame+1, ext))
                                             )
                             current_frame += 1
@@ -807,7 +627,7 @@ class SendToProdTracker(ProdTrackerAction):
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         prod_tracker = self.root().project().production_tracker_client()
         try:
-            asset = prod_tracker.get_asset_task_by_name(task_name, asset_name)
+            asset = prod_tracker.get_task_of_asset_by_name(task_name, asset_name)
 
         except InvalidIDError as e:
             logger.debug(e)

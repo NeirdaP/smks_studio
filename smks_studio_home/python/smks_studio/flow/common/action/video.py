@@ -10,7 +10,6 @@ import platform
 import subprocess
 
 from kabaret import flow
-from kabaret.app import resources
 
 from .edit_action import EditAction, ExtensionBasedEditAction
 
@@ -363,7 +362,7 @@ class ConvertVideo(object):
 
     @classmethod
     def executable(cls):
-        return r"I:\bin\ffmpeg\current\bin\ffmpeg.exe"
+        return r"I:\bin\ffmpeg\2021-ga423bc9dc2-win64\bin\ffmpeg.exe"
 
     @classmethod
     def is_valid_video(cls, file):
@@ -394,42 +393,6 @@ class ConvertVideo(object):
                     image.save(placeholder_file)
             return placeholder_file
         return cls.PLACEHOLDER_IMAGE
-
-    @classmethod
-    def generate_drawtext_filter(cls, text="", font="Arial",
-                                 font_size=18, x="0", y="0", font_color="white",
-                                 frame_rate="24",
-                                 start_number=None):
-        """
-        :param start_number:
-        :param frame_rate:
-        :param text:
-        :param font:
-        :param font_size:
-        :param str or int x:
-        :param str or int y:
-        :param font_color:
-        :return:
-        """
-        base_cmd = "[vid]drawtext='" \
-                   "fontfile={font}:" \
-                   "fontsize={font_size}:" \
-                   "x={x}:y={y}:" \
-                   "fontcolor={font_color}".format(font=font,
-                                                   font_size=font_size,
-                                                   x=x, y=y, font_color=font_color)
-        if text:
-            if start_number:
-                return base_cmd + ":text={text}:" \
-                                  "start_number={start_number}'[vid]".format(text=text,
-                                                                             start_number=start_number)
-            else:
-                return base_cmd + ":text={text}'[vid]".format(text=text)
-        elif frame_rate:
-            return base_cmd + ":timecode=00\\:00\\:01\\:00:" \
-                              "timecode_rate={frame_rate}'[vid]".format(x=x,
-                                                                        y=y,
-                                                                        frame_rate=frame_rate)
 
     @classmethod
     def get_pattern_from_sequence_directory(cls, source_path):
@@ -565,7 +528,7 @@ class ConvertVideo(object):
         import subprocess
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
-        args = [cls.executable(), '-hide_banner', '-loglevel', 'info']
+        args = [cls.executable(), '-hide_banner', '-loglevel', 'error']
         if os.path.isdir(source_path):
             args += ['-f', 'image2']
             if frame_rate:
@@ -662,11 +625,8 @@ class ConvertVideo(object):
                                                output_encode_mode="", video_bits_rate=0,
                                                output_audio_codec="", output_audio_samples="",
                                                audio_sampling_frequency=0, audio_bits_rate=0,
-                                               double_audio=False, sounds=None, layer=None, gamma=None,
-                                               supa_burnin=None, burnin_logo=None):
+                                               double_audio=False, sounds=None, layer=None, gamma=None):
         """
-        :param burnin_logo: Logo path for the supa burn in
-        :param supa_burnin: Ffmpeg command for filter_complex that will add a burn in (burn into image)
         :param pattern:
         :param start:
         :param destination_path:
@@ -699,10 +659,7 @@ class ConvertVideo(object):
             sounds = []
 
         maps = []
-        args = [cls.executable(), '-hide_banner', '-loglevel', 'info']
-
-        if pattern.endswith('.exr'):  # Convert linear to RGB
-            args += ["-apply_trc", "iec61966_2_1"]
+        args = [cls.executable(), '-hide_banner', '-loglevel', 'error']
 
         args += ['-f', 'image2', '-r', str(frame_rate)]
         if not sound_file and sounds is None:
@@ -716,16 +673,7 @@ class ConvertVideo(object):
             args += ['-layer', layer]
 
         args += ['-i', os.path.relpath(pattern, directory)]
-
-        output_name = "[vid]"
-
-        maps += ['-map', output_name]
-
-        if supa_burnin:
-            if not burnin_logo:
-                burnin_logo = resources.get("icons.gui",
-                                            "SUPAMONKS-LOGO_small.png")
-            args += ['-i', burnin_logo]
+        maps += ['-map', '0:v']
 
         if input_decode_mode:
             args += ['-crf', '28']
@@ -742,8 +690,8 @@ class ConvertVideo(object):
             args += ['-metadata:s:a', 'language=fra']
             input_id += 1
 
-        filter_complex = ''
         if sounds:
+            filter = ''
             nb_sounds = len(sounds)
             mixout = ''.join('[a%d]' % (input_id+id) for id in range(nb_sounds)) + \
                      "amix=inputs=%d:duration=longest,volume=%d" % (nb_sounds, nb_sounds+1)
@@ -763,29 +711,21 @@ class ConvertVideo(object):
                 source_start = source_start + sound.get("source_start", 0)
                 start_timecode = frames_to_timecode(source_start, frame_rate)
                 if sum(start_timecode) > 1:
-                    args += ["-ss", str(source_start / frame_rate)]  # Start frame needs to be set before -i
+                    args += ["-ss", str(source_start / frame_rate)] # Start frame needs to be set before -i
 
-                args += ['-i', sound["path"]]
+                args += ['-i', sound["path"]] 
                 source_end = source_end + sound.get("source_end", 0)
                 end_timecode = frames_to_timecode(min(source_end-source_start, duration), frame_rate)
                 if sum(end_timecode) > 1:
                     args += ["-t", str_timecode(end_timecode)]
 
-                filter_complex += "[%d]adelay=%d|%d[a%d];" % \
-                                  (input_id, offset, offset, input_id)
+                filter += "[%d]adelay=%d|%d[a%d];" % \
+                          (input_id, offset, offset, input_id)
                 input_id += 1
 
-            filter_complex += mixout
+            filter += mixout
+            maps += ['-filter_complex', filter]
             maps += ['-metadata:s:a', 'language=fra']
-
-        if supa_burnin:
-            # We need to add the output name at the end of the Supa_burnin
-            if filter_complex:
-                filter_complex += "," + supa_burnin + output_name
-            else:
-                filter_complex = supa_burnin + output_name
-
-        maps += ['-filter_complex', filter_complex]
 
         args += maps
         args += ['-f', output_video_format]
@@ -831,18 +771,18 @@ class ConvertVideo(object):
 
     @classmethod
     def build_multi_sequences_conversion_command_args(cls, sequences, destination_path,
-                                                      output_video_format,
-                                                      duration=0, resolution=(0, 0),
-                                                      sound_file="", input_decode_mode="",
-                                                      output_video_codec="",
-                                                      output_pixel_format="",
-                                                      output_encode_mode="", video_bits_rate=0,
-                                                      output_audio_codec="", output_audio_samples="",
-                                                      audio_sampling_frequency=0, audio_bits_rate=0,
-                                                      double_audio=False, sounds=None, layer=None, gamma=None):
+                                                    output_video_format,
+                                                    duration=0, resolution=(0, 0),
+                                                    sound_file="", input_decode_mode="",
+                                                    output_video_codec="",
+                                                    output_pixel_format="",
+                                                    output_encode_mode="", video_bits_rate=0,
+                                                    output_audio_codec="", output_audio_samples="",
+                                                    audio_sampling_frequency=0, audio_bits_rate=0,
+                                                    double_audio=False, sounds=None, layer=None, gamma=None):
         from smks_studio.utils.time import frames_to_timecode, str_timecode
         maps = []
-        args = [cls.executable(), '-hide_banner', '-loglevel', 'info']
+        args = [cls.executable(), '-hide_banner', '-loglevel', 'error']
 
 
         if not sounds:
@@ -993,7 +933,7 @@ class ConvertVideo(object):
                          output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
                          output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
                          double_audio=False, sounds=None, layer=None,
-                         gamma=None, supa_burnin=None):
+                         gamma=None):
         """
         :param pattern:
         :param start:
@@ -1019,15 +959,13 @@ class ConvertVideo(object):
         :param gamma:
         :return:
         """
-
         command_args = ConvertVideo.build_sequence_conversion_command_args(
             pattern, start, destination_path,
             output_video_format, frame_rate, duration,
             resolution, sound_file, input_decode_mode,
             output_video_codec, output_pixel_format,
             output_encode_mode, video_bits_rate, output_audio_codec, output_audio_samples,
-            audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds, layer=layer, gamma=gamma,
-            supa_burnin=supa_burnin
+            audio_sampling_frequency, audio_bits_rate, double_audio, sounds=sounds, layer=layer, gamma=gamma
         )
 
         logging.getLogger('kabaret.organ.file').debug(repr(command_args))
@@ -1035,10 +973,10 @@ class ConvertVideo(object):
 
     @classmethod
     def convert_multi_sequences(cls, sequences, destination_path, output_video_format, duration=0,
-                                resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
-                                output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
-                                output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
-                                double_audio=False, sounds=None, layer=None, gamma=None):
+                         resolution=(0, 0), sound_file="", input_decode_mode="", output_video_codec="",
+                         output_pixel_format="", output_encode_mode="", video_bits_rate=0, output_audio_codec="",
+                         output_audio_samples="", audio_sampling_frequency=0, audio_bits_rate=0,
+                         double_audio=False, sounds=None, layer=None, gamma=None):
         import shutil
         from smks_studio.utils import file as file_utils
 
@@ -1076,7 +1014,7 @@ class ConvertVideo(object):
                 for file in os.listdir(seq_dir):
                     if file_utils.is_audio(file):
                         file_utils.copy_file(os.path.join(seq_dir, file), cwd,
-                                             if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug)
+                                         if_exists_behavior=file_utils.UPDATE_IF_EXISTS, logger=logger.debug)
                 sound['path'] = os.path.basename(sound['path'])
         else:
             cwd = os.path.dirname(cls.executable())
