@@ -46,7 +46,7 @@ class GetKeyLights(SmksAction):
     def allow_context(self, context):
         return True
 
-class AddAnimInput(SmksAction):
+class AddAnimInputs(SmksAction):
     """
     Add all inputs from task Anim and the camera baked from the task Camera (it also updates the input)
     """
@@ -63,10 +63,11 @@ class AddAnimInput(SmksAction):
         for product in cam_task.products.mapped_items():
             if isinstance(product, CameraBaked):
                 self._task.send_product_to_task(product, task_types=[type(self._task)])
+        self._task.input.touch()
 
 class BaseLightingInputs(ShotInputs):
 
-    add_anim_input = flow.Child(AddAnimInput)
+    add_anim_inputs = flow.Child(AddAnimInputs)
 
 class DispatcherTask(ShotProductTask):
     """
@@ -280,6 +281,24 @@ class BaseLightingTask(DispatcherTask):
 
             if fx_cache:
                 self.copy_fx_cache(fx_cache, product, new_product)
+
+    def send_product_to_task(self, product, task_types=None):
+
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorAnimBaked
+        from smks_studio.flow.burrow.products.maya.baked import MayaActorLayoutBaked
+
+        for task_type in task_types:
+            task = self.get_shot().get_task_of_type(task_type, create=True, strict=True)
+            task.inputs.update_from_casting()
+
+            # Add as inputs
+            input = task.inputs.add_input_from_product(product)
+
+            # write inputs attribute from product
+            if isinstance(product, MayaActorAnimBaked):
+                input.namespace.set(product.namespace.get())
+            elif isinstance(product, MayaActorLayoutBaked):
+                input.namespace.set(product.assets_linked.get())
 
 
 class ConfoAnimTask(BaseLightingTask):
