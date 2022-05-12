@@ -346,7 +346,7 @@ class SendToProdTracker(ProdTrackerAction):
             parameters["output_encode_mode"] = "veryslow"
 
         ext = os.path.splitext(source_path)[-1]
-        if ext == "exr":
+        if ext == ".exr":
             parameters["layer"] = self._product.get_main_exr_layer()
             parameters["gamma"] = 2.2
 
