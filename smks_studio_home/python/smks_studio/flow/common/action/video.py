@@ -362,7 +362,7 @@ class ConvertVideo(object):
 
     @classmethod
     def executable(cls):
-        return r"I:\bin\ffmpeg\2021-ga423bc9dc2-win64\bin\ffmpeg.exe"
+        return r"I:\bin\ffmpeg\current\bin\ffmpeg.exe"
 
     @classmethod
     def is_valid_video(cls, file):
@@ -528,7 +528,7 @@ class ConvertVideo(object):
         import subprocess
         from smks_studio.utils.time import frames_to_timecode, str_timecode
 
-        args = [cls.executable(), '-hide_banner', '-loglevel', 'error']
+        args = [cls.executable(), '-hide_banner', '-loglevel', 'info']
         if os.path.isdir(source_path):
             args += ['-f', 'image2']
             if frame_rate:
@@ -659,7 +659,10 @@ class ConvertVideo(object):
             sounds = []
 
         maps = []
-        args = [cls.executable(), '-hide_banner', '-loglevel', 'error']
+        args = [cls.executable(), '-hide_banner', '-loglevel', 'info']
+
+        if pattern.endswith('.exr'):
+            args += ["-apply_trc", "iec61966_2_1"]
 
         args += ['-f', 'image2', '-r', str(frame_rate)]
         if not sound_file and sounds is None:
@@ -782,7 +785,7 @@ class ConvertVideo(object):
                                                     double_audio=False, sounds=None, layer=None, gamma=None):
         from smks_studio.utils.time import frames_to_timecode, str_timecode
         maps = []
-        args = [cls.executable(), '-hide_banner', '-loglevel', 'error']
+        args = [cls.executable(), '-hide_banner', '-loglevel', 'info']
 
 
         if not sounds:
