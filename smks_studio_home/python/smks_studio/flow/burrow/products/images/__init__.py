@@ -534,7 +534,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         # Padding
         # So there are y padding at the top and h-ih-y a the bottom
-        filter = "[0:v]pad=w=20+iw:h=140+ih:x=10:y=70:color=black[vid]"
+        filter = "[0:v]pad=w=iw:h=140+ih:x=10:y=70:color=black[vid]"
         # Date
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text=date,
@@ -550,7 +550,8 @@ class SendToProdTracker(ProdTrackerAction):
             x=40,
             y=28,
             font_size=15,
-            font_color="white")
+            font_color="white"
+        )
         # Username
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text="User\\: {}".format(user),
@@ -558,7 +559,8 @@ class SendToProdTracker(ProdTrackerAction):
             x=40,
             y=47,
             font_size=15,
-            font_color="white")
+            font_color="white"
+        )
         # Project name
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text=project_name,
@@ -566,7 +568,8 @@ class SendToProdTracker(ProdTrackerAction):
             x="(w/2)-(tw/2)",
             y=13,
             font_size=21,
-            font_color="white")
+            font_color="white"
+        )
         # Task name
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text=task_name,
@@ -574,7 +577,8 @@ class SendToProdTracker(ProdTrackerAction):
             x="(w/2)-(tw/2)",
             y=39,
             font_size=18,
-            font_color="white")
+            font_color="white"
+        )
         # Frame rate
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text="FPS\\: {}".format(fps),
@@ -582,7 +586,8 @@ class SendToProdTracker(ProdTrackerAction):
             x="w-w/4",
             y="h-40",
             font_size=18,
-            font_color="white")
+            font_color="white"
+        )
         if timecode:
             # Timecode
             filter += "," + ConvertVideo.generate_drawtext_filter(
@@ -591,7 +596,8 @@ class SendToProdTracker(ProdTrackerAction):
                 y="h-35",
                 font_size=18,
                 font_color="white",
-                frame_rate=fps)
+                frame_rate=fps
+            )
         # Current frame number
         filter += "," + ConvertVideo.generate_drawtext_filter(
             font=font_bold,
@@ -600,7 +606,8 @@ class SendToProdTracker(ProdTrackerAction):
             font_size=24,
             font_color="white",
             text="%{frame_num}",
-            start_number=start_frame)
+            start_number=start_frame
+        )
         # Start-End frame
         filter += "," + ConvertVideo.generate_drawtext_filter(
             font=font_bold,
@@ -608,7 +615,8 @@ class SendToProdTracker(ProdTrackerAction):
             y="h-35",
             font_size=18,
             font_color="white",
-            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame))
+            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame)
+        )
         # Sequence name, shot name
         filter += "," + ConvertVideo.generate_drawtext_filter(
             font=font_bold,
@@ -616,7 +624,8 @@ class SendToProdTracker(ProdTrackerAction):
             y="h-45",
             font_size=30,
             font_color="white",
-            text="{} {}".format(sequence_name, shot_name))
+            text="{} {}".format(sequence_name, shot_name)
+        )
         if camera_lens:
             # Camera lens
             filter += "," + ConvertVideo.generate_drawtext_filter(
@@ -625,7 +634,8 @@ class SendToProdTracker(ProdTrackerAction):
                 y="40",
                 font_size=18,
                 font_color="white",
-                text="Lens\\: {}".format(camera_lens))
+                text="Lens\\: {}".format(camera_lens)
+            )
         # Camera name
         if camera_name:
             filter += "," + ConvertVideo.generate_drawtext_filter(
@@ -634,7 +644,8 @@ class SendToProdTracker(ProdTrackerAction):
                 x="w-300",
                 y="15",
                 font_size=18,
-                font_color="white")
+                font_color="white"
+            )
         # Scale and overlay of the logo : it must been set as the 2nd input
         # Here we intentionaly remove the ouput to permit to choose the name after
         filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
