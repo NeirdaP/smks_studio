@@ -534,7 +534,7 @@ class SendToProdTracker(ProdTrackerAction):
 
         # Padding
         # So there are y padding at the top and h-ih-y a the bottom
-        filter = "[0:v]pad=w=iw:h=140+ih:x=10:y=70:color=black[vid]"
+        filter = "[0:v]pad=w=iw:h=140+ih:x=0:y=70:color=black[vid]"
         # Date
         filter += "," + ConvertVideo.generate_drawtext_filter(
             text=date,
