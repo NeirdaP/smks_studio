@@ -545,7 +545,7 @@ class SendToProdTracker(ProdTrackerAction):
         )
         # Version
         filter += "," + ConvertVideo.generate_drawtext_filter(
-            text="Version \\: {}".format(version),
+            text="Version\\: {}".format(version),
             font=font_bold,
             x=40,
             y=28,
