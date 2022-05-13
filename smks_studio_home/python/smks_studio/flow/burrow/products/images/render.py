@@ -300,8 +300,11 @@ class RenderProduct(FolderProduct):
         return super(RenderProduct, self).summary()
 
 
-class SendBlenderRenderToProdTracker(SendRenderToProdTracker):
-    _task = flow.Parent(3)
+class SendLightingRenderToProdTracker(SendRenderToProdTracker):
+    """
+    Override of SendRenderToProdTracker to get the sounds from the shot, and disable burn in
+    as it is not supported on EXRs
+    """
     _shot = flow.Parent(5)
 
     burn_in = flow.Param(False).ui(hidden=True)
@@ -310,13 +313,27 @@ class SendBlenderRenderToProdTracker(SendRenderToProdTracker):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
-class BlenderRenderProduct(RenderProduct):
+class SendLookdevRenderToProdTracker(SendLightingRenderToProdTracker):
+    """
+    Override of SendLightingRenderToProdTracker to remove sounds as lookdev does not have sound
+    """
 
-    send_to_prod_tracker = flow.Child(SendBlenderRenderToProdTracker)
+    def get_sounds(self):
+        return
+
+
+class BlenderLightingRenderProduct(RenderProduct):
+
+    send_to_prod_tracker = flow.Child(SendLightingRenderToProdTracker)
 
     def __init__(self, parent, name):
-        super(BlenderRenderProduct, self).__init__(parent, name)
+        super(BlenderLightingRenderProduct, self).__init__(parent, name)
         self.send_to_prod_tracker.burn_in.set(False)
 
     def get_main_exr_layer(self):
-        return "rgba"
+        return "ViewLayer.Combined"
+
+
+class BlenderLookdevRenderProduct(BlenderLightingRenderProduct):
+    send_to_prod_tracker = flow.Child(SendLookdevRenderToProdTracker)
+

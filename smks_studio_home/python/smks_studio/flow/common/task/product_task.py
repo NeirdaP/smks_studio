@@ -461,7 +461,7 @@ class ProductTask(Task):
         return dict()
 
     @classmethod
-    def conform_task_name_for_prod_tracker(cls, smks_task_name, prod_tracker_task_name):
+    def conform_name_for_prod_tracker(cls, smks_task_name, prod_tracker_task_name):
         """
         Function that will be given to some functions of prod tracker client
         This allows us some flexibility when looking for existing tasks in prod tracker
