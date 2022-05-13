@@ -299,7 +299,7 @@ class Task(SmksObject, FolderMixin):
 
     _thumbnail = flow.Child(TaskThumbnail)
 
-    status = flow.Param("", SmksTaskStatusChoice).ui(hidden=True)
+    status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
     assigned = flow.Child(AssignedUser).ui(hidden=True)
 
@@ -319,12 +319,6 @@ class Task(SmksObject, FolderMixin):
 
     with flow.group("Tech"):
         change_type = flow.Child(ChangeTaskTypeAction)
-    
-    def __init__(self, parent, name):
-        super(Task, self).__init__(parent, name)
-        if isinstance(self.status, SmksTaskStatusChoice):
-            if self.status.is_task_connected():
-                self.status.set_task_status_from_prod_tracker()
 
     def update_from_prod_tracker(self):
         """
@@ -365,12 +359,6 @@ class Task(SmksObject, FolderMixin):
 
     def get_additional_status(self):
         return []
-
-    def get_prod_tracker_id(self):
-        return self._prod_tracker_id.get()
-
-    def set_prod_tracker_id(self, prod_tracker_id):
-        self._prod_tracker_id.set(prod_tracker_id)
 
     def task_order(self):
         return self._order.get() or self.DEFAULT_ORDER
@@ -429,29 +417,3 @@ class Task(SmksObject, FolderMixin):
                 prod_tracker.post_task_comment(self._prod_tracker_id.get(), message, status=status)
             except InvalidIDError:
                 print("Cannot post comment !")
-
-    def get_prod_tracker_task(self):
-        """
-        Override this by returning the prod tracker dict you want to associate with this task
-        Returning an empty dict or NoneType will make the task disconnected from prod tracker
-        :return: prod tracker's task dict
-        :rtype: dict or None
-        """
-        return dict()
-
-    @classmethod
-    def conform_task_name_for_prod_tracker(cls, smks_task_name, prod_tracker_task_name):
-        """
-        Function that will be given to some functions of prod tracker client
-        This allows us some flexibility when looking for existing tasks in prod tracker
-        For example we can ignore the case, or remove undersocres etc...
-        So that a task named 'Confo_Anim' in smks_studio, but named 'confo anim' in prod tracker,
-        will still be connected to prod tracker.
-        :param str smks_task_name: smks task name
-        :param str prod_tracker_task_name: prod tracker task name
-        :return: True if the two names should be connected, else False
-        :rtype: bool
-        """
-        return smks_task_name.lower().replace("_", " ") == prod_tracker_task_name.lower().replace("_", "")
-
-
