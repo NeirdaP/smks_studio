@@ -36,6 +36,22 @@ def log(message, reset=False):
         fp.writelines([message, '\n'])
 
 
+log(r"M:\KABARET_PROJECTS\CoC")
+log(os.path.isdir(r"M:\KABARET_PROJECTS\CoC"))
+
+log(r"M:\DEV")
+log(os.path.isdir(r"M:\DEV"))
+
+log(r"P:\DEV")
+log(os.path.isdir(r"P:\DEV"))
+
+log(r"P:\KABARET_PROJECTS")
+log(os.path.isdir(r"P:\KABARET_PROJECTS"))
+
+log(r"M:\\")
+log(os.path.isdir(r"M:\\"))
+
+
 def muster_install_python_environment(job=None):
     """
     install python environment to run kabaret and add smks_studio to modules path
@@ -637,6 +653,11 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
             KABARET_PASS=cluster_args[4] if len(cluster_args) > 4 else "",
         ))
 
+        log(r"M:\KABARET_PROJECTS\CoC")
+        log(os.path.isdir(r"M:\KABARET_PROJECTS\CoC"))
+        log(smks_path)
+        log(end_callback)
+
         python2dir = os.getenv("PYTHON2DIR", "C:/software/PythonKBR")
         if not os.path.isdir(python2dir):
             python2dir = "I:/bin/PythonKBR"
@@ -644,7 +665,7 @@ class GlobalTemplate(MTemplateAPI.MTemplate):
             "{}/{}".format(python2dir, "python"), "-m",
             "smks_studio.bash.execute_flow_method",
             "{}".format(end_callback), json.dumps([job.getJobId()])
-        ], env=python_env)
+        ], env=python_env, cwd=os.path.expanduser("~"))
 
         return MTemplateAPI.MTemplateError()
 

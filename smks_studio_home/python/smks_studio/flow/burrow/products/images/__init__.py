@@ -445,9 +445,6 @@ class SendToProdTracker(ProdTrackerAction):
     _task = flow.Parent(3)
     _tasks = flow.Parent(4)
 
-    _shot = flow.Parent(5)
-    _sequence = flow.Parent(7)
-    _film = flow.Parent(9)
     publish_message = SmksRelative().ui(icon="message")
     conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
 
@@ -627,7 +624,7 @@ class SendToProdTracker(ProdTrackerAction):
         logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
         prod_tracker = self.root().project().production_tracker_client()
         try:
-            asset = prod_tracker.get_task_of_asset_by_name(task_name, asset_name)
+            asset = prod_tracker.get_asset_task_by_name(task_name, asset_name)
 
         except InvalidIDError as e:
             logger.debug(e)
