@@ -679,7 +679,7 @@ class KitsuClient(ProdTrackerClient):
                                  format(sequence_name, episode_dict['name']))
         return sequence
 
-    def get_task_of_asset_by_name(self, task_name, asset_name, name_comparator=None):
+    def get_asset_task_by_name(self, task_name, asset_name, name_comparator=None):
         """
         Get a task of a given asset.
         :param str task_name: Name of the task

@@ -2179,9 +2179,9 @@ class BlenderConfoAnimWork(BlenderLightingWork):
 
     def render_blast(self, job, worker):
         import bpy
-        from smks_studio.flow.burrow.products.images.render import BlenderRenderProduct
+        from smks_studio.flow.burrow.products.images.render import BlenderLightingRenderProduct
 
-        render_product = self._task.get_product_of_type(BlenderRenderProduct, create=True)
+        render_product = self._task.get_product_of_type(BlenderLightingRenderProduct, create=True)
         bpy.context.scene.render.filepath = render_product.folder.path() + ".####"
 
         bpy.ops.render.render(animation=True)
