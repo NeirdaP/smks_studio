@@ -22,7 +22,7 @@ def ensure_selected_write_node_enabled():
     Ensure that the selected write nodes in the submit parameters are correctly enable
     """
     for write_node in nuke.allNodes('Write'):
-        render_path = os.environ.get("SMKS_RENDER_OUT_PATH_%s" % write_node.name())
+        render_path = os.environ.get("SMKS_RENDER_OUT_PATH_{}".format(write_node.name()))
         if render_path:
             if write_node['disable'].getValue():
                 print(write_node.name(), " has been force to be enable because "
