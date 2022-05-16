@@ -5,6 +5,7 @@ import os
 import shutil
 import threading
 import logging
+import fnmatch
 
 from kabaret import flow
 
