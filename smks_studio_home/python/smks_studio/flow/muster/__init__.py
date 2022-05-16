@@ -679,14 +679,14 @@ class Muster(SmksObject):
             job['job_output_folder'] = render_folders.path()
 
             for render_node_name, image_name in render_images.items():
-                job['env']['SMKS_RENDER_OUT_PATH_%s' % render_node_name] = image_name.replace('=', EQ_TOKEN)
+                job['env']['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name.replace('=', EQ_TOKEN)
             jobs.append(job)
         else:
             for render_node_name, image_name in render_images.items():
                 job = dict(job_file=script_path, env=job_env.copy())
                 job['job_name'] = self.get_job_name(project_name, script_basename, version, '', render_node_name)
                 job['job_output_folder'] = os.path.dirname(image_name)
-                job['env']['SMKS_RENDER_OUT_PATH'] = image_name.replace('=', EQ_TOKEN)
+                job['env']['SMKS_RENDER_OUT_PATH_{}'.format(render_node_name)] = image_name.replace('=', EQ_TOKEN)
                 job['extra'] = '-X ' + render_node_name
                 jobs.append(job)
                 img_basename = script_basename + '-Render_' + render_node_name

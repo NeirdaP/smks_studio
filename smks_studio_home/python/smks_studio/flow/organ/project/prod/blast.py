@@ -152,7 +152,7 @@ class SendToProdTrackerAction(SmksAction):
         id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)["id"]
         return id
 
-    def _get_task_prod_tracker_id(self):  # Use this function at first but if it's null => search with the function by_name
+    def _get_task_prod_tracker_id(self):  # Use this function at first but if it's null:search with the function by_name
         return self._task._prod_tracker_id.get()  # TO CHECK IF IT'S A LAYER OR NOT BEFORE
 
     def send_to_prod_tracker(self, project, prod_tracker_id, force=False, preset=None):
@@ -343,7 +343,7 @@ class SendToProdTrackerAction(SmksAction):
                         parameters["output_video_codec"] = "libx264"
 
                 ext = source_path.split(".")[-1]
-                if ext == "exr":
+                if ext == ".exr":
                     parameters["layer"] = ""
                     parameters["gamma"] = 2.2
 
