@@ -446,7 +446,10 @@ class ReviewableFolder(Folder):
             if default_layer in render_layers:
                 render_layer = default_layer
                 break
+
         for layer in render_layers:
+            # Tweak to get layer "All", we should find a cleaner way but...
+            # fuck it for now
             if '.rgba' in layer or layer.endswith("All"):
                 render_layer = layer
                 break
