@@ -80,7 +80,7 @@ class NukeEnvironment(Environment):
     DEFAULT_VERSION = "10.5v5"
 
     muster_template = flow.Param("Nuke", MusterTemplate)
-    script_root_path = flow.Param("")
+    td_tools_script_path = CustomizableParam("T:/TOOLZ/SCRIPT/_NUKE")
     additionnal_python_path = CustomizableParam([])
     project_tools_path = flow.Computed()
     nuke_project_tools_path = flow.Computed()
@@ -109,8 +109,8 @@ class NukeEnvironment(Environment):
             super(NukeEnvironment, self).compute_child_value(child_value)
 
     def update_paths(self):
-        if not self.script_root_path.get():
-            self.script_root_path.set("T:/TOOLZ/SCRIPT/_NUKE")
+        if not self.td_tools_script_path.get():
+            self.td_tools_script_path.set("T:/TOOLZ/SCRIPT/_NUKE")
 
     def install_folder_name(self):
         return "TheFoundry/Nuke"
@@ -166,9 +166,9 @@ class NukeEnvironment(Environment):
         self._env['NUKE_NUM_THREAD'] = "%NUMBER_OF_PROCESSORS%"
 
         import smks_studio.flow.common.dcc_scripts.nuke
-        script_root_path = self.script_root_path.get()
+        td_tools_script_path = self.td_tools_script_path.get()
         NUKE_PATH = [os.path.dirname(smks_studio.flow.common.dcc_scripts.nuke.__file__),
-                     script_root_path]
+                     td_tools_script_path]
         if self.project_tools_path.get():
             NUKE_PATH += [str(self.project_tools_path.get())]
 
@@ -180,7 +180,7 @@ class NukeEnvironment(Environment):
         self.setup_project_tools_path()
 
         # This is to let the TD install their shit. (see smks_studio.flow.common.dcc_scripts.nuke.startup.generic_init())
-        self._env['SUPA_TOOLS_ROOT'] = self.script_root_path.get()
+        self._env['SUPA_TOOLS_ROOT'] = self.td_tools_script_path.get()
         self.log_env()
         super(NukeEnvironment, self).setup(context, for_rendering)
 
