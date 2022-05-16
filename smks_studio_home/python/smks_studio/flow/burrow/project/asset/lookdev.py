@@ -12,8 +12,7 @@ from smks_studio.flow.burrow.products.scene_description.blender import BlenderSc
 from smks_studio.flow.burrow.products.asset_description.blender import BlenderAssetDescription
 from smks_studio.flow.burrow.products.blender.surfacing import BlenderFBXforSubstance
 from smks_studio.flow.burrow.products.blender.modelling import BlenderModellingFBX
-
-from .asset_task import AssetProductTask
+from smks_studio.flow.burrow.project.asset.asset_task import AssetDispatcherTask
 
 
 class LookdevBlenderProduct(BlenderProduct):
@@ -62,7 +61,7 @@ class LookdevBlenderProduct(BlenderProduct):
             self.file.do_publish(message, job.do_validate.get())
 
 
-class LookdevTask(AssetProductTask):
+class LookdevTask(AssetDispatcherTask):
     ICON = "lookdev"
 
     _asset = flow.Parent(2)
