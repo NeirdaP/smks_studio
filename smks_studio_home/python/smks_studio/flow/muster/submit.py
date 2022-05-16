@@ -16,6 +16,7 @@
 
 '''
 # lib imports
+import logging
 import time
 import os
 import getpass
@@ -732,14 +733,14 @@ class SequenceSettingsGroup(SettingsGroup):
     first = flow.Param('', FirstFrameValue).ui(placeholder='Montage settings by default')
     last = flow.Param('', LastFrameValue).ui(placeholder='Montage settings by default')
     step = flow.Param('', StepFrameValue)
-    extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
+    # extension = flow.Param('', ExtensionValue).ui(placeholder='Film settings by default')
 
     def parameters(self):
         return dict([
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
-            (self.extension.name(), self.extension),
+            # (self.extension.name(), self.extension),
         ])
 
     def duration(self):
@@ -1115,6 +1116,26 @@ class MusterSubmitGroup(flow.Object):
         '''
         raise NotImplementedError()
 
+    def get_on_render_start_callback_oid(self):
+        """
+        Must return the callback oid launched when render starts
+        :return: callback oid
+        :rtype: str
+        """
+        logger = logging.getLogger("kabaret.smks_studio.muster")
+        logger.debug("No render start callback given")
+        return ""
+
+    def get_on_render_end_callback_oid(self):
+        """
+        Return the callback oid launched when render ends
+        :return: callback oid
+        :rtype: str
+        """
+        logger = logging.getLogger("kabaret.smks_studio.muster")
+        logger.debug("No render end callback given")
+        return ""
+
     def get_maya_settings(self):
         parent = self._mng.parent
         while parent:
@@ -1147,10 +1168,12 @@ class MusterSubmitGroup(flow.Object):
         environment = self.get_environment(scene_object)
 
         template_params = {
-            'KABARET_CLUSTER_ARGS':
-                ('string', json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
-            'ENV_OID': ('string', environment.oid() if environment else ''),
-            'JOBS_OID': ('string', self.jobs.oid()),
+            "KABARET_CLUSTER_ARGS":
+                ("string", json.dumps(self.root().session().cmds.Cluster.get_connection_info())),
+            "ENV_OID": ("string", environment.oid() if environment else ""),
+            "JOBS_OID": ("string", self.jobs.oid()),
+            "START_CALLBACK_OID": ("string", self.get_on_render_start_callback_oid()),
+            "END_CALLBACK_OID": ("string", self.get_on_render_end_callback_oid())
         }
 
         job_ids = self._submit_job(

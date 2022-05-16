@@ -77,7 +77,11 @@ class BlenderMessageBoxLogger(logging.Handler):
             self.layout.label(text=message)
 
         print(info_level, cls.LEVEL_TO_ICON[info_level], message)
-        context = bpy.context.copy()
+        try:
+            context = bpy.context.copy()
+        except AttributeError:  # GUI is not available
+            # RestrictContext has no attribute copy
+            return
         try:
             window = bpy.context.window_manager.windows[0]
         except:
@@ -144,8 +148,11 @@ def install_kabaret_client():
 
         def show(self, bl_space_type="VIEW_3D", **kwargs):
             base_panel_class = KABARET_PT_flow_page.__name__
-            panel_class_name = "%s%s" % (base_panel_class, self.view_id().replace(' ', '').replace('-', ''))
-            exec("class %s(%s): pass" % (panel_class_name, base_panel_class), globals(), locals())
+            panel_class_name = "{}{}{}".format(base_panel_class,
+                                               bl_space_type,
+                                               self.view_id().replace(' ', '').replace('-', ''))
+            exec("class {}({}): pass".format(panel_class_name, base_panel_class),
+                 globals(), locals())
 
             panel_class = eval(panel_class_name)
             panel_class.VIEW = self

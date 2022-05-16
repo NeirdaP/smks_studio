@@ -193,8 +193,8 @@ class Asset(TasksGroupTask):
 
     assigned = copy_child(TasksGroupTask.assigned, AssetAssignedUser)
     source_name = flow.Param('').ui(hidden=True)
-    status = copy_child(TasksGroupTask.status, AssetStatus)
     ingest = flow.Child(IngestAction).ui(hidden=True)
+    status = flow.Param("").ui(hidden=True)
 
     sources = flow.Child(AssetSourcesFolder)
     casting = flow.Child(Casting).ui(show_filter=True)
@@ -1067,7 +1067,7 @@ class MakeUbiDelivery(CopyAssetsAction):
         """
         Download inside the given folder all the Reference preview and Lookdev preview of an asset and return paths
         """
-
+        from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         to_copy = []
         if self.output_files.reference_previews_from_kitsu.get():
             try:
@@ -1099,7 +1099,7 @@ class MakeUbiDelivery(CopyAssetsAction):
 
         if self.output_files.render_previews_from_kitsu.get():
             try:
-                lookdev_task = asset.get_task("Lookdev")
+                lookdev_task = asset.get_task_of_type(LookdevTask)
             except flow.MappedNameError:
                 pass
             else:

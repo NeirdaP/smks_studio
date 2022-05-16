@@ -1,7 +1,7 @@
 import fnmatch
 import os
 
-IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx']
+IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
 AUD_EXTS = ['.mp3', '.wav', '.flac', '.aac']
 
@@ -14,6 +14,12 @@ ENV_VAR_MATCHER = None
 
 
 def is_image(file):
+    """
+    Check if the given file is an image by checking the extension
+    :param (str) file: File name with its extension
+    :return: True if the file is an image
+    :rtype: bool
+    """
     return any(file[-6:].lower().endswith(ext) for ext in IMG_EXTS)
 
 
@@ -541,3 +547,11 @@ def get_user_folder(folder=""):
     except KeyError:
         user_path = os.path.expanduser('~')
     return os.path.join(user_path, folder)
+
+
+def get_user_disk():
+    try:
+        user_path = os.environ["USERPROFILE"]
+    except KeyError:
+        user_path = os.path.expanduser('~')
+    return os.path.splitdrive(user_path)[0]

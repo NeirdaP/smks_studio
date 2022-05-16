@@ -14,7 +14,9 @@ import pstats
 import io
 
 from six import text_type
+
 from qtpy import QtCore, QtWidgets, QtMultimedia
+
 
 from kabaret.app.actors.flow.actor import Actor
 from kabaret.app.ui.gui.styles import StylesManager
@@ -27,7 +29,7 @@ from smks_kabaret.flow.actors import SmksFlow
 from .style import SmksStyle
 from .toolbar import SmksSessionToolBar
 from .smks_news_feed import SmksNewsFeed
-from smks_kabaret.app.ui.sound import JobStatusSound
+from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
 
 from smks_studio.resources import gui as _  # Import resources, Do not remove
 from smks_studio.resources import flow as _
@@ -75,9 +77,8 @@ class MessageBoxLogger(logging.Handler):
         else:
             progress = None
 
-        msg = "<div>{}</div>".format(msg)
-        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level,
-                                       id=namespace)
+        msg = "%s:<br/>%s" % (datetime.datetime.now().strftime('%b %d %Hh%M'), msg)
+        self.window_parent.message_box(msg.replace('\n', '<br/>'), None, progress, info_level, id=namespace)
 
     def emit(self, record):
         import threading
@@ -254,7 +255,7 @@ class MessageHandlerActor(Actor):
         # Sound
         if not self.get_is_sound_muted():
             if data.get('user') == current_user.get('name'):
-                media = JobStatusSound(parent=QCoreApplication.instance(), toolbar=self.session().tool_bar)
+                media = JobStatusSoundPlayer(parent=QCoreApplication.instance(), toolbar=self.session().tool_bar)
                 if data.get('type', 'info').lower() == 'error':
                     media.play_error()
 
@@ -327,7 +328,7 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         import getpass
         import sys
 
-        if not debug and getpass.getuser() not in ("firegreen", "abouchafra", "rbandet", "zdurand"):
+        if not debug:
             sys.stdout = StreamRedirection(sys.stdout)
             sys.stderr = StreamRedirection(sys.stderr)
 
@@ -394,13 +395,9 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
     def create_window_manager(self):
         return SmksWindowManager.create_window(self)
 
-    def start(self, window_width_ratio=0.4, window_height_ratio=0.75, head_color=None):
-        import hashlib
-        import logging
-
-        from qtpy import QtGui
-        from smks_studio.utils import color
+    def start(self, window_width_ratio=0.7, window_height_ratio=0.75):
         from smks_kabaret.flow.actors import Run_Action
+        import logging
 
         # Init GUI
         app = QtWidgets.QApplication(sys.argv)
@@ -413,35 +410,13 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
         style = SmksStyle()
         StylesManager.get().apply_style(SmksStyle.STYLE_NAME)
         style.apply(mw)
-
-        palette = app.palette()
-        head_q_color = None
-
-        if head_color:
-            try:
-                head_q_color = QtGui.QColor(head_color)
-            except ValueError:
-                pass
-
-        if not head_q_color:
-            head_q_color = QtGui.QColor(int(hashlib.sha1(self.session_name().encode()).hexdigest(), 16) % 0xfffffff)
-            head_q_color.setRed(max(int(head_q_color.red()*0.75), 50))
-            head_q_color.setGreen(max(int(head_q_color.green()*0.2), 25))
-            head_q_color.setBlue(max(int(head_q_color.blue()*0.75), 25))
-
-        # head_q_color = QtGui.QColor(255, 0, 0)
-        palette.setColor(QtGui.QPalette.Midlight, head_q_color)
-        palette.setColor(QtGui.QPalette.Highlight, head_q_color.lighter())
-        palette.setColor(QtGui.QPalette.HighlightedText,  color.reverse_QColor(head_q_color))
-
         self.main_window_manager.install()
-        mw.setWindowTitle("Smks Studio [{}]".format(self.session_name()))
-        style.apply_temporary_palette(palette)
+        mw.setWindowTitle("Smks Studio")
 
         desktop_geometry = app.desktop().availableGeometry()
 
         # Main window size
-        mw.resize(desktop_geometry.width()*window_width_ratio, desktop_geometry.height()*window_height_ratio)
+        mw.resize(desktop_geometry.width()*window_width_ratio*0.612, desktop_geometry.height()*window_height_ratio)
         mw.setGeometry(
             QtWidgets.QStyle.alignedRect(
                 QtCore.Qt.LeftToRight,
@@ -458,13 +433,12 @@ class SmksGuiSession(gui.KabaretStandaloneGUISession):
 
         mw.setFocusPolicy(QtCore.Qt.StrongFocus)
         QtWidgets.QApplication.instance().focusChanged.connect(self.watch_focus)
-        """
-        TODO : Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
-        oui = QtMultimedia.QMediaPlayer(parent=app)
-        oui.setMedia(QtMultimedia.QMediaContent("E:/system/profiles/rbandet/Desktop/smks_studio/"
-        "smks_studio_home/python/smks_studio/resources/sounds/kaamelott/error/on_en_a_gros.mp3"))
-        oui.play()
-        """
+
+        # Initialize QMediaPlayer when kabaret starts, to avoid lag when first sound is played
+
+        startup_sound = JobStatusSoundPlayer(parent=app, toolbar=self.tool_bar)
+        startup_sound.initialize_sound()
+
         pr = None
         if self.debug_mode:
             pr = cProfile.Profile()
@@ -646,10 +620,10 @@ def configuration_from_preset(preset_name):
 
 
 def run_session(session_name, host, port, cluster_name, db, password, debug,
-                window_width_ratio=0.4270838, window_height_ratio=0.75, head_color=None):
+                window_width_ratio=0.7, window_height_ratio=0.75):
     session = SmksGuiSession(session_name=session_name, debug=debug)
     session.cmds.Cluster.connect(host, port, cluster_name, db, password)
-    session.start(window_width_ratio, window_height_ratio, head_color=head_color)
+    session.start(window_width_ratio, window_height_ratio)
 
 
 if __name__ == '__main__':

@@ -256,13 +256,13 @@ class NoQATest(QATest):
         )
 
 
-class ChangeWorkTypesChoices(AvailableWorkType):
+class ChangeWorkTypeChoices(AvailableWorkType):
     _task = flow.Parent(4)
 
 
 class ChangeWorkTypeAction(flow.Action):
     ICON = "disguise"
-    types = flow.Param([], ChangeWorkTypesChoices)
+    types = flow.Param("", ChangeWorkTypeChoices)
     _work = flow.Parent()
     _map = flow.Parent(2)
 
@@ -503,6 +503,9 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def get_scarf_test_types(self):
         return [NoQATest]
+
+    def get_task(self):
+        return self._task
 
 
 class Work(BaseWork):

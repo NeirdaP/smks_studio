@@ -10,6 +10,7 @@ from smks_studio.utils.python import get_call_script
 
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ImportFileAction
+from smks_kabaret.flow import SmksRelative
 
 
 def nuke_supa_save(publish_action, publish_message_value, also_validate):
@@ -43,29 +44,20 @@ class NukeToolActionScript(flow.Action):
     def needs_dialog(self):
         return False
 
-    def get_pyscript(self, func, *args, **kwargs):
-        def_script, call_script = get_call_script(
-            func,
-            [], None, None,
-            *args,
-            **kwargs
-        )
-        return def_script+'/n'+call_script
-
 
 class SupaSaveAction(NukeToolActionScript):
     _comp_parent = flow.Parent(2)
 
-    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
-    validate = flow.Param(False).ui(editor='bool', editable=True)
-
+    publish_message = SmksRelative()
+    validate = SmksRelative()
+    status = SmksRelative()
     CANCEL, OK = 'Cancel', 'Publish'
 
     def needs_dialog(self):
         return True
 
     def get_buttons(self):
-        self.message.set('Save you work!/nClick "Validate" to trigger pipeline actions.')
+        self.message.set('Save your work!\nClick "Validate" to trigger pipeline actions.')
         return [self.CANCEL, self.OK]
 
     def _get_publish_action(self, ):
@@ -82,6 +74,15 @@ class SupaSaveAction(NukeToolActionScript):
         if button == self.OK:
             publish_action = self._get_publish_action()
             return nuke_supa_save(publish_action, self.publish_message.get(), self.validate.get())
+
+    def get_child_relative_oid(self, relation):
+        publish_action = self._get_publish_action()
+        if relation is SupaSaveAction.publish_message:
+            return publish_action.publish_message.oid()
+        if relation is SupaSaveAction.validate:
+            return publish_action.validate.oid()
+        if relation is SupaSaveAction.status:
+            return publish_action.status.oid()
 
 
 class OpenLibraryBrowserAction(flow.Action):

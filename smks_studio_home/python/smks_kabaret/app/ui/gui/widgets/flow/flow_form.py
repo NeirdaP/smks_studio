@@ -1,5 +1,7 @@
 from qtpy import QtWidgets, QtGui, QtCore
-
+from kabaret.app.ui.gui.widgets import event_filters
+from kabaret.app.ui.gui.widgets.editors import editor_factory
+from kabaret.app.ui.gui.widgets.flow.flow_field import ObjectActionsMenu
 from kabaret.app import resources
 
 from kabaret.app.ui.gui.widgets.flow.flow_form import (
@@ -101,7 +103,6 @@ class SmksActionField(ActionField):
         self.summary.load_summary(self.oid)
 
 
-
 class SmksGroupField(GroupField):
 
     def build(self):
@@ -130,6 +131,58 @@ class SmksParamField(ParamField):
         self.setToolTip(0, tooltip)
         self.setToolTip(1, tooltip)
 
+    def build(self):
+        """
+        We override build to allow having an empty label and just the icon displayed
+        This is crap cause only one line is changed from the super.build()
+        """
+        self.setFlags(QtCore.Qt.ItemIsEnabled)  # not selectable
+
+        tree = self.treeWidget()
+
+        widget = QtWidgets.QWidget(tree)
+        resizer = event_filters.MouseResizer(
+            widget, self.update_height, horizontal=False)
+        widget.installEventFilter(resizer)
+
+        layout = QtWidgets.QHBoxLayout()
+        widget.setLayout(layout)
+
+        editor_type = self.ui_config.get('editor_type', None)
+        self._editor = editor_factory().create(
+            widget, editor_type, self.ui_config
+        )
+
+        getter = self._get_value
+        if self._editor.needs_choices():
+            getter = self._get_value_and_choices
+        self._editor.configure(getter, self._set_value, self._get_icon_for)
+
+        self._editor.set_editable(self.ui_config.get('editable', True))
+
+        self._editor.setToolTip(self.ui_config.get('tooltip', None))
+
+        widget.layout().addWidget(self._editor, stretch=100)
+
+        actions_menu = ObjectActionsMenu(
+            self.session, widget, tree.show_action_dialog, 'Flow.inline'
+        )
+        widget.layout().addWidget(actions_menu)
+        widget.layout().addStretch()
+        actions_menu.load_actions(self.oid)
+
+        if self._label:
+            layout.setContentsMargins(2, 4, 2, 4)
+            self.setText(0, self._label)
+            self.setIcon(0, self._get_config_icon())
+            self.setItemWidget(1, widget)
+
+        else:
+            self.setText(0, '')
+            self.setIcon(0, self._get_config_icon())
+            self.setItemWidget(0, widget)
+
+        self._editor.update()
 
 class SmksFlowForm(FlowForm):
 

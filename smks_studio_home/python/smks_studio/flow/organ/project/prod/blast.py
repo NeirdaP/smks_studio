@@ -1,3 +1,7 @@
+import tempfile
+import logging
+import glob
+import json
 from kabaret import flow
 
 from smks_kabaret.flow import SmksAction
@@ -41,6 +45,7 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
         else:
             ui["hidden"] = True
 
+
 class RenderFolderOption(flow.values.ChoiceValue):
     """
     Get all the render folder that are available
@@ -71,6 +76,7 @@ class RenderFolderOption(flow.values.ChoiceValue):
             ui["hidden"] = False
         else:
             ui["hidden"] = True
+
 
 class SendToProdTrackerAction(SmksAction):
     """
@@ -146,7 +152,7 @@ class SendToProdTrackerAction(SmksAction):
         id = prod_tracker.get_task_by_episode_sequence_shot_name(task_name, film_name, sequence_name, shot_name)["id"]
         return id
 
-    def _get_task_prod_tracker_id(self):  # Use this function at first but if it's null => search with the function by_name
+    def _get_task_prod_tracker_id(self):  # Use this function at first but if it's null:search with the function by_name
         return self._task._prod_tracker_id.get()  # TO CHECK IF IT'S A LAYER OR NOT BEFORE
 
     def send_to_prod_tracker(self, project, prod_tracker_id, force=False, preset=None):
@@ -251,10 +257,9 @@ class SendToProdTrackerAction(SmksAction):
                 self._product.movie.do_publish("Create Movie for sending to Kitsu", also_validate=True)
                 movie_path = self._product.movie.path()
 
-
         status_name = prod_tracker._status_by_short_name[self.task_status.get()]['name']
 
-        return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
+        return prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
     def send_sequence_to_split_to_prod_tracker(self, task_name, film_name, sequence_name, force=False, preset=None):
 
@@ -338,7 +343,7 @@ class SendToProdTrackerAction(SmksAction):
                         parameters["output_video_codec"] = "libx264"
 
                 ext = source_path.split(".")[-1]
-                if ext == "exr":
+                if ext == ".exr":
                     parameters["layer"] = ""
                     parameters["gamma"] = 2.2
 
@@ -355,15 +360,17 @@ class SendToProdTrackerAction(SmksAction):
                     movie_path = self._product.movie.path()
 
             status_name = prod_tracker._status_by_short_name[self.task_status.get()]['name']
-            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name, sequence_image_folder=directory)
+            prod_tracker.add_preview(prod_tracker_id, movie_path, task_status=status_name)
 
     def get_product_images_info(self, product_name=None):
         """
         :param product_name: Optional argument to get a specific folder
         :return: tuple (sequence directory, start frame, duration)
         """
-        from smks_studio.utils.file import get_sequence_pattern, get_frame_id
+        from smks_studio.utils.file import get_sequence_pattern, get_frame_id, is_image
         from smks_studio.flow.organ.project.film.render import RenderFolders
+        from smks_studio.utils.image import burn_text
+        import shutil
         import os
 
         if not isinstance(self._product, RenderFolders):
@@ -383,19 +390,56 @@ class SendToProdTrackerAction(SmksAction):
             if not product:
                 raise RuntimeError("Cannot find images !")
             product = product[0]
+
         source_path = get_sequence_pattern(product[1])
+        source_dir, source_pattern = os.path.split(source_path)
         start = product[2]
         duration = product[3] - product[2] + 1
-        current_frame = start
-        directory = os.path.dirname(source_path)
-        for file in sorted(os.listdir(directory)):
-            try:
-                frame = get_frame_id(file)
-            except ValueError:
-                pass
-            else:
-                ext = os.path.splitext(file)[-1]
-        return source_path, start, duration
+        meta_files = glob.glob1(source_dir, "*.meta")
+        meta_file = os.path.join(source_dir, meta_files[0]) if meta_files else ''
+
+        logging.getLogger('kabaret.organ.file').debug("Loading meta: %r" % meta_file)
+        camera = 'unknown'
+        lens = 'unknown'
+        user = 'unknown'
+
+        data = dict()
+        if os.path.exists(meta_file):
+            with open(meta_file) as fp:
+                data = json.load(fp)
+            camera = data.get("camera", camera)
+            lens = data.get("camera_focal", lens)
+            user = data.get("user", user)
+
+        frames_info = data.get('frame_data', dict())
+
+        burned_path = tempfile.mkdtemp(suffix="BURNED")
+        logger = logging.getLogger("kabaret.smks_studio.images")
+        logger.info("Burning metadata\nprogress:0")
+        max = len(os.listdir(source_dir))
+
+        for i, file in enumerate(sorted(os.listdir(source_dir))):
+            logger.info("Burning metadata\nprogress:%s" % (100 * i / max))
+            dst = os.path.join(burned_path, file)
+            src = os.path.join(source_dir, file)
+            shutil.copyfile(src, dst)
+            if is_image(file):
+                try:
+                    frame = get_frame_id(file)
+                except ValueError:
+                    continue
+                frame_info = frames_info.get(str(frame)) or frames_info.get(frame, dict())
+
+                info = [
+                    "Shot:%s" % self._task.get_shot().name(), "Start:%s" % start,
+                    "Frame:%s" % frame, "End:%s" % (start+duration-1),
+                    "Camera:%s" % frame_info.get('camera', camera),
+                    "Lens:%s" % frame_info.get('camera_focal', lens), 'User:%s' % user
+                ]
+                burn_text(dst, '\n'.join(info), dst, align_x='right', size_font=18)
+        logger.info("Burning metadata\nprogress:100")
+
+        return os.path.join(burned_path, source_pattern), start, duration
 
     def get_sounds(self):
         import glob
@@ -492,11 +536,11 @@ class SendToProdTrackerAction(SmksAction):
                                                                         (self._task.name(),
                                                                          image_folder))
                 except Exception as e:
+
                     logging.getLogger("kabaret.smks_studio.image").error(str(e))
 
         else:
             self.send_sequence_to_split_to_prod_tracker(task_name, film_name, sequence_name, shot_name)
-
 
     def run(self, button):
 
@@ -506,9 +550,7 @@ class SendToProdTrackerAction(SmksAction):
         threading.Thread(target=self.process).start()
 
 
-
 class OrganPlayBlastGroup(PlayBlastGroup):
-
 
     send_to_prod_tracker = flow.Child(SendToProdTrackerAction)
 

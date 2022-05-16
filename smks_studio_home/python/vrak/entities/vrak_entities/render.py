@@ -9,6 +9,7 @@ from .._base_entities import Settings, Gizmo, Geom, Light, Shader, Util, Param, 
 from .._base_entities import Render as _Render, EntityWithTargets
 
 from .factory import VRAKRenderFactory
+from smks_studio.utils.file import get_user_disk
 
 
 @VRAKRenderFactory.register
@@ -233,9 +234,10 @@ class Render(_Render):
 
 @VRAKRenderFactory.register
 class VRSceneInspect(_Render):
+
     _DATA = {}
     
-    _LAST_REPORT_SAVE_PATH = 'E:/temp/vrscene_inpect.txt'
+    _LAST_REPORT_SAVE_PATH = os.path.join(get_user_disk(), '/temp/vrscene_inpect.txt')
     
     inspect_after_cook = Param(None)
     list_names = Param(True)

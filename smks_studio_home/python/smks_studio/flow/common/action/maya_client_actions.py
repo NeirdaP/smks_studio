@@ -6,12 +6,13 @@ import os
 
 import kabaret.flow as flow
 from smks_kabaret import flow as smks_flow
-
+from ..task import SmksTaskStatusChoice
 from .video import VLC, QuickTime
 from .images import PDPlayer
 from smks_studio.flow.supalib.browser import LibraryView, LibraryFile, ModelsList, \
     ShadersList, ImagesList, ActorsList, LightsList, ImportFileAction, ThumbnailAction
-
+from smks_kabaret.flow import SmksRelative
+from smks_kabaret.flow import SmksAction
 
 def _do_add_selection_to_set(name):
     import sys
@@ -789,13 +790,14 @@ class OpenLibraryBrowserAction(flow.Action):
 
 class SupaSaveClientAction(flow.Action):
 
-    ICON = 'rvs_publish'
+    ICON = "rvs_publish"
 
-    _task = flow.Parent(2)
+    _work = flow.Parent(2)
     _context = flow.Parent()
 
-    publish_message = flow.Param('').ui(editor='textarea', wrap=True, editable=True)
-    validate = flow.Param(True).ui(editor='bool')
+    publish_message = SmksRelative().ui(icon="message")
+    status = SmksRelative()
+    validate = flow.Param(True).ui(editor="bool", tooltip="Validate")
 
     # TODO: use SmksRelative to use directly Publish action of the corresponding task
     on_validate_options = smks_flow.SmksRelative(cached=True)
@@ -824,6 +826,10 @@ class SupaSaveClientAction(flow.Action):
                 options = self._get_publish_action().on_validate_options
                 if options:
                     return options.oid()
+        if relation is SupaSaveClientAction.status:
+            return self._get_publish_action().status.oid()
+        if relation is SupaSaveClientAction.publish_message:
+            return self._get_publish_action().publish_message.oid()
         return None
 
     def needs_dialog(self):
@@ -857,7 +863,7 @@ class SupaSaveClientAction(flow.Action):
 
     def _get_publish_action(self):
         try:
-            return self._task.publish
+            return self._work.publish
         except AttributeError:
             return self._context.get_edited_object().publish
 
@@ -877,21 +883,44 @@ class SupaSaveClientAction(flow.Action):
         validate.set(self.validate.get())
 
         result = publish_action.run(publish_action.OK)
+        # Change status
+        self._context.get_work().get_task().status.set(self.status.get())
 
         self.message.set(publish_action.message.get())
         print(result, self.message.get())
         return result
 
+    def get_task(self):
+        return self._context.get_task()
+
+
+class SetStatusToWipAction(SmksAction):
+    ICON = "safety_helmet"
+    _context = flow.Parent()
+
+    def needs_dialog(self):
+        return False
+
+    def run(self, button):
+        if button == self.CANCEL:
+            return
+        self._context.status.set(self.root().project().admin.task_statuses.work_in_progress.get().upper())
+
 
 class MayaContext(flow.Object):
-
+    _work = flow.Parent()
     ICON = 'maya_tools'
 
     _parent = flow.Parent()
+    status = SmksRelative().ui(hidden=True)
     init_settings = flow.Child(InitMayaSettings)
     library = flow.Child(MayaLibraryView).ui(hidden=True)
     open_library = flow.Child(OpenLibraryBrowserAction)
     supa_save = flow.Child(SupaSaveClientAction)
+
+    def get_child_relative_oid(self, relation):
+        if relation is MayaContext.status:
+            return self.get_task().status.oid()
 
     def get_main_window(self):
         try:
@@ -920,6 +949,11 @@ class MayaContext(flow.Object):
         except AttributeError:
             pass
 
+    def get_task(self):
+        return self._work.get_task()
+
+    def get_work(self):
+        return self._work
 
 class AddToBKSNAction(flow.Action):
     ICON = 'selection_set_add'

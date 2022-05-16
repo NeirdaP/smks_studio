@@ -1,19 +1,23 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
+
 from kabaret import flow
 
 from smks_studio.flow.burrow.work_files.nuke import NukeWork
 from smks_studio.flow.burrow.products.images.render import SendRenderToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask
+from smks_kabaret.flow import indexed_relation
+from smks_studio.flow.common.task.status import SmksTaskStatusChoice
+from smks_studio.flow.burrow.products.images import SendToProdTracker
+from smks_studio.flow.burrow.project.shot.lighting import DispatcherTask
 
 
-class SendCompToProdTracker(SendRenderToProdTracker):
+class SendCompToProdTracker(SendToProdTracker):
     _task = flow.Parent(3)
     _shot = flow.Parent(5)
-
-    burn_in = flow.Param(False).ui(hidden=True)
 
     def get_sounds(self):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
@@ -29,10 +33,28 @@ class CompRenderProduct(RenderProduct):
             super(CompRenderProduct, self).on_validate(file)
 
 
-class CompTask(ShotProductTask):
+class CompTaskStatusChoice(SmksTaskStatusChoice):
+
+    def prod_tracker_task_dict(self):
+
+        task_name = self.root().project().admin.production_tracker.compositing_task_name.get()
+        return self.get_prod_tracker_task_from_name(task_name)
+
+
+class CompRenderTaskStatusChoice(SmksTaskStatusChoice):
+
+    def prod_tracker_task_dict(self):
+
+        task_name = self.root().project().admin.production_tracker.compositing_render_task_name.get()
+        return self.get_prod_tracker_task_from_name(task_name)
+
+
+class CompTask(DispatcherTask):
     TYPENAME = 'Compositing'
     ICON = 'compo'
     HELP_LINK = "https://sites.google.com/supamonks.com/workflows/compositing"
+    status = indexed_relation(flow.Param("", CompTaskStatusChoice).ui(label="Compositing", hidden=True), 1)
+    render_status = indexed_relation(flow.Param("", CompRenderTaskStatusChoice).ui(label="Render", hidden=True), 1)
 
     def available_work_types(self):
         return [NukeWork]
@@ -82,3 +104,19 @@ class CompTask(ShotProductTask):
 
     def allow_bab(self):
         return True
+
+    def on_render_start(self, job_id):
+        return self.render_status.publish_status(self.root().project().admin.task_statuses.rendering.get().upper())
+
+    def get_output_basename(self, job):
+        basename = job.attributeGetString("NUKE_OUTPUT_BASENAME")
+        return basename
+
+    def get_prod_tracker_render_task_name(self):
+        return self.root().project().admin.production_tracker.compositing_render_task_name.get()
+
+    def get_smks_output_folder(self, job):
+        smks_output_folder_oid = job.attributeGetString("SMKS_FOLDER_OID")
+        smks_folder = self.root().session().get_actor("Flow").get_object(smks_output_folder_oid)
+
+        return smks_folder
