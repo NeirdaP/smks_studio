@@ -64,7 +64,7 @@ class AddAnimInputs(SmksAction):
         for product in cam_task.products.mapped_items():
             if isinstance(product, CameraBaked):
                 self._task.send_product_to_task(product, task_types=[type(self._task)])
-        self._task.input.touch()
+        self._task.inputs.touch()
 
 class BaseLightingInputs(ShotInputs):
 
