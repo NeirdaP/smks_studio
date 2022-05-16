@@ -400,7 +400,7 @@ class AssetDispatcherTask(AssetProductTask, DispatcherTaskMixin):
     def get_prod_tracker_task_id(self):
         project = self.root().project()
         prod_tracker = project.production_tracker_client()
-        task_name = self.status.get()
+        task_name = self.name()
         asset = self.get_asset()
         prod_tracker_task_id = prod_tracker.get_asset_task_by_name(task_name,
                                                                    asset.name(),
