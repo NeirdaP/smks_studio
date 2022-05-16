@@ -1,6 +1,7 @@
 # """
 #  .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 # """
+import os
 from kabaret import flow
 
 from smks_studio.flow.burrow.products.blender import BlenderProduct
@@ -168,3 +169,9 @@ class LookdevTask(AssetDispatcherTask):
                 actor_task.add_actors([MayaGPUCacheActor, MayaLayoutActor, MayaAnimActor, MayaGPUActor])
             """
         self.works.touch()
+
+    def get_output_basename(self, job):
+
+        output_file = job.attributeGetString("BLENDEROUTPUTFILE")
+        basename = os.path.splitext(output_file)[0]
+        return basename
