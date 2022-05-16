@@ -639,3 +639,51 @@ class ShotProductTask(ProductTask):
 
     def get_casting(self):
         return self.get_shot().get_casting()
+
+    def get_prod_tracker_task(self):
+        """
+        Gets the task infos from prod tracker, if it can't find anything, returns None
+        :return: prod tracker's task dict, if nothing was found in prod tracker, returns None
+        :rtype: dict or None
+        """
+        from smks_studio.flow.common.prod_trackers import InvalidIDError
+
+        logger = logging.getLogger("kabaret.smks_studio.prod_tracker")
+
+        prod_tracker = self.root().project().production_tracker_client()
+
+        shot = self.get_shot()
+        if shot.is_sequence():
+            sequence = shot
+            film = sequence.get_film()
+            try:
+                task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
+                    task_name=self.name(),
+                    episode_name=film.name(),
+                    sequence_name=sequence.name(),
+                    shot_name=self.root().project().admin.production_tracker.sequence_name.get(),
+                    name_comparator=self.conform_name_for_prod_tracker
+                )
+                return task_dict
+            except InvalidIDError as e:
+                logger.debug(e)
+                return
+
+        else:
+            film = shot.get_film()
+            sequence = shot.get_sequence()
+            try:
+                task_dict = prod_tracker.get_task_by_episode_sequence_shot_name(
+                    task_name=self.name(),
+                    episode_name=film.name(),
+                    sequence_name=sequence.name(),
+                    shot_name=shot.name(),
+                    name_comparator=self.conform_name_for_prod_tracker
+                )
+                return task_dict
+            except InvalidIDError as e:
+                logger.debug(e)
+                return
+
+
+

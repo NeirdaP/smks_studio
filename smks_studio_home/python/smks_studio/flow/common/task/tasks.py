@@ -7,15 +7,14 @@ from kabaret import flow
 
 from smks_kabaret.flow import SmksMap
 from smks_kabaret.utils import find_attr_in_parents
-from smks_kabaret.utils import copy_child
 from smks_kabaret.values.choices import SmksMultiChoice
-from smks_kabaret.flow import SmksObject, SmksAction
+from smks_kabaret.flow import SmksAction
 
 from smks_studio.flow.common.file.path import FolderMixin
 from smks_studio.flow.common.task import STATUS_DONE, STATUS_CANCELLED
 
+
 from . import Task
-from ..jobs.local_job import RunJobAction
 
 
 class TaskTypes(flow.values.ChoiceValue):
@@ -105,6 +104,8 @@ class AddTask(SmksAction):
             return self.get_result(close=True)
         else:
             return self.get_result(close=False)
+
+
 
 
 class ToggleShowDoneAction(flow.Action):
@@ -464,7 +465,6 @@ class Tasks(SmksMap, FolderMixin):
 
     with flow.group("filter"):
         toggle_show_done = flow.Child(ToggleShowDoneAction)
-        toggle_show_assigned = flow.Child(ToggleShowAssignedAction)
         toggle_show_omit = flow.Child(ToggleShowOmitAction)
 
     with flow.group("Files"):
@@ -472,9 +472,9 @@ class Tasks(SmksMap, FolderMixin):
 
     def __init__(self, parent, name):
         super(Tasks, self).__init__(parent, name)
-        self._show_done = False
-        self._show_assigned = False
-        self._show_omit = False
+        self._show_done = True
+        self._show_assigned = True
+        self._show_omit = True
 
     @classmethod
     def mapped_type(cls):
@@ -638,6 +638,7 @@ class TasksGroupTask(Task):
 
     TYPENAME = "Group"
 
+    status = flow.Param("").ui(hidden=True)
     tasks = flow.Child(Tasks).ui(expanded=True,
                                  columns_width=(20, 20, 10, 20),
                                  default_height=400, auto_fit=False)

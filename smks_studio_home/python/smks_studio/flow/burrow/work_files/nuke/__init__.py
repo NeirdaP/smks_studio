@@ -206,7 +206,7 @@ class CompExtensionSettingsValue(muster_submit.SettingValue, CompExtensionValue)
 
 
 class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
-    extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
+    # extension = flow.Param('', CompExtensionSettingsValue).ui(placeholder='Film settings by default')
 
     set_default = flow.Child(muster_submit.SetDefaultValueAction)
 
@@ -215,7 +215,7 @@ class CompSequenceSettings(muster_submit.SequenceSettingsGroup):
             (self.first.name(), self.first),
             (self.last.name(), self.last),
             (self.step.name(), self.step),
-            (self.extension.name(), self.extension),
+            # (self.extension.name(), self.extension),
         ])
 
 
@@ -328,6 +328,12 @@ class CompMusterGroup(muster_submit.MusterSubmitGroup):
 
     def get_project_path(self):
         return ''
+
+    def get_on_render_start_callback_oid(self):
+        return "{}/on_render_start".format(self._task.oid())
+
+    def get_on_render_end_callback_oid(self):
+        return "{}/on_render_end".format(self._task.oid())
 
     def _submit_job(
             self, muster, project_name, project_tools_path, dept,

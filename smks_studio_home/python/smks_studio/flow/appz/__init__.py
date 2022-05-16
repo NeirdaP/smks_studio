@@ -1,6 +1,7 @@
 """
 .. codeauthor:: Steeve VINCENT <https://gitlab.com/firegreen>
 """
+import logging
 import os
 
 from six import string_types
@@ -138,6 +139,12 @@ class Launchers(flow.Map):
 
     def _fill_row_style(self, style, item, row):
         item._fill_ui(style)
+
+    def path(self):  # compatibility for certain Editors which need edition path
+        logging.getLogger("kabaret.smks_studio.appz").warning(
+            "This function Launchers.path() should not be called."
+        )
+        return os.path.expanduser("~")
 
 
 class Applications(flow.Object):

@@ -14,7 +14,7 @@ from smks_kabaret.utils import find_attr_in_parents
 from smks_studio.flow.common.user import UserType, AssignedUser
 from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.prod_trackers import ProdTrackerAction
-
+from .status import SmksTaskStatusChoice
 
 from ..file.path import FolderMixin
 
@@ -301,7 +301,6 @@ class Task(SmksObject, FolderMixin):
 
     status = flow.Param(TaskStatusValue.default(), TaskStatusValue).ui(hidden=True)
     explore = flow.Child(ExploreTaskAction).ui(hidden=True)
-    head = flow.Computed().ui(editor='label', label="")
     assigned = flow.Child(AssignedUser).ui(hidden=True)
 
     _order = flow.Param(0)
@@ -329,31 +328,6 @@ class Task(SmksObject, FolderMixin):
         # self.status.update_from_prod_tracker()
         # self.assigned.update_from_prod_tracker()
         pass
-
-    def compute_child_value(self, child_value):
-        if child_value is self.head:
-            head = ["<table width=\"100%\">"]
-            thumb = self.get_thumbnail_path()
-            if os.path.isfile(thumb):
-                head.append("<tr><td valign=middle>"
-                            "<img src=\"%s\" height=100></img>"
-                            "</td></tr>" % thumb)
-            head.append(
-                "<tr><td valign=middle><font style=\"font-size:16px\">%s</font></td>"
-                "<td valign=middle align=right>%s</td></tr>" % (self.title(), self.path())
-            )
-            head.append("<tr><td>"
-                        "<font style=\"font-size:14px; margin-left:50px\" color='%s'>%s</font>"
-                        "</td></tr>" %
-                        (self.status.get_status_color(), self.status.get() or "No Status"))
-
-            comment = self._comment.get()
-            if comment:
-                head.append("<tr><td><font style=\"font-size:12px\">%s</font></td></tr>" % comment)
-            head.append("</table>")
-            self.head.set('\n'.join(head))
-        else:
-            return super(Task, self).compute_child_value(child_value)
 
     def get_environment_namespace(self):
         return 'Default'

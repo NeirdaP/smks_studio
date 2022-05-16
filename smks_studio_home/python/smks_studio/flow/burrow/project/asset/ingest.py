@@ -259,7 +259,7 @@ class IngestTask(AssetProductTask):
         return maps, dependencies
 
     def _ingest_surfacing_sub_folder(self, root, files, textures_product, handled, copies_to_process, progress_visitor):
-        from smks_studio.flow.burrow.products.images import TexturesFolderProduct
+        from smks_studio.flow.burrow.products.images import TexturesFolder
 
         handled[root] = []
         step = 0
@@ -271,9 +271,9 @@ class IngestTask(AssetProductTask):
             file_path = os.path.join(root, file)
             if is_image(file):
                 if file.rsplit('.', 1)[-1] in ('png', 'jpg', 'jpeg'):
-                    quality_folder = TexturesFolderProduct.LOW_DIR
+                    quality_folder = TexturesFolder.LOW_DIR
                 else:
-                    quality_folder = TexturesFolderProduct.HIGH_DIR
+                    quality_folder = TexturesFolder.HIGH_DIR
                 texture_path = textures_product.add_texture(os.path.basename(file), quality_folder)
                 copies_to_process.append((file_path, texture_path))
                 handled[root].append(texture_path)

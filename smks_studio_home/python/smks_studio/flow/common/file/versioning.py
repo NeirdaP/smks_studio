@@ -14,13 +14,13 @@ from kabaret import flow
 from kabaret.app import resources
 
 from smks_kabaret import flow as smks_flow
+from smks_kabaret.flow import SmksRelative
 from smks_kabaret.utils import find_attr_in_parents
 
 from smks_studio.flow.common.user import UserType
 from smks_studio.flow.common.file.path import FolderMixin
-
+from smks_studio.flow.common.task.status import PublishTaskStatusChoice
 from ..action.edit_action import ExploreEditAction, ExtensionBasedEditAction
-
 
 _TestFile = None
 
@@ -1046,7 +1046,7 @@ class PublishWorkAction(VersioningAction):
     _file = flow.Parent()
 
     publish_message = flow.Param('')
-    validate = flow.Param(True).ui(editor='bool')
+    validate = flow.Param(True).ui(editor='bool', icon="ok", label="", tooltip="Validate")
     on_validate_options = smks_flow.SmksRelative(cached=True).ui(hidden=True)
 
     _PUBLISH_BUTTON = 'Publish'
@@ -1133,7 +1133,7 @@ class ValidateLastVersionAction(VersioningAction):
     def get_buttons(self):
         buttons = super(ValidateLastVersionAction, self).get_buttons()
         if self._file.can_publish()[0]:
-            self.message.set(self.DEFAULT_MESSAGE + "\nSome works can be published, want you publish it ?")
+            self.message.set(self.DEFAULT_MESSAGE + "\nSome works can be published, Do you want to publish it ?")
             return [self.CANCEL, self.OK, self.PUBLISH]
         return buttons
 
@@ -1227,8 +1227,15 @@ class PublishAll(smks_flow.SmksAction):
 
     _parent = flow.Parent()
 
-    publish_message = flow.Param("First version")
-    validate = flow.BoolParam(False)
+    publish_message = flow.Param("").ui(editor="textarea",
+                                        wrap=True,
+                                        editable=True,
+                                        icon="message",
+                                        label="Comment",
+                                        tooltip="Comment added to your publish"
+                                        )
+    status = flow.Param("", PublishTaskStatusChoice)
+    validate = flow.BoolParam(False).ui(tooltip="Validates your work and sends it to next task")
     on_validate_options = smks_flow.SmksRelative("")
 
     _PUBLISH_BUTTON = 'Publish'
@@ -1314,7 +1321,21 @@ class PublishAll(smks_flow.SmksAction):
                 for key, value in sub_result.items():
                     if value is not None:
                         result[key] = value
+
+        self.apply_status()
+
         return result
+
+    def get_task(self):
+        return self._parent.get_task()
+
+    def apply_status(self):
+        try:
+            task = self._parent.get_task()
+            task.status.publish_status(self.status.get(), self.publish_message.get())
+        except AttributeError as e:
+            logger = logging.getLogger("kabaret.smks_studio")
+            logger.debug(e)
 
 
 class Versionable(smks_flow.SmksObject):
@@ -1603,3 +1624,4 @@ class Versionable(smks_flow.SmksObject):
 
         sum_up += "</table>"
         return sum_up
+

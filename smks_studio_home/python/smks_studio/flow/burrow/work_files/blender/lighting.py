@@ -73,7 +73,7 @@ class UpdateInputsAction(SmksAction):
         self._work.update(only_missing=True,
                           extra_attributes=True,
                           camera=True,
-                          scene_description=False,
+                          scene_description=True,
                           selected_assets=False,
                           alembic=False)
 
@@ -1110,15 +1110,12 @@ class UseFxLocallyAction(SmksAction):
             original_vdb_path = vdb.filepath
 
             try:
-                is_local = self._context._fx_changed_list[vdb.name][3]
+                fx_infos = self._context._fx_changed_list[vdb.name]
             except KeyError:
                 vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
                 self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
             else:
-                if is_local:
-                    continue
-                vdb.filepath = original_vdb_path.replace(fx_read_server_path, fx_destination_path)
-                self._context._fx_changed_list[vdb.name] = [vdb, original_vdb_path, vdb.filepath, True]
+                vdb.filepath = fx_infos[2]
 
         for obj in fx_col.all_objects:
             try:
@@ -1130,15 +1127,12 @@ class UseFxLocallyAction(SmksAction):
                 destination_abc_path = original_abc_path.replace(fx_read_server_path, fx_destination_path)
 
                 try:
-                    is_local = self._context._fx_changed_list[obj.name][3]
+                    fx_infos = self._context._fx_changed_list[obj.name]
                 except KeyError:
                     fx_cache.filepath = destination_abc_path
                     self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
                 else:
-                    if is_local:
-                        continue
-                    fx_cache.filepath = destination_abc_path
-                    self._context._fx_changed_list[obj.name] = [fx_cache, original_abc_path, destination_abc_path, True]
+                    fx_cache.filepath = fx_infos[2]
 
         # For switch to server path before saving
         if self.changed_fx_to_server_path not in bpy.app.handlers.save_pre:
@@ -1192,12 +1186,19 @@ class LightingContext(BlenderContext):
 
     def render_handler(self, scene):
         import sys
+        import bpy
+
         print("\n" * 4, "RENDER INIT {}".format(scene))
         if os.environ.get("SMKS_BLENDER_USE_SCENE_SETTINGS", "True") == "True":
             self._work.configure_compo_outputs(scene)
         else:
             self._work.configure_blender_render_from_project(scene)
         self.print_render_config(scene)
+        metadata = os.environ.get('SMKS_BLENDER_RENDER_METADATA')
+        if metadata:
+            scene.render.use_stamp_note = True
+            bpy.context.scene.render.stamp_note_text = metadata
+
         print("\n" * 4)
         sys.stdout.flush()
 
@@ -1218,6 +1219,7 @@ class LightingContext(BlenderContext):
         if not bpy.app.background:
             session = self.root().session()
             session.create_view(bl_space_type="VIEW_3D")
+            session.create_view(bl_space_type="NODE_EDITOR")
 
 
 class ConfoAnimLocalBlastAction(SmksAction):
@@ -1705,8 +1707,6 @@ class BlenderLightingWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         from smks_studio.flow.common.dcc_scripts.blender import fx as blender_fx
 
-        print("\n")
-
         if not input.enabled.get():
             return
 
@@ -1726,14 +1726,18 @@ class BlenderLightingWork(BlenderWork):
             self._task.inputs.remove(input.name())
 
         elif isinstance(product, BlenderActor):
-            if not isinstance(product, BlenderSceneDescription):
-                self.ingest_actor_render(input, worker)
+            self.ingest_actor_render(input, worker)
 
         elif isinstance(product, SceneDescriptionJson):
+            if isinstance(input, AssetActorInput):  # For asset of type Set
+                asset = input.asset.get()
+            else:
+                asset = None
             product.read_and_apply(BlenderSceneDescription,
-                                 sd_version=input.version.get(),
-                                 asset_visitor=None,
-                                 id_matching=self._shot.scene_description_id_matching())
+                                   sd_version=input.version.get(),
+                                   asset_visitor=None,
+                                   id_matching=self._shot.scene_description_id_matching(asset),
+                                   messager=worker.message)
 
         elif isinstance(product, MayaActorAnimBaked):
             self.ingest_anim_baked(input, worker)
@@ -1762,21 +1766,10 @@ class BlenderLightingWork(BlenderWork):
                         blender_fx.set_attributes_on_particles(ctrl[0], objects=emitters)
                         blender_fx.bake_particles(emitters)
 
+        # Very weak condition but allow to drag and drop blend file into the input as Keyshot
         elif os.path.splitext(product.get_direct_read_path())[-1] == ".blend"\
                 and not self._shot.name() in product.get_direct_read_path():
             self.ingest_keyshot(worker, input=input)
-
-        """
-        elif isinstance(product, CameraDistanceJsonProduct) and not is_update:
-            actors = [act for act in self._task.inputs.mapped_items() if isinstance(act, AssetActorInput)]
-            camera_json = next(ipt.product.get() for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
-                              and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
-
-            focal_animation = camera_json.get_value("focalLength")
-            max_focal = max(focal_animation.values())
-
-            #product.read_and_apply(worker, actors, focal=max_focal, blender=True)
-        """
 
     def pre_configure_scene(self, job, worker, source_path, work_path, is_update=None):
         pass
@@ -1980,12 +1973,13 @@ class BlenderLightingWork(BlenderWork):
             set_active_collection, get_user_cameras
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
         import bpy
+        old_cam = None
 
         if is_update:
             try:
                 old_cam = blender_utils.get_camera(self._shot.get_cameras())
             except ValueError as error:
-                worker.info(error)
+                worker.message(error)
             else:
                 old_cam.name = "old_cam"
                 bpy.ops.outliner.orphans_purge()  # Delete camera cache file
@@ -2004,20 +1998,20 @@ class BlenderLightingWork(BlenderWork):
         camera_json = next(ipt for ipt in self._task.inputs.mapped_items() if isinstance(ipt, ProductRefInput)
                        and isinstance(ipt.product.get(), CameraAttributesJsonProduct))
 
+        try:
+            camera = get_camera(self._shot.get_cameras())
+        except ValueError:
+            camera = get_user_cameras()[0]
+
         if camera_json:
             product = camera_json.product.get()
-            try:
-                camera = get_camera(self._shot.get_cameras())
-            except ValueError:
-                camera = get_user_cameras()[0]
             product.read_and_apply(camera)
 
-        if is_update:
-            cam = bpy.context.object
-            cam.data = old_cam.data
+        if is_update and old_cam:
+            camera.data = old_cam.data
             bpy.data.objects.remove(old_cam)
 
-            return cam
+        return camera
 
     def ingest_keyshot(self, worker, input=None):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils

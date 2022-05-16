@@ -178,13 +178,15 @@ class SmksProject(SmksObject, FolderMixin):
             pass
         else:
             return store_path
+
         try:
             default_path = os.environ["USERPROFILE"]
         except KeyError:
             default_path = os.path.expanduser('~')
-        logging.getLogger('kabaret.smks_studio.organ') \
+        logging.getLogger('kabaret.smks_studio') \
             .error("Cannot find %r ! %r will be used instead" % (store_path, default_path))
-        return default_path
+
+        return store_path
 
     def path(self):
         return self.get_work_path()

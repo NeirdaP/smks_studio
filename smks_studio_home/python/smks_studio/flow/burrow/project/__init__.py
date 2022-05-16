@@ -537,13 +537,19 @@ class BurrowProject(SmksProject):
         else:
             client = self.admin.production_tracker.kitsu
 
-
-        if self._prod_tracker_attempt < 2 and auto_connect and not client.is_connected():
+        if self._prod_tracker_attempt < 1 and auto_connect and not client.is_connected():
             try:
                 client.connect()
             except Exception:
                 self._prod_tracker_attempt += 1
                 logging.getLogger('kabaret.smks_studio').error("Cannot connect Prod Tracker Client")
+            else:
+                statuses = self.admin.task_statuses
+                relations = statuses._mng.relations()
+                for param in relations:
+                    if isinstance(param, flow.Param):
+                        value = getattr(statuses, param.name)
+                        client.ensure_status_exists(value.get())
         return client
     
     def update_current_user_tasks(self):

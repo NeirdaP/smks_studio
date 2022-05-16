@@ -33,7 +33,6 @@ class BuildHoudiniSceneJob(HoudiniLocalJob):
 
 
 class CopyFolderChoices(flow.values.MultiChoiceValue):
-
     """
     Choices based on files inside a folder
     Implement source_folder_path method in the parent action
@@ -103,7 +102,7 @@ class AbstractCopyFolderAction(SmksAction):
                 if os.path.isfile(source_file_path):
 
                     copy_file(source_file_path, os.path.join(self.destination_folder_path(), file),
-                              logger=logger.info(),
+                              logger=logger.info,
                               if_exists_behavior=UPDATE_IF_EXISTS, ensure_dir_exists=True)
                 else:
                     threading.Thread(target=copy_folder, args=[source_file_path, destination_file_path],
