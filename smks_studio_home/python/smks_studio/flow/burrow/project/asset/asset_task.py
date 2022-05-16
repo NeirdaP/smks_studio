@@ -404,5 +404,5 @@ class AssetDispatcherTask(AssetProductTask, DispatcherTaskMixin):
         asset = self.get_asset()
         prod_tracker_task_id = prod_tracker.get_asset_task_by_name(task_name,
                                                                    asset.name(),
-                                                                   name_comparator=self.conform_name_for_prod_tracker())
+                                                                   name_comparator=self.conform_name_for_prod_tracker)
         return prod_tracker_task_id
