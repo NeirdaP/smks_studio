@@ -331,7 +331,7 @@ class BlenderLightingRenderProduct(RenderProduct):
         self.send_to_prod_tracker.burn_in.set(False)
 
     def get_main_exr_layer(self):
-        return "ViewLayer.Combined"
+        return "rgba"
 
 
 class BlenderLookdevRenderProduct(BlenderLightingRenderProduct):
