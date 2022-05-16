@@ -12,7 +12,7 @@ from smks_kabaret.flow import SmksAction, SmksRelative
 from smks_studio.flow.supa_nexus.dpa.file.input import ProductRefInput
 from smks_studio.flow.burrow.project.casting.asset_actor_input import AssetActorInput
 
-from smks_studio.flow.burrow.work_files.blender import BlenderWork
+from smks_studio.flow.burrow.work_files.blender import BlenderWork, InitSettingsAction
 from smks_studio.flow.common.action.blender import BlenderContext
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, ConfoAnimContextMusterGroup, \
     ConfoAnimMusterGroup, LightingContextMusterGroup, LightingMusterGroup
@@ -845,8 +845,7 @@ class AddDisplacement(flow.Action):
 
 class RenderSettingJsonExport(flow.Action):
 
-    EXPORT_JSON_RENDER_SETTINGS, IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Copy", "Import", "Cancel"
-    i = []
+    IMPORT_JSON_RENDER_SETTINGS, CANCEL = "Import", "Cancel"
 
     path_destination = flow.Param(r"C:\my_render_settings.json")
 
@@ -854,32 +853,8 @@ class RenderSettingJsonExport(flow.Action):
         return True
 
     def get_buttons(self):
-        button = [self.EXPORT_JSON_RENDER_SETTINGS, self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
+        button = [self.IMPORT_JSON_RENDER_SETTINGS, self.CANCEL]
         return button
-
-    def export_render_setting(self):
-        import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
-        scene = bpy.context.scene
-        scn_render = bpy.context.scene.render
-        settings_render = inspect.getmembers(scn_render, lambda option_render: not (inspect.isroutine(option_render))) # get the current scene for RENDER settings
-        native_types = {int, str, float, bool}
-
-        settings = dict(
-            scene=dict(),
-            render=dict(),
-            layers=dict()
-        )
-
-
-
-        # Writing Json File
-        setting = dict()
-        setting["output"] = new_setting_output
-        setting["render"] = new_setting_render
-        with open(self.path_destination.get(), 'w', encoding='utf-8') as f:
-            json.dump(setting, f, ensure_ascii=False, indent=4)
 
     def import_render_setting(self):
         import json
@@ -894,9 +869,7 @@ class RenderSettingJsonExport(flow.Action):
             setattr(bpy.context.scene.render, section, value)
 
     def run(self, button):
-        if button == self.EXPORT_JSON_RENDER_SETTINGS:
-            self.export_render_setting()
-        elif button == self.IMPORT_JSON_RENDER_SETTINGS:
+        if button == self.IMPORT_JSON_RENDER_SETTINGS:
             self.import_render_setting()
         elif button == self.CANCEL:
             return
@@ -945,16 +918,6 @@ class RenderLayersIOAction(SmksAction):
             return self.export_layers()
         else:
             return self.import_layers()
-
-
-class InitSettingsAction(SmksAction):
-
-    _work = flow.Parent(2)
-
-    def run(self, button):
-        import logging
-        self._work.configure_blender()
-        logging.getLogger("kabaret.smks_studio.blender").info("Settings applied !")
 
 
 class ImportLightingKeyshot(SmksAction):
@@ -1816,30 +1779,12 @@ class BlenderLightingWork(BlenderWork):
         super(BlenderLightingWork, self).configure_scene(worker, source_path)
         self.create_view_layers()  # Maybe wrong name for this function
 
-    def post_configure_scene(self, job, worker):
-        import json
-        from smks_studio.flow.common.dcc_scripts.blender.utils import set_file_outputs_from_dict
-        render_layers = self.root().project().common_resources.render_layers
-        render_layers_path = render_layers.get_direct_read_path()
-
-        if not render_layers_path or not os.path.isfile(render_layers_path):
-            worker.warning("Cannot apply file outputs, cannot find Render Layers JSON")
-            return
-        worker.message("Apply file outputs from {}".format(render_layers.path()))
-        with open(render_layers_path, 'r') as layers_file:
-            file_outputs = json.load(layers_file)
-
-        set_file_outputs_from_dict(file_outputs)
-
     def configure_blender(self, scene=None):
         """
         configure render settings from the project render settings within CommonResource
         :param bpy.types.Scene scene: blender scene to configure
         """
         import bpy
-
-        from smks_studio.flow.common.dcc_scripts.blender.lighting \
-            import apply_render_settings_from_json_file
         super(BlenderLightingWork, self).configure_blender()
 
         first, last = self._shot.montage.get_scene_range()
@@ -1852,10 +1797,6 @@ class BlenderLightingWork(BlenderWork):
         scene.frame_end = last
 
         scene.frame_set(first)
-
-        project = self.root().project()
-        json_file = self._task.inputs.add_input_from_file(project.common_resources.render_settings)
-        apply_render_settings_from_json_file(json_file.path(), create_comp_tree=False)
 
     def is_actor_anim(self, namespace):
         """
