@@ -329,14 +329,15 @@ class ReviewableFolder(Folder):
         files = []
 
         vs_system = self.root().project().versioning_system()
-        root = vs_system.get_direct_read_path(self)
+        root = self.get_direct_read_path()
         items = []
 
         try:
             items = os.listdir(root)
             if not items:
                 raise Exception("No images found")
-        except:
+        except Exception as e:
+            print(e)
             root = self.path()
             items = os.listdir(root)
 
@@ -445,8 +446,11 @@ class ReviewableFolder(Folder):
             if default_layer in render_layers:
                 render_layer = default_layer
                 break
+
         for layer in render_layers:
-            if '.rgba' in layer:
+            # Tweak to get layer "All", we should find a cleaner way but...
+            # fuck it for now
+            if '.rgba' in layer or layer.endswith("All"):
                 render_layer = layer
                 break
         if render_layer:

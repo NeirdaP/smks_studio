@@ -132,7 +132,9 @@ class MusterConfig(flow.Object):
         return os.path.join(self.install_path.get(), 'Console.exe')
 
     def compute_child_value(self, child_value):
-        if os.path.isdir(r"C:\software\muster\9.0.12"):
+        if os.path.isdir(r"C:\Program Files\Virtual Vertex\Muster 9"):
+            install_path = r"C:\Program Files\Virtual Vertex\Muster 9"
+        elif os.path.isdir(r"C:\software\muster\9.0.12"):
             install_path = r"C:\software\muster\9.0.12"
         else:
             install_path = r'I:\bin\MUSTER9\Muster9.0.12'
