@@ -701,7 +701,7 @@ class ConvertVideo(object):
         maps = []
         args = [cls.executable(), '-hide_banner', '-loglevel', 'info']
 
-        if pattern.endswith('.exr'):
+        if pattern.endswith('.exr'):  # Convert linear to RGB
             args += ["-apply_trc", "iec61966_2_1"]
 
         args += ['-f', 'image2', '-r', str(frame_rate)]
