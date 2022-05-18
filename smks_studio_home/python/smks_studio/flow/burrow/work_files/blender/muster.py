@@ -282,11 +282,10 @@ class JobSettingsGroup(muster_submit.JobSettingsGroup):
 
     def __init__(self, parent, name):
         super(JobSettingsGroup, self).__init__(parent, name)
-        inputs_map = self._submit._work._task.inputs
+        inputs_map = self._submit.get_work().get_task().inputs
         # Check the number of input
         if len(inputs_map) > self.root().project().settings.rendering.render_ranch_threshold.get():
             self.pool.set_default_value(["GPU"])
-        pass
 
     def parameters(self):
         return dict([
@@ -401,6 +400,8 @@ class SubmitBlenderRender(muster_submit.SubmitAction):
         if error:
             raise error
 
+    def get_work(self):
+        return self._work
 
 class GoToRenderSettingsAction(flow.Action):
     render = flow.Parent()
