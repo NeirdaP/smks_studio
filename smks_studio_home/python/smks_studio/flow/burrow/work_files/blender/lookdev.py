@@ -20,6 +20,7 @@ from smks_studio.flow.common.jobs.local_job import SingleRunningJobs, RunJobActi
 from smks_studio.flow.common.jobs.blender_job import BlenderJob
 from smks_studio.flow.burrow.work_files.blender.muster import SubmitBlenderRenderMirror, LookdevContextMusterGroup, LookdevMusterGroup
 from smks_studio.flow.common.action.blender import SupaSaveAction
+from smks_studio.flow.common.file.blender import BlenderRenderSet
 
 
 def repath_broken_textures(job, messager=None):
@@ -967,6 +968,7 @@ class BlenderLookdevWork(BlenderWork):
         from smks_studio.flow.common.dcc_scripts.blender import (attributes_io, alembic, shading)
         from ...project.casting.asset_actor_input import AssetActorInput
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
+        from smks_studio.flow.supa_nexus.dpa.file.input import VersionableRefInput
 
         # TODO: should be in project.asset.looked
 
@@ -1002,6 +1004,14 @@ class BlenderLookdevWork(BlenderWork):
 
                 layer_col = blender_utils.find_layer_collection(asset_collection.name)
                 layer_col.exclude = not input.enabled.get()
+
+        if isinstance(input, VersionableRefInput):
+            file_object = input.file.get()
+            if isinstance(file_object, BlenderRenderSet):
+                blender_utils.import_external_scene(file_object.get_direct_read_path(),
+                                                    collection_pattern="*",
+                                                    with_worlds=True, link=False, instanciate=False)
+                handled = True
 
         elif isinstance(input, ProductRefInput):
             if isinstance(input.product.get(), AttributesJsonProduct):
