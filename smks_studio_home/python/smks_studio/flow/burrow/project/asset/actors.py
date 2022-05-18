@@ -81,7 +81,7 @@ class BlenderActor(BlenderProduct):
     def _update_main_source(self):
         pass
 
-    def update_from_source(self, source):
+    def update_from_source(self, source, wait_timeout=0):
         from . import SetTask
         if isinstance(self._asset, SetTask):
             return
@@ -92,7 +92,10 @@ class BlenderActor(BlenderProduct):
         Add Lookdev product into the input and set it as the main source of the actor
         """
         from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
-        product = self._asset.get_task_of_type(LookdevTask, create=True).default_product()
+        try:
+            product = self._asset.get_task_of_type(LookdevTask).default_product()
+        except flow.MappedNameError and AttributeError:
+            return
         if product:
             input = self._task.inputs.add_input_from_product(product)
             if not self.main_source.get():
