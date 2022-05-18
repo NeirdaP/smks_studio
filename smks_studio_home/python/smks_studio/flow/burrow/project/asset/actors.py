@@ -94,7 +94,7 @@ class BlenderActor(BlenderProduct):
         from smks_studio.flow.burrow.project.asset.lookdev import LookdevTask
         try:
             product = self._asset.get_task_of_type(LookdevTask).default_product()
-        except flow.MappedNameError:
+        except flow.MappedNameError and AttributeError:
             return
         if product:
             input = self._task.inputs.add_input_from_product(product)
