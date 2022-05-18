@@ -440,6 +440,7 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
             ui["hidden"] = True
 
 
+
 class SendToProdTracker(ProdTrackerAction):
 
     _product = flow.Parent()
@@ -491,163 +492,8 @@ class SendToProdTracker(ProdTrackerAction):
         prod_tracker.add_preview(prod_tracker_task_id, movie_path,
                                  task_status=task_status, comment=comment)
 
-    @classmethod
-    def generate_supa_burnin_command(cls,
-                                     date,
-                                     version,
-                                     user,
-                                     project_name,
-                                     sequence_name,
-                                     shot_name,
-                                     task_name,
-                                     fps,
-                                     start_frame,
-                                     end_frame,
-                                     camera_name=None,
-                                     camera_lens=None,
-                                     timecode=False
-                                     ):
-        """
-        WARNING: you need to define the output manually at the end of the command
-        :param timecode:
-        :param camera_lens:
-        :param work_name:
-        :param date:
-        :param version:
-        :param user:
-        :param project_name:
-        :param sequence_name:
-        :param shot_name:
-        :param task_name:
-        :param camera_name:
-        :param fps:
-        :param start_frame:
-        :param end_frame:
-        :return:
-        """
-        from kabaret.app import resources
-        # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
-        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
-        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
-
-        # Padding
-        # So there are y padding at the top and h-ih-y a the bottom
-        filter = "[0:v]pad=w=iw:h=140+ih:x=0:y=70:color=black[vid]"
-        # Date
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text=date,
-            font=font_bold,
-            font_size=15,
-            x=40,
-            y=11
-        )
-        # Version
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text="Version\\: {}".format(version),
-            font=font_bold,
-            x=40,
-            y=28,
-            font_size=15,
-            font_color="white"
-        )
-        # Username
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text="User\\: {}".format(user),
-            font=font_bold,
-            x=40,
-            y=47,
-            font_size=15,
-            font_color="white"
-        )
-        # Project name
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text=project_name,
-            font=font_extrabold,
-            x="(w/2)-(tw/2)",
-            y=13,
-            font_size=21,
-            font_color="white"
-        )
-        # Task name
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text=task_name,
-            font=font_bold,
-            x="(w/2)-(tw/2)",
-            y=39,
-            font_size=18,
-            font_color="white"
-        )
-        # Frame rate
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            text="FPS\\: {}".format(fps),
-            font=font_bold,
-            x="w-w/4",
-            y="h-40",
-            font_size=18,
-            font_color="white"
-        )
-        if timecode:
-            # Timecode
-            filter += "," + ConvertVideo.generate_drawtext_filter(
-                font=font_bold,
-                x="w-300",
-                y="h-35",
-                font_size=18,
-                font_color="white",
-                frame_rate=fps
-            )
-        # Current frame number
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            font=font_bold,
-            x="w-tw-40",
-            y="h-56",
-            font_size=24,
-            font_color="white",
-            text="%{frame_num}",
-            start_number=start_frame
-        )
-        # Start-End frame
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            font=font_bold,
-            x="w-tw-40",
-            y="h-35",
-            font_size=18,
-            font_color="white",
-            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame)
-        )
-        # Sequence name, shot name
-        filter += "," + ConvertVideo.generate_drawtext_filter(
-            font=font_bold,
-            x="40",
-            y="h-45",
-            font_size=30,
-            font_color="white",
-            text="{} {}".format(sequence_name, shot_name)
-        )
-        if camera_lens:
-            # Camera lens
-            filter += "," + ConvertVideo.generate_drawtext_filter(
-                font=font_bold,
-                x="w-300",
-                y="40",
-                font_size=18,
-                font_color="white",
-                text="Lens\\: {}".format(camera_lens)
-            )
-        # Camera name
-        if camera_name:
-            filter += "," + ConvertVideo.generate_drawtext_filter(
-                text="Camera\\: {}".format(camera_name),
-                font=font_bold,
-                x="w-300",
-                y="15",
-                font_size=18,
-                font_color="white"
-            )
-        # Scale and overlay of the logo : it must been set as the 2nd input
-        # Here we intentionaly remove the ouput to permit to choose the name after
-        filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
-        return filter
+    def generate_supa_burnin_command(self, version, date, user, fps, start_frame, end_frame):
+        raise NotImplementedError
 
     def create_preview_movie(self, preset, fps, supa_burnin=False):
         """
@@ -709,10 +555,6 @@ class SendToProdTracker(ProdTrackerAction):
             parameters["supa_burnin"] = self.generate_supa_burnin_command(date=strftime("%Y-%m-%d %H\\:%M\\:%S", gmtime()),
                                                                           version=self._product.get_valid_versions()[1],
                                                                           user=self.root().session().cmds.Flow.current_user()['full_name'],
-                                                                          project_name=self._film.name(),
-                                                                          task_name=self._task.name(),
-                                                                          sequence_name=self._sequence.name(),
-                                                                          shot_name=self._shot.name(),
                                                                           fps=fps,
                                                                           start_frame=start,
                                                                           end_frame=start+duration-1)
@@ -887,3 +729,324 @@ class SendToProdTracker(ProdTrackerAction):
             return
         import threading
         threading.Thread(target=self._process).start()
+
+
+class SendAssetToProdTracker(SendToProdTracker):
+
+    _asset = flow.Parent(5)
+    _project = flow.Parent(7)
+
+    def generate_supa_burnin_command(self,
+                                     date,
+                                     version,
+                                     user,
+                                     fps,
+                                     start_frame,
+                                     end_frame,
+                                     camera_name=None,
+                                     camera_lens=None,
+                                     timecode=False
+                                     ):
+        """
+        WARNING: you need to define the output manually at the end of the command
+        :param timecode:
+        :param camera_lens:
+        :param date:
+        :param version:
+        :param user:
+        :param camera_name:
+        :param fps:
+        :param start_frame:
+        :param end_frame:
+        :return:
+        """
+        from kabaret.app import resources
+
+        asset_name = self._asset.name()
+        project_name = self._project.name()
+        task_name = self._task.name()
+
+        # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
+        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
+        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
+
+        # Padding
+        # So there are y padding at the top and h-ih-y a the bottom
+        filter = "[0:v]pad=w=iw:h=140+ih:x=0:y=70:color=black[vid]"
+        # Date
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=date,
+            font=font_bold,
+            font_size=15,
+            x=40,
+            y=11
+        )
+        # Version
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="Version\\: {}".format(version),
+            font=font_bold,
+            x=40,
+            y=28,
+            font_size=15,
+            font_color="white"
+        )
+        # Username
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="User\\: {}".format(user),
+            font=font_bold,
+            x=40,
+            y=47,
+            font_size=15,
+            font_color="white"
+        )
+        # Project name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=project_name,
+            font=font_extrabold,
+            x="(w/2)-(tw/2)",
+            y=13,
+            font_size=21,
+            font_color="white"
+        )
+        # Task name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=task_name,
+            font=font_bold,
+            x="(w/2)-(tw/2)",
+            y=39,
+            font_size=18,
+            font_color="white"
+        )
+        # Frame rate
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="FPS\\: {}".format(fps),
+            font=font_bold,
+            x="w-w/4",
+            y="h-40",
+            font_size=18,
+            font_color="white"
+        )
+        if timecode:
+            # Timecode
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-300",
+                y="h-35",
+                font_size=18,
+                font_color="white",
+                frame_rate=fps
+            )
+        # Current frame number
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            font=font_bold,
+            x="w-tw-40",
+            y="h-56",
+            font_size=24,
+            font_color="white",
+            text="%{frame_num}",
+            start_number=start_frame
+        )
+        # Start-End frame
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            font=font_bold,
+            x="w-tw-40",
+            y="h-35",
+            font_size=18,
+            font_color="white",
+            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame)
+        )
+        # Asset Name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            font=font_bold,
+            x="40",
+            y="h-45",
+            font_size=30,
+            font_color="white",
+            text=asset_name
+        )
+        if camera_lens:
+            # Camera lens
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-300",
+                y="40",
+                font_size=18,
+                font_color="white",
+                text="Lens\\: {}".format(camera_lens)
+            )
+        # Camera name
+        if camera_name:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                text="Camera\\: {}".format(camera_name),
+                font=font_bold,
+                x="w-300",
+                y="15",
+                font_size=18,
+                font_color="white"
+            )
+        # Scale and overlay of the logo : it must been set as the 2nd input
+        # Here we intentionaly remove the ouput to permit to choose the name after
+        filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
+        return filter
+
+
+class SendShotToProdTracker(SendToProdTracker):
+
+    _shot = flow.Parent(5)
+    _sequence = flow.Parent(7)
+    _film = flow.Parent(9)
+
+    def generate_supa_burnin_command(self,
+                                     date,
+                                     version,
+                                     user,
+                                     fps,
+                                     start_frame,
+                                     end_frame,
+                                     camera_name=None,
+                                     camera_lens=None,
+                                     timecode=False
+                                     ):
+        """
+        WARNING: you need to define the output manually at the end of the command
+        :param timecode:
+        :param camera_lens:
+        :param date:
+        :param version:
+        :param user:
+        :param camera_name:
+        :param fps:
+        :param start_frame:
+        :param end_frame:
+        :return:
+        """
+        from kabaret.app import resources
+
+        sequence_name = self._sequence.name()
+        shot_name = self._shot.name()
+        project_name = self._film.name()
+        task_name = self._task.name()
+
+        # Replace "\\" by "/" and ":" by "\:" for FFMPEG syntax
+        font_bold = resources.get("font", "Montserrat-Bold.ttf").replace("\\", "/").replace(":", "\\:")
+        font_extrabold = resources.get("font", "Montserrat-ExtraBold.ttf").replace("\\", "/").replace(":", "\\:")
+
+        # Padding
+        # So there are y padding at the top and h-ih-y a the bottom
+        filter = "[0:v]pad=w=iw:h=140+ih:x=0:y=70:color=black[vid]"
+        # Date
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=date,
+            font=font_bold,
+            font_size=15,
+            x=40,
+            y=11
+        )
+        # Version
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="Version\\: {}".format(version),
+            font=font_bold,
+            x=40,
+            y=28,
+            font_size=15,
+            font_color="white"
+        )
+        # Username
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="User\\: {}".format(user),
+            font=font_bold,
+            x=40,
+            y=47,
+            font_size=15,
+            font_color="white"
+        )
+        # Project name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=project_name,
+            font=font_extrabold,
+            x="(w/2)-(tw/2)",
+            y=13,
+            font_size=21,
+            font_color="white"
+        )
+        # Task name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text=task_name,
+            font=font_bold,
+            x="(w/2)-(tw/2)",
+            y=39,
+            font_size=18,
+            font_color="white"
+        )
+        # Frame rate
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            text="FPS\\: {}".format(fps),
+            font=font_bold,
+            x="w-w/4",
+            y="h-40",
+            font_size=18,
+            font_color="white"
+        )
+        if timecode:
+            # Timecode
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-300",
+                y="h-35",
+                font_size=18,
+                font_color="white",
+                frame_rate=fps
+            )
+        # Current frame number
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            font=font_bold,
+            x="w-tw-40",
+            y="h-56",
+            font_size=24,
+            font_color="white",
+            text="%{frame_num}",
+            start_number=start_frame
+        )
+        # Start-End frame
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            font=font_bold,
+            x="w-tw-40",
+            y="h-35",
+            font_size=18,
+            font_color="white",
+            text="{start_frame}-{end_frame}".format(start_frame=start_frame, end_frame=end_frame)
+        )
+        # Sequence name, shot name
+        filter += "," + ConvertVideo.generate_drawtext_filter(
+            font=font_bold,
+            x="40",
+            y="h-45",
+            font_size=30,
+            font_color="white",
+            text="{} {}".format(sequence_name, shot_name)
+        )
+        if camera_lens:
+            # Camera lens
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                font=font_bold,
+                x="w-300",
+                y="40",
+                font_size=18,
+                font_color="white",
+                text="Lens\\: {}".format(camera_lens)
+            )
+        # Camera name
+        if camera_name:
+            filter += "," + ConvertVideo.generate_drawtext_filter(
+                text="Camera\\: {}".format(camera_name),
+                font=font_bold,
+                x="w-300",
+                y="15",
+                font_size=18,
+                font_color="white"
+            )
+        # Scale and overlay of the logo : it must been set as the 2nd input
+        # Here we intentionaly remove the ouput to permit to choose the name after
+        filter += ",[1:v]scale=-1:45[img],[vid][img]overlay=(W/2)-(w/2):H-57"
+        return filter
+
