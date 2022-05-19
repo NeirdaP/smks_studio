@@ -70,7 +70,7 @@ class SmksWindowManager(MainWindowManager):
         }
 
         self.dialogs = dict()
-        self.progress_dialogs = dict()
+        self.progress_dialog = None
         self._messages = []
 
         editor_factory().register_editor_type(PathEditor)
@@ -92,12 +92,17 @@ class SmksWindowManager(MainWindowManager):
         StylesManager.get().apply_default_style(dialog)
         return dialog
 
-    def make_progress_dialog(self):
-        progress_dialog = QtWidgets.QProgressDialog(self.main_window)
-        StylesManager.get().apply_default_style(progress_dialog)
-        progress_bar = QtWidgets.QProgressBar()
-        progress_dialog.setBar(progress_bar)
-        return progress_dialog, progress_bar
+    def update_progress(self, id, progress, msg):
+        from smks_studio.gui.progress_bar import SmksProgressDialog
+        if not self.progress_dialog:
+            self.progress_dialog = SmksProgressDialog(self.main_window)
+            StylesManager.get().apply_default_style(self.progress_dialog)
+        self.progress_dialog.add_progress_section(id)
+
+        self.progress_dialog.set_progress(id, int(progress))
+        self.progress_dialog.set_label_text(id, msg)
+
+        QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
 
     def message_box(self, msg, detail=None, progress=None, info_level=None, id="0"):
         self._messages.append((msg, detail, progress, info_level, id))
@@ -107,22 +112,9 @@ class SmksWindowManager(MainWindowManager):
         icon = self.level_to_icon[info_level]
 
         if progress is not None:
-            if id in self.progress_dialogs:
-                dialog, progress_bar = self.progress_dialogs[id]
-            else:
-                dialog, progress_bar = self.make_progress_dialog()
-                self.progress_dialogs[id] = (dialog, progress_bar)
-
-            dialog.setValue(int(progress))
-            dialog.setLabelText(msg)
-            dialog.setCancelButton(None)
-            dialog.update()
-            progress_bar.setHidden(progress < 1)
-            dialog.adjustSize()
-
-            QtWidgets.QApplication.instance().processEvents(QtCore.QEventLoop.ExcludeUserInputEvents)
+            self.update_progress(id, int(progress), msg)
+            dialog = self.progress_dialog
             if progress >= 100:
-                dialog.close()
                 return None
         else:
             id = "0"  # use one info dialog
@@ -136,6 +128,9 @@ class SmksWindowManager(MainWindowManager):
             dialog.addText(msg)
             if icon:
                 dialog.setIcon(icon)
+
+        if self.progress_dialog and self.dialogs:
+            self.progress_dialog.move(self.progress_dialog.x(), self.main_window.y()+50)
 
         dialog.show()
         if self.main_window:
