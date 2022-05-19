@@ -1518,7 +1518,7 @@ class BlenderLightingWork(BlenderWork):
 
     def update_task_inputs(self):
         self._task.inputs.update_from_casting()
-        self._task.inputs.add_anim_inputs.run(self._task.inputs.add_anim_inputs.OK)
+        self._task.inputs.add_anim_inputs.add_anim_inputs()
 
     def build(self, job, worker):
         from smks_studio.flow.common.dcc_scripts.blender import utils as blender_utils
