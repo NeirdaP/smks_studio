@@ -29,38 +29,38 @@ class EditAction(SmksAction):
         self._ask_wait = False
         self.cancel_button = self.make_button(
             run_oid='',
-            button_text="Cancel",
+            button_text=self.CANCEL,
         )
         self.ok_button = self.make_button(
             run_oid=self.oid() + '/run',
-            button_text="Open",
+            button_text=self.OK,
             button_background="#9a9",
             button_foreground="#373",
         )
         self.force_button = self.make_button(
             run_oid=self.oid() + '/run',
-            button_text="Open Anyway",
+            button_text=self.FORCE,
         )
         self.remote_button = self.make_button(
             run_oid=self.oid() + '/run',
-            button_text="Open Remote",
+            button_text=self.FORCE_REMOTE,
             button_icon=('icons.flow', 'server')
         )
         self.local_button = self.make_button(
             run_oid=self.oid() + '/run',
-            button_text="Open Local",
+            button_text=self.FORCE_LOCAL,
             button_icon=('icons.flow', 'local')
         )
         self.pull_n_edit_button = self.make_button(
             run_oid=self.oid() + '/run',
-            button_text="Pull N Edit",
+            button_text=self.FORCE_PULL,
             button_background="#9b9",
             button_foreground="#161",
             button_icon=('icons.flow', 'pull')
         )
         self.init_button = self.make_button(
             run_oid=self.oid() + '/run',
-            button_text="Initialize",
+            button_text=self.INITIALIZE,
         )
 
     def action_brief(self):
