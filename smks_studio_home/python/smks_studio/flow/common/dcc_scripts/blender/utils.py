@@ -420,7 +420,7 @@ def clone_collection(collection):
 
 
 def import_external_scene(filepath, collection_pattern, id=None, link=True,
-                          instanciate=True, destination=None):
+                          instanciate=True, destination=None, with_worlds=False):
     """
         Import external collection
 
@@ -431,7 +431,7 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
             instanciate (bool): to import a collection instance (Default is Trye)
             id (str): the id of the collection, usefull to numerotate (Default is None)
             destination (blender scene or collection): the scene to link the collection (Default is None)
-
+            with_worlds (bool): Also imports blender's worlds objects
         Returns:
             list: all collections or collection instances imported
         """
@@ -445,11 +445,16 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
         if not link:
             external_cols = [clone_collection(col) for col in external_cols]
 
+    external_worlds = None
+
     #  External cols can be empty because orphan_purge can clean things inside the unused library but keeping it
     if not current_lib or not external_cols:
         with bpy.data.libraries.load(filepath=filepath, link=link) as (data_src, data_dst):
             data_dst.collections = [col for col in data_src.collections if fnmatch.fnmatch(col, collection_pattern)]
+            data_dst.worlds = data_src.worlds
+
         current_lib = get_library(filepath)
+        external_worlds = data_dst.worlds
         external_cols = data_dst.collections
 
     imported = []
@@ -489,9 +494,11 @@ def import_external_scene(filepath, collection_pattern, id=None, link=True,
             for obj in col.all_objects:
                 obj.name = re.sub(r"\.\d+$", ".%03d" % int_id, obj.name)
 
+    if with_worlds:
+        bpy.context.scene.world = external_worlds[0]
+
     # Remove_corresponding lib if not used
     if current_lib and not current_lib.users_id:
-        print("WARNING: {} is not used".format(current_lib))
         bpy.data.libraries.remove(current_lib)
     return imported
 
