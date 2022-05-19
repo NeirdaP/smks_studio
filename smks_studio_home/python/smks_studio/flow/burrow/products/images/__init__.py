@@ -741,7 +741,7 @@ class SendAssetToProdTracker(SendToProdTracker):
         :return:
         """
         from kabaret.app import resources
-
+        from smks_studio.resources import font as _  # Do not remove this, mandatory for bash processes to work
         asset_name = self._asset.name()
         project_name = self._project.name()
         task_name = self._task.name()
