@@ -255,7 +255,7 @@ class EditMonkeyPatch(flow.Action):
 
     def watch_process(self):
         import time
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
         last_update = file_modification_date(self._temp_script)
 
         while self._process and self._process.poll() is None:
@@ -552,7 +552,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         """
         set a formatted string to the `message` param
         """
-        from smks_studio.utils.html import error_message
+        from smks_studio.utils.html_parse import error_message
         self.message.set(error_message(message))
         return self.get_result(close=False)
 
@@ -561,7 +561,7 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
         set a formatted string to the `message` param
         you can set a second parameter to indicate how to tackle the warning
         """
-        from smks_studio.utils.html import warning_message
+        from smks_studio.utils.html_parse import warning_message
         self.message.set("%s<br/><b>%s</b>" % (warning_message(message), solution))
 
 
@@ -926,7 +926,8 @@ class SmksRelative(flow.Relative):
             import traceback
             traceback.print_exc()
             raise NotImplementedError("Please implements get_child_relative_oid in {}\n"
-                                      "def get_child_relative_oid(self, relation): -> str".format(owner))
+                                      "def get_child_relative_oid(self, relation): -> str\n"
+                                      "for relation {}".format(owner, self.name))
         if self._cached:
             self._cache_dict[oid] = self._relative_oid
         return self._relative_oid

@@ -1256,7 +1256,7 @@ class ConfoAnimLocalBlastAction(SmksAction):
         import bpy
         import shutil
         import time
-        time.sleep(5)
+        time.sleep(1)
 
         logger = logging.getLogger("kabaret.smks_studio.blender")
 
@@ -1430,7 +1430,7 @@ class BlenderLightingWork(BlenderWork):
     def get_child_relative_oid(self, relation):
         if relation is BlenderLightingWork.muster_submit:
             return self.muster.submit.oid()
-        return None
+        return super(BlenderLightingWork, self).get_child_relative_oid(relation)
 
     def on_validate(self, file):
         super(BlenderLightingWork, self).on_validate(file)

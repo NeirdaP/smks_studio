@@ -1053,6 +1053,7 @@ class BlenderLookdevWork(BlenderWork):
                 blender_utils.remove(existing_objects)
                 self.clean_n_configure_meshes(new_objects, asset_type, asset_name)
                 handled = True
+
         if not handled:
             super(BlenderLookdevWork, self)._ingest_input(worker, main_source_path, input, is_update)
 

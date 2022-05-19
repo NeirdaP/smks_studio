@@ -34,6 +34,7 @@ from smks_kabaret.app.ui.sound import JobStatusSoundPlayer
 from smks_studio.resources import gui as _  # Import resources, Do not remove
 from smks_studio.resources import flow as _
 from smks_studio.resources import status as _
+from smks_studio.resources import font as _
 
 try:
     from kabaret.script_view import ScriptView
@@ -219,7 +220,7 @@ class MessageHandlerActor(Actor):
         pass
 
     def _on_message(self, packet):
-
+        from smks_studio.utils.python import profiling
         import json
         import getpass
 
