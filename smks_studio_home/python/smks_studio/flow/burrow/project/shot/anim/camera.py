@@ -140,13 +140,11 @@ class CameraTask(BaseAnimTask):
         job = work.initialize(force=True, do_publish=True, do_validate=True)
         if wait:
             job.wait()
-            time.sleep(3.5)
             output_job = output.make_product_jobs.running_job.get()
             if output_job:
                 output_job.wait()
             else:
                 output.generate(force=True, do_publish=True, do_validate=True).wait()
-            time.sleep(3.5)
         return output
 
     def available_product_types(self):

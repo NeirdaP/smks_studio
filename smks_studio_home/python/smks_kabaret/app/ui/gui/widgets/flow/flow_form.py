@@ -184,6 +184,7 @@ class SmksParamField(ParamField):
 
         self._editor.update()
 
+
 class SmksFlowForm(FlowForm):
 
     form_building_ended = QtCore.Signal()
@@ -208,8 +209,7 @@ class SmksFlowForm(FlowForm):
             return SmksMapField(parent_item, session, related_oid, ui_config)
 
         if relation_type in ('Param', 'Computed'):
-            field = SmksParamField(parent_item, session,
-                               related_oid, ui_config)
+            field = SmksParamField(parent_item, session, related_oid, ui_config)
             if relation_type == 'Computed':
                 field.set_read_only()
             field.update_content()
@@ -335,12 +335,13 @@ class SmksFlowForm(FlowForm):
                 width = child.sizeHint(column).width()
                 if widget:
                     widget.update()
-                    height = height + widget.frameGeometry().height()
+                    height = height + widget.frameGeometry().height() + 5
 
                     for j in range(child.childCount()):
-                        sub_size = self.visualItemRect(child.child(j))
-                        height = height + sub_size.height()
+                        sub_child = child.child(j)
+                        sub_size = sub_child.sizeHint(0)
+                        height = height + sub_size.height() + 2
                         width = max(width, sub_size.width())
                 columns_width[column] = max(columns_width[column], width)
 
-        return QtCore.QSize(sum(columns_width) * 1.1, height * 1.1)
+        return QtCore.QSize(sum(columns_width) * 1.1, height)

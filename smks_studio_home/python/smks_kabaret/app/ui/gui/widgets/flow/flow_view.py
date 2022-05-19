@@ -1,4 +1,8 @@
+import functools
+
 import six
+from kabaret.app.ui.gui.widgets.flow.flow_form import ErrorField, ConnectionField
+from six import string_types as basestring
 
 from qtpy import QtWidgets, QtGui, QtCore  # those import are also to ease custom page dev
 
@@ -6,7 +10,8 @@ from kabaret.app.ui.gui.widgets.flow.flow_view import FlowView, FlowPage, Naviga
 from kabaret.app.ui.gui.widgets.flow.navigator import Navigator
 
 
-from .flow_form import SmksFlowForm
+from .flow_form import SmksFlowForm, SmksActionField, SmksParamField, SmksObjectField
+from .map_field import SmksMapField
 
 
 class SmksFlowPage(FlowPage):
@@ -68,6 +73,50 @@ class SmksFlowPage(FlowPage):
         return size
 
 
+class DialogForm(SmksFlowForm):
+
+    def create_field(self, parent_item, related_oid, name,
+                     relation_type, is_action, is_map, ui_config):
+        session = self.page.session
+
+        if name == "message":
+            return None
+
+        if is_action:
+            return SmksActionField(parent_item, session, related_oid, ui_config)
+        if is_map:
+            return SmksMapField(parent_item, session, related_oid, ui_config)
+
+        if relation_type in ('Param', 'Computed'):
+            field = SmksParamField(parent_item, session,
+                               related_oid, ui_config)
+            if relation_type == 'Computed':
+                field.set_read_only()
+            field.update_content()
+            return field
+
+        if relation_type == 'Child':
+            return SmksObjectField(parent_item, session, related_oid, ui_config)
+
+        if relation_type == 'Relative':
+            # cmds.Flow.LS only lists Relative fields when the relation
+            # could not be resolved. Let's show it as an error:
+            field = ErrorField(parent_item, session, related_oid, ui_config)
+            field.set_message(
+                'Invalid oid for Relative "{}": {}'.format(
+                    name,
+                    related_oid
+                )
+            )
+            return field
+
+        if relation_type == 'Connection':
+            return ConnectionField(parent_item, session, related_oid, ui_config)
+        raise ValueError(
+            'Unsupported relation %r under %r' % (relation_type, related_oid)
+        )
+
+
 class DialogPage(SmksFlowPage):
 
     def __init__(self, parent, view, start_oid, root_oid):
@@ -80,17 +129,22 @@ class DialogPage(SmksFlowPage):
             self.session, root_oid, start_oid
         )
         self._navigator.set_create_view_function(view.create_view)
-        self.form = SmksFlowForm(self, self)
+        self.form = DialogForm(self, self)
         self.custom_page_host = CustomPageHost(self)
         self.custom_page_host.hide()
+
+        self.message_label = QtWidgets.QLabel(self)
+
         self.buttons = QtWidgets.QDialogButtonBox()
+        self.buttons.setContentsMargins(10, 5, 10, 5)
 
         lo = QtWidgets.QVBoxLayout()
-        lo.setContentsMargins(0, 0, 0, 0)
+        lo.setContentsMargins(20, 20, 10, 10)
         lo.setSpacing(0)
 
-        lo.addWidget(self.form, 85)
-        lo.addWidget(self.custom_page_host, 85)
+        lo.addWidget(self.message_label,10)
+        lo.addWidget(self.form, 75)
+        lo.addWidget(self.custom_page_host, 75)
         lo.addStretch(5)
         lo.addWidget(self.buttons, 10)
 
@@ -100,26 +154,75 @@ class DialogPage(SmksFlowPage):
         self._source_view_id = None
 
     def refresh(self):
+        from kabaret.app import resources as kabaret_resources
         oid = self.current_oid()
-        view_title = self.session.cmds.Flow.get_source_display(oid)
-        self.view.set_view_title(view_title)
+        window = self.window()
+
+        ui = self.session.cmds.Flow.get_object_ui(oid)
+        label = ui.get("label") or oid.rsplit('/', 1)[-1].title()
+        icon = ui.get("icon")
+        window.setWindowTitle(label)
+
+        if icon:
+            if isinstance(icon, str):
+                icon = self._get_icon(icon)
+            else:
+                icon = self._get_icon(*icon)
+            window.setWindowIcon(icon)
 
         self.clear()
 
         self.form.show()
         self.form.build_roots(oid)
 
+        # refresh message label
+        message = self.session.cmds.Flow.get_value(oid + '/message')
+        self.message_label.setText(message)
+
         # build new buttons
         buttons = self.session.cmds.Flow.get_action_buttons(oid)
         self.buttons.clear()
         for button in buttons:
-            b = self.buttons.addButton(button.title(), QtWidgets.QDialogButtonBox.ActionRole)
-            b.clicked.connect(
-                lambda checked=None, btn_text=button: self._on_button(btn_text)
-            )
-            icon = self._get_icon_for(button)
-            if icon is not None:
-                b.setIcon(icon)
+            if isinstance(button, basestring):
+                b = self.buttons.addButton(button.title(), QtWidgets.QDialogButtonBox.ActionRole)
+                b.clicked.connect(
+                    lambda checked=None, btn_text=button: self._on_button(btn_text)
+                )
+                icon = self._get_icon_for(button)
+                if icon is not None:
+                    b.setIcon(icon)
+            else:
+                run_oid = button['run_oid']
+                b = self.buttons.addButton(
+                    button['text'].title(),
+                    self.buttons.ActionRole
+                )
+                if run_oid:
+                    object_oid, method_name = run_oid.rsplit('/', 1)
+                    b.clicked.connect(
+                        functools.partial(self.session.cmds.Flow.call, object_oid, method_name,
+                                          [button['text']], dict())
+                    )
+                else:
+                    b.clicked.connect(self.window().close)
+                icon = button.get('icon')
+                if icon:
+                    if isinstance(icon, tuple):
+                        icon = kabaret_resources.get_icon(icon)
+                    b.setIcon(icon)
+
+                stylesheet = ["QAbstractButton {"]
+
+                background = button.get('background')
+                if background:
+                    stylesheet.append("background: {};".format(background))
+                foreground = button.get('foreground')
+                if foreground:
+                    stylesheet.append("color: {};".format(foreground))
+
+                stylesheet.append("}")
+                b.setStyleSheet("\n".join(stylesheet))
+
         self.adjust_buttons_size()
 
     def _get_icon(self, icon_name, resource_folder='icons.flow'):
@@ -155,17 +258,25 @@ class DialogPage(SmksFlowPage):
             button.setMinimumWidth(btn_size)
 
     def sizeHint(self):
+        label_size = self.message_label.sizeHint()
         if self.form.isVisible():
-            size = self.form.sizeHint()
+            form_size = self.form.sizeHint()
         else:
-            size = self.custom_page_host.sizeHint()
+            form_size = self.custom_page_host.sizeHint()
+        form_size.setHeight(form_size.height()+label_size.height())
+
+        margin = self.contentsMargins() + self.layout().contentsMargins()
         buttons_width = 0
         buttons_height = 0
+        btn_space = self.buttons.layout().spacing()
         for button in self.buttons.buttons():
             btn_size = button.sizeHint()
-            buttons_width += self.buttons.layout().spacing() + btn_size.width()
+            buttons_width += btn_space + btn_size.width()
             buttons_height = max(buttons_height, btn_size.height())
-        return QtCore.QSize(25+max(buttons_width, size.width()), 25+size.height()+buttons_height)
+        return QtCore.QSize(
+            50+max(buttons_width, form_size.width(), label_size.width())+margin.right()+margin.left(),
+            25+form_size.height()+buttons_height+margin.top()+margin.bottom()
+        )
 
 
 class SmksDialogView(FlowDialogView):
@@ -175,7 +286,7 @@ class SmksDialogView(FlowDialogView):
         self._scripted_move = True  # for auto reposition
         self._position = QtCore.QPoint()
 
-        self.setWindowTitle(root_oid)
+        self.setWindowTitle(root_oid.rsplit('/', 1)[-1])
         self.setLayout(QtWidgets.QVBoxLayout())
         self.layout().setContentsMargins(0, 0, 0, 0)
 
@@ -196,11 +307,15 @@ class SmksDialogView(FlowDialogView):
         self.flow_page.form.form_building_ended.connect(self.fitSize)
 
     def fitSize(self):
+        if not self.flow_page.form.invisibleRootItem().childCount():
+            self.flow_page.form.hide()
+        else:
+            self.flow_page.form.show()
         size = self.flow_page.sizeHint()
         desktop = QtWidgets.QApplication.desktop()
-        height = desktop.screenGeometry(0).height()
-        self.setMinimumHeight(int(min(size.height()*0.7, height*0.8)))
-        self.setMinimumWidth(size.width()*0.8)
+        desktop_height = desktop.screenGeometry(0).height()
+        self.setMinimumHeight(int(min(size.height()*0.7, desktop_height*0.8)))
+        self.setMinimumWidth(int(min(max(size.width()*0.7, 400), 600)))
         self.resize(size)
         if self._position.isNull():
             width = desktop.screenGeometry(0).width()
@@ -208,7 +323,7 @@ class SmksDialogView(FlowDialogView):
         else:
             x = self.x()
         self._scripted_move = True  # notify a scripted move
-        self.move(x, height/2 - self.height()/2)  # automatic move to center the dialog
+        self.move(x, desktop_height/2 - self.height()/2)  # automatic move to center the dialog
         self._scripted_move = False
 
     def showEvent(self, e):

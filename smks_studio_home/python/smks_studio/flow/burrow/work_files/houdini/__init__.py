@@ -403,14 +403,14 @@ class UpdateSceneAction(SmksAction):
     def run(self, button):
         import threading
         from smks_studio.flow.common.dcc_scripts.houdini import utils
-        from smks_studio.gui.progress_bar import ProgressBar
+        from smks_studio.gui.progress_bar import SmksProgressBar
 
         if button == self.CANCEL:
             return
 
         houdini_window = utils.get_main_window()
 
-        progress_bar = ProgressBar(houdini_window)
+        progress_bar = SmksProgressBar(houdini_window)
 
         threading.Thread(target=self.update_scene, args=[progress_bar]).start()
 
@@ -743,12 +743,3 @@ class HoudiniFXWork(HoudiniWork):
         for opt in cam_outputs.mapped_items():
             if isinstance(opt, CameraBaked):
                 self._task.inputs.add_input_from_product(opt)
-
-
-
-
-
-
-
-
-

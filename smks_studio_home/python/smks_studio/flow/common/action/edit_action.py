@@ -20,13 +20,48 @@ class EditAction(SmksAction):
     ACCEPT_PULL = False
     EDITOR_NAME = 'Editor'
 
-    CANCEL, OK, FORCE, FORCE_LOCAL, FORCE_PULL, INITIALIZE = 'Cancel', 'Open as it', \
-                                                             'Open Anyway', 'Open Local', 'Pull N Edit', 'Initialize'
+    CANCEL, OK, FORCE_REMOTE, FORCE, FORCE_LOCAL, FORCE_PULL, INITIALIZE =\
+        'Cancel', 'Open', 'Open Server', 'Open Anyway', 'Open Local', 'Pull N Edit', 'Initialize'
 
     def __init__(self, parent, name):
         super(EditAction, self).__init__(parent, name)
         self.popen = None
         self._ask_wait = False
+        self.cancel_button = self.make_button(
+            run_oid='',
+            button_text="Cancel",
+        )
+        self.ok_button = self.make_button(
+            run_oid=self.oid() + '/run',
+            button_text="Open",
+            button_background="#9a9",
+            button_foreground="#373",
+        )
+        self.force_button = self.make_button(
+            run_oid=self.oid() + '/run',
+            button_text="Open Anyway",
+        )
+        self.remote_button = self.make_button(
+            run_oid=self.oid() + '/run',
+            button_text="Open Remote",
+            button_icon=('icons.flow', 'server')
+        )
+        self.local_button = self.make_button(
+            run_oid=self.oid()+'/run',
+            button_text="Open Local",
+            button_icon=('icons.flow', 'local')
+        )
+        self.pull_n_edit_button = self.make_button(
+            run_oid=self.oid()+'/run',
+            button_text="Pull N Edit",
+            button_background="#9b9",
+            button_foreground="#161",
+            button_icon=('icons.flow', 'pull')
+        )
+        self.init_button = self.make_button(
+            run_oid=self.oid()+'/run',
+            button_text="Initialize",
+        )
 
     def action_brief(self):
         return "Edit %s with %s" % (self._get_edited_path(''), self.EDITOR_NAME)
@@ -46,13 +81,14 @@ class EditAction(SmksAction):
     def _get_edited_path(self, button):
         edited = self._get_edited_object()
         if edited:
+            if button == self.FORCE_REMOTE:
+                return edited.path()
+            if button == self.FORCE_LOCAL:
+                return edited.local_path()
             try:
                 return edited.working_path()
             except AttributeError:
-                try:
-                    return edited.path()
-                except (AttributeError, TypeError):
-                    return edited.path()  # expecting that edited object is a PathMixin object
+                return edited.path()
         return ''
 
     def _get_context_node(self, button):
@@ -148,12 +184,41 @@ class EditAction(SmksAction):
 
         return True
 
+    def needs_dialog(self):
+        from ..file.file import File
+
+        if self.is_running():
+            return True
+
+        # Push Pull Mode
+        if self.root().project().push_pull_mode.get():
+            try:
+                file_object = self._get_edited_object()
+            except (AttributeError, NotImplementedError):
+                pass
+            else:
+                if isinstance(file_object, File):
+                    if file_object.local_file_is_outdated():
+                        return True
+
+        # Check if initialized
+        try:
+            file_object = self._get_edited_object()
+        except (AttributeError, NotImplementedError):
+            pass
+        else:
+            if file_object and file_object.creation_date() == 0:
+                return True
+        if self._ask_wait:
+            return True
+        return False
+
     def get_buttons(self):
         from ..file.file import File
 
         if self.is_running():
             self.message.set('%s is already open.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
-            return [self.FORCE]
+            return [self.force_button]
 
         # Push Pull Mode
         if self.root().project().push_pull_mode.get():
@@ -164,10 +229,11 @@ class EditAction(SmksAction):
             else:
                 if isinstance(file_object, File):
                     if file_object.local_file_is_outdated():
-                        self.set_warning_message("Your local version is outdated, pull before editing ?")
-                        buttons = [self.CANCEL, self.OK, self.FORCE_PULL]
+                        self.set_warning_message("Your local version is outdated,"
+                                                 " pull before editing ?")
+                        buttons = [self.cancel_button, self.remote_button, self.pull_n_edit_button]
                         if os.path.exists(file_object.local_path()):
-                            buttons.append(self.FORCE_LOCAL)
+                            buttons.append(self.local_button)
                         return buttons
 
         # Check if initialized
@@ -185,67 +251,34 @@ class EditAction(SmksAction):
                         self._mng.parent._mng.parent.initialize
                     except AttributeError:
                         logging.getLogger("kabaret.smks_studio").debug("There is no initialize button for this task")
-                        return [self.CANCEL]
+                        return [self.cancel_button]
                     else:
-                        return [self.INITIALIZE, self.CANCEL]
+                        return [self.init_button, self.cancel_button]
                 else:
-                    return [self.INITIALIZE, self.CANCEL]
+                    return [self.init_button, self.cancel_button]
 
         if self._ask_wait:
-            return [self.CANCEL, self.FORCE]
-        return [self.OK]
-
-    def needs_dialog(self):
-        from ..file.file import File
-
-        self._ask_wait = False
-        if self.is_running():
-            return True
-        if self.root().project().push_pull_mode.get():
-            try:
-                file_object = self._get_edited_object()
-            except (AttributeError, NotImplementedError) as e:
-                pass
-            else:
-                if isinstance(file_object, File):
-                    if file_object.local_file_is_outdated():
-                        return True
-                    if file_object.pull_jobs.locked():
-                        self.message.set("<font color='#BBB'><b>Please wait while pulling asset...</b></font>")
-                        self._ask_wait = True
-                        return True
-
-        try:
-            file_object = self._get_edited_object()
-        except (AttributeError, NotImplementedError) as e:
-            pass
-        else:
-            if isinstance(file_object, File):  # Can be none if we are in Appz
-                if file_object.is_versioned():  # Check if the file is versioned to get the user
-                    lock_info = file_object.get_lock_info()[0]
-                    if lock_info and lock_info != getpass.getuser():  # Check if it's not lock by ourself
-                        self.set_warning_message("This file is locked by <b>{}</b>, are you"
-                                         " sure to open it ?".format(lock_info))
-                        return True
-                else:  # The file isn't initialize, the init button will be add in the get_button method
-                    return True
-
-        return False
+            return [self.cancel_button, self.force_button]
+        return [self.ok_button]
 
     def pull_n_edit(self, file_object, button, force=False):
         """
         :type file_object: smks_studio.flow.common.file.file.File
         :type button: str
         """
-        time.sleep(1)
-        job = file_object.pull_jobs.create_job()
-        logging.getLogger('kabaret.smks_studio.%s' % job.__class__.__name__).info(
+        logger = logging.getLogger('kabaret.smks_studio.push_pull')
+        logger.info(
             "Downloading file before editing...\nprogress:0"
         )
+        job = file_object.pull_jobs.create_job()
         job.force.set(force)
         job.notify_end.set(False)
         job.submit()
         job.wait()
+        logger.info(
+            "Download ended. Running {}\nprogress:0".format(self.EDITOR_NAME)
+        )
+        logger.info("Run\nprogress:100")
         self.execute(button)
 
     def run(self, button):
@@ -263,7 +296,6 @@ class EditAction(SmksAction):
         except (AttributeError, NotImplementedError) as e:
             file_object = None
 
-
         if button == self.INITIALIZE:
             try:
                 return self.get_result(next_action=self._mng.parent.initialize.oid())
@@ -274,18 +306,15 @@ class EditAction(SmksAction):
                     logging.getLogger("kabaret.smks_studio").info("There is no initialize button for this task")
             return
 
-        if self.ACCEPT_PULL:
+        if self.ACCEPT_PULL and isinstance(file_object, File):
             # TODO: check this piece of code when reworking on push/pull, should we force local if
             # local file become more recent
-            if isinstance(file_object, File):
-                force_pull = button == self.FORCE_PULL and self.root().project().push_pull_mode.get()
-                # file_object.force_local.set(button is self.FORCE_LOCAL)
-                if force_pull:
-                    threading.Thread(target=self.pull_n_edit, args=[file_object, button, force_pull]).start()
-                    return
-                elif file_object.is_local():
-                    threading.Thread(target=self.pull_n_edit, args=[file_object, button, False]).start()
-                    return
+            if self.root().project().is_push_pull_mode_activated() and (
+                not os.path.isfile(file_object.local_path()) or
+                button == self.FORCE_PULL
+            ):
+                threading.Thread(target=self.pull_n_edit, args=[file_object, button, False]).start()
+                return
 
         return self.execute(button)
 
@@ -528,4 +557,3 @@ class ExploreEditAction(EditAction):
     def run(self, button):
         from smks_studio.utils.file import open_file_manager
         open_file_manager(self._get_edited_path(button))
-
