@@ -439,7 +439,6 @@ class LayoutChoiceOption(flow.values.ChoiceValue):
             ui["hidden"] = True
 
 
-
 class SendToProdTracker(ProdTrackerAction):
 
     _product = flow.Parent()
@@ -448,8 +447,8 @@ class SendToProdTracker(ProdTrackerAction):
 
     publish_message = SmksRelative().ui(icon="message")
     conversion_preset = flow.Param(ConversionPreset.DEFAULT, ConversionPreset)
-
     task_status = SmksRelative()
+    burn_in = flow.BoolParam(True)
 
     DEFAULT_MESSAGE = "Do you want to send a preview to the production tracker ?"
 

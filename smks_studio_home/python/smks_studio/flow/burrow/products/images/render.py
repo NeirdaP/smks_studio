@@ -19,6 +19,7 @@ from smks_studio.flow.common.action.edit_action import ExploreEditAction
 from smks_studio.flow.common.browsing.browser import PDPlayer
 
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
+from smks_studio.flow.burrow.products.images import SendShotToProdTracker, SendAssetToProdTracker
 
 from . import SendToProdTracker
 
@@ -164,47 +165,6 @@ class RenderFolder(_RenderFolder):
         return settings.rendering.extension.get()
 
 
-class SendRenderToProdTracker(SendToProdTracker):
-
-    burn_in = flow.BoolParam(True)
-
-    def get_product_images_info(self):
-        import tempfile
-        import shutil
-        import datetime
-
-        from smks_studio.utils.image import burn_text_blender_rendered
-
-        source_path, start, duration = super(SendRenderToProdTracker, self).get_product_images_info()
-        source_dir, source_pattern = os.path.split(source_path)
-        if not self.burn_in.get() or not os.path.isdir(source_dir):
-            return source_path, start, duration
-
-        burned_path = tempfile.mkdtemp(suffix="BURNED")
-        for file in os.listdir(source_dir):
-            shutil.copyfile(os.path.join(source_dir, file), os.path.join(burned_path, file))
-
-        source = self._product.main_source.get()
-        extra = dict()
-        if source:
-            if isinstance(source, Versionable):
-                source = source._mng.parent
-            try:
-                muster_jobs = source.muster.jobs
-            except AttributeError:
-                pass
-            else:
-                versions = self._product.folder.get_valid_versions()
-                for job in muster_jobs.mapped_items():
-                    settings = job.settings.get()
-                    if settings.get("version") in versions:
-                        extra["rendered by"] = job.user.get()
-                        extra["rendered at"] = datetime.datetime.fromtimestamp(job.timestamp.get()).strftime('%Y/%m/%d %Hh%M')
-                        break
-        burn_text_blender_rendered(burned_path, dest=burned_path, extra=extra)
-        return os.path.join(burned_path, source_pattern), start, duration
-
-
 class RenderVideo(Video):
     _product = flow.Parent()
 
@@ -262,7 +222,7 @@ class RenderProduct(FolderProduct):
     initialize_folder = flow.Child(InitializeRenderProductFolderAction)
     update_action = flow.Child(flow.Object).ui(hidden=True)
     files_list = flow.HashParam().ui(hidden=True)
-    send_to_prod_tracker = flow.Child(SendRenderToProdTracker)
+    send_to_prod_tracker = flow.Child(SendToProdTracker)
     movie = flow.Child(RenderVideo)
 
     def _injection_provider(self, slot_name, default_type):
@@ -300,22 +260,22 @@ class RenderProduct(FolderProduct):
         return super(RenderProduct, self).summary()
 
 
-class SendLightingRenderToProdTracker(SendRenderToProdTracker):
+class SendLightingToProdTracker(SendShotToProdTracker):
     """
-    Override of SendRenderToProdTracker to get the sounds from the shot, and disable burn in
+    Override of SendShotToProdTracker to get the sounds from the shot, and disable burn in
     as it is not supported on EXRs
     """
     _shot = flow.Parent(5)
 
-    burn_in = flow.Param(False).ui(hidden=True)
+    burn_in = flow.BoolParam(False).ui(hidden=True)
 
     def get_sounds(self):
         return [dict(path=sound) for sound in self._shot.get_sounds()]
 
 
-class SendLookdevRenderToProdTracker(SendLightingRenderToProdTracker):
+class SendLookdevRenderToProdTracker(SendAssetToProdTracker):
     """
-    Override of SendLightingRenderToProdTracker to remove sounds as lookdev does not have sound
+    Override of SendAssetToProdTracker to remove sounds as lookdev does not have sound
     """
 
     def get_sounds(self):
@@ -324,7 +284,7 @@ class SendLookdevRenderToProdTracker(SendLightingRenderToProdTracker):
 
 class BlenderLightingRenderProduct(RenderProduct):
 
-    send_to_prod_tracker = flow.Child(SendLightingRenderToProdTracker)
+    send_to_prod_tracker = flow.Child(SendLightingToProdTracker)
 
     def __init__(self, parent, name):
         super(BlenderLightingRenderProduct, self).__init__(parent, name)
