@@ -48,12 +48,12 @@ class GetKeyLights(SmksAction):
 
 class AddAnimInputs(SmksAction):
     """
-    Add all inputs from task Anim and the camera baked from the task Camera (it also updates the input)
+    Add all inputs from task Anim and also the camera baked/attributes json from the task Camera (it also updates the input)
     """
     _shot = flow.Parent(4)
     _task = flow.Parent(2)
 
-    def run(self, button):
+    def add_anim_inputs(self):
         from smks_studio.flow.burrow.project.shot.anim import AnimTask
         from smks_studio.flow.burrow.products.maya.attributes_json import AttributesJsonProduct
 
@@ -62,11 +62,13 @@ class AddAnimInputs(SmksAction):
         for product in anim_task.products.mapped_items():
             self._task.send_product_to_task(product, task_types=[type(self._task)])
         for product in cam_task.products.mapped_items():
-            if isinstance(product, CameraBaked):
-                self._task.send_product_to_task(product, task_types=[type(self._task)])
-            if isinstance(product, AttributesJsonProduct):
+            if isinstance(product, (CameraBaked, AttributesJsonProduct)):
                 self._task.send_product_to_task(product, task_types=[type(self._task)])
         self._task.inputs.touch()
+
+    def run(self, button):
+
+        self.add_anim_inputs()
 
 class BaseLightingInputs(ShotInputs):
 
