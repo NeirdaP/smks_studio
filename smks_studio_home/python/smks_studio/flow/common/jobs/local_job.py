@@ -84,10 +84,10 @@ class ReRunJobAction(flow.Action):
         super(ReRunJobAction, self).__init__(*args, **kwargs)
 
     def get_buttons(self):
-        return ['Confirm']
+        return ["Confirm"]
 
     def run(self, button):
-        if button != 'Confirm':
+        if button != "Confirm":
             return
         self._job.submit()
 
@@ -97,10 +97,10 @@ class StopJobAction(flow.Action):
     _job = flow.Parent()
 
     def get_buttons(self):
-        return ['Confirm']
+        return ["Confirm"]
 
     def run(self, button):
-        if button != 'Confirm':
+        if button != "Confirm":
             return
         self._job.stop()
 
@@ -160,17 +160,17 @@ class LocalJob(SmksObject):
         def __str__(self):
             return "%s has been aborted at %s !" % (self._job.name(), self._time)
 
-    ICON = 'job'
+    ICON = "job"
     _parent = flow.Parent(2)
     _jobs = flow.Parent()
 
     WAIT_STATUS, ERROR_STATUS, WIP_STATUS, DONE_STATUS, CANCELLED_STATUS = "WAIT", "ERROR", "WIP", "DONE", "CANCELLED"
 
-    timestamp = flow.Param(0).ui(editor='datetime').ui(editable=False)
+    timestamp = flow.Param(0).ui(editor="datetime").ui(editable=False)
     user = flow.Param().ui(editable=False)
     status = flow.Param(WAIT_STATUS).ui(editable=False)
-    progress = flow.Param(0).ui(editor='percent').ui(editable=False)
-    message = flow.Param('').ui(editor='textarea', wrap=False).ui(editable=False)
+    progress = flow.Param(0).ui(editor="percent").ui(editable=False)
+    message = flow.Param('').ui(editor="textarea", wrap=False).ui(editable=False)
     warnings = flow.OrderedStringSetParam()
     host = flow.Param('').ui(editable=False)
     pid = flow.Param(0).ui(editable=False)
@@ -183,7 +183,7 @@ class LocalJob(SmksObject):
     re_run = flow.Child(ReRunJobAction).ui(hidden=True)
     stop_action = flow.Child(StopJobAction).ui(label="Stop")
 
-    show_console = flow.Param(False).ui(editor='bool')
+    show_console = flow.Param(False).ui(editor="bool")
 
     # if not empty, the job will be cancelled, should contains the name of the canceller
     _should_stop = flow.Param('').ui(editable=False)
@@ -220,7 +220,7 @@ class LocalJob(SmksObject):
 
         python_dir = os.path.dirname(re.__file__)
         for path in env_dict.get("PYTHONPATH", '').split(';'):
-            if path not in python_dir and not 'python3' in path.lower():  # sad tweak sorry
+            if path not in python_dir and not "python3" in path.lower():  # sad tweak sorry
                 python_path.append(path)
 
         python_path.append(os.path.dirname(os.path.dirname(smks_studio.__file__)))
@@ -399,20 +399,20 @@ class LocalJob(SmksObject):
         content = ''
 
         if self.status.get() == self.ERROR_STATUS:
-            type = 'error'
+            type = "error"
             status = "<b><font color='#F05656'>ERROR</font></b>"
         elif self.warnings.get():
-            type = 'warning'
+            type = "warning"
             status = '<b><font color="{}">DONE</font></b>'.format(WARNING_COLOR)
         elif not self.notify_end.get():
             self._parent.touch()
             return
         elif self.status.get() == self.DONE_STATUS:
-            type = 'info'
+            type = "info"
             status = '<b><font color="#5F8">DONE</font></b>'
             message = ''
         else:
-            type = 'info'
+            type = "info"
             status = '<b>%s</b>' % self.status.get()
 
         content = "The job <strong>{}</strong> started at {} ended with status " \
@@ -453,7 +453,7 @@ class LocalJob(SmksObject):
         logger = logging.getLogger("kabaret.smks_studio.%s" % self.__class__.__name__)
         shell = False
         if self.show_console.get():
-            command_args = ['start', '/W', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            command_args = ["start", '/W', '/min', "cmd", '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
         env_dict = self.get_environment_dict()
@@ -516,7 +516,7 @@ class LocalJob(SmksObject):
         '''
         raise NotImplementedError()
         # example:
-#        cmd = ('start', 'cmd', '/C', executable, self.oid()) # use /K instead of /C to keep shell open
+#        cmd = ("start", "cmd", '/C', executable, self.oid()) # use /K instead of /C to keep shell open
 #        env = os.environ.copy()
 #        subprocess.Popen(cmd, shell=True, env=env)
 
@@ -525,23 +525,23 @@ class LocalJob(SmksObject):
             low_line = low_line[7:]
         low_line = low_line.split(':', 1)[-1]
         line = line.split('kabaret.smks_studio', 1)[-1].split(': ', 1)[-1]
-        warning_type = 'Unclassified'
-        if 'texture' in low_line or 'does not exist' in low_line:
-            warning_type = 'Path'
-        elif 'match' in low_line:
-            warning_type = 'Match'
-            if 'object' in low_line:
+        warning_type = "Unclassified"
+        if "texture" in low_line or 'does not exist' in low_line:
+            warning_type = "Path"
+        elif "match" in low_line:
+            warning_type = "Match"
+            if "object" in low_line:
                 warning_type = 'Object Match'
-            if 'attribute' in low_line:
+            if "attribute" in low_line:
                 warning_type = 'Attribute Match'
             if ' id ' in low_line:
                 warning_type = 'ID Match'
-        elif 'bksn' in low_line:
-            warning_type = 'BKSN'
-        if 'blender' in low_line:
+        elif "bksn" in low_line:
+            warning_type = "BKSN"
+        if "blender" in low_line:
             warning_type = 'Blender %s' % warning_type
             line = line.replace('(Blender)', '')
-        elif 'maya' in low_line:
+        elif "maya" in low_line:
             warning_type = 'Maya %s' % warning_type
             line = line.replace('(Maya)', '')
         return warning_type, line
@@ -564,7 +564,7 @@ class LocalJob(SmksObject):
                     else:
                         warning_type, warning, sublines = current_warning
                         warning += '<ul>%s</ul>' % ''.join('<li>%s</li>' % sl.replace('\t-', '') for sl in sublines)
-                        assets[current_asset]['warnings'][warning_type].append(warning)
+                        assets[current_asset]["warnings"][warning_type].append(warning)
                         current_warning = None
                 if 'Batch ENDED' in line:
                     break
@@ -577,14 +577,14 @@ class LocalJob(SmksObject):
                     low_line = line.lower()
                     if ' warning' in low_line or ' error' in low_line or ' ERR:' in line:
                         warning_type, line = self.process_warning(low_line, line)
-                        if warning_type not in assets[current_asset]['warnings']:
-                            assets[current_asset]['warnings'][warning_type] = []
+                        if warning_type not in assets[current_asset]["warnings"]:
+                            assets[current_asset]["warnings"][warning_type] = []
                         if line.endswith(':\n'):
                             current_warning = (warning_type, line, [])
                             continue
-                        assets[current_asset]['warnings'][warning_type].append(line)
+                        assets[current_asset]["warnings"][warning_type].append(line)
 
-        with open(report_filename, mode='w') as report:
+        with open(report_filename, mode="w") as report:
             report.write("<style>%s</style>" % self.REPORT_STYLE)
             for asset, info in assets.items():
                 if asset == title:
@@ -592,7 +592,7 @@ class LocalJob(SmksObject):
                 else:
                     report.write('<h1>%s</h1>' % asset)
                 report.write('<div class="asset">')
-                warnings_dict = info['warnings']
+                warnings_dict = info["warnings"]
                 if warnings_dict:
                     for type, warnings in warnings_dict.items():
                         report.write('<h3 class="%s">%s</h3>' % (type.lower(), type))
@@ -626,7 +626,7 @@ class ShowWarning(LocalJobLogEditAction):
         warnings = []
         with open(filename) as log_fp:
             for line in log_fp.readlines():
-                if 'warning' in line.lower() or 'error' in line.lower():
+                if "warning" in line.lower() or "error" in line.lower():
                     warnings.append(line.encode('utf-8'))
         tmp_file.writelines(warnings)
         return [executable, tmp_file.name]
@@ -646,7 +646,7 @@ class ShowFormattedLog(SmksAction):
         '''
         import tempfile
 
-        tmp_file = tempfile.NamedTemporaryFile(suffix='.html', encoding='utf-8', mode='w', delete=False)
+        tmp_file = tempfile.NamedTemporaryFile(suffix='.html', encoding='utf-8', mode="w", delete=False)
         tmp_file.close()
         self._job.write_formatted_log(tmp_file.name)
         os.startfile(tmp_file.name)
@@ -666,18 +666,17 @@ class PythonLocalJob(LocalJob):
 
         command_args = [python, '-m', organ_worker.__name__, self.oid()]
         env_dict = os.environ.copy()
-        for key in list(env_dict):
-            if 'python' in key.lower():
-                del env_dict[key]
+        if "PYTHONPATH" in env_dict:
+            del env_dict["PYTHONPATH"]
 
-        env_dict['PYTHONPATH'] = ';'.join((
+        env_dict["PYTHONPATH"] = ';'.join((
             os.path.dirname(os.path.dirname(smks_studio.__file__)),
             os.path.dirname(organ_worker.__file__)
         ))
 
         shell = False
         if self.show_console.get():
-            command_args = ['start', '/min', 'cmd', '/C'] + command_args  # use /K instead of /C to keep shell open ?
+            command_args = ["start", '/min', "cmd", '/C'] + command_args  # use /K instead of /C to keep shell open ?
             shell = True
 
         logging.getLogger('kabaret.smks_studio.maya').debug('### LocalJob Command Line ###\n' +
@@ -722,7 +721,7 @@ class NukeLocalJob(LocalJob):
         import smks_studio.flow.common.jobs.worker.nuke_worker as worker
 
         env = self.root().project().get_environment(self.get_environment_namespace())
-        command_args = [env.get_editor(), '--safe', '-V', '2', '-t',
+        command_args = [env.get_editor(), '--safe', '-V', "2", '-t',
                         os.path.abspath(worker.__file__).replace('\\', '/').replace('.pyc', '.py'), self.oid()]
 
         return self._create_process(command_args)
@@ -777,16 +776,16 @@ class UpdateStatsAction(flow.Action):
         super(UpdateStatsAction, self).__init__(*args, **kwargs)
 
     def get_buttons(self):
-        return ['Confirm']
+        return ["Confirm"]
     
     def run(self, button):
-        if button == 'Confirm':
+        if button == "Confirm":
             self._jobs._update_stats(self.message)
 
 
 class Jobs(flow.Map):
     
-    ICON = 'job'
+    ICON = "job"
     
     _task_job = flow.Parent()
 
@@ -824,15 +823,15 @@ class Jobs(flow.Map):
         return job
 
     def columns(self):
-        return ['Date', 'User', 'Status', 'Progress', 'Message']
+        return ["Date", "User", "Status", "Progress", "Message"]
     
     def rows(self):
         rows = []
         for name in reversed(self.mapped_names()):
             job = self.get_mapped(name)
             row_id = job.oid()
-            infos, user = job.name().rsplit('_',1)
-            name, y, m, d, hm, s, ms = infos.rsplit('_', 6) # we need to cut from the end!
+            infos, user = job.name().rsplit("_",1)
+            name, y, m, d, hm, s, ms = infos.rsplit("_", 6) # we need to cut from the end!
             date = '%s-%s-%s %s.%s' % (y, m, d, hm, s)
             row_data = dict(
                 Date=date,
@@ -859,12 +858,12 @@ class RunJobAction(SmksAction):
     Submit an external watched job
     """
 
-    ICON = 'job'
-    OK = 'Submit'
+    ICON = "job"
+    OK = "Submit"
 
     _parent = flow.Parent()
 
-    show_console = flow.BoolParam(False).ui(editor='bool', hidden=True)
+    show_console = flow.BoolParam(False).ui(editor="bool", hidden=True)
     force = flow.BoolParam(False).ui(editor="bool", hidden=True)
 
     def __init__(self, parent, name):
@@ -939,7 +938,7 @@ class StopCurrentJobAction(flow.Action):
 
     _jobs = flow.Parent()
 
-    CANCEL, OK = 'Cancel', 'Stop It Now !'
+    CANCEL, OK = "Cancel", 'Stop It Now !'
 
     def allow_context(self, context):
         return self._jobs.locked()
@@ -1043,7 +1042,7 @@ class SingleRunningJobs(Jobs):
 
 
 class GoToLastJobAction(SmksAction):
-    ICON = 'job'
+    ICON = "job"
 
     def jobs_list(self):
         """return all Jobs of the task"""

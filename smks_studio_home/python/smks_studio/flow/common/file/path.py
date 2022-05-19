@@ -3,6 +3,8 @@ import os
 import logging
 
 from kabaret import flow
+from smks_studio.utils.file import file_modification_date, file_creation_date
+
 
 class PathMixin(object):
     '''
@@ -110,12 +112,10 @@ class PathMixin(object):
 
     @classmethod
     def file_creation_date(cls, path):
-        from . import file_creation_date
         return file_creation_date(path)
 
     @classmethod
     def file_modification_date(cls, path):
-        from . import file_modification_date
         return file_modification_date(path)
 
     def creation_date(self):

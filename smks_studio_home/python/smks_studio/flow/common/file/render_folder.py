@@ -149,7 +149,7 @@ class RenderLayerNukePlayer(NukePlayer):
     _open_with = flow.Parent()
 
     def _get_edited_path(self, button):
-        from smks_studio.flow.common.file import get_nuke_sequence_pattern
+        from smks_studio.utils.file import get_nuke_sequence_pattern
         path = self._open_with.get_images()[1]
         return get_nuke_sequence_pattern(path)
 

@@ -20,9 +20,9 @@ from threading import Thread
 from six import string_types as basestring
 
 from kabaret import flow
+from smks_studio.utils.file import file_modification_date
 
 from .versioning import VersioningSystem
-from . import file_modification_date
 
 VERSA_BCK_DIR = "_VERSA_BCK"
 
@@ -41,7 +41,6 @@ class VersaFileWatcher(Thread):
             file_path = self.file.working_path()
         except AttributeError:
             file_path = self.file.path()
-        time.sleep(10)
 
         logger = logging.getLogger("kabaret.smks_studio.file")
         logger.debug("Start watching %r" % file_path)

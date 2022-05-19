@@ -579,7 +579,7 @@ class PushLocalFxFolderAction(SmksAction):
     push_local_scene = flow.BoolParam(True)
 
     def run(self, button):
-        from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
+        from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS
         if button == self.OK:
             fx_folder = self._extra_fx.path()
             local_fx_folder = fx_folder.replace("P:", "E:")
@@ -612,7 +612,7 @@ class PullFxFolderAction(SmksAction):
     push_local_scene = flow.BoolParam(True)
 
     def run(self, button):
-        from smks_studio.flow.common.file import copy_folder, REPLACE_IF_EXISTS
+        from smks_studio.utils.file import copy_folder, REPLACE_IF_EXISTS
 
         if button == self.CANCEL:
             return

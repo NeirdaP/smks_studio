@@ -1569,6 +1569,11 @@ class Versionable(smks_flow.SmksObject):
         return vs_system.get_revision_entry(self, valid_revision)
 
     def get_lock_info(self):
+        """
+        :return: return a tuple indicating the current locker and if it's the
+        logged user
+        :rtype: (str, bool)
+        """
         vs_system = self.root().project().versioning_system()
         return vs_system.get_locker(self)
 

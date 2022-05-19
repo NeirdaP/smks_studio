@@ -347,7 +347,7 @@ class GoToRenderSettingsAction(flow.Action):
 class LightingVersionChoice(muster_submit.SubmitVersion):
 
     def choices(self):
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
 
         if self._last_update == 0:
             return super(LightingVersionChoice, self).choices()

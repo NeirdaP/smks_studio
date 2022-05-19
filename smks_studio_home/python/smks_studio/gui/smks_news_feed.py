@@ -27,7 +27,7 @@ from kabaret.app import resources
 
 from .utils.color_button import ColorEditButton
 
-from smks_studio.flow.common.file import file_modification_date
+from smks_studio.utils.file import file_modification_date
 
 
 class SmksNewsFeedCmds(Cmds):

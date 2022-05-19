@@ -7,10 +7,15 @@ import getpass
 import logging
 import functools
 import shutil
+import time
 
 from threading import Thread
 
-from smks_studio.utils.file import copy_folder, UPDATE_IF_EXISTS
+from smks_studio.utils.file import (
+    copy_folder, copy_file, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS,
+    targeted_search_n_replace, file_modification_date,
+    _void_progress_visitor
+)
 
 try:
     from queue import Queue, Empty
@@ -18,14 +23,11 @@ except ImportError:
     from Queue import Queue, Empty
 
 # lib imports
-
 import kabaret.flow as flow
-from kabaret.app import resources
 
 from smks_kabaret.values import UserValue
 from smks_kabaret.flow import SmksAction, SmksConnection
 
-from . import _void_progress_visitor
 from .path import FileMixin, FolderMixin
 from .versioning import (
     Versionable
@@ -43,8 +45,8 @@ class UpdateFilesThread(Thread):
         self.dependencies_to_update = Queue()
         self._running = True
         self._force_stop = False
-        self.progress_visitor = progress_visitor if progress_visitor is not None\
-                                else (lambda message, progression: None)
+        self.progress_visitor = progress_visitor if progress_visitor is not None \
+            else (lambda message, progression: None)
 
     def stop(self, force=False):
         self._running = False
@@ -63,7 +65,7 @@ class UpdateFilesThread(Thread):
                 if self._force_stop:
                     self.progress_visitor(95 * i / length, "Aborted.")
                     return
-                self.progress_visitor(95 * i/length, "Update %s..." % dependency.full_path.get())
+                self.progress_visitor(95 * i / length, "Update %s..." % dependency.full_path.get())
                 dependency.update_file()
                 dependency.dirty.set(False)
                 self.dependencies_to_update.task_done()
@@ -76,7 +78,6 @@ class UpdateFilesThread(Thread):
 
 
 class UpdateDependencies(SmksAction):
-
     _dependencies = flow.Parent()
     _file = flow.Parent(3)
 
@@ -98,8 +99,9 @@ class UpdateDependencies(SmksAction):
             self.set_warning_message("Dependencies is already up-to-date!",
                                      "want you update it anyway ?")
             return [self.CANCEL, self.FORCE]
-        self.message.set("This action will check all dependencies findable in %s and update the dependencies list"
-                          % self._file.path())
+        self.message.set(
+            "This action will check all dependencies findable in %s and update the dependencies list"
+            % self._file.path())
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -110,7 +112,6 @@ class UpdateDependencies(SmksAction):
 
 
 class DependencyItem(BrowserItem):
-
     full_path = flow.Param("").ui(editable=False)
     pattern = flow.Param("").ui(editable=False)
     first = flow.Param(-1).ui(hidden=True, editable=False)
@@ -174,7 +175,8 @@ class DependencyItem(BrowserItem):
         self.pattern.set(path)
         self.first.set(dependency.first.get())
         self.last.set(dependency.last.get())
-        self.full_path.set(os.path.join(os.path.dirname(os.path.abspath(path)), os.path.basename(dependency.full_path.get())))
+        self.full_path.set(os.path.join(os.path.dirname(os.path.abspath(path)),
+                                        os.path.basename(dependency.full_path.get())))
         self.corresponding_object.set(dependency.corresponding_object.get())
         self.touch()
 
@@ -194,8 +196,9 @@ class DependencyItem(BrowserItem):
             self._path.set(path)
             self.display_name.set(path)
             return
-        if child_value in (self.dirname, self.basename, self.padding, self.extension, self.full_path,
-                           self._path, self.display_name):
+        if child_value in (
+        self.dirname, self.basename, self.padding, self.extension, self.full_path,
+        self._path, self.display_name):
             return
         return super(BrowserItem, self).compute_child_value(child_value)
 
@@ -220,7 +223,8 @@ class DisplayModeChoice(flow.values.MultiChoiceValue):
 
 
 class ExistenceChoice(flow.values.ChoiceValue):
-    CHOICES = [DisplayModeChoice.ALL_EXISTENCES, DisplayModeChoice.EXISTING, DisplayModeChoice.NOT_EXISTING]
+    CHOICES = [DisplayModeChoice.ALL_EXISTENCES, DisplayModeChoice.EXISTING,
+               DisplayModeChoice.NOT_EXISTING]
 
     @classmethod
     def default(cls):
@@ -236,7 +240,6 @@ class FileTypeChoice(flow.values.ChoiceValue):
 
 
 class SetPatternAction(flow.Action):
-
     _pattern = flow.Parent()
 
     def needs_dialog(self):
@@ -257,7 +260,6 @@ class SetReversionPatternAction(SetPatternAction):
 
 
 class SetAllPatternAction(SetPatternAction):
-
     _pattern = flow.Parent()
 
     def pattern(self):
@@ -265,13 +267,11 @@ class SetAllPatternAction(SetPatternAction):
 
 
 class FilePattern(flow.values.StringValue):
-
     reversioned = flow.Child(SetReversionPatternAction)
     all = flow.Child(SetAllPatternAction)
 
 
 class SetDisplayMode(flow.Action):
-
     _dependencies = flow.Parent()
 
     existence = flow.Param(ExistenceChoice.default(), ExistenceChoice)
@@ -302,7 +302,6 @@ class SetDisplayMode(flow.Action):
 
 
 class StaticDependencyBrowser(flow.Map):
-
     _file = flow.Parent()
 
     _files = flow.HashParam()
@@ -322,7 +321,7 @@ class StaticDependencyBrowser(flow.Map):
 
         if DisplayModeChoice.DIR_ONLY in display_mode:
             items = [(key, entry) for key, entry in items
-                      if os.path.isdir(entry) or len(os.path.splitext(entry)) <= 1]
+                     if os.path.isdir(entry) or len(os.path.splitext(entry)) <= 1]
         elif DisplayModeChoice.FILE_ONLY in display_mode:
             items = [(key, entry) for key, entry in items if len(os.path.splitext(entry)) > 1]
         if DisplayModeChoice.EXISTING in display_mode:
@@ -396,7 +395,7 @@ class StaticDependencyBrowser(flow.Map):
                 self.remove(item.name())
 
         if not entry:
-            i = max(self._last_id.get(), len(self.mapped_names()))  + 1
+            i = max(self._last_id.get(), len(self.mapped_names())) + 1
             entry_name = 'C%04i' % i
             attempt = 0
             while attempt < 50:
@@ -439,7 +438,7 @@ class DependencyBrowser(StaticDependencyBrowser):
     last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
     update_dependencies = flow.Child(UpdateDependencies)
     set_display_mode = flow.Child(SetDisplayMode).ui(label="Display Mode...")
-    
+
     def compute_child_value(self, child_value):
         if child_value is self.lock:
             self.lock.set(self._dependencies_group.lock.get())
@@ -461,14 +460,11 @@ class DependencyBrowser(StaticDependencyBrowser):
 
 
 class LocalDependecyItem(DependencyItem):
-
     original_pattern = flow.Param("").ui(editable=False)
 
     def update_file(self):
         import shutil
         import logging
-
-        from . import copy_folder, copy_file, UPDATE_IF_EXISTS
 
         logger = logging.getLogger('kabaret.smks_studio.file')
         destination_path = os.path.dirname(self.full_path.get())
@@ -482,18 +478,17 @@ class LocalDependecyItem(DependencyItem):
         try:
             if os.path.isfile(source_path):
                 copy_file(source_path, destination_path,
-                         destination_name=os.path.basename(source_path).replace("=", "__"),
-                         if_exists_behavior=if_exists_behavior, logger=logger.debug)
+                          destination_name=os.path.basename(source_path).replace("=", "__"),
+                          if_exists_behavior=if_exists_behavior, logger=logger.debug)
             else:
                 copy_folder(source_path, destination_path,
-                           destination_name=os.path.basename(source_path).replace("=", "__"),
-                           if_exists_behavior=if_exists_behavior, logger=logger.debug)
+                            destination_name=os.path.basename(source_path).replace("=", "__"),
+                            if_exists_behavior=if_exists_behavior, logger=logger.debug)
         except (IOError, shutil.Error):
             pass
 
 
 class LocalDependencyBrowser(StaticDependencyBrowser):
-
     _users_entries = flow.HashParam()
     last_update = flow.Param(0).ui(editor='datetime').ui(editable=False, hidden=True)
     _last_entry = flow.Param(0, flow.values.IntValue)
@@ -503,7 +498,8 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
         return LocalDependecyItem
 
     def set(self, dependencies):
-        logging.getLogger('kabaret.organ').debug("WARNING! LocalDependencyBrowser.set() should not be used")
+        logging.getLogger('kabaret.organ').debug(
+            "WARNING! LocalDependencyBrowser.set() should not be used")
         return
 
     def mapped_names(self, page_num=0, page_size=None):
@@ -605,7 +601,8 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
     def clear_and_trash(self):
         import shutil
 
-        trash_dst = os.path.join(self.root().project().local_trash_path(), os.path.basename(self._file.path()))
+        trash_dst = os.path.join(self.root().project().local_trash_path(),
+                                 os.path.basename(self._file.path()))
         for item in self.mapped_items():
             try:
                 if item.is_seq():
@@ -631,7 +628,6 @@ class LocalDependencyBrowser(StaticDependencyBrowser):
 
 
 class PackageAction(RunJobAction):
-
     _file = flow.Parent(2)
     _dependencies = flow.Parent()
 
@@ -644,10 +640,11 @@ class PackageAction(RunJobAction):
         return True
 
     def get_buttons(self):
-        self.message.set("This action will fetch all dependencies of %s and bring it into %s folder.<br/>\n"
-                         "If 'force' is unchecked, source files will be copied only if they are newer "
-                         "than those in destination folder."
-                         % (self._file.path(), self._file.path() + '.dependencies'))
+        self.message.set(
+            "This action will fetch all dependencies of %s and bring it into %s folder.<br/>\n"
+            "If 'force' is unchecked, source files will be copied only if they are newer "
+            "than those in destination folder."
+            % (self._file.path(), self._file.path() + '.dependencies'))
         if not self.destination_folder.get():
             self.destination_folder.set(self._file.path() + '.dependencies')
         return [self.CANCEL, self.OK]
@@ -717,7 +714,8 @@ class PackageJob(PythonLocalJob):
 
         package_replacements = self._file.package(dependencies_folder, filter, self.force.get(),
                                                   lambda progress, message:
-                                                  self.watch_progress(worker, 10 + progress * 55, message))
+                                                  self.watch_progress(worker, 10 + progress * 55,
+                                                                      message))
 
         for old_path, new_path in package_replacements:
             positions = dependencies[old_path]
@@ -729,7 +727,7 @@ class PackageJob(PythonLocalJob):
 
         self._file.replace_paths_in_file(replacements,
                                          lambda progress, message:
-                                         self.watch_progress(worker, 75+progress*20, message))
+                                         self.watch_progress(worker, 75 + progress * 20, message))
 
         self._dependencies.set(new_dependencies)
         self._dependencies.list.touch()
@@ -745,7 +743,6 @@ class PackageJobs(SingleRunningJobs):
 
 
 class UpdateDependenciesList(UpdateDependencies):
-
     _file = flow.Parent(2)
     _parent = flow.Parent()
 
@@ -755,7 +752,6 @@ class UpdateDependenciesList(UpdateDependencies):
 
 
 class Dependencies(flow.Object):
-
     ICON = 'dependency'
 
     _file = flow.Parent()
@@ -772,7 +768,8 @@ class Dependencies(flow.Object):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return
-        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(UserType.SUP)
+        ui['hidden'] = UserType.get_level_of(current_user['type']) < UserType.get_level_of(
+            UserType.SUP)
 
     def get_dependencies_positions(self):
         result = dict()
@@ -800,7 +797,6 @@ class Dependencies(flow.Object):
 
 
 class PullAction(RunJobAction):
-
     ICON = 'pull'
 
     _file = flow.Parent()
@@ -818,13 +814,16 @@ class PullAction(RunJobAction):
             self.message.set("<font color='#AA5555'><b>A job is already running !</b></font>")
             return [self.CANCEL, self.FORCE]
         buttons = super(PullAction, self).get_buttons()
-        message = ["This action pull all dependencies to your local workspace and update work file to refer to"
-                   " the new paths."]
+        message = [
+            "This action pull all dependencies to your local workspace and update work file to refer to"
+            " the new paths."]
         if self._file._user_who_pulled.get():
-            message.append("<font color='orange'>The following sessions have already pulled this asset:</font>%s<br/>\n" %
-                           "\n<br/>".join([" - %s" % user for user in self._file._user_who_pulled.get()]))
-        message.append("Tick 'Pull Work' to pull <font color='#BBB'>%s</white> into \n<font color='#BBB'>%s</white>"
-                       % (self._file.path(), self._file.local_file.get()))
+            message.append(
+                "<font color='orange'>The following sessions have already pulled this asset:</font>%s<br/>\n" %
+                "\n<br/>".join([" - %s" % user for user in self._file._user_who_pulled.get()]))
+        message.append(
+            "Tick 'Pull Work' to pull <font color='#BBB'>%s</white> into \n<font color='#BBB'>%s</white>"
+            % (self._file.path(), self._file.local_file.get()))
         self.message.set("<br/>\n".join(message))
         return buttons
 
@@ -854,7 +853,6 @@ class PullAction(RunJobAction):
 
 
 class UpdateLocalDependencies(RunJobAction):
-
     ICON = 'pull'
 
     _file = flow.Parent()
@@ -893,7 +891,6 @@ class UpdateLocalDependencies(RunJobAction):
 
 
 class TrashLocalAction(flow.Action):
-
     ICON = ('icons.gui', 'opened_garbage')
 
     _file = flow.Parent()
@@ -908,7 +905,8 @@ class TrashLocalAction(flow.Action):
         return True
 
     def get_buttons(self):
-        self.message.set("You're about to remove the pulled asset. <b>Are you sure to continue ?</b>")
+        self.message.set(
+            "You're about to remove the pulled asset. <b>Are you sure to continue ?</b>")
         return [self.CANCEL, self.OK]
 
     def run(self, button):
@@ -921,7 +919,6 @@ class TrashLocalAction(flow.Action):
 
 
 class PushAction(RunJobAction):
-
     ICON = 'push'
 
     _file = flow.Parent()
@@ -975,22 +972,23 @@ class PullJob(PythonLocalJob):
         self._file.filename.touch()
         self._file.touch()
 
+    def watch_progress(self, worker, progression, message):
+        worker.set_progress(progression * 100, 100, message)
+
     def run_job(self, worker):
+        """
+        NOTE: I have removed dependencies pull for now, it is not robust enough
+        :param worker:
+        :return:
+        """
         worker.set_log_filename(self.get_log_filename())
 
         worker.set_progress(0, 100, 'Pulling')
         self._file.local_pulled_dependencies.clear()
 
-        only_dependencies = self.only_dependencies.get()
-
-        if not only_dependencies and not self.force.get():
-            if not self._file.local_file_is_outdated():
-                only_dependencies = True
-
-        if only_dependencies:
-            self._file.pull_dependencies(functools.partial(self.watch_progress, worker))
-        else:
-            self._file.pull_to_local(progress_visitor=functools.partial(self.watch_progress, worker))
+        self._file.pull_to_local(
+            progress_visitor=functools.partial(self.watch_progress, worker)
+        )
 
 
 class PullJobs(SingleRunningJobs):
@@ -1021,7 +1019,8 @@ class PushJob(PythonLocalJob):
 
     def run_job(self, worker):
         worker.set_log_filename(self.get_log_filename())
-        self._file.push_to_remote(self.remove_local.get(), functools.partial(self.watch_progress, worker))
+        self._file.push_to_remote(self.remove_local.get(),
+                                  functools.partial(self.watch_progress, worker))
 
 
 class PushJobs(SingleRunningJobs):
@@ -1032,7 +1031,6 @@ class PushJobs(SingleRunningJobs):
 
 
 class OverridePathAction(SmksAction):
-
     _file = flow.Parent()
 
     new_path = flow.Param('').ui(editor='path')
@@ -1056,13 +1054,14 @@ class OverridePathAction(SmksAction):
                          "<font color='orange'><b>I hope you know what you're doing !</b></font>"
                          % self._file.oid())
         return super(OverridePathAction, self).get_buttons()
-    
+
     def run(self, button):
         if button == self.CANCEL:
             return
         new_path = self.new_path.get()
         if new_path and not os.path.isfile(new_path):
-            self.message.set("<font color='#F05656'>You're file %r does not exists<font>" % new_path)
+            self.message.set(
+                "<font color='#F05656'>You're file %r does not exists<font>" % new_path)
             return self.get_result(close=False)
         self._file._overridden_path.set(new_path)
         return self.get_result(goto=self._file.oid())
@@ -1090,7 +1089,8 @@ class InjectFileAction(SmksAction):
             current_user = self.root().session().cmds.Flow.current_user()
         except AttributeError:
             return True
-        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(UserType.LEAD_ARTIST)
+        return UserType.get_level_of(current_user['type']) >= UserType.get_level_of(
+            UserType.LEAD_ARTIST)
 
     def needs_dialog(self):
         return True
@@ -1122,7 +1122,7 @@ class LocalModeValue(flow.values.ChoiceValue):
         'Only Local': LOCAL
     })
 
-    DEFAULT_VALUE = -1
+    DEFAULT_VALUE = REMOTE
 
     def choices(self):
         return self.CHOICES.keys()
@@ -1131,8 +1131,34 @@ class LocalModeValue(flow.values.ChoiceValue):
         return self.CHOICES[self.get()]
 
 
-class File(Versionable, FileMixin):
+class CopyWritePath(flow.Action):
+    _file = flow.Parent()
 
+    def allow_context(self, context):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            return False
+        if 'details' in context:
+            return False
+        return True
+
+    def run(self, button):
+        try:
+            from qtpy import QtWidgets
+        except ImportError:
+            raise RuntimeError("Copy/Paste is not available without GUI")
+        QtWidgets.QApplication.clipboard().setText(self._file.working_path())
+
+
+class ExploreServerAction(ExploreEditAction):
+
+    def _get_edited_path(self, button):
+        file = self._get_edited_object()
+        return file.path()
+
+
+class File(Versionable, FileMixin):
     ICON = 'file'
 
     IS_TEXT_FILE = False
@@ -1148,10 +1174,13 @@ class File(Versionable, FileMixin):
     _user_who_pulled = flow.OrderedStringSetParam()
 
     # historically a boolean but switched to an enum
-    force_local = flow.Param(LocalModeValue.DEFAULT_VALUE, UserValue).ui(editable=False, hidden=True)
+    force_local = flow.Param(LocalModeValue.DEFAULT_VALUE, UserValue).ui(editable=False,
+                                                                         hidden=True)
 
     with flow.group("File"):
         explore = flow.Child(ExploreEditAction)
+        explore_server = flow.Child(ExploreServerAction)
+        copy_write_path = flow.Child(CopyWritePath)
         inject_file = flow.Child(InjectFileAction)
         override_path = flow.Child(OverridePathAction)
         dependencies = flow.Child(Dependencies)
@@ -1171,7 +1200,7 @@ class File(Versionable, FileMixin):
         # remove set value to get LocalModeValue.DEFAULT_VALUE
         if isinstance(self.force_local.get(), bool):
             self.force_local.revert_to_default()
-        
+
     def touch(self):
         self.sum_up.touch()
         return super(File, self).touch()
@@ -1183,7 +1212,7 @@ class File(Versionable, FileMixin):
             self.local_file.set(self.local_path())
         else:
             super(File, self).compute_child_value(child_value)
-            
+
     def path_basename(self):
         basename = self._basename.get()
         if basename:
@@ -1207,12 +1236,13 @@ class File(Versionable, FileMixin):
     def object_from_path(self, path):
         basename = os.path.basename(path)
         base = basename.split('=')[-1].split('.', 1)[0]
-        if base == self.path_basename().split('.', 1)[0] and basename.endswith(self.path_extension()):
+        if base == self.path_basename().split('.', 1)[0] and basename.endswith(
+                self.path_extension()):
             return self
         return None
 
     def find_matching_inputs(self, path):
-        from smks_studio.flow.common.file import seq_matcher
+        from smks_studio.utils.file import seq_matcher
 
         matcher = seq_matcher()
         available_inputs = self.available_inputs()
@@ -1231,14 +1261,16 @@ class File(Versionable, FileMixin):
                             medias[basename] = (basename, path, frame, frame)
                         else:
                             product = medias[basename]
-                            medias[basename] = (basename, product[1], min(frame, product[2]), max(frame, product[3]))
+                            medias[basename] = (
+                            basename, product[1], min(frame, product[2]), max(frame, product[3]))
                 else:
                     medias[basename] = (basename, path, -1, -1)
 
             for basename, file, start, end in medias.values():
                 matched_product = available_inputs.get(basename)
                 if matched_product:
-                    result.append((file, start, end, matched_product[1].replace('\\', '/'), matched_product[4]))
+                    result.append((file, start, end, matched_product[1].replace('\\', '/'),
+                                   matched_product[4]))
         return result
 
     def get_edit_action(self):
@@ -1300,7 +1332,7 @@ class File(Versionable, FileMixin):
                         match = begin_matcher.search(current_text)
                         if match:
                             start, end = match.start(0), match.end(0)
-                            current_content = current_content[start//step:]
+                            current_content = current_content[start // step:]
                             if start <= step:
                                 current_text = current_text[start:]
                             else:
@@ -1314,9 +1346,10 @@ class File(Versionable, FileMixin):
                     for match in matcher.finditer(current_text):
                         start, end = match.start(0), match.end(0)
                         if end < limit:
-                            dependencies[match.group()] = dependencies.get(match.group(), []) + [current_start]
+                            dependencies[match.group()] = dependencies.get(match.group(), []) + [
+                                current_start]
                     if end and end >= limit:
-                        current_content = current_content[start//step:]
+                        current_content = current_content[start // step:]
                     else:
                         current_content = []
                         current_start = fp.tell()
@@ -1325,7 +1358,8 @@ class File(Versionable, FileMixin):
                 for match in matcher.finditer(''.join(current_content)):
                     if not os.path.exists(match.group()):
                         logger.debug("Cannot find %r" % match.group())
-                    dependencies[match.group()] = dependencies.get(match.group(), []) + [current_start]
+                    dependencies[match.group()] = dependencies.get(match.group(), []) + [
+                        current_start]
         return dependencies
 
     def summary(self):
@@ -1363,10 +1397,38 @@ class File(Versionable, FileMixin):
                     return False, "Your file version is outdated or not modified"
         return super(File, self).can_publish()
 
+    def run_push_job(self, remove_local=False, wait=False, raise_error=False):
+        job = self.push_jobs.create_job()
+        job.remove_local.set(remove_local)
+        job.notify_end.set(False)
+        job.submit()
+        if wait:
+            job.wait(raise_error=raise_error)
+
+    def push_and_publish(self, publish_message, also_validate=False):
+        logger = logging.getLogger('kabaret.smks_studio.push')
+        logger.info(
+            "Uploading file before publishing...\nprogress:0"
+        )
+        time.sleep(1)
+        self.run_push_job(remove_local=False, wait=True, raise_error=True)
+        logger.info(
+            "Upload ended. Publishing {}\nprogress:50".format(self.path_basename())
+        )
+        time.sleep(1)
+        super(File, self).do_publish(publish_message, also_validate)
+        logger.info("Published\nprogress:100")
+
     def do_publish(self, publish_message, also_validate=False):
+        import threading
         if self.is_local():
-            self.push_to_remote(remove_local=False)
-        return super(File, self).do_publish(publish_message, also_validate)
+            thread = threading.Thread(
+                target=self.push_and_publish,
+                args=[publish_message, also_validate]
+            )
+            thread.start()
+        else:
+            return super(File, self).do_publish(publish_message, also_validate)
 
     def path(self):
         overridden = self._overridden_path.get()
@@ -1374,10 +1436,31 @@ class File(Versionable, FileMixin):
             return overridden
         return FileMixin.path(self)
 
-    def working_path(self):
-        if self.is_local():
-            return self.local_file.get()
-        return self.path()
+    def working_path(self, local_mode=LocalModeValue.AUTO):
+        """
+        path where we should save when working on this file
+
+        :param local_mode: option to know if this function should return local or remote path.
+        Should be one of these options:
+        LocalModeValue.REMOTE
+        LocalModeValue.AUTO  -> by default, you should let this option normally
+        LocalModeValue.LOCAL
+        :return:
+        """
+        path = self.path()
+
+        if local_mode == LocalModeValue.AUTO:
+            project = self.root().project()
+            if project.is_push_pull_mode_activated():
+                if os.path.exists(self.local_file.get()):
+                    path = self.local_file.get()
+        elif local_mode == LocalModeValue.LOCAL:
+            path = self.local_file.get()
+
+        directory = os.path.dirname(path)
+        if not os.path.isdir(directory):
+            os.makedirs(directory)
+        return path
 
     def original_path(self):
         return FileMixin.path(self)
@@ -1396,6 +1479,8 @@ class File(Versionable, FileMixin):
         take two arguments: progression (0-100) and message
         :type progress_visitor: function, optional
         """
+        # TODO: remake this function
+        return
 
         self.dependencies.update()
 
@@ -1412,14 +1497,17 @@ class File(Versionable, FileMixin):
 
             changes = dict({
                 0: self.package(dependencies_path,
-                                progress_visitor=lambda progress, message: progress_visitor(progress*0.45, message))
+                                progress_visitor=lambda progress, message: progress_visitor(
+                                    progress * 0.45, message))
             })
 
-            self.replace_paths_in_file(changes, lambda progress, message: progress_visitor(70+progress*0.20, message))
+            self.replace_paths_in_file(changes, lambda progress, message: progress_visitor(
+                70 + progress * 0.20, message))
 
             progress_visitor(95, "Updating local dependencies list...")
             for old_path, new_path in changes[0]:
-                self.local_pulled_dependencies.add_item(new_path, self.dependencies.get_item(old_path))
+                self.local_pulled_dependencies.add_item(new_path,
+                                                        self.dependencies.get_item(old_path))
             self.local_pulled_dependencies.update()
             self.local_pulled_dependencies.touch()
             progress_visitor(100, "Updated.")
@@ -1435,15 +1523,18 @@ class File(Versionable, FileMixin):
     def pull_to_local(self, pull_dependencies=True, progress_visitor=None):
         """
         :param progress_visitor: visitor function called to notify the progression of the pulling process.
-        take two arguments: progression (0-100) and message
-        :type progress_visitor: function, optional
+        take two arguments: progression float (0-1) and message
+        :type progress_visitor: (float, str) -> None
         """
         if not progress_visitor:
             progress_visitor = lambda *args: None
 
         local_path = self.local_file.get()
         if self.is_versioned():
-            original_path = self.get_version_path(version=self.versioning_system().get_work_version(), in_repo=True)
+            # faster for Reversion
+            original_path = self.get_version_path(
+                version=self.versioning_system().get_work_version(),
+                in_repo=True)
         else:
             original_path = self.original_path()
 
@@ -1490,36 +1581,37 @@ class File(Versionable, FileMixin):
 
         local_path = self.local_file.get()
         original_path = self.get_direct_read_path()
-        return self._pull(original_path, local_path, force_local, pull_dependencies, progress_visitor)
+        return self._pull(original_path, local_path, force_local, pull_dependencies,
+                          progress_visitor)
 
     def _pull(self, original_path, local_path, force_local, pull_dependencies, progress_visitor):
-        import shutil
-        from . import file_modification_date
-
         directory = os.path.dirname(local_path)
         try:
             os.makedirs(directory)
         except OSError:
             pass
 
-        progress_visitor(1, "Pull valid file %s" % original_path)
+        progress_visitor(0, "Pull remote file %s" % original_path)
         local_date = file_modification_date(local_path)
         original_date = file_modification_date(original_path)
         if local_date - original_date > 10:
-            progress_visitor(5, "The local version is more recent than the remote one")
+            progress_visitor(100, "The local version is more recent than the remote one")
+            time.sleep(0.1)
+
         elif local_date - original_date < -1:
-            shutil.copy2(original_path, local_path)
-            progress_visitor(5, "\t Pulled")
+            copy_file(original_path, local_path,
+                      logger=progress_visitor)
 
         if force_local:
             self.force_local.set(LocalModeValue.LOCAL)
+        else:
+            self.force_local.set(LocalModeValue.AUTO)
 
         self.filename.touch()
         self.touch()
 
         if pull_dependencies:
             self.pull_dependencies(progress_visitor)
-
         self._user_who_pulled.add(self.session_uid(), 0)
         return local_path
 
@@ -1527,7 +1619,6 @@ class File(Versionable, FileMixin):
         """
         :param replacements: dict of (file position, iterable replacements (old, new))
         """
-        from . import targeted_search_n_replace
         import codecs
 
         if not self.IS_TEXT_FILE:
@@ -1550,7 +1641,8 @@ class File(Versionable, FileMixin):
         self.dependencies.list.add_item_from(path, dependency_object)
 
     def notify_local_dependency(self, path, dependency_object):
-        original_dependency = self.dependencies.list.add_item_from(dependency_object.get_direct_read_path(), dependency_object)
+        original_dependency = self.dependencies.list.add_item_from(
+            dependency_object.get_direct_read_path(), dependency_object)
         self.local_pulled_dependencies.add_item(path, original_dependency)
 
     def copy_dependency(self, destination_root_path, dependency, force=False):
@@ -1558,8 +1650,6 @@ class File(Versionable, FileMixin):
         import shutil
         import logging
         import hashlib
-
-        from . import copy_folder, copy_file, UPDATE_IF_EXISTS, REPLACE_IF_EXISTS
 
         logger = logging.getLogger('kabaret.smks_studio.file')
 
@@ -1589,7 +1679,8 @@ class File(Versionable, FileMixin):
             destination_path = destination_root_path
             path = os.path.dirname(path)
         else:
-            destination_path = os.path.join(destination_root_path, os.path.basename(os.path.dirname(path)))
+            destination_path = os.path.join(destination_root_path,
+                                            os.path.basename(os.path.dirname(path)))
 
         if force:
             if_exists_behavior = REPLACE_IF_EXISTS
@@ -1619,6 +1710,8 @@ class File(Versionable, FileMixin):
         return new_path
 
     def package(self, destination_path, checker=None, force=False, progress_visitor=None):
+        return
+        # TODO: this function has been disabled for now, we just pull work file
         if not self.is_local():
             self.dependencies.update()
 
@@ -1630,16 +1723,16 @@ class File(Versionable, FileMixin):
 
         end = len(dependencies)
         for i, dependency in enumerate(dependencies):
-            progress_visitor((100*i)/end, "Copying %r" % dependency.full_path.get())
+            progress_visitor((100 * i) / end, "Copying %r" % dependency.full_path.get())
             if not os.path.exists(dependency.full_path.get()):
-                progress_visitor((100 * (i+0.5)) / end, "\tSkipped.")
+                progress_visitor((100 * (i + 0.5)) / end, "\tSkipped.")
                 continue
             if not checker or checker(dependency):
                 new_path = self.copy_dependency(destination_path, dependency, force)
-                progress_visitor((100 * (i+0.5)) / end, "%s copied into %s" %
+                progress_visitor((100 * (i + 0.5)) / end, "%s copied into %s" %
                                  (dependency.full_path.get(), new_path))
             else:
-                progress_visitor((100 * (i+0.5)) / end, "\tSkipped.")
+                progress_visitor((100 * (i + 0.5)) / end, "\tSkipped.")
                 new_path = dependency.pattern.get()
             if os.path.exists(os.path.dirname(new_path)):
                 replacements.add((dependency.pattern.get(), new_path))
@@ -1659,7 +1752,8 @@ class File(Versionable, FileMixin):
         return update_thread
 
     def run_update_local_dependencies(self, force=False):
-        do_it = force or any(dependency.dirty.get() for dependency in self.local_pulled_dependencies.mapped_items())
+        do_it = force or any(
+            dependency.dirty.get() for dependency in self.local_pulled_dependencies.mapped_items())
         if do_it:
             self.pull_action.show_console.set(True)
             self.pull_action.run('')
@@ -1673,7 +1767,8 @@ class File(Versionable, FileMixin):
             local_file = self.local_file.get()
 
             file_path, file_ext = os.path.splitext(local_file)
-            trash_dst = os.path.join(self.root().project().local_trash_path(), file_path + '%04d' + file_ext)
+            trash_dst = os.path.join(self.root().project().local_trash_path(),
+                                     file_path + '%04d' + file_ext)
 
             if os.path.exists(trash_dst):
                 os.remove(trash_dst)
@@ -1682,8 +1777,6 @@ class File(Versionable, FileMixin):
             self._user_who_pulled.remove(self.session_uid())
 
     def push_to_remote(self, remove_local, progress_visitor=None):
-        import shutil
-
         local_path = self.local_path()
         original_path = self.original_path()
 
@@ -1694,14 +1787,17 @@ class File(Versionable, FileMixin):
         for dependency in self.local_pulled_dependencies.mapped_items():
             changements[0].add((dependency.pattern.get(), dependency.original_pattern.get()))
 
+        progress_visitor(0, "Retrieve original dependencies")
         self.replace_paths_in_file(changements, progress_visitor)
 
+        progress_visitor(15, "Pushing {} to {}".format(local_path, original_path))
         if os.path.abspath(local_path) != os.path.abspath(original_path):
             try:
                 os.makedirs(os.path.dirname(original_path))
             except OSError:
                 pass
-            shutil.copy2(local_path, original_path)
+            copy_file(local_path, original_path,
+                      logger=lambda x, msg: progress_visitor(25 + x * 75, msg))
         if remove_local:
             self.trash_local()
 
@@ -1721,7 +1817,7 @@ class CreateFolderAction(SmksAction):
 
     def allow_context(self, context):
         return not os.path.exists(self._folder.path())
-    
+
     def run(self, button):
         self.message.set('Creating Path %r' % (self._folder.path()))
         self._folder.path_ensure_exists()
@@ -1733,7 +1829,7 @@ class CreateFolderAction(SmksAction):
 
 
 class ExploreFolderEditAction(ExploreEditAction):
-    
+
     def _get_edited_path(self, button):
         path = self._file.dirname.get()
         if not os.path.exists(self._file.path()):
@@ -1761,7 +1857,6 @@ class CreateNewVersionAction(SmksAction):
 
 
 class Folder(Versionable, FolderMixin):
-    
     ICON = 'folder'
 
     dirname = flow.Computed()
@@ -1833,7 +1928,8 @@ class Folder(Versionable, FolderMixin):
             raise RuntimeError("Cannot use %r: %s" % (path, str(error)))
         return path
 
-    def create_new_versions(self, versions, also_validate, in_repo=False, inherit_previous_version=False, message=''):
+    def create_new_versions(self, versions, also_validate, in_repo=False,
+                            inherit_previous_version=False, message=''):
         # TODO: remove also_validate option
         path = self.path()
         if not os.path.isdir(path):
@@ -1863,8 +1959,9 @@ class Folder(Versionable, FolderMixin):
                                 logger=logging.getLogger("kabaret.smks_studio.files").info,
                                 if_exists_behavior=UPDATE_IF_EXISTS,
                                 skip_pattern=".*")
-                    logging.getLogger("kabaret.smks_studio.dev").\
-                        debug('Copied folder : {} to {}'.format(old_version_path, head_version_path))
+                    logging.getLogger("kabaret.smks_studio.dev"). \
+                        debug(
+                        'Copied folder : {} to {}'.format(old_version_path, head_version_path))
 
         head_rev = vs_system.get_version_revision(self, head_version)
         work_rev = vs_system.get_version_revision(self, "WORK")
@@ -1882,12 +1979,14 @@ class Folder(Versionable, FolderMixin):
 
         return versioned_path
 
-    def create_new_version(self, version, also_validate, in_repo=False, inherit_previous_version=False, message=''):
+    def create_new_version(self, version, also_validate, in_repo=False,
+                           inherit_previous_version=False, message=''):
         if not version:
             version = self.compute_new_version()
 
         return self.create_new_versions([version], also_validate, in_repo,
-                                        inherit_previous_version=inherit_previous_version, message=message)
+                                        inherit_previous_version=inherit_previous_version,
+                                        message=message)
 
     def ensure_version_exists(self, version, in_repo=False, inherit_previous_version=False):
         vs_system = self.root().project().versioning_system()
@@ -1895,7 +1994,8 @@ class Folder(Versionable, FolderMixin):
             versioned_path = vs_system.get_path(self, version=version, in_repo=in_repo)
             self.ensure_folder_usable(versioned_path, max_time=0.75)
         except:
-            return self.create_new_version(version, False, in_repo, inherit_previous_version=inherit_previous_version)
+            return self.create_new_version(version, False, in_repo,
+                                           inherit_previous_version=inherit_previous_version)
         else:
             return versioned_path
 

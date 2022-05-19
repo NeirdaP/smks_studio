@@ -4,7 +4,7 @@ import subprocess
 
 from kabaret import flow
 from smks_kabaret.flow import SmksAction
-from smks_studio.utils.file import IMG_EXTS
+from smks_studio.utils.file import IMG_EXTS, file_modification_date
 
 
 class InputSpaceChoice(flow.values.ChoiceValue):
@@ -141,7 +141,6 @@ class ColorSpaceConvertAction(SmksAction):
         :param str output_space: OCIO config name
         :param dict environ:
         """
-        from . import file_modification_date
 
         logger = logging.getLogger("kabaret.smks_studio.file")
         if os.path.isdir(source):
@@ -229,8 +228,6 @@ class MakeTXAction(SmksAction):
         return super(MakeTXAction, self).get_buttons()
 
     def export(self, source, destination_path, environ):
-        from . import file_modification_date
-
         logger = logging.getLogger("kabaret.smks_studio.file")
         if os.path.isdir(source):
             files = [os.path.join(source, file) for file in os.listdir(source)]

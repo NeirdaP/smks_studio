@@ -10,7 +10,7 @@ import kabaret.flow as flow
 import smks_kabaret.flow as smks_flow
 
 from .entry import Entry
-from smks_studio.flow.common.file import url_to_path
+from smks_studio.utils.file import url_to_path
 
 # smks_studio.flow.neopipe imports
 from smks_studio.flow.common.action.edit_action import \

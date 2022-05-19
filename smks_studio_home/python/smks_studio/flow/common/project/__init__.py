@@ -135,6 +135,9 @@ class SmksProject(SmksObject, FolderMixin):
     def production_tracker_client(self, auto_connect=False):
         return None
 
+    def is_push_pull_mode_activated(self):
+        return self.push_pull_mode.get()
+
     def versioning_system(self):
         """
         :rtype: smks_studio.flow.common.file.versioning.VersioningSystem

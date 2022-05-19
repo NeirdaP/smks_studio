@@ -161,7 +161,7 @@ class AfterEffectsScript(File):
 
     def replace_paths_in_file(self, replacements, progress_visitor=None):
         import json
-        from smks_studio.flow.common.file import find_frame_range
+        from smks_studio.utils.file import find_frame_range
         from smks_studio.flow.organ.organ_procs import after_effects
 
         MAX = 25

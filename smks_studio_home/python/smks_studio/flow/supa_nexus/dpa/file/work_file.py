@@ -179,31 +179,12 @@ class RemoveWorkAction(SmksAction):
             return self.get_result(goto=task.oid())
 
 
-class CopyWritePath(SmksAction):
-
-    _product = flow.Parent()
-
-    def allow_context(self, context):
-        try:
-            from qtpy import QtWidgets
-        except ImportError:
-            return False
-        if 'details' in context:
-            return False
-        return True
-
-    def run(self, button):
-        try:
-            from qtpy import QtWidgets
-        except ImportError:
-            raise RuntimeError("Copy/Paste is not available without GUI")
-        QtWidgets.QApplication.clipboard().setText(self._product.file.working_path())
-
-
 class SanityCheckerAction(SmksAction):
     _task = flow.Parent(3)
+
     def needs_dialog(self):
         return False
+
     def run(self, button):
         import smks_studio.flow.common.dcc_scripts.maya.unit_test.sanitychecker_maya as sanitychecker_maya
         category = self._task.title().split(' ')[-1]
@@ -299,16 +280,23 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
         expanded=True)
 
     edit = flow.Child(EditFile).ui(hidden=True)  # Hidden for non-contextual menu
-    QA = flow.Child(QAGroup).ui(hidden=True)  # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
+
+    # Maybe change the name in the futur (e.g: Sanity Check, Sanity Status)
+    QA = flow.Child(QAGroup).ui(hidden=True)
+
     publish = flow.Child(PublishAll)
     initialize_action = flow.Child(InitializeAction).ui(label="Initialize...")
 
-    with flow.group("More Actions"):
+    with flow.group("File"):
+        explore = SmksRelative(default_type=flow.Action)
+        explore_server = SmksRelative(default_type=flow.Action)
         open_history = SmksRelative(default_type=flow.Action)
+        copy_write_path = SmksRelative(default_type=flow.Action)
+
+    with flow.group("More Actions"):
         update_action = flow.Child(UpdateWorkAction).ui(label="Update...")
         reset_main_source = flow.Child(ResetMainSourceAction)
         sanity_checks = flow.Child(SanityCheckerAction).ui(hidden=True)
-        copy_write_path = flow.Child(CopyWritePath)
         change_work_type = flow.Child(ChangeWorkTypeAction)
         remove = flow.Child(RemoveWorkAction)
 
@@ -338,6 +326,12 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
     def get_child_relative_oid(self, relation):
         if relation is BaseWork.open_history:
             return self.file.open_history.oid()
+        if relation is BaseWork.explore:
+            return self.file.explore.oid()
+        if relation is BaseWork.explore_server:
+            return self.file.explore_server.oid()
+        if relation is BaseWork.copy_write_path:
+            return self.file.copy_write_path.oid()
 
     def get_direct_read_path(self):
         return self.file.get_direct_read_path()
@@ -503,9 +497,6 @@ class BaseWork(SmksObject, flow.InjectionProvider, FolderMixin):
 
     def get_scarf_test_types(self):
         return [NoQATest]
-
-    def get_task(self):
-        return self._task
 
 
 class Work(BaseWork):

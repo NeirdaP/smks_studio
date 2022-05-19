@@ -269,7 +269,7 @@ class ReviewableFolder(Folder):
 
     def invalid_frames(self, version='VALID'):
         from smks_studio.utils.file import is_image, file_size
-        from smks_studio.flow.common.file import seq_matcher
+        from smks_studio.utils.file import seq_matcher
 
         files = []
         vs_system = self.root().project().versioning_system()
@@ -322,7 +322,7 @@ class ReviewableFolder(Folder):
     def update_products_list(self):
         import math
         from smks_studio.utils.file import is_image, file_size
-        from smks_studio.flow.common.file import seq_matcher
+        from smks_studio.utils.file import seq_matcher
         from collections import OrderedDict
 
         products = OrderedDict()
@@ -404,7 +404,7 @@ class ReviewableFolder(Folder):
         return len(os.listdir(root)) > 1
 
     def match_products(self, paths):
-        from smks_studio.flow.common.file import seq_matcher
+        from smks_studio.utils.file import seq_matcher
 
         matcher = seq_matcher()
         paths_corresponding = dict()
@@ -435,7 +435,7 @@ class ReviewableFolder(Folder):
                 return []
 
         products = self._products_info.get()
-        default_layers = ('Render_RGB', 'rgb', 'rgba')
+        default_layers = ('Render_RGB', 'rgb', 'rgba', '')
         render_layer = ''
         render_layers = list(products.keys())
 

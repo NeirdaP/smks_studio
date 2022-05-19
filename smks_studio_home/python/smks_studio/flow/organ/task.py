@@ -162,7 +162,7 @@ class Task(_Task):
         raise NotImplementedError()
 
     def get_report(self):
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
         report = super(Task, self).get_report()
         file = self.get_work_file()
         if file:

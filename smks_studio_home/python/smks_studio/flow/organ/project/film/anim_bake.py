@@ -95,7 +95,7 @@ class BakeJob(MayaLocalJob):
                 pass
             else:
                 self._pulled = True
-                anim_scene.force_local.set(LocalModeValue.REMOTE)
+                anim_scene.force_local.set(LocalModeValue.AUTO)
         else:
             # TODO: use local but ensure if it's the VALID version (To Dig)
             pass
@@ -587,7 +587,7 @@ class AnimBake(ShotTask):
         return self
 
     def summary(self):
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
         if file_modification_date(self.scene.path()) > file_modification_date(self.archive.path()):
             summary = self.scene.summary()
         else:

@@ -681,7 +681,7 @@ class OpenLastRender(flow.Action):
         return [self.CANCEL, self.OK]
 
     def find_last(self):
-        from smks_studio.flow.common.file import file_modification_date
+        from smks_studio.utils.file import file_modification_date
         last_date = 0
         last = ''
         for root, folder, files in os.walk(self.cut.get_cut().render.path()):

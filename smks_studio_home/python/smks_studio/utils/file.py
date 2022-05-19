@@ -1,5 +1,6 @@
 import fnmatch
 import os
+import time
 
 IMG_EXTS = ['.tiff', '.tif', '.exr', '.jpeg', '.jpg', '.png', '.tx', '.ico']
 VID_EXTS = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
@@ -121,24 +122,57 @@ def file_size(path):
         return stat.st_size
 
 
+def copy_file_data(source, destination, steps=100,
+                   min_buffer_length=1024, max_buffer_length=262144,
+                   logger=None):
+    """
+    based on shutil.copyfileobj, give progression in addition
+    """
+    source_length = file_size(source)
+    step_length = int(min(max(source_length / steps, min_buffer_length), max_buffer_length))
+    i = 0
+    written_bytes = 0.0
+    previous_step = 0
+
+    with open(source, 'rb') as fsrc, open(destination, 'wb') as fdst:
+        while True:
+            buf = fsrc.read(step_length)
+            if not buf:
+                break
+            current_step = written_bytes/source_length
+            if int(100*current_step) - previous_step >= 1:
+                logger(
+                    current_step,
+                    "Copying {} -> {} : {}/{}".format(
+                        source, destination, written_bytes, source_length
+                    )
+                )
+                previous_step = int(100*current_step)
+            fdst.write(buf)
+            written_bytes += len(buf)
+            i += 1
+
+
 def copy_file(source, destination, destination_name='',
-              if_exists_behavior=REPLACE_IF_EXISTS, logger=None, ensure_dir_exists=False, skip_pattern=None):
+              if_exists_behavior=REPLACE_IF_EXISTS, logger=None,
+              ensure_dir_exists=False):
     """
     Copy a source file into a folder
     :param (str) source: Source path
     :param (str) destination: Destination folder/file path
-    :param (str) destination_name: Optional destination file name (otherwise it will take the source file name)
-    :param (int) if_exists_behavior: REPLACE_IF_EXISTS, UPDATE_IF_EXISTS, RENAME_IF_EXISTS : Behavior if the folder already exists
-    :param logger: Function that permit to treat messages
-    :param ensure_dir_exists:
-    :param (str) skip_pattern: fnmatch pattern which will skip file copy
+    :param (str) destination_name: Optional destination file name
+    (otherwise it will take the source file name)
+    :param int if_exists_behavior: REPLACE_IF_EXISTS, UPDATE_IF_EXISTS, RENAME_IF_EXISTS :
+    Behavior if the folder already exists
+    :param ((float, str) -> None)|None logger: Function that permit to treat messages
+    :param bool, optional ensure_dir_exists:
     :return: Destination file
     """
     import shutil
     import os
 
-    if logger is None:
-        logger = _void_logger
+    logger = progress_logger_wrapper(logger, "Starting Copy")
+    logger(0, "Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
 
     if os.path.isdir(destination):
         if not destination_name:
@@ -165,20 +199,43 @@ def copy_file(source, destination, destination_name='',
         do_it = True
 
     if do_it:
-        logger("Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
+        logger(0, "Copying %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
         if ensure_dir_exists:
             try:
                 os.makedirs(destination_folder)
             except OSError:
                 pass
 
-        if not skip_pattern or not fnmatch.fnmatch(os.path.basename(source), skip_pattern):
-            with open(destination, 'w'):
-                pass
-            shutil.copy2(source, destination)
+        with open(destination, 'w'):
+            pass
+        copy_file_data(source, destination, logger=logger)
+        shutil.copystat(source, destination)
     else:
         logger("Skipping Copy of %s -> %s" % (os.path.abspath(source), os.path.abspath(destination)))
     return destination
+
+
+def progress_logger_wrapper(base_logger, default_message="Starting Copy"):
+    """
+    transform a logger taking one string to a function taking a float and a string for
+    notifying a progression.
+    It has been made for compatibility with old code.
+    """
+
+    if base_logger is None:
+        return _void_progress_visitor
+    else:
+        try:
+            base_logger(0, default_message)
+        except TypeError:
+            pass
+        else:
+            return base_logger
+
+    def _logger(progress, message):
+        base_logger("{}\nprogress:{}".format(message, progress*100))
+
+    return _logger
 
 
 def copy_folder(source, destination_folder, destination_name=None, if_exists_behavior=REPLACE_IF_EXISTS,
@@ -189,21 +246,21 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
     :param (str) destination_folder: Destination folder path
     :param (str) destination_name: Optional additional folder
     :param (int) if_exists_behavior: Behavior if the folder already exists
-    :param logger: Logger
+    :param (float, str) -> None logger: Logger which is notified of current state,
+    it takes a progression float between 0 and 1 and a str giving some info about
+    the state
     :param skip_pattern: fnmatch pattern which will skip file copy
     :return: Destination folder
     """
     import shutil
     import os
 
-    if logger is None:
-        logger = _void_logger
+    logger = progress_logger_wrapper(logger)
 
     if destination_name is not None:
         destination_folder = os.path.join(destination_folder, destination_name)
 
     for root, dirs, files in os.walk(source):
-
         relative_dir = os.path.relpath(root, source)
         if relative_dir == '.':
             relative_dir = ''
@@ -211,8 +268,6 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
         else:
             new_root = os.path.join(destination_folder, relative_dir)
 
-        # logger("Copying %s -> %s (%d files)" % (os.path.abspath(root), os.path.abspath(new_root), len(files))
-        # logger("\tRoot: %s, Relative Dir: %s" % (os.path.abspath(root), relative_dir))
         do_it = False
         if if_exists_behavior != REPLACE_IF_EXISTS and os.path.exists(new_root):
             if if_exists_behavior == UPDATE_IF_EXISTS:
@@ -232,10 +287,18 @@ def copy_folder(source, destination_folder, destination_name=None, if_exists_beh
             do_it = True
         if do_it:
             for j, file in enumerate(files):
-                if len(files) > 0:
-                    logger("Copy %s \nprogress:%s" % (relative_dir, str(100*(j+1)/len(files))))
-                copy_file(os.path.join(root, file), new_root, file, if_exists_behavior, None,
-                          skip_pattern=skip_pattern)
+                if not skip_pattern or not fnmatch.fnmatch(os.path.basename(source), skip_pattern):
+                    current_step = float(j + 1) / len(files)
+                    logger(current_step, "Copy {}".format(relative_dir))
+                    def current_logger(progress, messge):
+                        logger(current_step+progress/len(files), messge)
+                    copy_file(os.path.join(root, file), new_root, file, if_exists_behavior,
+                              logger=current_logger)
+                else:
+                    logger(
+                        "Skip Copy {}, it does not match to the pattern".format(relative_dir),
+                        float(j + 1) / len(files)
+                    )
             shutil.copystat(source, destination_folder)
     return destination_folder
 
@@ -400,6 +463,14 @@ def get_frame_id(frame_path):
     match = matcher.search(frame_path)
     if match:
         return int(match.group(2))
+    raise ValueError("Cannot find frame id")
+
+
+def get_frame_id_and_padding(frame_path):
+    matcher = seq_matcher()
+    match = matcher.search(frame_path)
+    if match:
+        return int(match.group(2)), len(match.group(2))
     raise ValueError("Cannot find frame id")
 
 

@@ -667,7 +667,6 @@ class InitCompJob(NukeLocalJob):
     _sequence = flow.Parent(5)
     _film = flow.Parent(7)
 
-
     def get_log_filename(self):
         comp_path = self.get_comp_script()
         log_path = os.path.normpath(
@@ -817,7 +816,6 @@ class InitCompJob(NukeLocalJob):
                 w = nuke.nodes.Write(name="Out")
                 configure_write_node(w)
                 nuke.nodes.Viewer(name="Viewer")
-
 
         worker.set_progress(1, NB_STEPS, 'Importing Template.')
         if template:
