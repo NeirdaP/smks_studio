@@ -20,13 +20,48 @@ class EditAction(SmksAction):
     ACCEPT_PULL = False
     EDITOR_NAME = 'Editor'
 
-    CANCEL, OK, FORCE, FORCE_LOCAL, FORCE_PULL, INITIALIZE = 'Cancel', 'Open as it', \
-                                                             'Open Anyway', 'Open Local', 'Pull N Edit', 'Initialize'
+    CANCEL, OK, FORCE_REMOTE, FORCE, FORCE_LOCAL, FORCE_PULL, INITIALIZE =\
+        'Cancel', 'Open', 'Open Server', 'Open Anyway', 'Open Local', 'Pull N Edit', 'Initialize'
 
     def __init__(self, parent, name):
         super(EditAction, self).__init__(parent, name)
         self.popen = None
         self._ask_wait = False
+        self.cancel_button = self.make_button(
+            run_oid='',
+            button_text="Cancel",
+        )
+        self.ok_button = self.make_button(
+            run_oid=self.oid() + '/run',
+            button_text="Open",
+            button_background="#9a9",
+            button_foreground="#373",
+        )
+        self.force_button = self.make_button(
+            run_oid=self.oid() + '/run',
+            button_text="Open Anyway",
+        )
+        self.remote_button = self.make_button(
+            run_oid=self.oid() + '/run',
+            button_text="Open Remote",
+            button_icon=('icons.flow', 'server')
+        )
+        self.local_button = self.make_button(
+            run_oid=self.oid()+'/run',
+            button_text="Open Local",
+            button_icon=('icons.flow', 'local')
+        )
+        self.pull_n_edit_button = self.make_button(
+            run_oid=self.oid()+'/run',
+            button_text="Pull N Edit",
+            button_background="#9b9",
+            button_foreground="#161",
+            button_icon=('icons.flow', 'pull')
+        )
+        self.init_button = self.make_button(
+            run_oid=self.oid()+'/run',
+            button_text="Initialize",
+        )
 
     def action_brief(self):
         return "Edit %s with %s" % (self._get_edited_path(''), self.EDITOR_NAME)
@@ -153,7 +188,7 @@ class EditAction(SmksAction):
 
         if self.is_running():
             self.message.set('%s is already open.' % ' '.join(self.EDITOR_NAME.split(' ')).title())
-            return [self.FORCE]
+            return [self.force_button]
 
         # Push Pull Mode
         if self.root().project().push_pull_mode.get():
@@ -165,9 +200,9 @@ class EditAction(SmksAction):
                 if isinstance(file_object, File):
                     if file_object.local_file_is_outdated():
                         self.set_warning_message("Your local version is outdated, pull before editing ?")
-                        buttons = [self.CANCEL, self.OK, self.FORCE_PULL]
+                        buttons = [self.cancel_button, self.ok_button, self.pull_n_edit_button]
                         if os.path.exists(file_object.local_path()):
-                            buttons.append(self.FORCE_LOCAL)
+                            buttons.append(self.local_button)
                         return buttons
 
         # Check if initialized
@@ -185,14 +220,14 @@ class EditAction(SmksAction):
                         self._mng.parent._mng.parent.initialize
                     except AttributeError:
                         logging.getLogger("kabaret.smks_studio").debug("There is no initialize button for this task")
-                        return [self.CANCEL]
+                        return [self.cancel_button]
                     else:
-                        return [self.INITIALIZE, self.CANCEL]
+                        return [self.init_button, self.cancel_button]
                 else:
-                    return [self.INITIALIZE, self.CANCEL]
+                    return [self.init_button, self.cancel_button]
 
         if self._ask_wait:
-            return [self.CANCEL, self.FORCE]
+            return [self.cancel_button, self.force_button]
         return [self.OK]
 
     def needs_dialog(self):

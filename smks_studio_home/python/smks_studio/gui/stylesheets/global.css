@@ -16,6 +16,11 @@ QAbstractButton {
     color: palette(button-text);
 }
 
+QDialog QPushButton {
+    padding: 6px;
+}
+
+
 QPushButton {
     background-color: palette(button);
     border: 1px solid palette(dark);

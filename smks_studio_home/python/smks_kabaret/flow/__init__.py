@@ -459,6 +459,24 @@ class SmksAction(six.with_metaclass(SmksObjectType, flow.Action, SmksDocumented)
     message = flow.SessionParam().ui(editor='label', wrap=True).ui(editable=False, label='',
                                                                    tooltip='')
 
+    @classmethod
+    def make_button(cls, run_oid, button_text, button_icon="",
+                    button_background="", button_foreground=""):
+        """
+        :param str run_oid:
+        :param str button_text:
+        :param str button_color:
+        :param str|[str,str] button_icon:
+        :return: dict of these keys
+        """
+        return dict(
+            run_oid=run_oid,
+            text=button_text,
+            background=button_background,
+            foreground=button_foreground,
+            icon=button_icon
+        )
+
     def allow_context(self, context):
         from smks_studio.flow.common.user import UserType
 
