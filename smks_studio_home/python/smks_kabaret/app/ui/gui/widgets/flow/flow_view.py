@@ -200,8 +200,9 @@ class DialogPage(SmksFlowPage):
                 if run_oid:
                     object_oid, method_name = run_oid.rsplit('/', 1)
                     b.clicked.connect(
-                        functools.partial(self.session.cmds.Flow.call, object_oid, method_name,
-                                          [button['text']], dict())
+                        lambda checked=None, btn_text= button['text']: self._on_button(
+                            object_oid, method_name, btn_text
+                        )
                     )
                 else:
                     b.clicked.connect(self.window().close)
@@ -243,9 +244,54 @@ class DialogPage(SmksFlowPage):
         first_word = text.split(' ', 1)[0]
         return self._get_icon(first_word.upper(), resource_folder)
 
-    def _on_button(self, button):
+    def run_action_method(self, action_oid, method_name, button):
+
+        result = self.session.cmds.Flow.call(action_oid, method_name, [button], dict())
+        result = result or {}
+
+        if result.get('refresh', False):
+            self.refresh()
+
+        default_view_type = 'Flow'
+        goto_oid = result.get('goto')
+        if goto_oid is not None:
+            target = result.get('goto_target', self._source_view_id)
+            if target is None:
+                target = self.view.view_id()
+            view_type_name = result.get('goto_target_type', default_view_type)
+            view = self.session.find_view(
+                view_type_name=view_type_name,
+                view_id=target
+            )
+            if view is None:
+                new_view_id = None
+                if target != '_NEW_':
+                    new_view_id = target
+                view = self.session.add_view(
+                    view_type_name=view_type_name,
+                    view_id=new_view_id
+                )
+            else:
+                view.ensure_visible()
+            view.goto_request(goto_oid)
+
+        next_oid = result.get('next_action')
+        if next_oid is not None:
+            self.goto(next_oid)
+            return
+
+        if action_oid == self.current_oid() and result.get('close', True):
+            self.view.on_action_result_close()
+
+    def _on_button(self, *args):
         self.form.apply_all_edits()
-        self.run_action(self._navigator.current_oid(), button)
+        current_oid = self._navigator.current_oid()
+        if len(args) == 1:
+            button = args[0]
+            self.run_action(current_oid, button)
+        else:
+            _action_oid, method_name, button = args
+            self.run_action_method(current_oid, method_name, button)
 
     def resizeEvent(self, event):
         super(DialogPage, self).resizeEvent(event)
