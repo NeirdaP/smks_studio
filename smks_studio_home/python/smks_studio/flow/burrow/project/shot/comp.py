@@ -6,7 +6,6 @@ import os
 from kabaret import flow
 
 from smks_studio.flow.burrow.work_files.nuke import NukeWork
-from smks_studio.flow.burrow.products.images.render import SendRenderToProdTracker
 from smks_studio.flow.burrow.products.images.render import RenderProduct
 from smks_studio.flow.burrow.project.shot.shot_task import ShotProductTask, ShotDispatcherTask
 from smks_kabaret.flow import indexed_relation
