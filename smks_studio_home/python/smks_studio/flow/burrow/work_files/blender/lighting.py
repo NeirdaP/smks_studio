@@ -1601,7 +1601,7 @@ class BlenderLightingWork(BlenderWork):
                 source_path = main_source.file_path()
 
             self.update_task_inputs()
-            self.ingest_keyshot()
+            self.ingest_keyshot(logger)
 
             missing_assets = []
             to_ingest = []
