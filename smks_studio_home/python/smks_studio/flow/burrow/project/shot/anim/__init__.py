@@ -656,6 +656,7 @@ class BaseMayaAnimWork(MayaWork):
                         else:
                             cmds.delete(group)
                     handled = True
+
             except Exception as e:
                 import traceback
                 worker.message("Importing missing asset instead of %s due to %s" % (namespace, e))
