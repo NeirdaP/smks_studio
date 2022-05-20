@@ -19,6 +19,7 @@ from smks_studio.flow.common.prod_trackers import ProdTrackerAction
 from smks_kabaret.flow import SmksRelative
 from smks_studio.flow.supa_nexus.dpa.file.product import FolderProduct
 from smks_studio.flow.common.prod_trackers import InvalidIDError
+from smks_studio.flow.common.task.tasks import AddTask
 
 
 SUPA_LOGO = r"L:\IMAGESBANK\_SUPA_LOGO\SUPAMONKS-LOGO_white-BGBlack.png"
