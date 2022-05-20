@@ -865,10 +865,57 @@ class KitsuClient(ProdTrackerClient):
             for task in tasks:
                 task_type = gazu.task.get_task_type_by_name(task)
                 if not task_type:
-                    self.logger.debug("Cannot found \"%s\" task type" % task)
+                    self.logger.debug("Cannot find \"%s\" task type" % task)
                 else:
                     gazu.task.new_task(shot, task_type)
         return shot["id"]
+
+    def ensure_asset_exists(self,
+                            asset_name,
+                            asset_type_name,
+                            tasks=None):
+        """
+        Ensure asset exists in prod tracker, if not, creates it
+        :param str asset_name: name of the asset
+        :param str asset_type_name: type name of the asset, e.g : Prop
+        :param list(str) tasks: name of tasks to create
+        :return: Shot Id
+        :rtype: str
+        """
+        asset = gazu.asset.get_asset_by_name(self.project, asset_name)
+
+        if asset:
+            return asset["id"]
+        asset_type = gazu.asset.get_asset_type_by_name(asset_type_name)
+        if not asset_type:
+            self.logger.debug("Cannot find asset type '{}' in kitsu".format(asset_type_name))
+            asset_types = gazu.asset.all_asset_types()
+            asset_type = asset_types[0]
+            self.logger.debug("Using asset type '{}' instead for asset '{}'".format(asset_type, asset_name))
+
+        asset = gazu.asset.new_asset(self.project, asset_type, asset_name)
+
+        if tasks is None:
+            tasks_ids = gazu.project.get_project(self.project["id"])["task_types"]
+            if not tasks_ids:
+                tasks_ids = [task_type["id"] for task_type in gazu.task.all_task_types()]
+            for task_id in tasks_ids:
+                try:
+                    task_type = gazu.task.get_task_type(task_id)
+                except gazu.exception.RouteNotFoundException:
+                    continue
+                if not task_type.get("for_shots"):
+                    gazu.task.new_task(asset, task_type)
+
+        else:
+            for task in tasks:
+                task_type = gazu.task.get_task_type_by_name(task)
+                if not task_type:
+                    self.logger.debug("Cannot find '{}' task type".format(task))
+                else:
+                    gazu.task.new_task(task, task_type)
+
+        return asset["id"]
 
     def update_shot_range(self, shot, frame_in, frame_out):
         if not shot.get('nb_frames'):

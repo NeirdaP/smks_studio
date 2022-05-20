@@ -24,6 +24,9 @@ from smks_studio.flow.common.task import TaskStatusValue, AssignedUser, STATUS_D
 from smks_studio.flow.common.task import OpenProdTracker
 from smks_studio.flow.common.task.tasks import Tasks, TasksGroupTask, CopyAssetsAction
 from smks_studio.flow.common.task import UpdateFromProdTracker
+from smks_studio.flow.common.task.tasks import AddTask
+
+from smks_studio.flow.burrow.project.admin import SendToProdTrackerValue
 
 from ..casting import Casting
 
@@ -1476,6 +1479,29 @@ class MakeUbiDelivery(CopyAssetsAction):
         #  logger.removeHandler()
 
 
+class AddAsset(AddTask):
+
+    connect_to_prod_tracker = flow.Param(True, SendToProdTrackerValue)
+    
+    def run(self, button):
+        super(AddAsset, self).run(button)
+        # Connect to prod tracker
+        if self.connect_to_prod_tracker.get() and self.root().project().admin.production_tracker.is_enabled():
+            project = self.root().project()
+            prod_tracker = self.root().project().production_tracker_client()
+            asset_types = project.admin.asset_types
+            prod_tracker_task_types = {PropTask.TYPENAME: asset_types.prop.get(),
+                                       MattePaintingTask.TYPENAME: asset_types.matte_painting.get(),
+                                       CharTask.TYPENAME: asset_types.character.get(),
+                                       SetTask.TYPENAME: asset_types.set.get(),
+                                       CameraAsset.TYPENAME: asset_types.camera.get()}
+
+            asset_type_name = self.task_type.get()
+            prod_tracker_asset_type_name = prod_tracker_task_types[asset_type_name]
+
+            prod_tracker.ensure_asset_exists(self.task_name.get(), prod_tracker_asset_type_name)
+
+
 class Assets(Tasks):
     ICON = 'bank'
     TYPENAME = "Bank Production"
@@ -1487,7 +1513,7 @@ class Assets(Tasks):
 
     edit_settings = flow.Child(GoToSettings)
     ingest = flow.Child(IngestAssets)
-    add_task = copy_child(Tasks.add_task).ui(label="Add Asset")  # Redefine to override the label
+    add_task = flow.Child(AddAsset).ui(label="Add Asset")
     _sync_from_prod_tracker = flow.Child(SyncFromProdTracker).ui(label="Synchronize From Prod Tracker")
 
     _prod_tracker_id = flow.Param()
