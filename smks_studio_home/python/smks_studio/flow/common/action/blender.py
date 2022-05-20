@@ -80,7 +80,7 @@ class BlenderContext(SmksObject):
 
     def load(self):
         """
-        function called when blender is kabaret session is loaded
+        Function called when blender is kabaret session is loaded
         """
         import bpy
         from smks_studio.flow.common.dcc_scripts.blender import utils
