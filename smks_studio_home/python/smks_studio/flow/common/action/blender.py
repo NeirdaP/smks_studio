@@ -83,15 +83,8 @@ class BlenderContext(SmksObject):
         Function called when blender is kabaret session is loaded
         """
         import bpy
-        from smks_studio.flow.common.dcc_scripts.blender import utils
-
         if not bpy.app.background:
-            logger = logging.getLogger('kabaret.smks_studio.blender')
-
-            # We set the viewports to wireframe to optimize the opening of Blender
-            logger.info("Set viewports to Solid")
-            current_shading_types = utils.get_viewports_shading_type()
-            utils.set_viewports_shading_type(len(current_shading_types) * ['SOLID'])
+            self.configure_scene()
             self.load_addons()
 
     def load_addons(self):
@@ -106,6 +99,18 @@ class BlenderContext(SmksObject):
             bpy.ops.preferences.addon_install(overwrite=True, filepath=os.path.normpath(file.path))
             module_name = os.path.basename(file.path).split(".")[0]
             bpy.ops.preferences.addon_enable(module=module_name)
+
+    def configure_scene(self):
+        from smks_studio.flow.common.dcc_scripts.blender import utils
+        import bpy
+        logger = logging.getLogger('kabaret.smks_studio.blender')
+        # We set the viewports to wireframe to optimize the opening of Blender
+        logger.info("Set viewports to Solid")
+        current_shading_types = utils.get_viewports_shading_type()
+        utils.set_viewports_shading_type(len(current_shading_types) * ['SOLID'])
+
+        logger.info("Make background not transparent")
+        bpy.context.scene.render.film_transparent = False
 
 
 class DefaultBlenderContext(BlenderContext):
